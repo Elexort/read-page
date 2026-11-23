@@ -3161,6 +3161,138 @@ if sh_ and not os.path.exists("/.dockerenv") and not os.path.exists("/run/.conta
 else:
     print("SKIP ci_container.sh's refusal (no sh here, or this is a container)")
 
+# ---------------------------------------------------------------- the steps overlap: one download at a time
+import threading                                         # noqa: E402
+
+STEP_LINE = re.compile(r"^\s+(\d+)/10 (\S+(?: data)?)\s+(.*)$")
+
+
+def overlap_work(d, *, fail=None, boom=None, cut=None):
+    """A Work whose steps are stand-ins: each takes the lane for its "download" (sleeps), then works on this machine
+    (sleeps), and records both; yt-dlp works the longest, so the steps end in another order than STEPS. `fail` returns
+    False with a reason, `boom` raises inside its download, `cut` ends the process there (a kill)."""
+    w_ = envsetup.Work(d, "rov", "test")
+    rec = {"dl": [], "work": [], "end": {}}
+    lk = threading.Lock()
+    mark = os.path.join(d, "done-%s")
+    plan = {"uv": (1, 0.05, 0.05), "python": (1, 0.05, 0.05), "engines": (1, 0.3, 0.3), "browser": (1, 0.6, 0.3),
+            "ocr data": (3, 0.08, 0.0), "yt-dlp": (1, 0.1, 1.0), "node": (0, 0, 0.02), "defuddle": (1, 0.1, 0.05),
+            "check": (0, 0, 0.05)}
+
+    def fake(name):
+        packs, dl_s, local_s = plan[name]
+
+        def fn():
+            if os.path.exists(mark % name.replace(" ", "-")):
+                return True, "%s was there" % name
+            for i_ in range(packs):
+                with w_.dl(name, again=packs > 1):
+                    a_ = time.time()
+                    if boom == name:
+                        raise RuntimeError("boom in %s" % name)
+                    time.sleep(dl_s)
+                    with lk:
+                        rec["dl"].append((name, a_, time.time()))
+            if cut == name:
+                os._exit(9)
+            a_ = time.time()
+            time.sleep(local_s)
+            with lk:
+                rec["work"].append((name, a_, time.time()))
+                rec["end"][name] = time.time()
+            if fail == name:
+                return False, "npm did not install it: no route to the registry"
+            open(mark % name.replace(" ", "-"), "w").close()
+            return True, "%s fine" % name
+        return fn
+    w_.network = lambda: (True, "pypi.org answers")
+    w_.uv, w_.python, w_.engines, w_.browser = fake("uv"), fake("python"), fake("engines"), fake("browser")
+    w_.ocr_data, w_.ytdlp, w_.node, w_.defuddle = fake("ocr data"), fake("yt-dlp"), fake("node"), fake("defuddle")
+    w_.check = fake("check")
+    return w_, rec
+
+
+def step_lines(d):
+    return [m_.groups() for m_ in (STEP_LINE.match(ln) for ln in open(os.path.join(d, "setup.log"), encoding="utf-8")
+                                   .read().splitlines()) if m_]
+
+
+od_ = scratch("rp-env-ovl-")
+w_o, rec_o = overlap_work(od_)
+t_o = time.time()
+w_o.go()
+took_o = time.time() - t_o
+lines_o = step_lines(od_)
+check("the steps overlap, and the log still has one line a step, in the order of the steps (they ended in another)",
+      [int(n_) for n_, _s, _t in lines_o] == list(range(1, 11))
+      and sorted(rec_o["end"], key=rec_o["end"].get) != [s_ for s_ in envsetup.Work.STEPS if s_ in rec_o["end"]],
+      "%s; ended %s" % ([n_ for n_, _s, _t in lines_o], sorted(rec_o["end"], key=rec_o["end"].get)))
+dls = sorted(rec_o["dl"], key=lambda r_: r_[1])
+check("one download at a time: no two steps' downloads overlap",
+      all(a_[2] <= b_[1] + 0.005 for a_, b_ in zip(dls, dls[1:])), str([(n_, round(a_ - t_o, 2), round(b_ - t_o, 2))
+                                                                          for n_, a_, b_ in dls]))
+eng_end = [b_ for n_, a_, b_ in dls if n_ == "engines"]
+br = [a_ for n_, a_, b_ in dls if n_ == "browser"]
+first_after = [n_ for n_, a_, b_ in dls if eng_end and a_ >= eng_end[0]][:1]
+check("... the OCR packs while the engines' wheels are linked in, the browser's download first once they are in",
+      first_after == ["ocr data"] and br and min(a_ for n_, a_, b_ in dls if n_ in ("yt-dlp", "defuddle")) >= br[0],
+      str([n_ for n_, a_, b_ in dls]))
+local_vs_dl = [(w1, d1) for w1 in rec_o["work"] for d1 in rec_o["dl"] if w1[0] != d1[0]
+               and w1[1] < d1[2] - 0.02 and d1[1] < w1[2] - 0.02]
+check("... and a step's work on this machine runs beside another step's download (that is the overlap)",
+      bool(local_vs_dl), str([(a_[0], b_[0]) for a_, b_ in local_vs_dl][:4]))
+chk = [a_ for n_, a_, b_ in rec_o["work"] if n_ == "check"]
+check("the check stays the last step: it starts once every other step has ended",
+      chk and all(chk[0] >= e_ for n_, e_ in rec_o["end"].items() if n_ != "check"), "")
+os.environ["READ_PAGE_SETUP_SEQUENTIAL"] = "1"
+try:
+    od1_ = scratch("rp-env-seq-")
+    w_s, rec_s = overlap_work(od1_)
+    t_s = time.time()
+    w_s.go()
+    took_s = time.time() - t_s
+finally:
+    os.environ.pop("READ_PAGE_SETUP_SEQUENTIAL", None)
+check("... and the whole is shorter than the same steps one after another (READ_PAGE_SETUP_SEQUENTIAL=1), which "
+      "still writes the same lines", took_o < took_s - 0.6 and [n_ for n_, _s, _t in step_lines(od1_)]
+      == [n_ for n_, _s, _t in lines_o], "%.2f s against %.2f" % (took_o, took_s))
+waits = {n_: p_.get("waited") for n_, p_ in w_o.parts.items() if p_.get("waited")}
+check("a step's seconds are its own, not its wait for the lane (the wait is kept beside them)",
+      w_o.parts["yt-dlp"]["seconds"] < 1.4 and w_o.parts["defuddle"]["seconds"] < 0.5
+      and waits.get("yt-dlp", 0) >= 0.5 and waits.get("defuddle", 0) >= 0.5,
+      "yt-dlp %s s, defuddle %s s; waited %s" % (w_o.parts["yt-dlp"]["seconds"], w_o.parts["defuddle"]["seconds"], waits))
+
+od2_ = scratch("rp-env-ovl2-")
+w_f, rec_f = overlap_work(od2_, fail="defuddle", boom="yt-dlp")
+th_f = threading.Thread(target=w_f.go, daemon=True)
+th_f.start()
+th_f.join(30)
+lines_f = dict((s_, t_) for _n, s_, t_ in step_lines(od2_))
+check("a step beside the others that fails still says FAILED and why; one that raises in its download too, and the "
+      "lane goes on (no hang)",
+      not th_f.is_alive() and lines_f.get("defuddle", "").startswith("FAILED: npm did not install it: no route")
+      and lines_f.get("yt-dlp", "").startswith("FAILED: failed: RuntimeError: boom in yt-dlp")
+      and lines_f.get("check", "").endswith("fine") and len(lines_f) == 10, str(lines_f)[:300])
+
+od3_ = scratch("rp-env-ovl3-")
+import inspect                                           # noqa: E402
+cut_src = ("import os, sys, time, threading\nsys.path.insert(0, %r)\nsys.dont_write_bytecode = True\nimport envsetup\n"
+           "%s\nw, r = overlap_work(%r, cut='browser')\nw.go()\n" % (SCRIPTS, inspect.getsource(overlap_work), od3_))
+p_cut = subprocess.run([sys.executable, "-c", cut_src], capture_output=True, timeout=60)
+st_cut = envsetup._read_json(os.path.join(od3_, "setup.state"))
+done_before = sorted(n_[5:].replace("-", " ") for n_ in os.listdir(od3_) if n_.startswith("done-"))
+w_r, rec_r = overlap_work(od3_)
+w_r.go()
+lines_r = step_lines(od3_)
+redone = sorted(set(n_ for n_, a_, b_ in rec_r["work"]))
+check("a run cut short while the steps overlap says how many ended, and the next one does only the rest",
+      p_cut.returncode == 9 and st_cut.get("done") is False and len(done_before) >= 4
+      # the network and the steps that ended (one may have been between its end and the state when it was cut)
+      and abs(envsetup._done(st_cut) - (1 + len(done_before))) <= 1
+      and "browser" not in done_before and "browser" in redone and not set(redone) & (set(done_before) - {"check"})
+      and [int(n_) for n_, _s, _t in lines_r] == list(range(1, 11)),
+      "rc=%s finished %s of %s; redone %s" % (p_cut.returncode, envsetup._done(st_cut), done_before, redone))
+
 import gc                                                # noqa: E402
 for w_ in [o_ for o_ in gc.get_objects() if isinstance(o_, envsetup.Work)]:
     w_.detail.close()                                    # (Windows deletes no folder with a file open in it)

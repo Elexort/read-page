@@ -174,6 +174,11 @@ ENV_LOCK = "setup-lock.txt"          # inside an environment's folder: the lock 
 FOLLOW_SECONDS = 100                # --setup shows the work this long, then leaves it in the background
 NOT_PASSED_ON = ("UV_NO_VERIFY_HASHES",)     # settings of the user's that would switch off the lock's hash check
 STALE_CACHE_BYTES = 150 * 1024 * 1024         # uv's cache beyond this in no environment is stale (a fresh install: 14-21 MB)
+# what an installer prints when its downloads have ended and the rest is work on this machine (the steps overlap
+# around it): uv once every wheel is fetched and unpacked into its cache, before it links them into the environment;
+# Playwright's progress line at 100 %, before the archive is unpacked
+UV_PREPARED = re.compile(r"^Prepared \d+ packages? in ", re.M)
+PLAYWRIGHT_FETCHED = re.compile(r"\|\s*100% of ")
 # what an installer says (uv, npm, Playwright, pip) when it cannot verify who answers
 CERT_FAILURE = re.compile(r"(?i)certificate verify failed|invalid peer certificate|unknownissuer|unknown issuer|"
                           r"unable to verify the first certificate|self[- ]signed certificate|"
@@ -1345,6 +1350,84 @@ def human(n):
 
 
 # ---------------------------------------------------------------- the work (a detached process)
+class _nothing:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class Lane:
+    """One download at a time. Among the steps waiting for it, the one first in `order` goes first; `turn(name)` is
+    a with-block, `take(name)` and `give()` the same in two calls (a download whose end is seen in its output)."""
+
+    def __init__(self, order):
+        import threading
+        self.cv = threading.Condition()
+        self.order = list(order)
+        self.busy = False
+        self.waiting = []
+        self.reserved = []
+
+    def _rank(self, name):
+        return self.order.index(name) if name in self.order else len(self.order)
+
+    def reserve(self, name):
+        """Hold a place for a step that will ask soon: the ones after it wait for it."""
+        with self.cv:
+            self.waiting.append(self._rank(name))
+            self.reserved.append(name)
+
+    def cancel(self, name):
+        with self.cv:
+            if name in self.reserved:
+                self.reserved.remove(name)
+                self.waiting.remove(self._rank(name))
+                self.cv.notify_all()
+
+    def take(self, name):
+        """Wait for the lane and hold it; the seconds waited."""
+        rank = self._rank(name)
+        t = time.time()
+        with self.cv:
+            if name in self.reserved:
+                self.reserved.remove(name)
+            else:
+                self.waiting.append(rank)
+            while self.busy or min(self.waiting) < rank:
+                self.cv.wait()
+            self.waiting.remove(rank)
+            self.busy = True
+        return time.time() - t
+
+    def give(self, again=None):
+        """Free the lane; with `again` (the step's name) keep that step's place for its next download, so a step
+        after it in the order does not slip in between two of its files."""
+        with self.cv:
+            if again:
+                self.waiting.append(self._rank(again))
+                self.reserved.append(again)
+            self.busy = False
+            self.cv.notify_all()
+
+    def turn(self, name, again=False, waited=None):
+        """A with-block holding the lane; `waited(seconds)` is told how long it waited."""
+        lane = self
+
+        class _Turn:
+            def __enter__(self):
+                w = lane.take(name)
+                if waited:
+                    waited(w)
+                return self
+
+            def __exit__(self, *a):
+                lane.give(name if again else None)
+                return False
+        return _Turn()
+
+
 class Work:
     STEPS = ["network", "uv", "python", "engines", "yt-dlp", "node", "defuddle", "browser", "ocr data", "check"]
 
@@ -1353,6 +1436,9 @@ class Work:
         self.d, self.run, self.skill = d, run, skill_version
         self.t0 = time.time()
         self.lock = threading.RLock()            # one writer of the logs and the state at a time
+        self._tl = threading.local()             # each branch's own last installer output (sh)
+        self.lines = {}                          # step lines that wait for the steps before them
+        self.next_line = 0
         self.running = []
         self.problems = []
         self.parts = {}
@@ -1399,8 +1485,9 @@ class Work:
             _write_json(os.path.join(self.d, "setup.state"), st)
 
     def step(self, name, fn, need=None):
-        """One step: it runs, or is skipped when the step it needs did not succeed; its line goes
-        to the log when it ends (the branches' lines in the order they end)."""
+        """One step: it runs, or is skipped when the step it needs did not succeed; its line goes to the log when
+        it and the steps before it have ended (line). Its seconds are its own: not the time it waited for the lane."""
+        waited = 0.0
         if need and not self.parts.get(need, {}).get("ok"):
             ok, note, took = False, "skipped: no %s" % need, 0.0
         else:
@@ -1408,50 +1495,120 @@ class Work:
                 self.running.append(name)
             self.state(done=False)
             t = time.time()
+            self._tl.waited = 0.0
             try:
                 ok, note = fn()
             except Exception as e:                             # noqa: BLE001
                 ok, note = False, "failed: %s: %s" % (type(e).__name__, str(e)[:160])
                 self.log(note)
-            took = time.time() - t
+            waited = self._tl.waited
+            took = time.time() - t - waited
             with self.lock:
                 self.running.remove(name)
         with self.lock:
             self.parts[name] = {"ok": bool(ok), "note": redact(note), "seconds": round(took, 1)}
+            if waited >= 0.5:
+                self.parts[name]["waited"] = round(waited, 1)
             # a step that did not work says so on its own line (the line used to be the note alone)
-            self.say("  %2d/%d %-9s %s%s%s" % (self.STEPS.index(name) + 1, len(self.STEPS), name,
-                                              "" if ok or str(note).startswith("skipped") else "FAILED: ", note,
-                                              (" (%.0f s)" % took) if took >= 2 else ""))
+            self.line(name, "  %2d/%d %-9s %s%s%s" % (self.STEPS.index(name) + 1, len(self.STEPS), name,
+                                                     "" if ok or str(note).startswith("skipped") else "FAILED: ",
+                                                     note, (" (%.0f s)" % took) if took >= 2 else ""))
         self.state(done=False)
         return bool(ok)
+
+    def line(self, name, text):
+        """A step's line. In a whole run (go: every step of STEPS gets its part, run or skipped) the lines come in the
+        order of STEPS whatever order the steps end in: a line waits for the steps before it. A step run alone says
+        its line at once."""
+        with self.lock:
+            if not getattr(self, "ordered", False):
+                self.say(text)
+                return
+            self.lines[self.STEPS.index(name)] = text
+            while self.next_line < len(self.STEPS) and self.STEPS[self.next_line] in self.parts:
+                if self.next_line in self.lines:
+                    self.say(self.lines.pop(self.next_line))
+                self.next_line += 1
 
     def lack(self, part, why, fix=""):
         with self.lock:                          # (setup.json's problems reach the report: addresses as say() has them)
             self.problems.append({"part": part, "why": redact(why), "fix": redact(fix)})
 
-    def sh(self, cmd, timeout=900, env=None, cwd=None):
-        """Run an installer; its output goes to setup-detail.log. (returncode, the last lines)."""
+    def sh(self, cmd, timeout=900, env=None, cwd=None, lane=None, done=None):
+        """Run an installer; its output goes to setup-detail.log. (returncode, the last lines). With `lane` (a step's
+        name) while the steps overlap, the command holds the lane - one download at a time - until a line of its
+        output matches `done` (its downloads have ended, the rest is work on this machine), else to its end."""
         self.log("$ " + redact(" ".join(str(c) for c in cmd)))
-        try:
-            p = subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, timeout=timeout, env=env or self.env, cwd=cwd or self.d)
-            out = p.stdout.decode("utf-8", "replace")
-            rc = p.returncode
-        except subprocess.TimeoutExpired as e:
-            out, rc = (e.output or b"").decode("utf-8", "replace") + "\n(timed out)", -1
-        except OSError as e:
-            out, rc = str(e), -1
-        self.detail.write(out[-20000:] + "\n")
-        self.detail.flush()
-        if rc != 0 and not getattr(self, "cert_noted", False) and CERT_FAILURE.search(out):
-            self.cert_noted = True              # once: every step behind such a proxy fails the same way
+        if lane and getattr(self, "lane", None):
+            rc, out = self._streamed([str(c) for c in cmd], timeout, env or self.env, cwd or self.d, lane, done)
+        else:
+            try:
+                p = subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, timeout=timeout, env=env or self.env, cwd=cwd or self.d)
+                out = p.stdout.decode("utf-8", "replace")
+                rc = p.returncode
+            except subprocess.TimeoutExpired as e:
+                out, rc = (e.output or b"").decode("utf-8", "replace") + "\n(timed out)", -1
+            except OSError as e:
+                out, rc = str(e), -1
+        with self.lock:
+            self.detail.write(out[-20000:] + "\n")
+            self.detail.flush()
+            first = rc != 0 and not getattr(self, "cert_noted", False) and bool(CERT_FAILURE.search(out))
+            if first:
+                self.cert_noted = True          # once: every step behind such a proxy fails the same way
+        if first:
             self.say("  a download failed on a certificate: behind a proxy that inspects TLS its root certificate "
                      "must be in this machine's own store (uv and Node are told to use it, unless UV_SYSTEM_CERTS or "
                      "NODE_USE_SYSTEM_CA is set); a file holding the root can also be named in SSL_CERT_FILE and "
                      "NODE_EXTRA_CA_CERTS")
-        self.full = out                         # the whole of it, for what the last three lines cannot say
+        self._tl.full = out                     # the whole of it, for what the last three lines cannot say
         tail = [ln.strip() for ln in out.strip().splitlines() if ln.strip()]
         return rc, " | ".join(tail[-3:])[-400:]
+
+    def fetching(self, step, cmd, done=None, **kw):
+        """sh() for an installer that downloads: while the steps overlap it holds the lane until `done` is in its
+        output (one after another, it is plain sh())."""
+        if getattr(self, "lane", None):
+            return self.sh(cmd, lane=step, done=done, **kw)
+        return self.sh(cmd, **kw)
+
+    def _streamed(self, cmd, timeout, env, cwd, lane, done):
+        import threading
+        self._waited(self.lane.take(lane))
+        held = [True]
+
+        def give():
+            if held[0]:
+                held[0] = False
+                self.lane.give()
+        try:
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 env=env, cwd=cwd)
+        except OSError as e:
+            give()
+            return -1, str(e)
+        fired = []
+
+        def kill():
+            fired.append(1)
+            p.kill()
+        timer = threading.Timer(timeout, kill)
+        timer.start()
+        chunks = []
+        try:
+            for raw in iter(p.stdout.readline, b""):
+                chunks.append(raw)
+                if held[0] and done is not None and done.search(raw.decode("utf-8", "replace")):
+                    give()
+            rc = p.wait()
+        finally:
+            timer.cancel()
+            give()
+        out = b"".join(chunks).decode("utf-8", "replace")
+        if fired:
+            out, rc = out + "\n(timed out)", -1
+        return rc, out
 
     # the steps
     def network(self):
@@ -1526,7 +1683,8 @@ class Work:
         os.makedirs(dl, exist_ok=True)
         why = ""
         try:
-            whl = self._uv_wheel(dl)
+            with self.dl("uv"):
+                whl = self._uv_wheel(dl)
             tmp = os.path.join(dl, "uv-unpack")
             shutil.rmtree(tmp, ignore_errors=True)
             unpack(whl, tmp)
@@ -1581,8 +1739,9 @@ class Work:
         # --no-bin --no-registry: nothing outside our folder (by default uv puts python3.13 into
         # ~/.local/bin and registers the Python in Windows' registry). Never `uv python uninstall`:
         # with its own install folder it dropped another uv Python's registry entry
-        rc, out = self.sh([self.uv_exe, "python", "install", PYTHON_VERSION, "--managed-python",
-                           "--no-bin", "--no-registry"], timeout=900)
+        with self.dl("python"):
+            rc, out = self.sh([self.uv_exe, "python", "install", PYTHON_VERSION, "--managed-python",
+                               "--no-bin", "--no-registry"], timeout=900)
         # uv 0.13.9 ends with "Missing expected target directory for Python minor version link"
         # in a folder a packaged Windows app keeps as its private copy (anything its processes
         # write under AppData, where READ_PAGE_HOME may still point), the Python installed and
@@ -1627,7 +1786,7 @@ class Work:
             shutil.copy2(LOCK_FILE, os.path.join(env, ENV_LOCK))
         except OSError as e:
             self.log("lock copy: %s" % e)
-        rc, out = self.sh(lock_command(self.uv_exe, py))
+        rc, out = self.fetching("engines", lock_command(self.uv_exe, py), UV_PREPARED)
         failed = []
         if rc != 0:
             self.log("the whole set did not install; one package at a time")
@@ -1638,9 +1797,9 @@ class Work:
                 if not pin:
                     failed.append((name, "error: %s is not in the lock" % name))
                     continue
-                rc1, out1 = self.sh(top_command(self.uv_exe, py, top, pin))
+                rc1, out1 = self.fetching("engines", top_command(self.uv_exe, py, top, pin), UV_PREPARED)
                 if rc1 != 0:
-                    failed.append((name, self.full))
+                    failed.append((name, self._tl.full))
         self.env_rel, self.env_py = rel, py
         self.info.update(env=rel, python=os.path.relpath(py, self.d).replace(os.sep, "/"))
         self.info.pop("pandoc", None)           # an environment of before 2026-11-21 named its pandoc
@@ -1656,7 +1815,11 @@ class Work:
         return out.split(" | ")[-1].strip() if rc == 0 else "3"
 
     def ytdlp(self):
-        ok, note = ytdlp_update(self.d, self.uv_exe, self.env_py, self.env, self.sh,
+        def sh(cmd, **kw):                     # its installs fetch: they take the lane, its version asks do not
+            if "install" in cmd:
+                return self.fetching("yt-dlp", cmd, UV_PREPARED, **kw)
+            return self.sh(cmd, **kw)
+        ok, note = ytdlp_update(self.d, self.uv_exe, self.env_py, self.env, sh,
                                 lock=os.path.join(at(self.d, self.env_rel), ENV_LOCK))
         if not ok:
             self.lack("yt-dlp", note, "readpage.py --setup")
@@ -1682,12 +1845,14 @@ class Work:
                 self.info["node_bin"] = self.prev["node_bin"]
                 return True, "node %s" % out.strip()
         try:
-            self.node_bin = self._node_official()
+            with self.dl("node"):
+                self.node_bin = self._node_official()
             src = "%s, SHA256 pinned" % self.node_source
         except Exception as e:                                 # noqa: BLE001
             self.log("nodejs.org: %s" % e)
             try:
-                self.node_bin = self._node_wheel()
+                with self.dl("node"):
+                    self.node_bin = self._node_wheel()
                 src = "nodejs-wheel-binaries from PyPI (nodejs.org gave none: %s)" % str(e)[:80]
             except Exception as e2:                            # noqa: BLE001
                 self.lack("defuddle", "no Node: nodejs.org (%s) and PyPI (%s) failed" % (str(e)[:80], str(e2)[:80]),
@@ -1723,7 +1888,8 @@ class Work:
         why = []
         for registry in hosts:
             try:
-                fetch("%s/npm/-/npm-%s.tgz" % (registry.strip().rstrip("/"), NPM_VERSION), arc, None, timeout=300)
+                with self.dl("defuddle"):
+                    fetch("%s/npm/-/npm-%s.tgz" % (registry.strip().rstrip("/"), NPM_VERSION), arc, None, timeout=300)
                 check_integrity(arc, NPM_INTEGRITY)
                 break
             except Exception as e:                             # noqa: BLE001
@@ -1826,7 +1992,8 @@ class Work:
         _write_json(os.path.join(root, "package.json"), npm_package())
         shutil.copyfile(NPM_LOCK, os.path.join(root, "package-lock.json"))
         env = dict(self.env, PATH=os.path.dirname(node) + os.pathsep + self.env.get("PATH", ""))
-        rc, out = self.sh(defuddle_command(node, cli, root), env=env)
+        with self.dl("defuddle"):
+            rc, out = self.sh(defuddle_command(node, cli, root), env=env)
         lacks = npm_tree_lacks(root, lock)
         if rc != 0 or lacks or not os.path.isfile(shim):
             why = ("npm did not install it: " + out[-120:]) if rc != 0 else (
@@ -1844,7 +2011,8 @@ class Work:
         if any(p.get("part") == "browser" for p in self.problems):      # playwright itself did not install
             return False, "skipped: playwright is not installed here (said above)"
         self.info["browsers"] = "browsers"
-        rc, out = self.sh([py, "-E", "-m", "playwright", "install", BROWSER], timeout=1200)
+        rc, out = self.fetching("browser", [py, "-E", "-m", "playwright", "install", BROWSER], PLAYWRIGHT_FETCHED,
+                                 timeout=1200)
         if rc != 0:
             # where Playwright has no build for this distribution (it says "does not support") the machine's own
             # Chromium is the way; where the download failed, once more or through a mirror first
@@ -1879,7 +2047,8 @@ class Work:
                 got.append(lang)
                 continue
             try:
-                fetch(tessdata_url(lang, self.env), dest, pin[0], timeout=300)
+                with self.dl("ocr data", again=True):
+                    fetch(tessdata_url(lang, self.env), dest, pin[0], timeout=300)
                 got.append(lang)
             except Exception as e:                             # noqa: BLE001
                 bad.append(lang)
@@ -2040,12 +2209,61 @@ class Work:
             if self.ytlock is None:
                 self.say("it has not ended in %d s; going on" % seconds)
 
+    def overlapped(self):
+        """One download at a time (the lane), each step's local work beside the downloads after it: uv, Python and
+        the engines on one chain; once the engines are in, the browser, the OCR packs, defuddle and yt-dlp take the
+        lane in that order, and what each does on this machine - the browser's archive unpacked, Node, npm's tarball
+        unpacked, yt-dlp's version asked - runs beside the next one's download. Two downloads at once were measured
+        slower than one after the other: the engines' wheels took 42 s instead of 22 beside the OCR packs, uv's wheel
+        20 s instead of 3 (a connection that started beside another crept at 1 MB/s for ten seconds)."""
+        import threading
+        self.lane = Lane(["network", "uv", "python", "engines", "browser", "ocr data", "yt-dlp", "defuddle"])
+
+        def node_then_defuddle():
+            self.step("node", self.node)
+            self.step("defuddle", self.defuddle, need="node")
+
+        def ocr():
+            self.step("ocr data", self.ocr_data)
+            self.lane.cancel("ocr data")            # the place its last pack kept
+
+        def beside(target, *args):
+            t = threading.Thread(target=target, args=args, daemon=True)
+            t.start()
+            side.append(t)
+
+        side = []
+        self.step("uv", self.uv)
+        self.step("python", self.python, need="uv")
+        self.lane.reserve("engines")                # the wheels first: the packs come while uv links them in
+        beside(ocr)
+        self.step("engines", self.engines, need="python")
+        self.lane.cancel("engines")                 # (an engines step that did not download)
+        self.lane.reserve("browser")
+        beside(node_then_defuddle)
+        beside(self.step, "yt-dlp", self.ytdlp, "engines")
+        self.step("browser", self.browser, need="engines")
+        self.lane.cancel("browser")
+        for t in side:
+            t.join()
+        self.lane = None
+
+    def dl(self, name, again=False):
+        """The lane for a download of step `name` (one download at a time), or nothing to wait for one after another;
+        `again`: more of the step's downloads follow (Lane.give)."""
+        lane = getattr(self, "lane", None)
+        return lane.turn(name, again, self._waited) if lane else _nothing()
+
+    def _waited(self, seconds):
+        self._tl.waited = getattr(self._tl, "waited", 0.0) + seconds
+
     def go(self):
-        """The steps one after another. Side by side was measured (2026-11-19, from nothing into
-        fresh folders on one Windows machine: 62 and 68 s against 68 and 65 one after another; WSL 83 against 79):
-        no gain - the link is the limit (9 MB/s, no faster with four downloads at once), about
-        48 s of the 65 are downloads, and the branches only shared it; only the check's engines
-        answer side by side."""
+        """Every step, overlapped (see overlapped), or one after another with READ_PAGE_SETUP_SEQUENTIAL. Side by
+        side, every step's downloads at once, was measured (2026-11-19, from nothing into fresh folders on one Windows
+        machine: 62 and 68 s against 68 and 65 one after another; WSL 83 against 79): no gain - the link is the limit
+        (9 MB/s, no faster with four downloads at once), about 48 s of the 65 are downloads, and the branches only
+        shared it; the check's engines answer side by side."""
+        self.ordered = True                    # the steps' lines in the order of STEPS (line)
         self.wait_updater()
         self.note_sources()
         ok_net = self.step("network", self.network)
@@ -2053,7 +2271,7 @@ class Work:
             for name in self.STEPS[1:]:
                 with self.lock:
                     self.parts[name] = {"ok": False, "note": "skipped"}
-        else:
+        elif os.environ.get("READ_PAGE_SETUP_SEQUENTIAL"):          # (prototype: the A/B's other arm)
             self.step("uv", self.uv)
             self.step("python", self.python, need="uv")
             self.step("engines", self.engines, need="python")
@@ -2062,6 +2280,8 @@ class Work:
             self.step("defuddle", self.defuddle, need="node")
             self.step("browser", self.browser, need="engines")
             self.step("ocr data", self.ocr_data)
+        else:
+            self.overlapped()
         self.step("check", self.check)
         ready = bool(self.parts.get("engines", {}).get("ok")) and getattr(self, "env_py", "")
         if ready:
