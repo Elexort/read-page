@@ -27,7 +27,7 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external
 - `--allow-external` only for a public page - not an internal address, not a link with a token in
   it: then remote readers and archives step in when local engines fail. Without it nothing
   leaves the machine; forgetting it costs a call.
-- Give it 2 minutes: a read stops itself within 55 s; raise a shorter timeout.
+- Give the command a timeout of 2 minutes, raising a shorter one; the read itself stops within 55 s.
 - Do not pipe the output (`| head`, `| Select-Object`): a pipe can garble UTF-8 and cut off
   `next:`.
 
@@ -43,9 +43,10 @@ outline (line, heading): …
 python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 --chars 7900 --file content.md
 ```
 
-- The rest of a long text, when you need it: run the command under `next:` (the saved copy, not fetched again); `EOF`
-  marks the end; `--from N` goes to line N (the outline names them). For more at once raise `--chars` in it (7 900
-  fits every tool): to your tool's output limit if you know it, else to about 20 000. If an answer comes back cut (a
+- The rest of a long text, when you need it: run the command under `next:`, which goes on where this answer stopped
+  (the saved copy, not fetched again); `EOF` marks the end; `--from N` jumps to line N (the outline's numbers). For
+  more at once raise `--chars` in it (7 900 fits every tool, 7 000 is the least): to your tool's output limit if you
+  know it, else to about 20 000. If an answer comes back cut (a
   gap, a note like `truncated` or `omitted`) or saved to a file, go on where the text you saw breaks off - `--from
   "<a few words in a row of the last line before the gap>"`, words as they stand that hold no `$`, backtick or quote,
   or the same `--from` if its start is missing - with the last `--chars` that came back whole (7 900, the default, if
@@ -73,8 +74,8 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 -
 
 Every status but `ok` has a `reason:` line; `advice:`, on any status, names the next step. `missing:` and
 `improve:` name a tool the machine lacks: on the user's yes `readpage.py --setup` installs all
-(~0.5 GB download, no admin), naming what it cannot. Exit code 0: an answer; 2: a wrong
-call.
+(~0.5 GB download, no admin), naming what it cannot; a key is a paid service's, the user's own. Exit
+code 0: an answer; 2: a wrong call.
 
 ## Rules
 

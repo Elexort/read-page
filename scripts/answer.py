@@ -371,7 +371,9 @@ def header(manifest, view, total_lines, text_bytes):
             # heard: a model could not tell whether a recipe's "0.2 g of active dry yeast" was said or misheard, so an
             # automatic track says so beside it (KNOWN-ISSUES 327); content.track stays the track's name
             track = str(content["track"])
-            first.append(track + (": numbers and names may be misheard" if ", automatic" in track else ""))
+            # a person's track said its language alone, and a model could not tell whose it is (STRESS-FINDINGS 33)
+            first.append(track + (": numbers and names may be misheard" if ", automatic" in track else
+                                  "" if "machine-translated" in track else ": the video's own, not speech recognition"))
     stamp = str((m.get("archive") or {}).get("timestamp") or "")
     if stamp:
         first.append("archive copy of %s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]) if len(stamp) >= 8
