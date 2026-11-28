@@ -1220,8 +1220,18 @@ check("SKILL.md says what SKILL_DIR is, by its command", re.search(r"`SKILL_DIR`
 # page.md" after the engine is (KNOWN-ISSUES 331)
 flat = " ".join(skill.split())
 check("SKILL.md: advice on any status, --from N for an outline's line, + N blocks of page.md said",
-      "`advice:`, on any status, names the next step" in flat and "`--from N` goes to line N" in flat
+      "`advice:`, on any status, names the next step" in flat and "`--from N` jumps to line N" in flat
       and "`+ N blocks of page.md`: paragraphs the extractor missed, put back" in flat, "")
+# what agents of the 0.5.1 stress round misread (KNOWN-ISSUES 359): "Give it 2 minutes: a read stops itself within
+# 55 s" as two limits; whether next: or the outline's line goes on; --chars below its least; and a key named by improve:
+# as a step to take, where it is a paid service's (357)
+rest_ = " ".join(next((p for p in skill.split("\n- ") if p.startswith("The rest of a long text")), "").split())
+check("SKILL.md: the command's timeout and the read's own stop told apart; next: goes on where the answer stopped, "
+      "the outline's numbers jump; --chars' least; a key is a paid service's, the user's own (KNOWN-ISSUES 357, 359)",
+      "Give the command a timeout of 2 minutes" in flat and "the read itself stops within 55 s" in flat
+      and "Give it 2 minutes" not in flat and "which goes on where this answer stopped" in rest_
+      and "(the outline's numbers)" in rest_ and "7 000 is the least" in rest_
+      and "a key is a paid service's, the user's own" in flat, rest_[:160])
 example = re.search(r"(?s)```\nread-page · ok · .*?\n```", skill)
 ex_rows = example.group(0).split("\n")[1:-1] if example else []
 check("SKILL.md's example answer ends as an answer does: `── next: line N of T ──`, then the command alone",

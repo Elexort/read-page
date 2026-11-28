@@ -8891,7 +8891,9 @@ def gaps(c, ctx):
                                % (ctx["pdf_tables"], "" if ctx["pdf_tables"] == 1 else "s",
                                   "s" if ctx["pdf_tables"] == 1 else "")})
     if ctx.get("blocked") and not any(c["keys"].get(READER_KEYS[n]) for n in KEY_NEEDED):
-        spec_i.append({"what": "blocked-pages", "fix": "FIRECRAWL_API_KEY",
+        # the key alone read as a step to take: two agents of eight took it for a rule's breach (STRESS-FINDINGS 27)
+        spec_i.append({"what": "blocked-pages", "fix": "FIRECRAWL_API_KEY: a paid service, the user's own key "
+                                                       "(one credit a page)",
                        "gain": "pages no local engine can read (Stack Overflow class)"})
     if ctx.get("video") and not cli.get("yt-dlp"):
         spec_m.append({"what": "video", "fix": fix("yt-dlp", "pip install yt-dlp"), "gain": "subtitle transcript"})

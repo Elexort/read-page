@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **`improve:` says that a reader's key is a paid service's, the user's own** (KNOWN-ISSUES 357): the line named
+  `FIRECRAWL_API_KEY` alone, and SKILL.md said that `--setup` installs what `missing:` and `improve:` name; two agents of
+  eight in the stress round for 0.5.1 read the key as a step their rules forbade. The line says `FIRECRAWL_API_KEY: a
+  paid service, the user's own key (one credit a page)`, and SKILL.md that a key is a paid service's, the user's own.
+- **A person's subtitle track is named as the video's own** (KNOWN-ISSUES 358): the answer's first line said
+  `subtitles en-US` and nothing more, where an automatic track's says its numbers and names may be misheard, and an
+  agent could not tell whose track it read. It says `subtitles en-US: the video's own, not speech recognition`.
+- **SKILL.md tells the command's timeout from the read's own stop, and what `next:` does** (KNOWN-ISSUES 359): "Give it
+  2 minutes: a read stops itself within 55 s" read as two limits; it says to give the command a timeout of 2 minutes,
+  and that the read itself stops within 55 s. The command under `next:` goes on where the answer stopped, `--from N`
+  jumps to an outline's line, and 7 000 is `--chars`' least; references/answer.md says what `server:markdown` is.
+  6 412 -> 6 540 bytes.
 - **After a cut, `--from` takes a few words of the line, with no `$` in them** (KNOWN-ISSUES 303): SKILL.md said to go
   on with `--from "<words of the last line before the gap>"`, and a model that quotes a whole line hands its shell a `$`
   or a backtick inside double quotes, which bash and PowerShell expand before the skill sees the words: the quote is not

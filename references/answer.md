@@ -134,6 +134,8 @@ build); `(server; browser's text no better)`: the browser ran and its text was n
 (`content.source`; an `--alternate` read named the extractor alone, KNOWN-ISSUES 330). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
+`server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
+the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor.
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments). `maybe a fragment: the text is 12% of the page's words`
@@ -394,8 +396,9 @@ track: `subtitles en` (a person's), `subtitles fr, automatic` (speech recognitio
 track in the speaker's own language, a human one first, is read before it), `subtitles zh-Hans, machine-translated
 from en` (YouTube's translation, read only when the video has no other track); `content.track`. An automatic track
 adds `: numbers and names may be misheard` there (speech recognition's words are what it heard - a model could not
-tell whether a recipe's "0.2 g of active dry yeast" was said or misheard, KNOWN-ISSUES 327); `content.track` keeps
-the name alone. No captions: the page is read as a page (description, comments) and
+tell whether a recipe's "0.2 g of active dry yeast" was said or misheard, KNOWN-ISSUES 327), and a person's track
+`: the video's own, not speech recognition` (a model could not tell whose `subtitles en-US` was, KNOWN-ISSUES 358);
+`content.track` keeps the name alone. No captions: the page is read as a page (description, comments) and
 `signals.no_transcript` says why. A video that has not
 premiered, a site that refused the request and any other error yt-dlp stopped with are said in its words, with an
 `advice:` (`--refresh` once the video has started or the refusal has passed; [video.md](video.md)). A video URL

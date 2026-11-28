@@ -442,6 +442,14 @@ try:
           "nothing (it said `subtitles en, automatic` alone)",
           "· subtitles en, automatic: numbers and names may be misheard ·" in h_auto and "misheard" not in h_human,
           h_auto)
+    # a person's track said `subtitles en-US` and nothing more: the stress round's agent could not tell whose it is
+    # (STRESS-FINDINGS 33). It says the video's own, not speech recognition; a machine translation keeps its words
+    h_tr = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp",
+                                                          "track": "subtitles zh-Hans, machine-translated from en"}},
+                              "content.md", 75, 7188)[0]
+    check("... a person's track says it is the video's own, not speech recognition; a machine translation does not",
+          "· subtitles en: the video's own, not speech recognition ·" in h_human and "video's own" not in h_auto
+          and "video's own" not in h_tr, "%s | %s" % (h_human, h_tr))
     human_zh = dict(dub, subtitles={"zh-Hant": [{"ext": "vtt", "name": "Chinese (Traditional)"}]})
     on_zh = dict(on8, **{"zh-Hant": {"vtt": cues("人工字幕")}})
     got, calls, _ = yt_video(human_zh, on_zh, lang="en")

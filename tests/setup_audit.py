@@ -153,6 +153,13 @@ check("empty machine + a video: yt-dlp is asked for", "video" in m or "video" in
 m, i, text = gaps_for(mod, empty, {"blocked": True})
 check("empty machine + a wall: the paid key is named as an option",
       "FIRECRAWL_API_KEY" in text, text[:90])
+# the line named the key alone, and two agents of the stress round for 0.5.1 took it for a step they may not take:
+# it says the key is a paid service's and the user's own (STRESS-FINDINGS 27)
+blocked_line = mod.answer.header({"status": "blocked", "content": {"engine": "none"},
+                                  "improve": mod.gaps(empty, {"blocked": True})[1]}, "content.md", 0, 0)
+check("... and its improve: line says it is a paid service, the user's own key",
+      any(r.startswith("improve: blocked-pages") and "paid service" in r and "user's own" in r
+          for r in blocked_line), str([r for r in blocked_line if r.startswith("improve")])[:200])
 m, i, text = gaps_for(mod, dict(caps_of(libs=True), libs=dict(caps_of(libs=True)["libs"], pymupdf4llm=False)),
                       {"kind_doc": True, "pdf_tables": 3})
 check("a PDF whose pages look like tables, no layout model: what reads a table is asked for",
