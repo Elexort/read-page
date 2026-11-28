@@ -131,7 +131,8 @@ TOOLS = [
                 "file": {"type": "string", "enum": ["content.md", "page.md"],
                          "description": "which text to answer with: content.md (the text, default) or page.md (the whole page)"},
                 "from": {"type": ["integer", "string"], "minimum": 1,
-                         "description": "start the text at this line of the saved copy (no network), or at the line "
+                         "description": "start the text at this line of the saved copy (the page is not fetched "
+                                        "again), or at the line "
                                         "that holds this piece of text (a quote, a heading, a marker such as "
                                         "\"[tab · Plans]\" or \"[img #3]\"); the answer names the next line"},
                 "chars": {"type": "integer",
@@ -743,7 +744,7 @@ def tool_read_url(args):
     if quote:
         argv.append("--from=" + quote)          # the saved copy, from the line holding the quote
     elif start > 1:
-        argv += ["--from", str(start)]          # a continuation reads the saved copy: no network
+        argv += ["--from", str(start)]          # a continuation reads the saved copy: the page is not fetched again
     if chars != answer.BUDGET_CHARS:
         argv += ["--chars", str(chars)]         # the window's pictures are the block's of that size
     if view:

@@ -497,9 +497,25 @@
         "screenshots": {
           "type": "integer"
         },
-        "screenshot_tiles_needed": {
+        "screens": {
           "type": "integer",
-          "description": "how many tiles the page has, when fewer were returned than that"
+          "description": "how many screens of a 1280x784 window the screenshots hold (two glued into one picture)"
+        },
+        "screens_needed": {
+          "type": "integer",
+          "description": "how many screens the page has, when fewer were taken: N was smaller, or the read's deadline ended the loop"
+        },
+        "huge": {
+          "type": "string",
+          "description": "a page over 3 MB of HTML: its whole text is the answer and no extractor runs (--alternate runs them)"
+        },
+        "extract_late": {
+          "type": "string",
+          "description": "defuddle did not finish before the read's deadline; the text is the whole page"
+        },
+        "type_conflict": {
+          "type": "boolean",
+          "description": "the bytes and the Content-Type name different kinds of file, or a binary type in the header holds an HTML page"
         },
         "screenshots_format": {
           "type": "string"
