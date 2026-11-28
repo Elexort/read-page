@@ -185,7 +185,7 @@ jobs:
 
   browser:
     # The browser tier on all three systems: the one thing Windows-only testing cannot prove.
-    # macOS lives in macos.yml, started by hand before a release.
+    # macOS lives in macos.yml: every push to dev, or by hand from the Actions tab.
     name: browser (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:

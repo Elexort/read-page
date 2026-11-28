@@ -147,10 +147,10 @@ MEDIA_LIMIT = 100 * 1024 * 1024    # cap per image/audio/video file WITHOUT --do
 PAGE_LIMIT = MAX_DOWNLOAD          # total picture budget for one page WITHOUT --download
 SPOOL_INMEM = 8 * 1024 * 1024      # bodies up to this stay in memory, bigger ones go to disk
 
-# Every step has its own bound and there is no whole-run deadline: a stopwatch cannot
-# tell a slow success from a hang, but a step can. Worst case, all of them in a row:
-# HTTP 20 + converters 10 + browser 20 + readers 20 + archive 20 + pictures 4, about 105 s - under
-# the 120 s an agent's shell tool waits by default. --download lifts the bounds on purpose.
+# Every step has its own bound, a fuse against a stuck tool: a stopwatch cannot tell a slow success
+# from a hang, but a step can. Above them the read's deadline (budget.py: 55 s for every read, the CLI
+# and MCP alike) gives each step the smaller of its bound and what is left. --download lifts the
+# bounds and the deadline on purpose.
 HTTP_CONNECT_TIMEOUT = 7.5         # TCP/TLS connect, one attempt
 HTTP_STEP_SECONDS = 45             # a fuse for the HTTP step; the read's deadline ends it first
 HTTP_RESERVE_TAILS = 2.3           # the HTTP step leaves the extraction and the tail 2.3 tails (14 s)
@@ -10322,7 +10322,8 @@ def main(argv=None):
     ap.add_argument("--file", default="", metavar="{content.md,page.md}",
                     help="which text to print: content.md (the text, default) or page.md (the whole page)")
     ap.add_argument("--from", dest="from_line", default="0", metavar="N",
-                    help="print the block that starts at line N of the saved copy (no network), or at the line "
+                    help="print the block that starts at line N of the saved copy (the page is not fetched again), "
+                         "or at the line "
                          "that holds a piece of text: --from \"words of a line\", --from \"[tab · Plans]\", "
                          "--from \"[img #3]\"")
     ap.add_argument("--chars", dest="chars", default="", metavar="C",
@@ -10539,8 +10540,9 @@ def read(args):
     except OSError as e:
         debuglog.exc("page lock", e)
     if args.from_line and not args.refresh:
-        # a continuation reads the copy the first answer came from: no network, no cache expiry,
-        # so the line numbers it was given still point at the same text
+        # a continuation reads the copy the first answer came from: the page is not fetched again (only
+        # the block's pictures are, row 332) and the cache does not expire, so the line numbers it was
+        # given still point at the same text
         saved = args.dir or page_dir(url)
         prev = load_manifest(saved)
         if prev and os.path.isfile(os.path.join(saved, answer_view(prev, saved, args.file, True))):

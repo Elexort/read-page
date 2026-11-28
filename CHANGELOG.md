@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **The manifest's schema has every signal the code writes** (KNOWN-ISSUES 360): `screens`, `screens_needed`,
+  `huge`, `extract_late` and `type_conflict` were missing from `references/manifest-schema.json`, whose `signals`
+  allow no other key, so a manifest with screenshots or of a page over 3 MB of HTML failed it; the stale
+  `screenshot_tiles_needed` is gone. A check reads every key the scripts write into `signals`.
+- **A continuation is not said to use no network** (KNOWN-ISSUES 361): it downloads the pictures of the block it
+  prints; `--from`'s help, the MCP `read` tool and README say the page is not fetched again.
+- **README says what is true now** (the README pass for 0.5.1): the MCP config with `-X utf8`, both tools' `chars`,
+  `--ocr N` among the flags, the readers that need a key, the browser's 25 s and `--download`'s lack of a
+  deadline, a fragment's 35 %, Dailymotion, Twitch and OK.ru, ODS and ODP, a POSIX home made 0700, the `empty` and
+  `too_large` rows, an `ok` that says paywalled or redirected home, how a ZIP is updated, and the licences of
+  mutagen, chardet and certifi; SKILL.md says "under 35 %" where it said "under a third".
 - **`improve:` says that a reader's key is a paid service's, the user's own** (KNOWN-ISSUES 357): the line named
   `FIRECRAWL_API_KEY` alone, and SKILL.md said that `--setup` installs what `missing:` and `improve:` name; two agents of
   eight in the stress round for 0.5.1 read the key as a step their rules forbade. The line says `FIRECRAWL_API_KEY: a

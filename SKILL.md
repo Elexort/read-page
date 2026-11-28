@@ -63,7 +63,7 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 -
 
 | Status | Do |
 |---|---|
-| `ok` | answer from the text; `maybe a fragment: N% of the page's words` means under a third (a whole text holds more: menus and links fill the rest), so the answer shows `page.md` |
+| `ok` | answer from the text; `maybe a fragment: N% of the page's words` means under 35 % (a whole text holds more: menus and links fill the rest), so the answer shows `page.md` |
 | `blocked` | a wall: `--allow-external`; if given: "When nothing works" |
 | `login_required` | the user's account is needed: "When nothing works" |
 | `not_found` | report it |

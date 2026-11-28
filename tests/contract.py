@@ -1257,6 +1257,16 @@ import mcp_server                                              # noqa: E402
 read_says = " ".join(next((t["description"] for t in mcp_server.TOOLS if t["name"] == "read"), "").split())
 check("the MCP read tool's description says the same of a cut: the last chars that came back whole (KNOWN-ISSUES 280)",
       all(w in read_says for w in WHOLE_AGAIN) and "half" not in read_says, read_says[-160:])
+# a continuation downloads the pictures of the block it prints (row 332): "(no network)" in --from's help and in the
+# MCP read_url tool's `from` was untrue (KNOWN-ISSUES 361)
+from_says = " ".join(((mcp_server.TOOLS[0].get("inputSchema") or {}).get("properties") or {}).get("from", {})
+                     .get("description", "").split())
+help_from = " ".join(subprocess.run([sys.executable, "-X", "utf8", SCRIPT, "--help"], capture_output=True,
+                                    timeout=120).stdout.decode("utf-8", "replace").split())
+check("--from's help and the MCP tool's `from` say the page is not fetched again, not that no network is used "
+      "(KNOWN-ISSUES 361)", "saved copy (the page is not fetched again)" in from_says and "no network" not in from_says
+      and "saved copy (the page is not fetched again)" in help_from and "copy (no network)" not in help_from,
+      "%s | %s" % (from_says[:90], help_from[help_from.find("--from N"):][:120]))
 # to is gone (KNOWN-ISSUES 277): no description names it, the probe's - a page of probes read the normal way - neither
 probe_says = ((mcp_server.TOOLS[0].get("inputSchema") or {}).get("properties") or {}).get("probe", {}).get("description", "")
 check("the MCP probe's description names what a page of probes is read with, from and chars, not the gone to",

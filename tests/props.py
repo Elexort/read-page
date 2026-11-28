@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -29,6 +30,9 @@ for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug l
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "readpage.py")
 PY = [sys.executable, "-X", "utf8", SCRIPT]
+# how the scripts write a key of signals: manifest["signals"]["x"] = ..., signals["x"] += ..., sig.setdefault("x", ...)
+SIGNAL_WRITES = (re.compile(r'(?:\["signals"\]|\bsig(?:nals)?)\["(\w+)"\]\s*(?:=(?!=)|\+=)'),
+                 re.compile(r'(?:\["signals"\]|\bsig(?:nals)?)\.setdefault\("(\w+)"'))
 BUDGET_BYTES, BUDGET_LINES = 9980, 495     # the answer contract
 ok = failed = 0
 
@@ -662,6 +666,27 @@ def main():
           seen_manifests > 5 and not schema_errors,
           "%d manifests, %d errors%s" % (seen_manifests, len(schema_errors),
                                          (": " + schema_errors[0]) if schema_errors else ""))
+    # every key the scripts write into signals is in the schema, which allows no other (additionalProperties:
+    # false): screens, screens_needed, huge, extract_late and type_conflict were written and missing, so a manifest with
+    # screenshots, of a page over 3 MB of HTML or of a type its bytes contradict failed it, while the suite validated only
+    # the manifests its own reads made (KNOWN-ISSUES 360)
+    sig_schema = schema["properties"]["signals"]
+    written = {}
+    for name in sorted(os.listdir(os.path.join(ROOT, "scripts"))):
+        if name.endswith(".py"):
+            with open(os.path.join(ROOT, "scripts", name), encoding="utf-8") as fh:
+                for no, line in enumerate(fh, 1):
+                    for rx in SIGNAL_WRITES:
+                        for m in rx.finditer(line):
+                            written.setdefault(m.group(1), "%s:%d" % (name, no))
+    unknown = sorted("%s (%s)" % (k, v) for k, v in written.items() if k not in sig_schema["properties"])
+    check("every key the scripts write into signals is in the schema", len(written) > 40 and not unknown,
+          "%d keys; not in it: %s" % (len(written), ", ".join(unknown)[:240]))
+    sample = {"screens": 3, "screens_needed": 9, "type_conflict": True,
+              "huge": "the page is 6.1M of HTML; above 3.0M its whole text is the answer",
+              "extract_late": "defuddle did not finish before the read's deadline; the text is the whole page"}
+    serrs = validate(sample, sig_schema, "$.signals")
+    check("... and the five it lacked validate with the values the code writes", not serrs, str(serrs[:2]))
     # a PDF's signals.tables, as a read of a long PDF and of a ZIP of PDFs makes it: its page lists
     # are ranges ("28-600", not 573 numbers in every MCP answer), and the schema says so
     tm = load_module()
