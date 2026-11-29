@@ -486,6 +486,20 @@ try:
     check("two words and a broken connection are not a page", status(r) != "ok",
           "%s: %s" % (status(r), reason(r)[:60]))
 
+    # ------------------------------------------------ a CSV the server sends is read as its rows
+    # Eurostat's API answered `application/vnd.sdmx.data+csv`, and the read took it for HTML: its header and three rows
+    # came as one line of 316 B (the stress round for 0.5.2, task 5; KNOWN-ISSUES 373). text/csv went the same way
+    rows_csv = "DATAFLOW,geo,TIME_PERIOD,OBS_VALUE\r\nESTAT:UNE_RT_M,DE,2026-07,4.0\r\nESTAT:UNE_RT_M,DE,2026-08,4.1\r\n" \
+               "ESTAT:UNE_RT_M,DE,2026-09,4.1\r\n"
+    for path, ctype in (("/rates.csv", "text/csv; charset=utf-8"), ("/sdmx", "application/vnd.sdmx.data+csv; version=2.0.0")):
+        r_[path] = (200, {"Content-Type": ctype}, rows_csv.encode("utf-8"))
+        r = run_read(s.public.url(path))
+        text_csv = r.file("content.md")
+        check("a CSV the server sends (%s) is read as its rows, one a line" % ctype.split(";")[0],
+              status(r) == "ok" and "ESTAT:UNE_RT_M,DE,2026-08,4.1" in text_csv.split("\n")
+              and len([x for x in text_csv.split("\n") if x.startswith("ESTAT:")]) == 3,
+              "%s %s %r %s" % (status(r), (r.manifest.get("content") or {}).get("engine"), text_csv[:90], reason(r)[:90]))
+
     # ------------------------------------------------ the code of the tier that gave the text
     expect = {"/500": "error", "/503": "error", "/400": "error", "/401": "login_required",
               "/407": "login_required", "/403-long": "blocked", "/419": "blocked", "/451": "blocked",

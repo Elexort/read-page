@@ -600,6 +600,22 @@ try:
           eng == "reader:jina" and (text or "").startswith("# Doc\n") and "JINA-TEXT" in (text or "")
           and not re.search(r"(?m)^(Title|URL Source|Published Time|Markdown Content):", text or ""), repr((text or "")[:90]))
 
+    # the title heads a reader's text unless the text's first heading already says it: lib.ru's has a section heading
+    # 2 925 characters in, "## ПРОЗА, ПОЭЗИЯ", and its title "Lib.Ru: Библиотека Максима Мошкова" was lost with the
+    # envelope that held it (the bench of 2026-11-30, 69 of 71; KNOWN-ISSUES 372)
+    lib = ("[Проза](http://lib.ru/PROZA/) [Поэзия](http://lib.ru/POEZIQ/)\n\n" + "Новинки и разделы.\n\n" * 140
+           + "## ПРОЗА, ПОЭЗИЯ\n\nТексты.\n")
+    assert 2500 < lib.index("## ПРОЗА") < 3000, lib.index("## ПРОЗА")          # where lib.ru has it: 2 925
+    titled = [mod._titled(lib, "Lib.Ru: Библиотека Максима Мошкова"),
+              mod._titled("# Article name\n\nThe body.\n", "Article name | Site"),
+              mod._titled("## Article name\n\nThe body.\n", "Article name"),
+              mod._titled("The body, no heading.\n", "A title")]
+    check("a reader's text gets its title on top when its first heading is another (a section's), and no second one "
+          "when its heading is the title, with or without the site's name (KNOWN-ISSUES 372)",
+          titled[0].startswith("# Lib.Ru: Библиотека Максима Мошкова\n") and titled[1].startswith("# Article name\n")
+          and titled[1].count("# ") == 1 and titled[2].startswith("## Article name") and "# Article name\n\n##" not in titled[2]
+          and titled[3].startswith("# A title\n"), repr([t[:40] for t in titled]))
+
     # ------------------------------------------------ the server says the page is not there, the reader's copy too (24)
     mod.WAYBACK_URL = base + "/wayback"        # the archive has no copy here
     Api.mode = dict(ALL_WALL, jina="removed")

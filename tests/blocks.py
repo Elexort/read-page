@@ -398,12 +398,20 @@ CODE_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Code</titl
 
 
 def code_blocks(md):
-    """The lines of every fenced block of a text, each block a tuple."""
-    out = []
-    for b in blockrule.blocks(md):
-        ls = b.split("\n")
-        if len(ls) >= 3 and ls[0].startswith(("```", "~~~")) and ls[-1].strip().startswith(("```", "~~~")):
-            out.append(tuple(x.rstrip() for x in ls[1:-1]))
+    """The lines of every fenced block of a text, each block a tuple: by its fences, not by blank lines -
+    trafilatura 2.2 puts the next paragraph on the line after a closing fence, no blank line between (CI's job with
+    trafilatura alone, 2026-11-30)."""
+    out, inner, fence = [], None, ""
+    for ln in (md or "").split("\n"):
+        mark = re.match(r"^(```|~~~)", ln)
+        if inner is None:
+            if mark:
+                inner, fence = [], mark.group(1)
+        elif ln.strip().startswith(fence) and not ln.strip()[len(fence):].strip():
+            out.append(tuple(x.rstrip() for x in inner))
+            inner = None
+        else:
+            inner.append(ln)
     return out
 
 
