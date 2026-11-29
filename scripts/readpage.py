@@ -435,6 +435,45 @@ def soft_404_marker(title, heading, text, words):
     return ""
 
 
+def _notice(line):
+    """A line as a not-found notice is compared: a link's address and Markdown's marks out, folded, its spaces one and
+    its ends' punctuation off."""
+    t = re.sub(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", " ", line or "")
+    return " ".join(fold(re.sub(r"[#*_`>|\[\]]+", " ", t)).split()).strip(" .!?:;,-")
+
+
+def soft_404_notices(title, heading, text, mark):
+    """The lines of a server's soft-404 answer that say its marker - its title, its first heading, the lines of its
+    lead that hold it -, as _notice spells them: what a reader's copy of the same notice says (reader_says_gone)."""
+    out = set()
+    for line in [title or "", heading or ""] + (text or "")[:2000].split("\n")[:12]:
+        said = _notice(line)
+        if said and mark in said:
+            out.add(said)
+    return out
+
+
+def reader_says_gone(ext, notices, mark):
+    """The marker by which a reader's copy says the page is not there ("" when it does not): its own title, first
+    heading or lead, as a page is judged (soft_404_marker on text_page), or the server's own notice standing as a line
+    of its own - a notice of a sentence also inside a short line. Jina's copy of Nexus Mods' removed mod was the
+    server's "The mod you were looking for was removed by its author" under the site's menus, 1 433 words
+    (STRESS-FINDINGS 24); a marker anywhere in the copy dropped a real article that said the leak "was not found until
+    the third beta", or gave a phone number with a 404 in it (the review of 0.5.2, I2)."""
+    r_title, r_head, r_text = text_page(ext)
+    said = soft_404_marker(r_title, r_head, r_text, words_of(ext))
+    if said or not notices:
+        return said
+    long_ones = [n for n in notices if len(n.split()) >= 4]
+    for line in (ext or "").split("\n"):
+        if len(line) > 600:
+            continue
+        got = _notice(line)
+        if got in notices or (long_ones and len(got.split()) < SOFT_404_WORDS and any(n in got for n in long_ones)):
+            return mark
+    return ""
+
+
 def words_of(text):
     """Words, with Chinese and Japanese counted by character: they put no spaces between words,
     and a 2 000-character article must not look like a page of 40 words."""
@@ -11956,10 +11995,11 @@ def read(args):
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
                                  else external_read(url, c, refresh=args.refresh))
-        if ext and soft_mark and soft_mark in fold(ext):
+        if ext and soft_mark and reader_says_gone(ext, soft_404_notices(title, h1, lead_text, soft_mark), soft_mark):
             # the reader's copy says what the server's own answer said - the page is not there: Jina's copy of Nexus
             # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`
-            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404
+            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
+            # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does

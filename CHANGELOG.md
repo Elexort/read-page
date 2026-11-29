@@ -37,8 +37,9 @@
   Jina's copy of it under the site's menus (1 433 words) came out `ok`. "removed by its author" and its kin are
   not-found markers on a text of a few words; a site's Markdown answer, and a reader's text, are judged on their own
   title and first heading;
-  a reader's copy that says what the server's answer said leaves the server's text the answer, and the archive is
-  asked as for a soft 404.
+  a reader's copy that says what the server's answer said - in its own title, heading or lead, or with the server's
+  notice as a line of its own, not merely somewhere in its prose - leaves the server's text the answer, and the
+  archive is asked as for a soft 404.
 - **Jina's envelope is not the text** (KNOWN-ISSUES 365): content.md began with Jina's `Title:`, `URL Source:` and
   `Markdown Content:` lines; they go, and the title heads the text where it has no heading of its own.
 - **A short page whose page.md holds nothing more is no fragment** (KNOWN-ISSUES 366): the Bank of Russia's decision,

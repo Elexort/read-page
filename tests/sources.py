@@ -49,6 +49,9 @@ def tarball():
 
 
 TARBALL = tarball()
+NF_ARTICLE = ("Release notes for the spring update of the scheduler. " * 30 + "The memory leak was not found until the "
+              "third beta, when a user's crash report pointed at the cache. Our support line is (404) 555-0199 for "
+              "customers in Atlanta. " + "The update also brings a new calendar view and faster sync for large teams. " * 30)
 WALL_TITLE = "Just a moment..."
 WALL_TEXT = "Checking your browser before accessing example.org. This process is automatic."
 SITE_MENU = "\n".join("*   [Game %d mods](https://example.org/games/%d)" % (i, i) for i in range(60))
@@ -134,7 +137,15 @@ class Api(http.server.BaseHTTPRequestHandler):
                     "paywall": "Title: Rate Hike Would Send Clear Signal\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n"
                                "# Rate Hike Would Send Clear Signal\n\nJINA-OPEN-PART %s\n\nBest offer of the year\n\n"
                                "Cyber Sale: Save over 60%% on unlimited access\n\nAuto-renews for $399/year after 1 year"
-                               % (url, SITE_MENU, EN[:600])}[mode]
+                               % (url, SITE_MENU, EN[:600]),
+                    # a real article whose prose says "not found", or holds a 404 in a phone number (the review of
+                    # 0.5.2, I2), and a copy that is the server's own stub
+                    "nf-prose": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s"
+                                % (url, NF_ARTICLE),
+                    "404-prose": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s"
+                                 % (url, NF_ARTICLE.replace("was not found until", "turned up in")),
+                    "stub": "Title: Not Found\n\nURL Source: %s\n\nMarkdown Content:\n# Not Found\n\nSorry, nothing "
+                            "here.\n\n%s" % (url, SITE_MENU)}[mode]
             return self.answer(200, text, "text/plain; charset=utf-8")
         if name == "exa":
             if mode == "404":
@@ -331,7 +342,12 @@ site = serve({"/item": (200, HTML, PAGE),
               "/one-more-step": (200, HTML, STEP),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
               "/to-rates-b": (302, {"Location": "/rates-b"}, b""), "/rates-b": (403, HTML, WAIT),
-              "/to-rates-c": (302, {"Location": "/rates-c"}, b""), "/rates-c": (403, HTML, WAIT)})
+              "/to-rates-c": (302, {"Location": "/rates-c"}, b""), "/rates-c": (403, HTML, WAIT),
+              # a server's short soft-404 answers: a site that shows a bot a stub while a reader has the page
+              "/soft-nf": (200, HTML, b"<!doctype html><html><head><title>Not Found</title></head><body><h1>Not Found"
+                                      b"</h1><p>Sorry, nothing here.</p></body></html>"),
+              "/soft-404": (200, HTML, b"<!doctype html><html><head><title>Error 404</title></head><body><h1>404</h1>"
+                                       b"<p>Sorry.</p></body></html>")})
 ALL_WALL = {"firecrawl": "wall", "jina": "wall", "exa": "wall", "tavily": "wall", "defuddle": "wall"}
 
 try:
@@ -635,6 +651,21 @@ try:
     m, text = inproc(mod, [site.url("/mod-removed"), "--allow-external", "--refresh"])
     check("... a reader's copy that does not say it is the text (the reader's own older copy)",
           m.get("status") == "ok" and "JINA-TEXT" in text, "%s %r" % (m.get("status"), text[:60]))
+    # the server's short "not found" stub, and a reader's copy that is a real article whose prose says "not found" or
+    # holds a 404 in a phone number: the copy was dropped for the marker anywhere in it (the review of 0.5.2, I2)
+    for path, mode in (("/soft-nf", "nf-prose"), ("/soft-404", "404-prose")):
+        Api.mode = dict(ALL_WALL, jina=mode)
+        m, text = inproc(mod, [site.url(path), "--allow-external", "--refresh"])
+        check("%s: a reader's real article that says \"%s\" in its prose is the rescue, not the server's stub" % (
+            path, "not found" if mode == "nf-prose" else "(404) 555-0199"),
+            m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "reader:jina" and "third beta" in text,
+            "%s | %s | %s" % (m.get("status"), (m.get("content") or {}).get("engine"),
+                              str((m.get("signals") or {}).get("external"))[:80]))
+    Api.mode = dict(ALL_WALL, jina="stub")
+    m, text = inproc(mod, [site.url("/soft-nf"), "--allow-external", "--refresh"])
+    check("... a reader's copy that is the server's stub under the site's menus is none: not_found",
+          m.get("status") == "not_found" and "its copy says it too" in str((m.get("signals") or {}).get("external")),
+          "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("external"))[:80]))
 
     # ------------------------------------------------ a reader's text after a blocked server shows a paywall (25)
     Api.mode = dict(ALL_WALL, jina="paywall")
