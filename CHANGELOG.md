@@ -59,6 +59,24 @@ What 0.5.1 brings, for a user and for the agent that reads with it:
 
 The development log of the version follows.
 
+- **A text PDF's scanned pages are read** (KNOWN-ISSUES 378): OCR ran only when the whole document averaged under 20
+  characters a page, so a report's scanned appendix, a hearing's letters inserted as pictures and a complaint's
+  exhibits stayed pictures under their running header, and nothing said so. A page whose own text is a few
+  characters over a picture of the page (or a one-bit scanner's picture) is OCRed as a scan's pages are - the first
+  three of a read - and its reading stands where the page does, `[page · recognized by OCR, may be misread · 22]`;
+  the others are named in their markers, `signals.scanned_pages` and the advice. On 2 540 pages of 51 PDFs the rule
+  called 178 pages scans, all of them in four mixed documents and six scans.
+- **A text layer that is no text is said so, and mended where it can be** (KNOWN-ISSUES 379): a font with no map
+  from its codes to Unicode gave control characters, punctuation in the order of its glyphs' use, letters two codes
+  on or a code page read as WinAnsi (`Ïîñòàíîâëåíèå`), read as `ok`. Such a page is found by its characters (none of
+  2 388 good pages called broken); a legacy code page is decoded again exactly (`[page · its text layer read again as
+  windows-1251 · 7]`), the rest go to OCR with the scanned pages, and `signals.broken_text` says why and which.
+- **A PDF's pages are marked in its text** (KNOWN-ISSUES 325): `[page · 12]` stands where each page starts (with its
+  own number where its label is another, `[page · printed iv · 4]`), so the pages an advice names can be found and a
+  figure's page cited; the text keeps its lines (+1 % of the World Health Statistics' bytes).
+- **A PDF's header names what made its text, and its outline is not its running header** (KNOWN-ISSUES 380): the
+  header says `document (pymupdf)` (`pymupdf4llm`, `pdftotext`, `+ OCR`; `content.converter`), and a heading-less
+  outline names each block by its page and its first words past the line every page starts with.
 - **The manifest's schema has every signal the code writes** (KNOWN-ISSUES 360): `screens`, `screens_needed`,
   `huge`, `extract_late` and `type_conflict` were missing from `references/manifest-schema.json`, whose `signals`
   allow no other key, so a manifest with screenshots or of a page over 3 MB of HTML failed it; the stale

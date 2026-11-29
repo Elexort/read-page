@@ -2155,6 +2155,72 @@ try:
         r = run_read(p, env=env)
         check("309: a whole PDF says nothing of a cut", r.manifest.get("status") == "ok" and "PDF-PAGE-8-FACT" in
               r.file("content.md") and not (r.manifest.get("signals") or {}).get("broken_pdf"), said(r))
+        # a PDF's text held no page numbers, while the answer names pages - the tables left, the scans -: an advice's
+        # page could not be found in the text, nor a figure's page cited (KNOWN-ISSUES 325). The header said
+        # `document` with nothing of what made the text (STRESS-FINDINGS 32)
+        text = r.file("content.md")
+        marks = re.findall(r"(?m)^\[page · (\d+)\]$", text)
+        facts = [text.find("PDF-PAGE-%d-FACT" % n) for n in range(1, 9)]
+        starts = [text.find("[page · %d]\n" % n) for n in range(1, 9)]
+        check("325: a PDF's text marks each page's start in the markers' grammar, `[page · N]` on a line of its own "
+              "before the page's words (a form feed stood there, and the text held no page number)",
+              marks == [str(n) for n in range(1, 9)] and "\f" not in text and all(
+                  0 <= starts[i] < facts[i] < (starts[i + 1] if i < 7 else len(text)) for i in range(8)),
+              "%s %s" % (marks, said(r)))
+        check("32: the header names what made a PDF's text beside `document`, and the manifest keeps it "
+              "(content.converter)", r.text.split("\n", 1)[0].startswith("read-page · ok · document (pymupdf) · ")
+              and (r.manifest.get("content") or {}).get("converter") == "pymupdf", r.text.split("\n", 1)[0])
+        made = pymupdf.open()
+        for n in range(4):
+            made.new_page().insert_textbox((72, 72, 520, 760), "LABELLED-PAGE-%d %s" % (n + 1, EN * 2), fontsize=10)
+        made.set_page_labels([{"startpage": 0, "prefix": "", "style": "r", "firstpagenum": 1},
+                              {"startpage": 2, "prefix": "", "style": "D", "firstpagenum": 1}])
+        p = os.path.join(tmpc, "labelled.pdf")
+        made.save(p)
+        made.close()
+        r = run_read(p, env=env)
+        text = r.file("content.md")
+        check("325: a page whose own number (its label, what a viewer shows and a citation names) is another says it: "
+              "`[page · printed iv · 4]`", re.findall(r"(?m)^\[page · [^\]\n]*\]$", text) == [
+                  "[page · printed i · 1]", "[page · printed ii · 2]", "[page · printed 1 · 3]",
+                  "[page · printed 2 · 4]"], "%s %s" % (re.findall(r"(?m)^\[page[^\n]*", text), said(r)))
+        made = pymupdf.open()
+        made.new_page().insert_textbox((72, 72, 520, 760), "ONE-PAGE-FACT " + EN * 12, fontsize=10)
+        p = os.path.join(tmpc, "one-page.pdf")
+        made.save(p)
+        made.close()
+        r = run_read(p, env=env)
+        check("325: a PDF of one page with nothing to say of it has no marker", r.manifest.get("status") == "ok"
+              and "ONE-PAGE-FACT" in r.file("content.md") and "[page · " not in r.file("content.md"), said(r))
+        # a page's text in a legacy code page read as WinAnsi ("Ïîñòàíîâëåíèå"): our decoding reads it back (379)
+        ru_ = "Постановление правительства о порядке ведения реестра. Настоящее постановление вступает в силу."
+        zh_ = "中文文本的编码问题在旧的文件中很常见，政府公告和学术论文都有这种情况。"
+        got_ = []
+        for txt_, enc_ in ((ru_, "cp1251"), (ru_, "koi8-r"), (zh_, "gbk")):
+            moj_ = "".join(bytes([b]).decode("cp1252", "ignore") or chr(b) for b in txt_.encode(enc_))
+            back_ = mod.pdf_recode(moj_)
+            got_.append((enc_, mod.pdf_garbled(moj_ * 2), back_ and back_[1], bool(back_) and back_[0] == txt_))
+        check("379: a page in a legacy code page read as WinAnsi is called so and read back exactly - CP1251, KOI8-R "
+              "(KOI8-U ties with it on Russian), GBK",
+              all(g[1] == "a code page read as WinAnsi" and g[3] for g in got_), str(got_))
+        # a running header on every page filled the outline of a long PDF, whose blocks start at its pages' tops: the
+        # World Health Statistics' "World health statistics 2026: monitoring health for the SDGs, ..."
+        # (STRESS-FINDINGS 32)
+        made = pymupdf.open()
+        for n in range(30):
+            pg = made.new_page()
+            pg.insert_text((72, 50), "ACME ANNUAL REVIEW 2026: RESULTS AND OUTLOOK FOR THE YEAR", fontsize=9)
+            pg.insert_textbox((72, 80, 520, 700), "Section %d opens here. %s" % (n + 1, EN * 6), fontsize=10)
+            pg.insert_text((72, 760), "Page %d of 30" % (n + 1), fontsize=9)
+        p = os.path.join(tmpc, "running.pdf")
+        made.save(p)
+        made.close()
+        r = run_read(p, env=env)
+        head, _, _rest = r.text.partition("── content.md")
+        rows = [x for x in head.split("outline (line, first words):", 1)[-1].splitlines() if re.match(r"^ *\d+ ", x)]
+        check("32: a PDF's outline names each block by its page and its first words, past the running header every "
+              "page starts with (the header filled the outline)", len(rows) >= 3 and not any("ACME" in x for x in rows)
+              and all(re.match(r"^ *\d+ \[page · \d+\] \S", x) for x in rows), "\n".join(rows[:6]) or said(r))
     except ImportError:
         check.skip("309: a cut PDF", "pymupdf is not installed here")
 

@@ -5481,18 +5481,19 @@ def render_dpi(width_pt, height_pt, dpi=OCR_RENDER_DPI):
     return dpi if px <= OCR_RENDER_PIXELS else max(1, int(dpi * (OCR_RENDER_PIXELS / px) ** 0.5))
 
 
-def render_pdf_pages(path, workdir, pages=3, dpi=OCR_RENDER_DPI):
-    """PNG of the first pages, for a model that can look. Returns the file paths. PyMuPDF opens the document by a
-    path it takes as UTF-8, and the pictures are written by Python, which writes any path (KNOWN-ISSUES 175). A
-    large page at fewer dots an inch (render_dpi)."""
+def render_pdf_pages(path, workdir, pages=3, dpi=OCR_RENDER_DPI, which=None):
+    """PNG of the first pages - or of the pages `which` names (1-based: a text PDF's scanned pages) -, for a model
+    that can look. Returns the file paths. PyMuPDF opens the document by a path it takes as UTF-8, and the pictures
+    are written by Python, which writes any path (KNOWN-ISSUES 175). A large page at fewer dots an inch
+    (render_dpi)."""
     try:
         pymupdf = pymupdf_quiet()           # MuPDF silent (310)
         with lib_path(path) as at:
             doc = pymupdf.open(at)
             out = []
-            for i, page in enumerate(doc, 1):
-                if i > pages:
-                    break
+            for i in (sorted(n for n in which if 1 <= n <= len(doc)) if which is not None
+                      else range(1, min(pages, len(doc)) + 1)):
+                page = doc[i - 1]
                 data = page.get_pixmap(dpi=render_dpi(page.rect.width, page.rect.height, dpi)).tobytes("png")
                 fn = os.path.join(workdir, "page-%02d.png" % i)
                 with open(fn, "wb") as fh:
@@ -6031,7 +6032,7 @@ def ocr_pages(paths):
     pages = list(enumerate(paths[:OCR_MAX_PAGES], 1))
     secs = budget.cap(OCR_TIMEOUT, floor=1.0)
     t_ocr = now()
-    done, plans, turns = {}, {}, {}
+    done, plans, turns, confs = {}, {}, {}, {}
 
     @contextlib.contextmanager
     def for_command(png, turn):
@@ -6205,6 +6206,7 @@ def ocr_pages(paths):
             if again[0] == 0 and again[1].strip():
                 got, plans[n] = again, ([lang, "eng"], lost, script)
         done[n] = got[:3]
+        confs[n] = got[3]
 
     # the pages side by side: three took 1.3-1.5 s together, 0.7-1.5 s each in a row
     threads = [threading.Thread(target=one, args=pg, daemon=True) for pg in pages]
@@ -6213,8 +6215,11 @@ def ocr_pages(paths):
     for t in threads:
         t.join(secs + 5)
     out = []
+    info["texts"], info["confs"] = [], []           # each page's own text and mean confidence (-1: not told)
     for n, _png in pages:
         rc, so, _se = done.get(n) or (-1, b"", b"")
+        info["texts"].append(so.decode("utf-8", "replace").strip() if rc == 0 else "")
+        info["confs"].append(confs.get(n, -1))
         if rc == 0 and so.strip():
             out.append(so.decode("utf-8", "replace").strip())
         elif rc == -1:
@@ -7213,7 +7218,7 @@ def pdf_markdown(path, doc, pages):
     slow cores - 0.9 s a page and more - lost every page to a call of 57, 2026-11-21). A page too
     heavy for a read's time, and the pages no call reached, stay PyMuPDF's text and are named.
     With no deadline (--download), one call: the headings of the whole document as one.
-    Returns (text or None, info) - None when no page was laid out; info says why either way."""
+    Returns (a text a page, or None, info) - None when no page was laid out; info says why either way."""
     with _TABLES_LOCK:
         t_start = now()
         unlimited = budget.unlimited()
@@ -7283,7 +7288,7 @@ def pdf_markdown(path, doc, pages):
                                                          ", " + info["error"] if info.get("error") else ""))
         if not md:
             return None, info
-        return "".join(md[k] if k in md else pages[k] + "\n\n" for k in range(len(pages))), info
+        return [md[k] if k in md else pages[k] for k in range(len(pages))], info      # a page each (pdf_join)
 
 
 PAGE_LISTS = ("pages", "left", "heavy", "stopped")
@@ -7399,6 +7404,320 @@ def tables_advice(info):
 
 
 PDF_END_LOOK = 1024                     # a PDF's last bytes, where its %%EOF stands (where readers look for it)
+# a page's start in a PDF's text, in the grammar of the text's markers - the type, what more there is to say, the name
+# (its number) last: `[page · 12]`, `[page · printed iv · 4]` (KNOWN-ISSUES 325)
+PDF_PAGE_MARK = re.compile(r"(?m)^\[page · (?:[^\]\n]* · )?\d+\]$")
+
+
+def pdf_labels(doc):
+    """The pages' own numbers - a PDF's page labels, what a viewer shows and a citation names (`iv`, `12`) - where
+    they differ from the pages' places: {1-based page: label}; {} for a PDF that has none (39 of 41 measured)."""
+    try:
+        if not doc.get_page_labels():
+            return {}
+        return {i: lab for i, lab in ((i, (doc[i - 1].get_label() or "").strip()) for i in range(1, len(doc) + 1))
+                if lab and lab != str(i) and len(lab) <= 24 and "]" not in lab and "\n" not in lab}
+    except Exception as e:                                     # noqa: BLE001  (an older PyMuPDF, a broken tree)
+        debuglog.exc("pdf: labels", e)
+        return {}
+
+
+def pdf_join(pages, labels=None, says=None):
+    """A PDF's pages as one text, each page's start marked (KNOWN-ISSUES 325): the advice names a PDF's pages - its
+    tables left to the model, its scans - and an agent could find none of them in a text that held no page numbers
+    (IRENA's capacity statistics, 14 039 lines), nor cite a figure's page. `[page · 12]` stands where the page starts,
+    `[page · printed iv · 4]` where the page's own number (its label) is another, and `says` puts what more there is
+    to say of a page before its number (`[page · recognized by OCR, may be misread · 5]`). The line stands where a
+    form feed stood, so the text has the lines it had and one more; a PDF of one page with nothing to say of it is
+    its text alone."""
+    labels, says = labels or {}, says or {}
+    if len(pages) == 1 and not says.get(1):
+        return pages[0]
+    out = []
+    for n, t in enumerate(pages, 1):
+        more = [x for x in (says.get(n), "printed %s" % labels[n] if labels.get(n) else "") if x]
+        out.append("[page · %s%d]\n%s" % ("".join(x + " · " for x in more), n, t.rstrip("\n")))
+    return "\n\n".join(out) + "\n"
+
+
+# A scanned page inside a text PDF: OCR ran only when the whole document averaged under 20 characters a page, so a
+# report's scanned appendix was never read (KNOWN-ISSUES 378). A page is a scan when its own text is a few characters -
+# a stamp, a page number, the running header over the picture of a page - and a picture of the page's shape covers
+# much of it, sharp enough to be a scan's.
+PDF_SCAN_FEW = 200      # its own text under this many characters (GAO-24-107146's scanned tables: 122, its header)
+PDF_SCAN_SHARE = 0.4    # ... and one picture shaped as the page covers this share of it (that report's: 64 %)
+PDF_SCAN_COVER = 0.85   # ... or its pictures together cover this much, whatever their shapes (a scan in strips)
+PDF_SCAN_DPI = 100      # ... each at this many dots an inch at least: a design's backdrop is 72 dpi (the World Health
+                        # Statistics' chapter pages: 31-92 characters over 185 pictures, its largest page-sized at 72)
+PDF_SCAN_SHAPE = 0.15   # a picture is shaped as its page when its sides' ratio is within this share of the page's
+PDF_SCAN_INK = 0.25     # ... or a picture of one bit a pixel - a scanner's black and white, which no figure of a
+PDF_SCAN_INK_DPI = 150  # paper is - covers this much at this many dots an inch (a hearing's letters inserted at a
+                        # third of the page under GPO's line of 194 characters, 300 dpi)
+PDF_SCAN_WORDS = 10     # OCR's reading is the page's text when it has this many words, and twice the page's own
+PDF_OCR_SAYS = "recognized by OCR, may be misread"
+PDF_SCAN_LEFT = "a scan, not recognized"
+
+# A page's text layer that is no text (KNOWN-ISSUES 379): a font with no map from its codes to Unicode gives what its
+# codes are read as - U+FFFD, private-use glyphs, control characters (the glyphs' numbers), punctuation in the order
+# the glyphs were first used (`!"#$%&'()`), letters of the wrong script or at the wrong codes -, which was read as `ok`.
+# Measured 2026-11-29 on 2 093 pages of 50 good PDFs (the tables' corpus, reports, court filings, Russian legal acts)
+# and the broken pages of three real ones and four made ones: each test below calls no good page broken.
+PDF_GARBLE_LEAST = 40         # characters of a page (whitespace and leaders aside) it is judged by
+PDF_GARBLE_BAD = 0.15         # unmapped glyphs - U+FFFD, private use, C0 controls, "(cid:N)" - this share at least
+                              # (a court filing's LiberationSans with no map: 23-85 %; good pages at most 4.7 %, a
+                              # standard's bullets in private use)
+PDF_GARBLE_LETTERS = 0.15     # codes in the order of use: letters under this share of the characters, ...
+PDF_GARBLE_PUNCT = 0.6        # ... signs over this share, ...
+PDF_GARBLE_KINDS = 12         # ... of this many kinds at least (a table of contents' dots are one: Pico's, 81 %)
+PDF_GARBLE_CODEPAGE = 0.4     # a code page read as WinAnsi: letters U+00C0-U+00FF this share of the letters (good
+                              # pages at most 4 %: a trilingual statistics table's)
+PDF_GARBLE_VOWELS = 0.2       # letters at the wrong codes: Latin letters with vowels under this share of them ...
+PDF_GARBLE_TOKEN = 15         # ... in "words" this long on average - whole lines, their spaces read as signs (a
+                              # letter's 14-17 % in "words" of 23-80 characters; good pages: 24 % at the least, in
+                              # words of 11)
+PDF_GARBLE_SCRIPTS = 4        # glyph numbers read as letters: this many scripts each with a tenth of the letters
+_GARBLE_RUNS = re.compile(r"([^\w\s])(?: ?\1){3,}|(.)\2{3,}", re.S)   # leaders, rules: one character, counted once
+_GARBLE_NOSPACE = ("CJK", "HIRAGANA", "KATAKANA", "THAI", "LAO", "KHMER", "MYANMAR", "TIBETAN")
+
+
+def _script_of(ch):
+    try:
+        return unicodedata.name(ch).split()[0]
+    except ValueError:
+        return "?"
+
+
+_GARBLE_ODD = re.compile("[\x00-\x08\x0b\x0e-\x1f�-À-ÿ]|\\(cid:")
+_ASCII_LETTER = re.compile(r"[A-Za-z]")
+_VOWEL = re.compile(r"[aeiouyAEIOUY]")
+
+
+def _plainly_text(t):
+    """A page plainly of words in ASCII letters - no control character, U+FFFD, private-use glyph or accented
+    Latin-1 letter, half its characters ASCII letters with a quarter of them vowels, in words of 12 characters at
+    most on average: most pages, judged without a look at each character's Unicode data (1 ms a page)."""
+    if _GARBLE_ODD.search(t):
+        return False
+    words = t.split()
+    n = sum(len(w) for w in words)
+    letters = len(_ASCII_LETTER.findall(t))
+    return bool(words) and letters >= 0.5 * n and len(_VOWEL.findall(t)) >= 0.25 * letters and n <= 12 * len(words)
+
+
+def pdf_garbled(text):
+    """Why this page's text layer is no text (KNOWN-ISSUES 379), or "": "unmapped glyphs", "codes in the order of
+    use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters"."""
+    if _plainly_text(text or ""):
+        return ""
+    t = _GARBLE_RUNS.sub(lambda m: m.group(1) or m.group(2), text or "")
+    chars = [c for c in t if not c.isspace()]
+    n = len(chars)
+    if n < PDF_GARBLE_LEAST:
+        return ""
+    bad = sum(1 for c in chars if c == "�" or ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF or ord(c) >= 0xF0000)
+    if (bad + 5 * t.count("(cid:")) >= PDF_GARBLE_BAD * n:
+        return "unmapped glyphs"
+    letters = [c for c in chars if c.isalpha()]
+    signs = [c for c in chars if unicodedata.category(c)[0] in "PS"]
+    if (len(letters) < PDF_GARBLE_LETTERS * n and len(signs) >= PDF_GARBLE_PUNCT * n
+            and len(set(signs)) >= PDF_GARBLE_KINDS):
+        return "codes in the order of use"
+    if len(letters) >= 30 and sum(1 for c in letters if "\xc0" <= c <= "\xff") >= PDF_GARBLE_CODEPAGE * len(letters):
+        return "a code page read as WinAnsi"
+    scripts = {}
+    for c in letters:
+        s = _script_of(c)
+        scripts[s] = scripts.get(s, 0) + 1
+    if sum(1 for v in scripts.values() if v >= 0.1 * len(letters)) >= PDF_GARBLE_SCRIPTS:
+        return "glyph numbers read as letters"
+    latin = [c for c in letters if c.isascii()]
+    if len(latin) >= 100 and sum(scripts.get(s, 0) for s in _GARBLE_NOSPACE) < 0.2 * len(letters):
+        words = [w for w in t.split() if any(ch.isalpha() for ch in w)]
+        mean = sum(len(w) for w in words) / float(len(words) or 1)
+        if mean >= PDF_GARBLE_TOKEN and sum(1 for c in latin if c in "aeiouyAEIOUY") < PDF_GARBLE_VOWELS * len(latin):
+            return "letters at the wrong codes"
+    return ""
+
+
+def pdf_recode(text):
+    """A page whose text is a legacy code page's bytes read as WinAnsi ("Ïðèâåò" for CP1251's Привет): (its
+    text decoded again as that code page, the codec) by our own decoding of a page whose encoding is not said
+    (intl.guess: the Cyrillic and the CJK code pages), or None when no reading is sure."""
+    raw = bytearray()
+    for c in text:
+        o = ord(c)
+        if o < 0x80:
+            raw.append(o)
+            continue
+        try:
+            raw += c.encode("cp1252")
+        except UnicodeEncodeError:
+            if o > 0xFF:
+                return None                          # a character WinAnsi has no code for: not its bytes
+            raw.append(o)                            # WinAnsi's five undefined codes, as MuPDF reads them
+    raw = bytes(raw)
+    got = intl.guess(raw)
+    if not got:
+        return None
+    if got[2]:
+        # a close call is no doubt where the readings agree: KOI8-R and KOI8-U read Russian the same (they differ in
+        # Ukrainian's four letters), and tie at the top
+        ranked = intl.rank(raw)
+        if len(ranked) < 2 or ranked[0][0] - ranked[1][0] > 0.05 or raw.decode(ranked[1][1], "replace") != got[0]:
+            return None
+    return got[0], got[1]
+
+
+def pdf_scan_page(page, text):
+    """Is this page of a PDF a scan? The share of the page its scan covers, or 0.0: its text is under PDF_SCAN_FEW
+    characters, and a picture shaped as the page covers PDF_SCAN_SHARE of it - or its pictures PDF_SCAN_COVER, in any
+    shape -, each at PDF_SCAN_DPI or more, or a picture of one bit a pixel PDF_SCAN_INK at PDF_SCAN_INK_DPI. A figure of
+    a paper (a third of its page, in colour), a design's backdrop at 72 dpi and a page of icons are no scans."""
+    if len(text.strip()) >= PDF_SCAN_FEW:
+        return 0.0
+    try:
+        r = page.rect
+        area = float(r.width * r.height)
+        if area <= 0:
+            return 0.0
+        aspect, shaped, cover, ink = r.width / float(r.height), 0.0, 0.0, 0.0
+        for im in page.get_image_info():
+            x0, y0, x1, y1 = im["bbox"]
+            bw, bh = x1 - x0, y1 - y0
+            w, h = min(x1, r.x1) - max(x0, r.x0), min(y1, r.y1) - max(y0, r.y0)
+            if w <= 0 or h <= 0 or bw <= 0 or bh <= 0:
+                continue
+            # its dots an inch whatever its turn: its pixels over the square inches it is drawn on
+            dpi = ((im.get("width") or 0) * (im.get("height") or 0) * 5184.0 / (bw * bh)) ** 0.5
+            if dpi < PDF_SCAN_DPI:
+                continue
+            share = w * h / area
+            cover += share
+            if abs(w / h - aspect) <= PDF_SCAN_SHAPE * aspect:
+                shaped = max(shaped, share)
+            if im.get("bpc") == 1 and dpi >= PDF_SCAN_INK_DPI:
+                ink = max(ink, share)
+        if shaped >= PDF_SCAN_SHARE:
+            return round(shaped, 3)
+        if ink >= PDF_SCAN_INK:
+            return round(ink, 3)
+        return round(min(1.0, cover), 3) if cover >= PDF_SCAN_COVER else 0.0
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: scan page", e)
+        return 0.0
+
+
+PDF_BROKEN = "its text layer unreadable"
+
+
+def pdf_scans(path, doc, pages, workdir, name=""):
+    """A text PDF's pages that hold no text of their own: its scanned pages (pdf_scan_page, KNOWN-ISSUES 378) and the
+    pages whose text layer is no text (pdf_garbled, 379). A legacy code page read as WinAnsi is decoded again where
+    our decoding is sure of it (pdf_recode) - the exact repair; the rest are read as a scan's pages are: the first
+    OCR_MAX_PAGES of them in page order rendered and OCRed side by side (ocr_pages), a page's text its reading where
+    that has PDF_SCAN_WORDS words (a scan's: and twice the page's own, so a photo's few false words are not taken; a
+    broken page's: and no garble of its own); the others named. `pages` is changed in place. Returns {page: what its
+    marker says}; _PDF["scans"] and _PDF["broken"] keep what was done for the manifest. A PDF inside an archive is
+    not OCRed (no OCR runs for an archive's documents): its pages are named."""
+    found, broken = [], {}
+    try:
+        for n, t in enumerate(pages, 1):
+            # a page with a text of its own is no scan: its page object is not loaded again to look at its pictures
+            if len(t.strip()) < PDF_SCAN_FEW and pdf_scan_page(doc[n - 1], t):
+                found.append(n)
+            else:
+                why = pdf_garbled(t)
+                if why:
+                    broken[n] = why
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: scans", e)
+        return {}
+    if not found and not broken:
+        return {}
+    says, repaired = {}, {}
+    for n, why in sorted(broken.items()):
+        got = pdf_recode(pages[n - 1]) if why == "a code page read as WinAnsi" else None
+        if got:
+            pages[n - 1], repaired[n] = got[0], got[1]
+            says[n] = "its text layer read again as %s" % got[1]
+    unread = sorted(set(found) | (set(broken) - set(repaired)))
+    todo = [] if name or "ocr" in SKIP or "tesseract" in SKIP else unread[:OCR_MAX_PAGES]
+    rendered = render_pdf_pages(path, workdir, which=todo) if todo else []
+    oinfo = ocr_pages(rendered)[1] if rendered else {}
+    texts, late = oinfo.get("texts") or [], set(oinfo.get("timeouts") or [])
+    whole = len(rendered) == len(todo)                 # every page asked for was rendered, in order
+    read, left, files = [], [], []
+    for k, n in enumerate(todo if whole else []):
+        got = texts[k] if k < len(texts) else ""
+        enough = len(got.split()) >= PDF_SCAN_WORDS and (
+            not pdf_garbled(got) if n in broken else len(got.split()) >= 2 * len(pages[n - 1].split()))
+        what = PDF_BROKEN if n in broken else "a scan"
+        if enough:
+            pages[n - 1] = got
+            says[n] = PDF_OCR_SAYS if n not in broken else "%s; %s" % (PDF_BROKEN, PDF_OCR_SAYS)
+            read.append(n)
+            files.append(rendered[k])
+        elif k + 1 in late:
+            says[n] = "%s, OCR did not finish in time" % what
+            left.append(n)
+        elif n in broken:
+            says[n] = "%s, not recognized" % PDF_BROKEN          # OCR gave nothing better
+            left.append(n)
+        # else a scan OCR found next to nothing on (a photo): the page stays as it is, said of no more
+    for n in unread:
+        if n not in says and (n not in todo or not whole):
+            says[n] = PDF_SCAN_LEFT if n in found else "%s, not recognized" % PDF_BROKEN
+            left.append(n)
+    for f in rendered:
+        if f not in files:                     # a page OCR read nothing of keeps no picture of its own here
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+    if not name:
+        ocr = {k: oinfo[k] for k in ("used", "missing", "error", "timeouts") if oinfo.get(k)}
+        tried = todo if whole else []
+        if found:
+            _PDF["scans"] = {"found": found, "read": [n for n in read if n in found], "files": files,
+                             "left": sorted(n for n in left if n in found), "tried": tried, "ocr": ocr}
+        if broken:
+            _PDF["broken"] = {"found": sorted(broken), "why": sorted(set(broken.values())), "files": files,
+                              "repaired": sorted(repaired), "codecs": sorted(set(repaired.values())),
+                              "read": [n for n in read if n in broken], "tried": tried, "ocr": ocr,
+                              "left": sorted(n for n in left if n in broken)}
+    trace("pdf.scans", found=page_ranges(found), broken=page_ranges(broken), repaired=page_ranges(repaired),
+          read=page_ranges(read), left=page_ranges(left))
+    return says
+
+
+def pdf_ocr_read():
+    """Did OCR give the read's own PDF text of a page - a scanned one, or one whose text layer is no text?"""
+    return bool((_PDF.get("scans") or {}).get("read") or (_PDF.get("broken") or {}).get("read"))
+
+
+def scans_advice(scans, broken=None):
+    """The advice line for a text PDF's pages that this read did not recognize (pdf_scans): its scanned pages, and
+    those whose text layer is no text; "" when there are none."""
+    parts = []
+    for info, what in ((scans or {}, "scanned"), (broken or {}, "with an unreadable text layer")):
+        left = info.get("left") or []
+        if not left:
+            continue
+        many = len(left) > 8                    # every page is in its marker and in the signals
+        pages = ("%d pages %s (%d-%d)" % (len(left), what, left[0], left[-1]) if many else
+                 "page%s %s %s" % ("s" if len(left) > 1 else "", page_ranges(left), what))
+        if what == "scanned":
+            pages = ("%d scanned pages (%d-%d)" % (len(left), left[0], left[-1]) if many else
+                     "scanned page%s %s" % ("s" if len(left) > 1 else "", page_ranges(left)))
+        are = "are" if len(left) > 1 else "is"
+        if info.get("tried"):
+            parts.append("%s %s not recognized here: a read recognizes its first %d pages that hold no text of their "
+                         "own (%s), as a scan's" % (pages, are, OCR_MAX_PAGES, page_ranges(info["tried"])))
+        elif (info.get("ocr") or {}).get("error"):
+            parts.append("%s %s not recognized: OCR does not start here (%s)" % (pages, are, info["ocr"]["error"]))
+        else:
+            parts.append("%s %s not recognized: no OCR is here" % (pages, are))
+    return "; ".join(parts)
 
 
 def pdf_broke(path, pages, why=""):
@@ -7632,6 +7951,9 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     "; " + broken["reason"] if broken else "")
             if broken:
                 note = broken["reason"]                       # its pages that opened are read, the cut said
+            labels = pdf_labels(doc) if text is not None else {}
+            if text is not None and not name:
+                _PDF["converter"] = "pymupdf"
             model = c["libs"].get("pymupdf4llm") and c["libs"].get("onnxruntime") is not False
             if text is not None and alternate and model:
                 # with --alternate, pymupdf4llm's Markdown of the document - headings, every
@@ -7645,15 +7967,18 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                 except Exception as e:                            # noqa: BLE001
                     debuglog.exc("pdf: pymupdf4llm", e)
                     trace("pdf.pymupdf4llm", error=str(e)[:120])
-                if md and len(md.split()) * 2 >= len(text.split()):
+                if md and len(" ".join(md).split()) * 2 >= len(text.split()):
                     tables_merge(minfo, name)
-                    return md, ""
+                    says = pdf_scans(path, doc, md, workdir, name)        # its scanned pages too (378)
+                    if not name:
+                        _PDF["converter"] = "pymupdf4llm" + (" + OCR" if pdf_ocr_read() else "")
+                    return pdf_join(md, labels, says), ""
                 if minfo and not md:
                     # no page came as Markdown - its time ran out, or the model did not work: the
                     # read says which (it said nothing, and the advice spoke of tables), and the
                     # tables step would find no time or no model either
                     tables_merge(minfo, name)
-                    return text, note
+                    return pdf_join(pages, labels), note
             elif text is not None and alternate:
                 # pymupdf4llm 1.28 does not import without onnxruntime: --alternate is PyMuPDF's
                 # text here, and says so (`improve` below names what installs the model)
@@ -7669,8 +7994,6 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     try:
                         info = pdf_tables(path, doc, pages)
                         tables_merge(info, name)
-                        if info.get("pages"):
-                            text = "\n\f\n".join(pages)
                     except Exception as e:                        # noqa: BLE001
                         debuglog.exc("pdf: tables", e)
                 else:
@@ -7681,7 +8004,11 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                         with _TABLES_LOCK:
                             _PDF["wanted"] = _PDF.get("wanted", 0) + wanted
             if text is not None:
-                return text, note
+                # a scanned page inside the text PDF, OCRed as a scan's pages are (KNOWN-ISSUES 378)
+                says = pdf_scans(path, doc, pages, workdir, name)
+                if not name and pdf_ocr_read():
+                    _PDF["converter"] = "pymupdf + OCR"
+                return pdf_join(pages, labels, says), note
         else:
             broken = pdf_broke(path, None)                    # no PyMuPDF: its end alone tells a cut
             if broken and not name:
@@ -7702,7 +8029,14 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     # Without it a scan on a machine without pymupdf was just `empty`.
                     note = ("no text layer: this PDF is a scan; render pages to images "
                             "and look at them")
-                return text, note
+                    return text, note
+                if not name:
+                    _PDF["converter"] = "pdftotext"
+                # pdftotext ends each page with a form feed: each page's start marked as PyMuPDF's are (325)
+                parts = text.split("\f")
+                if len(parts) > 1 and not parts[-1].strip():
+                    parts.pop()
+                return pdf_join(parts), note
     if sub == "other":
         # a plain archive: its files and their text (a cut one's members that are not whole listed)
         text = zip_text(path, c, workdir, (state["broke"] or {}).get("broken") or ())
@@ -11116,7 +11450,8 @@ def read(args):
                 "this is an archive (docx/xlsx/pptx/epub); --screenshots covers pages and PDFs")
         broke = _ZIPS.get("read")              # an archive that does not open whole: what of it is
         read_path = (broke or {}).get("path") or raw_path
-        manifest["chain"]["tried"].append("document:" + ("pymupdf" if kind == "pdf" else
+        converter = (_PDF.get("converter") or "pymupdf").split(" + ")[0]
+        manifest["chain"]["tried"].append("document:" + (converter if kind == "pdf" else
                                                          "not-zip" if broke and broke["how"] == "not a ZIP"
                                                          else zip_subtype(read_path)))
         if tables_signal():
@@ -11132,6 +11467,39 @@ def read(args):
         pdf_broken = _ZIPS.get("pdf") if kind == "pdf" else None
         if pdf_broken:                         # a PDF cut short or damaged (KNOWN-ISSUES 309)
             manifest["signals"]["broken_pdf"] = {k: pdf_broken[k] for k in ("how", "pages") if pdf_broken.get(k) is not None}
+        scans = _PDF.get("scans") if kind == "pdf" else None
+        if scans:
+            # a text PDF's scanned pages: those OCR read, those it did not (KNOWN-ISSUES 378)
+            manifest["signals"]["scanned_pages"] = dict({"pages": page_ranges(scans["found"])}, **{
+                k: page_ranges(scans[v]) for k, v in (("recognized", "read"), ("not_recognized", "left")) if scans[v]})
+            said_ocr = scans.get("ocr") or {}
+            if scans["read"]:
+                manifest["chain"]["tried"].append("ocr:tesseract")
+                rendered_pages = scans["files"]           # the pages OCR read, for a model that can look
+                if said_ocr.get("used"):
+                    manifest["signals"]["ocr_langs"] = "+".join(said_ocr["used"])
+            if said_ocr.get("missing"):
+                manifest["signals"]["ocr_missing_langs"] = said_ocr["missing"]
+            if said_ocr.get("error"):
+                manifest["signals"]["ocr_error"] = said_ocr["error"]
+        broken_text = _PDF.get("broken") if kind == "pdf" else None
+        if broken_text:
+            # a text PDF's pages whose text layer is no text: why, those read again exactly, those OCR read (379)
+            manifest["signals"]["broken_text"] = dict({"pages": page_ranges(broken_text["found"]),
+                                                       "why": broken_text["why"]}, **{
+                k: page_ranges(broken_text[v]) for k, v in (("repaired", "repaired"), ("recognized", "read"),
+                                                            ("not_recognized", "left")) if broken_text[v]})
+            if broken_text["codecs"]:
+                manifest["signals"]["broken_text"]["codecs"] = broken_text["codecs"]
+            said_ocr = broken_text.get("ocr") or {}
+            if broken_text["read"]:
+                if "ocr:tesseract" not in manifest["chain"]["tried"]:
+                    manifest["chain"]["tried"].append("ocr:tesseract")
+                rendered_pages = broken_text["files"]      # the same list as the scans' (one OCR for both)
+                if said_ocr.get("used"):
+                    manifest["signals"]["ocr_langs"] = "+".join(said_ocr["used"])
+            if said_ocr.get("error"):
+                manifest["signals"]["ocr_error"] = said_ocr["error"]
         if kind in ("zip", "rtf"):
             # an archive's pictures, or the ones our RTF reader wrote out; the names of those left out
             left = {}
@@ -11175,7 +11543,14 @@ def read(args):
                 if oinfo.get("error"):
                     manifest["signals"]["ocr_error"] = oinfo["error"]
                 if otext.strip():
-                    text = (text.strip() + "\n\n" + otext).strip() if text.strip() else otext
+                    # each page's reading under its marker, as a text PDF's pages stand (KNOWN-ISSUES 325)
+                    late = set(oinfo.get("timeouts") or [])
+                    texts = oinfo.get("texts") or []
+                    otext = pdf_join(["" if k + 1 in late else t for k, t in enumerate(texts)], says={
+                        k + 1: "a scan, OCR did not finish in time" if k + 1 in late else PDF_OCR_SAYS
+                        for k in range(len(texts))}) if texts else otext
+                    layer = text.replace("\f", "").strip()
+                    text = (layer + "\n\n" + otext).strip() if layer else otext
                     page_text = text
                     engine = "document:ocr"
                     manifest["signals"]["ocr_pages"] = min(len(rendered), OCR_MAX_PAGES)
@@ -11714,6 +12089,9 @@ def read(args):
         "cover": cover,
         "large": len(text or "") > 60000,
     }
+    if kind == "pdf" and _PDF.get("converter"):
+        # what made a PDF's text, which the answer's header names beside `document` (STRESS-FINDINGS 32)
+        manifest["content"]["converter"] = _PDF["converter"]
     if restored.get("restored"):
         manifest["content"].update(restored=restored["restored"], restored_bytes=restored["restored_bytes"])
     if restored.get("outside"):
@@ -11758,7 +12136,8 @@ def read(args):
     # A document's words are its own: the markers of its pictures and the list of those with no place
     # in the text are this skill's (a deck whose slides were all lost was `ok` on its 9 pictures' 60)
     doc_engine = str(engine or "").startswith("document")
-    word_count = words_of(pictures.unmarked(text) if doc_engine else text)
+    # ... and so are a PDF's page markers (KNOWN-ISSUES 325): a cut PDF of 30 words on two pages was no more `ok`
+    word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else text)
     cut = bool(manifest["signals"].get("partial"))
     error_why = ""
     # an archive that is cut, damaged or no ZIP at all: what was read of it is the text
@@ -11768,7 +12147,8 @@ def read(args):
     if broke and ((broke.get("lost") or {}).get("cells") or LOST in text):
         # a cut workbook's cells whose text was lost read LOST_TEXT, and its rows and sheets the cut took are
         # marked (LOST_MARK): the skill's words, not the document's
-        word_count = words_of(LOST_MARK.sub(" ", (pictures.unmarked(text) if doc_engine else text).replace(LOST_TEXT, " ")))
+        own = PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else text
+        word_count = words_of(LOST_MARK.sub(" ", own.replace(LOST_TEXT, " ")))
     if network_fail and source == "http":          # no reader or archive answered for it
         manifest["status"] = "error"
         error_why = "the host did not answer" + (": " + str(f.get("error"))[:160] if f.get("error") else "")
@@ -11962,6 +12342,11 @@ def read(args):
         manifest["advice"] = "the page mentions signing in; the text may be partial"
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
+    scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
+                  else "")
+    if scans_said:
+        # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
+        manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
     final_url = str((manifest.get("url") or {}).get("final") or "")
     if manifest["status"] == "ok" and is_page and lands_on_root(url, final_url):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
@@ -11989,7 +12374,9 @@ def read(args):
 
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
-                     "blocked": blocked_http, "no_text_layer": bool(no_text_layer),
+                     "blocked": blocked_http,
+                     "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
+                                           or (_PDF.get("broken") or {}).get("left")),
                      "ocr_missing": ocr_missing, "pdf_tables": pdf_tables_wanted,
                      "video": bool(VIDEO_URL.search(url))})
     manifest["missing"] = (manifest.get("missing") or []) + m

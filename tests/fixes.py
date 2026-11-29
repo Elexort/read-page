@@ -75,7 +75,8 @@ def inproc(argv, patch=None, env=None):
 
 
 def run(argv, env=None):
-    e = dict(os.environ, READ_PAGE_SKIP="browser", **(env or {}))
+    e = dict(os.environ, READ_PAGE_SKIP="browser")
+    e.update(env or {})                    # READ_PAGE_SKIP may be the call's own ("browser,ocr")
     p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT] + argv + ["--json"],
                        capture_output=True, env=e, timeout=120)
     try:
@@ -1206,6 +1207,187 @@ def main():
                           (m.get("signals") or {}).get("ocr_pages")))
         check("--alternate: a scan is still a scan (the same status, its pages rendered or read)",
               got20[0] == got20[1] and got20[0][1] is True, "plain %s, --alternate %s" % tuple(got20))
+        # a text PDF's scanned page was never read: OCR ran only when the whole document averaged under 20 characters a
+        # page, so a report's scanned appendix stayed a picture under its running header (KNOWN-ISSUES 378)
+        try:
+            import pymupdf
+            scan_img = Image.new("L", (1275, 1650), 255)             # a Letter page at 150 dpi, as a scanner gives it
+            for k, line in enumerate(("SCANNED APPENDIX", "Total 42 units", "Signed and dated", "The board approved",
+                                      "the budget for 2027", "in its spring session")):
+                if font is None:
+                    ImageDraw.Draw(scan_img).text((90, 120 + 110 * k), line, fill=0)
+                else:
+                    ImageDraw.Draw(scan_img).text((90, 120 + 110 * k), line, fill=0, font=font)
+            scan_png = io.BytesIO()
+            scan_img.save(scan_png, "PNG")
+            prose = ("The committee met in the spring and reviewed every budget line with the treasurer, who "
+                     "answered each question in writing before the vote was taken. ") * 8
+
+            def made_pdf(build):
+                d = pymupdf.open()
+                build(d)
+                data = d.tobytes()
+                d.close()
+                return data
+
+            def mixed_pages(d):
+                for k in range(5):
+                    pg = d.new_page(width=612, height=792)
+                    if k == 3:                    # the scan, a running header stamped over it as a filing's is
+                        pg.insert_image(pymupdf.Rect(0, 0, 612, 792), stream=scan_png.getvalue())
+                    else:
+                        pg.insert_textbox((72, 72, 540, 720), "TEXT-PAGE-%d %s" % (k + 1, prose), fontsize=10)
+                    pg.insert_text((40, 30), "Annual report 2026 - page %d of 5" % (k + 1), fontsize=8)
+
+            def design_pages(d):
+                # a cover over a backdrop at 72 dpi (the World Health Statistics' chapter pages), then a page of text
+                pg = d.new_page(width=612, height=792)
+                back = io.BytesIO()
+                Image.new("RGB", (612, 792), (30, 90, 160)).save(back, "PNG")
+                pg.insert_image(pg.rect, stream=back.getvalue())
+                pg.insert_text((72, 300), "Chapter 1  Health-related goals", fontsize=20)
+                d.new_page().insert_textbox((72, 72, 540, 720), "COVER-TEXT " + prose, fontsize=10)
+
+            def figure_pages(d):
+                # a paper's page that is a figure in colour, a third of the page, under its caption
+                pg = d.new_page(width=612, height=792)
+                fig = io.BytesIO()
+                Image.new("RGB", (900, 700), (240, 200, 40)).save(fig, "PNG")
+                pg.insert_image(pymupdf.Rect(72, 72, 540, 436), stream=fig.getvalue())
+                pg.insert_textbox((72, 460, 540, 520), "Figure 1: the model's growth over ten runs, each a line of "
+                                  "its own; the dashed line is the mean.", fontsize=10)
+                d.new_page().insert_textbox((72, 72, 540, 720), "FIGURE-TEXT " + prose, fontsize=10)
+
+            srv20.RequestHandlerClass.routes["/mixed.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                             made_pdf(mixed_pages))
+            d378 = os.path.join(tmp, "mixed-out")
+            m378, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--dir", d378, "--refresh"])
+            t378 = open(os.path.join(d378, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                os.path.join(d378, "content.md")) else ""
+            sp378 = (m378.get("signals") or {}).get("scanned_pages")
+            after = t378.split("[page · %s · 4]" % "recognized by OCR, may be misread", 1)
+            ocr_here = "ocr:tesseract" in ((m20.get("chain") or {}).get("tried") or [])     # the scan above was read
+            if ocr_here:
+                check("378: a text PDF's scanned page is read by OCR where it stands, its marker saying so, and the "
+                      "header names the OCR (it stayed a picture: OCR ran for a whole scan alone)",
+                      len(after) == 2 and "SCANNED" in after[1].split("[page · 5]")[0].upper()
+                      and sp378 == {"pages": "4", "recognized": "4"}
+                      and (m378.get("content") or {}).get("converter") == "pymupdf + OCR"
+                      and [os.path.basename(p) for p in (m378.get("files") or {}).get("pages") or []] == ["page-04.png"]
+                      and all("TEXT-PAGE-%d" % k in t378 for k in (1, 2, 3, 5)),
+                      "%s %s %s" % (sp378, (m378.get("content") or {}).get("converter"),
+                                    t378[-300:].replace("\n", " ")))
+            else:
+                print("SKIP 378's OCR of a scanned page (tesseract is not installed)")
+            m378n, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--dir", d378 + "-no", "--refresh"],
+                           env={"READ_PAGE_SKIP": "browser,ocr"})
+            t378n = open(os.path.join(d378 + "-no", "content.md"), encoding="utf-8").read() if os.path.isfile(
+                os.path.join(d378 + "-no", "content.md")) else ""
+            check("378: ... and with no OCR the page is named a scan not recognized - in its marker, the signals "
+                  "and the advice -, not a silent gap", "[page · a scan, not recognized · 4]\n" in t378n
+                  and (m378n.get("signals") or {}).get("scanned_pages") == {"pages": "4", "not_recognized": "4"}
+                  and "scanned page 4 is not recognized" in (m378n.get("advice") or ""),
+                  "%s | %s" % ((m378n.get("signals") or {}).get("scanned_pages"), m378n.get("advice")))
+            for label, build in (("a design's cover over a backdrop at 72 dpi", design_pages),
+                                 ("a paper's figure in colour, a third of its page, under its caption", figure_pages)):
+                srv20.RequestHandlerClass.routes["/no-scan.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                                   made_pdf(build))
+                mn, _ = run([f"http://127.0.0.1:{port20}/no-scan.pdf", "--refresh"])
+                check("378: %s is no scan" % label, mn.get("status") == "ok"
+                      and not (mn.get("signals") or {}).get("scanned_pages")
+                      and "ocr:tesseract" not in ((mn.get("chain") or {}).get("tried") or []),
+                      str((mn.get("signals") or {}).get("scanned_pages")))
+            check("379: a text PDF's good pages are no broken text layer",
+                  not (m378.get("signals") or {}).get("broken_text"),
+                  str((m378.get("signals") or {}).get("broken_text")))
+            # a text layer that is no text - a font with no map from its codes to Unicode - was read as `ok`: Russian in
+            # a font that says WinAnsi ("Ïîñòàíîâëåíèå"), a Type 3 font's codes in the order of use (`!"#$%&'()`, a
+            # court exhibit's), an embedded font's glyph numbers ("7KH\x03FRPPLWWHH") (KNOWN-ISSUES 379)
+            ru = ("Постановление правительства о порядке ведения реестра. Настоящее постановление вступает в силу "
+                  "со дня его официального опубликования. ") * 3
+
+            def cp1251_pages(d):
+                d.new_page().insert_textbox((72, 72, 540, 720), ru.encode("cp1251").decode("cp1252"), fontname="helv",
+                                            fontsize=11)
+                d.new_page().insert_textbox((72, 72, 540, 720), "GOOD-PAGE " + prose, fontsize=10)
+
+            def type3_pages(d):
+                used = []
+                for ch in prose:
+                    if ch not in used:
+                        used.append(ch)
+                code = {ch: 33 + i for i, ch in enumerate(used)}
+                pg = d.new_page()
+                xf = d.get_new_xref()
+                d.update_object(xf, "<</Type/Font/Subtype/Type3/FontBBox[0 0 600 700]/FontMatrix[0.001 0 0 0.001 0 0]"
+                                    "/FirstChar 33/LastChar %d/Widths[%s]/Encoding<</Type/Encoding/Differences[33 %s]>>"
+                                    "/Resources<<>>>>" % (32 + len(used), " ".join(["500"] * len(used)),
+                                                          " ".join("/g%d" % (i + 1) for i in range(len(used)))))
+                procs = []
+                for i in range(len(used)):
+                    x = d.get_new_xref()
+                    d.update_object(x, "<<>>")
+                    d.update_stream(x, ("500 0 0 0 450 600 d1 40 0 400 %d re f" % (100 + (i * 37) % 500)).encode())
+                    procs.append("/g%d %d 0 R" % (i + 1, x))
+                d.xref_set_key(xf, "CharProcs", "<<%s>>" % " ".join(procs))
+                cont = d.get_new_xref()
+                d.update_object(cont, "<<>>")
+                d.update_stream(cont, ("BT /T3 9 Tf 40 760 Td 11 TL %s ET" % " ".join(
+                    "(%s) '" % "".join("\\%03o" % code[ch] for ch in prose[k:k + 90])
+                    for k in range(0, len(prose), 90))).encode("latin-1"))
+                d.xref_set_key(pg.xref, "Contents", "%d 0 R" % cont)
+                d.xref_set_key(pg.xref, "Resources", "<</Font<</T3 %d 0 R>>>>" % xf)
+                d.new_page().insert_textbox((72, 72, 540, 720), "GOOD-PAGE " + prose, fontsize=10)
+
+            for label, build, want in (("Russian in a font that says WinAnsi is read again as windows-1251, exactly",
+                                        cp1251_pages, "repaired"),
+                                       ("a Type 3 font's codes in the order of use are named, not read as text",
+                                        type3_pages, "not_recognized")):
+                srv20.RequestHandlerClass.routes["/broken.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                                  made_pdf(build))
+                db = os.path.join(tmp, "broken-%s" % want)
+                mb, _ = run([f"http://127.0.0.1:{port20}/broken.pdf", "--dir", db, "--refresh"],
+                            env={"READ_PAGE_SKIP": "browser,ocr"})
+                tb = open(os.path.join(db, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                    os.path.join(db, "content.md")) else ""
+                bt = (mb.get("signals") or {}).get("broken_text") or {}
+                marks = re.findall(r"(?m)^\[page · [^\]\n]*\]$", tb)
+                check("379: %s - its marker, signals.broken_text and the advice say so (it was `ok`, the garble its "
+                      "text)" % label, bt.get("pages") == "1" and bt.get(want) == "1" and (
+                          "Постановление правительства" in tb and bt.get("codecs") == ["windows-1251"]
+                          and marks[0] == "[page · its text layer read again as windows-1251 · 1]"
+                          if want == "repaired" else
+                          marks[0] == "[page · its text layer unreadable, not recognized · 1]"
+                          and "page 1 with an unreadable text layer is not recognized" in (mb.get("advice") or ""))
+                      and marks[1:] == ["[page · 2]"] and "GOOD-PAGE" in tb,
+                      "%s %s | %s" % (bt, marks, mb.get("advice")))
+            fonts = [f_ for f_ in ("C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                                   "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf")
+                     if os.path.isfile(f_)]
+            if fonts and ocr_here:
+                def glyph_numbers(d):
+                    pg = d.new_page()
+                    pg.insert_font(fontname="F0", fontfile=fonts[0])
+                    pg.insert_textbox((72, 72, 540, 720), "GLYPHS " + prose, fontname="F0", fontsize=12)
+                    for xref_ in [f_[0] for f_ in pg.get_fonts()]:
+                        if d.xref_get_key(xref_, "ToUnicode")[0] != "null":
+                            d.xref_set_key(xref_, "ToUnicode", "null")
+                    d.new_page().insert_textbox((72, 72, 540, 720), "GOOD-PAGE " + prose, fontsize=10)
+                srv20.RequestHandlerClass.routes["/glyphs.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                                  made_pdf(glyph_numbers))
+                dg = os.path.join(tmp, "broken-glyphs")
+                mg, _ = run([f"http://127.0.0.1:{port20}/glyphs.pdf", "--dir", dg, "--refresh"])
+                tg = open(os.path.join(dg, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                    os.path.join(dg, "content.md")) else ""
+                bg = (mg.get("signals") or {}).get("broken_text") or {}
+                check("379: an embedded font's glyph numbers read as text (no ToUnicode) are OCRed where the page "
+                      "stands, its marker saying so", bg.get("recognized") == "1" and "committee" in tg.lower()
+                      and "[page · its text layer unreadable; recognized by OCR, may be misread · 1]\n" in tg,
+                      "%s %s" % (bg, tg[:200].replace("\n", " ")))
+            else:
+                print("SKIP 379's OCR of an embedded font's glyph numbers (no TrueType font or no tesseract here)")
+        except ImportError:
+            print("SKIP 378: a text PDF's scanned page (PyMuPDF is not installed)")
     except ImportError:
         print("SKIP OCR checks (Pillow is not installed)")
 

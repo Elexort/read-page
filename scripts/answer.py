@@ -320,10 +320,64 @@ def outline(lines, budget, block_starts):
                 return _thinned([row(h) for h in sel], budget, {i for i, h in enumerate(sel) if h[1] <= top})
         return _thinned([row(h) for h in hs if h[1] == min(x[1] for x in hs)], budget)
     rows = []
+    marks, running = page_marks(lines)
     for n in block_starts:
-        words = re.sub(r"\s+", " ", lines[n - 1]).strip()[:70] if n <= len(lines) else ""
-        rows.append("%7d %s" % (n, words or "…"))
+        at, page = first_words_line(lines, n, marks, running)
+        where = "[page · %d] " % page if page else ""
+        words = re.sub(r"\s+", " ", lines[at - 1]).strip()[:70 - len(where)] if at <= len(lines) else ""
+        rows.append("%7d %s%s" % (n, where, words or "…"))
     return rows if _bytes(rows) <= budget else _thinned(rows, budget)
+
+
+# a PDF's page marker, `[page · 12]`, `[page · printed iv · 4]` (readpage.pdf_join; KNOWN-ISSUES 325)
+PAGE_MARK = re.compile(r"^\[page · (?:[^\]\n]* · )?(\d+)\]$")
+RUNNING_LOOK = 2       # a page's first and last lines that may be its running header or footer
+RUNNING_PAGES = 3      # ... standing so on this many pages, it is one
+
+
+def _running_key(line):
+    """A line as it repeats from page to page: its digits one, its case and spaces folded ("Page 12 of 67")."""
+    return " ".join(re.sub(r"\d+", "#", line).lower().split())
+
+
+def page_marks(lines):
+    """({line number of a page marker: its page}, the running lines' keys): the lines three of a PDF's pages or more
+    start or end with - a running header or footer (STRESS-FINDINGS 32: the World Health Statistics' "World health
+    statistics 2026: monitoring health for the SDGs, ..." stood at 30 of its 67 pages' tops and filled its outline, and
+    a chapter's own on its ten). A text with no page markers has neither."""
+    marks = {}
+    for i, line in enumerate(lines, 1):
+        if line.startswith("[page · "):
+            m = PAGE_MARK.match(line.rstrip())
+            if m:
+                marks[i] = int(m.group(1))
+    if len(marks) < 3:
+        return marks, set()
+    starts = sorted(marks) + [len(lines) + 1]
+    seen = {}
+    for a, b in zip(starts, starts[1:]):
+        body = [_running_key(lines[k - 1]) for k in range(a + 1, b) if lines[k - 1].strip()]
+        for key in set(body[:RUNNING_LOOK] + body[-RUNNING_LOOK:]):
+            seen[key] = seen.get(key, 0) + 1
+    return marks, {k for k, v in seen.items() if v >= RUNNING_PAGES and k}
+
+
+def first_words_line(lines, n, marks, running):
+    """(the line whose words name the block that starts at line n, the page it is on or None): past lines with no
+    letter or digit (a PDF's U+FEFF alone), page markers and running lines - a few lines on at most, else line n."""
+    page = None
+    if marks:
+        before = [k for k in marks if k <= n]
+        page = marks[max(before)] if before else None
+    for at in range(n, min(len(lines), n + 8) + 1):
+        line = lines[at - 1]
+        if at in marks:
+            page = marks[at]
+            continue
+        if not any(ch.isalnum() for ch in line) or _running_key(line) in running:
+            continue
+        return at, page
+    return n, page
 
 
 def outline_title(lines):
@@ -387,6 +441,10 @@ def header(manifest, view, total_lines, text_bytes):
         if content.get("restored"):
             # blocks the extractor dropped and the text got back from page.md
             engine += " + %d block%s of page.md" % (content["restored"], "" if content["restored"] == 1 else "s")
+        if content.get("converter"):
+            # what made a PDF's text - PyMuPDF's text layer, pymupdf4llm's Markdown, pdftotext: `document` alone told an
+            # agent nothing of how far to trust a quote (STRESS-FINDINGS 32)
+            engine += " (%s)" % content["converter"]
         first.append(engine)
         if signals.get("fragment") and signals.get("paywall"):
             # a paywall's teaser beside the site's menus: page.md has no more of the article (the block rule put
@@ -490,8 +548,8 @@ def header(manifest, view, total_lines, text_bytes):
 
 
 # an element's marker, `[tab · hidden, but extracted · 6.0 KB, ... · Go]`: its type, then its state, what more
-# there is to say, its name last (tabs.py, and a cut workbook's rows and sheets)
-ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet) · ([^\]\n]*)\]")
+# there is to say, its name last (tabs.py, a cut workbook's rows and sheets, a PDF's pages)
+ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet|page) · ([^\]\n]*)\]")
 
 
 def _plain(s):

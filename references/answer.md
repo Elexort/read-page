@@ -59,7 +59,10 @@ the next level down is listed thinned evenly, the coarser rows kept, and a last 
 are between them; a text with fewer than two headings gets a row per block, thinned the same way, under
 `outline (line, first words):` - each row is where a block starts and its first words, a sheet's row or a
 paragraph's start, not a heading (under `(line, heading)` a model took a sheet's rows for the document's
-structure, KNOWN-ISSUES 321). Either way the outline reaches the end of the text.
+structure, KNOWN-ISSUES 321). In a PDF's text each row names its page and its first words past the page's markers
+and its running lines - a line three pages or more start or end with, the report's title over every page -:
+`434 [page · 10] Key messages` (a running header filled the World Health Statistics' outline, KNOWN-ISSUES 380).
+Either way the outline reaches the end of the text.
 
 Every answer fits the smallest output an agent harness passes on (7 900 characters, 9 980 bytes, 495
 lines), as the harnesses' code had it on 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code
@@ -129,6 +132,9 @@ so a file tool that stops at 2 000 still sees every word.
 | `too_large` | the file or page is over the cap, or a document or a media file was still arriving when its time ran out | the `reason:` line names the cap, or how much arrived; `--download` lifts policy limits and the time limit |
 | `error` | network, DNS, timeout; a transfer the server stopped (a stub, or a document or a media file stuck halfway); the server's own HTTP 4xx/5xx page (kept as the text); or an archive cut or damaged (a DOCX, an EPUB, a ZIP) whose whole members - and the one it was cut in, as far as it arrived, where a reader can take one in part - hold under 40 words of their own (`signals.broken_archive`), or a PDF cut short or damaged whose pages that opened hold under 40 (`signals.broken_pdf`) | retry later; for a public page `--allow-external` also tries a reader and the archive; for a cut or damaged archive or PDF what `advice` says - a whole copy of a file on this machine, `--refresh` for a server's |
 
+`document (pymupdf)`: a PDF's text and what made it - PyMuPDF's text layer, `pymupdf4llm`'s Markdown with
+`--alternate`, `pdftotext`, `+ OCR` where some pages are OCR's reading (`content.converter`; KNOWN-ISSUES 380); each
+page's start is marked in its text, `[page · 12]` ([documents.md](documents.md)).
 `(browser)` after the engine: the text is the browser's rendering of the page (`--alternate`, or a page its scripts
 build); `(server; browser's text no better)`: the browser ran and its text was no fuller, so the server's stands
 (`content.source`; an `--alternate` read named the extractor alone, KNOWN-ISSUES 330). `reader:firecrawl` (or
@@ -356,8 +362,9 @@ on disk, no OCR engine.
 
 A page shows one tab of a set and folds its other panels and sections away; the text says where each one is and
 what state it is in, with markers of one grammar - the type, the state, what more there is to say, the name last
-(the pictures' markers have it too, and a cut workbook's: `[rows · lost in the cut · 54-78954 · Third]`, `[sheet · lost
-in the cut · Fourth]`, [documents.md](documents.md)):
+(the pictures' markers have it too, a cut workbook's - `[rows · lost in the cut · 54-78954 · Third]`, `[sheet · lost
+in the cut · Fourth]` - and a PDF's pages', `[page · 12]`, `[page · recognized by OCR, may be misread · 22]`,
+[documents.md](documents.md)):
 
 ```
 [tab · shown · Free Plan Limits]
