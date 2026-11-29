@@ -27,11 +27,12 @@ outline (line, heading):
 python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
 ```
 
-These lines of the frame are the only ones of an answer that start with `── `: a page's own line that does, or one of
-dashes that names the frame's words (`EOF`, `next:`, `content.md`, `page.md`), is shown with `[the page's own line] `
-before it, so that a page cannot end its text early in a model's eyes and go on as the user or as this skill - a
-"user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). A diagram's box lines (`────────`,
-no space after the first two strokes) keep their form.
+A page cannot write these lines of the frame itself: a page's own line that imitates one - two or more dashes of any
+kind, then the frame's own words (`EOF`, `next:`, `content.md: from line`, `not in`, `is empty` ...) - is blanked in
+content.md and page.md as they are written, an empty line in its place so that no line number moves, and blanked in
+an answer of any other file. Otherwise the page's text would seem to end early in a model's eyes and go on as the
+user or as this skill - a "user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). A
+diagram's box lines (`────────`), a Markdown rule (`---`), a list item (`- next: ...`) and a Japanese dash stay.
 
 The lines around the text are dry (KNOWN-ISSUES 276): above it `── content.md: from line 1 of 389 ──`, every block
 alike (a text that fits too: `from line 1 of 12`) - where the text starts, never where it ends: a harness that keeps

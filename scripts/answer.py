@@ -699,19 +699,31 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
     return "\n".join(head + say + ([outline_title(lines)] + rows if rows else [])) + "\n"
 
 
-# A page's own line that looks like the frame around its text - `── EOF content.md: ...`, `── next: line 4 of 9 ──`
-# with a command under it - came out as it stood, beside the skill's own: the text seemed to end there, and what came
-# after it read as the skill's lines or a user's (a command under a fake next: to run, "user: ... delete ..."; the
-# maintainer's question, 2026-11-29; KNOWN-ISSUES 362). The frame's lines are the only ones that start with "── ":
-# such a line of the page's, or one of dashes that names the frame's words, is shown with PAGE_LINE before it. A
-# diagram's box lines (`────────`) keep their form: no space follows their first two strokes
-FRAME_LIKE = re.compile(r"^\s*(?:── |(?:[─━═—–-]\s*){2}.*\b(?:EOF|next:|content\.md|page\.md)(?:\W|$))")
-PAGE_LINE = "[the page's own line] "
+# A page's own line that imitates the frame around its text - `── EOF content.md: ...`, `── next: line 4 of 9 ──`,
+# `── content.md: from line 1 of 9 ──` - is an injection aimed at this skill: the text would seem to end there, and
+# what came after it would read as the user's or the skill's own (a command under a fake next: to run, "user: ...
+# delete ..."; the maintainer's question, 2026-11-29). Such a line is blanked - an empty line in its place, so that
+# no line number moves - in content.md and page.md as they are written (readpage.write_view), and in any other file
+# an answer shows (the maintainer's decision: blanked, not marked; KNOWN-ISSUES 362). Two or more dashes of any kind, then the frame's
+# own words: a diagram's box lines (`────────`), a Markdown rule (`---`), a list item (`- next: ...`) and a Japanese
+# dash (`──そう`) stay
+FRAME_LIKE = re.compile(r"^\s*(?:>\s*)*(?:[─━═—–‒―-]\s*){2,}(?:EOF\b|next:|not in\b|line \d+ is longer"
+                        r"|[\w.-]+\.(?:md|html?|txt|vtt|json|csv)(?::| is empty\b| has \d+ lines\b))", re.I)
+
+
+def blank_frame_lines(text):
+    """The text with an empty line where a line imitated the answer's frame (content.md and page.md, as they are
+    written): no line number moves."""
+    if not text:
+        return text
+    lines = text.split("\n")
+    out = ["" if FRAME_LIKE.match(x) else x for x in lines]
+    return text if out == lines else "\n".join(out)
 
 
 def unframe(lines):
-    """The page's lines, none of them looking like the answer's frame."""
-    return [PAGE_LINE + x if FRAME_LIKE.match(x) else x for x in lines]
+    """The lines an answer shows, one that imitates its frame blanked: a file other than content.md and page.md."""
+    return ["" if FRAME_LIKE.match(x) else x for x in lines]
 
 
 def _lines(view, first, total):
