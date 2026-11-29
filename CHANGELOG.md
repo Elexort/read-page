@@ -27,6 +27,13 @@
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
   line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, and
   the saved copy is linked under the final address too - a continuation of /plans read the page again before.
+- **A site's language switcher and a beacon leave no marker** (KNOWN-ISSUES 370): the WHO's report page began with
+  `[select · chosen: - Select language - ...]`, and Bloomberg's text through Jina ended with
+  `[img #2 · not downloaded: empty · Image 6] 0`, Bing's beacon. A select whose every option is a language by its
+  `lang` goes from both files (the one such among 22 selects marked on 95 saved pages), and a picture whose address
+  answers with nothing goes as a 1x1 one does (the 4 such in saved reads were all beacons).
+- **A flag given twice is said** (KNOWN-ISSUES 369): `--from 50 --from 60` read on from 60 without a word; the
+  `ignored:` line names the earlier value with the one used.
 - **A reader's text after a blocked server keeps a paywall's word** (KNOWN-ISSUES 368): Bloomberg's article read
   through Jina after a 403 said `ok` under "Save over 60% on unlimited access". A paywall's prompt in such a text
   (25 phrases in six languages: in 34 of 83 paywalled reader texts, in none of 80 free news articles) sets

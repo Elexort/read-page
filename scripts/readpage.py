@@ -9730,7 +9730,11 @@ def _same_bytes(path, data, src):
 
 
 def tracking_pixel(res, workdir):
-    """A 1x1 or 2x2 picture is a counter or a spacer: shown nowhere."""
+    """A 1x1 or 2x2 picture is a counter or a spacer: shown nowhere. So is an address that answers with nothing at all:
+    Bing's beacon in Jina's text of a Bloomberg article left `[img #2 · not downloaded: empty · Image 6] 0` (STRESS-
+    FINDINGS 35); of the pictures saved reads downloaded, the 4 that came back empty were all beacons (Bing's, Akamai's)."""
+    if (res or {}).get("why") == "empty":
+        return True
     head = (res or {}).get("data") or b""
     if not head and (res or {}).get("link") and os.path.isfile(res["link"]):
         with open(res["link"], "rb") as fh:
@@ -10373,6 +10377,31 @@ def typo_fixed(name, known):
 DECORATION = re.compile("^[─━→←—–]+$")     # ──, →: an answer's lines, not a word
 
 
+def repeated_flags(argv, ap):
+    """A flag that takes a value, given more than once: argparse takes the last without a word, and an agent that gave
+    `--from` twice could not tell which one its answer began at (STRESS-FINDINGS 36). The earlier ones, for the
+    answer's ignored: line, each with the one used."""
+    single = dict((s, a.dest) for a in ap._actions if isinstance(a, argparse._StoreAction)
+                  for s in a.option_strings if s.startswith("--"))
+    given, i = {}, 0
+    while i < len(argv):
+        name, eq, value = str(argv[i]).partition("=")
+        if name in single and (eq or i + 1 < len(argv)):
+            if not eq:
+                value, i = str(argv[i + 1]), i + 1
+            given.setdefault(single[name], []).append((name, value))
+        i += 1
+    def shown(v):
+        return '"%s"' % v if re.search(r"\s", v) or not v else v
+
+    notes = []
+    for seen in given.values():
+        for name, value in seen[:-1]:
+            notes.append("%s %s (given again: %s %s is the one used)" % (name, shown(value), seen[-1][0],
+                                                                         shown(seen[-1][1])))
+    return notes
+
+
 def ignored_flags(extra, args, known):
     """What the call had that is not a flag of ours, as notes for the answer's header; the read goes
     on without it (a model invented `--to 407` from `--from`, and the whole call failed).
@@ -10484,7 +10513,7 @@ def main(argv=None):
             sys.stdout.write(make(n))
             sys.stdout.flush()
             return 0
-    args.ignored = ignored_flags(extra, args, known)
+    args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap)
     # a value we cannot use is left out the same way: the read goes on with the default
     view = (args.file or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)

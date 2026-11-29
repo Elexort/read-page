@@ -215,6 +215,10 @@ TABS = ("<!doctype html><html><head><meta charset='utf-8'><title>Rate limits</ti
         "month, and the invoice comes by mail on the first working day after the month ends.</p></div>"
         "<p><label for='region'>Region</label> <select id='region'><option>US</option><option selected>EU</option>"
         "<option>APAC</option></select></p>"
+        # a site's language switcher, every option a language by its lang (the WHO's, STRESS-FINDINGS 35)
+        "<p><select onChange='openLink(value)'><option value='' selected='selected'>- Select language -</option>"
+        "<option lang='ar' value='ar'>العربية</option><option lang='fr' value='fr'>français</option>"
+        "<option lang='ru' value='ru'>русский</option></select></p>"
         "<h2>Code</h2><div role='tablist'><button role='tab' aria-selected='true' aria-controls='c-py'>Python</button>"
         "<button role='tab' aria-selected='false' aria-controls='c-go'>Go</button></div>"
         "<div role='tabpanel' id='c-py'><pre><code>PY-CODE print('hello')</code></pre></div>"
@@ -270,6 +274,9 @@ else:
           [ln for ln in md.split("\n") if "pay?" in ln][:2])
     check("a select: the chosen option, the others, the name", "[select · chosen: EU · also US, APAC · Region]" in md,
           [ln for ln in md.split("\n") if "select" in ln][:2])
+    check("... a site's language switcher is no select of the page: no marker",
+          "Select language" not in md and "[select · chosen: EU" in md,
+          [ln for ln in md.split("\n") if "select" in ln.lower()][:3])
     long_m = re.search(r"\[tab · hidden, but extracted · ([\d.]+ KB), too long for here: page\.md from line "
                        r"RPTABLINE[0-9a-f]{10} · Go\]", md)
     check("a hidden panel past %d bytes stays out of the text, its marker says its size and that page.md has it"

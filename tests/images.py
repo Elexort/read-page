@@ -66,6 +66,12 @@ ARTICLE = (
     "a main-content extractor throws away, although the reader of this guide needs it.</p>"
     "<p><img src='/img/aside.png' alt='Aside sketch'></p></aside></main>"
     "<footer><img src='/img/social.png' alt='Follow us'><p>&copy; 2026 Example Inc.</p></footer></body></html>")
+# a counter's beacon in an article: no size in the markup, and its address answers with nothing (Bing's in Jina's
+# text of a Bloomberg article, STRESS-FINDINGS 35)
+BEACON = (
+    "<!doctype html><html><head><meta charset='utf-8'><title>Beacon</title></head><body><article><h1>Beacon</h1>"
+    "<p>BEACON-PARA " + EN * 3 + "</p><p><img src='/img/beacon?ti=5820275&evt=pageLoad' alt='Image 6'></p>"
+    "<p>BEACON-END " + EN * 2 + "</p></article></body></html>")
 SECOND = (
     "<!doctype html><html><head><meta charset='utf-8'><title>Second</title></head><body><article><h1>Second"
     "</h1><p>SECOND-PARA " + EN * 4 + "</p><p><img src='/img/diagram.png' alt='Diagram of the flow'></p>"
@@ -81,6 +87,8 @@ s = serve({
     "/img/aside.png": (200, PNG_H, png(40, 40, (200, 200, 0))),
     "/img/social.png": (200, PNG_H, png(24, 24)),
     "/img/pixel.gif": (200, {"Content-Type": "image/gif"}, GIF1),
+    "/img/beacon": (200, {"Content-Type": "image/gif"}, b""),
+    "/beacon-page": (200, HTML_H, BEACON.encode("utf-8")),
 })
 
 
@@ -125,6 +133,11 @@ try:
           "%s %s" % ([m[2][:40] for m in icon], files))
     check("a tracking pixel is in neither the text nor img/", "pixel" not in body and not any(
           "pixel" in f for f in files), str(files))
+    rb = run_read(s.url("/beacon-page"), env={"READ_PAGE_SKIP": "browser"})
+    bb = rb.file("content.md")
+    check("... nor is a beacon whose address answers with nothing: no `not downloaded: empty` marker",
+          "BEACON-PARA" in bb and "beacon" not in bb and "not downloaded: empty" not in bb,
+          [m[2][:70] for m in markers(bb)])
     check("a lazy picture is the real one (data-src), not its placeholder",
           any("lazy-chart" in rel for _, rel, _ in ms) and gets("/img/lazy-real.png") == 1, str(files))
     gone = [m for m in ms if "A missing chart" in m[2]]

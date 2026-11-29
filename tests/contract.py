@@ -653,6 +653,12 @@ try:
     check("--to is gone: left out and named, the usual block from --from",
           ign == "ignored: --to 60 (gone: --chars sets the size)" and "── content.md: from line 50 of " in gone.text
           and " sent" not in gone.text and next_line(gone.text) and within(gone, 7900), ign or first_line(gone)[:80])
+    # a flag given twice: the last is used, and the answer says so (STRESS-FINDINGS 36: argparse's way, without a word)
+    twice = run_read(srv.url("/plainlong"), "--from", "50", "--from", "60", reuse=plain)
+    ign = next((ln for ln in twice.text.split("\n") if ln.startswith("ignored: ")), "")
+    check("--from given twice: the answer goes on from the last, and ignored: names the first with the one used",
+          ign == "ignored: --from 50 (given again: --from 60 is the one used)"
+          and "── content.md: from line 60 of " in twice.text, ign or first_line(twice)[:80])
     alone = run_read(srv.url("/short"), "--to", "3")
     check("--to alone is gone too: the whole short text, the note", "--to 3 (gone: --chars sets the size)" in alone.text
           and body(alone.text) == lines_of(alone), first_line(alone)[:80])

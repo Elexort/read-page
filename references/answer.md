@@ -186,7 +186,8 @@ says so); 2 a wrong call - no URL, or one that is neither http(s) nor a file her
 (`README.md` with no such file in this folder is `no such file`, never asked of the web as a host: a site so named
 takes its `https://`, KNOWN-ISSUES 298) - with the reason on stderr. A flag that is not read-page's, or a value it
 cannot use (`--to 407`, `--from abc`,
-`--file notes.md`), does not stop the read: it is left out and an `ignored:` line names it. A
+`--file notes.md`), does not stop the read: it is left out and an `ignored:` line names it; a flag given twice uses its
+last value, and the line names the earlier one (`--from 50 (given again: --from 60 is the one used)`). A
 misspelled flag is the flag meant, silently (`--screenshot`, `--allow-extrnal`, `--form`): one edit
 for a short name, two for a longer one, and only when one flag is that near.
 
@@ -316,8 +317,8 @@ order. In one answer a repeat prints as `[img #3]` (a tiny picture with a short 
 its address: `[img #5 · not downloaded: 404 · chart] https://…` - its state before its alt, as every
 marker has it (the type, the state, what more there is to say, the name last; see Tabs, sections and
 selects). Until 2026-11-26 the state came after the alt; a page folder written so is rewritten when its
-pictures come. Tracking pixels and spacers are shown nowhere; a lazy picture is its real address, not its
-placeholder. `--from "[img #5]"` goes to a picture's line, whatever its marker says.
+pictures come. Tracking pixels and spacers are shown nowhere, nor is a picture whose address answers with nothing (a
+counter's beacon); a lazy picture is its real address, not its placeholder. `--from "[img #5]"` goes to a picture's line, whatever its marker says.
 
 What is downloaded follows what is printed: every picture of `content.md` and `page.md` is
 numbered and listed in the manifest from the first call (with its line), and an answer downloads
@@ -374,7 +375,7 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 `signals.tabs` counts them all.
 
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
-or by role. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
+or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
 the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
 else `data-state=active`, else the one panel not hidden, else the first. A section is a closed `<details>` with a
 summary, or a button with `aria-expanded` whose `aria-controls` region the page holds as text - not a menu of links or
