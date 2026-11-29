@@ -18,6 +18,7 @@ the lines in the same ratio (limits), at least CHARS_MIN, at which the longest l
 import os
 import re
 import tempfile
+import urllib.parse
 
 import pictures
 
@@ -295,6 +296,31 @@ def _thinned(rows, budget, keep=()):
     return [rows[-1], "      … %d more before this" % (n - 1)]
 
 
+TAIL_TABLE = 60       # a table of more lines than this has its last rows named in the outline (KNOWN-ISSUES 326)
+TAIL_ROWS = 10        # ... from this many before its end
+
+
+def table_tails(lines):
+    """[(the line where a long table's last TAIL_ROWS rows start, its rows)]: a time series' newest rows are a sheet's
+    last - Statistik Austria's price indices from 1990, the months asked for at lines 217-219 of 220 (KNOWN-ISSUES 326).
+    A table is a run of lines that start with "|" (Markdown's, an ODS sheet's) or hold " | " (an XLSX sheet's cells);
+    its rows are its lines but its header's separator."""
+    out, start = [], None
+    for i, line in enumerate(lines + [""], 1):
+        if line.startswith("|") or " | " in line:
+            if start is None:
+                start = i
+            continue
+        if start is not None and i - start > TAIL_TABLE:
+            rows = (i - start) - sum(1 for k in range(start, min(i, start + 3)) if _SEPARATOR.match(lines[k - 1]))
+            out.append((i - TAIL_ROWS, rows))
+        start = None
+    return out
+
+
+_SEPARATOR = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+
+
 def outline(lines, budget, block_starts):
     """Rows for the outline: headings with their line numbers, as many levels as fit the budget.
 
@@ -302,8 +328,28 @@ def outline(lines, budget, block_starts):
     title over its 60 chapters), the next level down is listed thinned evenly, so a jump lands
     near any part of the text; a list too long even at the top level is thinned the same way.
     Without headings the outline is one row per block of the answer size, with the block's first
-    words, so the agent can still jump instead of reading everything in order.
+    words, so the agent can still jump instead of reading everything in order. A long table's last
+    rows are named in line order among the rows (table_tails), in a third of the outline at most.
     """
+    tails = []
+    for at, rows in table_tails(lines):
+        words = re.sub(r"\s+", " ", lines[at - 1]).strip()
+        row = "%7d [rows · the last %d of %d] %s" % (at, TAIL_ROWS, rows, words[:50])
+        if _bytes(tails + [row]) > budget // 3:
+            break
+        tails.append(row)
+    rows = _outline(lines, budget - _bytes(tails), block_starts)
+    for row in tails:
+        at = int(row.split()[0])
+        k = next((i for i, x in enumerate(rows) if x.split()[0].isdigit() and int(x.split()[0]) >= at), len(rows))
+        if k < len(rows) and int(rows[k].split()[0]) == at:
+            rows[k] = row                                   # a block starts there: the tail's row names it
+        else:
+            rows.insert(k, row)
+    return rows
+
+
+def _outline(lines, budget, block_starts):
     hs = headings(lines)
     if len(hs) >= 2:
         def row(h):
@@ -319,10 +365,64 @@ def outline(lines, budget, block_starts):
                 return _thinned([row(h) for h in sel], budget, {i for i, h in enumerate(sel) if h[1] <= top})
         return _thinned([row(h) for h in hs if h[1] == min(x[1] for x in hs)], budget)
     rows = []
+    marks, running = page_marks(lines)
     for n in block_starts:
-        words = re.sub(r"\s+", " ", lines[n - 1]).strip()[:70] if n <= len(lines) else ""
-        rows.append("%7d %s" % (n, words or "…"))
+        at, page = first_words_line(lines, n, marks, running)
+        where = "[page · %d] " % page if page else ""
+        words = re.sub(r"\s+", " ", lines[at - 1]).strip()[:70 - len(where)] if at <= len(lines) else ""
+        rows.append("%7d %s%s" % (n, where, words or "…"))
     return rows if _bytes(rows) <= budget else _thinned(rows, budget)
+
+
+# a PDF's page marker, `[page · 12]`, `[page · printed iv · 4]` (readpage.pdf_join; KNOWN-ISSUES 325)
+PAGE_MARK = re.compile(r"^\[page · (?:[^\]\n]* · )?(\d+)\]$")
+RUNNING_LOOK = 2       # a page's first and last lines that may be its running header or footer
+RUNNING_PAGES = 3      # ... standing so on this many pages, it is one
+
+
+def _running_key(line):
+    """A line as it repeats from page to page: its digits one, its case and spaces folded ("Page 12 of 67")."""
+    return " ".join(re.sub(r"\d+", "#", line).lower().split())
+
+
+def page_marks(lines):
+    """({line number of a page marker: its page}, the running lines' keys): the lines three of a PDF's pages or more
+    start or end with - a running header or footer (STRESS-FINDINGS 32: the World Health Statistics' "World health
+    statistics 2026: monitoring health for the SDGs, ..." stood at 30 of its 67 pages' tops and filled its outline, and
+    a chapter's own on its ten). A text with no page markers has neither."""
+    marks = {}
+    for i, line in enumerate(lines, 1):
+        if line.startswith("[page · "):
+            m = PAGE_MARK.match(line.rstrip())
+            if m:
+                marks[i] = int(m.group(1))
+    if len(marks) < 3:
+        return marks, set()
+    starts = sorted(marks) + [len(lines) + 1]
+    seen = {}
+    for a, b in zip(starts, starts[1:]):
+        body = [_running_key(lines[k - 1]) for k in range(a + 1, b) if lines[k - 1].strip()]
+        for key in set(body[:RUNNING_LOOK] + body[-RUNNING_LOOK:]):
+            seen[key] = seen.get(key, 0) + 1
+    return marks, {k for k, v in seen.items() if v >= RUNNING_PAGES and k}
+
+
+def first_words_line(lines, n, marks, running):
+    """(the line whose words name the block that starts at line n, the page it is on or None): past lines with no
+    letter or digit (a PDF's U+FEFF alone), page markers and running lines - a few lines on at most, else line n."""
+    page = None
+    if marks:
+        before = [k for k in marks if k <= n]
+        page = marks[max(before)] if before else None
+    for at in range(n, min(len(lines), n + 8) + 1):
+        line = lines[at - 1]
+        if at in marks:
+            page = marks[at]
+            continue
+        if not any(ch.isalnum() for ch in line) or _running_key(line) in running:
+            continue
+        return at, page
+    return n, page
 
 
 def outline_title(lines):
@@ -330,6 +430,38 @@ def outline_title(lines):
     of the answer's size starts, with its first words (outline). Under "(line, heading)" those rows were taken for the
     document's structure: a sheet of one heading listed its rows (`59 | Jun.14 | 1,9 | ...`, KNOWN-ISSUES 321)."""
     return "outline (line, heading):" if len(headings(lines)) >= 2 else "outline (line, first words):"
+
+
+REDIRECT_SHOWN = 60    # characters of the address asked on the url: line
+
+
+def redirected_from(asked, final):
+    """` (redirected from /docs/introduction/free-tier)` when the redirects ended on another page - another path, or
+    another site -, "" for the same page by another spelling (https, www., a closing slash, the path's case, the
+    query): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750 saved
+    reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29)."""
+    a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
+    if not (a.netloc and b.netloc):
+        return ""
+
+    def host(s):
+        h = s.netloc.lower()
+        h = h[4:] if h.startswith("www.") else h
+        try:
+            return h.encode("idna").decode("ascii")      # 例子.测试 and xn--fsqu00a.xn--0zwm56d are one host
+        except UnicodeError:
+            return h
+
+    def path(s):                                         # /wiki/Москва and /wiki/%D0%9C%D0%BE... are one path
+        return urllib.parse.unquote(s.path or "/").rstrip("/").lower()
+
+    ha, hb = host(a), host(b)
+    if ha == hb and path(a) == path(b):
+        return ""
+    shown = ((a.path or "/") + ("?" + a.query if a.query else "")) if ha == hb else asked.split("://", 1)[-1]
+    if len(shown) > REDIRECT_SHOWN:
+        shown = shown[:REDIRECT_SHOWN - 1] + "…"
+    return " (redirected from %s)" % shown
 
 
 def _human(n):
@@ -354,6 +486,10 @@ def header(manifest, view, total_lines, text_bytes):
         if content.get("restored"):
             # blocks the extractor dropped and the text got back from page.md
             engine += " + %d block%s of page.md" % (content["restored"], "" if content["restored"] == 1 else "s")
+        if content.get("converter"):
+            # what made a PDF's text - PyMuPDF's text layer, pymupdf4llm's Markdown, pdftotext: `document` alone told an
+            # agent nothing of how far to trust a quote (STRESS-FINDINGS 32)
+            engine += " (%s)" % content["converter"]
         first.append(engine)
         if signals.get("fragment") and signals.get("paywall"):
             # a paywall's teaser beside the site's menus: page.md has no more of the article (the block rule put
@@ -394,7 +530,7 @@ def header(manifest, view, total_lines, text_bytes):
     url = m.get("url") or {}
     final, asked = url.get("final") or "", url.get("requested") or url.get("input") or ""
     if final and final != asked:
-        rows.append("url: " + final[:300])
+        rows.append("url: " + final[:300] + redirected_from(asked, final))
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
     if m.get("dir"):
@@ -457,8 +593,8 @@ def header(manifest, view, total_lines, text_bytes):
 
 
 # an element's marker, `[tab · hidden, but extracted · 6.0 KB, ... · Go]`: its type, then its state, what more
-# there is to say, its name last (tabs.py, and a cut workbook's rows and sheets)
-ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet) · ([^\]\n]*)\]")
+# there is to say, its name last (tabs.py, a cut workbook's rows and sheets, a PDF's pages)
+ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet|page) · ([^\]\n]*)\]")
 
 
 def _plain(s):

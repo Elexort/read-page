@@ -546,6 +546,13 @@ def _selects(tree, src, page, edits, info):
         texts = [_text(src, o) for o in opts]
         if len([t for t in texts if t]) < 2:
             continue
+        real = [o for o, t in zip(opts, texts) if t and o.get("value") != "" and "disabled" not in o.attrs]
+        if real and all(o.get("lang") or o.get("hreflang") for o in real):
+            # a site's language switcher, every option a language by its own lang: the site's, not the page's, and
+            # out of both files - the WHO's "- Select language -" stood over a report's page (STRESS-FINDINGS 35);
+            # of the 22 selects marked on 95 saved pages with one, it alone is such
+            edits.add(s.start, s.end, "")
+            continue
         chosen = next((i for i, o in enumerate(opts) if "selected" in o.attrs), 0)
         others = [t for i, t in enumerate(texts) if t and i != chosen]
         also = ", ".join(_name(t) for t in others[:SELECT_ALSO]) + (

@@ -100,6 +100,10 @@
           "type": "string",
           "description": "the tier whose text this is; absent when there is none"
         },
+        "converter": {
+          "type": "string",
+          "description": "what made a PDF's text, which the answer's header names beside `document`: pymupdf (its text layer), pymupdf4llm (--alternate's Markdown), pdftotext, with \" + OCR\" where some of its pages are OCR's reading (signals.scanned_pages, signals.broken_text); absent for other documents and for a scan read by OCR alone (`document:ocr`)"
+        },
         "track": {
           "type": "string",
           "description": "a video read through yt-dlp: the subtitle track its text is - `subtitles en` (human), `subtitles fr, automatic` (speech recognition), `subtitles en, automatic, of a dub (original audio zh-Hant)` (the recognition of a dubbed video's default audio, which is not the speaker's words), `subtitles zh-Hans, machine-translated from en` (YouTube's translation, read only when the video has nothing else); the answer's first line names it"
@@ -239,6 +243,29 @@
               "type": "integer",
               "description": "the pages PyMuPDF opened (absent where it is not installed)"
             }
+          }
+        },
+        "scanned_pages": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "a text PDF's scanned pages (KNOWN-ISSUES 378): a page whose own text is a few characters (a stamp, a page number, a running header) over a picture of a page; the first three pages of a read that hold no text of their own are OCRed and their reading stands where the page does, under a marker that says so - page lists as ranges (\"22-24, 30\")",
+          "properties": {
+            "pages": {"type": "string", "description": "the scanned pages"},
+            "recognized": {"type": "string", "description": "those whose text is OCR's reading"},
+            "not_recognized": {"type": "string", "description": "those it did not read: past the three, no OCR here, or its time ran out; `advice` says which"}
+          }
+        },
+        "broken_text": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "a PDF's pages whose text layer is no text (KNOWN-ISSUES 379) - a font with no map from its codes to Unicode: unmapped glyphs (U+FFFD, private use, control characters), codes in the order of use, a code page read as WinAnsi, letters at the wrong codes, glyph numbers read as letters; a code page is read again exactly where our decoding is sure of it, the others are OCRed as a scan's pages are",
+          "properties": {
+            "pages": {"type": "string", "description": "the pages, as ranges"},
+            "why": {"type": "array", "items": {"type": "string"}, "description": "how their text layers break"},
+            "repaired": {"type": "string", "description": "the pages decoded again as their code page"},
+            "codecs": {"type": "array", "items": {"type": "string"}, "description": "the code pages they were decoded as (windows-1251, koi8-r, gb18030 ...)"},
+            "recognized": {"type": "string", "description": "the pages whose text is OCR's reading"},
+            "not_recognized": {"type": "string", "description": "the pages left as their text layer has them"}
           }
         },
         "note": {

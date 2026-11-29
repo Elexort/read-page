@@ -59,7 +59,12 @@ the next level down is listed thinned evenly, the coarser rows kept, and a last 
 are between them; a text with fewer than two headings gets a row per block, thinned the same way, under
 `outline (line, first words):` - each row is where a block starts and its first words, a sheet's row or a
 paragraph's start, not a heading (under `(line, heading)` a model took a sheet's rows for the document's
-structure, KNOWN-ISSUES 321). Either way the outline reaches the end of the text.
+structure, KNOWN-ISSUES 321). In a PDF's text each row names its page and its first words past the page's markers
+and its running lines - a line three pages or more start or end with, the report's title over every page -:
+`434 [page · 10] Key messages` (a running header filled the World Health Statistics' outline, KNOWN-ISSUES 380).
+A table of more than 60 lines - a sheet's, a PDF's laid out - has its last 10 rows named at their line, among the rows
+in line order: `211 [rows · the last 10 of 217] | Feb.26 | ...` (a time series' newest rows are its last, KNOWN-ISSUES
+326), in a third of the outline at most. Either way the outline reaches the end of the text.
 
 Every answer fits the smallest output an agent harness passes on (7 900 characters, 9 980 bytes, 495
 lines), as the harnesses' code had it on 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code
@@ -121,14 +126,17 @@ so a file tool that stops at 2 000 still sees every word.
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451 | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
+| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
 | `login_required` | an account is needed (a password form with its sign-in label on a short page, a sentence of a wall - "sign in to continue", "for subscribers only" - in 20 languages, redirect to /login, 401/407) | not this skill: the user's own browser, or their paste |
-| `not_found` | 404 or a soft 404 (a 200 page that says it is not there, in 20 languages: in its title or heading, or with few words; the browser's page counts); the archive was tried with `--allow-external` | report it |
+| `not_found` | 404 or a soft 404 (a 200 page that says it is not there, in 20 languages: in its title or heading, or with few words; the browser's page counts, and a site's Markdown answer or a reader's text by its front matter's title and first heading); a reader's copy that says the same is no rescue; the archive was tried with `--allow-external` | report it |
 | `empty` | no usable text: an app shell, an error stub, or a binary body; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its scripts fetch never came - `signals.loading`, quoted in `reason:`) | follow `advice`: `--alternate` when the browser has not rendered it, `--screenshots` when it has; for a file that is no archive, what reads it; for a loading message, a page behind a sign-in most often: "When nothing works" |
 | `media_only` | the URL *is* a file (image/audio/video), whole; it is saved, not converted | the text names the file: open it |
 | `too_large` | the file or page is over the cap, or a document or a media file was still arriving when its time ran out | the `reason:` line names the cap, or how much arrived; `--download` lifts policy limits and the time limit |
 | `error` | network, DNS, timeout; a transfer the server stopped (a stub, or a document or a media file stuck halfway); the server's own HTTP 4xx/5xx page (kept as the text); or an archive cut or damaged (a DOCX, an EPUB, a ZIP) whose whole members - and the one it was cut in, as far as it arrived, where a reader can take one in part - hold under 40 words of their own (`signals.broken_archive`), or a PDF cut short or damaged whose pages that opened hold under 40 (`signals.broken_pdf`) | retry later; for a public page `--allow-external` also tries a reader and the archive; for a cut or damaged archive or PDF what `advice` says - a whole copy of a file on this machine, `--refresh` for a server's |
 
+`document (pymupdf)`: a PDF's text and what made it - PyMuPDF's text layer, `pymupdf4llm`'s Markdown with
+`--alternate`, `pdftotext`, `+ OCR` where some pages are OCR's reading (`content.converter`; KNOWN-ISSUES 380); each
+page's start is marked in its text, `[page · 12]` ([documents.md](documents.md)).
 `(browser)` after the engine: the text is the browser's rendering of the page (`--alternate`, or a page its scripts
 build); `(server; browser's text no better)`: the browser ran and its text was no fuller, so the server's stands
 (`content.source`; an `--alternate` read named the extractor alone, KNOWN-ISSUES 330). `reader:firecrawl` (or
@@ -141,7 +149,9 @@ tables and they were put back where they stood; `outside the text: 6.2 KB … - 
 `page.md` has (menus, link lists, fragments). `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows
 (menus, footers and links counted), is under 0.35 with a text over 200 characters, so the text may
-be part of what the page holds and the answer shows `page.md`, the whole page (`signals.fragment`).
+be part of what the page holds and the answer shows `page.md`, the whole page (`signals.fragment`) - unless every block
+of `page.md` the text lacks is a crumb (under 25 words, a banner, a heading, a marker, a picture): a short page among
+menus, a search box and a footer is whole (a bank's two-sentence decision, a dictionary's short entry).
 A page whose script holds its article for a viewer to draw - a Lake document, Yuque's format, in a script string, as
 Aliyun's developer articles keep theirs - has it drawn where that viewer draws it, for the extractors, `page.md` and
 the page's words alike (`signals.script_document`), and a text that holds that document is no fragment, however much of
@@ -166,7 +176,11 @@ bench's two paywalled fragments: a model read on through `page.md` and could not
 or absent). A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is
 `ok` with an advice that says so - the page asked for may be gone or moved - and `signals.redirect_root`; the home
 page by another name (`/index.html`, `/home`, `/en/`) is no such case, and none of 292 addresses of the bench, the
-corpus and the campaign was.
+corpus and the campaign was. A redirect to another page - another path, or another site - is said on the `url:` line,
+`url: https://neon.com/docs/introduction/plans (redirected from /docs/introduction/free-tier)`; https, `www.`, a
+closing slash or the query alone is the same page. The final address finds the same saved copy, a continuation too.
+A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it ("already a
+subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted, with an advice.
 `charset gb18030 (guessed)` there means the page named no encoding and its text was read by
 what its characters are (`guessed, doubtful` when little text, two readings alike or a reading that fits no language
 well make it a close call: some characters, or the whole alphabet, may be wrong - nothing an option changes; the same
@@ -180,7 +194,8 @@ says so); 2 a wrong call - no URL, or one that is neither http(s) nor a file her
 (`README.md` with no such file in this folder is `no such file`, never asked of the web as a host: a site so named
 takes its `https://`, KNOWN-ISSUES 298) - with the reason on stderr. A flag that is not read-page's, or a value it
 cannot use (`--to 407`, `--from abc`,
-`--file notes.md`), does not stop the read: it is left out and an `ignored:` line names it. A
+`--file notes.md`), does not stop the read: it is left out and an `ignored:` line names it; a flag given twice uses its
+last value, and the line names the earlier one (`--from 50 (given again: --from 60 is the one used)`). A
 misspelled flag is the flag meant, silently (`--screenshot`, `--allow-extrnal`, `--form`): one edit
 for a short name, two for a longer one, and only when one flag is that near.
 
@@ -310,8 +325,8 @@ order. In one answer a repeat prints as `[img #3]` (a tiny picture with a short 
 its address: `[img #5 · not downloaded: 404 · chart] https://…` - its state before its alt, as every
 marker has it (the type, the state, what more there is to say, the name last; see Tabs, sections and
 selects). Until 2026-11-26 the state came after the alt; a page folder written so is rewritten when its
-pictures come. Tracking pixels and spacers are shown nowhere; a lazy picture is its real address, not its
-placeholder. `--from "[img #5]"` goes to a picture's line, whatever its marker says.
+pictures come. Tracking pixels and spacers are shown nowhere, nor is a picture whose address answers with nothing (a
+counter's beacon); a lazy picture is its real address, not its placeholder. `--from "[img #5]"` goes to a picture's line, whatever its marker says.
 
 What is downloaded follows what is printed: every picture of `content.md` and `page.md` is
 numbered and listed in the manifest from the first call (with its line), and an answer downloads
@@ -349,8 +364,9 @@ on disk, no OCR engine.
 
 A page shows one tab of a set and folds its other panels and sections away; the text says where each one is and
 what state it is in, with markers of one grammar - the type, the state, what more there is to say, the name last
-(the pictures' markers have it too, and a cut workbook's: `[rows · lost in the cut · 54-78954 · Third]`, `[sheet · lost
-in the cut · Fourth]`, [documents.md](documents.md)):
+(the pictures' markers have it too, a cut workbook's - `[rows · lost in the cut · 54-78954 · Third]`, `[sheet · lost
+in the cut · Fourth]` - and a PDF's pages', `[page · 12]`, `[page · recognized by OCR, may be misread · 22]`,
+[documents.md](documents.md)):
 
 ```
 [tab · shown · Free Plan Limits]
@@ -368,7 +384,7 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 `signals.tabs` counts them all.
 
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
-or by role. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
+or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
 the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
 else `data-state=active`, else the one panel not hidden, else the first. A section is a closed `<details>` with a
 summary, or a button with `aria-expanded` whose `aria-controls` region the page holds as text - not a menu of links or
