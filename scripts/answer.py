@@ -18,6 +18,7 @@ the lines in the same ratio (limits), at least CHARS_MIN, at which the longest l
 import os
 import re
 import tempfile
+import urllib.parse
 
 import pictures
 
@@ -332,6 +333,38 @@ def outline_title(lines):
     return "outline (line, heading):" if len(headings(lines)) >= 2 else "outline (line, first words):"
 
 
+REDIRECT_SHOWN = 60    # characters of the address asked on the url: line
+
+
+def redirected_from(asked, final):
+    """` (redirected from /docs/introduction/free-tier)` when the redirects ended on another page - another path, or
+    another site -, "" for the same page by another spelling (https, www., a closing slash, the path's case, the
+    query): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750 saved
+    reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29)."""
+    a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
+    if not (a.netloc and b.netloc):
+        return ""
+
+    def host(s):
+        h = s.netloc.lower()
+        h = h[4:] if h.startswith("www.") else h
+        try:
+            return h.encode("idna").decode("ascii")      # 例子.测试 and xn--fsqu00a.xn--0zwm56d are one host
+        except UnicodeError:
+            return h
+
+    def path(s):                                         # /wiki/Москва and /wiki/%D0%9C%D0%BE... are one path
+        return urllib.parse.unquote(s.path or "/").rstrip("/").lower()
+
+    ha, hb = host(a), host(b)
+    if ha == hb and path(a) == path(b):
+        return ""
+    shown = ((a.path or "/") + ("?" + a.query if a.query else "")) if ha == hb else asked.split("://", 1)[-1]
+    if len(shown) > REDIRECT_SHOWN:
+        shown = shown[:REDIRECT_SHOWN - 1] + "…"
+    return " (redirected from %s)" % shown
+
+
 def _human(n):
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":
@@ -394,7 +427,7 @@ def header(manifest, view, total_lines, text_bytes):
     url = m.get("url") or {}
     final, asked = url.get("final") or "", url.get("requested") or url.get("input") or ""
     if final and final != asked:
-        rows.append("url: " + final[:300])
+        rows.append("url: " + final[:300] + redirected_from(asked, final))
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
     if m.get("dir"):

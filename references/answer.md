@@ -168,7 +168,9 @@ bench's two paywalled fragments: a model read on through `page.md` and could not
 or absent). A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is
 `ok` with an advice that says so - the page asked for may be gone or moved - and `signals.redirect_root`; the home
 page by another name (`/index.html`, `/home`, `/en/`) is no such case, and none of 292 addresses of the bench, the
-corpus and the campaign was.
+corpus and the campaign was. A redirect to another page - another path, or another site - is said on the `url:` line,
+`url: https://neon.com/docs/introduction/plans (redirected from /docs/introduction/free-tier)`; https, `www.`, a
+closing slash or the query alone is the same page. The final address finds the same saved copy, a continuation too.
 A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it ("already a
 subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted, with an advice.
 `charset gb18030 (guessed)` there means the page named no encoding and its text was read by

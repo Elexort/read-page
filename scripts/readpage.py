@@ -1669,8 +1669,47 @@ def store_cache(workdir, manifest, url):
         manifest["_raw_name"] = rel.get("raw", "raw.bin")
         stamp_read(manifest)
         write_manifest(os.path.join(d, "manifest.json"), manifest)
+        store_final(d, manifest, url)
     except Exception as _dbg_e:                                         # noqa: BLE001
         debuglog.exc("cache write", _dbg_e)
+
+
+def store_final(d, manifest, url):
+    """The saved copy once more under the address its redirects ended on, its files linked: a read of that address,
+    and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
+    ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
+    for a redirect to the home page, whose advice is the address asked's (row 260)."""
+    final = str((manifest.get("url") or {}).get("final") or "")
+    if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
+            or (manifest.get("signals") or {}).get("redirect_root")):
+        return
+    d2 = page_dir(final)
+    if os.path.normcase(os.path.abspath(d2)) == os.path.normcase(os.path.abspath(d)):
+        return
+    os.makedirs(d2, exist_ok=True)
+    with file_lock(os.path.join(d2, ".lock"), 0.2) as locked:
+        old = load_manifest(d2)
+        if not locked or (old and now() - (old.get("_cached_at") or 0) <= CACHE_TTL):
+            return                               # a read of that address is under way, or its own copy is fresh
+        names = [x for v in (manifest.get("_files") or {}).values() for x in (v if isinstance(v, list) else [v])]
+        img = os.path.join(d, "img")
+        names += [os.path.join("img", n) for n in (os.listdir(img) if os.path.isdir(img) else [])]
+        for rel in names:
+            src, dst = os.path.join(d, rel), os.path.join(d2, rel)
+            if not os.path.isfile(src) or not within(d2, dst):
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if os.path.isfile(dst):
+                os.unlink(dst)                   # that address's own stale copy, the cache's file
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copyfile(src, dst)
+        m2 = json.loads(json.dumps(manifest))
+        m2["url"] = dict(m2.get("url") or {}, requested=final)    # read for itself, it is no redirect
+        m2["dir"] = d2
+        m2["files"] = moved_files(manifest.get("files"), d, d2)
+        write_manifest(os.path.join(d2, "manifest.json"), m2)
 
 
 def _cache_rel(workdir, p):

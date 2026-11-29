@@ -662,6 +662,30 @@ try:
                 quiet.append(path)
         check("... not for an address that is the home page by another name (/index.html, /en/), nor a page that moved",
               not quiet, str(quiet))
+        # a redirect to another page of the site: said beside the final address, and that address finds the same copy
+        # (neon.com's free-tier went to /plans, and a continuation of /plans read the page again; STRESS-FINDINGS 29)
+        first = run_read(rs.url("/docs/a"), env=NO_BROWSER, own_dir=False)
+        url_line = next((ln for ln in first.text.split("\n") if ln.startswith("url: ")), "")
+        check("a redirect to another page: the url: line says where from",
+              url_line == "url: %s (redirected from /docs/a)" % rs.url("/docs/b"), url_line[:120])
+        again = run_read(rs.url("/docs/b"), env=NO_BROWSER, reuse=first)
+        check("... the final address finds the saved copy, and its answer names no redirect",
+              again.manifest.get("cache") == "hit" and "redirected from" not in again.text,
+              "%s | %s" % (again.manifest.get("cache"), again.text.split("\n")[0][:80]))
+        # a cache of its own: the read above put /docs/b's copy into the first one's
+        first2 = run_read(rs.url("/docs/a"), env=NO_BROWSER, own_dir=False)
+        cont = run_read(rs.url("/docs/b"), "--from", "2", env=NO_BROWSER, reuse=first2, own_dir=False)
+        check("... and so does a continuation of the final address: no \"read again\" note",
+              "read again" not in cont.text and "HOME-PAGE" in cont.text, cont.text[:160])
+        mod_redirect = getattr(mod_w.answer, "redirected_from", lambda asked, final: "")
+        check("... the same page by another spelling (a closing slash, www., https, its path encoded) says no redirect",
+              not mod_redirect("http://example.org/docs", "https://www.example.org/docs/")
+              and not mod_redirect("https://example.org/wiki/Москва", "https://example.org/wiki/%D0%9C%D0%BE%D1%81%D0%BA"
+                                                                       "%D0%B2%D0%B0")
+              and mod_redirect("http://example.org/docs/a", "https://example.org/docs/b") == " (redirected from /docs/a)"
+              and mod_redirect("https://t.example/x", "https://example.org/a") == " (redirected from t.example/x)",
+              "%r %r" % (mod_redirect("http://example.org/docs", "https://www.example.org/docs/"),
+                         mod_redirect("https://t.example/x", "https://example.org/a")))
     finally:
         rs.close()
 

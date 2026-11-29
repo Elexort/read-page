@@ -24,6 +24,9 @@
   once more, which held the same menus, with no next step. page.md stays the answer - of 15 such fragments in saved
   reads, 11 hold prose or a table outside the text -, and the advice now says the browser's page was weighed too, that
   no flag here gets more of it, and that a page.md with only menus and links beyond the text holds no more of it.
+- **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
+  line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, and
+  the saved copy is linked under the final address too - a continuation of /plans read the page again before.
 - **A reader's text after a blocked server keeps a paywall's word** (KNOWN-ISSUES 368): Bloomberg's article read
   through Jina after a 403 said `ok` under "Save over 60% on unlimited access". A paywall's prompt in such a text
   (25 phrases in six languages: in 34 of 83 paywalled reader texts, in none of 80 free news articles) sets
