@@ -66,6 +66,13 @@
   row was the source note. A table of more than 60 lines has its last 10 rows named at their line,
   `211 [rows · the last 10 of 217] | Feb.26 | ...`: on 45 workbooks, 89 rows named, each right.
 
+- **A price card's lines come back under its heading** (KNOWN-ISSUES 335, 394): Shockbyte's plans came as `## Dirt`,
+  `## Sand` with nothing under them - trafilatura dropped each card's `1GB RAM`, `60% Off For Life`,
+  `$3.99$1.59/Monthly`, and the block rule put back no short block. A heading the text keeps empty now takes back its
+  section's short lines that hold a figure, where two such headings or more are (a grid of cards; one alone was a
+  teaser's). On 1 611 saved pages it changes 3 - Shockbyte's plans, HashiCorp's downloads, a W3C example form - and no
+  decision of the read; without the two conditions it took back 140 blocks on 21 pages, mostly chrome. Cards an
+  extractor drops whole, their headings too, stay in page.md (Apex's, Hetzner's: row 394, planned).
 - **A video's answer names its channel and date, and page.md holds its description** (KNOWN-ISSUES 328, 393):
   the first line says `video:yt-dlp · by PyCon US, 2026-07-02 · subtitles en-US: ...`, and page.md is the
   transcript with the uploader's description under it - a recipe's figures, the links, the chapters - which no

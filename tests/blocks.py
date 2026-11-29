@@ -432,6 +432,60 @@ else:
           blockrule.code_lines(indented, CODE_PAGE) == (indented, 0)
           and blockrule.code_lines(listed, CODE_PAGE) == (listed, 0), "")
 
+# ------------------------------------------------ a price card's lines (KNOWN-ISSUES 335)
+# trafilatura kept Shockbyte's plans as headings and dropped each card's short lines - its memory, its price - and the
+# block rule put back only prose of 25 words or more, code, tables and figures: `## Dirt`, `## Sand` with nothing under
+CARDS = (("Dirt", "1GB RAM", "$3.99$1.59/Monthly"), ("Sand", "2GB RAM", "$7.99$3.19/Monthly"),
+         ("Cobblestone", "3GB RAM", "$11.99$4.79/Monthly"))
+CARDS_INTRO = ("CARDS-INTRO Every plan runs on the same hardware, with daily backups, a control panel and support at "
+               "any hour of the day or night, so the plans below differ in their memory alone.")
+CARDS_END = ("CARDS-END A plan can be changed at any time from the control panel, and the price of the new one is "
+             "charged from the next month on, without a fee and without losing the world you built.")
+
+
+def cards_md(heads="##", top=""):
+    parts = ["# Minecraft hosting", CARDS_INTRO] + (["## Plans", top] if top else [])
+    for name, ram, price in CARDS:
+        parts += [heads + " " + name, ram, "60% Off For Life", price, "[Order now](https://example.org/order/%s)" % name]
+    return "\n\n".join(parts + ["## Questions", CARDS_END])
+
+
+def under(text, name, line):
+    """`line` stands below heading `name` and above the next heading."""
+    lines = text.split("\n")
+    at = next((i for i, x in enumerate(lines) if x.lstrip("#").strip() == name and x.startswith("#")), None)
+    if at is None:
+        return False
+    end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith("#")), len(lines))
+    return any(line in x for x in lines[at + 1:end])
+
+
+text ="\n\n".join(["# Minecraft hosting", CARDS_INTRO] + ["## " + c[0] for c in CARDS] + ["## Questions", CARDS_END])
+got, info = blockrule.restore(text, cards_md())
+check("335: headings the text keeps empty, three of them, take back their cards' lines with a figure, each under its own "
+      "heading; the order button stays out",
+      all(under(got, n, ram) and under(got, n, price) and under(got, n, "60% Off For Life") for n, ram, price in CARDS)
+      and "Order now" not in got and got.count("60% Off For Life") == 3 and info["restored"] == 9,
+      "%s | %r" % (info, got[:200]))
+teaser = "\n\n".join(["# News", CARDS_INTRO, "## Chiedilo al Sole", "## Questions", CARDS_END])
+teaser_md = "\n\n".join(["# News", CARDS_INTRO, "## Chiedilo al Sole", "Domande generate da 24Ore AI",
+                         "## Questions", CARDS_END])
+social = "\n\n".join(["# News", CARDS_INTRO, "## Share", "## Follow", "## Questions", CARDS_END])
+social_md = "\n\n".join(["# News", CARDS_INTRO, "## Share", "Facebook", "## Follow", "Newsletter weekly",
+                         "## Questions", CARDS_END])
+check("... one empty heading alone keeps out its line with a figure (a teaser's), and two whose lines hold none theirs",
+      blockrule.restore(teaser, teaser_md)[0] == teaser and blockrule.restore(social, social_md)[0] == social, "")
+deep = "\n\n".join(["# Minecraft hosting", CARDS_INTRO, "## Plans"] + ["### " + c[0] for c in CARDS]
+                   + ["## Questions", CARDS_END])
+got, _info = blockrule.restore(deep, cards_md("###", "From $1.59 a month"))
+check("... a heading over deeper headings is not empty: its own short line stays out, the cards under it get theirs",
+      "From $1.59 a month" not in got and all(under(got, n, price) for n, _r, price in CARDS), "%r" % got[:200])
+CARDS_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Hosting</title></head><body><main>"
+              "<h1>Minecraft hosting</h1><p>" + CARDS_INTRO + "</p><div class='plans'>" + "".join(
+                  "<div class='card'><h2>%s</h2><div class='ram'>%s</div><div class='deal'>60%% Off For Life</div>"
+                  "<div class='price'>%s</div><a class='btn' href='/order/%s'>Order now</a></div>" % (n, ram, price, n)
+                  for n, ram, price in CARDS) + "</div><h2>Questions</h2><p>" + CARDS_END + "</p></main></body></html>")
+
 try:
     import sitechrome                                        # noqa: E402
 except ImportError:                                          # the module came with KNOWN-ISSUES 337
@@ -529,6 +583,7 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/chrome-search": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_SEARCH.encode("utf-8")),
            "/chrome-article": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_ARTICLE.encode("utf-8")),
            "/code": (200, {"Content-Type": "text/html; charset=utf-8"}, CODE_PAGE.encode("utf-8")),
+           "/cards": (200, {"Content-Type": "text/html; charset=utf-8"}, CARDS_PAGE.encode("utf-8")),
            "/tabs": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS.encode("utf-8"))})
 try:
     # a read of a page with tabs: whatever extractor wins, the markers stand where the page has them
@@ -633,6 +688,18 @@ try:
         check("356: a read: every <pre> of the page is a code block of content.md, its lines as the page has them - "
               "the indent, a diagram's first line, a Makefile's tabs", all(p in got for p in PRES),
               "%s: %r" % (eng, [p for p in PRES if p not in got][:2]))
+    r = run_read(s.url("/cards"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md")
+    eng = str((r.manifest.get("content") or {}).get("engine") or "")
+    held = [c for c in CARDS if re.search(r"(?m)^#+ %s$" % c[0], body)]
+    if eng.split(":")[0] in ("full", "crude") or not held:
+        # trafilatura 2.0 (a Python 3.9's) drops the cards whole, their headings too: no heading is left empty
+        check.skip("335: a read: each price card's lines under its heading",
+                   "no extractor here (%s)" % eng if held else "the text holds no card's heading (%s)" % eng)
+    else:
+        check("335: a read: each card whose heading content.md holds has its memory and price under it, once",
+              all(under(body, n, ram) and under(body, n, price.split("$")[-1]) and body.count(ram) == 1
+                  for n, ram, price in held), "%s: %d held | %r" % (eng, len(held), body[:300]))
     r = run_read(s.url("/chrome-article"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
     check("337: a read: an article's standfirst in a header that holds its h1 is kept, before the body",

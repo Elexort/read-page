@@ -151,7 +151,7 @@ build); `(server; browser's text no better)`: the browser ran and its text was n
 `server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
 the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor.
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
-tables and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
+tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
 notice - taken from before the text's first block: `chain.tried` says `chrome:-N`). A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`

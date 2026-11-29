@@ -1,7 +1,8 @@
 """The extractor only suggests. A block of page.md that the text lacks goes back after
 its kept neighbour when it is prose, code, a table or a captioned figure; menus, lists of links,
 fragments and cookie banners stay out, and the answer says how much stayed out. A list of files in a
-collapsed section (tabs.py names such a section's text) goes back whatever it looks like.
+collapsed section (tabs.py names such a section's text) goes back whatever it looks like, and so do a price
+card's short lines with a figure under a heading the text keeps empty, where two such headings or more are.
 
     import blockrule; text, info = blockrule.restore(content_md, page_md)
 
@@ -42,6 +43,7 @@ PROSE_WORDS = 25       # a paragraph shorter than this is a fragment
 BOILER_WORDS = 80      # a banner is shorter than this
 BACK = ("prose", "code", "table", "figure")
 MAX_PAGE = 4 * 1024 * 1024     # page.md bigger than this is left as it is: the work grows with it
+CARDS_MIN = 2          # empty headings a page needs before their figures go back: a grid of cards, not one teaser
 
 
 def words(s):
@@ -220,6 +222,26 @@ def code_lines(content, html):
     return "".join(out), n
 
 
+def _level(b):
+    s = b.lstrip()
+    return len(s) - len(s.lstrip("#"))
+
+
+def empty_headings(content):
+    """The words of each heading of the text that has nothing under it: the next block with words is a heading of its
+    level or above, or there is none (a price card's `## Dirt` whose `1GB RAM` and `$3.99/Monthly` the extractor
+    dropped). A picture between them does not count, a deeper heading does: it is the heading's own part."""
+    bs = [(b, words(b)) for b in blocks(content)]
+    bs = [(b, ws, kind(b, ws)) for b, ws in bs if ws]
+    out = []
+    for n, (b, ws, k) in enumerate(bs):
+        if k == "heading":
+            nxt = bs[n + 1] if n + 1 < len(bs) else None
+            if nxt is None or (nxt[2] == "heading" and _level(nxt[0]) <= _level(b)):
+                out.append(tuple(ws))
+    return out
+
+
 def restore(content, page, base="", out=(), keep=(), ends=False):
     """The text with the dropped blocks of page.md back in place, and the numbers for the manifest:
     {"restored": blocks put back, "restored_bytes": their size, "pictures": pictures put back,
@@ -281,6 +303,32 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
             if key not in seen:                # a paragraph the page repeats goes back once
                 seen.add(key)
                 back[i] = True
+    # a price card's lines: a heading the text keeps with nothing under it takes back the short lines of its section in
+    # page.md that hold a figure ("1GB RAM", "$3.99$1.59/Monthly", "AMD64") - on a page with two such headings or more,
+    # a grid of cards; one alone was a teaser's or a widget's ("Chiedilo al Sole": "generate da 24Ore AI"). Each card
+    # keeps its own copy of a line they share. On 1 611 saved pages: Shockbyte's plans, HashiCorp's downloads and a
+    # W3C example form, nothing of a menu or a footer (KNOWN-ISSUES 335)
+    def figure(j):
+        return kept[j] is False and kinds[j] == "short" and any(c.isdigit() for w in pw[j] for c in w)
+
+    heads = empty_headings(content) if sum(1 for j in range(len(pb)) if figure(j)) >= CARDS_MIN else []
+    if len(heads) >= CARDS_MIN:
+        cards = []
+        for i, k in enumerate(kinds):
+            if k != "heading" or tuple(pw[i]) not in heads:
+                continue
+            heads.remove(tuple(pw[i]))
+            j, figs = i + 1, []
+            while j < len(pb) and kinds[j] != "heading":
+                if figure(j) and not stays(j):
+                    figs.append(j)
+                j += 1
+            if figs:
+                cards.append(figs)
+        if len(cards) >= CARDS_MIN:
+            for figs in cards:
+                for j in figs:
+                    back[j] = True
     for i in range(len(pb)):                   # a marker goes with the text beside it, kept or put back
         if kept[i] is False and kinds[i] == "marker":
             own = i + 1

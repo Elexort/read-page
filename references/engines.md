@@ -255,7 +255,13 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   (the paywall's prompt, other articles' teasers, the imprint), while the open part's own standfirst or caption before
   or inside the text still does - on 91 paywalled pages a rule of no blocks at all would have lost the open part's own
   paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto Quotidiano's whole articles,
-  which trafilatura left for the site's news feed) and captions or pictures on 6 more.
+  which trafilatura left for the site's news feed) and captions or pictures on 6 more. A price card's lines come back
+  too: a heading the text keeps with nothing under it takes back its section's short lines that hold a figure
+  (Shockbyte's `## Dirt`: `1GB RAM`, `60% Off For Life`, `$3.99$1.59/Monthly`), on a page with two such headings or
+  more - one alone is a teaser's or a widget's - and each card keeps its own copy of a line they share. On 1 611 saved
+  pages (the corpora and 20 pricing pages read live) it changes 3: Shockbyte's plans, HashiCorp's downloads and a W3C
+  example form; no decision of the read changes. Cards an extractor drops whole, their headings too, stay in `page.md`
+  (Apex's and Hetzner's plans; trafilatura 2.0 drops a grid of cards so): KNOWN-ISSUES 394.
 - **Code is the page's `<pre>`, spaces and tabs** (`blockrule.code_lines`, after the block rule). trafilatura 2.0 -
   the newest a Python 3.9 installs - writes every code line flush left and folds the spaces inside it, and makes a
   `<pre>` with no `<code>` one line of prose (2.2 does the last on runoob's pages); defuddle writes a tab as four
