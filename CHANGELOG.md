@@ -66,6 +66,13 @@
   row was the source note. A table of more than 60 lines has its last 10 rows named at their line,
   `211 [rows · the last 10 of 217] | Feb.26 | ...`: on 45 workbooks, 89 rows named, each right.
 
+- **Code keeps its spaces and tabs** (KNOWN-ISSUES 356): trafilatura 2.0 - the newest a Python 3.9 installs - wrote
+  every code line flush left and made a `<pre>` with no `<code>` one line of prose; defuddle wrote a tab as four
+  spaces and trimmed a block's first line (git's ASCII diagrams). A code block whose lines are a `<pre>` of the
+  page's, whitespace aside, now takes the `<pre>`'s lines, and a paragraph that is a `<pre>` word for word becomes
+  it, fenced (`blockrule.code_lines`). With no `--setup` under Python 3.9 trafilatura's text is the answer on 89 %
+  of 1 591 saved pages and kept no code indent (0 of 492); now 1 214 blocks on 73 pages are the page's own, and
+  with `--setup`'s engines 202 blocks on 19.
 - **A text begins with the page's own words, not the site's chrome** (KNOWN-ISSUES 337): a block the page's HTML
   holds only in a menu, a banner, a site search, a dialog, a template or an element it hides leaves the text when it
   stands before the text's first block of the page's own (`scripts/sitechrome.py`, after the block rule). statistik.at's

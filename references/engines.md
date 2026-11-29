@@ -256,6 +256,17 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   or inside the text still does - on 91 paywalled pages a rule of no blocks at all would have lost the open part's own
   paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto Quotidiano's whole articles,
   which trafilatura left for the site's news feed) and captions or pictures on 6 more.
+- **Code is the page's `<pre>`, spaces and tabs** (`blockrule.code_lines`, after the block rule). trafilatura 2.0 -
+  the newest a Python 3.9 installs - writes every code line flush left and folds the spaces inside it, and makes a
+  `<pre>` with no `<code>` one line of prose (2.2 does the last on runoob's pages); defuddle writes a tab as four
+  spaces and trims a block's first line, dedenting the rest (git's ASCII diagrams). A fenced block whose lines are a
+  `<pre>`'s of the HTML, whitespace aside, takes the `<pre>`'s lines (its tags out, a `<br>` a line's end), and a
+  paragraph that is a `<pre>` of two lines or more word for word becomes it, fenced; two `<pre>` that differ in
+  their spaces alone leave the block as it was (PEP 8 closes a list two ways). Under Python 3.9 with no `--setup`
+  trafilatura's text is the answer on 1 413 of 1 591 saved pages and kept none of the 492 indents its code needed;
+  the rule changes 1 214 blocks on 73 pages, each then the page's `<pre>` as lxml reads it, and with `--setup`'s
+  engines 182 of defuddle's on 17 and 20 of trafilatura 2.2's on 2. page.md's copy is not the source: html2text
+  puts a `<pre>` inside a list more than 4 spaces in (27 of 1 002 blocks came out too deep).
 - **The site's chrome before the text goes** (`scripts/sitechrome.py`, after the block rule). An extractor keeps what a
   page hides (trafilatura kept GitHub's hidden notice "You signed in with another tab or window" and a template's
   `{{ message }}`), and the block rule puts back a block the text lacks, a site search's hint among them (statistik.at,

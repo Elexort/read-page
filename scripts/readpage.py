@@ -11980,6 +11980,16 @@ def read(args):
         if restored.get("restored") or restored.get("pictures"):
             manifest["chain"]["tried"].append("blocks:+%d" % (restored.get("restored") or 0))
 
+    # ---------------------------------------------------------------- code as the page has it
+    # a code block an extractor wrote flush left or with its spaces folded (trafilatura 2.0), with its first line's
+    # indent or its tabs gone (defuddle), or a <pre> it made one line of prose, takes the page's own <pre> lines where
+    # the page holds that block whole (blockrule.code_lines, KNOWN-ISSUES 356)
+    if (html and text and source in ("http", "browser", "archive")
+            and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
+        text, code_fixed = blockrule.code_lines(text, html)
+        if code_fixed:
+            manifest["chain"]["tried"].append("code:%d" % code_fixed)
+
     # ---------------------------------------------------------------- the site's chrome first
     # what the page's HTML holds only in a menu, a banner, a site search, a dialog or an element it hides, standing
     # before the text's first block of the page's own - a hidden notice an extractor kept, a search's hint the block

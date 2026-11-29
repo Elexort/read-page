@@ -380,6 +380,58 @@ CHROME_ARTICLE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story
                   "<nav><a href='/'>Home</a> <a href='/news'>News</a> <a href='/sport'>Sport</a></nav></header>"
                   "<div class='post'><header class='post-header'><h1>The bridge</h1><p>" + STANDFIRST + "</p></header>"
                   "<p>" + POST1 + "</p><p>" + POST2 + "</p></div></body></html>")
+# ------------------------------------------------ code as the page's <pre> has it (KNOWN-ISSUES 356)
+# trafilatura 2.0 (the newest a Python 3.9 installs) writes every code line flush left and makes a <pre> with no <code>
+# one line; defuddle trims a block's first line and dedents the rest (git's diagrams) and writes a tab as four spaces
+CODE_WHY = ("The examples below come from the guide's own pages, and each keeps its spaces, which in Python and in a "
+            "Makefile are part of what the code means, so a reader that loses them changes the program. ")
+PRES = (("def area(r):", "    if r < 0:", "        raise ValueError(r)", "    return 3.14159 * r * r"),
+        ("          A---B---C topic", "         /", "    D---E---F---G master"),
+        ("all: build", "\tgo build -o app .", "\tstrip app"),
+        ("for i in range(3):", "    print(i)"))
+CODE_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Code</title></head><body><main><article>"
+             "<h1>Code</h1><p>CODE-INTRO " + CODE_WHY + "</p>"
+             "<pre><code>" + "\n".join(PRES[0]).replace("<", "&lt;") + "\n</code></pre><p>CODE-DIAGRAM " + CODE_WHY +
+             "</p><pre>" + "\n".join(PRES[1]) + "\n</pre><p>CODE-TABS " + CODE_WHY + "</p><pre><code>" +
+             "\n".join(PRES[2]) + "\n</code></pre><p>CODE-PLAIN " + CODE_WHY + "</p><pre>" + "\n".join(PRES[3]) +
+             "\n</pre><p>CODE-END " + CODE_WHY + "</p></article></main></body></html>")
+
+
+def code_blocks(md):
+    """The lines of every fenced block of a text, each block a tuple."""
+    out = []
+    for b in blockrule.blocks(md):
+        ls = b.split("\n")
+        if len(ls) >= 3 and ls[0].startswith(("```", "~~~")) and ls[-1].strip().startswith(("```", "~~~")):
+            out.append(tuple(x.rstrip() for x in ls[1:-1]))
+    return out
+
+
+if not hasattr(blockrule, "code_lines"):
+    check("356: a code block's lines as the page's <pre> has them (blockrule.code_lines)", False, "no code_lines")
+else:
+    # trafilatura 2.0's text of CODE_PAGE, as it comes
+    flat = "\n\n".join(["# Code", "CODE-INTRO " + CODE_WHY, "```\n" + "\n".join(x.strip() for x in PRES[0]) + "\n```",
+                        "CODE-DIAGRAM " + CODE_WHY, "A---B---C topic / D---E---F---G master", "CODE-TABS " + CODE_WHY,
+                        "```\n" + "\n".join(x.strip() for x in PRES[2]) + "\n```", "CODE-PLAIN " + CODE_WHY,
+                        "for i in range(3): print(i)", "CODE-END " + CODE_WHY])
+    got, n = blockrule.code_lines(flat, CODE_PAGE)
+    check("356: code that lost its indent and a <pre> made one line come back as the page's <pre> has them, tabs and "
+          "all; the prose around stays", code_blocks(got) == [PRES[0], PRES[1], PRES[2], PRES[3]] and n == 4
+          and got.count("CODE-") == 5, "%d: %r" % (n, code_blocks(got)))
+    check("... a text whose code is the page's already is left as it is",
+          blockrule.code_lines(got, CODE_PAGE) == (got, 0), "")
+    two = CODE_PAGE.replace("<pre>for i in range(3):\n    print(i)\n</pre>",
+                            "<pre>for i in range(3):\n    print(i)\n</pre><pre>for i in range(3):\nprint(i)\n</pre>")
+    got2, _n = blockrule.code_lines(flat, two)
+    check("... two <pre> that differ in their spaces alone leave that block as the extractor wrote it",
+          "for i in range(3): print(i)" in got2 and PRES[0] in code_blocks(got2), "%r" % code_blocks(got2))
+    indented = "CODE-INTRO " + CODE_WHY + "\n\n    for i in range(3):\n        print(i)"
+    listed = "- a step:\n\n  ```\n  for i in range(3):\n  print(i)\n  ```"
+    check("... html2text's indented code, and a fence inside a list item, are left alone",
+          blockrule.code_lines(indented, CODE_PAGE) == (indented, 0)
+          and blockrule.code_lines(listed, CODE_PAGE) == (listed, 0), "")
+
 try:
     import sitechrome                                        # noqa: E402
 except ImportError:                                          # the module came with KNOWN-ISSUES 337
@@ -476,6 +528,7 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/chrome-flash": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_FLASH.encode("utf-8")),
            "/chrome-search": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_SEARCH.encode("utf-8")),
            "/chrome-article": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_ARTICLE.encode("utf-8")),
+           "/code": (200, {"Content-Type": "text/html; charset=utf-8"}, CODE_PAGE.encode("utf-8")),
            "/tabs": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS.encode("utf-8"))})
 try:
     # a read of a page with tabs: whatever extractor wins, the markers stand where the page has them
@@ -570,6 +623,16 @@ try:
               and any(str(t).startswith("chrome:-") for t in (r.manifest.get("chain") or {}).get("tried") or [])
               and ((r.manifest.get("content") or {}).get("outside") or 0) >= len(gone[0]),
               "%s: %r | %s" % (eng, body[:80], (r.manifest.get("chain") or {}).get("tried")))
+    r = run_read(s.url("/code"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md")
+    eng = str((r.manifest.get("content") or {}).get("engine") or "")
+    if eng.split(":")[0] in ("full", "crude"):
+        check.skip("356: a read: content.md's code is the page's <pre>", "no extractor here (%s)" % eng)
+    else:
+        got = code_blocks(body)
+        check("356: a read: every <pre> of the page is a code block of content.md, its lines as the page has them - "
+              "the indent, a diagram's first line, a Makefile's tabs", all(p in got for p in PRES),
+              "%s: %r" % (eng, [p for p in PRES if p not in got][:2]))
     r = run_read(s.url("/chrome-article"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
     check("337: a read: an article's standfirst in a header that holds its h1 is kept, before the body",
