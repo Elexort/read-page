@@ -2253,10 +2253,30 @@ if os.name == "posix":
             lambda: (bool(loose_pyc) and not loose_pyc.startswith(loose) and loose_pyc.startswith(tempfile.gettempdir()),
                      str(loose_pyc)))
 else:
+    import ctypes
+    _advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    _advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        ctypes.c_wchar_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    _advapi.SetFileSecurityW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong, ctypes.c_void_p]
+
+    def own_acl(path):
+        """The folder's DACL its user's, SYSTEM's and the administrators' alone, set on it alone (SetFileSecurityW
+        carries nothing down to what is inside): a temp folder may let others write already - one agent's sandbox gives
+        its own group of users Modify on the user's temp folder -, and the checks start from a known one. True if set."""
+        psd = ctypes.c_void_p()
+        if not _advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                "D:P(A;OICI;FA;;;%s)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)" % envsetup.user_sid(), 1, ctypes.byref(psd), None):
+            return False
+        try:
+            return bool(_advapi.SetFileSecurityW(path, 0x4 | 0x80000000, psd))      # DACL, PROTECTED_DACL
+        finally:
+            ctypes.windll.kernel32.LocalFree(psd)
     # a folder under C:\ (C:\read-page) inherits Authenticated Users' Modify: every signed-in user could replace the
     # environment's python.exe, its site-packages, the bytecode a read runs
     acl_dir, acl_other = tempfile.mkdtemp(prefix="rp-env-acl-"), tempfile.mkdtemp(prefix="rp-env-acl2-")
     junk += [acl_dir, acl_other]
+    for d_ in (acl_dir, acl_other):
+        own_acl(d_)
     acl_before = envsetup.others_write(acl_dir)
     for d_ in (acl_dir, acl_other):
         subprocess.run(["icacls", d_, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
@@ -2274,7 +2294,6 @@ else:
                      "%s %s | %s | %s" % (acl_before, acl_opened, acl_said[:60], acl_warn[:60])))
     # a home that names the profile by its 8.3 name (C:\Users\RUNNER~1\..., as GitHub's runners give TEMP) is under
     # it all the same: it was taken for a folder outside the profile, its ACL changed or warned about
-    import ctypes
     long_profile = tempfile.mkdtemp(prefix="rp-env-longprofile-name-")
     junk.append(long_profile)
     long_home = os.path.join(long_profile, "home")
@@ -2286,6 +2305,55 @@ else:
     attempt("Windows: a home named through the profile's short 8.3 name is under the profile, and left as it is",
             lambda: (short_said is None or (short_said == "" and envsetup.others_write(long_home) is True),
                      "no 8.3 names on this volume" if short_said is None else "%s | %r" % (short_home, short_said[:80])))
+    # KNOWN-ISSUES 355: others_write counted four groups alone (Everyone, Authenticated Users, Users, Interactive): a
+    # domain group, another local group or another user that may write was not seen. Guests stands for them here
+    guests = tempfile.mkdtemp(prefix="rp-env-acl355g-")
+    junk.append(guests)
+    own_acl(guests)
+    subprocess.run(["icacls", guests, "/grant", "*S-1-5-32-546:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    open(os.path.join(guests, "setup.json"), "w").close()
+    sids_of = getattr(envsetup, "write_sids", None) or (lambda p, me=None: ["(no write_sids)"])
+    guests_before = sids_of(guests)
+    guests_said = envsetup.secure_home(guests, profile=nowhere)
+    attempt("355: a home another group may write in (Guests: not one of the four) is others' too: made the user's alone "
+            "by a command that takes that group out as well",
+            lambda: (guests_before == ["S-1-5-32-546"] and "yours alone now" in guests_said and sids_of(guests) == [],
+                     "%s | %s | %s" % (guests_before, guests_said[:70], sids_of(guests))))
+    # ... a volume that keeps no permissions (FAT, exFAT: a USB stick) is said, with no icacls command - none works there
+    vol = getattr(envsetup, "volume_acls", None)
+    real_vol = vol(acl_other) if vol else (None, "")
+    fat = tempfile.mkdtemp(prefix="rp-env-acl355f-")
+    junk.append(fat)
+    subprocess.run(["icacls", fat, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    try:
+        envsetup.volume_acls = lambda p: (False, "exFAT")
+        fat_said = envsetup.secure_home(fat, profile=nowhere)
+    finally:
+        if vol:
+            envsetup.volume_acls = vol
+        else:
+            del envsetup.volume_acls
+    attempt("355: ... a home on a volume that keeps no permissions is named with what to do, and no icacls command; "
+            "this machine's temp folder is on one that keeps them",
+            lambda: (fat_said.startswith("warning") and "exFAT" in fat_said and "icacls" not in fat_said
+                     and real_vol[0] is True and bool(real_vol[1]), "%s | %s" % (real_vol, fat_said[:90])))
+    # ... and an icacls cut off while it carried the folder's new rights down leaves entries with their old ones: the
+    # top folder's rights alone said nothing more was to do. Its DACL set alone (SetFileSecurityW carries nothing down)
+    # stands for the cut: the top is the user's, its entries still others'
+    cut = tempfile.mkdtemp(prefix="rp-env-acl355c-")
+    junk.append(cut)
+    os.makedirs(os.path.join(cut, "envs", "py"))
+    open(os.path.join(cut, "setup.json"), "w").close()
+    subprocess.run(["icacls", cut, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    top_alone = own_acl(cut)
+    cut_before = (envsetup.others_write(cut), envsetup.others_write(os.path.join(cut, "envs", "py")))
+    cut_said = envsetup.secure_home(cut, profile=nowhere)
+    attempt("355: ... a home whose own rights are the user's alone but whose entries kept the others' (an icacls cut "
+            "off) is made the user's again, its entries too",
+            lambda: (top_alone and cut_before == (False, True) and "yours alone now" in cut_said
+                     and envsetup.others_write(os.path.join(cut, "envs")) is False
+                     and envsetup.others_write(os.path.join(cut, "envs", "py")) is False,
+                     "%s %s | %s" % (top_alone, cut_before, cut_said[:70])))
 yt_home = tempfile.mkdtemp(prefix="rp-env-ytc-")
 junk.append(yt_home)
 rp151b = load_rp("ytcache")

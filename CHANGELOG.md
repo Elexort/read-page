@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **A home others may write in is seen whoever they are** (KNOWN-ISSUES 355): on Windows `--setup` took four groups
+  alone (Everyone, Authenticated Users, Users, Interactive) for the machine's other users, so a home outside the
+  profile that a domain group, another local group or another user may write in was left as it was, unsaid. Any
+  account or group but the user, SYSTEM and the administrators counts now, and the command that makes the home the
+  user's alone takes each of them out; a home on a volume that keeps no permissions (FAT, exFAT: a USB stick) is said
+  with what to do, where an icacls command that cannot work there was handed; the entries `--setup` keeps in the home
+  are looked at as well as the home, so an icacls cut off while it carried the new rights down is run again. A home
+  under the profile is still taken for the user's alone (KNOWN-ISSUES 430, planned: a temp folder whose rights another
+  program widened is not).
 - **A paid reader is named only where the text is missing or weak** (KNOWN-ISSUES 415): `improve:` named
   FIRECRAWL_API_KEY on every read whose server refused it, whole `ok` texts the browser or Jina got too. It comes on a
   `blocked`, `empty` or `error` read, a fragment, a text under 400 characters: of 61 saved reads that named it,

@@ -884,10 +884,15 @@ into uv's cache, which the setup cleans - measured, the cleaning after a check t
 
 On Windows a home outside the profile (`C:\read-page`) takes the ACL of its parent, and `C:\` lets every signed-in user
 modify what is made in it: `--setup` makes such a home its user's, SYSTEM's and the administrators' alone (`icacls`,
-inheritance off) where the folder is the skill's own - new, or holding nothing but what `--setup` keeps -, else says so
-with that command. On POSIX a home that belongs to another user is refused before anything is touched, and one that
-group or others may write in is made 0700, and said (`others_home`, `secure_home_posix`: nothing looked at either, while
-the environment's bytecode folder in it was refused for that very reason - KNOWN-ISSUES 350). On a POSIX mount with no
+inheritance off, every other account and group that may write taken out) where the folder is the skill's own - new, or
+holding nothing but what `--setup` keeps -, else says so with that command. Any account or group but those three (and
+CREATOR OWNER, whoever makes a file inside) that may write counts - a domain group, another local group, another user
+(KNOWN-ISSUES 355) -, in the home's own rights and in its entries' (an icacls cut off while it carried the rights down
+leaves some with the old ones); a home on a volume that keeps no permissions (FAT, exFAT) is said with no command, for
+none works there. A home under the profile is taken for the user's alone (KNOWN-ISSUES 430). On POSIX a home that
+belongs to another user is refused before anything is touched, and one that group or others may write in is made
+0700, and said (`others_home`, `secure_home_posix`: nothing looked at either, while the environment's bytecode folder
+in it was refused for that very reason - KNOWN-ISSUES 350). On a POSIX mount with no
 Unix modes (WSL's `/mnt/c`, exFAT) every folder looks writable by all, so the home's mode is said there, not mended,
 and the environment's bytecode folder fails its check: the temp folder's is used then (reads had run with no bytecode,
 0.25 s more each).
