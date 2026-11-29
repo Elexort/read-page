@@ -46,10 +46,11 @@
   70 words beside 390 of search box, tabs, phone numbers and links, said `maybe a fragment: 26%` and showed page.md. A
   text is whole when every block of page.md it lacks is a crumb (under 25 words, a banner, a heading, a marker, a
   picture); a paywalled teaser keeps its line. Of 183 saved reads with the line, 27 are cleared, each whole by hand.
-- **A fragment after the browser says no flag gets more** (KNOWN-ISSUES 340): the advice sent the agent to page.md
+- **A fragment after the browser says what is left to try** (KNOWN-ISSUES 340): the advice sent the agent to page.md
   once more, which held the same menus, with no next step. page.md stays the answer - of 15 such fragments in saved
   reads, 11 hold prose or a table outside the text -, and the advice now says the browser's page was weighed too, that
-  no flag here gets more of it, and that a page.md with only menus and links beyond the text holds no more of it.
+  `--alternate` gets no more of it, and that a page.md with only menus and links beyond the text holds no more of it;
+  where no public reader was asked, that a reader's copy may, and that `--force-external` asks them.
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
   line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, and
   the saved copy is linked under the final address too - a continuation of /plans read the page again before. Only a

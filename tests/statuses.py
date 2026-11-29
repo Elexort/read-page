@@ -738,16 +738,30 @@ try:
     r = run_read(s.public.url("/decision-menu"), env=NO_BROWSER)
     check("... the same page under a long menu of links keeps its fragment line, as before",
           (r.manifest.get("signals") or {}).get("fragment") is True, r.text.split("\n")[0][:120])
-    # still a fragment once the browser's page was weighed: the advice says no flag gets more (KNOWN-ISSUES 340)
+    # still a fragment once the browser's page was weighed: the advice says --alternate gets no more (KNOWN-ISSUES 340);
+    # "no flag here gets more" was false where no reader was asked: --force-external gave McDonald's table through Jina
+    # (STRESS-FINDINGS 40; the review of 0.5.2, I5)
     r = run_read(s.public.url("/decision-menu"), "--alternate")
     tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
     if "browser" not in tried:
         check.skip("a fragment after the browser", "no browser here (%s)" % tried)
     else:
         adv = r.manifest.get("advice") or ""
-        check("a fragment after the browser: the advice says no flag gets more, and what menus alone in page.md mean",
+        check("a fragment after the browser: the advice says --alternate gets no more, a reader may (no reader was "
+              "asked), and what menus alone in page.md mean",
               (r.manifest.get("signals") or {}).get("fragment") is True and "browser's page weighed too" in adv
-              and "no flag here gets more" in adv, adv[:200])
+              and "--alternate gets no more" in adv and "--force-external" in adv, adv[:240])
+    try:
+        said = (mod_w.fragment_advice(0.2, True, readers="--force-external"), mod_w.fragment_advice(0.2, True),
+                mod_w.fragment_advice(0.2, False))
+    except TypeError as e:
+        said = (str(e), "", "")
+    check("... in its words: no reader asked - --alternate gets no more, --force-external asks the public readers and "
+          "says where the address goes; the readers asked too - no flag gets more; no browser - page.md as before",
+          "--alternate gets no more" in said[0] and "--force-external asks the public readers" in said[0]
+          and "no flag here gets more" not in said[0] and "no flag here gets more" in said[1]
+          and "--force-external" not in said[1] and "the extracted text may have missed part of it" in said[2],
+          " | ".join(x[-140:] for x in said))
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
     content, first = r.file("content.md"), r.text.split("\n")[0]
     check("336: a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "
