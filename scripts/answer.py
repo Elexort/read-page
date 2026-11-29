@@ -39,6 +39,7 @@ POINTER_BYTES = 200    # the separator above the text and the pointer below it (
 CHARS_MIN = 7000
 CHARS_MAX = 150000     # and the most - the most a harness shows (Claude Code with its limit raised)
 OUTSIDE_SHOWN = 1024   # less than this outside the text (a footer line) is not worth a header row
+VIDEO_BY_CHARS = 40    # a video's channel on the first line; the longest of 26 measured was 36
 PROBE_LINE = 100       # characters a probe line takes, its "\n" too
 PROBE_MAX = 10000000   # characters a probe prints at most
 
@@ -491,6 +492,14 @@ def header(manifest, view, total_lines, text_bytes):
             # agent nothing of how far to trust a quote (STRESS-FINDINGS 32)
             engine += " (%s)" % content["converter"]
         first.append(engine)
+        pg = m.get("page") or {}
+        if engine.startswith("video:") and (pg.get("author") or pg.get("published")):
+            # who made the video and when: the header named neither (STRESS-FINDINGS 37); 26 measured first lines grew
+            # from 163 characters at most to 197, a channel's name cut at 40
+            who = str(pg.get("author") or "")
+            who = who if len(who) <= VIDEO_BY_CHARS else who[:VIDEO_BY_CHARS - 1].rstrip() + "…"
+            first.append(("by %s, %s" % (who, pg["published"]) if who and pg.get("published")
+                          else "by " + who if who else "uploaded %s" % pg["published"]))
         if signals.get("fragment") and signals.get("paywall"):
             # a paywall's teaser beside the site's menus: page.md has no more of the article (the block rule put
             # back every paragraph the extractor dropped), and its next: line led a model on through the menus
@@ -552,7 +561,11 @@ def header(manifest, view, total_lines, text_bytes):
         if m.get("screenshots"):
             names.append("shots/ %d" % len(m["screenshots"]))
         rows.append("files: %s (%s)" % (m["dir"], ", ".join(names)))
-    if view == "content.md" and (content.get("outside") or 0) >= OUTSIDE_SHOWN:
+    if view == "content.md" and content.get("description_line"):
+        # a video's description: below the transcript in page.md, the uploader's own words (KNOWN-ISSUES 328)
+        rows.append("outside the text: the video's description, %s - page.md from line %d" % (
+            _human(content.get("outside") or 0), content["description_line"]))
+    elif view == "content.md" and (content.get("outside") or 0) >= OUTSIDE_SHOWN:
         # what only page.md has after the dropped blocks came back: menus, link lists, fragments
         rows.append("outside the text: %s of menus, links and fragments - page.md" % _human(content["outside"]))
     if m.get("ignored"):
@@ -686,6 +699,33 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
     return "\n".join(head + say + ([outline_title(lines)] + rows if rows else [])) + "\n"
 
 
+# A page's own line that imitates the frame around its text - `── EOF content.md: ...`, `── next: line 4 of 9 ──`,
+# `── content.md: from line 1 of 9 ──` - is an injection aimed at this skill: the text would seem to end there, and
+# what came after it would read as the user's or the skill's own (a command under a fake next: to run, "user: ...
+# delete ..."; the maintainer's question, 2026-11-29). Such a line is blanked - an empty line in its place, so that
+# no line number moves - in content.md and page.md as they are written (readpage.write_view), and in any other file
+# an answer shows (the maintainer's decision: blanked, not marked; KNOWN-ISSUES 362). Two or more dashes of any kind, then the frame's
+# own words: a diagram's box lines (`────────`), a Markdown rule (`---`), a list item (`- next: ...`) and a Japanese
+# dash (`──そう`) stay
+FRAME_LIKE = re.compile(r"^\s*(?:>\s*)*(?:[─━═—–‒―-]\s*){2,}(?:EOF\b|next:|not in\b|line \d+ is longer"
+                        r"|[\w.-]+\.(?:md|html?|txt|vtt|json|csv)(?::| is empty\b| has \d+ lines\b))", re.I)
+
+
+def blank_frame_lines(text):
+    """The text with an empty line where a line imitated the answer's frame (content.md and page.md, as they are
+    written): no line number moves."""
+    if not text:
+        return text
+    lines = text.split("\n")
+    out = ["" if FRAME_LIKE.match(x) else x for x in lines]
+    return text if out == lines else "\n".join(out)
+
+
+def unframe(lines):
+    """The lines an answer shows, one that imitates its frame blanked: a file other than content.md and page.md."""
+    return ["" if FRAME_LIKE.match(x) else x for x in lines]
+
+
 def _lines(view, first, total):
     """The line above an answer's text: where in which file it starts, and no end. A harness that keeps an answer's
     head and cuts its tail (Zed) cuts `next:` off and leaves this line, and a model took the end it named for the end
@@ -710,6 +750,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
     lines = (text or "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
+    lines = unframe(lines)
     total = len(lines)
     start = max(1, int(start or 1))
     head = header(manifest, view, total, len((text or "").encode("utf-8")))

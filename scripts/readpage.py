@@ -119,6 +119,7 @@ import pictures                                                     # noqa: E402
 import screens                                                      # noqa: E402
 import settle                                                       # noqa: E402
 import siteapi                                                      # noqa: E402
+import sitechrome                                                   # noqa: E402
 import subtitles                                                    # noqa: E402
 import tabs                                                         # noqa: E402
 from engines import (crude_text, html2text_full, readability_text,  # noqa: E402,F401
@@ -536,8 +537,9 @@ def write_text(path, text):
 
 def write_view(path, text):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
-    data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay)."""
-    write_text(path, answer.split_long_lines(short_data_uris(text)))
+    data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
+    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362)."""
+    write_text(path, answer.split_long_lines(answer.blank_frame_lines(short_data_uris(text))))
 
 
 def replace_file(src, dst, tries=40):
@@ -8925,8 +8927,9 @@ def video_text(url, c, workdir):
     machine-translated from en`). The user's languages are asked for, and the track the video speaks in
     (`<lang>-orig`, YouTube's speech recognition): YouTube offers a machine translation into every language,
     which is read only when the video has nothing else (pick_subtitle). A human track in the language the speaker
-    uses is asked for once more when the first call brought only a machine's (own_tracks)."""
-    _VIDEO.update(kind="", advice="", fix="")
+    uses is asked for once more when the first call brought only a machine's (own_tracks). Who made the video, when,
+    and what they wrote beside it go to _VIDEO["meta"] (video_meta)."""
+    _VIDEO.update(kind="", advice="", fix="", meta={})
     yt = c["cli"].get("yt-dlp")
     if not yt:
         return "", "", "yt-dlp is not installed"
@@ -8963,6 +8966,7 @@ def video_text(url, c, workdir):
                      timeout=video_secs)
     files = os.listdir(workdir)
     info = read_info(workdir, files)
+    _VIDEO["meta"] = video_meta(info)
     kinds = subtitle_kinds(info)
     spoken = spoken_language(info)
     sub = pick_subtitle(files, asked, kinds, spoken)
@@ -9043,6 +9047,24 @@ def ytdlp_why(se):
     if re.search(r"(?i)\b429\b|too many requests", msg):
         return "limit", msg
     return "error", msg
+
+
+VIDEO_DESCRIPTION = "## The video's description"     # its heading in page.md, below the transcript
+
+
+def video_meta(info):
+    """Who made the video, when, and what they wrote beside it, from yt-dlp's info: {"by", "date", "description"}
+    (empty strings where the info has none). The answer's first line names the first two, page.md holds the description
+    below the transcript (KNOWN-ISSUES 328): a recipe's figures, the links, the chapters - what an automatic track may
+    have misheard. On 26 YouTube videos read by their subtitles (2026-11-29) every one had a channel and a date, 23 a
+    description of 10 words or more (76 at the median, chapters in 12, links in 16), and 185 of the 255 numbers the
+    descriptions held were in the transcripts too."""
+    if not isinstance(info, dict) or not info:
+        return {}
+    day = str(info.get("upload_date") or info.get("release_date") or "")
+    return {"by": re.sub(r"\s+", " ", str(info.get("channel") or info.get("uploader") or "")).strip(),
+            "date": "%s-%s-%s" % (day[:4], day[4:6], day[6:8]) if re.match(r"^\d{8}$", day) else "",
+            "description": str(info.get("description") or "").replace("\r\n", "\n").replace("\r", "\n").strip()}
 
 
 def read_info(workdir, files):
@@ -11206,14 +11228,27 @@ def read(args):
                                             page_private=bool(host_is_private(vf["final"] or url)))
             page_path = os.path.join(workdir, "page.md")
             content_path = os.path.join(workdir, "content.md")
+            # page.md is the transcript and, below it, what the uploader wrote beside the video: its figures, links and
+            # chapters were in no file of the answer, and an automatic track's misheard numbers could not be checked
+            # against them (KNOWN-ISSUES 328)
+            meta = _VIDEO.get("meta") or {}
+            desc = meta.get("description") or ""
+            page_text = "%s\n\n%s\n\n%s" % (text.rstrip("\n"), VIDEO_DESCRIPTION, desc) if desc else text
             write_view(content_path, text)
-            write_view(page_path, text)
+            write_view(page_path, page_text)
             manifest["status"] = "ok"
             manifest["content"] = {"engine": v_engine, "chars": len(text),
                                    "words": len(text.split()), "title": title}
             if track and v_engine == "video:yt-dlp":
                 manifest["content"]["track"] = track
-            manifest["page"] = {"title": title} if title else {}
+            if desc:
+                written = answer.split_long_lines(short_data_uris(page_text)).split("\n")    # page.md's lines
+                manifest["content"]["outside"] = len(desc.encode("utf-8"))
+                manifest["content"]["description_line"] = written.index(VIDEO_DESCRIPTION) + 1
+            # who made it and when: the answer's first line names them (STRESS-FINDINGS 37)
+            manifest["page"] = dict(((k, v) for k, v in (("title", title), ("author", meta.get("by") or ""),
+                                                         ("published", meta.get("date") or ""),
+                                                         ("description", desc[:400])) if v))
             manifest["files"] = {"content": content_path, "page": page_path}
             m, im = gaps(c, {"video": True, "need_browser": False})
             manifest["missing"] += m
@@ -11979,6 +12014,32 @@ def read(args):
         if restored.get("restored") or restored.get("pictures"):
             manifest["chain"]["tried"].append("blocks:+%d" % (restored.get("restored") or 0))
 
+    # ---------------------------------------------------------------- code as the page has it
+    # a code block an extractor wrote flush left or with its spaces folded (trafilatura 2.0), with its first line's
+    # indent or its tabs gone (defuddle), or a <pre> it made one line of prose, takes the page's own <pre> lines where
+    # the page holds that block whole (blockrule.code_lines, KNOWN-ISSUES 356)
+    if (html and text and source in ("http", "browser", "archive")
+            and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
+        text, code_fixed = blockrule.code_lines(text, html)
+        if code_fixed:
+            manifest["chain"]["tried"].append("code:%d" % code_fixed)
+
+    # ---------------------------------------------------------------- the site's chrome first
+    # what the page's HTML holds only in a menu, a banner, a site search, a dialog or an element it hides, standing
+    # before the text's first block of the page's own - a hidden notice an extractor kept, a search's hint the block
+    # rule put back - leaves the text; page.md keeps it (sitechrome.py, KNOWN-ISSUES 337). Its words still count for
+    # the share of the page the text holds, which was weighed with them: no fragment line comes or goes by it
+    lead_words = 0
+    if (html and text and source in ("http", "browser", "archive")
+            and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS and budget.left() > 3):
+        t_lc = now()
+        text, lead_cut = sitechrome.lead(text, pictures.real_srcs(html), pic_base)
+        budget.record("chrome", t_lc, note="-%d blocks" % lead_cut["blocks"])
+        if lead_cut["blocks"]:
+            lead_words = lead_cut["words"]
+            restored = dict(restored or {}, outside=(restored or {}).get("outside", 0) + lead_cut["bytes"])
+            manifest["chain"]["tried"].append("chrome:-%d" % lead_cut["blocks"])
+
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture
     # link becomes a numbered marker in its place, and the text's pictures are downloaded within
@@ -11993,7 +12054,7 @@ def read(args):
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
     # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md; KNOWN-ISSUES 299)
-    text_words = len(tabs.unmarked(text or "").split()) + sum(
+    text_words = len(tabs.unmarked(text or "").split()) + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
     # "fragment" means more content exists that we did not take. A low cover alone is not enough:

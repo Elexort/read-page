@@ -255,7 +255,38 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   (the paywall's prompt, other articles' teasers, the imprint), while the open part's own standfirst or caption before
   or inside the text still does - on 91 paywalled pages a rule of no blocks at all would have lost the open part's own
   paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto Quotidiano's whole articles,
-  which trafilatura left for the site's news feed) and captions or pictures on 6 more.
+  which trafilatura left for the site's news feed) and captions or pictures on 6 more. A price card's lines come back
+  too: a heading the text keeps with nothing under it takes back its section's short lines that hold a figure
+  (Shockbyte's `## Dirt`: `1GB RAM`, `60% Off For Life`, `$3.99$1.59/Monthly`), on a page with two such headings or
+  more - one alone is a teaser's or a widget's - and each card keeps its own copy of a line they share. On 1 611 saved
+  pages (the corpora and 20 pricing pages read live) it changes 3: Shockbyte's plans, HashiCorp's downloads and a W3C
+  example form; no decision of the read changes. Cards an extractor drops whole, their headings too, stay in `page.md`
+  (Apex's and Hetzner's plans; trafilatura 2.0 drops a grid of cards so): KNOWN-ISSUES 394.
+- **Code is the page's `<pre>`, spaces and tabs** (`blockrule.code_lines`, after the block rule). trafilatura 2.0 -
+  the newest a Python 3.9 installs - writes every code line flush left and folds the spaces inside it, and makes a
+  `<pre>` with no `<code>` one line of prose (2.2 does the last on runoob's pages); defuddle writes a tab as four
+  spaces and trims a block's first line, dedenting the rest (git's ASCII diagrams). A fenced block whose lines are a
+  `<pre>`'s of the HTML, whitespace aside, takes the `<pre>`'s lines (its tags out, a `<br>` a line's end), and a
+  paragraph that is a `<pre>` of two lines or more word for word becomes it, fenced; two `<pre>` that differ in
+  their spaces alone leave the block as it was (PEP 8 closes a list two ways). Under Python 3.9 with no `--setup`
+  trafilatura's text is the answer on 1 413 of 1 591 saved pages and kept none of the 492 indents its code needed;
+  the rule changes 1 214 blocks on 73 pages, each then the page's `<pre>` as lxml reads it, and with `--setup`'s
+  engines 182 of defuddle's on 17 and 20 of trafilatura 2.2's on 2. page.md's copy is not the source: html2text
+  puts a `<pre>` inside a list more than 4 spaces in (27 of 1 002 blocks came out too deep).
+- **The site's chrome before the text goes** (`scripts/sitechrome.py`, after the block rule). An extractor keeps what a
+  page hides (trafilatura kept GitHub's hidden notice "You signed in with another tab or window" and a template's
+  `{{ message }}`), and the block rule puts back a block the text lacks, a site search's hint among them (statistik.at,
+  the Bank of Russia): a block the page's HTML holds only in its chrome - a nav, an aside, a form, a search, banner or
+  contentinfo region outside the article or main; a header or footer that no sectioning element holds and that does
+  not hold the h1; a dialog, a template, an element with the `hidden` attribute (not `until-found`) - and not in the
+  rest of the page leaves the text when it stands before the text's first block of the page's own. A region that holds
+  a third of the text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never
+  takes more than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count
+  for the fragment line. On 1 580 saved pages 88 texts lost 129 blocks (25 KB), each looked at; no first paragraph
+  went, no status or fragment line changed; 0.01 s a page, 0.25 s at most (a 1.8 MB page). Keeping the chrome's
+  blocks out of the block rule everywhere was measured and not taken: 872 blocks on 517 pages, but 129 short
+  articles fell under the fragment line's 35 % (the menus they lost had been counted among their words) and two pages
+  became login pages.
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a

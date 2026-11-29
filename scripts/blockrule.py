@@ -1,7 +1,8 @@
 """The extractor only suggests. A block of page.md that the text lacks goes back after
 its kept neighbour when it is prose, code, a table or a captioned figure; menus, lists of links,
 fragments and cookie banners stay out, and the answer says how much stayed out. A list of files in a
-collapsed section (tabs.py names such a section's text) goes back whatever it looks like.
+collapsed section (tabs.py names such a section's text) goes back whatever it looks like, and so do a price
+card's short lines with a figure under a heading the text keeps empty, where two such headings or more are.
 
     import blockrule; text, info = blockrule.restore(content_md, page_md)
 
@@ -14,6 +15,7 @@ ones gain 95 KB in all (+2.1 %), and RFC 9110, where trafilatura kept 5.5 KB of 
 goes from 5.5 to 374 KB. At worst 0.3 s a page. Standard library only.
 """
 import re
+from html import unescape
 
 import pictures
 
@@ -41,6 +43,7 @@ PROSE_WORDS = 25       # a paragraph shorter than this is a fragment
 BOILER_WORDS = 80      # a banner is shorter than this
 BACK = ("prose", "code", "table", "figure")
 MAX_PAGE = 4 * 1024 * 1024     # page.md bigger than this is left as it is: the work grows with it
+CARDS_MIN = 2          # empty headings a page needs before their figures go back: a grid of cards, not one teaser
 
 
 def words(s):
@@ -146,6 +149,99 @@ def crumbs_outside(content, page):
     return True
 
 
+FENCE = re.compile(r"(```|~~~)")
+_PRE = re.compile(r"(?is)<pre\b[^>]*>(.*?)</pre\s*>")
+_BR = re.compile(r"(?i)<br\s*/?>")
+_TAG = re.compile(r"(?s)<!--.*?-->|<[^>]+>")
+
+
+def pre_texts(html):
+    """The page's <pre> blocks as a browser shows them: their lines, the tags inside out (a highlighter's spans), a <br> a
+    line's end, the entities read, the blank lines around taken off."""
+    out = []
+    for m in _PRE.finditer(html or ""):
+        t = unescape(_TAG.sub("", _BR.sub("\n", m.group(1))))
+        lines = [ln.rstrip() for ln in t.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ").split("\n")]
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if lines:
+            out.append(lines)
+    return out
+
+
+def _flat(lines):
+    """A code block's lines with no whitespace of their own: what an extractor that flattens them still has."""
+    return tuple(" ".join(ln.split()) for ln in lines if ln.strip())
+
+
+def code_lines(content, html):
+    """The text's code as the page's <pre> has it, where the page holds the block whole. trafilatura 2.0 - the newest a
+    Python 3.9 installs - takes every code line's leading spaces away and folds the spaces inside it ("#   VendorName"
+    came as "# VendorName"), trafilatura makes a <pre> with no <code> one line of prose (2.0 on any page, 2.2 on runoob's),
+    and defuddle takes the first line's indent away (git's ASCII diagrams) and writes a tab as four spaces (Go, bash)
+    (KNOWN-ISSUES 356). A fenced block whose lines are a <pre>'s, whitespace aside, takes the <pre>'s lines; a paragraph
+    whose words, in their order and with nothing else, are those of a <pre> of two lines or more becomes that <pre>,
+    fenced. Two blocks of the page that differ in their whitespace alone (PEP 8's two ways to close a list) leave
+    nothing to choose by: such a block stays as the extractor wrote it. Returns (text, blocks changed)."""
+    if not (content or "").strip() or "<pre" not in (html or "").lower():
+        return content, 0
+    by_lines, by_text = {}, {}
+    for p in pre_texts(html):
+        f = _flat(p)
+        if len(f) >= 2:
+            by_lines.setdefault(f, set()).add(tuple(p))
+            by_text.setdefault(" ".join(f), set()).add(tuple(p))
+    if not by_lines:
+        return content, 0
+    out, pos, n = [], 0, 0
+    for a, b in spans(content):
+        block = content[a:b]
+        lines = block.split("\n")
+        new = None
+        if FENCE.match(lines[0]) and len(lines) >= 3 and FENCE.match(lines[-1].strip()):
+            # a fence at the line's start only: one inside a list item stands for the list's indent as well
+            inner = lines[1:-1]
+            ps = by_lines.get(_flat(inner)) or ()
+            if len(ps) == 1 and tuple(ln.rstrip() for ln in inner) not in ps:
+                new = "\n".join([lines[0]] + list(next(iter(ps))) + [lines[-1]])
+        elif not all(ln.startswith(("    ", "\t")) for ln in lines if ln.strip()):
+            # the whole block, word for word (a pre's first line may read as a heading: "# a comment"); an indented
+            # code block, html2text's own form, is code already
+            ps = by_text.get(" ".join(block.split())) or ()
+            if len(ps) == 1:
+                new = "\n".join(["```"] + list(next(iter(ps))) + ["```"])
+        if new is not None:
+            out += [content[pos:a], new]
+            pos = b
+            n += 1
+    if not n:
+        return content, 0
+    out.append(content[pos:])
+    return "".join(out), n
+
+
+def _level(b):
+    s = b.lstrip()
+    return len(s) - len(s.lstrip("#"))
+
+
+def empty_headings(content):
+    """The words of each heading of the text that has nothing under it: the next block with words is a heading of its
+    level or above, or there is none (a price card's `## Dirt` whose `1GB RAM` and `$3.99/Monthly` the extractor
+    dropped). A picture between them does not count, a deeper heading does: it is the heading's own part."""
+    bs = [(b, words(b)) for b in blocks(content)]
+    bs = [(b, ws, kind(b, ws)) for b, ws in bs if ws]
+    out = []
+    for n, (b, ws, k) in enumerate(bs):
+        if k == "heading":
+            nxt = bs[n + 1] if n + 1 < len(bs) else None
+            if nxt is None or (nxt[2] == "heading" and _level(nxt[0]) <= _level(b)):
+                out.append(tuple(ws))
+    return out
+
+
 def restore(content, page, base="", out=(), keep=(), ends=False):
     """The text with the dropped blocks of page.md back in place, and the numbers for the manifest:
     {"restored": blocks put back, "restored_bytes": their size, "pictures": pictures put back,
@@ -207,6 +303,32 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
             if key not in seen:                # a paragraph the page repeats goes back once
                 seen.add(key)
                 back[i] = True
+    # a price card's lines: a heading the text keeps with nothing under it takes back the short lines of its section in
+    # page.md that hold a figure ("1GB RAM", "$3.99$1.59/Monthly", "AMD64") - on a page with two such headings or more,
+    # a grid of cards; one alone was a teaser's or a widget's ("Chiedilo al Sole": "generate da 24Ore AI"). Each card
+    # keeps its own copy of a line they share. On 1 611 saved pages: Shockbyte's plans, HashiCorp's downloads and a
+    # W3C example form, nothing of a menu or a footer (KNOWN-ISSUES 335)
+    def figure(j):
+        return kept[j] is False and kinds[j] == "short" and any(c.isdigit() for w in pw[j] for c in w)
+
+    heads = empty_headings(content) if sum(1 for j in range(len(pb)) if figure(j)) >= CARDS_MIN else []
+    if len(heads) >= CARDS_MIN:
+        cards = []
+        for i, k in enumerate(kinds):
+            if k != "heading" or tuple(pw[i]) not in heads:
+                continue
+            heads.remove(tuple(pw[i]))
+            j, figs = i + 1, []
+            while j < len(pb) and kinds[j] != "heading":
+                if figure(j) and not stays(j):
+                    figs.append(j)
+                j += 1
+            if figs:
+                cards.append(figs)
+        if len(cards) >= CARDS_MIN:
+            for figs in cards:
+                for j in figs:
+                    back[j] = True
     for i in range(len(pb)):                   # a marker goes with the text beside it, kept or put back
         if kept[i] is False and kinds[i] == "marker":
             own = i + 1
