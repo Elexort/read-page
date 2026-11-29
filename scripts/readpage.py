@@ -234,7 +234,12 @@ SKIP = engines.SKIP           # READ_PAGE_SKIP: one set, shared with the extract
 # SOFT_404_WORDS; the phrases of NOTFOUND_PHRASES, in about twenty languages, are a template's own
 # sentence, so a title or heading that says one counts on a page up to SOFT_404_TITLE_WORDS (a 404
 # page often carries a menu: Tweakers 62 words, Taobao 123, Almasry Alyoum 173 of the probes).
-NOTFOUND_MARKERS = ("page not found", "not found", "404", "does not exist", "no longer available")
+NOTFOUND_MARKERS = ("page not found", "not found", "404", "does not exist", "no longer available",
+                    # a work its author took down: Nexus Mods' "The mod you were looking for was removed by its author",
+                    # 29 words (2026-11-29, STRESS-FINDINGS 24). English only, the one seen, and a marker: a short thread
+                    # whose first lines say a reply was removed by its author is a page. Of 1 955 saved reads of the
+                    # bench, the corpora and the stress rounds only the Nexus page says one
+                    "removed by its author", "removed by the author", "deleted by its author", "deleted by the author")
 SOFT_404_WORDS = 40
 SOFT_404_TITLE_WORDS = 200
 NOTFOUND_PHRASES = (
@@ -304,6 +309,7 @@ WALL_STRONG = (
     "please verify you are a human", "checking your browser", "checking if the site connection is secure",
     "you have been blocked", "why have i been blocked", "access denied", "access to this page has been denied",
     "attention required", "making sure you're not a bot", "making sure you are not a bot", "are you a robot",
+    "bot check",          # TechPowerUp's "Automated bot check in progress" (2026-11-29); no other saved read says it
     "unusual traffic", "too many requests", "request blocked", "performing security verification",
     "ddos protection", "client challenge", "enable javascript and cookies to continue", "human verification",
     "pardon our interruption", "press & hold", "cf-browser-verification", "unable to access",
@@ -384,6 +390,9 @@ WALL_COOKIES_WORDS = 60
 # ... and up to 150 on a page with no sections of its own: a block page in Cloudflare's wording is
 # 102 words of one paragraph (served with 200 it read as `ok`), the help page has three of steps
 WALL_COOKIES_PLAIN = 150
+# A text of fewer words, from a 200 answer, whose browser and public reader were both refused (403, 429...): the
+# server's wall in words no list has (the wall rule's "anywhere" bound)
+WALL_TIERS_WORDS = 40
 _SECTION = re.compile(r"<h[2-6]\b")
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
 
@@ -3003,6 +3012,33 @@ def first_heading(html):
     if not m:
         return ""
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip()
+
+
+_FRONT = re.compile(r"(?s)\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)")
+_MD_HEADING = re.compile(r"(?m)^#{1,6}[ \t]+(.+?)[ \t#]*$")
+
+
+def front_matter(text):
+    """A Markdown text's YAML front matter: (its title, the text after it). A site that answers with Markdown puts its
+    page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text."""
+    m = _FRONT.match(text or "")
+    if not m:
+        return "", text or ""
+    t = re.search(r"(?m)^title:[ \t]*(.*?)[ \t]*$", m.group(1))
+    return (t.group(1).strip().strip("\"'") if t else ""), (text or "")[m.end():].lstrip("\r\n")
+
+
+def md_heading(text):
+    """The first heading of a Markdown text's first 3 000 characters, its marks left out ("" when it has none)."""
+    m = _MD_HEADING.search((text or "")[:3000])
+    return re.sub(r"\s+", " ", re.sub(r"[*_`]+", "", m.group(1))).strip() if m else ""
+
+
+def text_page(text):
+    """What a text with no HTML (a site's Markdown answer, a reader's) is judged on, as a page is on its <title>, its
+    <h1> and its text: (title, heading, the text after its front matter)."""
+    title, rest = front_matter(text)
+    return title, md_heading(rest), rest
 
 
 def looks_binary(body):
@@ -7712,8 +7748,10 @@ def external_read(url, c, refresh=False):
                       note=str(e)[:80] if e is not None else ("HTTP %s " % res[1] if res[1] else "") + (res[2] or "text"))
         if e is not None:
             part = b"".join(list(got)).decode("utf-8", "replace")
-            if name in STREAMED and spare is None and not reader_text_why(part.split("Markdown Content:", 1)[-1]):
-                spare = (part, name)
+            if name in STREAMED and spare is None:
+                part = streamed_text(name, part)
+                if not reader_text_why(part):
+                    spare = (part, name)
             notes.append("%s: %s" % (name, str(e)[:80] or type(e).__name__))
             continue
         text, st, why = res
@@ -7833,8 +7871,32 @@ def _jina(url, key, seconds, refresh, got):
     m = re.search(r"Warning: Target URL returned error (\d{3})", txt[:600])
     if m:
         return "", int(m.group(1)), ""
-    title = (re.search(r"(?m)^Title:\s*(.*)$", txt[:2000]) or [None, ""])[1]
-    return txt, 200, reader_text_why(txt.split("Markdown Content:", 1)[-1], title)
+    body, title = jina_body(txt)
+    return _titled(body, title), 200, reader_text_why(body, title)
+
+
+_JINA_ENVELOPE = re.compile(r"\A\s*((?:[A-Z][\w ]{0,30}:[^\n]*\n+){1,12})Markdown Content:[ \t]*\n?")
+
+
+def jina_body(txt):
+    """Jina's answer without its envelope - the `Title:`, `URL Source:`, `Published Time:` and `Warning:` lines over
+    `Markdown Content:` -, and the title it names: content.md began with the envelope (STRESS-FINDINGS 38), and the
+    title is the text's own heading now (_titled). A text without the envelope comes back as it is."""
+    m = _JINA_ENVELOPE.match(txt or "")
+    if not m:
+        return txt or "", ""
+    title = (re.search(r"(?m)^Title:[ \t]*(.*?)[ \t]*$", m.group(1)) or [None, ""])[1]
+    return (txt or "")[m.end():], title
+
+
+def streamed_text(name, part):
+    """What arrived of a streamed reader's answer when its time ran out, as its whole answer would be given: Jina's
+    without its envelope, defuddle.md's without its front matter, the title on top."""
+    if name == "jina":
+        body, title = jina_body(part)
+    else:
+        title, body = front_matter(part)
+    return _titled(body, title)
 
 
 def _exa(url, key, seconds, refresh, got):
@@ -7877,12 +7939,7 @@ def _defuddle_md(url, key, seconds, refresh, got):
                               seconds, got, method="GET")
     if code >= 400:
         return "", None, "the service answered %s" % code
-    txt, title = body.decode("utf-8", "replace"), ""
-    m = re.match(r"(?s)\A﻿?---\r?\n(.*?)\r?\n---[ \t]*\r?\n", txt)
-    if m:                                     # YAML front matter: the title is worth keeping
-        t = re.search(r"(?m)^title:\s*(.*?)\s*$", m.group(1))
-        title = t.group(1).strip().strip("\"'") if t else ""
-        txt = txt[m.end():].lstrip("\n")
+    title, txt = front_matter(body.decode("utf-8", "replace"))     # YAML front matter: the title is worth keeping
     return _titled(txt, title), 200, reader_text_why(txt, title)
 
 
@@ -9237,6 +9294,33 @@ def paywall_signal(html):
         return ""
     return "the page says it is paywalled (schema.org isAccessibleForFree: false%s)" % (
         "; hidden part: " + ", ".join(parts[:3]) if parts else "")
+
+
+# A reader's text has no HTML to read schema.org from, and a server that blocked us gave none: what such a text shows
+# of a paywall is its prompt's words. Measured on Jina's texts of the walls corpus' articles (2026-11-29): of 83 that
+# schema.org calls paywalled these words are in 34 (en 6/13, fr 6/8, it 6/7, pt 7/8, cs 5/6, es 3/11, sv 1/12; none
+# of the German, Dutch, Polish or Japanese ones shows a prompt in its text), and in none of 80 free news articles in
+# twenty languages - where "continue reading" (the BBC's "Skip ... and continue reading") and a bare "subscribe" (menus,
+# newsletters) are. A menu's "Become a subscriber" is no prompt either: free pages of the same sites carry it
+PAYWALL_PHRASES = (
+    "already a subscriber", "are you a subscriber", "subscribe to read", "subscribe to continue", "subscribe to unlock",
+    "available exclusively to", "subscribers only", "unlimited access",
+    "réservé aux abonné", "réservée aux abonné", "déjà abonné", "la suite est réservée",
+    "já é assinante", "já sou assinante", "exclusivo para assinantes", "acesso ilimitado",
+    "riservato agli abbonati", "sei già abbonato", "hai già un abbonamento",
+    "obsahem pro předplatitele", "máte již předplatné", "jste předplatitel", "článek je zamčený",
+    "redan prenumerant", "inte prenumerant",
+)
+_PAYWALL_PHRASES = tuple(fold(p) for p in PAYWALL_PHRASES)
+
+
+def reader_paywall(text):
+    """Why a reader's text is a paywalled page's ("" when it shows no paywall): its prompt's words, quoted. Bloomberg's
+    article came through Jina as `ok` after the server's 403, its open part over "Save over 60% on unlimited access"
+    (STRESS-FINDINGS 25)."""
+    low = fold(text or "")
+    said = next((p for p, f in zip(PAYWALL_PHRASES, _PAYWALL_PHRASES) if f in low), "")
+    return "the reader's text shows a paywall (\"%s\")" % said if said else ""
 
 
 def google_export(url):
@@ -11158,6 +11242,11 @@ def read(args):
     # "access denied" became `blocked`, and a newsletter form became `login_required`.
     title = title_of(html)
     h1 = first_heading(html)
+    lead_text = text
+    if not html and str(engine or "").startswith("server:"):
+        # a site's own Markdown: its front matter's title and its first heading stand for a page's <title> and <h1>
+        # (Nexus Mods' removed mod: `title: Mod unavailable`, `### Removed by author`, STRESS-FINDINGS 24)
+        title, h1, lead_text = text_page(text)
     word_count = words_of(text)
     # which tier's text the answer is and what that tier was told: `ok` needs a successful answer
     # from it. The browser, an archive or a reader may replace the HTTP text below.
@@ -11170,7 +11259,9 @@ def read(args):
         manifest["signals"]["blocked_http"] = True
     if f["status"] and f["status"] >= 400:
         manifest["signals"]["http_status"] = f["status"]
-    if f["status"] in (404, 410) or (f["status"] == 200 and soft_404_marker(title, h1, text, word_count)):
+    # the marker that made the server's own answer a page that is not there: a reader's copy that says it too is no rescue
+    soft_mark = soft_404_marker(title, h1, lead_text, word_count) if f["status"] == 200 else ""
+    if f["status"] in (404, 410) or soft_mark:
         manifest["signals"]["soft_404"] = True
 
 
@@ -11354,6 +11445,11 @@ def read(args):
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
                                  else external_read(url, c, refresh=args.refresh))
+        if ext and soft_mark and soft_mark in fold(ext):
+            # the reader's copy says what the server's own answer said - the page is not there: Jina's copy of Nexus
+            # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`
+            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404
+            ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
             # now. 404/410 there confirms the archive is all there is, and we say so.
@@ -11424,6 +11520,9 @@ def read(args):
     restored = {}
     tabs_info = tabs_info if source in ("http", "browser") else None
     pay_why = paywall_signal(html) if is_page and html else ""
+    if not pay_why and source == "reader" and blocked_http and is_page:
+        # the server blocked us, so no HTML says it; a reader's text may show the paywall's own prompt (KNOWN-ISSUES 368)
+        pay_why = reader_paywall(text)
     if (html and text and page_text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
         t_bl = now()
@@ -11484,11 +11583,26 @@ def read(args):
                            title_of(html) if html else title, first_heading(html) if html else h1,
                            text, word_count)
     by_code = code_status(source_code)
+    sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
+    if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS
+            and all(code_status(x) == "blocked" for x in sig_codes)):
+        # the browser and a public reader were both refused, and the server's 200 is a few words: its wall, in words
+        # no list has. TechPowerUp's bot check (37 words; STRESS-FINDINGS 23); of 3 081 saved reads the other texts
+        # whose browser met a 403 are 118 words and more, and real
+        wall_why = ("the browser and the public readers were refused (HTTP %s, %s), and the server's text is %d words"
+                    % (sig_codes + (word_count,)))
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in
     # the first text
-    soft_final = bool(source in ("http", "browser") and source_code == 200 and html
-                      and soft_404_marker(title_of(html), first_heading(html), text, word_count))
+    if source in ("http", "browser") and source_code == 200 and html:
+        soft_final = bool(soft_404_marker(title_of(html), first_heading(html), text, word_count))
+    elif source == "reader" or (source == "http" and source_code == 200 and str(engine or "").startswith("server:")):
+        # a site's Markdown answer and a reader's text, on their own title and first heading: the check ran on the
+        # server's and the browser's pages alone, and Jina's copy of a removed mod was `ok` (STRESS-FINDINGS 24)
+        r_title, r_head, r_text = text_page(text)
+        soft_final = bool(soft_404_marker(r_title, r_head, r_text, word_count))
+    else:
+        soft_final = False
     if soft_final:
         manifest["signals"]["soft_404"] = True
     if wall_why:
@@ -11671,6 +11785,7 @@ def read(args):
         # minute, and the agent should know --refresh asks it (runoob "gone" after a timeout)
         gone = f["status"] in (404, 410)
         state = ("is gone (HTTP %s)" % f["status"] if gone else "did not answer" if network_fail
+                 else "says it is not there (\"%s\")" % soft_mark if soft_mark
                  else "answered HTTP %s" % (f["status"] or "?"))
         manifest["advice"] = ("the live page %s; this text is the %s archive copy of %s%s%s"
                               % (state, a.get("engine", "web"), day,
@@ -11754,6 +11869,10 @@ def read(args):
     elif cut:
         manifest["advice"] = ("%s, so the text may stop early: --refresh tries again, --download "
                               "waits as long as the server takes" % cut_said(f, size))
+    elif str(manifest["signals"].get("paywall") or "").startswith("the reader's text"):
+        # the server blocked us and a reader's text came, under the paywall's own prompt (KNOWN-ISSUES 368)
+        manifest["advice"] = ("%s: the text may be only the part of the article open to everyone; this skill cannot "
+                              "subscribe" % manifest["signals"]["paywall"])
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all

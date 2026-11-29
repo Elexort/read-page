@@ -280,6 +280,22 @@ r_["/missing-long-title"] = (200, H, page("Page not found: a short history of 40
 # a page of the shell kind: the server sends no words, a script draws "Страница не найдена"
 r_["/missing-js"] = (200, H, page("App", "<div id='app'></div><script>document.getElementById('app').innerHTML="
                                   "'<h1>Страница не найдена</h1><p>Вернитесь на главную.</p>'</script>"))
+# a site that answers with Markdown, its title in the front matter: Nexus Mods' removed mod (STRESS-FINDINGS 24)
+MD = {"Content-Type": "text/markdown; charset=utf-8"}
+REMOVED_MD = ("---\ntitle: Mod unavailable\ndescription: This mod is not currently available\nimage: https://example.org/"
+              "og/default.png\n---\n\n### Removed by author\n\nThe mod you were looking for was removed by its author\n")
+r_["/mod-removed"] = (200, MD, REMOVED_MD.encode("utf-8"))
+r_["/mod-removed-html"] = (200, H, page("Mod unavailable", "<h3>Removed by author</h3><p>The mod you were looking for "
+                                        "was removed by its author</p>"))
+r_["/mod-removed-article"] = (200, H, page("Forum", "<article><h1>Forum</h1><p>%s</p></article>" % (
+    "A reply in this long thread was removed by its author, and the rest of the posts stay as they were written. " * 6)))
+# TechPowerUp's own bot check (2026-11-29): the thread's title, the check's heading, 37 words (STRESS-FINDINGS 23)
+r_["/bot-check"] = (200, H, page("*Severe micro stutters* cyberpunk 2077 Please help | Example Forums",
+                                 "<h1 id='err-title'>Automated bot check in progress</h1><p>This should only take a "
+                                 "few seconds. If you have issues, please do contact us, we want to learn about any "
+                                 "problems.</p><p>Need help? <a href='mailto:x@example.org'>Contact Us</a>.</p>"))
+r_["/bot-check-article"] = (200, H, page("Forum", "<article><h1>Forum</h1><p>%s</p></article>" % (
+    "Our forum asks a new visitor for a short bot check before the first post, and nobody else sees it. " * 6)))
 
 
 def ld(node, body="", head=""):
@@ -540,6 +556,22 @@ try:
               "%s: %s" % (status(r), reason(r)[:60]))
     r = run_read(s.public.url("/missing-long-title"), env=NO_BROWSER)
     check("a long article titled \"Page not found: ...\" is an article", status(r) == "ok",
+          "%s: %s" % (status(r), reason(r)[:60]))
+    # a work its author took down, the site's own Markdown with its title in the front matter (STRESS-FINDINGS 24)
+    for path in ("/mod-removed", "/mod-removed-html"):
+        r = run_read(s.public.url(path), env=NO_BROWSER)
+        check("%s: \"removed by its author\" is not_found, the notice the text" % path,
+              status(r) == "not_found" and "removed by its author" in r.file("content.md"),
+              "%s: %s" % (status(r), reason(r)[:60]))
+    r = run_read(s.public.url("/mod-removed-article"), env=NO_BROWSER)
+    check("... a thread that says a reply was removed by its author is a page", status(r) == "ok",
+          "%s: %s" % (status(r), reason(r)[:60]))
+    # TechPowerUp's bot check under the thread's own title (STRESS-FINDINGS 23)
+    r = run_read(s.public.url("/bot-check"), env=NO_BROWSER)
+    check("a page whose heading says \"Automated bot check in progress\" is blocked", status(r) == "blocked",
+          "%s: %s" % (status(r), reason(r)[:60]))
+    r = run_read(s.public.url("/bot-check-article"), env=NO_BROWSER)
+    check("... a page that mentions a bot check in its prose is a page", status(r) == "ok",
           "%s: %s" % (status(r), reason(r)[:60]))
     # a shell the server sends with no words: the page is "not found" only once a script has drawn it
     r = run_read(s.public.url("/missing-js"))

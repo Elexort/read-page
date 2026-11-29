@@ -13,7 +13,7 @@ Measured on 2026-10-29/31. Times are warm, one page, one Windows machine.
 | headless Chrome/Edge/Chromium | renders JavaScript, keeps hash routes | 0.65-1.4 s | Cloudflare-managed walls (npm, SO) |
 | `yt-dlp` | subtitles for YouTube, TikTok, VK, Vimeo, RuTube, Twitch | 2-3 s | videos without captions |
 | `Firecrawl` (`--allow-external`) | renders + residential proxy; opened the most walls in a measurement (11 of 14 hard pages) | 1 credit/page | needs a key; never for an internal host, a URL with a secret only with `--force-external` |
-| `Jina Reader` (no key) | renders JS; asked by POST, so `#/` routes and Cyrillic addresses survive; its cached snapshot is asked again with `x-no-cache`; a wall it met is not text | free, rate-limited (`JINA_API_KEY` lifts it) | the same walls as everything else |
+| `Jina Reader` (no key) | renders JS; asked by POST, so `#/` routes and Cyrillic addresses survive; its cached snapshot is asked again with `x-no-cache`; a wall it met is not text; its envelope (`Title:`, `URL Source:`, `Markdown Content:`) goes, the title stays | free, rate-limited (`JINA_API_KEY` lifts it) | the same walls as everything else |
 | `Exa` (`EXA_API_KEY`) | its index or a live crawl (`livecrawl: always` on `--refresh`); the only reader that opened Quora | 1 credit/page, 0.3 s median | X and `#/` routes |
 | `Tavily` (`TAVILY_API_KEY`) | extract as Markdown | 1 credit/page, 1.2 s median | nothing unique in that measurement; a failing page holds it 12 s |
 | `defuddle.md` (no key) | defuddle on their server; the YAML front matter goes, the title stays | free | simple pages only (4 of 14); a 404 is their 502 |

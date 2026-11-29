@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **A bot check in words no list had is `blocked`** (KNOWN-ISSUES 363): TechPowerUp answered 200 with its own
+  "Automated bot check in progress", 37 words under the thread's title, and the read said `ok` though the browser and
+  Jina met 403. "bot check" is a wall phrase now, and a text of under 40 words from a 200 answer whose browser and
+  public reader were both refused is `blocked`, the reason naming the two codes: of 3 081 saved reads, the texts under
+  40 words beside such a refusal were walls, the others real pages of 118 words and more.
+- **A work its author removed is `not_found`, and a reader's copy of the same notice is no rescue** (KNOWN-ISSUES 364):
+  Nexus Mods' Markdown said "Mod unavailable ... removed by its author" in its front matter's title and its text, and
+  Jina's copy of it under the site's menus (1 433 words) came out `ok`. "removed by its author" and its kin are
+  not-found markers on a text of a few words; a site's Markdown answer, and a reader's text, are judged on their own
+  title and first heading;
+  a reader's copy that says what the server's answer said leaves the server's text the answer, and the archive is
+  asked as for a soft 404.
+- **Jina's envelope is not the text** (KNOWN-ISSUES 365): content.md began with Jina's `Title:`, `URL Source:` and
+  `Markdown Content:` lines; they go, and the title heads the text where it has no heading of its own.
+- **A reader's text after a blocked server keeps a paywall's word** (KNOWN-ISSUES 368): Bloomberg's article read
+  through Jina after a 403 said `ok` under "Save over 60% on unlimited access". A paywall's prompt in such a text
+  (25 phrases in six languages: in 34 of 83 paywalled reader texts, in none of 80 free news articles) sets
+  `signals.paywall`, quoted, and the advice says the text may be only the part open to everyone.
+
 ## 0.5.1 - 2026-11-29
 
 What 0.5.1 brings, for a user and for the agent that reads with it:

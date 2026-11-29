@@ -51,6 +51,7 @@ def tarball():
 TARBALL = tarball()
 WALL_TITLE = "Just a moment..."
 WALL_TEXT = "Checking your browser before accessing example.org. This process is automatic."
+SITE_MENU = "\n".join("*   [Game %d mods](https://example.org/games/%d)" % (i, i) for i in range(60))
 
 
 class Api(http.server.BaseHTTPRequestHandler):
@@ -120,9 +121,20 @@ class Api(http.server.BaseHTTPRequestHandler):
             return self.answer(200, {"success": True, "data": {"markdown": md, "metadata": {
                 "title": title, "statusCode": st, "sourceURL": url}}})
         if name == "jina":
-            text = {"ok": "Title: Doc\n\nURL Source: %s\n\nMarkdown Content:\nJINA-TEXT %s" % (url, EN),
+            text = {"ok": "Title: Doc\n\nURL Source: %s\n\nPublished Time: 2026-11-19T10:41:47.317Z\n\nMarkdown Content:\n"
+                          "JINA-TEXT %s" % (url, EN),
                     "wall": "Title: %s\n\nURL Source: %s\n\nMarkdown Content:\n%s" % (WALL_TITLE, url, WALL_TEXT),
-                    "little": "Title: Doc\n\nMarkdown Content:\nHi."}[mode]
+                    "little": "Title: Doc\n\nMarkdown Content:\nHi.",
+                    # Nexus Mods' removed mod as Jina had it: the site's menus around the server's own notice
+                    "removed": "Title: Mod unavailable\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n### Removed by author"
+                               "\n\nThe mod you were looking for was removed by its author\n\n%s" % (url, SITE_MENU, SITE_MENU),
+                    "403": "Title: \n\nURL Source: %s\n\nWarning: Target URL returned error 403: Forbidden\n\n"
+                           "Markdown Content:\nForbidden" % url,
+                    # Bloomberg's article as Jina had it after the server's 403: the open part, then the offer
+                    "paywall": "Title: Rate Hike Would Send Clear Signal\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n"
+                               "# Rate Hike Would Send Clear Signal\n\nJINA-OPEN-PART %s\n\nBest offer of the year\n\n"
+                               "Cyber Sale: Save over 60%% on unlimited access\n\nAuto-renews for $399/year after 1 year"
+                               % (url, SITE_MENU, EN[:600])}[mode]
             return self.answer(200, text, "text/plain; charset=utf-8")
         if name == "exa":
             if mode == "404":
@@ -302,7 +314,18 @@ def inproc(mod, argv):
 api, base = start_api()
 PAGE = ("<!doctype html><html><head><title>Local</title></head><body><article><h1>Local</h1><p>"
         "LOCAL-PAGE-TEXT " + EN + "</p></article></body></html>").encode("utf-8")
-site = serve({"/item": (200, {"Content-Type": "text/html; charset=utf-8"}, PAGE)})
+REMOVED_MD = ("---\ntitle: Mod unavailable\ndescription: This mod is not currently available\n---\n\n### Removed by "
+              "author\n\nThe mod you were looking for was removed by its author\n").encode("utf-8")
+# a wall in words no list has, from a 200 answer, with a script (so the browser is asked)
+STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h1>One more step</h1><p>We are "
+        "checking your connection before you continue. This takes a few seconds.</p><script>go()</script>"
+        "</body></html>").encode("utf-8")
+ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
+         "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+site = serve({"/item": (200, {"Content-Type": "text/html; charset=utf-8"}, PAGE),
+              "/robot": (403, {"Content-Type": "text/html; charset=utf-8"}, ROBOT),
+              "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
+              "/one-more-step": (200, {"Content-Type": "text/html; charset=utf-8"}, STEP)})
 ALL_WALL = {"firecrawl": "wall", "jina": "wall", "exa": "wall", "tavily": "wall", "defuddle": "wall"}
 
 try:
@@ -569,6 +592,60 @@ try:
     check("--alternate reads the page itself, not the API",
           not any(e["service"] == "hn" for e in Api.log) and "LOCAL-PAGE-TEXT" in text,
           str((m.get("chain") or {}).get("tried")))
+
+    # ------------------------------------------------ Jina's envelope is not the text (STRESS-FINDINGS 38)
+    keys(False)
+    (text, eng, st, note), order, _ = ask(mod, dict(ALL_WALL, jina="ok"))
+    check("Jina's text has no envelope (Title:, URL Source:, Published Time:, Markdown Content:), its title on top",
+          eng == "reader:jina" and (text or "").startswith("# Doc\n") and "JINA-TEXT" in (text or "")
+          and not re.search(r"(?m)^(Title|URL Source|Published Time|Markdown Content):", text or ""), repr((text or "")[:90]))
+
+    # ------------------------------------------------ the server says the page is not there, the reader's copy too (24)
+    mod.WAYBACK_URL = base + "/wayback"        # the archive has no copy here
+    Api.mode = dict(ALL_WALL, jina="removed")
+    m, text = inproc(mod, [site.url("/mod-removed"), "--allow-external", "--refresh"])
+    sig = m.get("signals") or {}
+    check("a removed work (the site's Markdown says so) whose reader copy says it too is not_found, the notice the text",
+          m.get("status") == "not_found" and "removed by its author" in text and "Game 3 mods" not in text
+          and "its copy says it too" in str(sig.get("external")),
+          "%s | %s | %r" % (m.get("status"), str(sig.get("external"))[:80], text[:60]))
+    Api.mode = dict(ALL_WALL, jina="ok")
+    m, text = inproc(mod, [site.url("/mod-removed"), "--allow-external", "--refresh"])
+    check("... a reader's copy that does not say it is the text (the reader's own older copy)",
+          m.get("status") == "ok" and "JINA-TEXT" in text, "%s %r" % (m.get("status"), text[:60]))
+
+    # ------------------------------------------------ a reader's text after a blocked server shows a paywall (25)
+    Api.mode = dict(ALL_WALL, jina="paywall")
+    m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])
+    sig = m.get("signals") or {}
+    check("the server blocked us, and the reader's text shows the paywall's prompt: ok, and the paywall said",
+          m.get("status") == "ok" and "JINA-OPEN-PART" in text and "unlimited access" in str(sig.get("paywall"))
+          and "may be only the part of the article open to everyone" in (m.get("advice") or ""),
+          "%s | %s | %s" % (m.get("status"), sig.get("paywall"), (m.get("advice") or "")[:100]))
+    Api.mode = dict(ALL_WALL, jina="ok")
+    m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])
+    check("... a reader's text with no paywall's words says no paywall",
+          m.get("status") == "ok" and not (m.get("signals") or {}).get("paywall"),
+          "%s | %s" % (m.get("status"), (m.get("signals") or {}).get("paywall")))
+
+    # ------------------------------------------------ a few words whose browser and reader were refused (23)
+    keep_render = mod.render
+    forbidden = "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>"
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+        {"engine": "browser:test", "html": forbidden, "status": 403, "final": url}, None)
+    try:
+        Api.mode = dict(ALL_WALL, jina="403")
+        m, text = inproc(mod, [site.url("/one-more-step"), "--allow-external", "--refresh"])
+        sig = m.get("signals") or {}
+        check("a 200 of a few words whose browser and reader were both refused (403) is blocked, the reason says so",
+              m.get("status") == "blocked" and sig.get("render_status") == 403 and sig.get("external_status") == 403
+              and "were refused" in str(sig.get("status_reason")),
+              "%s | %s" % (m.get("status"), str(sig.get("status_reason"))[:100]))
+        m, text = inproc(mod, [site.url("/one-more-step"), "--refresh"])
+        check("... the browser alone refused (no reader asked) leaves the server's text ok",
+              m.get("status") == "ok", "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("status_reason"))))
+    finally:
+        mod.render = keep_render
 finally:
     api.shutdown()
     site.close()
