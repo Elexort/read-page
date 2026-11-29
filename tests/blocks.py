@@ -517,6 +517,14 @@ else:
     text = "\n\n".join(["[tab · shown · Plans]", NOTICE, body_md])
     check("... a tab's marker first is the skill's own: nothing before it goes, nothing after it",
           sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
+    # de.wiktionary's entries began "## bedecktere (Deutsch)", a heading with a link inside, which the table of contents
+    # repeats without one: as the page read, "bedecktere ( Deutsch )" was not the heading's literal, and it went
+    toc = ("<!doctype html><html><head><meta charset='utf-8'><title>wolkig</title></head><body><nav class='toc'><ul>"
+           "<li><a href='#w'><span>wolkig (Deutsch)</span></a></li></ul></nav><main><h1>wolkig</h1><h2 id='w'>wolkig "
+           "(<a href='/wiki/Deutsch'>Deutsch</a>)</h2><p>" + REPO1 + "</p><p>" + REPO2 + "</p></main></body></html>")
+    text = "\n\n".join(["## wolkig (Deutsch)", body_md])
+    check("... a heading of the page's that its table of contents repeats stays, though a link inside it breaks its "
+          "literal", sitechrome.lead(text, toc)[0] == text, "%r" % sitechrome.lead(text, toc)[0][:40])
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +

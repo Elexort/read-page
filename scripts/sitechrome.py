@@ -92,6 +92,9 @@ class _Page(object):
         rest.append(src[pos:])
         self.chrome = " ".join(_fold(_SHOWN_TAG.sub(" ", src[a:b])) for a, b in spans)
         self.rest = _fold(tabs._TAG.sub(" ", " ".join(rest)))
+        # a short block's literal is compared without its spaces: a tag stands for a space here, and a heading with a
+        # link inside read "bedecktere ( Deutsch )" in the page and "bedecktere (Deutsch)" in its table of contents
+        self.chrome_dense, self.rest_dense = re.sub(r"\s+", "", self.chrome), re.sub(r"\s+", "", self.rest)
         cw, rw = blockrule.words(self.chrome), blockrule.words(self.rest)
         self.chrome_runs, self.rest_runs = set(blockrule.runs(cw)), set(blockrule.runs(rw))
         self.chrome_words, self.rest_words = " %s " % " ".join(cw), " %s " % " ".join(rw)
@@ -115,10 +118,10 @@ def _is_chrome(b, page, base):
         urls = [pictures.resolve(s, base) for _a, _b, _alt, s in pictures.links(b)]
         return bool(urls) and all(u in page.chrome_pics and u not in page.rest_pics for u in urls)
     if len(ws) < blockrule.K:
-        lit = _literal(b)
-        if lit and (lit in page.chrome or lit in page.rest):
+        lit = re.sub(r"\s+", "", _literal(b))
+        if lit and (lit in page.chrome_dense or lit in page.rest_dense):
             # the words as they stand: "{{ message }}" is a template's, though "message" is a word of the page
-            return lit in page.chrome and lit not in page.rest
+            return lit in page.chrome_dense and lit not in page.rest_dense
         j = " %s " % " ".join(ws)
         return j in page.chrome_words and j not in page.rest_words
     rs = blockrule.runs(ws)
