@@ -2457,6 +2457,22 @@ try:
     text = run_read(p, env=env).file("content.md")
     check("267: ... and one cut before content.xml's first element ended too", "[sheet · lost in the cut · Only]"
           in text.split("\n"), text[:120])
+    # a time series' newest rows are a sheet's last: Statistik Austria's price indices from 1990, the months asked for
+    # at lines 217-219 of 220, and the outline's last row was the source note (KNOWN-ISSUES 326)
+    series = excel_ods([("Series", [("MONTH-%03d of the series, as the office measured it" % k, 100 + k)
+                                    for k in range(400)]),
+                        ("Notes", [("NOTE-%d" % k, k) for k in range(3)])])
+    p = os.path.join(tmpc, "series.ods")
+    with open(p, "wb") as fh:
+        fh.write(series)
+    r = run_read(p, env=env)
+    lines = r.file("content.md").split("\n")
+    head = r.text.split("── content.md", 1)[0]
+    named = re.findall(r"(?m)^ *(\d+) \[rows · the last 10 of (\d+)\] (.*)$", head)
+    check("326: a long sheet's last rows are named in the first answer's outline, by the line they start at - a "
+          "time series' newest are its last", len(named) == 1 and named[0][1] == "400"
+          and "MONTH-390" in lines[int(named[0][0]) - 1] and "MONTH-390" in named[0][2],
+          "%s\n%s" % (named, head[-600:]))
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
     import docreaders                                                                              # noqa: E402
     import tabs                                                                                    # noqa: E402

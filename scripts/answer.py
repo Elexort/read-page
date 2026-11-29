@@ -296,6 +296,31 @@ def _thinned(rows, budget, keep=()):
     return [rows[-1], "      … %d more before this" % (n - 1)]
 
 
+TAIL_TABLE = 60       # a table of more lines than this has its last rows named in the outline (KNOWN-ISSUES 326)
+TAIL_ROWS = 10        # ... from this many before its end
+
+
+def table_tails(lines):
+    """[(the line where a long table's last TAIL_ROWS rows start, its rows)]: a time series' newest rows are a sheet's
+    last - Statistik Austria's price indices from 1990, the months asked for at lines 217-219 of 220 (KNOWN-ISSUES 326).
+    A table is a run of lines that start with "|" (Markdown's, an ODS sheet's) or hold " | " (an XLSX sheet's cells);
+    its rows are its lines but its header's separator."""
+    out, start = [], None
+    for i, line in enumerate(lines + [""], 1):
+        if line.startswith("|") or " | " in line:
+            if start is None:
+                start = i
+            continue
+        if start is not None and i - start > TAIL_TABLE:
+            rows = (i - start) - sum(1 for k in range(start, min(i, start + 3)) if _SEPARATOR.match(lines[k - 1]))
+            out.append((i - TAIL_ROWS, rows))
+        start = None
+    return out
+
+
+_SEPARATOR = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+
+
 def outline(lines, budget, block_starts):
     """Rows for the outline: headings with their line numbers, as many levels as fit the budget.
 
@@ -303,8 +328,28 @@ def outline(lines, budget, block_starts):
     title over its 60 chapters), the next level down is listed thinned evenly, so a jump lands
     near any part of the text; a list too long even at the top level is thinned the same way.
     Without headings the outline is one row per block of the answer size, with the block's first
-    words, so the agent can still jump instead of reading everything in order.
+    words, so the agent can still jump instead of reading everything in order. A long table's last
+    rows are named in line order among the rows (table_tails), in a third of the outline at most.
     """
+    tails = []
+    for at, rows in table_tails(lines):
+        words = re.sub(r"\s+", " ", lines[at - 1]).strip()
+        row = "%7d [rows · the last %d of %d] %s" % (at, TAIL_ROWS, rows, words[:50])
+        if _bytes(tails + [row]) > budget // 3:
+            break
+        tails.append(row)
+    rows = _outline(lines, budget - _bytes(tails), block_starts)
+    for row in tails:
+        at = int(row.split()[0])
+        k = next((i for i, x in enumerate(rows) if x.split()[0].isdigit() and int(x.split()[0]) >= at), len(rows))
+        if k < len(rows) and int(rows[k].split()[0]) == at:
+            rows[k] = row                                   # a block starts there: the tail's row names it
+        else:
+            rows.insert(k, row)
+    return rows
+
+
+def _outline(lines, budget, block_starts):
     hs = headings(lines)
     if len(hs) >= 2:
         def row(h):

@@ -62,7 +62,9 @@ paragraph's start, not a heading (under `(line, heading)` a model took a sheet's
 structure, KNOWN-ISSUES 321). In a PDF's text each row names its page and its first words past the page's markers
 and its running lines - a line three pages or more start or end with, the report's title over every page -:
 `434 [page · 10] Key messages` (a running header filled the World Health Statistics' outline, KNOWN-ISSUES 380).
-Either way the outline reaches the end of the text.
+A table of more than 60 lines - a sheet's, a PDF's laid out - has its last 10 rows named at their line, among the rows
+in line order: `211 [rows · the last 10 of 217] | Feb.26 | ...` (a time series' newest rows are its last, KNOWN-ISSUES
+326), in a third of the outline at most. Either way the outline reaches the end of the text.
 
 Every answer fits the smallest output an agent harness passes on (7 900 characters, 9 980 bytes, 495
 lines), as the harnesses' code had it on 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code

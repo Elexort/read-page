@@ -77,6 +77,10 @@ The development log of the version follows.
 - **A PDF's header names what made its text, and its outline is not its running header** (KNOWN-ISSUES 380): the
   header says `document (pymupdf)` (`pymupdf4llm`, `pdftotext`, `+ OCR`; `content.converter`), and a heading-less
   outline names each block by its page and its first words past the line every page starts with.
+- **A long sheet's newest rows are named in the outline** (KNOWN-ISSUES 326): a time series' newest rows are its last
+  (Statistik Austria's price indices from 1990: the months asked for at lines 217-219 of 220), and the outline's last
+  row was the source note. A table of more than 60 lines has its last 10 rows named at their line,
+  `211 [rows · the last 10 of 217] | Feb.26 | ...`: on 45 workbooks, 89 rows named, each right.
 - **The manifest's schema has every signal the code writes** (KNOWN-ISSUES 360): `screens`, `screens_needed`,
   `huge`, `extract_late` and `type_conflict` were missing from `references/manifest-schema.json`, whose `signals`
   allow no other key, so a manifest with screenshots or of a page over 3 MB of HTML failed it; the stale
