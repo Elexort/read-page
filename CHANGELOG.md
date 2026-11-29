@@ -46,7 +46,12 @@
   no flag here gets more of it, and that a page.md with only menus and links beyond the text holds no more of it.
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
   line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, and
-  the saved copy is linked under the final address too - a continuation of /plans read the page again before.
+  the saved copy is linked under the final address too - a continuation of /plans read the page again before. Only a
+  text fetched from that address is linked, the server's own answer there or the browser's page that landed there: a
+  reader's or the archive's copy of the address asked may be anyone's (a page that redirects this skill's request to a
+  bank's page that refuses bots can answer Jina with its own text, which was then served as the bank's for 15
+  minutes), so it is never saved under the final address and the `url:` line says whose copy it is,
+  `(redirected from /x; the text is the reader's copy of the address asked)`.
 - **A site's language switcher and a beacon leave no marker** (KNOWN-ISSUES 370): the WHO's report page began with
   `[select · chosen: - Select language - ...]`, and Bloomberg's text through Jina ended with
   `[img #2 · not downloaded: empty · Image 6] 0`, Bing's beacon. A select whose every option is a language by its

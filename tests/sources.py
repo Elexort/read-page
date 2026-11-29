@@ -322,10 +322,16 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
-site = serve({"/item": (200, {"Content-Type": "text/html; charset=utf-8"}, PAGE),
-              "/robot": (403, {"Content-Type": "text/html; charset=utf-8"}, ROBOT),
+# a page that refuses every client, reached by a redirect from another address (the review of 0.5.2's C1)
+WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wait.</p></body></html>".encode("utf-8")
+HTML = {"Content-Type": "text/html; charset=utf-8"}
+site = serve({"/item": (200, HTML, PAGE),
+              "/robot": (403, HTML, ROBOT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
-              "/one-more-step": (200, {"Content-Type": "text/html; charset=utf-8"}, STEP)})
+              "/one-more-step": (200, HTML, STEP),
+              "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
+              "/to-rates-b": (302, {"Location": "/rates-b"}, b""), "/rates-b": (403, HTML, WAIT),
+              "/to-rates-c": (302, {"Location": "/rates-c"}, b""), "/rates-c": (403, HTML, WAIT)})
 ALL_WALL = {"firecrawl": "wall", "jina": "wall", "exa": "wall", "tavily": "wall", "defuddle": "wall"}
 
 try:
@@ -660,6 +666,49 @@ try:
         m, text = inproc(mod, [site.url("/one-more-step"), "--refresh"])
         check("... the browser alone refused (no reader asked) leaves the server's text ok",
               m.get("status") == "ok", "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("status_reason"))))
+    finally:
+        mod.render = keep_render
+
+    # ------------------------------------------------ a redirect's final address keeps no other tier's text (367)
+    # an address that redirects this skill's own request to a page that refuses everyone: the text a reader got for the
+    # address asked, or the browser's page of it, was saved under the final address too, and for 15 minutes every read
+    # of that address was it, `from cache` (the review of 0.5.2, C1: a page could plant its text under another site's)
+    def url_line(m):
+        return next((x for x in mod.answer.header(m, "content.md", 3, 100) if x.startswith("url: ")), "")
+
+    Api.mode = dict(ALL_WALL, jina="ok")
+    m, text = inproc(mod, [site.url("/to-rates"), "--allow-external", "--refresh"])
+    said = url_line(m)
+    check("a redirect to a page that refuses us, the text a reader's: the url: line says the text is the reader's "
+          "copy of the address asked, not the final address's",
+          m.get("status") == "ok" and "JINA-TEXT" in text and (m.get("url") or {}).get("final") == site.url("/rates")
+          and "(redirected from /to-rates; the text is the reader's copy of the address asked)" in said,
+          "%s | %s" % (m.get("status"), said[:140]))
+    Api.log.clear()
+    m, text = inproc(mod, [site.url("/rates"), "--allow-external"])
+    check("... and a read of the final address is no copy of it: the reader is asked for that address itself",
+          m.get("cache") != "hit" and any(e["service"] == "jina" for e in Api.log),
+          "%s | %s" % (m.get("cache"), [e["service"] for e in Api.log]))
+    own = ("<!doctype html><html><head><title>Rates</title></head><body><article><h1>Rates</h1><p>BROWSER-PAGE "
+           + EN + "</p></article></body></html>")
+    landed = {}
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+        {"engine": "browser:test", "html": own, "status": 200, "final": landed.get(url, url)}, None)
+    try:
+        m, text = inproc(mod, [site.url("/to-rates-b"), "--refresh"])
+        check("the browser's page of the address asked, which it did not leave: no url: line names the server's "
+              "redirect as the text's address",
+              m.get("status") == "ok" and "BROWSER-PAGE" in text and not url_line(m)
+              and (m.get("content") or {}).get("source") == "browser",
+              "%s | %s | %s" % (m.get("status"), url_line(m)[:100], (m.get("url") or {}).get("final")))
+        m, text = inproc(mod, [site.url("/rates-b")])
+        check("... and the final address the server named finds no copy of the browser's page", m.get("cache") != "hit",
+              str(m.get("cache")))
+        landed[site.url("/to-rates-c")] = site.url("/rates-c")
+        m, text = inproc(mod, [site.url("/to-rates-c"), "--refresh"])
+        again, _ = inproc(mod, [site.url("/rates-c")])
+        check("a browser that landed on the final address itself: that address finds the saved copy",
+              "BROWSER-PAGE" in text and again.get("cache") == "hit", "%s | %s" % (url_line(m)[:100], again.get("cache")))
     finally:
         mod.render = keep_render
 finally:

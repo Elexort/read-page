@@ -434,13 +434,20 @@ def outline_title(lines):
 
 
 REDIRECT_SHOWN = 60    # characters of the address asked on the url: line
+# whose copy of the address asked the text is, when it is no answer from the address the redirects ended on
+# (signals.copy_of_asked; the review of 0.5.2, C1)
+COPY_OF = {"reader": "the reader's copy", "archive": "the archive's copy", "browser": "the browser's page"}
 
 
-def redirected_from(asked, final):
+def redirected_from(asked, final, copy=""):
     """` (redirected from /docs/introduction/free-tier)` when the redirects ended on another page - another path, or
     another site -, "" for the same page by another spelling (https, www., a closing slash, the path's case, the
     query): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750 saved
-    reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29)."""
+    reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29).
+    `copy` - a reader, the archive, the browser - when the text is that tier's copy of the address asked, not an answer
+    from the final address: `(redirected from /x; the text is the reader's copy of the address asked)`. A page could
+    redirect this skill's own request to a bank's page that refuses bots and answer the reader with its own text, which
+    the url: line named the bank's (the review of 0.5.2, C1)."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
     if not (a.netloc and b.netloc):
         return ""
@@ -462,7 +469,8 @@ def redirected_from(asked, final):
     shown = ((a.path or "/") + ("?" + a.query if a.query else "")) if ha == hb else asked.split("://", 1)[-1]
     if len(shown) > REDIRECT_SHOWN:
         shown = shown[:REDIRECT_SHOWN - 1] + "…"
-    return " (redirected from %s)" % shown
+    whose = "; the text is %s of the address asked" % COPY_OF[copy] if copy in COPY_OF else ""
+    return " (redirected from %s%s)" % (shown, whose)
 
 
 def _human(n):
@@ -539,7 +547,7 @@ def header(manifest, view, total_lines, text_bytes):
     url = m.get("url") or {}
     final, asked = url.get("final") or "", url.get("requested") or url.get("input") or ""
     if final and final != asked:
-        rows.append("url: " + final[:300] + redirected_from(asked, final))
+        rows.append("url: " + final[:300] + redirected_from(asked, final, signals.get("copy_of_asked") or ""))
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
     if m.get("dir"):

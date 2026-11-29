@@ -1680,10 +1680,14 @@ def store_final(d, manifest, url):
     """The saved copy once more under the address its redirects ended on, its files linked: a read of that address,
     and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
     ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
-    for a redirect to the home page, whose advice is the address asked's (row 260)."""
+    for a redirect to the home page, whose advice is the address asked's (row 260). Only a text fetched from that
+    address itself (`_text_url`): the server's own answer there, the browser's page that landed there - never a reader's
+    or the archive's copy of the address asked, nor the browser's page of it, which may be anyone's: a page that
+    redirected this skill's own request to a bank's page that refuses bots, and answered Jina with its own text, had
+    that text served as the bank's, `from cache`, for 15 minutes (the review of 0.5.2, C1)."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
-            or (manifest.get("signals") or {}).get("redirect_root")):
+            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
         return
     d2 = page_dir(final)
     if os.path.normcase(os.path.abspath(d2)) == os.path.normcase(os.path.abspath(d)):
@@ -11354,6 +11358,9 @@ def read(args):
     size = int(f.get("size") or len(f.get("body") or b""))
     manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"],
                            bytes=size)
+    # the address the text was fetched from as its tier landed - the server's own answer here; the browser's page, a
+    # reader's or the archive's copy may replace it below (store_final)
+    manifest["_text_url"] = f["final"] or ""
     if f.get("too_large"):
         size, limit = int(f.get("size") or 0), int(f.get("limit") or MAX_DOWNLOAD)
         manifest["status"] = "too_large"
@@ -11459,6 +11466,7 @@ def read(args):
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
+    browser_landed = ""                    # the address the browser's page is, when its text is the answer's
     visible_words = None
     rendered_pages = []
     no_text_layer = ""
@@ -11872,6 +11880,13 @@ def read(args):
                 tabs_info = tabs2
                 visible_words = words2
                 source, source_code = "browser", r.get("status")
+                # the browser was asked for the address asked: its page is where it landed, which need not be where the
+                # server's redirects took this skill's own request (a page can answer the two apart: the review of
+                # 0.5.2, C1). Chrome's --dump-dom names no address it landed on
+                browser_landed = ("" if str(r.get("engine") or "").startswith("browser:cli:")
+                                  else str(r.get("final") or ""))
+                if not browser_landed.startswith(("http://", "https://")):
+                    browser_landed = ""
                 if source_code is None and f["status"]:
                     # Chrome's --dump-dom (no Playwright) knows no HTTP status: the server's answer to
                     # the same address stands - a 419 "Sorry." page was `empty`, not `blocked`
@@ -12425,8 +12440,20 @@ def read(args):
     if scans_said:
         # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
         manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
+    # whose page the text is: the server's own answer where its redirects ended, the browser's page where it landed - or
+    # another tier's copy of the address asked, which may be anyone's: a page that redirects this skill's own request to
+    # a bank's page that refuses bots can answer a reader, or the browser, with a text of its own. Such a copy is never
+    # the final address's - not on the url: line, not in the cache under that address (store_final; the review of
+    # 0.5.2, C1)
+    if source == "browser" and browser_landed:
+        manifest["url"]["final"] = browser_landed
     final_url = str((manifest.get("url") or {}).get("final") or "")
-    if manifest["status"] == "ok" and is_page and lands_on_root(url, final_url):
+    manifest["_text_url"] = (f["final"] or "") if source == "http" else browser_landed if source == "browser" else ""
+    if source in ("browser", "reader", "archive") and manifest["_text_url"] != final_url and answer.redirected_from(
+            url, final_url):
+        # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
+        manifest["signals"]["copy_of_asked"] = source
+    if manifest["status"] == "ok" and is_page and manifest["_text_url"] == final_url and lands_on_root(url, final_url):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
         manifest["signals"]["redirect_root"] = final_url
         manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
