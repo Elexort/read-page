@@ -624,6 +624,64 @@ try:
           bool(miss9) and "READ_PAGE_SUB_LANGS" not in json.dumps(miss9) and "--refresh" in miss9[0].get("fix", "") and not tried9,
           "%s %s" % (miss9, tried9))
 
+    # a video's description - a recipe's figures, its links and chapters - was in none of the answer's files, so an
+    # automatic track's misheard numbers could not be checked against it (KNOWN-ISSUES 328), and the header named
+    # neither the channel nor the date (STRESS-FINDINGS 37)
+    mod10 = module()
+    mod10.VIDEO_URL = re.compile(r"/watch-page")
+    c10 = mod10.caps()
+    c10["cli"]["yt-dlp"] = "yt-dlp"
+    mod10.caps = lambda *a, **k: c10
+    real10 = mod10.run
+    desc10 = ("If you're serious about making pizza at home, this is the dough I make every week.\n\nIngredients:\n"
+              "800 g flour 00\n520 ml water\n22 g salt\n0.2 g active dry yeast\n\n0:00 Intro\n1:30 Mixing the dough")
+    info10 = {"title": "Neapolitan pizza at home", "channel": "Roofili Pizza", "uploader": "Roofili Pizza",
+              "upload_date": "20260314", "description": desc10, "language": "en",
+              "subtitles": {"en": [{"ext": "vtt", "name": "English"}]}}
+
+    def fake10(cmd, timeout=120, **kw):
+        if not (cmd and cmd[0] == "yt-dlp"):
+            return real10(cmd, timeout=timeout, **kw)
+        folder10 = os.path.dirname(cmd[cmd.index("-o") + 1])
+        if "--write-info-json" in cmd:
+            with open(os.path.join(folder10, "video.info.json"), "w", encoding="utf-8") as fh:
+                json.dump(info10, fh)
+        with open(os.path.join(folder10, "video.en.vtt"), "w", encoding="utf-8") as fh:
+            fh.write(cues("We scale 800 g of flour and 520 ml of water", "Then 0.2 g of yeast and the salt"))
+        return 0, b"", b""
+    mod10.run = fake10
+    os.environ["READ_PAGE_LANG"] = "en"
+    try:
+        m, text = inproc(mod10, [s.public.url("/watch-page")])
+    finally:
+        os.environ.pop("READ_PAGE_LANG", None)
+    page10 = open(os.path.join(m["dir"], "page.md"), encoding="utf-8").read() if m.get("dir") else ""
+    lines10 = page10.split("\n")
+    at10 = (m.get("content") or {}).get("description_line") or 0
+    check("328: a video read by its subtitles: page.md is the transcript, then the uploader's description under its "
+          "heading, at the line the manifest names; content.md is the transcript alone",
+          "800 g of flour" in text and "Ingredients" not in text and page10.startswith(text.rstrip("\n"))
+          and 0 < at10 <= len(lines10) and lines10[at10 - 1] == "## The video's description"
+          and "0.2 g active dry yeast" in "\n".join(lines10[at10:]), "%s | line %s of %d" % (text[:60], at10, len(lines10)))
+    pg10 = m.get("page") or {}
+    check("... the manifest's page names the channel, the day it was uploaded and the description",
+          pg10.get("author") == "Roofili Pizza" and pg10.get("published") == "2026-03-14"
+          and str(pg10.get("description") or "").startswith("If you're serious"), json.dumps(pg10)[:160])
+    nl10 = len(open(os.path.join(m["dir"], "content.md"), encoding="utf-8").read().split("\n")) if m.get("dir") else 0
+    h10 = mod10.answer.header(m, "content.md", nl10, len(text.encode("utf-8")))
+    check("... and the answer says who made it and when, after the engine, and where the description is",
+          "· video:yt-dlp · by Roofili Pizza, 2026-03-14 · subtitles en" in h10[0]
+          and "outside the text: the video's description, %d B - page.md from line %d" % (
+              len(desc10.encode("utf-8")), at10) in h10, "%s | %s" % (h10[0], [r for r in h10 if "outside" in r]))
+    h10b = mod10.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": "subtitles en"},
+                                "page": {"author": "A Channel With A Very Long Name Indeed Truly Long"}},
+                               "content.md", 75, 7188)[0]
+    check("... a long channel's name is cut at 40 characters; a page that is no video says no `by`",
+          "· by A Channel With A Very Long Name Indeed… ·" in h10b
+          and " · by " not in mod10.answer.header({"status": "ok", "content": {"engine": "defuddle"},
+                                                   "page": {"author": "Someone", "published": "2026-01-02"}},
+                                                  "content.md", 75, 7188)[0], h10b)
+
     # ------------------------------------------------ Jina gets the address in a POST body
     import http.server
     import socketserver

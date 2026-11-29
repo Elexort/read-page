@@ -66,6 +66,13 @@
   row was the source note. A table of more than 60 lines has its last 10 rows named at their line,
   `211 [rows · the last 10 of 217] | Feb.26 | ...`: on 45 workbooks, 89 rows named, each right.
 
+- **A video's answer names its channel and date, and page.md holds its description** (KNOWN-ISSUES 328, 393):
+  the first line says `video:yt-dlp · by PyCon US, 2026-07-02 · subtitles en-US: ...`, and page.md is the
+  transcript with the uploader's description under it - a recipe's figures, the links, the chapters - which no
+  file of the answer had, so an automatic track's misheard numbers could not be checked against it. The header
+  says `outside the text: the video's description, 1.4 KB - page.md from line 77`; the manifest's page has
+  `author`, `published` and the description's first 400 characters. 26 YouTube videos: every one had a channel and
+  a date, 23 a description of 10 words or more, and 185 of the 255 numbers in them were in the transcripts too.
 - **Code keeps its spaces and tabs** (KNOWN-ISSUES 356): trafilatura 2.0 - the newest a Python 3.9 installs - wrote
   every code line flush left and made a `<pre>` with no `<code>` one line of prose; defuddle wrote a tab as four
   spaces and trimmed a block's first line (git's ASCII diagrams). A code block whose lines are a `<pre>` of the

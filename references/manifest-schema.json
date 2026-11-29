@@ -149,7 +149,11 @@
         },
         "outside": {
           "type": "integer",
-          "description": "bytes of page.md still outside the text: menus, link lists, fragments, banners"
+          "description": "bytes of page.md still outside the text: menus, link lists, fragments, banners, the site's chrome taken from before the text; for a video read by its subtitles, its description"
+        },
+        "description_line": {
+          "type": "integer",
+          "description": "a video read by its subtitles: the line of page.md where the uploader's description starts, below the transcript"
         },
         "title": {
           "type": "string"
