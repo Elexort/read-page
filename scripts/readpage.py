@@ -538,8 +538,9 @@ def write_text(path, text):
 def write_view(path, text):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
-    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362)."""
-    write_text(path, answer.split_long_lines(answer.blank_frame_lines(short_data_uris(text))))
+    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362) -
+    looked for once the long lines are cut, since a cut can start a line with one (the review of 0.5.2, I1)."""
+    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
 
 
 def replace_file(src, dst, tries=40):
