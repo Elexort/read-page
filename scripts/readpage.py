@@ -35,6 +35,7 @@ if __name__ == "__main__":
 import argparse                                                     # noqa: E402
 import array                                                        # noqa: E402
 import base64                                                       # noqa: E402
+import collections                                                  # noqa: E402
 import contextlib                                                   # noqa: E402
 import hashlib                                                      # noqa: E402
 import io                                                           # noqa: E402
@@ -7499,6 +7500,10 @@ PDF_SCAN_SHAPE = 0.15   # a picture is shaped as its page when its sides' ratio 
 PDF_SCAN_INK = 0.25     # ... or a picture of one bit a pixel - a scanner's black and white, which no figure of a
 PDF_SCAN_INK_DPI = 150  # paper is - covers this much at this many dots an inch (a hearing's letters inserted at a
                         # third of the page under GPO's line of 194 characters, 300 dpi)
+PDF_SCAN_TITLE = 18     # a scan bears no visible text this large over its picture: what stands there is an OCR layer
+                        # (invisible: the library's mail, the complaint's exhibits) or a stamp - a running header, a
+                        # court's ECF line, GPO's folio (4-12 points) -, where a slide shows its title over a photo
+                        # (28 points: a deck's slides were called scans; the review of 0.5.2, I4)
 PDF_SCAN_WORDS = 10     # OCR's reading is the page's text when it has this many words, and twice the page's own
 PDF_OCR_SAYS = "recognized by OCR, may be misread"
 PDF_SCAN_LEFT = "a scan, not recognized"
@@ -7533,6 +7538,24 @@ def _script_of(ch):
         return "?"
 
 
+# one script as a language writes it: Japanese's kanji, hiragana, katakana, the prolonged mark (ー) and the iteration
+# mark (々) - a Japanese manual's paragraph with English terms was four scripts, LATIN 42 %, HIRAGANA 24 %, KATAKANA 18 %,
+# CJK 12 % of its letters, and its text layer was called broken (the review of 0.5.2, I3)
+_SCRIPT_KIN = {"HIRAGANA": "CJK", "KATAKANA": "CJK", "KATAKANA-HIRAGANA": "CJK", "IDEOGRAPHIC": "CJK"}
+
+
+def _script_group(ch):
+    """A letter's script for pdf_garbled's count: _script_of's, a fullwidth or halfwidth form's own (FULLWIDTH LATIN is
+    Latin, HALFWIDTH KATAKANA Japanese), Japanese's scripts one (_SCRIPT_KIN)."""
+    s = _script_of(ch)
+    if s in ("FULLWIDTH", "HALFWIDTH"):
+        try:
+            s = unicodedata.name(ch).split()[1]
+        except (ValueError, IndexError):
+            pass
+    return _SCRIPT_KIN.get(s, s)
+
+
 _GARBLE_ODD = re.compile("[\x00-\x08\x0b\x0e-\x1f�-À-ÿ]|\\(cid:")
 _ASCII_LETTER = re.compile(r"[A-Za-z]")
 _VOWEL = re.compile(r"[aeiouyAEIOUY]")
@@ -7552,35 +7575,38 @@ def _plainly_text(t):
 
 def pdf_garbled(text):
     """Why this page's text layer is no text (KNOWN-ISSUES 379), or "": "unmapped glyphs", "codes in the order of
-    use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters"."""
+    use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters". Each distinct
+    character is looked at once (its category, its script): a Cyrillic page of 6 000 characters took 4 ms, one name
+    lookup a letter (the review of 0.5.2, M4)."""
     if _plainly_text(text or ""):
         return ""
     t = _GARBLE_RUNS.sub(lambda m: m.group(1) or m.group(2), text or "")
-    chars = [c for c in t if not c.isspace()]
-    n = len(chars)
+    counts = collections.Counter(c for c in t if not c.isspace())
+    n = sum(counts.values())
     if n < PDF_GARBLE_LEAST:
         return ""
-    bad = sum(1 for c in chars if c == "�" or ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF or ord(c) >= 0xF0000)
+    bad = sum(k for c, k in counts.items() if c == "\ufffd" or ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF
+              or ord(c) >= 0xF0000)
     if (bad + 5 * t.count("(cid:")) >= PDF_GARBLE_BAD * n:
         return "unmapped glyphs"
-    letters = [c for c in chars if c.isalpha()]
-    signs = [c for c in chars if unicodedata.category(c)[0] in "PS"]
-    if (len(letters) < PDF_GARBLE_LETTERS * n and len(signs) >= PDF_GARBLE_PUNCT * n
-            and len(set(signs)) >= PDF_GARBLE_KINDS):
+    letters = dict((c, k) for c, k in counts.items() if c.isalpha())
+    n_letters = sum(letters.values())
+    signs = dict((c, k) for c, k in counts.items() if unicodedata.category(c)[0] in "PS")
+    if n_letters < PDF_GARBLE_LETTERS * n and sum(signs.values()) >= PDF_GARBLE_PUNCT * n and len(signs) >= PDF_GARBLE_KINDS:
         return "codes in the order of use"
-    if len(letters) >= 30 and sum(1 for c in letters if "\xc0" <= c <= "\xff") >= PDF_GARBLE_CODEPAGE * len(letters):
+    if n_letters >= 30 and sum(k for c, k in letters.items() if "\xc0" <= c <= "\xff") >= PDF_GARBLE_CODEPAGE * n_letters:
         return "a code page read as WinAnsi"
     scripts = {}
-    for c in letters:
-        s = _script_of(c)
-        scripts[s] = scripts.get(s, 0) + 1
-    if sum(1 for v in scripts.values() if v >= 0.1 * len(letters)) >= PDF_GARBLE_SCRIPTS:
+    for c, k in letters.items():
+        s = _script_group(c)
+        scripts[s] = scripts.get(s, 0) + k
+    if sum(1 for v in scripts.values() if v >= 0.1 * n_letters) >= PDF_GARBLE_SCRIPTS:
         return "glyph numbers read as letters"
-    latin = [c for c in letters if c.isascii()]
-    if len(latin) >= 100 and sum(scripts.get(s, 0) for s in _GARBLE_NOSPACE) < 0.2 * len(letters):
+    latin = sum(k for c, k in letters.items() if c.isascii())
+    if latin >= 100 and sum(scripts.get(s, 0) for s in _GARBLE_NOSPACE) < 0.2 * n_letters:
         words = [w for w in t.split() if any(ch.isalpha() for ch in w)]
         mean = sum(len(w) for w in words) / float(len(words) or 1)
-        if mean >= PDF_GARBLE_TOKEN and sum(1 for c in latin if c in "aeiouyAEIOUY") < PDF_GARBLE_VOWELS * len(latin):
+        if mean >= PDF_GARBLE_TOKEN and sum(k for c, k in letters.items() if c in "aeiouyAEIOUY") < PDF_GARBLE_VOWELS * latin:
             return "letters at the wrong codes"
     return ""
 
@@ -7617,8 +7643,9 @@ def pdf_recode(text):
 def pdf_scan_page(page, text):
     """Is this page of a PDF a scan? The share of the page its scan covers, or 0.0: its text is under PDF_SCAN_FEW
     characters, and a picture shaped as the page covers PDF_SCAN_SHARE of it - or its pictures PDF_SCAN_COVER, in any
-    shape -, each at PDF_SCAN_DPI or more, or a picture of one bit a pixel PDF_SCAN_INK at PDF_SCAN_INK_DPI. A figure of
-    a paper (a third of its page, in colour), a design's backdrop at 72 dpi and a page of icons are no scans."""
+    shape -, each at PDF_SCAN_DPI or more, or a picture of one bit a pixel PDF_SCAN_INK at PDF_SCAN_INK_DPI; and no
+    visible text of PDF_SCAN_TITLE points stands over them (_shown_over). A figure of a paper (a third of its page, in
+    colour), a design's backdrop at 72 dpi, a page of icons and a slide's title over its photo are no scans."""
     if len(text.strip()) >= PDF_SCAN_FEW:
         return 0.0
     try:
@@ -7626,7 +7653,7 @@ def pdf_scan_page(page, text):
         area = float(r.width * r.height)
         if area <= 0:
             return 0.0
-        aspect, shaped, cover, ink = r.width / float(r.height), 0.0, 0.0, 0.0
+        aspect, shaped, cover, ink, drawn = r.width / float(r.height), 0.0, 0.0, 0.0, []
         for im in page.get_image_info():
             x0, y0, x1, y1 = im["bbox"]
             bw, bh = x1 - x0, y1 - y0
@@ -7639,18 +7666,43 @@ def pdf_scan_page(page, text):
                 continue
             share = w * h / area
             cover += share
+            drawn.append((x0, y0, x1, y1))
             if abs(w / h - aspect) <= PDF_SCAN_SHAPE * aspect:
                 shaped = max(shaped, share)
             if im.get("bpc") == 1 and dpi >= PDF_SCAN_INK_DPI:
                 ink = max(ink, share)
-        if shaped >= PDF_SCAN_SHARE:
-            return round(shaped, 3)
-        if ink >= PDF_SCAN_INK:
-            return round(ink, 3)
-        return round(min(1.0, cover), 3) if cover >= PDF_SCAN_COVER else 0.0
+        got = (round(shaped, 3) if shaped >= PDF_SCAN_SHARE else round(ink, 3) if ink >= PDF_SCAN_INK
+               else round(min(1.0, cover), 3) if cover >= PDF_SCAN_COVER else 0.0)
+        return 0.0 if got and _shown_over(page, drawn) >= 3 else got
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: scan page", e)
         return 0.0
+
+
+def _shown_over(page, rects):
+    """The characters of visible, level text of PDF_SCAN_TITLE points or more that stand over the pictures `rects` -
+    a slide's title over its photo; a scan's own words there are an OCR layer's, invisible, and its stamps small. A
+    page PyMuPDF cannot trace counts none."""
+    got = 0
+    try:
+        spans = page.get_texttrace()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: text trace", e)
+        return 0
+    for s in spans:
+        # 2 clips and 3 is invisible (an OCR layer); a turned line or a faint one is a watermark's
+        if s.get("type") in (2, 3) or (s.get("size") or 0) < PDF_SCAN_TITLE or (s.get("opacity") or 0) < 0.5:
+            continue
+        d = s.get("dir") or (1.0, 0.0)
+        if abs(d[1]) > 0.2:
+            continue
+        x0, y0, x1, y1 = s.get("bbox") or (0, 0, 0, 0)
+        size = (x1 - x0) * (y1 - y0)
+        over = sum(max(0.0, min(x1, a1) - max(x0, a0)) * max(0.0, min(y1, b1) - max(y0, b0))
+                   for a0, b0, a1, b1 in rects)
+        if size > 0 and over >= 0.5 * size:
+            got += sum(1 for c in s.get("chars") or () if not chr(c[0]).isspace())
+    return got
 
 
 PDF_BROKEN = "its text layer unreadable"

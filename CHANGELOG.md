@@ -75,12 +75,14 @@
   characters over a picture of the page (or a one-bit scanner's picture) is OCRed as a scan's pages are - the first
   three of a read - and its reading stands where the page does, `[page · recognized by OCR, may be misread · 22]`;
   the others are named in their markers, `signals.scanned_pages` and the advice. On 2 540 pages of 51 PDFs the rule
-  called 178 pages scans, all of them in four mixed documents and six scans.
+  called 178 pages scans, all of them in four mixed documents and six scans. A slide's title over its photo (visible
+  text of 18 points or more over the picture) makes it no scan: a deck's slides were all called scans.
 - **A text layer that is no text is said so, and mended where it can be** (KNOWN-ISSUES 379): a font with no map
   from its codes to Unicode gave control characters, punctuation in the order of its glyphs' use, letters two codes
   on or a code page read as WinAnsi (`Ïîñòàíîâëåíèå`), read as `ok`. Such a page is found by its characters (none of
   2 388 good pages called broken); a legacy code page is decoded again exactly (`[page · its text layer read again as
   windows-1251 · 7]`), the rest go to OCR with the scanned pages, and `signals.broken_text` says why and which.
+  Japanese's kanji and kana count as one script: every page of a Japanese manual with English terms was called broken.
 - **A PDF's pages are marked in its text** (KNOWN-ISSUES 325): `[page · 12]` stands where each page starts (with its
   own number where its label is another, `[page · printed iv · 4]`), so the pages an advice names can be found and a
   figure's page cited; the text keeps its lines (+1 % of the World Health Statistics' bytes).

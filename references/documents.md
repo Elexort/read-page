@@ -160,11 +160,13 @@ a path is `READ_PAGE_HOME` on an ASCII folder (on Windows of at most 120 charact
 OCR ran only for a document that averaged under 20 characters a page; now each page of a text PDF is looked at
 (KNOWN-ISSUES 378, 379). A page is a scan when its own text is under 200 characters - a stamp, a page number, the
 running header - and a picture shaped as the page covers 40 % of it, or a one-bit picture (a scanner's black and white)
-25 %, or its pictures 85 %, each at 100 dpi or more (150 for one bit): a design's backdrop at 72 dpi and a paper's
-figure are none. A page's text layer is no text when a font has no map from its codes to Unicode, which shows in its
+25 %, or its pictures 85 %, each at 100 dpi or more (150 for one bit), and no visible text of 18 points or more stands
+over them: a design's backdrop at 72 dpi, a paper's figure and a slide's title over its photo are none (a scan's own
+words over its picture are an OCR layer's, invisible, or a stamp's, small). A page's text layer is no text when a font has no map from its codes to Unicode, which shows in its
 characters: unmapped glyphs (U+FFFD, private use, control characters: 15 % and more), punctuation in the order the
 glyphs were first used (`!"#$%&'()`), a legacy code page read as WinAnsi (`Ïîñòàíîâëåíèå`), letters at the wrong codes
-(Latin letters with under a fifth vowels, in "words" of whole lines), glyph numbers read as letters of four scripts.
+(Latin letters with under a fifth vowels, in "words" of whole lines), glyph numbers read as letters of four scripts
+(Japanese's kanji and kana one script: a Japanese page with English terms is two).
 A code page is decoded again where the page decoding is sure of it (`[page · its text layer read again as windows-1251
 · 7]`, the exact repair); MuPDF already maps a font's glyph names; the other pages go to OCR. The first three pages of
 a read that hold no text of their own - scans and broken layers together, in page order - are rendered and OCRed side by

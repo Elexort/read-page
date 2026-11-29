@@ -1258,6 +1258,17 @@ def main():
                                   "its own; the dashed line is the mean.", fontsize=10)
                 d.new_page().insert_textbox((72, 72, 540, 720), "FIGURE-TEXT " + prose, fontsize=10)
 
+            def deck_pages(d):
+                # a slide deck: 16:9 slides, each a full-bleed photo at 192 dpi and a title of real text over it, which
+                # were called scans and OCRed (the review of 0.5.2, I4)
+                photo = io.BytesIO()
+                Image.new("RGB", (1920, 1080), (90, 140, 200)).save(photo, "PNG")
+                for k in range(3):
+                    pg = d.new_page(width=720, height=405)
+                    pg.insert_image(pg.rect, stream=photo.getvalue())
+                    pg.insert_text((60, 200), "Quarterly review %d: what we shipped" % (k + 1), fontsize=28,
+                                   color=(1, 1, 1))
+
             srv20.RequestHandlerClass.routes["/mixed.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                              made_pdf(mixed_pages))
             d378 = os.path.join(tmp, "mixed-out")
@@ -1289,7 +1300,8 @@ def main():
                   and "scanned page 4 is not recognized" in (m378n.get("advice") or ""),
                   "%s | %s" % ((m378n.get("signals") or {}).get("scanned_pages"), m378n.get("advice")))
             for label, build in (("a design's cover over a backdrop at 72 dpi", design_pages),
-                                 ("a paper's figure in colour, a third of its page, under its caption", figure_pages)):
+                                 ("a paper's figure in colour, a third of its page, under its caption", figure_pages),
+                                 ("a slide deck's slides, each a title over a full-bleed photo", deck_pages)):
                 srv20.RequestHandlerClass.routes["/no-scan.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                                    made_pdf(build))
                 mn, _ = run([f"http://127.0.0.1:{port20}/no-scan.pdf", "--refresh"])
@@ -1300,6 +1312,32 @@ def main():
             check("379: a text PDF's good pages are no broken text layer",
                   not (m378.get("signals") or {}).get("broken_text"),
                   str((m378.get("signals") or {}).get("broken_text")))
+            # a Japanese manual's page with English terms - kanji, hiragana, katakana and Latin, four scripts - was
+            # called a broken text layer, "glyph numbers read as letters" (the review of 0.5.2, I3)
+            ja = ("本書では、Windows 11 と macOS で Python の仮想環境を作成する手順を説明します。"
+                  "まず、コマンドプロンプトを開き、pip install virtualenv を実行してください。"
+                  "次に、プロジェクトのフォルダーで python -m venv .venv と入力します。")
+
+            def japanese_pages(d):
+                d.new_page().insert_textbox((50, 50, 550, 800), ja * 3, fontname="japan", fontsize=11)
+                d.new_page().insert_textbox((72, 72, 540, 720), "GOOD-PAGE " + prose, fontsize=10)
+
+            try:
+                ja_pdf = made_pdf(japanese_pages)
+            except Exception as e:                             # noqa: BLE001
+                ja_pdf = None
+                print("SKIP 379's Japanese page (this PyMuPDF has no Japanese font: %s)" % str(e)[:80])
+            if ja_pdf:
+                srv20.RequestHandlerClass.routes["/japanese.pdf"] = (200, {"Content-Type": "application/pdf"}, ja_pdf)
+                dj = os.path.join(tmp, "japanese")
+                mj, _ = run([f"http://127.0.0.1:{port20}/japanese.pdf", "--dir", dj, "--refresh"],
+                            env={"READ_PAGE_SKIP": "browser,ocr"})
+                tj = open(os.path.join(dj, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                    os.path.join(dj, "content.md")) else ""
+                check("379: a Japanese page with English terms is its text, no broken text layer (kanji, kana and the "
+                      "prolonged mark are one script)", mj.get("status") == "ok" and "仮想環境" in tj
+                      and not (mj.get("signals") or {}).get("broken_text") and "[page · 1]\n" in tj,
+                      "%s %s %s" % (mj.get("status"), (mj.get("signals") or {}).get("broken_text"), tj[:80]))
             # a text layer that is no text - a font with no map from its codes to Unicode - was read as `ok`: Russian in
             # a font that says WinAnsi ("Ïîñòàíîâëåíèå"), a Type 3 font's codes in the order of use (`!"#$%&'()`, a
             # court exhibit's), an embedded font's glyph numbers ("7KH\x03FRPPLWWHH") (KNOWN-ISSUES 379)
