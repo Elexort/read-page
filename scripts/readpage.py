@@ -8163,12 +8163,26 @@ def reader_text_why(text, title=""):
     return ""
 
 
+def _plain_heading(s):
+    """A heading's words as a reader sees them: no link syntax, emphasis or code marks, one space between words."""
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", s or "")
+    return re.sub(r"\s+", " ", re.sub(r"[*_`]", "", s)).strip().casefold()
+
+
 def _titled(text, title):
-    """A reader's text with the page's title on top when the text has no heading of its own."""
+    """A reader's text with the page's title on top, unless the text's first heading already says it - the title, or
+    the title with the site's name around it ("Article | Site"). A text whose first heading is another - lib.ru's
+    section "## ПРОЗА, ПОЭЗИЯ" 2 925 characters in - lost the title "Lib.Ru: Библиотека Максима Мошкова", which only
+    Jina's envelope held (KNOWN-ISSUES 372)."""
     title = re.sub(r"\s+", " ", str(title or "")).strip()
-    if title and (text or "").strip() and not re.search(r"(?m)^#{1,2}\s+\S", text[:3000]):
-        return "# %s\n\n%s" % (title, text.lstrip())
-    return text
+    if not title or not (text or "").strip():
+        return text
+    m = re.search(r"(?m)^#{1,6}\s+(.+?)\s*#*\s*$", text[:3000])
+    if m:
+        first, t = _plain_heading(m.group(1)), _plain_heading(title)
+        if first and t and (first in t or t in first):
+            return text
+    return "# %s\n\n%s" % (title, text.lstrip())
 
 
 def _json(body):
@@ -11621,7 +11635,10 @@ def read(args):
             # not HTML, not a known format, mostly control bytes: nothing to read, say so
             manifest["signals"]["binary"] = True
             body_text = ""
-        is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml"))
+        # a CSV is text too: Eurostat's `application/vnd.sdmx.data+csv`, read as HTML, came as one line of its rows run
+        # together (KNOWN-ISSUES 373)
+        is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml", "csv",
+                                                                         "tab-separated-values"))
         if is_text and body_text.lstrip()[:1] != "<":
             raw_name = "raw.txt"
             text = body_text
