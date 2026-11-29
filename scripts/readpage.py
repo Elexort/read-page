@@ -11566,6 +11566,10 @@ def read(args):
         # the page's script holds its document (lake.py), and the text has it: the rest of the page is the site's -
         # a short article among Aliyun's menus is 8-37 % of the page's words (KNOWN-ISSUES 334)
         fragment = False
+    if fragment and not pay_why and page_text and blockrule.crumbs_outside(tabs.unmarked(text), page_text):
+        # page.md holds nothing more of the text's kind - its other words are menus, a search box, a footer: the Bank of
+        # Russia's decision, 70 words beside 390 (KNOWN-ISSUES 366). A paywalled teaser keeps its line (row 261)
+        fragment = False
     js_shell = bool(html and len(text) < 400 and (visible or 0) > 500)
     if blocked_http and source != "http":
         manifest["signals"]["note"] = "the HTTP tier was blocked; the %s produced this text" % (
@@ -11885,7 +11889,7 @@ def read(args):
                               "the server sent and may be only the part open to everyone, or the whole article a "
                               "script hides; this skill cannot subscribe")
     elif fragment:
-        manifest["advice"] = fragment_advice(cover)
+        manifest["advice"] = fragment_advice(cover, browser_weighed)
     elif state == "weak":
         manifest["advice"] = "the page mentions signing in; the text may be partial"
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
@@ -11938,10 +11942,19 @@ def read(args):
     return rc
 
 
-def fragment_advice(cover):
-    """What a suspected fragment's answer does, in the first line's measure: the share of the page's words."""
+def fragment_advice(cover, browser_ran=False):
+    """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
+    browser it says that no flag gets more, and what page.md's holding only menus would mean: the advice that sent an
+    agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334). page.md stays
+    the answer - of 15 fragments after the browser in saved reads that the crumbs rule keeps, 11 hold prose or a table
+    outside the text and 4 only menus (KNOWN-ISSUES 340)."""
+    share = int(round((cover or 0) * 100))
+    if browser_ran:
+        return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
+                "page.md, the whole page: no flag here gets more of it, and if what page.md has beyond the text is "
+                "menus and links, the page holds no more of the text" % share)
     return ("content.md holds %d%% of the page's words, so the answer shows page.md, the whole page (the extracted "
-            "text may have missed part of it)" % int(round((cover or 0) * 100)))
+            "text may have missed part of it)" % share)
 
 
 def _prune(node):

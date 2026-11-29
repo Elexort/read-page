@@ -16,6 +16,14 @@
   asked as for a soft 404.
 - **Jina's envelope is not the text** (KNOWN-ISSUES 365): content.md began with Jina's `Title:`, `URL Source:` and
   `Markdown Content:` lines; they go, and the title heads the text where it has no heading of its own.
+- **A short page whose page.md holds nothing more is no fragment** (KNOWN-ISSUES 366): the Bank of Russia's decision,
+  70 words beside 390 of search box, tabs, phone numbers and links, said `maybe a fragment: 26%` and showed page.md. A
+  text is whole when every block of page.md it lacks is a crumb (under 25 words, a banner, a heading, a marker, a
+  picture); a paywalled teaser keeps its line. Of 183 saved reads with the line, 27 are cleared, each whole by hand.
+- **A fragment after the browser says no flag gets more** (KNOWN-ISSUES 340): the advice sent the agent to page.md
+  once more, which held the same menus, with no next step. page.md stays the answer - of 15 such fragments in saved
+  reads, 11 hold prose or a table outside the text -, and the advice now says the browser's page was weighed too, that
+  no flag here gets more of it, and that a page.md with only menus and links beyond the text holds no more of it.
 - **A reader's text after a blocked server keeps a paywall's word** (KNOWN-ISSUES 368): Bloomberg's article read
   through Jina after a 403 said `ok` under "Save over 60% on unlimited access". A paywall's prompt in such a text
   (25 phrases in six languages: in 34 of 83 paywalled reader texts, in none of 80 free news articles) sets

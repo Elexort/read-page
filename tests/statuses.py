@@ -342,6 +342,23 @@ r_.update({
 
 # a paywall written in JavaScript: the article is in the HTML, the schema says it is not free
 ART = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": "Story"}
+# the Bank of Russia's decision page as its parts are: crumbs of chrome around 50 words of its own (STRESS-FINDINGS 28)
+DECISION = ("<header>%s<p><a href='/'>Bank</a> <a href='/contacts'>Contacts</a> <a href='/en'>EN</a></p>"
+            "<p>Search the site</p><form><input name='q' placeholder='What are you looking for?'></form>"
+            + "".join("<p><a href='/t%d'>Activities and services %d</a></p>" % (i, i) for i in range(5))
+            + "<p><a href='tel:+70000000000'>+7 000 000-00-00</a> Free of charge for calls from mobile phones</p>"
+            "<p><a href='/beware'>Beware: fraudsters!</a> <a href='/digital'>Digital currency</a></p>"
+            "<p><a href='/decisions'>Decisions</a> <a href='/board'>Board decisions</a></p></header>"
+            "<main><h1>Decision of the Board of Directors on the key rate</h1><p>DECISION-TEXT The Board of Directors "
+            "decided on 23 October 2026: to set the key rate at 14.00 per cent per annum from 26 October 2026.</p>"
+            "<p><a href='/press'>Press release on the decision of the Board of Directors on the key rate of 23 October "
+            "2026</a></p><p>Was this page useful?</p><p>Last updated: 11.11.2026</p></main>"
+            "<footer><p>12 Example Street, Moscow, the Bank</p>"
+            + "".join("<p><a href='tel:%d'>8 800 000-00-0%d</a> (round the clock, free of charge for calls from "
+                      "the regions)</p>" % (i, i) for i in range(3))
+            + "".join("<p><a href='/f%d'>Investor relations and disclosure %d</a></p>" % (i, i) for i in range(8))
+            + "<p>The site uses cookies. By staying on the site you accept the user agreement.</p>"
+            "<p><a href='/ok'>Confirm</a></p></footer>")
 TEASER = ("Lawyers and staff left in the lurch by the sudden end of a large firm could heed the career of a partner who "
           "moved to a rival two years ago and built a practice of forty people there, according to people familiar.")
 r_.update({
@@ -363,6 +380,12 @@ r_.update({
                                   % (json.dumps(dict(ART, isAccessibleForFree=False)), "<li><a href='/p'>Section of the "
                                      "site menu and its sub pages</a></li>" * 400, LONG_EN[:700],
                                      "<li><a href='/p'>Section of the site menu and its sub pages</a></li>" * 400))),
+    # a short official decision whose page holds nothing more: its search box, tabs, phone lines, address and links,
+    # each a few words (the Bank of Russia's decisions, 70 words beside 390; STRESS-FINDINGS 28) - and the same page
+    # with one long menu, which keeps its line
+    "/decision": (200, H, page("Decision", DECISION % "")),
+    "/decision-menu": (200, H, page("Decision", DECISION % ("<nav><ul>%s</ul></nav>" % (
+        "<li><a href='/s'>Section of the site menu and its sub pages</a></li>" * 40)))),
     # an open part beside the site's menus, then the paywall's prompt and other articles' teasers, which the extractor
     # drops and page.md has: the block rule put the teasers back, `cover` rose over a third, and row 261's line did not
     # come (Bloomberg Law's article, the 0.5.0 stress round's task 7; KNOWN-ISSUES 336)
@@ -667,6 +690,26 @@ try:
     check("... the advice says the rest is not in the page, and what page.md holds instead",
           "the rest of the article is not in the page" in (r.manifest.get("advice") or "")
           and "menus and links" in (r.manifest.get("advice") or ""), (r.manifest.get("advice") or "")[:200])
+    # a short page whose page.md holds nothing more of its kind: no fragment (STRESS-FINDINGS 28)
+    r = run_read(s.public.url("/decision"), env=NO_BROWSER)
+    sig, first = r.manifest.get("signals") or {}, r.text.split("\n")[0]
+    check("a short decision whose page holds only crumbs of chrome is no fragment: the answer shows content.md",
+          status(r) == "ok" and sig.get("fragment") is False and "maybe a fragment" not in first
+          and "── content.md:" in r.text and "DECISION-TEXT" in r.file("content.md"),
+          "%s | cover %s" % (first[:110], (r.manifest.get("content") or {}).get("cover")))
+    r = run_read(s.public.url("/decision-menu"), env=NO_BROWSER)
+    check("... the same page under a long menu of links keeps its fragment line, as before",
+          (r.manifest.get("signals") or {}).get("fragment") is True, r.text.split("\n")[0][:120])
+    # still a fragment once the browser's page was weighed: the advice says no flag gets more (KNOWN-ISSUES 340)
+    r = run_read(s.public.url("/decision-menu"), "--alternate")
+    tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
+    if "browser" not in tried:
+        check.skip("a fragment after the browser", "no browser here (%s)" % tried)
+    else:
+        adv = r.manifest.get("advice") or ""
+        check("a fragment after the browser: the advice says no flag gets more, and what menus alone in page.md mean",
+              (r.manifest.get("signals") or {}).get("fragment") is True and "browser's page weighed too" in adv
+              and "no flag here gets more" in adv, adv[:200])
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
     content, first = r.file("content.md"), r.text.split("\n")[0]
     check("336: a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "

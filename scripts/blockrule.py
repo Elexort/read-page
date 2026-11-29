@@ -124,6 +124,28 @@ def kind(b, ws=None):
     return "short"
 
 
+def crumbs_outside(content, page):
+    """True when every block of page.md the text lacks is a crumb - under PROSE_WORDS words, a banner, a heading, a
+    marker or a picture: the page holds nothing more of the text's kind, however few its words beside its menus. The
+    Bank of Russia's decision is 70 words, page.md's other 390 a search box, phone numbers, tabs and links (STRESS-
+    FINDINGS 28). Measured on the 183 `ok` reads saved with `maybe a fragment`: it clears 27 that are not paywalled -
+    Wikipedia's and Wiktionary's short entries, a GitHub issue, two of the bank's decisions -, each whole by hand, and
+    none whose page holds more (a forum thread whose replies page.md has is one block of 1 076 words)."""
+    if not (content or "").strip() or not (page or "").strip() or len(page) > MAX_PAGE:
+        return False
+    have = set(runs(words(content)))
+    for b in blocks(page):
+        ws = words(b)
+        if len(ws) < PROSE_WORDS:
+            continue
+        rs = runs(ws)
+        if sum(1 for r in rs if r in have) / len(rs) >= 0.5:
+            continue                           # in the text
+        if kind(b, ws) not in ("boiler", "heading", "marker", "image"):
+            return False
+    return True
+
+
 def restore(content, page, base="", out=(), keep=(), ends=False):
     """The text with the dropped blocks of page.md back in place, and the numbers for the manifest:
     {"restored": blocks put back, "restored_bytes": their size, "pictures": pictures put back,
