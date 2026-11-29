@@ -152,7 +152,8 @@ build); `(server; browser's text no better)`: the browser ran and its text was n
 the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor.
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
-`page.md` has (menus, link lists, fragments). `maybe a fragment: the text is 12% of the page's words`
+`page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
+notice - taken from before the text's first block: `chain.tried` says `chrome:-N`). `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows
 (menus, footers and links counted), is under 0.35 with a text over 200 characters, so the text may
 be part of what the page holds and the answer shows `page.md`, the whole page (`signals.fragment`) - unless every block

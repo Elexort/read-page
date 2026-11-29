@@ -256,6 +256,20 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   or inside the text still does - on 91 paywalled pages a rule of no blocks at all would have lost the open part's own
   paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto Quotidiano's whole articles,
   which trafilatura left for the site's news feed) and captions or pictures on 6 more.
+- **The site's chrome before the text goes** (`scripts/sitechrome.py`, after the block rule). An extractor keeps what a
+  page hides (trafilatura kept GitHub's hidden notice "You signed in with another tab or window" and a template's
+  `{{ message }}`), and the block rule puts back a block the text lacks, a site search's hint among them (statistik.at,
+  the Bank of Russia): a block the page's HTML holds only in its chrome - a nav, an aside, a form, a search, banner or
+  contentinfo region outside the article or main; a header or footer that no sectioning element holds and that does
+  not hold the h1; a dialog, a template, an element with the `hidden` attribute (not `until-found`) - and not in the
+  rest of the page leaves the text when it stands before the text's first block of the page's own. A region that holds
+  a third of the text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never
+  takes more than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count
+  for the fragment line. On 1 580 saved pages 88 texts lost 129 blocks (25 KB), each looked at; no first paragraph
+  went, no status or fragment line changed; 0.01 s a page, 0.25 s at most (a 1.8 MB page). Keeping the chrome's
+  blocks out of the block rule everywhere was measured and not taken: 872 blocks on 517 pages, but 129 short
+  articles fell under the fragment line's 35 % (the menus they lost had been counted among their words) and two pages
+  became login pages.
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a

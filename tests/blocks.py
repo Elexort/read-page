@@ -340,6 +340,77 @@ else:
 # ------------------------------------------------ inside a read
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
       "scripts change what a reader sees after the first paint. ")
+
+# ------------------------------------------------ the site's chrome before the text (KNOWN-ISSUES 337)
+# trafilatura keeps a <template>'s words (GitHub's "{{ message }}"), and the block rule put back a hidden notice of 27
+# words and a site search's hint of 29 from page.md, before the text's first block: they stood first in content.md.
+# Each paragraph its own words, as a page's are: a region that holds a third of the text's runs is around the text
+NOTICE = ("HIDDEN-NOTICE Your session has expired in another window, and the page you see may be out of date until it "
+          "is loaded again from the server.")
+REPO1 = ("REPO-FIRST The datasets of this repository were scraped from the official site, because the results were not "
+         "published as open data, and they are refreshed every ten minutes while the games last. Each file holds one "
+         "table: the medals, the medallists, the countries by medal and colour, and the events with their venues.")
+REPO2 = ("REPO-SECOND A recipe folder shows how each table was built, step by step, from the pages of the official "
+         "site; the extras folder keeps the older exports, which use the previous column names, so that a notebook "
+         "written against them still runs. Please cite the source and the author when you publish what you made.")
+CHROME_FLASH = ("<!doctype html><html><head><meta charset='utf-8'><title>Repo</title></head><body><div class='readme'>"
+                "<div class='notice' hidden>" + NOTICE + "</div><template><p>{{ message }}</p></template>"
+                "<p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
+HINT = ("SEARCH-HINT Suche. Zur Auswahl von autovervollständigten Ergebnissen die Auf- und Abwärtspfeile sowie die "
+        "Eingabetaste nutzen, und die Escape-Taste schließt die Liste der Vorschläge wieder, ohne etwas auszuwählen.")
+PRICES1 = ("CHROME-FIRST The consumer price index shows how the prices of goods and services change in the country; "
+           "it measures inflation and serves as the basis of wage talks, of rents tied to it and of maintenance "
+           "payments, and the office has published it every month since the first index of the year nineteen fifty.")
+PRICES2 = ("CHROME-SECOND The harmonised index follows the rules every member state of the union applies, so that "
+           "the rates of different countries can be compared; its basket differs a little from the national one, "
+           "which is why the two indices of one month seldom show the same rate, though they move together.")
+CHROME_SEARCH = ("<!doctype html><html><head><meta charset='utf-8'><title>Indices</title></head><body><header id='header'>"
+                 "<a href='/'>Home</a><form role='search' action='/suche'><label for='q'>" + HINT + "</label>"
+                 "<input id='q' type='search' name='q'></form></header><main><article><h1>Consumer prices</h1>"
+                 "<p>" + PRICES1 + "</p><h2>Details</h2><p>" + PRICES2 + "</p></article></main></body></html>")
+STANDFIRST = ("STANDFIRST The council voted on Tuesday to close the old bridge for a year, and the work that follows "
+              "will change how the town's traffic moves through the centre.")
+POST1 = ("POST-BODY The bridge was built in the eighteen nineties for carts and horses, and engineers have warned for a "
+         "decade that its piers would not bear the weight of today's buses much longer; the repairs will replace two "
+         "of them and strengthen the deck, which is the larger part of the cost.")
+POST2 = ("POST-MORE During the work a ferry will carry pedestrians and cyclists across the river every quarter of an "
+         "hour from six in the morning, and the buses that crossed the bridge will take the ring road, which adds about "
+         "ten minutes to the journey from the station to the hospital.")
+CHROME_ARTICLE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story</title></head><body><header class='site'>"
+                  "<nav><a href='/'>Home</a> <a href='/news'>News</a> <a href='/sport'>Sport</a></nav></header>"
+                  "<div class='post'><header class='post-header'><h1>The bridge</h1><p>" + STANDFIRST + "</p></header>"
+                  "<p>" + POST1 + "</p><p>" + POST2 + "</p></div></body></html>")
+try:
+    import sitechrome                                        # noqa: E402
+except ImportError:                                          # the module came with KNOWN-ISSUES 337
+    sitechrome = None
+if sitechrome is None:
+    check("337: the site's chrome before the text goes (sitechrome.lead)", False, "no sitechrome module")
+else:
+    body_md = "\n\n".join([REPO1, REPO2])
+    got, info = sitechrome.lead("\n\n".join([NOTICE, "{{ message }}", body_md]), CHROME_FLASH, "https://example.org/")
+    check("337: a hidden element's block and a template's before the text go; the text is the page's from its first "
+          "block", got == body_md and info["blocks"] == 2 and info["words"] == len(("%s {{ message }}" % NOTICE).split())
+          and info["bytes"] == len((NOTICE + "\n\n{{ message }}\n\n").encode("utf-8")), "%s | %r" % (info, got[:60]))
+    got, info = sitechrome.lead("\n\n".join([HINT, "# Consumer prices", PRICES1, PRICES2]), CHROME_SEARCH)
+    check("... a site search's hint in the header goes, the article's title stays first",
+          got.startswith("# Consumer prices") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
+    text = "\n\n".join([STANDFIRST, POST1, POST2])
+    check("... an article's header holding the h1, though no article element holds it: its standfirst stays",
+          sitechrome.lead(text, CHROME_ARTICLE)[0] == text, "")
+    found = CHROME_FLASH.replace("<div class='notice' hidden>", "<div class='notice' hidden='until-found'>")
+    text = "\n\n".join([NOTICE, body_md])
+    check("... a hidden='until-found' section is the page's (find-in-page opens it); a shown template too",
+          sitechrome.lead(text, found)[0] == text
+          and sitechrome.lead("{{ message }}\n\n" + body_md,
+                              CHROME_FLASH.replace("<template>", "<template shadowrootmode='open'>"))[0].startswith("{{"), "")
+    text = "\n\n".join([NOTICE, "{{ message }}"])
+    check("... a text that is nothing but the chrome stays as it is", sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
+    text = "\n\n".join([NOTICE, "REPO-FIRST tail words here"])
+    check("... and so does one where more would go than stay", sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
+    text = "\n\n".join(["[tab · shown · Plans]", NOTICE, body_md])
+    check("... a tab's marker first is the skill's own: nothing before it goes, nothing after it",
+          sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +
@@ -402,6 +473,9 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/spec": (200, {"Content-Type": "text/html; charset=utf-8"}, SPEC),
            "/svg": (200, {"Content-Type": "text/html; charset=utf-8"}, SVGPAGE),
            "/linky": (200, {"Content-Type": "text/html; charset=utf-8"}, LINKY),
+           "/chrome-flash": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_FLASH.encode("utf-8")),
+           "/chrome-search": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_SEARCH.encode("utf-8")),
+           "/chrome-article": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_ARTICLE.encode("utf-8")),
            "/tabs": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS.encode("utf-8"))})
 try:
     # a read of a page with tabs: whatever extractor wins, the markers stand where the page has them
@@ -480,6 +554,26 @@ try:
           "had its heading with nothing under it)", 0 <= a < b < c < d and body.count("3_HVPI_2015.ods") == 1
           and body.count("VPI_1977_bis_2025.ods") == 1, "%s: %s | %s" % (
               eng, (a, b, c, d), [ln[:70] for ln in body.split("\n") if "Historische" in ln or ".ods" in ln][:4]))
+    # 337: whatever extractor wins, the text is the page's from its first block, and page.md keeps the whole page
+    for path, first, gone in (("/chrome-flash", "REPO-FIRST", ("HIDDEN-NOTICE", "{{ message }}")),
+                              ("/chrome-search", "CHROME-FIRST", ("SEARCH-HINT",))):
+        r = run_read(s.url(path), env={"READ_PAGE_SKIP": "browser"})
+        body, page = r.file("content.md"), r.file("page.md")
+        eng = str((r.manifest.get("content") or {}).get("engine") or "")
+        if eng.split(":")[0] in ("full", "crude"):
+            check.skip("337: a read of %s: the site's chrome before the text goes" % path, "no extractor here (%s)" % eng)
+            continue
+        lead = [b for b in blockrule.blocks(body) if not b.startswith("#")][:1]
+        check("337: a read of %s: content.md's first paragraph is the page's own, the chrome before it is not in the "
+              "text; page.md keeps it, the header counts it outside the text" % path,
+              lead and lead[0].startswith(first) and not any(g in body for g in gone) and all(g in page for g in gone)
+              and any(str(t).startswith("chrome:-") for t in (r.manifest.get("chain") or {}).get("tried") or [])
+              and ((r.manifest.get("content") or {}).get("outside") or 0) >= len(gone[0]),
+              "%s: %r | %s" % (eng, body[:80], (r.manifest.get("chain") or {}).get("tried")))
+    r = run_read(s.url("/chrome-article"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md")
+    check("337: a read: an article's standfirst in a header that holds its h1 is kept, before the body",
+          0 <= body.find("STANDFIRST") < body.find("POST-BODY"), "%r" % body[:120])
     r = run_read(s.url("/linky"), env={"READ_PAGE_SKIP": "browser"})
     page = r.file("page.md")
     check("page.md is the whole page, menu included, though the text's absolute links are longer",

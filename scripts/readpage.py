@@ -119,6 +119,7 @@ import pictures                                                     # noqa: E402
 import screens                                                      # noqa: E402
 import settle                                                       # noqa: E402
 import siteapi                                                      # noqa: E402
+import sitechrome                                                   # noqa: E402
 import subtitles                                                    # noqa: E402
 import tabs                                                         # noqa: E402
 from engines import (crude_text, html2text_full, readability_text,  # noqa: E402,F401
@@ -11979,6 +11980,22 @@ def read(args):
         if restored.get("restored") or restored.get("pictures"):
             manifest["chain"]["tried"].append("blocks:+%d" % (restored.get("restored") or 0))
 
+    # ---------------------------------------------------------------- the site's chrome first
+    # what the page's HTML holds only in a menu, a banner, a site search, a dialog or an element it hides, standing
+    # before the text's first block of the page's own - a hidden notice an extractor kept, a search's hint the block
+    # rule put back - leaves the text; page.md keeps it (sitechrome.py, KNOWN-ISSUES 337). Its words still count for
+    # the share of the page the text holds, which was weighed with them: no fragment line comes or goes by it
+    lead_words = 0
+    if (html and text and source in ("http", "browser", "archive")
+            and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS and budget.left() > 3):
+        t_lc = now()
+        text, lead_cut = sitechrome.lead(text, pictures.real_srcs(html), pic_base)
+        budget.record("chrome", t_lc, note="-%d blocks" % lead_cut["blocks"])
+        if lead_cut["blocks"]:
+            lead_words = lead_cut["words"]
+            restored = dict(restored or {}, outside=(restored or {}).get("outside", 0) + lead_cut["bytes"])
+            manifest["chain"]["tried"].append("chrome:-%d" % lead_cut["blocks"])
+
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture
     # link becomes a numbered marker in its place, and the text's pictures are downloaded within
@@ -11993,7 +12010,7 @@ def read(args):
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
     # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md; KNOWN-ISSUES 299)
-    text_words = len(tabs.unmarked(text or "").split()) + sum(
+    text_words = len(tabs.unmarked(text or "").split()) + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
     # "fragment" means more content exists that we did not take. A low cover alone is not enough:
