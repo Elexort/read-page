@@ -118,13 +118,13 @@ git-ignored, so a contributor may keep a file of their own under that name.
 - The version strings (SKILL.md's metadata and date, `readpage.VERSION`, `mcp_server.SERVER_VERSION`, README) move only
   when a version is pinned; until then CHANGELOG's "Unreleased" section gathers the changes, each in its own commit.
 - A version is pinned once: every suite and CI's whole matrix are green on the candidate; the acceptance bench has
-  run; the maintainer has tested the harnesses; and a stress round of a small model has run - several agents (Haiku),
+  run; and a stress round of a small model has run - several agents (Haiku),
   each on a different research question made up for that round, finding sources by web search and reading them only
   with the skill, each then answering a questionnaire on how the skill served it (what was missing, where it erred,
   whether a text looked whole or cut, which advice it followed, what else would help). The round's questions and
   procedure live outside the repository; its findings become KNOWN-ISSUES rows or changes, measured first.
-- The exception is 0.5.0, at the maintainer's word of 2026-11-28: the maintainer tests the harnesses after it is
-  published, not before - it is the version the maintainer's realistic tests and the research of small models run
-  on. Every later version keeps the rule above: the harnesses are tested on the candidate, before it is pinned.
+- The maintainer tests the harnesses when it suits, not for a pin (the maintainer's word of 2026-11-29): a pin does
+  not wait for those tests, and what they find goes into the next version. `tests/contract.py` cuts every answer as
+  each harness does in the meantime. 0.5.0 and 0.5.1 were pinned so.
 - A tag, a GitHub Release or an announcement only on the maintainer's word; the first release that is announced is
   meant for 1.0.0.

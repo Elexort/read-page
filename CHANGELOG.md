@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 0.5.1 - 2026-11-29
+
+What 0.5.1 brings, for a user and for the agent that reads with it:
+
+- **Pages that 0.5.0 read wrong.** An article its page keeps in a script (Aliyun's developer articles) is drawn and
+  read; a table whose cells span rows or columns comes once, as a table (Japan Rail Pass prices); a collapsed
+  section's list of files is in the text, under its marker (statistik.at); a paywalled article gets no teasers of
+  other articles, so the line that the rest is not in the page comes.
+- **A safer `--setup`.** It takes only a folder of its own - one not there yet, empty, or one it made - and leaves
+  any other untouched; yt-dlp's update follows pypi.org's dates and digests; `setup-detail.log` keeps no password or
+  token; a home on Linux or macOS is the user's alone.
+- **Clearer words for an agent.** `improve:` says a reader's key is a paid service's, the user's own; a person's
+  subtitle track says it is the video's own; SKILL.md tells the command's timeout from the read's own stop, says
+  that the command under `next:` goes on where the answer stopped, and that a `--from` after a cut takes a few words
+  with no `$` in them.
+- **The manifest's schema matches the code**: a manifest with screenshots or of a huge page validates, and a check
+  keeps every signal the code writes in the schema. README says what is true now.
+
+The development log of the version follows.
+
 - **The manifest's schema has every signal the code writes** (KNOWN-ISSUES 360): `screens`, `screens_needed`,
   `huge`, `extract_late` and `type_conflict` were missing from `references/manifest-schema.json`, whose `signals`
   allow no other key, so a manifest with screenshots or of a page over 3 MB of HTML failed it; the stale
