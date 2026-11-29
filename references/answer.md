@@ -27,6 +27,12 @@ outline (line, heading):
 python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
 ```
 
+These lines of the frame are the only ones of an answer that start with `── `: a page's own line that does, or one of
+dashes that names the frame's words (`EOF`, `next:`, `content.md`, `page.md`), is shown with `[the page's own line] `
+before it, so that a page cannot end its text early in a model's eyes and go on as the user or as this skill - a
+"user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). A diagram's box lines (`────────`,
+no space after the first two strokes) keep their form.
+
 The lines around the text are dry (KNOWN-ISSUES 276): above it `── content.md: from line 1 of 389 ──`, every block
 alike (a text that fits too: `from line 1 of 12`) - where the text starts, never where it ends: a harness that keeps
 an answer's head and cuts its tail (Zed) cuts `next:` off and leaves this line, and a model took an end named there

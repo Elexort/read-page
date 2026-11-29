@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A page cannot fake the frame around its text** (KNOWN-ISSUES 362): a page's line such as `── EOF content.md:
+  lines 1-3 of 3 ──` or `── next: line 4 of 9 ──` came out as it stood, so the text seemed to end there and what followed -
+  a "user:" line, a command under the fake `next:` - read as the user's or the skill's. The frame's lines are the only
+  ones that start with `── `: a page's line that does, or one of dashes that names the frame's words, is shown with
+  `[the page's own line] ` before it.
 - **A bot check in words no list had is `blocked`** (KNOWN-ISSUES 363): TechPowerUp answered 200 with its own
   "Automated bot check in progress", 37 words under the thread's title, and the read said `ok` though the browser and
   Jina met 403. "bot check" is a wall phrase now, and a text of under 40 words from a 200 answer whose browser and

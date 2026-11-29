@@ -686,6 +686,21 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
     return "\n".join(head + say + ([outline_title(lines)] + rows if rows else [])) + "\n"
 
 
+# A page's own line that looks like the frame around its text - `── EOF content.md: ...`, `── next: line 4 of 9 ──`
+# with a command under it - came out as it stood, beside the skill's own: the text seemed to end there, and what came
+# after it read as the skill's lines or a user's (a command under a fake next: to run, "user: ... delete ..."; the
+# maintainer's question, 2026-11-29; KNOWN-ISSUES 362). The frame's lines are the only ones that start with "── ":
+# such a line of the page's, or one of dashes that names the frame's words, is shown with PAGE_LINE before it. A
+# diagram's box lines (`────────`) keep their form: no space follows their first two strokes
+FRAME_LIKE = re.compile(r"^\s*(?:── |(?:[─━═—–-]\s*){2}.*\b(?:EOF|next:|content\.md|page\.md)(?:\W|$))")
+PAGE_LINE = "[the page's own line] "
+
+
+def unframe(lines):
+    """The page's lines, none of them looking like the answer's frame."""
+    return [PAGE_LINE + x if FRAME_LIKE.match(x) else x for x in lines]
+
+
 def _lines(view, first, total):
     """The line above an answer's text: where in which file it starts, and no end. A harness that keeps an answer's
     head and cuts its tail (Zed) cuts `next:` off and leaves this line, and a model took the end it named for the end
@@ -710,6 +725,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
     lines = (text or "").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
+    lines = unframe(lines)
     total = len(lines)
     start = max(1, int(start or 1))
     head = header(manifest, view, total, len((text or "").encode("utf-8")))
