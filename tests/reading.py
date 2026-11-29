@@ -635,7 +635,7 @@ try:
     real10 = mod10.run
     desc10 = ("If you're serious about making pizza at home, this is the dough I make every week.\n\nIngredients:\n"
               "800 g flour 00\n520 ml water\n22 g salt\n0.2 g active dry yeast\n\n0:00 Intro\n1:30 Mixing the dough")
-    info10 = {"title": "Neapolitan pizza at home", "channel": "Roofili Pizza", "uploader": "Roofili Pizza",
+    info10 = {"title": "Neapolitan pizza at home", "channel": "Dough Bench Kitchen", "uploader": "Dough Bench Kitchen",
               "upload_date": "20260314", "description": desc10, "language": "en",
               "subtitles": {"en": [{"ext": "vtt", "name": "English"}]}}
 
@@ -665,12 +665,12 @@ try:
           and "0.2 g active dry yeast" in "\n".join(lines10[at10:]), "%s | line %s of %d" % (text[:60], at10, len(lines10)))
     pg10 = m.get("page") or {}
     check("... the manifest's page names the channel, the day it was uploaded and the description",
-          pg10.get("author") == "Roofili Pizza" and pg10.get("published") == "2026-03-14"
+          pg10.get("author") == "Dough Bench Kitchen" and pg10.get("published") == "2026-03-14"
           and str(pg10.get("description") or "").startswith("If you're serious"), json.dumps(pg10)[:160])
     nl10 = len(open(os.path.join(m["dir"], "content.md"), encoding="utf-8").read().split("\n")) if m.get("dir") else 0
     h10 = mod10.answer.header(m, "content.md", nl10, len(text.encode("utf-8")))
     check("... and the answer says who made it and when, after the engine, and where the description is",
-          "· video:yt-dlp · by Roofili Pizza, 2026-03-14 · subtitles en" in h10[0]
+          "· video:yt-dlp · by Dough Bench Kitchen, 2026-03-14 · subtitles en" in h10[0]
           and "outside the text: the video's description, %d B - page.md from line %d" % (
               len(desc10.encode("utf-8")), at10) in h10, "%s | %s" % (h10[0], [r for r in h10 if "outside" in r]))
     h10b = mod10.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": "subtitles en"},
