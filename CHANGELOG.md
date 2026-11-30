@@ -62,16 +62,16 @@
   399 lines of menus before `# Numbers and Figures`; the menus before the heading that says the front matter's title
   go to page.md alone. Its heading lines are read by answer's one linear parser of a heading line (row 395): a
   pattern that backtracked held a read 30 s on a line of 3 200 spaces before its last word.
-- **A site's notice before the text is the site's chrome** (KNOWN-ISSUES 423): nature.com's "grade C" banner ("You
-  are using a browser version with limited support for CSS"), GOG's "you're using an outdated browser" and NIH's
-  "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert or Notice outside the article, and a
-  short notice about the visitor's browser before the page's first heading in a banner's box (its role, class or id,
-  or a close control says so), are chrome for the trim of a text's start - by their label and their words. A bare live
-  region (a weather page's warning), a help article's "update your browser" step, a region labelled Announcements or
-  Notifications (a course's announcements, a status page's incidents) and a news story's lede about a browser's end
-  are the page's own. On 1 599 saved texts the kinds take GOG's banner alone, one page twice. PMC's notice stays: the
-  .gov banner's collapsed part stands before it, the page's own now that nothing is the chrome for being hidden - on
-  purpose: no rule is made for one family of sites' banners, and showing the site's chrome beats losing the page's
+- **A site's notice about the visitor's browser before the text is the site's chrome** (KNOWN-ISSUES 423):
+  nature.com's "grade C" banner ("You are using a browser version with limited support for CSS") and GOG's "you're
+  using an outdated browser" began their texts. A short notice about the visitor's browser before the page's first
+  heading, in a banner's box (its role, class or id, or a close control says so) that holds no page title, is chrome
+  for the trim of a text's start - by its words. No region's label is: a region labelled Alert, Notice, Alerts,
+  Announcements or Notifications (a status page's incidents, a course's notice) is the page's, and so are a bare live
+  region (a weather page's warning), a help article's "update your browser" step, a news story's lede about a
+  browser's end and a story's title and lede in a hero banner. On 1 599 saved texts the kind takes GOG's banner alone,
+  one page twice. NIH's "NIH Websites Are Changing" on PMC stays: the .gov banner's collapsed part stands before it -
+  on purpose: no rule is made for one family of sites' banners, and showing the site's chrome beats losing the page's
   own.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
   "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read

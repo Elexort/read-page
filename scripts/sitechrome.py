@@ -9,8 +9,8 @@ box, a Wikipedia table of contents: such blocks stood first, before the page's o
 
 The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
 article or main; a header or footer that no article, aside, main, nav or section holds; a site's notice outside
-them - a region labelled Alert or Notice, a short notice about the visitor's browser in a banner's box before the
-page's first heading (KNOWN-ISSUES 423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole
+them - a short notice about the visitor's browser in a banner's box that holds no page title, before the page's
+first heading (KNOWN-ISSUES 423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole
 page, a header around the article), or is a header or banner that holds the h1 (an article's header, its
 standfirst in it) or a template the browser shows (a declarative shadow root). Nothing is the chrome for being
 hidden: a collapsed section, an inactive tab, a select, an element with the `hidden` attribute are the page's (the
@@ -33,19 +33,18 @@ import tabs
 MAINISH = ("article", "main")
 SECTIONING = ("article", "aside", "main", "nav", "section")
 OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
-# a site's notice outside the article: NIH's "NIH Websites Are Changing" on every PMC page, a `role=region` labelled
-# "Alert" between the .gov banner and the header (STRESS-FINDINGS 44, KNOWN-ISSUES 423)
-# a bare live region (role alert or status) is no such notice: a weather page's warning is its own (the critical review).
-# Only the labels measured: a course page's region labelled Announcements and a status page's Notifications (today's
-# incidents) are the page's (the merge review of 0.5.3, M1)
-ALERT_LABEL = re.compile(r"(?i)^\s*(site[- ]wide\s+)?(alerts?|notices?)\s*$")
-# ... and a notice about the visitor's browser, no part of any article: nature.com's "grade C" banner ("You are using a
+# A region's label makes no chrome: a region labelled Alert (NIH's "NIH Websites Are Changing" on PMC) took no measured
+# page - the .gov banner before it stops the trim - and the label took a status page's incidents (Notifications, then
+# Alerts) and a course's announcements and notice (the merge reviews of 0.5.3, M1 and M2). A bare live region (role
+# alert or status) is none either: a weather page's warning is its own (the critical review).
+# A site's notice about the visitor's browser, no part of any article: nature.com's "grade C" banner ("You are using a
 # browser version with limited support for CSS"), GOG's "you're using an outdated browser" (STRESS-FINDINGS 31, 44;
 # KNOWN-ISSUES 423). Its element is chrome by its words, and only before the page's first heading: a help article's
 # step "update your browser" after its title is the article's (the critical review). It is a banner's box, never a
 # paragraph of the page's flow: a news story's lede "Microsoft ends support for its outdated browser" went (the merge
 # review of 0.5.3, M1) - a role, a class or id, or a close control says it is one (nature's `c-grade-c-banner`, GOG's
-# `old-browser`)
+# `old-browser`) - and a box that holds the page's <title> is the page's own: a story's title and lede in a
+# `hero-banner` went (the merge review 2, M2)
 BROWSER_WORDS = 80             # a notice is a sentence or two; an article about browsers runs longer, or holds the h1
 BANNER_ROLES = ("alert", "alertdialog", "status", "banner")
 BANNER_MARK = re.compile(r"(?i)banner|notice|alert|warn|browser|outdated|upgrade|unsupported")
@@ -73,11 +72,22 @@ def _banner(src, el):
     return False
 
 
-def _browser_notice(src, el, titled_paths=(), first_heading=None):
+_TITLE_PARTS = re.compile(r"\s+(?:[|·:~/–—]|-{1,2})\s+")
+
+
+def _title_part(src, tree):
+    """The page's own title as a box may hold it, lowered: the <title>'s longest part - a site's name after " | " or
+    " - " left out - when it has two words or more, else ""."""
+    t = next((tabs._text(src, el) for el in tree.els if el.tag == "title" and el.end is not None), "")
+    best = max(_TITLE_PARTS.split(t), key=len) if t else ""
+    return best.lower() if len(best.split()) >= 2 else ""
+
+
+def _browser_notice(src, el, titled_paths=(), first_heading=None, title=""):
     """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else - not a
     heading or a paragraph, not inside an element that holds the page's h1 (a post about outdated browsers is the
-    page's own), a banner by its role, class or close control (_banner), and ended before the page's first heading: a
-    page with no heading has none."""
+    page's own), not holding the page's title (_title_part: a story's hero), a banner by its role, class or close
+    control (_banner), and ended before the page's first heading: a page with no heading has none."""
     if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article", "p") or (
             re.match(r"h[1-6]$", el.tag)) or first_heading is None or el.end > first_heading:
         return False
@@ -89,6 +99,8 @@ def _browser_notice(src, el, titled_paths=(), first_heading=None):
     if not _BROWSER_WORD.search(src[el.start:el.end]):
         return False
     t = tabs._text(src, el)
+    if title and title in t.lower():
+        return False
     return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t)) and _banner(src, el)
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
@@ -119,6 +131,7 @@ def _regions(tree, src, text_runs):
                 titled_paths.add(id(p))
                 p = p.parent
     first_heading = min((h.start for h in tree.els if re.match(r"h[1-6]$", h.tag)), default=None)
+    title = _title_part(src, tree)
     todo = [(k, False, False) for k in reversed(tree.root.kids)]
     while todo:
         el, in_main, in_section = todo.pop()
@@ -130,9 +143,7 @@ def _regions(tree, src, text_runs):
                or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true"
                or (not in_main and (tag in ("nav", "aside", "form") or role in OUT_ROLES)
                    and not (role == "banner" and titled(el)))
-               or (not in_main and ((role == "region" and ALERT_LABEL.match(el.get("aria-label")))
-                                    or _browser_notice(src, el, titled_paths, first_heading))
-                   and not titled(el))
+               or (not in_main and _browser_notice(src, el, titled_paths, first_heading, title) and not titled(el))
                or (not in_main and not in_section and tag in ("header", "footer") and not titled(el)))
         if hit and el.end is not None and not around(el):
             out.append(el)

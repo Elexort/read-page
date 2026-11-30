@@ -595,7 +595,10 @@ else:
     text = "\n\n".join(["## wolkig (Deutsch)", body_md])
     check("... a heading of the page's that its table of contents repeats stays, though a link inside it breaks its "
           "literal", sitechrome.lead(text, toc)[0] == text, "%r" % sitechrome.lead(text, toc)[0][:40])
-    # NIH's "NIH Websites Are Changing" on every PMC page: a region labelled Alert outside the article (STRESS-FINDINGS 44)
+    # NIH's "NIH Websites Are Changing" on every PMC page: a region labelled Alert outside the article (STRESS-FINDINGS
+    # 44). A label is no kind of chrome: the kind took no measured page (PMC's region stands after the .gov banner, which
+    # stops the trim), and it took a status page's region labelled Alerts, today's incidents (the merge review 2 of
+    # 0.5.3, M2) - a labelled region is the page's
     alert = ("<!doctype html><html><head><meta charset='utf-8'><title>Article</title></head><body><section "
              "class='usa-banner'><p>An official website</p></section><div class='ncbi-alerts' role='region' "
              "aria-label='Alert'><h3>ALERT-HEAD Websites Are Changing</h3><ul><li><a href='/u'>Get the latest updates"
@@ -603,8 +606,8 @@ else:
              "</main></body></html>")
     text = "\n\n".join(["### ALERT-HEAD Websites Are Changing", "  * [Get the latest updates](/u)", "# Article", body_md])
     got, info = sitechrome.lead(text, alert)
-    check("423: a site's notice outside the article - a region labelled Alert - before the text "
-          "goes", got.startswith("# Article") and info["blocks"] == 2, "%s | %r" % (info, got[:60]))
+    check("423: a region labelled Alert, outside the article, is the page's: no label is a kind of chrome",
+          got == text and info["blocks"] == 0, "%s | %r" % (info, got[:60]))
     inside = alert.replace("<main><article><h1>Article</h1>", "<main><article><h1>Article</h1><div role='status'>"
                                                               "<p>STATUS-NOTE the article was updated today.</p></div>")
     text = "\n\n".join(["STATUS-NOTE the article was updated today.", "# Article", body_md])
@@ -692,9 +695,19 @@ if sitechrome is not None:
                    "incidents</h2><p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
     text = "\n\n".join([ann, "## About the course", REPO1, REPO2])
     text2 = "\n\n".join([inc, "## Past incidents", REPO1, REPO2])
-    check("423: a region labelled Announcements or Notifications, with no <main>, is the page's: only Alert and Notice "
-          "are a site's notice", sitechrome.lead(text, course)[0] == text and sitechrome.lead(text2, status_page)[0]
-          == text2, "%r | %r" % (sitechrome.lead(text, course)[0][:40], sitechrome.lead(text2, status_page)[0][:40]))
+    check("423: a region labelled Announcements or Notifications, with no <main>, is the page's",
+          sitechrome.lead(text, course)[0] == text and sitechrome.lead(text2, status_page)[0] == text2,
+          "%r | %r" % (sitechrome.lead(text, course)[0][:40], sitechrome.lead(text2, status_page)[0][:40]))
+    # the merge review 2 (M2): a status page's incidents in a region labelled Alerts, and a course's own notice in one
+    # labelled Notice - with no <main>, the page's first block - are the page's too
+    alerts_page = status_page.replace("aria-label='Notifications'", "aria-label='Alerts'")
+    note = ("NOTE-ONE The exam of 12 December moves to the Great Hall; bring your student card and a pen. NOTE-TWO The "
+            "library closes at six during the exam week.")
+    notice_page = course.replace("aria-label='Announcements'><p>" + ann, "aria-label='Notice'><p>" + note)
+    text3 = "\n\n".join([note, "## About the course", REPO1, REPO2])
+    check("... and one labelled Alerts (a status page's incidents) or Notice (a course's own notice)",
+          sitechrome.lead(text2, alerts_page)[0] == text2 and sitechrome.lead(text3, notice_page)[0] == text3,
+          "%r | %r" % (sitechrome.lead(text2, alerts_page)[0][:40], sitechrome.lead(text3, notice_page)[0][:40]))
     lede = ("LEDE-TEXT Microsoft ends support for its outdated browser, Internet Explorer, on 15 June; the company asks "
             "businesses still running it to move their old intranet sites to Edge's compatibility mode.")
     news = ("<!doctype html><html><head><meta charset='utf-8'><title>Internet Explorer retires</title></head><body><div "
@@ -705,6 +718,16 @@ if sitechrome is not None:
            sitechrome.lead(text, news % ("<div class='lede'><p>%s</p></div>" % lede))[0]]
     check("... a news story's lede about a browser's end, before its first heading, is the story's: a paragraph, or a "
           "paragraph's box no banner marks", got == [text, text], "%r" % [g[:30] for g in got])
+    # the merge review 2 (M2): the story's title and lede in a box classed hero-banner - a banner by its class - went as a
+    # notice. A box that holds the page's <title> (its longest part, a site's name after "|" left out) is the page's own,
+    # as one that holds the h1 is
+    hero = ("<!doctype html><html><head><meta charset='utf-8'><title>%s</title></head><body><div class='hero-banner'><div "
+            "class='headline'>Internet Explorer retires</div><p>" + lede + "</p></div><div class='story'><p>" + REPO1
+            + "</p><h2>What changes for businesses</h2><p>" + REPO2 + "</p></div></body></html>")
+    got = [sitechrome.lead(text, hero % title)[0] for title in ("Internet Explorer retires",
+                                                                "Internet Explorer retires | Example News")]
+    check("... a news story's title and lede in a hero-banner box, which holds the page's <title>, are the story's",
+          got == [text, text], "%r" % [g[:30] for g in got])
     closer = ("<!doctype html><html><head><meta charset='utf-8'><title>Forum</title></head><body><div id='top-note'><p>"
               "CLOSE-NOTE You are using an outdated browser; some things may not work.</p><button aria-label='Close'>x"
               "</button></div><div><h1>Topic</h1><p>" + REPO1 + "</p></div></body></html>")
