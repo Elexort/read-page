@@ -1493,6 +1493,30 @@ check("... the fold is one table of the code points that fold, made once: a text
       "in under 2 s (it was 3 s the first time)",
       answer._frame_table() is fold_table and len(fold_table) == fold_size and 10000 < fold_size < 20000
       and t_every < 2.0, "%d entries, %.2f s" % (fold_size, t_every))
+# ... a Python whose Unicode is newer than the file's folds the code points the file had unassigned by its own rules,
+# their parts as the file folds them, and keeps those that fold alone; without the file the table is this Python's own
+# fold (the round-2 review of 0.5.2, I1: "fall back to unicodedata only for code points the data does not know")
+fewer = {cp: v for cp, v in fold_table.items() if cp not in (0x301, 0xFF21, 0x1D400)}
+more_ = answer.build_frame_fold([0x301, 0xFF21, 0x1D400, 0x4E01], fewer)
+keep_read = answer.read_frame_fold
+try:
+    answer.read_frame_fold = lambda path=None: (dict(fewer), {"unicode": "1.1.0", "gaps": [
+        (0x300, 0x302), (0xFF21, 0xFF21), (0x40000, 0x40001)]})
+    newer_table = answer._made_frame_table()
+
+    def no_file(path=None):
+        raise OSError("no such file")
+
+    answer.read_frame_fold = no_file
+    own_table = answer._made_frame_table()
+finally:
+    answer.read_frame_fold = keep_read
+check("... a code point the file does not know is folded by this Python's rules, its parts as the file has them, and "
+      "kept only where it folds; with no file the table is this Python's own fold",
+      more_ == {0x301: None, 0xFF21: "a", 0x1D400: "a"} and len(newer_table) == len(fewer) + 2
+      and newer_table.get(0x301, "kept") is None and newer_table.get(0xFF21) == "a" and 0x40000 not in newer_table
+      and 10000 < len(own_table) < 20000 and own_table.get(0x41) == "a" and own_table.get(0x200B, "kept") is None,
+      "%r; %d of %d; %d" % (more_, len(newer_table), len(fewer), len(own_table)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import frame_fold                                                   # noqa: E402
 fold_info = answer.read_frame_fold()[1]
