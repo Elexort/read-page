@@ -12793,7 +12793,8 @@ def read(args):
     if scans_said:
         # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
         manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
-    # whose page the text is: the server's own answer where its redirects ended, the browser's page where it landed - or
+    # whose page the text is: the server's own answer where its redirects ended, the browser's page where its document
+    # came from (render) - or
     # another tier's copy of the address asked, which may be anyone's: a page that redirects this skill's own request to
     # a bank's page that refuses bots can answer a reader, or the browser, with a text of its own. Such a copy is never
     # the final address's - not on the url: line, not in the cache under that address (store_final; the review of
