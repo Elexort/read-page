@@ -137,13 +137,15 @@
   ends before it; a number an earlier answer named - an outline's row - goes to the line it pointed at once the pages
   before it were laid out, and the answer says so. `signals.tables.pending`, `scanned_pages.pending`,
   `broken_text.pending`, `ocr_pending` name what waits. The first answer reads 3 pages by OCR at most, as before;
-  a continuation that laid out or read pages of its own goes on with the next ones while its work stays under 3 s.
+  a continuation that laid out or read pages of its own goes on with the next ones for 3 s past that work, each round
+  stopping at that end.
   The first answer, before -> after (here / two cores with 4 GB): GPT-3 7.2 -> 2.9 s / 16.1 -> 5.8 s, IRENA
   11.7 -> 1.8 / 16.9 -> 3.6, WHO 5.7 -> 2.4 / 17.4 -> 4.4, NIST 4.8 -> 3.5 / 16.2 -> 6.8. The trade is the read
   to the end: the old code's first answer had laid every table out, so its next answers took 0.6 s; when each
   continuation started the model for its own pages a read to the end took 2-3 times as long (GPT-3 30 -> 118 s
   here), with the continuations laying out ahead ⟨MEASURE⟩. Where more is read the read is longer: a mail PDF's
-  scanned pages the old code never read, 149 676 words instead of 89 723 in 845 s instead of 61; a 24-page scan,
+  pictures, whose text the old code never read (KNOWN-ISSUES 403), 149 676 words instead of 89 723 in 845 s instead
+  of 61; a 24-page scan,
   22 pages instead of 3 in 33 s instead of 5.
 - **A scanned page with no OCR engine on the machine is named** (KNOWN-ISSUES 401): it was left as a photo's page,
   with nothing in its marker, the signals or the advice.
