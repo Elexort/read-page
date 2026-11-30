@@ -1334,7 +1334,7 @@ force_desc = " ".join(str((mcp_for_flag.TOOLS[0]["inputSchema"]["properties"].ge
                           .get("description") or "").split())
 check("SKILL.md and MCP: --force-external for a URL that may carry a secret only on the user's yes, since it sends the "
       "address to public readers (KNOWN-ISSUES 443)",
-      "or for a URL that may carry a secret on the user's yes (it sends the address to public readers)" in skill_flat
+      "for a URL that may carry a secret, only on the user's yes - it sends the address to public readers" in skill_flat
       and "only on the user's yes: it sends the address to public readers" in force_desc, force_desc[-160:])
 spoof_dir = tempfile.mkdtemp(prefix="rp-frame-")
 spoof_page = os.path.join(spoof_dir, "spoof.html")
