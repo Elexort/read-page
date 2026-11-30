@@ -644,7 +644,8 @@ def main():
         check("rotation is bounded", out["status"] == 403 and len(seen) <= mod.HTTP_ATTEMPTS + 1,
               "tries=%d of %d (cap %d+1)" % (len(seen), len(rot), mod.HTTP_ATTEMPTS))
     else:
-        check("curl_cffi not installed: rotation checks skipped", True, "")
+        check("curl_cffi not used here: rotation checks skipped", True,
+              "not installed, or older than 0.15 (KNOWN-ISSUES 411)")
 
     # ------------------------------------------------ the manifest matches its published schema
     schema_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
