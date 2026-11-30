@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A read Windows keeps on a hybrid CPU's E-cores plans for them, and gives them their time** (KNOWN-ISSUES 283):
+  a program that is not in the foreground runs as background (EcoQoS), its threads on the E-cores, which no affinity
+  shows, so a PDF's tables step planned its model processes for all 20 CPUs, ran 4-8 on 4 E-cores and took their
+  crowding for other work's. The processes now say where their working thread runs; where nine in ten of their
+  places are on the slower cores, the step plans for those (3 processes for 4 E-cores) and gives the model a fast
+  core's 10 s at those cores' pace, measured once a read (the fastest short runs on four P-cores and an E-core:
+  2.0-2.5 here). More tables for a little more time: on a quiet machine GPT-3 15.5 s against 15.1 s, 44 tables against
+  42-43, grid200 22.9 s against 21.8 s, 116-122 tables against 90-97; with other background work on the E-cores
+  17.9 against 16.3 s and 29.7 against 24.2 s, 44 against 34-43 and 146-147 against 77-87 tables. A read in the
+  foreground, a CPU without E-cores and any other OS plan as before.
 - **A home others may write in is seen whoever they are** (KNOWN-ISSUES 355): on Windows `--setup` took four groups
   alone (Everyone, Authenticated Users, Users, Interactive) for the machine's other users, so a home outside the
   profile that a domain group, another local group or another user may write in was left as it was, unsaid. Any

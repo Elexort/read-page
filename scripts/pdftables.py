@@ -43,8 +43,10 @@ Pages of a Markdown request are answered together, when its one call ends. Every
 {"tick": 1} every TICK seconds from the start, says the process's pace: "busy", its seconds since
 it started less those it waited for a request, and "work", its CPU seconds, at most one for each
 of those seconds however many threads ran - the read gives the model as much more time as it
-waits for the CPU (KNOWN-ISSUES 237). EOF on stdin, or the end of
-the process PID, ends the process. -E keeps a caller's PYTHONPATH out (a folder of another
+waits for the CPU (KNOWN-ISSUES 237). An answer has "lp" too where the OS says it (Windows): the logical CPUs its
+working thread ran on since the last answer (after its imports, around each page, after each onnxruntime run), from
+which the read tells that Windows keeps it on a hybrid CPU's slower cores (KNOWN-ISSUES 283). EOF on stdin, or the end
+of the process PID, ends the process. -E keeps a caller's PYTHONPATH out (a folder of another
 Python's PyMuPDF cost every PDF its tables); READ_PAGE_TEST_MODEL_PATH, read here only, is the
 test suites' way in.
 """
@@ -78,6 +80,22 @@ THREADS_CAP = 8
 
 
 _QUOTA = {}                    # a cgroup's CPU quota, by the root it was read under: (when, CPUs or None)
+_SEEN = []                     # the logical CPUs the working thread was on since the last answer (seen)
+SEEN_MOST = 24
+
+
+def seen():
+    """Where the calling thread - the process's working one - runs now (hostmem.where), kept for the next answer: on a
+    hybrid CPU Windows keeps a read that is not in the foreground on the E-cores (EcoQoS), which no affinity shows, and
+    the read plans its processes for the cores they get (readpage.tables_kept, KNOWN-ISSUES 283)."""
+    try:
+        import hostmem
+        lp = hostmem.where()
+    except Exception:                                           # noqa: BLE001 - not said: the read plans as it did
+        return
+    if lp is not None:
+        _SEEN.append(lp)
+        del _SEEN[:-SEEN_MOST]                                  # (the last ones: where it runs now)
 
 
 def cpus():
@@ -165,6 +183,12 @@ def calm_onnx(threads=0):
             except Exception:                                  # noqa: BLE001
                 pass
             real.__init__(self, path, sess_options=so, **kw)
+
+        def run(self, *args, **kw):
+            try:
+                return real.run(self, *args, **kw)
+            finally:
+                seen()                                         # (three runs a page: where the page's work went)
     ort.InferenceSession = Calm
     return ""
 
@@ -705,6 +729,9 @@ def main():
 
     def say(obj):
         with lock:
+            if _SEEN and not obj.get("tick"):                  # (a tick is the ticks' thread's: it carries none)
+                obj = dict(obj, lp=list(_SEEN))
+                del _SEEN[:]
             answers.write(json.dumps(dict(obj, **pace()), ensure_ascii=False) + "\n")
             answers.flush()
 
@@ -722,9 +749,13 @@ def main():
     def why(e):
         return ("%s: %s" % (type(e).__name__, e))[:200]
     try:
+        seen()
         calm = calm_onnx(threads)
+        seen()
         import pymupdf
+        seen()
         import pymupdf4llm
+        seen()
     except Exception as e:                                     # noqa: BLE001
         # pymupdf4llm 1.28 imports onnxruntime itself: without it neither tables nor Markdown
         say({"fatal": why(e)})
@@ -781,8 +812,10 @@ def main():
             continue
         for p in pages:
             t = time.time()
+            seen()
             try:
                 text, n, notes = page_tables(doc, p)
+                seen()
                 say({"page": p, "text": text, "n": n, "s": round(time.time() - t, 3), "notes": notes,
                      "mem": own_memory()})
             except (ImportError, NotImplementedError) as e:      # the model does not work here

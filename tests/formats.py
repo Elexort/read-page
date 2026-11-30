@@ -801,6 +801,139 @@ try:
                   info.get("procs") == 1 and info.get("asked") == 6 and got_threads == ["8"] and own is not None
                   and own(0) == min(8, pt.cpus()) and own(20) == 8 and own(3) == 3,
                   "%s %s %s" % (info, got_threads, [own(0), own(20), own(3)] if own else "no threads_for"))
+            # KNOWN-ISSUES 283: on a hybrid CPU Windows keeps a read that is not in the foreground on the E-cores
+            # (EcoQoS), which no affinity shows - GPT-3's read planned for 20 CPUs ran 8 processes on 4 E-cores. The
+            # model processes say where their working thread ran: where every last place is below the CPU's fastest
+            # class, the read plans for those cores - three processes on 4 E-cores of 20 CPUs, as on 4 CPUs -, and the
+            # same read on the P-cores for the 20 (READ_PAGE_TEST_CPU_CLASSES and READ_PAGE_TEST_WHERE stand in)
+            twelve = os.path.join(tmp, "tables12.pdf")
+            table_pdf(twelve, pages=12)
+            d12 = pymupdf.open(twelve)
+            texts12 = [p.get_text() for p in d12]
+            got283, notes283 = [], []
+            for where in ("16,17,18,19", "0,2,4,6"):
+                os.environ.update(READ_PAGE_TEST_CPUS="20", READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0",
+                                  READ_PAGE_TEST_WHERE=where, READ_PAGE_TEST_MEMORY=big, RP_STUB_SLEEP="1.0",
+                                  READ_PAGE_TEST_PACE="1", READ_PAGE_TEST_CORE_SPEED="1")
+                mod3.tables_reset()
+                info = mod3.pdf_tables(twelve, d12, list(texts12))
+                got283.append((info.get("procs"), info.get("asked"), bool(info.get("left"))))
+                notes283.append(([st.get("note") or "" for st in mod3.budget.steps() if st.get("step") == "pdf-tables"]
+                                 or [""])[-1])
+                mod3.tables_close(kill=True)
+            check("283: a read whose model processes say they run on a hybrid CPU's E-cores alone plans for those 4 "
+                  "CPUs - three processes, not as many as 20 CPUs hold -, every page laid out, and its step says so; "
+                  "on the P-cores the same read plans for the 20",
+                  got283[0] == (3, 12, False) and (got283[1][0] or 0) > 3 and got283[1][1:] == (12, False)
+                  and "on the 4 slower cores" in notes283[0] and "slower cores" not in notes283[1],
+                  "%s %s" % (got283, notes283))
+
+            class Placed:
+                def __init__(self, cpus, age=0.0, pages=()):
+                    self.places, self.pages = [(mod3.now() - age, c) for c in cpus], list(pages)
+
+            def kept_of(classes, *procs, **kw):
+                os.environ["READ_PAGE_TEST_CPU_CLASSES"] = classes
+                return mod3.tables_kept(pool=[Placed(c, kw.get("age", 0.0), kw.get("pages", ())) for c in procs])
+            hy, three = "0-15:1,16-19:0", "0-11:2,12-19:1,20-21:0"
+            kept283 = [kept_of(hy, [16, 17, 18], [19, 16, 17]), kept_of(hy, [16, 17, 18], [19, 16, 3]),
+                       kept_of(hy, [16, 17, 18], [19, 16]), kept_of(hy, [16, 17, 18], [19, 16, 17], age=30),
+                       kept_of("0-19:0", [16, 17, 18], [19, 16, 17]), kept_of(hy, [16, 17, 18], [19, 16, 40]),
+                       kept_of(hy, *([[16, 17, 18]] * 4 + [[0, 2, 4]] * 13)),
+                       kept_of(three, [12, 15, 19], [13, 14, 16]), kept_of(three, [20, 21, 20], [21, 20, 21]),
+                       kept_of(three, [12, 20, 13], [21, 14, 19]),
+                       kept_of(hy, [16, 17, 18], [19, 16, 17], age=30, pages=[3]),
+                       kept_of(hy, [16, 17, 18, 19, 16, 17], [18, 19, 10, 16, 17, 18]),
+                       kept_of("0-3:1,4-11:0", [0, 0, 0], [2, 2, 2], *[[c] * 3 for c in range(4, 12)])]
+            check("283: ... what tells it: nine in ten of every running process's last places below the fastest class, "
+                  "six at least, none older than 20 s unless its process is at a page still (one of six on a P-core, a "
+                  "CPU of one class, a CPU the classes do not name, an idle process's old places: none; 17 processes of "
+                  "which four ran on the E-cores, as in the foreground: none); with three classes the CPUs of the "
+                  "classes the places were on; processes at long pages, their places 30 s old: still the E-cores; one "
+                  "place of twelve on a P-core, as EcoQoS puts a thread there now and then: the E-cores; a chip of 2 "
+                  "P-cores and 8 E-cores in the foreground, eight of ten processes on its E-cores: none",
+                  kept283 == [4, 0, 0, 0, 0, 0, 0, 8, 2, 10, 4, 4, 0], str(kept283))
+            # ... and a model process keeps its last 24 places since its last answer, so a page of many onnxruntime
+            # runs says where it runs now, not where it began (the first 24 were kept)
+            keep_where, calls = mod3.hostmem.where, iter(range(30))
+            mod3.hostmem.where = lambda: next(calls)
+            try:
+                del pt._SEEN[:]
+                for _ in range(30):
+                    pt.seen()
+                last24 = list(pt._SEEN)
+            finally:
+                mod3.hostmem.where = keep_where
+                del pt._SEEN[:]
+            check("283: ... a model process keeps its last 24 places since its last answer, the latest among them",
+                  last24 == list(range(6, 30)), str(last24))
+            for k in ("READ_PAGE_TEST_CPU_CLASSES", "READ_PAGE_TEST_WHERE", "READ_PAGE_TEST_PACE", "READ_PAGE_TEST_CORE_SPEED"):
+                os.environ.pop(k, None)
+            # ... and the places are the OS's own where it says them (Windows): a real process's answers name logical
+            # CPUs of the CPU's own classes; elsewhere none are said and nothing changes
+            os.environ["RP_STUB_SLEEP"] = "0.2"
+            mod3.tables_reset()
+            info = mod3.pdf_tables(twelve, d12, list(texts12))
+            real_places = [c for w in mod3._TABLES["pool"] for _t, c in w.places]
+            mod3.tables_close(kill=True)
+            real_classes = mod3.hostmem.cpu_classes()
+            check("283: ... a model process says the logical CPUs its working thread ran on (Windows), every one a CPU "
+                  "of the machine's classes; elsewhere it says none",
+                  info.get("asked") == 12 and (len(real_places) >= 3 and set(real_places) <= set(real_classes)
+                                               if os.name == "nt" else not real_places),
+                  "%s %s %s" % (info.get("asked"), sorted(set(real_places)), sorted(set(real_classes.values()))))
+            # ... and how much slower the slower cores are, measured where the CPU has two kinds (Windows) on the CPUs a
+            # read measures (four of the fastest class's cores, the slower CPU its processes were on least): an
+            # i7-12700K's E-core 2.1-2.2 times a P-core's time, the same with other work on that E-core half the time
+            # (a process busy 30 ms and idle 30 ms there) - and while a suite's processes held P-cores (one P-core alone
+            # read 1.5 then); a CPU of one kind is never measured (1.0)
+            kinds = sorted(set(real_classes.values()))
+            speed_busy = None
+            if len(kinds) > 1:
+                fast_cpus, slow_cpu = mod3.tables_speed_cpus(pool=[Placed([c for c, k in real_classes.items()
+                                                                           if k == kinds[0]][:3] * 2)])
+                speed_real = mod3.hostmem.core_speed(fast_cpus, slow_cpu)
+                hog = subprocess.Popen([sys.executable, "-c", "import time\nend = time.time() + 20\nwhile time.time() < end:"
+                                        "\n    t = time.perf_counter()\n    while time.perf_counter() - t < 0.03:\n"
+                                        "        pass\n    time.sleep(0.03)\n"])
+                try:
+                    import ctypes
+                    k32 = ctypes.WinDLL("kernel32")
+                    k32.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+                    k32.SetProcessAffinityMask(int(hog._handle), 1 << slow_cpu)
+                    time.sleep(0.3)
+                    speed_busy = mod3.hostmem.core_speed(fast_cpus, slow_cpu)
+                finally:
+                    hog.kill()
+                    hog.wait()
+                ok_speed = (1.2 <= speed_real <= 4.0 and 1.2 <= speed_busy <= 4.0
+                            and abs(speed_busy - speed_real) <= 0.35 * speed_real)
+            else:
+                speed_real = mod3.tables_speed(pool=[])
+                ok_speed = speed_real == 1.0
+            check("283: ... how many times a fastest core's time the slower cores take, measured on a CPU of two kinds "
+                  "(1.2-4, and the same within a third with other work on that slower core half the time); on a CPU of "
+                  "one kind nothing is measured", ok_speed, "%s %s %s" % (kinds, speed_real, speed_busy))
+            # ... the fastest of the runs on each side (hostmem.speed_of): three runs of five that shared the E-core with
+            # other work and a first run on a P-core woken from idle do not move it - 2.2, where the medians say 3.3 (two
+            # reads of eight measured 3.4-3.5 by the medians of three, their E-cores 50-78 % busy, 2026-11-30) -, on
+            # four of the fastest class's cores spread over them and, of the slower class the places name most, the CPU
+            # the read's processes were on least (one they keep busy would be shared)
+            fast5, slow5 = [0.0090, 0.0044, 0.0045, 0.0046, 0.0044], [0.0098, 0.0150, 0.0157, 0.0160, 0.0099]
+            by_fastest, picked, keep_speed = mod3.hostmem.speed_of(fast5, slow5), [], mod3.hostmem.core_speed
+            mod3.hostmem.core_speed = lambda f, s: picked.append((f, s)) or 2.0
+            try:
+                os.environ["READ_PAGE_TEST_CPU_CLASSES"] = "0-15:1,16-19:0"
+                chose = mod3.tables_speed(pool=[Placed([16, 16, 17, 17, 18, 18]), Placed([16, 17, 18, 16, 17, 18])])
+            finally:
+                mod3.hostmem.core_speed = keep_speed
+                os.environ.pop("READ_PAGE_TEST_CPU_CLASSES", None)
+            check("283: ... measured by the fastest runs on each side (three shared, one cold: 2.2, where the medians say "
+                  "3.3), on four of the fastest class's cores and the slower CPU the read's processes were on least",
+                  abs(by_fastest - 0.0098 / 0.0044) < 0.01 and mod3.hostmem.speed_of([], slow5) == 1.0 and
+                  picked == [([0, 4, 8, 12], 19)] and chose == 2.0, "%s %s %s" % (by_fastest, picked, chose))
+            d12.close()
+            os.environ.update(RP_STUB_SLEEP="0.4", READ_PAGE_TEST_CPUS="4")
             # several reads count together: the processes another read has started and not yet measured take
             # their figures from the same memory, as the note in the cache says
             os.environ["READ_PAGE_TEST_MEMORY"] = json.dumps({"phys": 3 << 30, "commit": 64 << 30})
@@ -1104,16 +1237,32 @@ try:
                 check("... but a model at work all the time keeps its own seconds: the pages it did not reach are named",
                       info.get("asked", 9) < 6 and len(info.get("left") or []) >= 2 and info.get("secs", 99) < base + 3,
                       "%s (its own %.1f s)" % (info, base))
+                # KNOWN-ISSUES 283: ... its seconds are a fastest core's: on the slower cores Windows keeps the read on
+                # (its places there, the cores 4 times slower - READ_PAGE_TEST_CORE_SPEED for hostmem.core_speed) the
+                # same six pages of work are laid out every one, and the step says what it gave
+                os.environ.update(READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0", READ_PAGE_TEST_WHERE="16,17,18,19",
+                                  READ_PAGE_TEST_CORE_SPEED="4")
+                mod3.budget.start(max(30.0, 6 * base + 10))           # (a read's time of its own: the four times fit)
+                mod3.tables_reset()
+                info = mod3.pdf_tables(six, d6, [p.get_text() for p in d6])
+                note = ([st.get("note") or "" for st in mod3.budget.steps() if st.get("step") == "pdf-tables"]
+                        or [""])[-1]
+                check("283: ... and on the slower cores Windows keeps the read on its seconds are a fastest core's: the "
+                      "same six pages of work on cores 4 times slower are laid out every one, and the step says so",
+                      info.get("asked") == 6 and not info.get("left") and "4.0 times a fast core's time" in note
+                      and info.get("secs", 99) < 4 * base + 5, "%s %r (its own %.1f s)" % (info, note, base))
             finally:
-                os.environ.pop("RP_STUB_BUSY", None)
-                os.environ.pop("READ_PAGE_TEST_CPUS", None)
+                for k in ("RP_STUB_BUSY", "READ_PAGE_TEST_CPUS", "READ_PAGE_TEST_CPU_CLASSES", "READ_PAGE_TEST_WHERE",
+                          "READ_PAGE_TEST_CORE_SPEED"):
+                    os.environ.pop(k, None)
                 mod3.PDF_TABLES_SECONDS = keep_secs
                 mod3.budget._state.update(clock)
         finally:
             for k in ("RP_STUB_NOLOAD", "RP_STUB_FAIL", "RP_STUB_CRASH", "READ_PAGE_TEST_MODEL_PATH",
                       "RP_STUB_LOAD_SLEEP", "RP_STUB_SLEEP", "RP_STUB_BUSY", "RP_STUB_HANG", "READ_PAGE_TEST_CPUS",
                       "READ_PAGE_TEST_PACE", "READ_PAGE_TEST_MEMORY", "RP_STUB_NOMEM", "RP_STUB_PAGE_SLEEP",
-                      "RP_STUB_TABLE", "READ_PAGE_TEST_CGROUP", "RP_STUB_LOAD_EXIT"):
+                      "RP_STUB_TABLE", "READ_PAGE_TEST_CGROUP", "RP_STUB_LOAD_EXIT", "READ_PAGE_TEST_CPU_CLASSES",
+                      "READ_PAGE_TEST_WHERE", "READ_PAGE_TEST_CORE_SPEED"):
                 os.environ.pop(k, None)
             mod3.tables_close(kill=True)
         zp = os.path.join(tmp, "three.zip")
