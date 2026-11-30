@@ -5,7 +5,8 @@
 - **A reader's text keeps the page's title** (KNOWN-ISSUES 372): Jina's envelope went (row 365) and its title went on
   top only when the text had no heading in its first 3 000 characters, so lib.ru's home page, whose section heading
   stands 2 925 characters in, lost "Lib.Ru: Библиотека Максима Мошкова" (the bench missed it). The title goes on top
-  unless the text's first heading already says it.
+  unless the text's first heading already says it, word by word: a heading "Home" is not every title that holds
+  the word.
 - **A CSV the server sends is read as its rows** (KNOWN-ISSUES 373): `text/csv` and Eurostat's
   `application/vnd.sdmx.data+csv` were read as HTML, their rows run together into one line. A type that names `csv`
   or `tab-separated-values` is text, its body as it came.
@@ -52,13 +53,15 @@
   `--alternate` gets no more of it, and that a page.md with only menus and links beyond the text holds no more of it;
   where no public reader was asked, that a reader's copy may, and that `--force-external` asks them.
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
-  line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, and
+  line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, or
+  on another value in the query (`?title=A` to `?title=B`), and
   the saved copy is linked under the final address too - a continuation of /plans read the page again before. Only a
   text fetched from that address is linked, the server's own answer there or the browser's page that landed there: a
   reader's or the archive's copy of the address asked may be anyone's (a page that redirects this skill's request to a
   bank's page that refuses bots can answer Jina with its own text, which was then served as the bank's for 15
   minutes), so it is never saved under the final address and the `url:` line says whose copy it is,
-  `(redirected from /x; the text is the reader's copy of the address asked)`.
+  `(redirected from /x; the text is the reader's copy of the address asked)`. The copy's texts are its own: linked,
+  a refresh of one address rewrote the other's under its old manifest.
 - **A site's language switcher and a beacon leave no marker** (KNOWN-ISSUES 370): the WHO's report page began with
   `[select · chosen: - Select language - ...]`, and Bloomberg's text through Jina ended with
   `[img #2 · not downloaded: empty · Image 6] 0`, Bing's beacon. A select whose every option is a language by its
@@ -89,7 +92,8 @@
   figure's page cited; the text keeps its lines (+1 % of the World Health Statistics' bytes).
 - **A PDF's header names what made its text, and its outline is not its running header** (KNOWN-ISSUES 380): the
   header says `document (pymupdf)` (`pymupdf4llm`, `pdftotext`, `+ OCR`; `content.converter`), and a heading-less
-  outline names each block by its page and its first words past the line every page starts with.
+  outline names each block by its page and its first words past the line every page starts with; a long PDF's first
+  answer no longer walks every page marker for each block (20 000 pages: 4.4 -> 1.5 s).
 - **A long sheet's newest rows are named in the outline** (KNOWN-ISSUES 326): a time series' newest rows are its last
   (Statistik Austria's price indices from 1990: the months asked for at lines 217-219 of 220), and the outline's last
   row was the source note. A table of more than 60 lines has its last 10 rows named at their line,
@@ -115,7 +119,8 @@
   page's, whitespace aside, now takes the `<pre>`'s lines, and a paragraph that is a `<pre>` word for word becomes
   it, fenced (`blockrule.code_lines`). With no `--setup` under Python 3.9 trafilatura's text is the answer on 89 %
   of 1 591 saved pages and kept no code indent (0 of 492); now 1 214 blocks on 73 pages are the page's own, and
-  with `--setup`'s engines 202 blocks on 19.
+  with `--setup`'s engines 202 blocks on 19. A page of `<pre>` tags never closed costs no more than another
+  page (2 000 of them took 0.65 s).
 - **A text begins with the page's own words, not the site's chrome** (KNOWN-ISSUES 337): a block the page's HTML
   holds only in a menu, a banner, a site search, a dialog, a template or an element it hides leaves the text when it
   stands before the text's first block of the page's own (`scripts/sitechrome.py`, after the block rule). statistik.at's

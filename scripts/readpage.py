@@ -1741,6 +1741,7 @@ def store_final(d, manifest, url):
         names = [x for v in (manifest.get("_files") or {}).values() for x in (v if isinstance(v, list) else [v])]
         img = os.path.join(d, "img")
         names += [os.path.join("img", n) for n in (os.listdir(img) if os.path.isdir(img) else [])]
+        media = os.path.basename(str((manifest.get("_files") or {}).get("media") or ""))
         for rel in names:
             src, dst = os.path.join(d, rel), os.path.join(d2, rel)
             if not os.path.isfile(src) or not within(d2, dst):
@@ -1748,6 +1749,12 @@ def store_final(d, manifest, url):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if os.path.isfile(dst):
                 os.unlink(dst)                   # that address's own stale copy, the cache's file
+            if not (rel.startswith("img" + os.sep) or (media and rel == media)):
+                # the texts and the raw file are written in place by the next read of either address: a link made a
+                # --refresh of the one rewrite the other's under its old manifest (the review of 0.5.2, M1). Pictures
+                # go through a temporary name and os.replace, and a media file is the response itself: those stay links
+                shutil.copyfile(src, dst)
+                continue
             try:
                 os.link(src, dst)
             except OSError:
@@ -8275,8 +8282,12 @@ def _titled(text, title):
         return text
     m = re.search(r"(?m)^#{1,6}\s+(.+?)\s*#*\s*$", text[:3000])
     if m:
+        # by words: the heading holds half the title's words at least, and four fifths of its own are the title's - a
+        # substring let "Home", "News" or a glossary's "A" stand for the whole title (the review of 0.5.2, M3)
         first, t = _plain_heading(m.group(1)), _plain_heading(title)
-        if first and t and (first in t or t in first):
+        tw, fw = re.findall(r"\w+", t), re.findall(r"\w+", first)
+        if fw and tw and (first == t or (2 * sum(1 for w in tw if w in fw) >= len(tw)
+                                         and 5 * sum(1 for w in fw if w in tw) >= 4 * len(fw))):
             return text
     return "# %s\n\n%s" % (title, text.lstrip())
 

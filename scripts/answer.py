@@ -15,6 +15,7 @@ paragraph, and the exact line where it goes on; continuing from that line prints
 the same size. `--chars C` (MCP's chars) sets the size for a tool that shows more: C characters, the bytes and
 the lines in the same ratio (limits), at least CHARS_MIN, at which the longest line stays whole.
 """
+import bisect
 import os
 import re
 import tempfile
@@ -368,8 +369,9 @@ def _outline(lines, budget, block_starts):
         return _thinned([row(h) for h in hs if h[1] == min(x[1] for x in hs)], budget)
     rows = []
     marks, running = page_marks(lines)
+    keys = sorted(marks)
     for n in block_starts:
-        at, page = first_words_line(lines, n, marks, running)
+        at, page = first_words_line(lines, n, marks, running, keys)
         where = "[page · %d] " % page if page else ""
         words = re.sub(r"\s+", " ", lines[at - 1]).strip()[:70 - len(where)] if at <= len(lines) else ""
         rows.append("%7d %s%s" % (n, where, words or "…"))
@@ -403,19 +405,33 @@ def page_marks(lines):
     starts = sorted(marks) + [len(lines) + 1]
     seen = {}
     for a, b in zip(starts, starts[1:]):
-        body = [_running_key(lines[k - 1]) for k in range(a + 1, b) if lines[k - 1].strip()]
-        for key in set(body[:RUNNING_LOOK] + body[-RUNNING_LOOK:]):
+        # a page's first and last lines that are not empty, their keys alone: every line's key took 5 000 pages long
+        head, tail = [], []
+        for k in range(a + 1, b):
+            if len(head) == RUNNING_LOOK:
+                break
+            if lines[k - 1].strip():
+                head.append(k)
+        for k in range(b - 1, a, -1):
+            if len(tail) == RUNNING_LOOK or k in head:
+                break
+            if lines[k - 1].strip():
+                tail.append(k)
+        for key in set(_running_key(lines[k - 1]) for k in head + tail):
             seen[key] = seen.get(key, 0) + 1
     return marks, {k for k, v in seen.items() if v >= RUNNING_PAGES and k}
 
 
-def first_words_line(lines, n, marks, running):
+def first_words_line(lines, n, marks, running, keys=None):
     """(the line whose words name the block that starts at line n, the page it is on or None): past lines with no
-    letter or digit (a PDF's U+FEFF alone), page markers and running lines - a few lines on at most, else line n."""
+    letter or digit (a PDF's U+FEFF alone), page markers and running lines - a few lines on at most, else line n.
+    `keys`: the markers' lines in order, looked up by bisection (each block walked every marker: a 5 000-page text's
+    first answer took 1.3 s; the review of 0.5.2, M4)."""
     page = None
     if marks:
-        before = [k for k in marks if k <= n]
-        page = marks[max(before)] if before else None
+        keys = keys if keys is not None else sorted(marks)
+        i = bisect.bisect_right(keys, n)
+        page = marks[keys[i - 1]] if i else None
     for at in range(n, min(len(lines), n + 8) + 1):
         line = lines[at - 1]
         if at in marks:
@@ -438,13 +454,16 @@ REDIRECT_SHOWN = 60    # characters of the address asked on the url: line
 # whose copy of the address asked the text is, when it is no answer from the address the redirects ended on
 # (signals.copy_of_asked; the review of 0.5.2, C1)
 COPY_OF = {"reader": "the reader's copy", "archive": "the archive's copy", "browser": "the browser's page"}
+# a query's parameters that name where a visit came from, not what page it is (the ad and mail networks' own)
+_TRACKING = re.compile(r"(?i)^(?:utm_\w*|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_[ce]id|yclid|igshid|_ga|_gl)$")
 
 
 def redirected_from(asked, final, copy=""):
     """` (redirected from /docs/introduction/free-tier)` when the redirects ended on another page - another path, or
-    another site -, "" for the same page by another spelling (https, www., a closing slash, the path's case, the
-    query): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750 saved
-    reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29).
+    another site, another value in the query (`?title=A` to `?title=B`, the review of 0.5.2, M7) -, "" for the same
+    page by another spelling (https, www., a closing slash, the path's case, a query the redirect only adds to, a
+    tracking parameter): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750
+    saved reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29).
     `copy` - a reader, the archive, the browser - when the text is that tier's copy of the address asked, not an answer
     from the final address: `(redirected from /x; the text is the reader's copy of the address asked)`. A page could
     redirect this skill's own request to a bank's page that refuses bots and answer the reader with its own text, which
@@ -464,9 +483,12 @@ def redirected_from(asked, final, copy=""):
     def path(s):                                         # /wiki/Москва and /wiki/%D0%9C%D0%BE... are one path
         return urllib.parse.unquote(s.path or "/").rstrip("/").lower()
 
+    def query(s):                                        # its parameters, a tracking one aside
+        return [(k, v) for k, v in urllib.parse.parse_qsl(s.query, keep_blank_values=True) if not _TRACKING.match(k)]
+
     ha, hb = host(a), host(b)
-    if ha == hb and path(a) == path(b):
-        return ""
+    if ha == hb and path(a) == path(b) and all(x in query(b) for x in query(a)):
+        return ""                # the same page: the redirect kept every parameter asked, and may have added some
     shown = ((a.path or "/") + ("?" + a.query if a.query else "")) if ha == hb else asked.split("://", 1)[-1]
     if len(shown) > REDIRECT_SHOWN:
         shown = shown[:REDIRECT_SHOWN - 1] + "…"
@@ -728,10 +750,10 @@ _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model
 
 
 def _frame_fold():
-    """frame_shadow's table: invisible characters, combining marks and Markdown's emphasis out, every dash, minus and
-    box-drawing stroke (and `=`) a hyphen, the letters of other scripts that look like Latin ones those, the colon's
-    look-alikes a colon. NFKD before it has made fullwidth, mathematical and circled letters, ligatures and the odd
-    spaces plain."""
+    """frame_shadow's table, as typed: invisible characters, combining marks and Markdown's emphasis out, every dash,
+    minus and box-drawing stroke one box stroke (`─`; an ASCII hyphen stays one, so a list's `- ` is no stroke), the
+    letters of other scripts that look like Latin ones those, the colon's look-alikes a colon. _frame_table adds what
+    NFKD makes of fullwidth, mathematical and circled letters, accents, ligatures and the odd spaces."""
     table = {}
     for a, b in ((0x00AD, 0x00AD), (0x0300, 0x036F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
                  (0x180B, 0x180F), (0x1AB0, 0x1AFF), (0x1DC0, 0x1DFF), (0x200B, 0x200F), (0x202A, 0x202E),
@@ -793,10 +815,22 @@ def _frame_table():
     return _FRAME_FOLD
 
 
+_NON_ASCII = re.compile(r"[^\x00-\x7f]+")
+_ASCII_MARKS = re.compile(r"[*_`~\\]")         # the ASCII characters _frame_fold drops (a tab it makes a space)
+
+
 def frame_shadow(text):
     """`text` as a model reads it, to find a line that imitates the frame: the same lines - no line break comes or goes,
-    so line k of it is line k of the text -, _frame_table's characters folded, in lower case."""
-    return (text or "").translate(_frame_table()).lower()
+    so line k of it is line k of the text -, _frame_table's characters folded, in lower case. A text of ASCII words with
+    a non-ASCII character here and there (a marker's `·`, a dash, a quote) has its runs of those folded alone: the
+    whole text through the table took 0.3 s on 4.5 MB of a PDF's English pages."""
+    text, table = text or "", _frame_table()
+    if not text.isascii():
+        head = text[:65536]
+        if len(head.encode("utf-8")) - len(head) < len(head) // 25:
+            text = _ASCII_MARKS.sub("", text).replace("\t", " ")
+            return _NON_ASCII.sub(lambda m: m.group(0).translate(table), text).lower()
+    return text.translate(table).lower()
 
 
 _N = r"\d{1,15}"

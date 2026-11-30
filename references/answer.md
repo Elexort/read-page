@@ -199,11 +199,13 @@ or absent). A deep address whose redirects end on the site's home page (`groq.co
 page by another name (`/index.html`, `/home`, `/en/`) is no such case, and none of 292 addresses of the bench, the
 corpus and the campaign was. A redirect to another page - another path, or another site - is said on the `url:` line,
 `url: https://neon.com/docs/introduction/plans (redirected from /docs/introduction/free-tier)`; https, `www.`, a
-closing slash or the query alone is the same page. The final address finds the same saved copy, a continuation too,
-when the text is that address's own: the server's answer there, or the browser's page that landed there (the browser's
-text names the address the browser landed on). A reader's or the archive's copy of the address asked may be anyone's,
-so the `url:` line says whose copy it is, `(redirected from /x; the text is the reader's copy of the address asked)`
-(`signals.copy_of_asked`), and that copy is never saved under the final address.
+closing slash, a query the redirect only adds to (`?lp=1`) or a tracking parameter (`utm_source`) is the same page;
+another value in the query (`?title=A` to `?title=B`) is another. The final address finds the same saved copy, a
+continuation too, when the text is that address's own: the server's answer there, or the browser's page that landed
+there (the browser's text names the address the browser landed on). A reader's or the archive's copy of the address
+asked may be anyone's, so the `url:` line says whose copy it is,
+`(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`), and that copy is
+never saved under the final address.
 A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it ("already a
 subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted, with an advice.
 `charset gb18030 (guessed)` there means the page named no encoding and its text was read by

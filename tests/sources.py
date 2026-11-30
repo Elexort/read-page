@@ -637,6 +637,16 @@ try:
           titled[0].startswith("# Lib.Ru: Библиотека Максима Мошкова\n") and titled[1].startswith("# Article name\n")
           and titled[1].count("# ") == 1 and titled[2].startswith("## Article name") and "# Article name\n\n##" not in titled[2]
           and titled[3].startswith("# A title\n"), repr([t[:40] for t in titled]))
+    # the heading was compared as a substring of the title: "Home", "News", a glossary's "A" kept the title off the top
+    # (the review of 0.5.2, M3)
+    titled = [mod._titled("# Home\n\nThe body.\n", "Home improvement for beginners | Site"),
+              mod._titled("## A\n\nAbacus: a frame of beads.\n", "Glossary of terms: A"),
+              mod._titled("# How we cut our cloud bill by 40%\n\nThe body.\n", "How we cut our cloud bill by 40% - Blog")]
+    check("... a short heading that is a word of the title alone is not the title: the title goes on top; a heading that "
+          "is the title less the site's name is",
+          titled[0].startswith("# Home improvement for beginners | Site\n\n# Home\n")
+          and titled[1].startswith("# Glossary of terms: A\n\n## A\n") and titled[2].count("# ") == 1,
+          repr([t[:50] for t in titled]))
 
     # ------------------------------------------------ the server says the page is not there, the reader's copy too (24)
     mod.WAYBACK_URL = base + "/wayback"        # the archive has no copy here

@@ -439,6 +439,15 @@ else:
     check("... html2text's indented code, and a fence inside a list item, are left alone",
           blockrule.code_lines(indented, CODE_PAGE) == (indented, 0)
           and blockrule.code_lines(listed, CODE_PAGE) == (listed, 0), "")
+    # a page of <pre> tags never closed: each looked for its </pre> to the page's end, 2 000 of them in 94 KB 0.65 s,
+    # MAX_HTML's 3 MB minutes (the review of 0.5.2, M5); the <pre>s that are closed are read as before
+    t_pre = time.perf_counter()
+    unclosed = blockrule.pre_texts("<p>An article.</p>" + "<pre>x = 1" * 20000)
+    t_pre = time.perf_counter() - t_pre
+    mixed = blockrule.pre_texts("<pre>a\n  b</pre><pre>c<pre>d</pre>e</pre><PRE class=x>f</pre ><pre>g")
+    check("... a page of 20 000 <pre> tags never closed is looked at in under a second, and closed ones read as before",
+          not unclosed and t_pre < 1.0 and mixed == [["a", "  b"], ["cd"], ["f"]],
+          "%.2f s %r" % (t_pre, mixed))
 
 # ------------------------------------------------ a price card's lines (KNOWN-ISSUES 335)
 # trafilatura kept Shockbyte's plans as headings and dropped each card's short lines - its memory, its price - and the
@@ -709,9 +718,12 @@ try:
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     held = [c for c in CARDS if re.search(r"(?m)^#+ %s$" % c[0], body)]
     if eng.split(":")[0] in ("full", "crude") or not held:
-        # trafilatura 2.0 (a Python 3.9's) drops the cards whole, their headings too: no heading is left empty
+        # trafilatura - 2.0, a Python 3.9's, and 2.2 alike - drops this page's cards whole, their headings too: no
+        # heading is left empty, so this read is checked where defuddle reads it alone (the rule's own checks above
+        # run everywhere; the review of 0.5.2, M10)
         check.skip("335: a read: each price card's lines under its heading",
-                   "no extractor here (%s)" % eng if held else "the text holds no card's heading (%s)" % eng)
+                   "no extractor here (%s)" % eng if held else
+                   "trafilatura drops these cards whole, headings too: checked where defuddle reads (%s)" % eng)
     else:
         check("335: a read: each card whose heading content.md holds has its memory and price under it, once",
               all(under(body, n, ram) and under(body, n, price.split("$")[-1]) and body.count(ram) == 1

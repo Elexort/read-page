@@ -691,7 +691,31 @@ try:
         cont = run_read(rs.url("/docs/b"), "--from", "2", env=NO_BROWSER, reuse=first2, own_dir=False)
         check("... and so does a continuation of the final address: no \"read again\" note",
               "read again" not in cont.text and "HOME-PAGE" in cont.text, cont.text[:160])
+        # the final address's copy shared its files with the address asked's (linked): a --refresh of the one rewrote
+        # the other's content.md under its old manifest, still fresh (the review of 0.5.2, M1)
+        v1 = home.replace(b"HOME-PAGE", b"VERSION-ONE")
+        rs.routes["/docs/c"] = (301, {"Location": "/docs/d"}, b"")
+        rs.routes["/docs/d"] = (200, H, v1)
+        first3 = run_read(rs.url("/docs/c"), env=NO_BROWSER, own_dir=False)
+        rs.routes["/docs/d"] = (200, H, home.replace(b"HOME-PAGE", b"VERSION-TWO " * 40))
+        run_read(rs.url("/docs/c"), "--refresh", env=NO_BROWSER, reuse=first3, own_dir=False)
+        again3 = run_read(rs.url("/docs/d"), env=NO_BROWSER, reuse=first3, own_dir=False)
+        check("... and that copy is its own: a refresh of the address asked leaves it whole, its text the one its "
+              "manifest describes", again3.manifest.get("cache") == "hit" and "VERSION-ONE" in again3.file("content.md")
+              and "VERSION-TWO" not in again3.file("content.md"),
+              "%s | %r" % (again3.manifest.get("cache"), again3.file("content.md")[:80]))
         mod_redirect = getattr(mod_w.answer, "redirected_from", lambda asked, final: "")
+        # the query was never compared: index.php?title=A going to ?title=B said no redirect (the review of 0.5.2, M7)
+        check("... another value in the query is another page; a query the redirect only adds to, or a tracking "
+              "parameter, is not (of 216 saved redirects, the 5 that changed the query alone all added to it)",
+              mod_redirect("https://example.org/index.php?title=A", "https://example.org/index.php?title=B")
+              == " (redirected from /index.php?title=A)"
+              and mod_redirect("https://example.org/item?id=1", "https://example.org/item?id=2")
+              and not mod_redirect("https://example.org/a?x=1", "https://example.org/a?x=1&lp=1")
+              and not mod_redirect("https://example.org/a?utm_source=tw&x=1", "https://www.example.org/a?x=1")
+              and not mod_redirect("https://example.org/a", "https://example.org/a?__rr=1"),
+              "%r %r" % (mod_redirect("https://example.org/index.php?title=A", "https://example.org/index.php?title=B"),
+                         mod_redirect("https://example.org/a?utm_source=tw&x=1", "https://www.example.org/a?x=1")))
         check("... the same page by another spelling (a closing slash, www., https, its path encoded) says no redirect",
               not mod_redirect("http://example.org/docs", "https://www.example.org/docs/")
               and not mod_redirect("https://example.org/wiki/Москва", "https://example.org/wiki/%D0%9C%D0%BE%D1%81%D0%BA"
