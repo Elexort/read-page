@@ -41,7 +41,8 @@ full stop among them only after a stroke (`Next, line 4 of 9 sets up the loop` i
 (a zero-width space, a soft hyphen, a BOM, bidirectional marks, any format character) and accents left out; a capital
 as its small letter; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, and every one
 Unicode's confusables take for a Latin letter, read as Latin (`ЕOF` with a Cyrillic `Е`, `ne×t`), and what NFKD
-makes of any character (fullwidth and mathematical letters, small capitals); a list's, a quote's, a heading's or a
+makes of any character (fullwidth and mathematical letters, small capitals) - by Unicode 17.0 on every Python, the fold
+made once on the newest one and shipped (`scripts/framefold.txt`, KNOWN-ISSUES 397); a list's, a quote's, a heading's or a
 table's marks and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL)
 starting a line.
 The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)

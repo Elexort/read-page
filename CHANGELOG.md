@@ -11,6 +11,14 @@
   reads it ...), a `<template>`'s and a `<select>`'s content left out - and its content is read as the HTML standard
   reads it (a delay first; the address with or without `url=`). The hop's address is the answer's `url.final`, so the
   `url:` line says `(redirected from /x)`. Linear: 200 000 tags or comments in 0.1-0.2 s.
+- **The fold that finds a fake frame line is the same on every Python** (KNOWN-ISSUES 397): row 362's fold read the
+  running Python's Unicode at a code point's first use, so on Python 3.8 to 3.12 a mark, format character or modifier
+  letter that Unicode 14 to 15.1 added (`ne` U+0890 `xt`, `EOꟳ`) kept a fake `next:` and its command in the answer,
+  and every Python missed what came after its own Unicode; its table kept every code point it met, 147 MB after a
+  text of every code point, for the MCP server's life. The fold is shipped as plain data, `scripts/framefold.txt`,
+  made by `tools/frame_fold.py` on the newest Python (3.15, Unicode 17.0) with the confusables of TR39 of Unicode 15.0
+  (Windows' ICU 72; row 362 called them 15.1): 14 203 code points, read once into a plain dict. A Python with a newer
+  Unicode folds the code points the file does not know, once. A text of every code point: 0.07 s and no growth.
 - **SKILL.md says what the command under `next:` always is, and that the outline and pictures are the page's too**
   (KNOWN-ISSUES 440): row 371's rule called the command under `next:` the skill's own, so a page's look-alike of the
   frame that gets past the blanking (`── ne×t: ...`, `EOF "content.md"`, `EØF`) lent the command under it that
