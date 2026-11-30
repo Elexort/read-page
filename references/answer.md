@@ -42,9 +42,11 @@ bidirectional marks, any format character) and accents left out; a capital as it
 Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, and every one Unicode's confusables take for a Latin letter,
 read as Latin (`ЕOF` with a Cyrillic `Е`, `ne×t`), and what NFKD makes of any character (fullwidth and mathematical
 letters, small capitals) - by Unicode 17.0 on every Python, the fold made once on the newest one and shipped
-(`scripts/framefold.txt`, KNOWN-ISSUES 397); a list's, a quote's, a heading's or a table's marks and Markdown's
-emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line. After a box line
-or a dash that is no hyphen, or two hyphens (a list's one `- ` is none), one of them with a comma, a full stop or a
+(`scripts/framefold.txt`, KNOWN-ISSUES 397), its confusables Unicode 15.0's (ICU 72), so a look-alike letter that
+Unicode 16 or 17 added and that NFKD leaves alone is not folded; a list's, a quote's, a heading's or a table's marks
+and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line.
+After a box line or a dash that is no hyphen, or two hyphens (a list's one `- ` is none), one of them with a comma, a
+full stop or a
 bracket among its words counts too, and so do the frame's shorter sentences - `EOF content.md`, `next: line 10`,
 `content.md: from line 1`, `line 4 is longer than`, `content.md is empty`, `page.md has 9 lines`,
 `not in content.md:` -, where the sentence runs to the line's end or a stroke follows it, words after the stroke or
