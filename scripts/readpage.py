@@ -1732,13 +1732,14 @@ def store_final(d, manifest, url):
     """The saved copy once more under the address its redirects ended on, its files linked: a read of that address,
     and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
     ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
-    for a redirect to the home page, whose advice is the address asked's (row 260). Only a text fetched from that
-    address itself (`_text_url`): the server's own answer there, the browser's page that landed there when the server's
-    redirects ended there too - never a reader's or the archive's copy of the address asked, nor the browser's page of
-    it, which may be anyone's: a page that redirected this skill's own request to a bank's page that refuses bots, and
-    answered Jina with its own text, had that text served as the bank's, `from cache`, for 15 minutes (the review of
-    0.5.2, C1). Where the browser landed its page's script says: history.replaceState named any address of its site,
-    a navigation once the DOM was taken any address at all (the review of the 0.5.2 fixes, C1)."""
+    for a redirect to the home page, whose advice is the address asked's (row 260). Only the server's own answer there
+    to this skill's request (`_text_url`), its redirects' or a meta refresh's - never a reader's or the archive's copy
+    of the address asked, nor the browser's page, which may be anyone's: a page that redirected this skill's own
+    request to a bank's page that refuses bots, and answered Jina with its own text, had that text served as the
+    bank's, `from cache`, for 15 minutes (the review of 0.5.2, C1). Where the browser landed its page's script said:
+    history.replaceState named any address of its site, a navigation once the DOM was taken any address at all (the
+    review of the 0.5.2 fixes, C1), and a meta refresh in a comment, which only the HTTP tier followed, made the
+    server's redirects end there too (the round-2 review, C1)."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
             or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
@@ -4002,6 +4003,24 @@ def render(url, c, shots=0, shot_dir="", wall=False):
     return None, err
 
 
+def _document_response(page, r, docs):
+    """`docs` gets the address of a response that is a document of the page's main frame: its navigation's answer
+    once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it downloads, none of which
+    replaces the page's document. The browser says it, not the page: its script can rename it (history.replaceState)
+    but not answer for another address."""
+    try:
+        q = r.request
+        if not q.is_navigation_request() or q.frame is not page.main_frame:
+            return
+        status = int(r.status or 0)
+        if (300 <= status < 400 and r.headers.get("location")) or status in (204, 205) \
+                or "attachment" in str(r.headers.get("content-disposition") or "").lower():
+            return
+        docs.append(r.url)
+    except Exception as _dbg_e:                                # noqa: BLE001
+        debuglog.exc("browser: document response", _dbg_e)
+
+
 def _render_thread(url, c, shots, shot_dir, box, ready, wall=False):
     try:
         _render(url, c, shots, shot_dir, box, ready, wall)
@@ -4061,10 +4080,13 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         t_page = now()
         end = t_page + load_cap
         inflight = set()
+        docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
             page.on("requestfinished", lambda q: inflight.discard(q))
             page.on("requestfailed", lambda q: inflight.discard(q))
+            page.on("response", lambda r: _document_response(page, r, docs))
+            page.on("download", lambda d: downloads.add(d.url))
             if inside_watch is not None:
                 # the request rule sees only a redirect chain's first URL: a hop that answered
                 # from inside the network is caught here, and the DOM is then not used
@@ -4129,9 +4151,11 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                      inflight_left=len(inflight), inflight_types=sorted({q.resource_type for q in list(inflight)}))
         t_dom = now()
         html = inner = visible = at_dom = ""
+        n_docs = 0
         for attempt in (1, 2):
             try:
                 at_dom = page.url or ""                 # where the page is as its DOM is taken
+                n_docs = len(docs)                      # and the documents it has had
                 html = page.content()
                 inner = page.evaluate("document.body ? document.body.innerText : ''")
                 break
@@ -4149,6 +4173,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             if shot_entries and not html:
                 try:                                        # the DOM the tiles show, for the text
                     at_dom = page.url or ""
+                    n_docs = len(docs)
                     html = page.content()
                     inner = page.evaluate("document.body ? document.body.innerText : ''")
                 except Exception as _dbg_e:                           # noqa: BLE001
@@ -4157,21 +4182,28 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             landed = page.url or ""
         except Exception:                                   # noqa: BLE001
             landed = ""
-        # the address the text is, where the page was as its DOM was taken - unless it moved since: a navigation that
-        # committed under VISIBLE_DOM or the screenshots, or its script's history.replaceState. Then the text may be
-        # the one address's and the name the other's, and the browser names no address it landed on (the review of
-        # the 0.5.2 fixes, C1). A fragment is the same page (a docs page's scroll-spy moves it under the screenshots)
-        moved = urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0]
+        # the address the text is: where its document came from, the response of the main frame's last navigation as
+        # the DOM was taken (its HTTP redirects done) - not the address the page names itself, which its script
+        # chooses: history.replaceState names any address of its site, and a page that named itself its site's other
+        # page had its text named and saved as that page's (the review of the 0.5.2 fixes, C1; the round-2 review, C1,
+        # D3). None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
+        # the screenshots, a rename then -: the text may be the one document's and the address the other's. A fragment
+        # is the same page (a docs page's scroll-spy moves it under the screenshots)
+        moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
+        doc = "" if moved else next((u for u in reversed(docs[:n_docs]) if u not in downloads), "")
         if moved:
             debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
-                         after=debuglog.mask_url(landed))
+                         after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
+        elif urllib.parse.urldefrag(doc)[0] != urllib.parse.urldefrag(at_dom)[0]:
+            debuglog.log("browser", what="named itself", document=debuglog.mask_url(doc),
+                         named=debuglog.mask_url(at_dom))
         phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
             t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
         inside = sorted(set(inside_watch or []))
         return {"html": html, "inner": inner, "visible": visible, "waited": waited,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
-                "status": status or None, "final": "" if moved else landed, "load_cap": load_cap, "phases": phases,
-                "error_page": browser_error_page(html, inner, landed), "inside": inside,
+                "status": status or None, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
+                "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
                 "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
 
     if want:
@@ -9876,16 +9908,190 @@ def google_export(url):
     return "https://docs.google.com/%s/d/%s/export?format=%s" % (m.group(1), m.group(2), fmt)
 
 
+# the HTML standard's tokenizer, as far as a meta refresh needs it: where markup starts, a tag's name, its attributes
+# (a value in quotes may hold `>`; one whose quote never closes runs to the end, and the tag is none)
+_MARKUP = re.compile(r"<(?:!--|!|\?|/|[A-Za-z])")
+_COMMENT_END = re.compile(r"--!?>")
+_TAG_NAME = re.compile(r"[^\t\n\f\r />]*")
+_ATTR = (r"""([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*("[^"]*(?:"|\Z)|'[^']*(?:'|\Z)"""
+         r"""|[^\t\n\f\r >"'][^\t\n\f\r >]*|))?|[\t\n\f\r /]+""")
+_ATTRS = re.compile("(?:%s)*" % _ATTR)
+_ONE_ATTR = re.compile(_ATTR)
+# the elements whose content the parser reads as text up to their own end tag (RCDATA, RAWTEXT; <noscript> as a browser
+# with scripts on reads it), each end tag's pattern; a <script> has its escapes (_script_end), <plaintext> no end
+_TEXT_ENDS = {name: re.compile(r"</%s(?=[\t\n\f\r />])" % name, re.I)
+              for name in ("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "noscript")}
+_SCRIPT_STATES = (re.compile(r"<!--|</script(?=[\t\n\f\r />])", re.I),      # script data
+                  re.compile(r"-->|<(/?)script(?=[\t\n\f\r />])", re.I),    # escaped, after <!--
+                  re.compile(r"-->|</script(?=[\t\n\f\r />])", re.I))       # double escaped, after <!-- <script>
+
+
+def _tag_end(html, at):
+    """Where a tag whose attributes start at `at` ends, past its `>`: -1 when the document ends inside it."""
+    j = _ATTRS.match(html, at).end()
+    return j + 1 if j < len(html) and html[j] == ">" else -1
+
+
+def _script_end(html, at):
+    """Where a <script> whose content starts at `at` ends, past its end tag, the tokenizer's script states followed:
+    `<!-- <script>` makes the next `</script>` text (-1: the script runs to the end)."""
+    state = 0
+    while True:
+        m = _SCRIPT_STATES[state].search(html, at)
+        if not m:
+            return -1
+        t = m.group(0)
+        if t == "<!--":
+            j = m.end()
+            while html.startswith("-", j):
+                j += 1
+            state, at = (0, j + 1) if html.startswith(">", j) else (1, j)     # <!--> and <!---> close at once
+        elif t == "-->":
+            state, at = 0, m.end()
+        elif t[1] == "/":
+            if state < 2:
+                return _tag_end(html, m.end())
+            state, at = 1, m.end()
+        else:
+            state, at = 2, m.end()
+
+
+def _refresh_url(content):
+    """The address a refresh's content names, as the HTML standard reads it ("shared declarative refresh steps"): a
+    delay first - `url=/x` alone is no refresh -, then the address, with or without `url=`, in quotes or not. None
+    when the content is no refresh, "" for one that names no address (the page itself)."""
+    s, ws = content, "\t\n\f\r "
+    i = len(s) - len(s.lstrip(ws))
+    j = i
+    while j < len(s) and s[j] in "0123456789":
+        j += 1
+    if j == i and not s.startswith(".", j):
+        return None
+    while j < len(s) and s[j] in "0123456789.":
+        j += 1
+    if j < len(s):
+        if s[j] not in ";," + ws:
+            return None
+        j = len(s) - len(s[j:].lstrip(ws))
+        if s.startswith((";", ","), j):
+            j += 1
+        j = len(s) - len(s[j:].lstrip(ws))
+    if j >= len(s):
+        return ""
+    k = j
+    if s[k:k + 3].lower() == "url":
+        k = len(s) - len(s[k + 3:].lstrip(ws))
+        if not s.startswith("=", k):
+            return s[j:].strip(ws)                       # `url` is the address's own start
+        k = len(s) - len(s[k + 1:].lstrip(ws))
+    elif s[k:k + 1] in ("u", "U"):
+        return s[j:].strip(ws)
+    quote = s[k:k + 1] if s[k:k + 1] in ("'", '"') else ""
+    url = s[k + len(quote):]
+    if quote and quote in url:
+        url = url[:url.index(quote)]
+    return url.strip(ws)
+
+
+def meta_refresh(html):
+    """(the content of the first `<meta http-equiv="refresh">` that a browser follows, or None; the first <base href>
+    before it, or None). One the parser makes an element of, in the head or the body: never one inside a comment, a
+    bogus comment (`<!...>`, `</ ...>`, a CDATA section to its `]]>`), a <template> (no part of the document), an
+    element the parser reads as text (<script> by its escapes, <style>, <title>, <textarea>, <noscript> as a browser
+    with scripts on reads it, <plaintext> to the end), a <select> (whose parser dropped it), or an attribute's value;
+    the first whose content is a refresh. The HTTP tier's regex over the whole document followed one in a comment or a
+    <noscript>, and a page read as another page under its address - another site's with no browser (the round-2 review
+    of 0.5.2, C1; KNOWN-ISSUES 396). A page's script can still make its browser do otherwise (document.write, a
+    navigation): the browser's text is named by its own document (render)."""
+    html = html or ""
+    if not re.search(r"(?i)http-equiv", html):
+        return None, None                            # an attribute's name is as typed: no meta refresh at all
+    i, template, select, base, cdata_end = 0, 0, False, None, None
+    while True:
+        m = _MARKUP.search(html, i)
+        if not m:
+            return None, base
+        s, t = m.start(), m.group(0)
+        if t == "<!--":
+            j = m.end()
+            if html.startswith(">", j) or html.startswith("->", j):
+                i = html.find(">", j) + 1                # <!--> and <!---> close at once
+                continue
+            e = _COMMENT_END.search(html, j)             # --> or --!>, whichever comes first
+            if not e:
+                return None, base
+            i = e.end()
+            continue
+        if t in ("<!", "<?"):
+            e = -1
+            if html.startswith("[CDATA[", s + 2):
+                if cdata_end is None or 0 <= cdata_end < s:
+                    cdata_end = html.find("]]>", s)      # -1 once: there is none after it either
+                e = cdata_end
+            e = e + 3 if e >= 0 else html.find(">", s) + 1
+            if e <= 0:
+                return None, base
+            i = e
+            continue
+        if t == "</":
+            if not html[s + 2:s + 3].isalpha() or not html[s + 2:s + 3].isascii():
+                e = html.find(">", s)                    # `</>` is nothing, `</ ...>` a bogus comment
+                if e < 0:
+                    return None, base
+                i = e + 1
+                continue
+            nm = _TAG_NAME.match(html, s + 2)
+            i = _tag_end(html, nm.end())
+            if i < 0:
+                return None, base
+            name = nm.group(0).lower()
+            if name == "template" and template:
+                template -= 1
+            elif name == "select":
+                select = False
+            continue
+        nm = _TAG_NAME.match(html, s + 1)
+        name = nm.group(0).lower()
+        i = _tag_end(html, nm.end())
+        if i < 0:
+            return None, base                        # the document ends inside the tag: it is none
+        if name == "plaintext":
+            return None, base
+        if name == "script" or name in _TEXT_ENDS:
+            end = _script_end(html, i) if name == "script" else _TEXT_ENDS[name].search(html, i)
+            i = end if name == "script" else (_tag_end(html, end.end()) if end else -1)
+            if i < 0:
+                return None, base
+            continue
+        if name == "template":
+            template += 1
+        elif name == "select":
+            select = True
+        elif name in ("meta", "base") and not template and not select:
+            attrs = {}
+            for a in _ONE_ATTR.finditer(html, nm.end(), i - 1):
+                if a.group(1) and a.group(1).lower() not in attrs:     # the first of a name counts
+                    v = a.group(2) or ""
+                    attrs[a.group(1).lower()] = unescape(v[1:-1] if v[:1] in "\"'" and v[-1:] == v[:1] and len(v) > 1
+                                                         else v.lstrip("\"'"))
+            if name == "base":
+                if base is None and "href" in attrs:
+                    base = attrs["href"]
+            elif attrs.get("http-equiv", "").isascii() and attrs.get("http-equiv", "").lower() == "refresh" \
+                    and attrs.get("content") and _refresh_url(attrs["content"]) is not None:
+                return attrs["content"], base
+
+
 def meta_refresh_target(html, base):
-    """A `<meta http-equiv="refresh">` target: a redirect that arrives as a 200."""
-    m = re.search(r"(?is)<meta\b[^>]*http-equiv\s*=\s*[\"']?\s*refresh[^>]*>", html or "")
-    if not m:
+    """Where a meta refresh that a browser follows sends the page (meta_refresh): a redirect that arrives as a 200. ""
+    for none, and for one to the page itself."""
+    content, base_href = meta_refresh(html)
+    url = _refresh_url(content) if content is not None else None
+    if not url:
         return ""
-    c = re.search(r"(?i)content\s*=\s*[\"']([^\"']*)", m.group(0))
-    if not c:
-        return ""
-    u = re.search(r"(?i)url\s*=\s*['\"]?([^'\"\s;>]+)", c.group(1))
-    return urllib.parse.urljoin(base, unescape(u.group(1))) if u else ""
+    if base_href is not None:
+        base = urllib.parse.urljoin(base, base_href.strip())
+    return urllib.parse.urljoin(base, url)
 
 
 def disposition_name(value):
@@ -11594,7 +11800,7 @@ def read(args):
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
-    browser_landed = ""                    # the address the browser's page is, when its text is the answer's
+    browser_landed = ""                    # where the browser's document came from, when its text is the answer's
     visible_words = None
     rendered_pages = []
     no_text_layer = ""
@@ -11799,6 +12005,12 @@ def read(args):
                         manifest["signals"]["meta_refresh"] = hop
                         manifest["chain"]["tried"].append("meta-refresh")
                         f = nxt
+                        # the text is the hop's now: the url: line says so, as for any redirect - it named the address
+                        # asked over another page's text, another site's too (the round-2 review of 0.5.2, M3)
+                        size = int(f.get("size") or len(f.get("body") or b""))
+                        manifest["url"].update(final=f["final"] or hop, http_status=f["status"],
+                                               content_type=f["ct"], bytes=size)
+                        manifest["_text_url"] = f["final"] or hop
                         html, drawn_doc = script_document(smart_decode(body_bytes(f), f.get("ct"))[0])
                         vis_text = visible_text(html)
                         visible, visible_words = len(vis_text), len(vis_text.split())
@@ -11975,8 +12187,10 @@ def read(args):
                 r["visible"] = script_document(r["visible"], doc_from=r["html"])[0]
             vis2 = visible_text(r["html"])
             visible2, words2 = len(vis2), len(vis2.split())
-            t2, eng2, cands2, page2 = extract(r["html"], r.get("final") or url, c, workdir, inner=r.get("inner"),
-                                              page_html=r.get("visible") or "", want_all=args.alternate)
+            # the page's links as its browser reads them: from the address it had as its DOM was taken (render's base)
+            t2, eng2, cands2, page2 = extract(r["html"], r.get("base") or r.get("final") or url, c, workdir,
+                                              inner=r.get("inner"), page_html=r.get("visible") or "",
+                                              want_all=args.alternate)
             tabs2 = _TABS["last"]
             b_words = words_of(t2)
             b_wall = wall_signal({}, r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words)
@@ -12008,10 +12222,10 @@ def read(args):
                 tabs_info = tabs2
                 visible_words = words2
                 source, source_code = "browser", r.get("status")
-                # the browser was asked for the address asked: its page is where it landed, which need not be where the
-                # server's redirects took this skill's own request (a page can answer the two apart: the review of
-                # 0.5.2, C1). Chrome's --dump-dom names no address it landed on, nor a page that moved while its DOM
-                # was taken (render)
+                # the browser was asked for the address asked: its page is where its document came from, which need
+                # not be where the server's redirects took this skill's own request (a page can answer the two apart:
+                # the review of 0.5.2, C1), nor the address the page names itself (render). Chrome's --dump-dom names
+                # no address, nor a page that moved while its DOM was taken
                 browser_landed = ("" if str(r.get("engine") or "").startswith("browser:cli:")
                                   else str(r.get("final") or ""))
                 if not browser_landed.startswith(("http://", "https://")):
@@ -12583,10 +12797,11 @@ def read(args):
         manifest["url"]["final"] = browser_landed
     final_url = str((manifest.get("url") or {}).get("final") or "")
     text_at = (f["final"] or "") if source == "http" else browser_landed if source == "browser" else ""
-    # the cache keeps a copy under the final address only of a text fetched from it by the server's redirects: where the
-    # browser landed is its page's to say (history.replaceState names any address of its site), so the browser's text
-    # is saved under it only where the server's redirects ended too (the review of the 0.5.2 fixes, C1)
-    manifest["_text_url"] = text_at if source != "browser" or browser_landed == (f["final"] or "") else ""
+    # the cache keeps a copy under the final address only of the server's own answer there, fetched by this skill's
+    # request. Never the browser's text: where it landed agreed with the server's redirects and both were one page's to
+    # set - a meta refresh only the HTTP tier followed and its script's history.replaceState -, and its text was served
+    # as its site's other page's (the review of the 0.5.2 fixes, C1; the round-2 review, C1)
+    manifest["_text_url"] = text_at if source == "http" else ""
     if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source

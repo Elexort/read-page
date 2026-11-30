@@ -752,9 +752,12 @@ try:
           "%s | %s" % (m.get("cache"), [e["service"] for e in Api.log]))
     own = ("<!doctype html><html><head><title>Rates</title></head><body><article><h1>Rates</h1><p>BROWSER-PAGE "
            + EN + "</p></article></body></html>")
-    landed = {}
+    # render's contract: `final` is the address its document's response came from (its last navigation's, the HTTP
+    # redirects done), `base` the address the page had as its DOM was taken - its own name for itself, for its links
+    landed, named = {}, {}
     mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
-        {"engine": "browser:test", "html": own, "status": 200, "final": landed.get(url, url)}, None)
+        {"engine": "browser:test", "html": own, "status": 200, "final": landed.get(url, url),
+         "base": named.get(url, landed.get(url, url))}, None)
     try:
         m, text = inproc(mod, [site.url("/to-rates-b"), "--refresh"])
         check("the browser's page of the address asked, which it did not leave: no url: line names the server's "
@@ -765,20 +768,27 @@ try:
         m, text = inproc(mod, [site.url("/rates-b")])
         check("... and the final address the server named finds no copy of the browser's page", m.get("cache") != "hit",
               str(m.get("cache")))
+        # a browser's text is kept under the address asked alone: where its document came from agreed with the server's
+        # redirects, and both were the page's to set - a meta refresh only the HTTP tier followed, and the page's
+        # history.replaceState - so one page planted its text under its site's other page (the round-2 review of
+        # 0.5.2, C1)
         landed[site.url("/to-rates-c")] = site.url("/rates-c")
         m, text = inproc(mod, [site.url("/to-rates-c"), "--refresh"])
         again, _ = inproc(mod, [site.url("/rates-c")])
-        check("a browser that landed on the final address itself: that address finds the saved copy",
-              "BROWSER-PAGE" in text and again.get("cache") == "hit", "%s | %s" % (url_line(m)[:100], again.get("cache")))
+        check("a browser whose document came from the final address itself: the url: line names it, and that address "
+              "finds no copy of the browser's text",
+              "BROWSER-PAGE" in text and again.get("cache") != "hit"
+              and url_line(m) == "url: %s (redirected from /to-rates-c)" % site.url("/rates-c"),
+              "%s | %s" % (url_line(m)[:100], again.get("cache")))
         # where the browser's page is, its script says: history.replaceState names any address of its site, a
-        # navigation once the DOM was taken any address at all. An address the server's redirects did not end on finds
-        # no copy of the browser's text (the review of the 0.5.2 fixes, C1)
-        landed[site.url("/rates-d")] = site.url("/own-d")
+        # navigation once the DOM was taken any address at all. The text is named by its document's response, and the
+        # name the page gave itself finds no copy (the review of the 0.5.2 fixes, C1; the round-2 review, D3)
+        named[site.url("/rates-d")] = site.url("/own-d")
         m, text = inproc(mod, [site.url("/rates-d"), "--refresh"])
         again, _ = inproc(mod, [site.url("/own-d")])
-        check("a browser's page that named itself another address of its site: the url: line names it, and that "
-              "address finds no copy of the text",
-              "BROWSER-PAGE" in text and (m.get("url") or {}).get("final") == site.url("/own-d")
+        check("a browser's page that named itself another address of its site: the url: line names where its "
+              "document came from, and that address finds no copy of the text",
+              "BROWSER-PAGE" in text and (m.get("url") or {}).get("final") == site.url("/rates-d") and not url_line(m)
               and again.get("cache") != "hit", "%s | %s | %s" % (url_line(m)[:100], again.get("cache"),
                                                                 (m.get("url") or {}).get("final")))
     finally:

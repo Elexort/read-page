@@ -811,8 +811,20 @@ def main():
         h.end_headers()
         h.wfile.write(body.encode())
 
+    def _hidden(wrap):
+        # a stub whose only meta refresh a browser does not follow: in a comment, a <noscript> (scripts on), a
+        # <template>, a script's string
+        meta = '<meta http-equiv="refresh" content="0; url=/real">'
+        return (200, {"Content-Type": "text/html; charset=utf-8"},
+                ("<!doctype html><html><head><title>Notes</title>%s</head><body><p>A short note of this site's own."
+                 "</p></body></html>" % (wrap % meta)).encode("utf-8"))
+
     srv16, port16, cls16 = serve({
         "/m": _stub,
+        "/m-comment": _hidden("<!-- %s -->"),
+        "/m-noscript": _hidden("<noscript>%s</noscript>"),
+        "/m-template": _hidden("<template>%s</template>"),
+        "/m-script": _hidden("<script>var later = '%s';</script>"),
         "/real": (200, {"Content-Type": "text/html"}, page("<h1>Real</h1>" + para())),
         "/file": _media,
         "/app/start": _path_cookie,
@@ -824,6 +836,87 @@ def main():
     check("meta refresh is followed", m_ref.get("status") == "ok"
           and (m_ref.get("signals") or {}).get("meta_refresh", "").endswith("/real"),
           "%s %s" % (m_ref.get("status"), (m_ref.get("signals") or {}).get("meta_refresh")))
+    # ... and its hop is said: the url: line named no other address, though the text was the hop's (the round-2 review
+    # of 0.5.2, M3; KNOWN-ISSUES 367)
+    said_ref = [x for x in mod14.answer.header(m_ref, "content.md", 1, 1) if x.startswith("url: ")]
+    check("... and the url: line names the address the meta refresh sent the read to",
+          (m_ref.get("url") or {}).get("final") == b16 + "/real" and said_ref == [
+              "url: %s/real (redirected from /m)" % b16], "%s %s" % ((m_ref.get("url") or {}).get("final"), said_ref))
+    # a meta refresh no browser follows is no redirect: the regex over the whole document found one in a comment or a
+    # <noscript>, and the page read as another page, another site's too, under its own address (the round-2 review of
+    # 0.5.2, C1; KNOWN-ISSUES 396)
+    for path, where in (("/m-comment", "an HTML comment"), ("/m-noscript", "a <noscript>"),
+                        ("/m-template", "a <template>"), ("/m-script", "a script")):
+        m_hid, _ = run([b16 + path, "--refresh"])
+        check("a meta refresh inside %s is not followed: the page is read as itself" % where,
+              (m_hid.get("url") or {}).get("final") == b16 + path
+              and not (m_hid.get("signals") or {}).get("meta_refresh")
+              and "/real" not in str((m_hid.get("chain") or {}).get("tried")),
+              "%s %s %s" % ((m_hid.get("url") or {}).get("final"), (m_hid.get("signals") or {}).get("meta_refresh"),
+                            (m_hid.get("chain") or {}).get("tried")))
+    at = "http://h.test/dir/page"
+    follows = (
+        ('<meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ("<META HTTP-EQUIV=Refresh CONTENT='5;URL=/a'>", "http://h.test/a"),
+        ('<meta content="0; url=\'/a\'" http-equiv="refresh">', "http://h.test/a"),
+        ('<meta http-equiv="refresh" content="0;/a">', "http://h.test/a"),
+        ('<meta http-equiv="refresh" content="3, b">', "http://h.test/dir/b"),
+        ('<html><body><p>Moved.</p><meta http-equiv="refresh" content="0; url=/a"></body></html>', "http://h.test/a"),
+        ('<base href="/x/"><meta http-equiv="refresh" content="0; url=a">', "http://h.test/x/a"),
+        ('<meta http-equiv="refresh" content="url=/b"><meta http-equiv="refresh" content="0; url=/a">',
+         "http://h.test/a"),
+        ('<p title="<!-- not a comment">x</p><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<!--><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<!-- x --!><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<script>var s = "<!--"; var t = "-->";</script><meta http-equiv="refresh" content="0; url=/a">',
+         "http://h.test/a"),
+        ('<title>Moved</title><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<template><p>x</p></template><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<!---><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<!----><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<meta http-equiv="refresh" content="0; URL = \'/a\' ">', "http://h.test/a"),
+        ('<meta http-equiv="refresh" content=" .5 ; url=/a">', "http://h.test/a"),
+        ('<meta http-equiv="refresh" content="0; url=/a?b=1&amp;c=2">', "http://h.test/a?b=1&c=2"),
+        ('<meta http-equiv="refresh" content="0; ub">', "http://h.test/dir/ub"),
+        ('<meta http-equiv="&#114;efresh" content="0; url=/a">', "http://h.test/a"),
+        ('<script></script ><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<script><!--</script><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        ('<style>a{}</STYLE><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"))
+    hidden = (
+        '<!-- <meta http-equiv="refresh" content="0; url=/a"> -->',
+        '<noscript><meta http-equiv="refresh" content="0; url=/a"></noscript>',
+        '<template><div><meta http-equiv="refresh" content="0; url=/a"></div></template>',
+        '<script>document.write(\'<meta http-equiv="refresh" content="0; url=/a">\');</script>',
+        '<script><!-- <script> </script> <meta http-equiv="refresh" content="0; url=/a"> --></script>',
+        '<title><meta http-equiv="refresh" content="0; url=/a"></title>',
+        '<textarea><meta http-equiv="refresh" content="0; url=/a"></textarea>',
+        '<style>/* <meta http-equiv="refresh" content="0; url=/a"> */</style>',
+        '<p>a</ <meta http-equiv="refresh" content="0; url=/a">b</p>',
+        '<![CDATA[ > <meta http-equiv="refresh" content="0; url=/a"> ]]>',
+        '<select><meta http-equiv="refresh" content="0; url=/a"></select>',
+        '<p data-x="<meta http-equiv=\'refresh\' content=\'0; url=/a\'>">x</p>',
+        '<meta http-equiv="refresh" content="url=/a">',
+        '<meta http-equiv=" refresh" content="0; url=/a">',
+        '<plaintext><meta http-equiv="refresh" content="0; url=/a">',
+        '<meta http-equiv="refresh" content="0; url=/a"',
+        '<meta http-equiv="refresh" content="0">', '<meta http-equiv="refresh" content="x0; url=/a">',
+        '<p title="x>"<meta http-equiv="refresh" content="0; url=/a">',
+        '<template><template></template><meta http-equiv="refresh" content="0; url=/a"></template>',
+        '<iframe><meta http-equiv="refresh" content="0; url=/a"></iframe>',
+        '<xmp><meta http-equiv="refresh" content="0; url=/a"></xmp>',
+        '<noembed><meta http-equiv="refresh" content="0; url=/a"></noembed>',
+        '<?php <meta http-equiv="refresh" content="0; url=/a"> ?>')
+    wrong = [(h, mod14.meta_refresh_target(h, at)) for h, want in follows if mod14.meta_refresh_target(h, at) != want]
+    wrong += [(h, mod14.meta_refresh_target(h, at)) for h in hidden if mod14.meta_refresh_target(h, at)]
+    check("a meta refresh is the first one a browser's parser makes an element of, its content read as a browser "
+          "reads it (%d followed, %d not)" % (len(follows), len(hidden)), not wrong, str(wrong)[:300])
+    t_mr = time.perf_counter()
+    for many in ("<b class='x' title=\"a>b\">" * 200000, "<!-- -->" * 200000,
+                 "<script>" + "<!-- <script> </script> -->" * 100000 + "</script>"):
+        mod14.meta_refresh_target('<meta http-equiv="x">' + many, at)
+    t_mr = time.perf_counter() - t_mr
+    check("... looking is linear: 200 000 tags, 200 000 comments and a script of 100 000 escapes in under 2 s",
+          t_mr < 2.0, "%.2f s" % t_mr)
     m_med, _ = run([b16 + "/file", "--refresh"])
     check("Content-Disposition names the file",
           (m_med.get("files") or {}).get("media", "").endswith("song-2026.mp3"),

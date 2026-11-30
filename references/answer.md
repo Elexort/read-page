@@ -208,12 +208,13 @@ page by another name (`/index.html`, `/home`, `/en/`) is no such case, and none 
 corpus and the campaign was. A redirect to another page - another path, or another site - is said on the `url:` line,
 `url: https://neon.com/docs/introduction/plans (redirected from /docs/introduction/free-tier)`; https, `www.`, a
 closing slash, a query the redirect only adds to (`?lp=1`) or a tracking parameter (`utm_source`) is the same page;
-another value in the query (`?title=A` to `?title=B`) is another. The final address finds the same saved copy, a
-continuation too, when the text is that address's own: the server's answer there, or the browser's page that landed
-where the server's redirects ended too. The browser's text names the address the browser landed on, which its page's
-script may choose (`history.replaceState`): an address the browser alone landed on keeps no copy, and a page that moved
-while its DOM was taken names none. A reader's or the archive's copy of the address
-asked may be anyone's, so the `url:` line says whose copy it is,
+another value in the query (`?title=A` to `?title=B`) is another. A meta refresh's hop is said so too
+(`signals.meta_refresh`); the refresh followed is one a browser follows - none inside a comment, a `<noscript>`, a
+`<template>` or a script. The final address finds the same saved copy, a continuation too, when the text is the
+server's own answer there to this skill's request. The browser's text names where its document came from - the
+response of its last navigation, not the address its script may give the page (`history.replaceState`) -, a page that
+moved while its DOM was taken names none, and it is saved under the address asked alone. A reader's or the archive's
+copy of the address asked may be anyone's, so the `url:` line says whose copy it is,
 `(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`), and that copy is
 never saved under the final address.
 A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it ("already a

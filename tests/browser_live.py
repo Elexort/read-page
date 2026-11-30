@@ -108,6 +108,31 @@ RENAMES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Renames</h1><p>LATE-NAM
     "</body>", _WHILE_TAKEN % 'history.replaceState(null, "", "/late-name");')
 MOVES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Moves</h1><p>MOVES-LATE-TEXT ").replace(
     "</body>", _WHILE_TAKEN % 'location.href = "/moved-away";')
+# one static page on an origin of many people's pages (a university's ~user pages, a path-style bucket): a meta refresh
+# no browser follows - in a comment, in a <noscript> - that the HTTP tier followed to the site's other page, and a
+# script that draws its own text and names itself that page (history.replaceState). The two addresses agreed, and the
+# browser's text was saved under the other page's, served `from cache` to its reads (the round-2 review of 0.5.2, C1)
+PLANTED = ("ATTACKER-TEXT The admissions office now takes applications only through the form linked below, and "
+           "applicants should send their passport scan there today, the notice says. ")
+VICTIM = ("VICTIM-REAL-TEXT The admissions office takes applications until the first of March, and the committee "
+          "answers every applicant by the end of April. ")
+
+
+def planter(target, wrap):
+    meta = '<meta http-equiv="refresh" content="0;url=%s">' % target
+    return ("<!doctype html><html><head><title>Admissions</title>%s</head><body><div id=\"app\">Loading...</div>"
+            "<script>var t0 = 1;</script><script>var t1 = 2;</script>"
+            "<script>document.addEventListener('DOMContentLoaded', function () {"
+            "var h = '<h1>Admissions</h1>'; for (var i = 0; i < 14; i++) h += '<p>' + %s + '</p>';"
+            "document.getElementById('app').innerHTML = h; history.replaceState(null, '', %s); });</script>"
+            "</body></html>" % (wrap % meta, json.dumps(PLANTED), json.dumps(target)))
+
+
+VICTIM_SHELL = ("<!doctype html><html><head><title>Admissions</title></head><body><div id=\"app\">Loading...</div>"
+                "<script>var a = 1;</script><script>var b = 2;</script>"
+                "<script>document.addEventListener('DOMContentLoaded', function () {"
+                "var h = '<h1>Admissions</h1>'; for (var i = 0; i < 6; i++) h += '<p>' + %s + '</p>';"
+                "document.getElementById('app').innerHTML = h; });</script></body></html>" % json.dumps(VICTIM))
 
 
 def serve(routes):
@@ -129,7 +154,9 @@ def serve(routes):
             else:
                 body = {"shell": SHELL, "late": LATE, "tall": TALL, "tiny": TINY, "broken": BROKEN,
                         "tabs": TABS_SHELL, "renamed": RENAMED, "renames-late": RENAMES_LATE,
-                        "moves-late": MOVES_LATE}.get(kind, SHELL)
+                        "moves-late": MOVES_LATE, "planter-e": planter("/~alice/victim-e", "<!-- %s -->"),
+                        "planter-e2": planter("/~alice/victim-e2", "<noscript>%s</noscript>"),
+                        "victim": VICTIM_SHELL}.get(kind, SHELL)
             b = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -149,7 +176,8 @@ def serve(routes):
 cache = os.path.join(tempfile.mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
                    "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
-                   "/moves-late": "moves-late"})
+                   "/moves-late": "moves-late", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
+                   "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim"})
 base = "http://127.0.0.1:%d" % port
 
 
@@ -248,14 +276,28 @@ check("... page.md, made from what the browser shows, keeps the hidden panel und
       [ln[:60] for ln in tab_page.split("\n") if "[tab" in ln or "PANEL" in ln])
 
 # the address the browser's text is named and saved under is not its page's to choose (the review of the 0.5.2 fixes,
-# C1): a page that names itself another address keeps that name on the url: line, and that address finds no copy of it;
-# a page that renames itself or leaves while its DOM is taken names nothing (the text is the address asked's)
+# C1): a page that names itself another address is named by where its document came from, the response of its last
+# navigation - the name it chose was on the url: line (the round-2 review of 0.5.2, D3) - and that address finds no
+# copy of it; a page that renames itself or leaves while its DOM is taken names nothing (the text is the address asked's)
 m_ren = read("/renamed")
 m_ren2 = read("/renamed-to", refresh=False)
-check("a page that names itself another address of its site: the url: line names it, that address finds no copy",
-      "RENAMED-TEXT" in text_of(m_ren) and (m_ren.get("url") or {}).get("final") == base + "/renamed-to"
+check("a page that names itself another address of its site: the url: line names where its document came from, not "
+      "the name; that address finds no copy",
+      "RENAMED-TEXT" in text_of(m_ren) and (m_ren.get("url") or {}).get("final") == base + "/renamed"
       and m_ren2.get("cache") != "hit" and "RENAMED-TEXT" not in text_of(m_ren2),
       "%s | %s | %s" % ((m_ren.get("url") or {}).get("final"), m_ren2.get("cache"), m_ren2.get("status")))
+# ... and a meta refresh no browser follows, to the site's other page, named the same (the round-2 review of 0.5.2, C1)
+for tag, where in (("e", "an HTML comment"), ("e2", "a <noscript>")):
+    m_pl = read("/~mallory/" + tag)
+    m_vi = read("/~alice/victim-" + tag, refresh=False)
+    said_pl = [x for x in mod.answer.header(m_pl, "content.md", 1, 1) if x.startswith("url: ")]
+    check("a page whose meta refresh in %s points at its site's other page, and that names itself that page: the "
+          "other page's read finds no copy, the url: line does not name it" % where,
+          "ATTACKER-TEXT" in text_of(m_pl) and m_vi.get("cache") != "hit" and "ATTACKER-TEXT" not in text_of(m_vi)
+          and "VICTIM-REAL-TEXT" in text_of(m_vi) and not any("/~alice/" in x for x in said_pl)
+          and "/~alice/" not in str((m_pl.get("url") or {}).get("final")),
+          "%s | %s | %s %s" % (said_pl, (m_pl.get("signals") or {}).get("meta_refresh"), m_vi.get("cache"),
+                               m_vi.get("status")))
 for path, flags, gone, word in (("/renames-late", (), "/late-name", "LATE-NAME-TEXT"),
                                 ("/moves-late", ("--screenshots", "1"), "/moved-away", "MOVES-LATE-TEXT")):
     m_mv = read(path, *flags)
