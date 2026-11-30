@@ -257,11 +257,12 @@
         "scanned_pages": {
           "type": "object",
           "additionalProperties": false,
-          "description": "a text PDF's scanned pages (KNOWN-ISSUES 378): a page whose own text is a few characters (a stamp, a page number, a running header) over a picture of a page; the first three pages of a read that hold no text of their own are OCRed and their reading stands where the page does, under a marker that says so - page lists as ranges (\"22-24, 30\")",
+          "description": "a text PDF's scanned pages (KNOWN-ISSUES 378): a page whose own text is a few characters (a stamp, a page number, a running header) over a picture of a page; OCR reads them as the answers print them (KNOWN-ISSUES 400), their reading standing where the page does, under a marker that says so - page lists as ranges (\"22-24, 30\")",
           "properties": {
             "pages": {"type": "string", "description": "the scanned pages"},
             "recognized": {"type": "string", "description": "those whose text is OCR's reading"},
-            "not_recognized": {"type": "string", "description": "those it did not read: past the three, no OCR here, or its time ran out; `advice` says which"}
+            "not_recognized": {"type": "string", "description": "those it did not read: no OCR here, its time ran out, or a PDF inside an archive; `advice` says which"},
+            "pending": {"type": "string", "description": "those that wait for the answer that prints them"}
           }
         },
         "broken_text": {
@@ -274,7 +275,8 @@
             "repaired": {"type": "string", "description": "the pages decoded again as their code page"},
             "codecs": {"type": "array", "items": {"type": "string"}, "description": "the code pages they were decoded as (windows-1251, koi8-r, gb18030 ...)"},
             "recognized": {"type": "string", "description": "the pages whose text is OCR's reading"},
-            "not_recognized": {"type": "string", "description": "the pages left as their text layer has them"}
+            "not_recognized": {"type": "string", "description": "the pages left as their text layer has them"},
+            "pending": {"type": "string", "description": "the pages that wait for the answer that prints them, to be read by OCR"}
           }
         },
         "note": {
@@ -410,6 +412,10 @@
         "ocr_pages": {
           "type": "integer"
         },
+        "ocr_pending": {
+          "type": "string",
+          "description": "a scan's pages that wait for the answer that prints them, as ranges: OCR reads a scan's pages as the answers print them (KNOWN-ISSUES 400)"
+        },
         "no_transcript": {
           "type": "string",
           "description": "a video address without subtitles: why, and the page itself was read as a page"
@@ -472,6 +478,10 @@
             "heavy": {
               "type": "string",
               "description": "of `left`, the pages too heavy for a read's time (over 8 000 vector paths, or 2 000 words in one block of text): not asked, except with --download"
+            },
+            "pending": {
+              "type": "string",
+              "description": "the read's own PDF: the pages that look like a table and wait for the answer that prints them - its tables are laid out as the answers print its pages, the first answer's before it is printed (KNOWN-ISSUES 400)"
             },
             "more": {
               "type": "boolean",
@@ -855,6 +865,17 @@
         }
       },
       "additionalProperties": false
+    },
+    "moved": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "a continuation only (never in the saved manifest): [the line asked, the line it is now] - the pages before it were laid out or read since an earlier answer named that line (KNOWN-ISSUES 400)"
+    },
+    "waits_at": {
+      "type": "integer",
+      "description": "an answer only (never in the saved manifest): the line of a PDF's first page past the answer's start that still waits for its tables or its OCR - the answer ends before it, and next: is its line (KNOWN-ISSUES 400)"
     }
   }
 }

@@ -790,6 +790,9 @@ def tool_read_url(args):
     saved = readpage.load_manifest(workdir) if workdir else {}
     view = readpage.answer_view(saved or manifest, workdir, view, continuing)
     lost = False                                # a quote no line holds: the answer is the outline
+    moved = manifest.get("moved")
+    if isinstance(moved, list) and len(moved) == 2 and moved[0] == start and not quote:
+        start = moved[1]                        # the line the child found where an earlier answer's number pointed
     if quote and workdir:
         found = readpage.start_of(workdir, saved or {}, view, quote)
         lost, start = found is None, found or 1
@@ -812,9 +815,11 @@ def tool_read_url(args):
             return answer.not_found(manifest, body, view, quote, **size), None
         return answer.render(manifest, body, view, start, mcp_next_for(workdir, chars), **room)
 
-    _, _, blocks, _ = fitted(
+    said, _, blocks, _ = fitted(
         render, lambda said: result_blocks(manifest, said, workdir, inline, images, tiles, uses, shots, converted),
         shrink=not (lost or status == "media_only"), is_error=status == "error", limits=size)
+    if workdir:
+        readpage.note_said(workdir, view, said)   # the lines it names, for a later read() once lines move
     return result(blocks, status == "error")
 
 
@@ -845,21 +850,29 @@ def window_fetch(d, rel, start, quote, chars):
     """read() of content.md or page.md: the pictures of the lines it prints come as a CLI continuation's do - the CLI
     reads on from the folder (--dir, the saved copy), downloads its window's pictures and rewrites their markers; its
     answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
-    were printed, and only the first window's came (KNOWN-ISSUES 296). Not for a file of this machine, nor when the
-    read denied its pictures (the CLI's next: carries --deny-images), nor when no picture without its file could
-    come (refused for good, a 404, or failed a moment ago: readpage.retryable, retry_due) - then no child starts."""
+    were printed, and only the first window's came (KNOWN-ISSUES 296). A PDF's pages that wait for the answer that
+    prints them - its tables, its scanned pages (readpage.pdf_window, KNOWN-ISSUES 400) - are laid out and read the
+    same way, a file of this machine's too. No child for pictures of a file of this machine, nor when the read denied
+    its pictures (the CLI's next: carries --deny-images), nor when no picture without its file could come (refused
+    for good, a 404, or failed a moment ago: readpage.retryable, retry_due), and no page waits. Returns the child's
+    manifest (its `moved`: the line asked and where it is now), None when no child ran."""
     man = readpage.load_manifest(d) or {}
     url = str((man.get("url") or {}).get("requested") or "")
-    if not url.startswith(("http://", "https://")) or "images" in readpage.SKIP \
-            or (man.get("signals") or {}).get("images_denied"):
-        return
-    if not [e for e in man.get("images") or [] if isinstance(e, dict) and not e.get("file")
-            and readpage.retryable(e.get("why")) and readpage.retry_due(e)
-            and str(e.get("url") or "").startswith(("http://", "https://"))]:
-        return                                  # nothing a window could bring: no child
+    pages = readpage.pdf_window_todo(man.get("_pdfwin"))
+    pictures = (url.startswith(("http://", "https://")) and "images" not in readpage.SKIP
+                and not (man.get("signals") or {}).get("images_denied")
+                and any(isinstance(e, dict) and not e.get("file") and readpage.retryable(e.get("why"))
+                        and readpage.retry_due(e) and str(e.get("url") or "").startswith(("http://", "https://"))
+                        for e in man.get("images") or []))
+    if not url or not (pages or pictures):
+        return None                             # nothing a window could bring: no child
     argv = ["--json", "--dir", d, "--file", rel, "--chars", str(chars)]
     argv += ["--from=" + quote] if quote else ["--from", str(max(1, start))]
-    run_cli(argv + ["--", url])
+    _rc, out, e = run_cli(argv + ["--", url])
+    try:
+        return {} if e else json.loads(out)
+    except ValueError:
+        return {}
 
 
 def tool_read(args):
@@ -877,8 +890,6 @@ def tool_read(args):
     rel = (args.get("file") or "").strip() or readpage.answer_view(readpage.load_manifest(d), d, "", True)
     start, quote, chars = line_args(args, ignored)
     answer_size = answer.limits(chars)
-    if rel in readpage.VIEWS and not quote:
-        readpage.remember_view(d, rel, start)
     path = inside(d, rel)
     if not path or not os.path.isfile(path):
         return err("no such file: %s (in %s)" % (rel, d))
@@ -929,8 +940,10 @@ def tool_read(args):
             "" if attached else " · attached only with READ_PAGE_MCP_MEDIA=audio (and a client that renders audio)")))
         return result(blocks)
 
+    asked, child = start, None
     if rel in readpage.VIEWS:
-        window_fetch(d, rel, start, quote, chars)               # the pictures of the lines it prints
+        # the pictures of the lines it prints, and a PDF's pages that wait for it (KNOWN-ISSUES 400)
+        child = window_fetch(d, rel, start, quote, chars)
     try:
         data = open(path, "rb").read()
     except OSError as e:
@@ -953,19 +966,38 @@ def tool_read(args):
             pass
     saved = readpage.load_manifest(d) or {}
     lost = False                                # a quote no line holds: the answer is the outline
+    moved = None
     if quote:
         last = saved.get("_from") or {}
         found = answer.find(body.split("\n"), quote, last.get("line") if last.get("view") == rel else 1)
         lost, start = found is None, found or 1
         if rel in readpage.VIEWS:
             readpage.remember_view(d, rel, None if lost else start)
+    elif rel in readpage.VIEWS:
+        # a number an earlier answer named, where it pointed once lines moved: the child found it, or it is found here
+        said = (child or {}).get("moved")
+        if child:
+            start = said[1] if isinstance(said, list) and len(said) == 2 and said[0] == asked else start
+        else:
+            start = readpage.line_from(saved, rel, start)      # no child ran (or it failed): found here
+        moved = [asked, start] if start != asked else None
+        readpage.remember_view(d, rel, start)
     manifest = dict(saved or {"status": "ok"}, dir=shown_d, cache="hit")
+    if moved:
+        manifest["moved"] = moved
+    if isinstance((child or {}).get("waits_at"), int):
+        manifest["waits_at"] = child["waits_at"]   # a PDF's page that still waits: the answer ends before it
     if ignored:
         manifest["ignored"] = ignored
     if lost:
-        return result([text(answer.not_found(manifest, body, rel, quote, **answer_size))])
-    _, _, blocks, _ = fitted(lambda room: answer.render(manifest, body, rel, start, mcp_next_for(d, chars), **room),
-                             lambda said: ([text(said)], None), limits=answer_size)
+        said = answer.not_found(manifest, body, rel, quote, **answer_size)
+        if rel in readpage.VIEWS:
+            readpage.note_said(d, rel, said)
+        return result([text(said)])
+    said, _, blocks, _ = fitted(lambda room: answer.render(manifest, body, rel, start, mcp_next_for(d, chars), **room),
+                                lambda said: ([text(said)], None), limits=answer_size)
+    if rel in readpage.VIEWS:
+        readpage.note_said(d, rel, said)        # the lines it names, for a later read() once lines move
     return result(blocks)
 
 

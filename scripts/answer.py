@@ -1164,6 +1164,50 @@ def unframe(lines):
     return [("" if i in gone else x) for i, x in enumerate(lines)] if gone else list(lines)
 
 
+# A window's work can move the lines after it: a PDF's tables are laid out, and its scanned pages read by OCR, as an
+# answer prints them (readpage.pdf_window). The line numbers an answer names for --from are kept with the revision of
+# the text it named them in (said_lines, readpage.line_said), and a number an earlier answer named is taken where it
+# pointed (map_line, readpage.line_from): a line before a change stays, one after it moves by what it added or took, one
+# inside the part it changed is that part's first
+_SAID_NEXT = re.compile(r"^── next: line (\d+) of \d+ ──$")
+_SAID_ROW = re.compile(r"^ {0,7}(\d+) ")
+
+
+def said_lines(out):
+    """The line numbers an answer names for --from N: its outline's rows (an answer from line 1, and one for a quote no
+    line holds) and its next: line, each once, in order."""
+    got, rows = [], False
+    for line in (out or "").split("\n"):
+        if line.startswith("outline (line, "):
+            rows = True
+            continue
+        if rows:
+            m = _SAID_ROW.match(line)
+            if m:
+                got.append(int(m.group(1)))
+                continue
+            rows = line.startswith("      …")              # a thinned outline's "… 12 more between these"
+        m = _SAID_NEXT.match(line)
+        if m:
+            got.append(int(m.group(1)))
+    seen = set()
+    return [n for n in got if not (n in seen or seen.add(n))]
+
+
+def map_line(n, edits):
+    """Line n of a text once `edits` are made - (a, b, k): its lines a to b - 1 replaced by k lines, each in the
+    coordinates before any of them (one revision's, apart from each other) -: n itself before every edit, moved by what
+    an edit before it added or took, the edit's first line where an edit holds it."""
+    shift = 0
+    for a, b, k in sorted(edits):
+        if n < a:
+            break
+        if n < b:
+            return a + shift
+        shift += k - (b - a)
+    return max(1, n + shift)
+
+
 def _lines(view, first, total):
     """The line above an answer's text: where in which file it starts, and no end. A harness that keeps an answer's
     head and cuts its tail (Zed) cuts `next:` off and leaves this line, and a model took the end it named for the end
@@ -1198,14 +1242,23 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
         head.append("note: the page was read again (no saved copy, or a refresh), so line %d may "
                     "not be where an earlier answer pointed; the outline is in the answer from line 1"
                     % start)
+    moved = (manifest or {}).get("moved")
+    if isinstance(moved, (list, tuple)) and len(moved) == 2 and moved[0] != moved[1] and moved[1] == start:
+        # the pages before it were laid out or read as answers printed them (readpage.line_from)
+        head.append("note: line %d that an earlier answer named is line %d now: the pages before it were laid out "
+                    "as they were printed" % (moved[0], moved[1]))
     room_b, room_l, room_c = budget - _bytes(head), max_lines - len(head), chars - _chars(head)
+    # a PDF's page that still waits for its work - its tables, its OCR - is not printed: the block ends before it, and
+    # next: is its line (readpage.pdf_window, KNOWN-ISSUES 400)
+    waits = (manifest or {}).get("waits_at")
+    waits = waits if isinstance(waits, int) and start < waits <= total else None
 
     if total == 0:
         return "\n".join(head + ["── %s is empty ──" % view]) + "\n", None
     if start > total:
         return "\n".join(head + ["── %s has %d lines: line %d is past the end ──" % (view, total, start)]) + "\n", None
     whole = (start == 1 and _bytes(lines) + POINTER_BYTES <= room_b and _chars(lines) + POINTER_BYTES <= room_c
-             and total + 2 <= room_l)
+             and total + 2 <= room_l and not waits)
     if whole:
         return "\n".join(head + [_lines(view, 1, total)] + pictures.compact(lines)
                          + [_eof(view, 1, total, total)]) + "\n", None
@@ -1252,6 +1305,8 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             else:
                 rows = []
     end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows))
+    if waits:
+        end = min(end, waits)
     while True:
         # a picture's first marker in this answer is full, a repeat short
         body = [_lines(view, start, total)] + pictures.compact(lines[start - 1:end - 1])

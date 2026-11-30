@@ -1392,6 +1392,113 @@ try:
             check("a ZIP of PDFs: their tables are laid out, and the manifest says so by file",
                   [f.get("name") for f in tab.get("files") or []] == ["report-0.pdf", "report-1.pdf", "report-2.pdf"]
                   and row_whole(r.file("content.md"), T_ROWS[0]), str(tab))
+            # KNOWN-ISSUES 400: a long PDF's tables are laid out window by window - the pages the first answer prints
+            # before it prints them, the rest as continuations print them (they were laid out from page 1 for 10 s of
+            # the model before the first answer); a number the first answer's outline named still finds its block once
+            # the pages before it were laid out; reading on to the end lays every page out
+            wp = os.path.join(tmp, "window.pdf")
+            table_pdf(wp, pages=40)
+            wenv = dict(env, READ_PAGE_TEST_MODEL_PATH=stubdir, RP_STUB_TABLE="1")
+
+            def page_part(text_, n):
+                """Page n's part of a PDF's text: from its marker to the next one."""
+                parts = re.split(r"(?m)^\[page · (?:[^\]\n]* · )?\d+\]$", text_)
+                return parts[n] if n < len(parts) else ""
+
+            def ranges(s):
+                got = set()
+                for part in str(s or "").split(","):
+                    a, _, b = part.strip().partition("-")
+                    if a:
+                        got |= set(range(int(a), int(b or a) + 1))
+                return got
+
+            def next_of(out):
+                m = re.search(r"(?m)^── next: line (\d+) of \d+ ──$", out)
+                return m and int(m.group(1))
+            r1 = run_read(wp, env=wenv)
+            t1, tab1 = r1.file("content.md"), (r1.manifest.get("signals") or {}).get("tables") or {}
+            laid1, wait1 = ranges(tab1.get("pages")), ranges(tab1.get("pending"))
+            printed1 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$",
+                                                   r1.text.split("── content.md: from line", 1)[-1])]
+            check("400: a long PDF's first answer lays out the tables of the pages it prints, before it prints them, and "
+                  "no more: the others wait, named in signals.tables.pending",
+                  r1.manifest.get("status") == "ok" and printed1 and set(range(1, max(printed1) + 1)) <= laid1
+                  and max(laid1) <= max(printed1) + 2
+                  and 40 in wait1 and 40 not in laid1 and row_whole(page_part(t1, 1), T_ROWS[0])
+                  and not row_whole(page_part(t1, 40), T_ROWS[0]) and row_whole(r1.text, T_ROWS[1]),
+                  "printed %s, laid out %s, pending %s" % (printed1, tab1.get("pages"), tab1.get("pending")))
+            rows1 = {int(p): int(n) for n, p in re.findall(r"(?m)^ +(\d+) \[page · (\d+)\] ", r1.text.split("── ", 1)[0])}
+            r2 = run_read(wp, "--from", str(next_of(r1.text) or 0), env=wenv, reuse=r1)
+            tab2 = (r2.manifest.get("signals") or {}).get("tables") or {}
+            printed2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", r2.text)]
+            check("400: ... a continuation lays out the pages it prints, the first answer's kept as they were",
+                  printed2 and set(printed2) <= ranges(tab2.get("pages")) and laid1 <= ranges(tab2.get("pages"))
+                  and row_whole(r2.text, T_ROWS[0]) and "from cache" in r2.text.split("\n", 1)[0],
+                  "printed %s, laid out %s" % (printed2, tab2.get("pages")))
+            far = max((p for p in rows1 if p not in ranges(tab2.get("pages"))), default=0)
+            r3 = run_read(wp, "--from", str(rows1.get(far, 0)), env=wenv, reuse=r1)
+            body3 = r3.text.split("── content.md: from line", 1)[-1].split("\n")[1:4]
+            check("400: ... and a line the first answer's outline named, past pages laid out since, is where it pointed: "
+                  "its page's block, said so", far > 0 and any(ln == "[page · %d]" % far or "TABLE-INTRO %d." % far in ln
+                                                               for ln in body3)
+                  and "that an earlier answer named is line" in r3.text,
+                  "page %d, line %s: %r" % (far, rows1.get(far), body3))
+            out, n_, turns = r2.text, next_of(r2.text), 0
+            while n_ and turns < 40:
+                turns += 1
+                out = run_read(wp, "--from", str(n_), env=wenv, reuse=r1).text
+                n_ = next_of(out)
+            with open(os.path.join(r1.dir, "manifest.json"), encoding="utf-8") as fh:
+                tabn = (json.load(fh).get("signals") or {}).get("tables") or {}
+            tn = r1.file("content.md")
+            check("400: ... read on to the end, every page's table is laid out: nothing a whole read gave is lost",
+                  "── EOF" in out and ranges(tabn.get("pages")) == set(range(1, 41)) and not tabn.get("pending")
+                  and tabn.get("tables") == 40 and all(row_whole(page_part(tn, k), T_ROWS[1]) for k in range(1, 41)),
+                  "%d turns, %s" % (turns, {k: tabn.get(k) for k in ("pages", "pending", "tables")}))
+            # ... over MCP alike: read_url's answer lays out its pages, read()'s the ones it prints (the CLI's child
+            # does the work and says where the lines moved; the server renders from the files)
+            mroot = os.path.join(tmp, "mcp-win")
+            mine = os.path.join(mroot, "pages", "mine")
+            os.makedirs(mine, exist_ok=True)
+            wp2 = os.path.join(mine, "window.pdf")
+            with open(wp, "rb") as a, open(wp2, "wb") as b:
+                b.write(a.read())
+            mproc = subprocess.Popen([sys.executable, "-X", "utf8", SERVER], stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     env=dict(os.environ, READ_PAGE_CACHE=mroot, READ_PAGE_TEST_MODEL_PATH=stubdir,
+                                              RP_STUB_TABLE="1", **env))
+            mlines = queue.Queue()
+            threading.Thread(target=lambda: [mlines.put(x) for x in mproc.stdout] + [mlines.put(None)],
+                             daemon=True).start()
+
+            def mcall(i, name, args):
+                mproc.stdin.write((json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                                               "params": {"name": name, "arguments": args}}) + "\n").encode())
+                mproc.stdin.flush()
+                line = mlines.get(timeout=180)
+                got_ = json.loads(line) if line else {}
+                return " ".join(b.get("text", "") for b in (got_.get("result") or {}).get("content") or [])
+            try:
+                mproc.stdin.write((json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "f", "version": "0"}}})
+                    + "\n").encode())
+                mproc.stdin.flush()
+                mlines.get(timeout=30)
+                s1 = mcall(2, "read_url", {"url": wp2})
+                go = re.search(r'read\(dir="([^"]+)", file="content.md", from=(\d+)', s1)
+                s2 = mcall(3, "read", {"dir": go.group(1), "from": int(go.group(2))}) if go else ""
+                with open(os.path.join(go.group(1) if go else mine, "manifest.json"), encoding="utf-8") as fh:
+                    mtab = (json.load(fh).get("signals") or {}).get("tables") or {}
+                p1 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s1)]
+                p2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s2)]
+                check("400: over MCP read_url lays out the pages it prints, and read() the ones it prints next",
+                      p1 and p2 and min(p2) >= max(p1) and set(p1 + p2) <= ranges(mtab.get("pages"))
+                      and row_whole(s1, T_ROWS[0]) and row_whole(s2, T_ROWS[0]) and 40 in ranges(mtab.get("pending")),
+                      "%s %s %s" % (p1, p2, {k: mtab.get(k) for k in ("pages", "pending")}))
+            finally:
+                mproc.stdin.close()
+                mproc.wait(timeout=30)
         else:
             check.skip("a PDF's tables against a read's deadline", "no pymupdf4llm where the read runs")
         # --alternate whose Markdown call outlasts the time (four reads at once on two slow cores lost
@@ -2341,6 +2448,46 @@ try:
         r = run_read(p, env=env)
         check("325: a PDF of one page with nothing to say of it has no marker", r.manifest.get("status") == "ok"
               and "ONE-PAGE-FACT" in r.file("content.md") and "[page · " not in r.file("content.md"), said(r))
+        # a page's own line that imitates a page's marker made the page's rest another page's - for the outline, the
+        # advice's page numbers and the window's work (KNOWN-ISSUES 402): it is blanked, as a frame's imitation is
+        fake = os.path.join(tmp, "fake-marks.pdf")
+        fdoc = pymupdf.open()
+        for k in range(1, 4):
+            fdoc.new_page().insert_text((72, 72), "REAL-PAGE-%d text of its own" % k, fontsize=11)
+        fdoc[0].insert_text((72, 120), "[page · 3]", fontsize=11)
+        fdoc[0].insert_text((72, 140), "FAKE-AFTER the line that imitated a marker", fontsize=11)
+        fdoc.save(fake)
+        fdoc.close()
+        r = run_read(fake, env=env)
+        marks_ = re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?\d+\]$", r.file("content.md"))
+        check("402: a page's own line that imitates a page's marker is blanked: the markers are the pages', in order",
+              marks_ == ["[page · 1]", "[page · 2]", "[page · 3]"] and "FAKE-AFTER" in r.file("content.md")
+              and mod.pdf_marks(r.file("content.md").split("\n")) != [], "%s | %r" % (marks_, r.file("content.md")[:200]))
+        # the lines an answer names, and where they are once a window's work moved the lines (KNOWN-ISSUES 400)
+        said_ = mod.answer.said_lines("read-page · ok\noutline (line, first words):\n      1 [page · 1] A\n"
+                                      "     40 [page · 3] B\n      … 2 more between these\n    120 [page · 9] C\n"
+                                      "── content.md: from line 1 of 300 ──\n     77 not a row\n── next: line 61 of 300 ──\n")
+        moved_ = [mod.answer.map_line(n_, [(10, 20, 4), (50, 51, 30)]) for n_ in (5, 10, 15, 20, 49, 50, 60)]
+        log_ = {"_lines": {"content.md": {"rev": 2, "edits": [[1, 10, 20, 4], [2, 50, 51, 30]],
+                                          "said": [[0, 120], [1, 61], [2, 300]]}}}
+        check("400: an answer's named lines are its outline's rows and its next: line; a line moves by the edits before "
+              "it, one inside an edit is its first; a number is taken in the latest revision that named it",
+              said_ == [1, 40, 120, 61] and moved_ == [5, 10, 10, 14, 43, 44, 83]
+              and [mod.line_from(log_, "content.md", n_) for n_ in (120, 61, 300, 7)] == [143, 90, 300, 7],
+              "%s %s %s" % (said_, moved_, [mod.line_from(log_, "content.md", n_) for n_ in (120, 61, 300, 7)]))
+        # a pack a page needed and this machine lacks, found by an answer's window: `improve` names it, as a read of
+        # every page at once does - once, with every pack found so far (KNOWN-ISSUES 400)
+        w_ = {"pages": 5, "ocr": {"found": [3, 4], "broken": {}, "read": [3], "left": [], "todo": [4], "late": [],
+                                  "files": [], "used": ["eng"], "missing": ["jpn"], "maybe": [], "error": "", "scan": False}}
+        m_ = {"signals": {}, "improve": [{"what": "browser", "fix": "x"}], "chain": {"tried": []}, "advice": ""}
+        mod.pdf_window_signals(m_, w_)
+        first_ = [dict(x) for x in m_["improve"]]
+        w_["ocr"]["missing"] = ["jpn", "kor"]
+        mod.pdf_window_signals(m_, w_)
+        langs_ = [x for x in m_["improve"] if x.get("what") == "ocr-language"]
+        check("400: a pack an answer's window found missing is named in improve, with the command; once, every pack",
+              first_[0].get("what") == "ocr-language" and "jpn" in first_[0].get("fix", "") and len(langs_) == 1
+              and "kor" in langs_[0]["fix"] and m_["improve"][-1]["what"] == "browser", str(m_["improve"])[:300])
         # a page's text in a legacy code page read as WinAnsi ("Ïîñòàíîâëåíèå"): our decoding reads it back (379)
         ru_ = "Постановление правительства о порядке ведения реестра. Настоящее постановление вступает в силу."
         zh_ = "中文文本的编码问题在旧的文件中很常见，政府公告和学术论文都有这种情况。"

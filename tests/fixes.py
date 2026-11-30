@@ -1562,6 +1562,86 @@ def main():
                       "%s %s" % (bg, tg[:200].replace("\n", " ")))
             else:
                 print("SKIP 379's OCR of an embedded font's glyph numbers (no TrueType font or no tesseract here)")
+            # KNOWN-ISSUES 401: with no OCR engine here a text PDF's scanned page was said of no more - the page left as
+            # a photo is, with nothing in its marker, the signals or the advice (READ_PAGE_SKIP=ocr named it)
+            spec401 = importlib.util.spec_from_file_location("rp_fix_401_%d" % time.time_ns(), SCRIPT)
+            mod401 = importlib.util.module_from_spec(spec401)
+            spec401.loader.exec_module(mod401)
+            mod401._tesserocr = lambda: None
+            mod401.which = lambda name: None
+            mpdf = os.path.join(tmp, "mixed-401.pdf")
+            with open(mpdf, "wb") as fh:
+                fh.write(made_pdf(mixed_pages))
+            d401 = pymupdf.open(mpdf)
+            pages401 = [p.get_text() for p in d401]
+            says401 = mod401.pdf_scans(mpdf, d401, pages401, tempfile.mkdtemp(prefix="rp-401-"))
+            d401.close()
+            check("401: with no OCR engine here a text PDF's scanned page is named not recognized (it was said of no "
+                  "more), in its marker and the signals", says401.get(4) == "a scan, not recognized"
+                  and (mod401._PDF.get("scans") or {}).get("left") == [4], "%s %s" % (says401, mod401._PDF.get("scans")))
+            if ocr_here and fonts:
+                # KNOWN-ISSUES 400: a scan's pages are read by OCR as the answers print them - the first answer's in the
+                # read, the others when a continuation reaches them; every page's marker is in the text from the
+                # first answer on (a scan's text was its first three pages, the rest not in it at all, --download too)
+                prose_font = ImageFont.truetype(fonts[0], 30)
+                words8 = ("the council reviewed the annual budget and approved the new library hours after a long "
+                          "debate about the roads").split()
+
+                def scan_pages(d, n=8):
+                    for k in range(1, n + 1):
+                        img = Image.new("L", (1275, 1650), 255)
+                        dr = ImageDraw.Draw(img)
+                        for row in range(28):
+                            line = ("CHAPTER %d MINUTES" % k) if row == 0 else " ".join(
+                                words8[(row * 3 + j) % len(words8)] for j in range(7))
+                            dr.text((80, 60 + 54 * row), line, fill=0, font=prose_font)
+                        png = io.BytesIO()
+                        img.save(png, "PNG")
+                        d.new_page(width=612, height=792).insert_image(pymupdf.Rect(0, 0, 612, 792),
+                                                                       stream=png.getvalue())
+
+                srv20.RequestHandlerClass.routes["/scan8.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                                 made_pdf(scan_pages))
+                d400 = os.path.join(tmp, "scan8-out")
+                url400 = f"http://127.0.0.1:{port20}/scan8.pdf"
+
+                def answer_of(argv):
+                    p_ = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url400, "--dir", d400] + argv,
+                                        capture_output=True, timeout=180, env=dict(os.environ, READ_PAGE_SKIP="browser"))
+                    return p_.stdout.decode("utf-8", "replace")
+
+                def saved400():
+                    with open(os.path.join(d400, "manifest.json"), encoding="utf-8") as fh_:
+                        return json.load(fh_), open(os.path.join(d400, "content.md"), encoding="utf-8").read()
+                out400 = answer_of(["--refresh"])
+                m400, t400 = saved400()
+                marks400 = re.findall(r"(?m)^\[page · ([^\]\n]*)\]$", t400)
+                read400 = [m_ for m_ in marks400 if m_.startswith("recognized by OCR")]
+                sg400 = m400.get("signals") or {}
+                check("400: a scan's first answer reads the pages it prints by OCR, before it prints them, and every "
+                      "page's marker is in the text, the others saying they are read when printed",
+                      len(marks400) == 8 and 1 <= len(read400) < 8 and "CHAPTER 1" in t400.upper()
+                      and marks400[-1] == "a scan, read by OCR when printed · 8" and sg400.get("ocr_pages") == len(read400)
+                      and str(sg400.get("ocr_pending") or "").endswith("8") and "CHAPTER 1" in out400.upper(),
+                      "%s %s" % (marks400, {k: sg400.get(k) for k in ("ocr_pages", "ocr_pending")}))
+                nxt400, turns400 = re.search(r"(?m)^── next: line (\d+) of", out400), 0
+                while nxt400 and turns400 < 12:
+                    turns400 += 1
+                    out400 = answer_of(["--from", nxt400.group(1)])
+                    nxt400 = re.search(r"(?m)^── next: line (\d+) of", out400)
+                m400, t400 = saved400()
+                sg400 = m400.get("signals") or {}
+                check("400: ... read on to the end, every page of the scan is read, its picture in files.pages",
+                      "── EOF" in out400 and all("CHAPTER %d" % k in t400.upper() for k in range(1, 9))
+                      and sg400.get("ocr_pages") == 8 and not sg400.get("ocr_pending")
+                      and len((m400.get("files") or {}).get("pages") or []) == 8,
+                      "%d turns %s %s" % (turns400, {k: sg400.get(k) for k in ("ocr_pages", "ocr_pending")},
+                                          [os.path.basename(p) for p in (m400.get("files") or {}).get("pages") or []]))
+                m400d, _ = run([url400, "--dir", d400 + "-download", "--refresh", "--download"])
+                check("400: ... and --download reads every page at once", (m400d.get("signals") or {}).get("ocr_pages") == 8
+                      and not (m400d.get("signals") or {}).get("ocr_pending"), str((m400d.get("signals") or {}).get("ocr_pages")))
+            else:
+                print("SKIP 400's scan read window by window (no TrueType font or no tesseract here)")
         except ImportError:
             print("SKIP 378: a text PDF's scanned page (PyMuPDF is not installed)")
     except ImportError:

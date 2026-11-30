@@ -121,6 +121,19 @@
   marked now: no helper process starts after it, and a tier the read did not wait for stops at its next step (no
   snapshot, no further paid reader). Closing the worker's stdin is bounded (2 s), so a launcher between the read
   and node - a shim the kill ends alone - no longer holds the read's end.
+- **A PDF's long steps run window by window** (KNOWN-ISSUES 400): a PDF's tables and the pages OCR reads were done for
+  the whole document before the first answer - GPT-3's 33 table pages 7-11 s here -, and a scan's text stopped at its
+  third page, the rest not in it at all. Now the pages an answer prints are laid out and read before it prints them,
+  the first answer's in one parallel batch sized by the free CPUs and memory, the rest when a continuation (`--from`,
+  `next:`, MCP's `read()`) reaches them; `--download` does every page at once. Every page's marker is in the text from
+  the first answer on (`[page · a scan, read by OCR when printed · 9]`); a block that reaches a page that still waits
+  ends before it; a number an earlier answer named - an outline's row - goes to the line it pointed at once the pages
+  before it were laid out, and the answer says so. `signals.tables.pending`, `scanned_pages.pending`,
+  `broken_text.pending`, `ocr_pending` name what waits. ⟨MEASURE⟩
+- **A scanned page with no OCR engine on the machine is named** (KNOWN-ISSUES 401): it was left as a photo's page,
+  with nothing in its marker, the signals or the advice.
+- **A page's line that imitates a page marker is blanked** (KNOWN-ISSUES 402), as a line that imitates the answer's
+  frame is: a page's own `[page · 3]` made the rest of its page another page's.
 
 ## 0.5.2 - 2026-11-30
 

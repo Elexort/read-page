@@ -35,6 +35,7 @@ if __name__ == "__main__":
 import argparse                                                     # noqa: E402
 import array                                                        # noqa: E402
 import base64                                                       # noqa: E402
+import bisect                                                       # noqa: E402
 import collections                                                  # noqa: E402
 import contextlib                                                   # noqa: E402
 import hashlib                                                      # noqa: E402
@@ -591,7 +592,13 @@ def write_view(path, text):
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
     page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362) -
     looked for once the long lines are cut, since a cut can start a line with one (the review of 0.5.2, I1)."""
-    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
+    write_text(path, view_text(text))
+
+
+def view_text(text):
+    """A text as content.md and page.md hold it (write_view): what a window's work writes into them passes the same
+    steps - a PDF's page laid out or read (KNOWN-ISSUES 400)."""
+    return answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text)))
 
 
 def replace_file(src, dst, tries=40):
@@ -6388,8 +6395,8 @@ def _osd_turn(text):
     return _turn_of(m.group(1), c.group(1)) if m and c else 0
 
 
-def ocr_pages(paths):
-    """Text from rendered pages, plus what happened with the languages.
+def ocr_pages(paths, most=OCR_MAX_PAGES):
+    """Text from rendered pages - the first `most` of them, side by side -, plus what happened with the languages.
 
     A scanned PDF has no text layer, so the only way to read it locally is to look at the page. Each page is read with
     the packs of its own script (_ocr_plan): tesseract's script detection (OSD, osd.traineddata) names it, and a Latin
@@ -6416,7 +6423,7 @@ def ocr_pages(paths):
     extra = (["--tessdata-dir", _tess_dir(os.environ["READ_PAGE_TESSDATA"]) or os.environ["READ_PAGE_TESSDATA"]]
              if os.environ.get("READ_PAGE_TESSDATA") else [])
     info["timeouts"] = []
-    pages = list(enumerate(paths[:OCR_MAX_PAGES], 1))
+    pages = list(enumerate(paths[:max(1, int(most))], 1))
     secs = budget.cap(OCR_TIMEOUT, floor=1.0)
     t_ocr = now()
     done, plans, turns, confs = {}, {}, {}, {}
@@ -7409,10 +7416,11 @@ def _drawings(page):
         return []
 
 
-def pdf_tables(path, doc, pages):
+def pdf_tables(path, doc, pages, only=None):
     """The tables of the pages that look like they hold one, put into `pages` (each page's plain
     text) in place, by as many model processes as the CPUs and the memory hold (KNOWN-ISSUES 242),
-    a page each from one queue in page order. The model has PDF_TABLES_SECONDS a read of its own
+    a page each from one queue in page order - `only` (pages from 0): those pages alone, a window's
+    (pdf_window), the others neither looked at nor named. The model has PDF_TABLES_SECONDS a read of its own
     work for all its documents - its processes' seconds side by side, as many times longer as they
     are slow by their pace together - within what the read has left, and all the time it needs in
     a read with no deadline (--download); a page too heavy for that time is not asked, and the
@@ -7453,8 +7461,9 @@ def pdf_tables(path, doc, pages):
         # alone shows, the first taking two (a page of rulings alone shows itself later) - and the memory
         # holds by those figures (two where it does not say). Each gets the CPUs over them for onnxruntime;
         # one started past them, its share of those running then
-        likely_at = [pdf_table_page(None, t, drawings=False) for t in pages]
-        plan = max(1, min(top, max(1, sum(likely_at) - 1), 2 if fits is None else len(pool) + max(1, fits)))
+        order = sorted(set(only)) if only is not None else list(range(len(pages)))
+        likely_at = {i: pdf_table_page(None, pages[i], drawings=False) for i in order}
+        plan = max(1, min(top, max(1, sum(likely_at.values()) - 1), 2 if fits is None else len(pool) + max(1, fits)))
         state = {"stop": "", "by_text": 0, "deaths": 0, "load_deaths": 0, "nomem": False, "most": len(pool),
                  "cap": min(top, 2 if fits is None or fits >= 2 else 1), "ram": 0, "commit": 0,
                  "load": 0.0, "page_s": [], "fit_at": 0.0, "last": {}}
@@ -7477,7 +7486,7 @@ def pdf_tables(path, doc, pages):
             if state["nomem"]:
                 return len(pool)
             if state["ram"] and state["load"] and state["page_s"]:
-                busy_pages = len(todo) + sum(len(w.pages) for w in pool) + sum(likely_at[i:])
+                busy_pages = len(todo) + sum(len(w.pages) for w in pool) + sum(likely_at[k] for k in order[j:])
                 worth = busy_pages * (sum(state["page_s"]) / len(state["page_s"])) > len(pool) * state["load"]
                 # the processes wait for the CPU already - ours, or what else runs: more would only share it
                 live = [w for w in pool if w.work]
@@ -7595,7 +7604,7 @@ def pdf_tables(path, doc, pages):
                 state["commit"] = max(state["commit"], commit)
                 state["last"][w.p.pid] = [ram >> 20, commit >> 20]
 
-        i = 0
+        j = 0                                      # the next of `order` to look at
         while True:
             while True:                            # what came meanwhile
                 try:
@@ -7637,7 +7646,8 @@ def pdf_tables(path, doc, pages):
                     state["most"] = max(state["most"], len(pool))
                     trace("pdf.tables", procs=len(pool), cap=state["cap"], threads=threads)
                 continue
-            if i < len(pages):                     # the next page: does it look like a table
+            if j < len(order):                     # the next page: does it look like a table
+                i = order[j]
                 page = doc[i]
                 draw = _drawings(page)
                 if pdf_table_page(page, pages[i], drawings=draw):
@@ -7648,7 +7658,7 @@ def pdf_tables(path, doc, pages):
                         trace("pdf.tables", page=i + 1, heavy=why)
                     else:
                         todo.append(i)
-                i += 1
+                j += 1
                 continue
             if not todo and not any(w.pages for w in pool):
                 break                              # every page asked and answered
@@ -7665,7 +7675,7 @@ def pdf_tables(path, doc, pages):
             answer(a)
         # the time's end, or the model's: what was not reached is named - the pages not looked at by
         # their text's own signs, which cost nothing (a page's drawings can take a tenth of a second)
-        for k in range(i, len(pages)):
+        for k in order[j:]:
             state["by_text"] += 1
             if pdf_table_page(None, pages[k], drawings=False):
                 named.append(k + 1)
@@ -7930,15 +7940,40 @@ def pdf_join(pages, labels=None, says=None):
     `[page · printed iv · 4]` where the page's own number (its label) is another, and `says` puts what more there is
     to say of a page before its number (`[page · recognized by OCR, may be misread · 5]`). The line stands where a
     form feed stood, so the text has the lines it had and one more; a PDF of one page with nothing to say of it is
-    its text alone."""
+    its text alone. Each page's text is as content.md holds it (pdf_page_text)."""
     labels, says = labels or {}, says or {}
     if len(pages) == 1 and not says.get(1):
-        return pages[0]
-    out = []
-    for n, t in enumerate(pages, 1):
-        more = [x for x in (says.get(n), "printed %s" % labels[n] if labels.get(n) else "") if x]
-        out.append("[page · %s%d]\n%s" % ("".join(x + " · " for x in more), n, t.rstrip("\n")))
-    return "\n\n".join(out) + "\n"
+        return pdf_page_text(pages[0])
+    return "\n\n".join(pdf_page_block(n, t, labels, says) for n, t in enumerate(pages, 1)) + "\n"
+
+
+def pdf_page_text(t):
+    """A page's text as content.md holds it - write_view's own steps, so a page's lines are known as the pages are put
+    together (pdf_window puts a page's new text in its place) -, and a line of the page's own that imitates a page's
+    marker blanked, an empty line in its place: the markers are where a page starts, for the outline, the advice's
+    page numbers and the window's work alike (a page's `[page · 7]` made page 6's rest page 7's)."""
+    lines = view_text(t or "").split("\n")
+    return "\n".join("" if x.startswith("[page · ") and PDF_PAGE_MARK.match(x) else x for x in lines)
+
+
+def pdf_page_block(n, t, labels=None, says=None):
+    """Page n's part of pdf_join's text: its marker, then its text."""
+    labels, says = labels or {}, says or {}
+    more = [x for x in (says.get(n), "printed %s" % labels[n] if labels.get(n) else "") if x]
+    return "[page · %s%d]\n%s" % ("".join(x + " · " for x in more), n, pdf_page_text(t).rstrip("\n"))
+
+
+def pdf_marks(lines):
+    """The line (from 1) of each page's marker in a PDF's text, page 1's first: [] when the markers are not the
+    pages 1, 2, 3 ... in order (a text of one page has none). A page's own line that imitated one was blanked
+    (pdf_page_text)."""
+    marks = []
+    for i, line in enumerate(lines, 1):
+        if line.startswith("[page · ") and PDF_PAGE_MARK.match(line):
+            if int(line.rsplit(" · ", 1)[-1].rstrip("]")) != len(marks) + 1:
+                return []
+            marks.append(i)
+    return marks
 
 
 # A scanned page inside a text PDF: OCR ran only when the whole document averaged under 20 characters a page, so a
@@ -8162,15 +8197,9 @@ def _shown_over(page, rects):
 PDF_BROKEN = "its text layer unreadable"
 
 
-def pdf_scans(path, doc, pages, workdir, name=""):
-    """A text PDF's pages that hold no text of their own: its scanned pages (pdf_scan_page, KNOWN-ISSUES 378) and the
-    pages whose text layer is no text (pdf_garbled, 379). A legacy code page read as WinAnsi is decoded again where
-    our decoding is sure of it (pdf_recode) - the exact repair; the rest are read as a scan's pages are: the first
-    OCR_MAX_PAGES of them in page order rendered and OCRed side by side (ocr_pages), a page's text its reading where
-    that has PDF_SCAN_WORDS words (a scan's: and twice the page's own, so a photo's few false words are not taken; a
-    broken page's: and no garble of its own); the others named. `pages` is changed in place. Returns {page: what its
-    marker says}; _PDF["scans"] and _PDF["broken"] keep what was done for the manifest. A PDF inside an archive is
-    not OCRed (no OCR runs for an archive's documents): its pages are named."""
+def pdf_scan_find(doc, pages):
+    """(the scanned pages, {page: why its text layer is no text}) of a PDF, pages from 1 (pdf_scan_page, pdf_garbled:
+    1-5 ms a page); (None, {}) when its pages could not be looked at."""
     found, broken = [], {}
     try:
         for n, t in enumerate(pages, 1):
@@ -8183,49 +8212,98 @@ def pdf_scans(path, doc, pages, workdir, name=""):
                     broken[n] = why
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: scans", e)
-        return {}
-    if not found and not broken:
-        return {}
+        return None, {}
+    return found, broken
+
+
+def pdf_scan_repair(pages, broken):
+    """The broken text layers that are a legacy code page read as WinAnsi, decoded again in `pages` where our decoding
+    is sure of it (pdf_recode): ({page: what its marker says}, {page: the codec})."""
     says, repaired = {}, {}
     for n, why in sorted(broken.items()):
         got = pdf_recode(pages[n - 1]) if why == "a code page read as WinAnsi" else None
         if got:
             pages[n - 1], repaired[n] = got[0], got[1]
             says[n] = "its text layer read again as %s" % got[1]
-    unread = sorted(set(found) | (set(broken) - set(repaired)))
-    todo = [] if name or "ocr" in SKIP or "tesseract" in SKIP else unread[:OCR_MAX_PAGES]
-    rendered = render_pdf_pages(path, workdir, which=todo) if todo else []
-    oinfo = ocr_pages(rendered)[1] if rendered else {}
+    return says, repaired
+
+
+def pdf_scan_read(path, pages, todo, broken, workdir, scan=False, most=OCR_MAX_PAGES):
+    """These pages of a PDF (from 1) rendered and read by OCR side by side (ocr_pages, `most` at once), `pages` changed
+    in place: a page's text is its reading where that has PDF_SCAN_WORDS words - a scanned page's, and twice the page's
+    own, so a photo's few false words are not taken; a broken page's, and no garble of its own; a scan's (`scan`: every
+    page of a PDF with no text layer) whatever it holds, under the page's own few characters. {"says": {page: what its
+    marker says}, "read", "left", "late", "files" (the pictures of the pages read), "info" (ocr_pages'), "whole":
+    every page asked for was rendered, "none": no OCR ran - no engine here, or one that does not start}. A page OCR
+    found next to nothing on (a photo) stays as it is, said of no more; one no OCR read is named not recognized (it
+    was said of no more on a machine with no OCR engine, KNOWN-ISSUES 401)."""
+    out = {"says": {}, "read": [], "left": [], "late": [], "files": [], "info": {}, "whole": True, "none": False}
+    if not todo:
+        return out
+    rendered = render_pdf_pages(path, workdir, which=todo)
+    oinfo = ocr_pages(rendered, most=most)[1] if rendered else {}
+    out["info"] = oinfo
+    out["none"] = bool(rendered) and oinfo.get("texts") is None
     texts, late = oinfo.get("texts") or [], set(oinfo.get("timeouts") or [])
-    whole = len(rendered) == len(todo)                 # every page asked for was rendered, in order
-    read, left, files = [], [], []
+    out["whole"] = whole = len(rendered) == len(todo)         # every page asked for was rendered, in order
+    says = out["says"]
     for k, n in enumerate(todo if whole else []):
         got = texts[k] if k < len(texts) else ""
-        enough = len(got.split()) >= PDF_SCAN_WORDS and (
-            not pdf_garbled(got) if n in broken else len(got.split()) >= 2 * len(pages[n - 1].split()))
+        own = pages[n - 1]
+        if scan:
+            enough = bool(got.strip())
+        else:
+            enough = len(got.split()) >= PDF_SCAN_WORDS and (
+                not pdf_garbled(got) if n in broken else len(got.split()) >= 2 * len(own.split()))
         what = PDF_BROKEN if n in broken else "a scan"
         if enough:
-            pages[n - 1] = got
+            # a scan's own few characters - a stamp, a page number - stay above its reading
+            pages[n - 1] = (own.strip() + "\n\n" + got) if scan and own.strip() else got
             says[n] = PDF_OCR_SAYS if n not in broken else "%s; %s" % (PDF_BROKEN, PDF_OCR_SAYS)
-            read.append(n)
-            files.append(rendered[k])
+            out["read"].append(n)
+            out["files"].append(rendered[k])
         elif k + 1 in late:
             says[n] = "%s, OCR did not finish in time" % what
-            left.append(n)
-        elif n in broken:
-            says[n] = "%s, not recognized" % PDF_BROKEN          # OCR gave nothing better
-            left.append(n)
+            out["left"].append(n)
+            out["late"].append(n)
+        elif out["none"] or n in broken:
+            says[n] = ("%s, not recognized" % PDF_BROKEN if n in broken else PDF_SCAN_LEFT)   # OCR gave nothing better
+            out["left"].append(n)
         # else a scan OCR found next to nothing on (a photo): the page stays as it is, said of no more
-    for n in unread:
-        if n not in says and (n not in todo or not whole):
-            says[n] = PDF_SCAN_LEFT if n in found else "%s, not recognized" % PDF_BROKEN
-            left.append(n)
+        if scan and rendered[k] not in out["files"]:
+            out["files"].append(rendered[k])    # a scan's page is its picture: a model that can look reads it there
     for f in rendered:
-        if f not in files:                     # a page OCR read nothing of keeps no picture of its own here
+        if f not in out["files"]:              # a page OCR read nothing of keeps no picture of its own here
             try:
                 os.unlink(f)
             except OSError:
                 pass
+    return out
+
+
+def pdf_scans(path, doc, pages, workdir, name=""):
+    """A text PDF's pages that hold no text of their own: its scanned pages (pdf_scan_page, KNOWN-ISSUES 378) and the
+    pages whose text layer is no text (pdf_garbled, 379). A legacy code page read as WinAnsi is decoded again where
+    our decoding is sure of it (pdf_recode) - the exact repair; the rest are read as a scan's pages are: the first
+    OCR_MAX_PAGES of them in page order rendered and OCRed side by side (ocr_pages), a page's text its reading where
+    that has PDF_SCAN_WORDS words (a scan's: and twice the page's own, so a photo's few false words are not taken; a
+    broken page's: and no garble of its own); the others named. `pages` is changed in place. Returns {page: what its
+    marker says}; _PDF["scans"] and _PDF["broken"] keep what was done for the manifest. A PDF inside an archive is
+    not OCRed (no OCR runs for an archive's documents): its pages are named. The read's own PDF of more than one page
+    goes window by window instead (pdf_window_start)."""
+    found, broken = pdf_scan_find(doc, pages)
+    if found is None or not found and not broken:
+        return {}
+    says, repaired = pdf_scan_repair(pages, broken)
+    unread = sorted(set(found) | (set(broken) - set(repaired)))
+    todo = [] if name or "ocr" in SKIP or "tesseract" in SKIP else unread[:OCR_MAX_PAGES]
+    got = pdf_scan_read(path, pages, todo, broken, workdir)
+    says.update(got["says"])
+    read, left, files, oinfo, whole = got["read"], got["left"], got["files"], got["info"], got["whole"]
+    for n in unread:
+        if n not in says and (n not in todo or not whole):
+            says[n] = PDF_SCAN_LEFT if n in found else "%s, not recognized" % PDF_BROKEN
+            left.append(n)
     if not name:
         ocr = {k: oinfo[k] for k in ("used", "missing", "error", "timeouts") if oinfo.get(k)}
         tried = todo if whole else []
@@ -8270,6 +8348,571 @@ def scans_advice(scans, broken=None):
         else:
             parts.append("%s %s not recognized: no OCR is here" % (pages, are))
     return "; ".join(parts)
+
+
+# ---------------------------------------------------------------- a PDF's long steps, window by window
+# A PDF's tables (the layout model: a process's load of 0.7-0.8 s, then 0.14-1.0 s a page) and its scanned pages (OCR,
+# 1-4 s a page) ran for the whole document, up to the read's time, before the first answer: GPT-3's 33 table pages
+# took 7-11 s here, and an agent that saw from the first answer that the document was not what it needed waited for
+# them all; a scan's OCR stopped at its third page, and the rest of the scan was not in the text at all, --download
+# too. They run now for the pages an answer prints, before it prints them - the first answer's in one parallel batch,
+# the rest when a continuation (--from, next:) reaches them; --download does every page at once (the maintainer's
+# decision of 2026-11-27, KNOWN-ISSUES 400). The lines after a page laid out or read move, and a number an earlier
+# answer named still goes to the line it pointed at (line_from). Only the read's own PDF of more than one page, read
+# by PyMuPDF; an archive's PDFs, a PDF of one page and --alternate's Markdown are done whole, as before.
+PDF_SCAN_LATER = "a scan, read by OCR when printed"
+PDF_BROKEN_LATER = PDF_BROKEN + ", read by OCR when printed"
+PDF_WINDOW_ROUNDS = 8          # a window's rounds at most: each lays its pages out, and the window is measured again
+# a window's later rounds start while its work so far took less than this: the first round always runs, and where the
+# block still reaches pages that wait the answer ends before the first of them (its next: line is that page's)
+PDF_WINDOW_MORE = 3.0
+OCR_WINDOW_SECONDS = 30.0      # an answer's OCR, its rounds together (OCR_TIMEOUT a page, as before)
+OCR_PAGE_CHARS = 1500          # what a page's reading is taken to hold before any was read (a round's count of pages)
+# What one page's OCR takes beside the read, side by side with others (to be measured: KNOWN-ISSUES 400); the pages
+# of a round are as many as 85 % of the CPUs and 80 % of the free memory hold (tables_cpu_share, as the model's)
+OCR_PAGE_RAM = 300 << 20
+
+
+def ocr_width():
+    """How many pages one round of OCR reads side by side: 85 % of the CPUs the read may use (tables_cpu_share) and
+    80 % of the free physical memory - and of the commit left where the OS charges it - by OCR_PAGE_RAM a page, the
+    one guard, as for the layout model's processes; 1 at least."""
+    top = tables_cpu_share(tables_cpus())
+    try:
+        m = hostmem.free_memory()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("ocr: memory", e)
+        m = {}
+    fits = [int(PDF_TABLES_MEM_SHARE * x // OCR_PAGE_RAM) for x in (m.get("phys"), m.get("commit"), m.get("room"))
+            if x is not None]
+    return max(1, min([top] + fits))
+
+
+def ocr_here():
+    """Can this machine read a scan: OCR is not off and tesserocr starts, or the tesseract command is here."""
+    if "ocr" in SKIP or "tesseract" in SKIP:
+        return False
+    return bool(_tesserocr() or which("tesseract"))
+
+
+def _ints(d):
+    """A JSON object's keys as the page numbers they are."""
+    return {int(k): v for k, v in (d or {}).items()}
+
+
+def pdf_window_start(doc, pages, labels, model, scan=False):
+    """The read's own PDF of more than one page: what of it waits for the answers that print its pages (pdf_window)
+    - its scanned pages and its pages whose text layer is no text (OCR, when it may run here: `scan` for a PDF with no
+    text layer, every page), every other page for the layout model's look (`model`: it is installed, and the read may
+    ask it). A code page read as WinAnsi is decoded again now (pdf_scan_repair: 1 ms a page). Returns (says {page: what
+    its marker says}, W - the manifest's `_pdfwin`)."""
+    n = len(pages)
+    W = {"pages": n, "labels": {str(k): v for k, v in (labels or {}).items()}}
+    if scan:
+        found, broken = list(range(1, n + 1)), {}
+    else:
+        found, broken = pdf_scan_find(doc, pages)
+        found, broken = found or [], broken or {}
+    says, repaired = pdf_scan_repair(pages, broken)
+    unread = sorted(set(found) | (set(broken) - set(repaired)))
+    off = "ocr" in SKIP or "tesseract" in SKIP
+    O = {"found": found, "broken": {str(k): v for k, v in broken.items()},
+         "repaired": {str(k): v for k, v in repaired.items()}, "todo": [] if off else unread, "read": [], "left": [],
+         "late": [], "files": [], "used": [], "missing": [], "error": "", "none": off, "scan": scan, "secs": 0.0}
+    for p in unread:
+        if off:
+            says[p] = PDF_SCAN_LEFT if p in found else "%s, not recognized" % PDF_BROKEN
+            O["left"].append(p)
+        else:
+            says[p] = PDF_SCAN_LATER if p in found else PDF_BROKEN_LATER
+    W["ocr"] = O
+    if model and "tables" not in SKIP and not scan:
+        # a page OCR is to read has no words for the model; a code page read again has, and its table is read again
+        todo = [p for p in range(1, n + 1) if p not in set(unread)]
+        W["tables"] = {"todo": todo, "likely": [p for p in todo if pdf_table_page(None, pages[p - 1], drawings=False)],
+                       "done": [], "n": 0, "asked": 0, "secs": 0.0, "heavy": [], "stopped": [], "error": "", "of": n}
+    trace("pdf.window", pages=n, ocr=page_ranges(O["todo"]), tables=len((W.get("tables") or {}).get("todo") or []),
+          found=page_ranges(found), broken=page_ranges(broken), repaired=page_ranges(repaired))
+    return says, W
+
+
+def pdf_window_todo(W):
+    """Does anything of this PDF still wait for an answer to print it?"""
+    return bool(isinstance(W, dict) and ((W.get("tables") or {}).get("todo") or (W.get("ocr") or {}).get("todo")))
+
+
+def pdf_window_left(W):
+    """How many pages wait, for each step: (tables, OCR)."""
+    return tuple(len((W.get(k) or {}).get("todo") or []) for k in ("tables", "ocr"))
+
+
+def _page_of(marks, line):
+    """The page (from 1) whose part of the text holds this line."""
+    return max(1, bisect.bisect_right(marks, line))
+
+
+def pdf_mark_says(line, label=""):
+    """What a page's marker says of it, but its number and its label: `[page · a scan, not recognized · printed iv ·
+    4]` -> "a scan, not recognized"."""
+    inner = line[len("[page · "):-1] if line.startswith("[page · ") and line.endswith("]") else ""
+    parts = inner.split(" · ")[:-1]
+    if label and parts and parts[-1] == "printed %s" % label:
+        parts = parts[:-1]
+    return " · ".join(parts)
+
+
+def pdf_splice(lines, marks, blocks):
+    """A PDF's text, its lines as text.split("\\n") gives them, with pages' parts put in anew - `blocks` {page: its part,
+    pdf_page_block} -: (the text, the edits [(a, b, k)]: lines a to b - 1 replaced by k lines, in the coordinates
+    before, as answer.map_line takes them). A page's part runs from its marker to the empty line before the next one."""
+    n, out, edits = len(marks), list(lines), []
+    for p in sorted(blocks, reverse=True):
+        a = marks[p - 1]
+        b = marks[p] if p < n else (len(lines) if lines and lines[-1] == "" else len(lines) + 1)
+        new = blocks[p].split("\n") + ([""] if p < n else [])
+        out[a - 1:b - 1] = new
+        edits.append((a, b, len(new)))
+    return "\n".join(out), sorted(edits)
+
+
+def pdf_window_tables(path, doc, W, want):
+    """The layout model's look at these pages (from 1), a window's (pdf_tables, `only`): {page: (its text with its
+    tables, None - its marker says what it said)} for the pages laid out. A page looked at is done whatever came, but
+    one the time did not reach (`late`: it waits for the next answer that prints it); W's tables keep the counts."""
+    T = W["tables"]
+    plain = [""] * W["pages"]
+    for p in want:
+        plain[p - 1] = doc[p - 1].get_text()
+    info = {}
+    try:
+        info = pdf_tables(path, doc, plain, only=[p - 1 for p in want])
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: window tables", e)
+        info = {"left": list(want), "error": short_reason(e, 160)}
+    heavy, stopped = set(info.get("heavy") or []), set(info.get("stopped") or [])
+    # the time for tables did not reach them: they are printed as they are, named, and an answer that prints them
+    # again tries again
+    late = set(info.get("left") or []) - heavy - stopped
+    T["todo"] = [p for p in T["todo"] if p not in set(want) or p in late]
+    T["late"] = sorted((set(T.get("late") or []) - set(want)) | late)
+    T["heavy"] = sorted(set(T["heavy"]) | heavy)
+    T["stopped"] = sorted(set(T["stopped"]) | stopped)
+    T["done"] = sorted(set(T["done"]) | set(info.get("pages") or []))
+    T["n"] += int(info.get("tables") or 0)
+    T["asked"] += int(info.get("asked") or 0)
+    T["secs"] = round(T["secs"] + float(info.get("secs") or 0), 2)
+    if info.get("error") and not T["error"]:
+        T["error"] = info["error"]
+    repaired = W["ocr"]["repaired"]
+    new = {}
+    for p in info.get("pages") or []:
+        t = plain[p - 1]
+        if str(p) in repaired:
+            got = pdf_recode(t)                # a code page read as WinAnsi: its table read again as that code page
+            t = got[0] if got else t
+        new[p] = (t, None)
+    return new
+
+
+def pdf_window_ocr(path, doc, W, want, workdir, most):
+    """OCR of these pages (from 1), a window's (pdf_scan_read): {page: (its text, what its marker says)} for each. A
+    page OCR found next to nothing on keeps its text and loses the words that it waits (a photo); with no OCR here
+    every page still waiting is named not recognized, the window's or not."""
+    O = W["ocr"]
+    plain = [""] * W["pages"]
+    for p in want:
+        plain[p - 1] = doc[p - 1].get_text()
+    own = list(plain)
+    got = pdf_scan_read(path, plain, want, _ints(O["broken"]), workdir, scan=O.get("scan"), most=most)
+    info = got["info"]
+    O["todo"] = [p for p in O["todo"] if p not in set(want)]
+    O["read"] = sorted(set(O["read"]) | set(got["read"]))
+    O["left"] = sorted(set(O["left"]) | set(got["left"]))
+    O["late"] = sorted(set(O["late"]) | set(got["late"]))
+    O["files"] = O["files"] + [os.path.basename(f) for f in got["files"] if os.path.basename(f) not in O["files"]]
+    O["used"] += [x for x in info.get("used") or [] if x not in O["used"]]
+    O["missing"] += [x for x in info.get("missing") or [] if x not in O["missing"]]
+    O["maybe"] = sorted(set(O.get("maybe") or []) | set(info.get("maybe") or []))
+    if info.get("error") and not O["error"]:
+        O["error"] = info["error"]
+    new = {}
+    for p in want:
+        new[p] = (plain[p - 1] if p in got["read"] else own[p - 1], got["says"].get(p, ""))
+    if got["none"]:
+        # no OCR here, or one that does not start: no page is read by any answer
+        O["none"] = True
+        for p in O["todo"]:
+            new[p] = (doc[p - 1].get_text(), PDF_SCAN_LEFT if p in set(O["found"]) else "%s, not recognized" % PDF_BROKEN)
+        O["left"] = sorted(set(O["left"]) | set(O["todo"]))
+        O["todo"] = []
+    return new
+
+
+def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
+    """The rounds of a window's work on a PDF's text (pdf_window): the window an answer from `start` prints is
+    measured (answer.render), the pages it touches that wait are laid out by the model and read by OCR, their new
+    parts put in their places, and the window measured again - a page laid out is shorter, a page read longer -,
+    until none of its pages waits, PDF_WINDOW_MORE seconds of work are past (the first round always runs), the time
+    is up or PDF_WINDOW_ROUNDS have run. --download takes every page at once. A round of OCR reads as many pages as
+    the block's room left holds by what a page read held so far (OCR_PAGE_CHARS before any), at most as many side by
+    side as ocr_width says. Returns (text, [one round's edits, ...], start - the line asked, moved with the lines -,
+    stop - the line of the first page past start's that still waits in the window, where the answer ends; None when
+    none does -, the pages of the window that still wait: start's own, printed as it is)."""
+    doc, at, rounds, limits = None, raw, [], answer.limits(chars)
+    labels = _ints(W.get("labels"))
+    t_ocr, t_start = 0.0, now()
+    n = W["pages"]
+    waiting, marks, lines, tried_late = [], [], text.split("\n"), set()
+    with contextlib.ExitStack() as stack:
+        for rnd in range(PDF_WINDOW_ROUNDS + 1):
+            lines = text.split("\n")
+            marks = pdf_marks(lines)
+            if len(marks) != n:
+                trace("pdf.window", error="the text's page markers are not its %d pages" % n)
+                marks, waiting = [], []
+                break
+            room, whole = chars, False
+            if budget.unlimited():
+                want = list(range(1, n + 1))
+            else:
+                out, nxt = answer.render(public(), text, view, start, hint, **limits)
+                total = len(lines) - (1 if lines and lines[-1] == "" else 0)
+                last = total if nxt is None else max(start, nxt - 1)
+                want = list(range(_page_of(marks, start), _page_of(marks, last) + 1))
+                # what the block holds of text: the answer's room less its header, outline and the lines around it
+                room = chars - (answer.u16(out) - sum(answer.u16(x) + 1 for x in lines[start - 1:last]))
+                whole = nxt is None and start == 1
+            T, O = W.get("tables") or {}, W.get("ocr") or {}
+            # a page whose tables the time for them did not reach is printed as it is, one cell a line, and named
+            # (signals.tables.left, the advice): the model's time is spent, and the next answer that prints it tries
+            # again - its text is the page's own words, as a page with no model has them
+            tt = [p for p in want if p in set(T.get("todo") or []) and p not in tried_late]
+            oo = [p for p in want if p in set(O.get("todo") or [])]
+            waiting = sorted((set(tt) | set(oo)) - tried_late)
+            if not waiting or rnd == PDF_WINDOW_ROUNDS:
+                break
+            if not budget.unlimited() and (budget.left() < 1.0 or rnd and now() - t_start >= PDF_WINDOW_MORE):
+                break                                  # what waits ends the answer before it (stop, below)
+            if doc is None:
+                at = stack.enter_context(lib_path(raw))         # a path PyMuPDF and the model's process open
+                doc = pymupdf_quiet().open(at)
+                stack.callback(doc.close)
+            new, left_before = {}, pdf_window_left(W)
+            if tt:
+                new.update(pdf_window_tables(at, doc, W, tt))
+                tried_late |= set(tt) & set(T.get("todo") or [])
+            if oo and (budget.unlimited() or t_ocr < OCR_WINDOW_SECONDS):
+                width = ocr_width()
+                if budget.unlimited():
+                    k = width
+                else:
+                    # the block's room left over the text before the first page that waits, by what a page read
+                    # held so far - a text that fits one answer now, its pages unread, will have an outline above its
+                    # block once they are read (a row a block, about 80 characters) -, and one page more: read side by
+                    # side it costs no time where the CPUs allow it, and a block that reaches past the count would
+                    # cost a round of its own
+                    shown = sum(answer.u16(x) + 1 for x in lines[start - 1:marks[oo[0] - 1] - 1])
+                    held = max(200.0, sum(answer.u16(x) + 1 for p in O["read"] for x in
+                                          lines[marks[p - 1] - 1:(marks[p] - 1 if p < n else len(lines))])
+                               / float(len(O["read"])) if O.get("read") else OCR_PAGE_CHARS)
+                    if whole:
+                        ahead = answer.u16(text) + len(O.get("todo") or []) * held
+                        if ahead > room:
+                            room -= min(answer.OUTLINE_BYTES, room // 3, int(80 * ahead / max(1, chars)))
+                    k = min(width, max(1, int(-(-max(0, room - shown) // held))) + 1)
+                t0 = now()
+                new.update(pdf_window_ocr(at, doc, W, oo[:k], workdir, k))
+                t_ocr += now() - t0
+                O["secs"] = round(O.get("secs", 0.0) + now() - t0, 2)
+            if not new:
+                if left_before == pdf_window_left(W):
+                    break                              # nothing could be done: an answer's time for it is spent
+                continue                               # pages looked at and no table nor text: the text is the same
+            blocks = {}
+            for p, (t, said) in new.items():
+                was = pdf_mark_says(lines[marks[p - 1] - 1], labels.get(p, ""))
+                blocks[p] = pdf_page_block(p, t, labels, {p: was if said is None else said})
+            text, edits = pdf_splice(lines, marks, blocks)
+            rounds.append(edits)
+            start = answer.map_line(start, edits)
+    # an answer prints no page that waits: it ends before the first one past the page it starts in, and the page it
+    # starts in, when that one waits still (its time ran out), is printed as it is and named (pdf_window_advice)
+    shown_waiting = [p for p in waiting if marks and marks[p - 1] <= start]
+    rest = [p for p in waiting if p not in shown_waiting]
+    stop = marks[rest[0] - 1] if rest and not budget.unlimited() else None
+    return text, rounds, start, stop, shown_waiting
+
+
+def pdf_window_advice(W):
+    """What an answer says of a PDF's pages the answers printed as they are (W, pdf_window): those OCR did not read -
+    no OCR here, its time ran out, a broken layer it read no better - and those the layout model did not lay out;
+    "" when there are none. A page that waits for the answer that prints it is said of nowhere."""
+    O = W.get("ocr") or {}
+    parts = []
+    found = set(O.get("found") or [])
+    for pages, what in ((sorted(set(O.get("left") or []) & found), "scanned"),
+                        (sorted(set(O.get("left") or []) - found), "with an unreadable text layer")):
+        if not pages:
+            continue
+        late = [p for p in pages if p in set(O.get("late") or [])]
+        rest = [p for p in pages if p not in set(late)]
+        for some, why in ((late, "OCR did not finish in time"),
+                          (rest, "OCR does not start here (%s)" % O["error"] if O.get("error") else
+                           "no OCR is here" if O.get("none") else "OCR read no text of it")):
+            if not some:
+                continue
+            many, are = len(some) > 8, "are" if len(some) > 1 else "is"
+            if what == "scanned":
+                said = ("%d scanned pages (%d-%d)" % (len(some), some[0], some[-1]) if many else
+                        "scanned page%s %s" % ("s" if len(some) > 1 else "", page_ranges(some)))
+            else:
+                said = ("%d pages %s (%d-%d)" % (len(some), what, some[0], some[-1]) if many else
+                        "page%s %s %s" % ("s" if len(some) > 1 else "", page_ranges(some), what))
+            parts.append("%s %s not recognized: %s" % (said, are, why))
+    T = W.get("tables") or {}
+    # the page this answer starts in, when its time ran out before its work: printed as it is
+    for p in sorted(W.get("shown") or []):
+        if p in set(O.get("todo") or []):
+            parts.append("page %d is printed before OCR read it (this answer's time for it ran out): an answer that "
+                         "prints it again reads it" % p)
+    # the tables the model did not lay out: too heavy for a read's time, the model stopped, or the time for tables ran
+    # out (`late`: printed one cell a line; an answer that prints them again tries again, --download lays them all out)
+    left = sorted(set(T.get("heavy") or []) | set(T.get("stopped") or []) | (set(T.get("late") or []) & set(
+        T.get("todo") or [])))
+    if left:
+        tables = tables_advice({"left": left, "heavy": T.get("heavy") or [], "stopped": T.get("stopped") or [],
+                                "asked": T.get("asked") or 0, "secs": T.get("secs") or 0, "error": T.get("error")})
+        if tables:
+            parts.append(tables)
+    return "; ".join(parts)
+
+
+def pdf_window_signals(manifest, W, text=None, workdir=""):
+    """The manifest as a PDF's window work left it (W): signals.tables, scanned_pages, broken_text, a scan's ocr_*,
+    the pictures of the pages read in files.pages (from `workdir`, the page's folder), the converter, the words, the
+    chain, and the advice - what of the pages printed was not laid out or read, before what the read said of the
+    document itself (W's `advice`)."""
+    sig = manifest.setdefault("signals", {})
+    chain = manifest.setdefault("chain", {}).setdefault("tried", [])
+    T, O = W.get("tables"), W.get("ocr") or {}
+    if T:
+        late = set(T.get("late") or []) & set(T.get("todo") or [])     # printed one cell a line, the time ran out
+        pending = sorted((set(T.get("todo") or []) & set(T.get("likely") or [])) - late)
+        left = sorted(set(T.get("heavy") or []) | set(T.get("stopped") or []) | late)
+        tab = {k: v for k, v in (("pages", page_ranges(T.get("done") or [])), ("left", page_ranges(left)),
+                                 ("heavy", page_ranges(T.get("heavy") or [])), ("pending", page_ranges(pending)),
+                                 ("tables", T.get("n")), ("asked", T.get("asked")), ("secs", T.get("secs")),
+                                 ("of", T.get("of")), ("error", T.get("error"))) if v}
+        if T.get("asked") or left or T.get("error") or pending:
+            sig["tables"] = tab
+        else:
+            sig.pop("tables", None)
+        if T.get("asked") and "tables:pymupdf4llm" not in chain:
+            chain.append("tables:pymupdf4llm")
+    found, broken = O.get("found") or [], _ints(O.get("broken"))
+    read, left, todo = set(O.get("read") or []), set(O.get("left") or []), set(O.get("todo") or [])
+    if found and not O.get("scan"):
+        sig["scanned_pages"] = dict({"pages": page_ranges(found)}, **{k: page_ranges(sorted(set(found) & v)) for k, v in (
+            ("recognized", read), ("not_recognized", left), ("pending", todo)) if set(found) & v})
+    if broken:
+        repaired = _ints(O.get("repaired"))
+        bt = dict({"pages": page_ranges(sorted(broken)), "why": sorted(set(broken.values()))}, **{
+            k: page_ranges(sorted(set(broken) & v)) for k, v in (
+                ("repaired", set(repaired)), ("recognized", read), ("not_recognized", left), ("pending", todo))
+            if set(broken) & v})
+        if repaired:
+            bt["codecs"] = sorted(set(repaired.values()))
+        sig["broken_text"] = bt
+    if O.get("scan"):
+        sig["scanned"] = True
+        if read:
+            sig["ocr_pages"] = len(read)
+        if todo:
+            sig["ocr_pending"] = page_ranges(sorted(todo))
+        else:
+            sig.pop("ocr_pending", None)
+        if O.get("late"):
+            sig["ocr_timeouts"] = sorted(O["late"])
+            sig["partial"] = True                           # a page is missing; the rest is kept
+    if O.get("used"):
+        sig["ocr_langs"] = "+".join(O["used"])
+    if O.get("missing"):
+        sig["ocr_missing_langs"] = list(O["missing"])
+        # a pack a page needed and this machine lacks, found by any answer's window: `improve` names it with the
+        # command that fetches it, as a read that reads every page at once does (gaps)
+        im = manifest.get("improve")
+        if isinstance(im, list):
+            item = next((x for x in im if isinstance(x, dict) and x.get("what") == "ocr-language"), None)
+            if item is None:
+                im.insert(0, {"what": "ocr-language", "fix": ocr_pack_fix(O["missing"]),
+                              "gain": "pages of this document need it: without it they read as garbage"})
+            else:
+                item["fix"] = ocr_pack_fix(O["missing"])
+    if O.get("error"):
+        sig["ocr_error"] = O["error"]
+    if read:
+        if "ocr:tesseract" not in chain:
+            chain.append("ocr:tesseract")
+        # the pictures of the pages OCR read, for a model that can look - by their names in the folder, which the
+        # saved copy keeps (_files) and a cached answer's files are made of
+        here = workdir or manifest.get("dir") or ""
+        files = manifest.setdefault("files", {})
+        have = list(files.get("pages") or [])
+        known = {os.path.basename(str(x)) for x in have}
+        files["pages"] = have + [os.path.join(here, f) for f in O.get("files") or [] if f not in known and here]
+        if isinstance(manifest.get("_files"), dict):
+            rel = list(manifest["_files"].get("pages") or [])
+            manifest["_files"]["pages"] = rel + [f for f in O.get("files") or [] if f not in rel]
+        content = manifest.setdefault("content", {})
+        if O.get("scan"):
+            content["engine"] = "document:ocr"
+        elif str(content.get("converter") or "").split(" + ")[0] == "pymupdf":
+            content["converter"] = "pymupdf + OCR"
+    if text is not None:
+        content = manifest.setdefault("content", {})
+        content["chars"] = len(text)
+        content["words"] = len(text.split())
+    said = pdf_window_advice(W)
+    base = W.get("advice") or ""
+    if "advice" in W:
+        manifest["advice"] = "; ".join(x for x in (said, base) if x)
+
+
+def pdf_window(workdir, manifest, view, start, chars, hint):
+    """A PDF's pages that wait for the answer that prints them (pdf_window_start), done before it prints them: the
+    window from `start` in `view` (content.md or page.md, the same text for a document), its pages laid out and read
+    (pdf_window_text), both files written anew and the lines' revisions kept (line_edits), the manifest's signals and
+    advice brought up to date. Returns (manifest, start moved with the lines, the line the answer ends before - the
+    first page past start's that still waits -, or None)."""
+    W = manifest.get("_pdfwin")
+    if not pdf_window_todo(W) or view not in VIEWS:
+        return manifest, start, None
+    files = manifest.get("files") or {}
+    raw = files.get("raw") or os.path.join(workdir, "raw.pdf")
+    path = os.path.join(workdir, view)
+    if not (os.path.isfile(raw) and os.path.isfile(path)):
+        return manifest, start, None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    views = {view: path}
+    other = "page.md" if view == "content.md" else "content.md"
+    opath = os.path.join(workdir, other)
+    if os.path.isfile(opath):
+        with open(opath, encoding="utf-8", errors="replace") as fh:
+            if fh.read() == text:
+                views[other] = opath               # a document's page.md is its text: both move together
+
+    def public():
+        return shown_paths(_prune({k: v for k, v in manifest.items() if not k.startswith("_")}))
+    t0 = now()
+    before = (len((W.get("tables") or {}).get("todo") or []), len((W.get("ocr") or {}).get("todo") or []))
+    try:
+        text, rounds, start, stop, W["shown"] = pdf_window_text(raw, W, text, view, start, chars, public, cli_next_for(
+            argparse.Namespace(url="", dir=""), chars) if hint is None else hint, workdir)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: window", e)
+        trace("pdf.window", error=short_reason(e, 160))
+        return manifest, start, None
+    for name, p in views.items():
+        if rounds:
+            write_atomic(p, text)
+        for edits in rounds:
+            line_edits(manifest, name, edits)
+    pdf_window_signals(manifest, W, text, workdir)
+    after = (len((W.get("tables") or {}).get("todo") or []), len((W.get("ocr") or {}).get("todo") or []))
+    budget.record("pdf-window", t0, note="%s from line %d: %d rounds, tables to look at %d -> %d, OCR %d -> %d%s" % (
+        view, start, len(rounds), before[0], after[0], before[1], after[1], ", ends before line %d" % stop if stop else ""))
+    return manifest, start, stop
+
+
+def pdf_window_first(raw, W, text, workdir, chars, manifest):
+    """A scan's first window, read in the read itself (pdf_window_text): the status, the words and the header are
+    its readings'. The window is measured under the header the read has so far: what comes after (the advice, the
+    size) only shortens it, and finish() reads what of it still waits. Returns the text."""
+    def public():
+        m = shown_paths(_prune({k: v for k, v in manifest.items() if not k.startswith("_")}))
+        m.setdefault("status", "ok")
+        return m
+    t0 = now()
+    before = len((W.get("ocr") or {}).get("todo") or [])
+    try:
+        text, rounds, _start, _stop, _shown = pdf_window_text(raw, W, text, "content.md", 1, chars, public,
+                                                              cli_next_for(argparse.Namespace(url="", dir=""), chars),
+                                                              workdir)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: first window", e)
+        trace("pdf.window", error=short_reason(e, 160))
+        return text
+    budget.record("pdf-window", t0, note="a scan's first window: %d rounds, OCR %d -> %d pages to read" % (
+        len(rounds), before, len((W.get("ocr") or {}).get("todo") or [])))
+    return text
+
+
+def write_atomic(path, text):
+    """content.md or page.md written whole or not at all, as write_view writes it (view_text): a reader of it
+    meanwhile (an MCP call rendering its own answer from it, a hard link of the saved copy under its redirect's
+    address, store_final) sees the old one or the new. What the window's work puts in passed view_text already, so
+    no line moves here."""
+    text = view_text(text)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    write_text(tmp, text)
+    if not replace_file(tmp, path):
+        write_text(path, text)
+
+
+# ---------------------------------------------------------------- the lines an answer named
+# A window's work moves the lines after it (a PDF's page laid out or read by OCR, pdf_window). Every line number an
+# answer names for --from - its next: line, its outline's rows - is kept with the revision of the text it was named in
+# (line_said), and every revision's edits (line_edits): a number an earlier answer named is taken where it pointed
+# (line_from) - an outline's row of the first answer still finds its block once the pages before it were laid out.
+LINES_SAID = 400               # the line numbers named, the latest kept
+
+
+def line_edits(manifest, view, edits):
+    """A new revision of `view`'s text: `edits` [(a, b, k)] made to the one before (answer.map_line)."""
+    log = manifest.setdefault("_lines", {}).setdefault(view, {})
+    log["rev"] = int(log.get("rev") or 0) + 1
+    log["edits"] = list(log.get("edits") or []) + [[log["rev"], a, b, k] for a, b, k in edits]
+    return log["rev"]
+
+
+def line_said(manifest, view, out):
+    """The line numbers this answer names (answer.said_lines), kept with the revision of the text it names them in."""
+    nums = answer.said_lines(out)
+    if not nums or view not in VIEWS:
+        return
+    log = manifest.setdefault("_lines", {}).setdefault(view, {})
+    rev = int(log.get("rev") or 0)
+    said = [x for x in log.get("said") or [] if not (x[0] == rev and x[1] in set(nums))]
+    log["said"] = (said + [[rev, n] for n in nums])[-LINES_SAID:]
+
+
+def note_said(workdir, view, out):
+    """The MCP server renders its own answers: the lines one names are kept as the CLI's are (line_said)."""
+    m = load_manifest(workdir)
+    if not m or not (m.get("_lines") or m.get("_pdfwin")):
+        return
+    before = json.dumps(m.get("_lines"), sort_keys=True)
+    line_said(m, view, out)
+    if json.dumps(m.get("_lines"), sort_keys=True) != before:
+        try:
+            write_manifest(os.path.join(workdir, "manifest.json"), m)
+        except OSError as e:
+            debuglog.exc("lines: said", e)
+
+
+def line_from(manifest, view, n):
+    """Line n, as the latest answer that named it named it, in the text as it is now: the edits of every revision
+    since made to it (answer.map_line). n as it is when no answer named it - a number of the agent's own, a grep's of
+    the file - or when nothing moved since."""
+    log = ((manifest or {}).get("_lines") or {}).get(view) or {}
+    rev = int(log.get("rev") or 0)
+    named = [r for r, m in log.get("said") or [] if m == n]
+    if not n or not log.get("edits") or not named or max(named) >= rev:
+        return n
+    for r in range(max(named) + 1, rev + 1):
+        n = answer.map_line(n, [(a, b, k) for rr, a, b, k in log["edits"] if rr == r])
+    return n
 
 
 def pdf_broke(path, pages, why=""):
@@ -8333,14 +8976,16 @@ def pdf_advice(info, local, words):
     return "%s: %s; %s" % (what, held, rest)
 
 
-def doc_text(path, kind, c, workdir, alternate=False, name=""):
+def doc_text(path, kind, c, workdir, alternate=False, name="", whole=False):
     """PDF / DOCX / PPTX / XLSX / EPUB / ODT / RTF / a plain ZIP -> text, plus a note when a text
     layer is missing. EPUB, ODT and RTF are our own readers' (docreaders.py, the standard library
     alone, in a process of their own): measured against pandoc on 52 files they lose nothing it
     kept and keep what it lost (references/documents.md), so --setup installs no pandoc, and no
     markitdown either. A machine's own pandoc, then its markitdown, are the last resort for an
     office file the office readers cannot read. `name`: a file's name inside an archive (its
-    tables are reported by it, and so is an archive of it that is not whole).
+    tables are reported by it, and so is an archive of it that is not whole). `whole`: a PDF's long steps are done in
+    this read, up to its time, never left for the answers that print its pages (an archive's copy, whose file is not
+    the folder's raw.pdf: KNOWN-ISSUES 400).
 
     An archive that does not open whole is read from its members that are (zip_whole); an office
     file whose members do not all unpack, from the ones that do (zip_mend). What was wrong with the
@@ -8351,10 +8996,10 @@ def doc_text(path, kind, c, workdir, alternate=False, name=""):
     PyMuPDF and our readers' processes take the path as UTF-8: a file under a name of another code set's bytes is
     read through a link of ours (lib_path; KNOWN-ISSUES 175)."""
     with lib_path(path) as at:
-        return _doc_text_at(at, kind, c, workdir, alternate, name)
+        return _doc_text_at(at, kind, c, workdir, alternate, name, whole)
 
 
-def _doc_text_at(path, kind, c, workdir, alternate, name):
+def _doc_text_at(path, kind, c, workdir, alternate, name, whole=False):
     src, broke = path, None
     if kind == "zip":
         path, broke = zip_whole(path, workdir)
@@ -8369,7 +9014,7 @@ def _doc_text_at(path, kind, c, workdir, alternate, name):
                 except OSError:
                     text = ""
             return text, (broke["reason"] if name else "")
-    state = {"broke": broke}
+    state = {"broke": broke, "whole": whole}
     text, note = _doc_text(path, kind, c, workdir, alternate, name, state)
     if state["broke"] is not broke and not name:
         _ZIPS["read"] = state["broke"]
@@ -8499,8 +9144,15 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     return "", broken["reason"]
                 # a scan, with --alternate too: no layout tool finds text that is not there (its
                 # three words once stood for the document, and the pages were never read)
-                return text, "no text layer: this PDF is a scan; render pages to images and look at them" + (
+                said = "no text layer: this PDF is a scan; render pages to images and look at them" + (
                     "; " + broken["reason"] if broken else "")
+                if not name and not state.get("whole") and len(pages) > 1 and ocr_here():
+                    # every page waits for the answer that prints it, the first answer's read in the read itself
+                    # (pdf_window_first: its status is its readings'; KNOWN-ISSUES 400)
+                    labels = pdf_labels(doc)
+                    says, _PDF["win"] = pdf_window_start(doc, pages, labels, False, scan=True)
+                    return pdf_join(pages, labels, says), said
+                return text, said
             if broken:
                 note = broken["reason"]                       # its pages that opened are read, the cut said
             labels = pdf_labels(doc) if text is not None else {}
@@ -8539,6 +9191,16 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                               "error": "pymupdf4llm %s" % ("needs onnxruntime, which is not installed here"
                                                            if c["libs"].get("pymupdf4llm") else
                                                            "is not installed here")}, name)
+            if text is not None and not name and not alternate and not state.get("whole") and len(pages) > 1:
+                # the read's own PDF: its tables and the pages OCR reads wait for the answers that print them (pdf_window,
+                # KNOWN-ISSUES 400); a page that looks like a table, on a machine without the model, is counted as before
+                if not model and "tables" not in SKIP:
+                    wanted = sum(1 for p in pages[:400] if pdf_table_page(None, p, drawings=False))
+                    if wanted:
+                        with _TABLES_LOCK:
+                            _PDF["wanted"] = _PDF.get("wanted", 0) + wanted
+                says, _PDF["win"] = pdf_window_start(doc, pages, labels, model)
+                return pdf_join(pages, labels, says), note
             if text is not None and "tables" not in SKIP:
                 # the model needs onnxruntime too; a caps answer kept from before it was asked
                 # about has no word on it, and the model's process says so if it is missing
@@ -9118,7 +9780,7 @@ def archived_text(url, c, workdir):
         sub = zip_subtype(body) if kind == "zip" else "pdf"
         path = os.path.join(workdir, "archive.%s" % (sub if sub != "other" else "zip"))
         write_bytes(path, body)
-        text, _note = doc_text(path, kind, c, workdir)
+        text, _note = doc_text(path, kind, c, workdir, whole=True)     # its file is no raw.pdf of the folder
         return text, "document", text, "", ats, aeng
     html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too (KNOWN-ISSUES 334)
     text, eng, _cands, page = extract(html, url, c, workdir)
@@ -12407,7 +13069,28 @@ def read(args):
             # table cut at its caps, pictures no browser or model shows, its time run out, its own
             # error: not a converter this machine lacks, which `missing: converter` had said
             manifest["signals"]["document_note"] = note[:400]
-        if no_text_layer and kind == "pdf":
+        scan_win = (_PDF.get("win") or {}) if no_text_layer and kind == "pdf" else {}
+        if (scan_win.get("ocr") or {}).get("scan"):
+            # a scan of more than one page, OCR here: the pages the first answer prints are read now - its status and
+            # its words are theirs -, the rest as answers print them (KNOWN-ISSUES 400)
+            text = pdf_window_first(raw_path, scan_win, text, workdir, getattr(args, "chars", 0) or answer.BUDGET_CHARS,
+                                    manifest)
+            so = scan_win["ocr"]
+            rendered_pages = [os.path.join(workdir, f) for f in so["files"]]
+            manifest["signals"]["scanned"] = True
+            ocr_missing = list(so.get("missing") or [])
+            if so["read"]:
+                engine = "document:ocr"
+                manifest["missing"][-1]["note"] = ("no text layer: this PDF is a scan; the text comes from OCR, each "
+                                                   "page read as an answer prints it")
+            else:
+                # nothing came out of the scan, and the user's own language has no pack here
+                ocr_missing += [x for x in so.get("maybe") or [] if x not in ocr_missing]
+                manifest["missing"][-1]["note"] = (
+                    "no text layer: this PDF is a scan; look at the rendered pages in files.pages, or %s for OCR"
+                    % ownenv.fix("tesseract", "install tesseract"))
+            page_text = text
+        elif no_text_layer and kind == "pdf":
             rendered = render_pdf_pages(raw_path, workdir)
             if rendered:
                 rendered_pages = rendered
@@ -13327,6 +14010,14 @@ def read(args):
     if scans_said:
         # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
         manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
+    win = _PDF.get("win") if kind == "pdf" else None
+    if win:
+        # the PDF's pages that wait for the answers that print them (KNOWN-ISSUES 400): the window's work, in
+        # finish() and in every continuation, says what of the pages printed it did not lay out or read before what
+        # the read says of the document itself
+        win["advice"] = manifest["advice"] or ""
+        manifest["_pdfwin"] = win
+        pdf_window_signals(manifest, win, text, workdir)
     # whose page the text is: the server's own answer where its redirects ended, the browser's page where its document
     # came from (render) - or
     # another tier's copy of the address asked, which may be anyone's: a page that redirects this skill's own request to
@@ -13378,7 +14069,9 @@ def read(args):
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
                      "blocked": blocked_http and weak_text,
                      "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
-                                           or (_PDF.get("broken") or {}).get("left")),
+                                           or (_PDF.get("broken") or {}).get("left")
+                                           or ((_PDF.get("win") or {}).get("ocr") or {}).get("found")
+                                           or ((_PDF.get("win") or {}).get("ocr") or {}).get("broken")),
                      "ocr_missing": ocr_missing, "pdf_tables": pdf_tables_wanted,
                      "video": bool(VIDEO_URL.search(url))})
     manifest["missing"] = (manifest.get("missing") or []) + m
@@ -13519,6 +14212,20 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     chars = (getattr(args, "chars", 0) or answer.BUDGET_CHARS) if args is not None else answer.BUDGET_CHARS
     size = answer.limits(chars)
     hint = cli_next_for(args if args is not None else argparse.Namespace(url="", dir=""), chars, workdir)
+    moved = None                       # [the line asked, the line it is now] when the lines moved under it
+    waits_at = None                    # the line the answer ends before: a PDF's page that still waits for its work
+    if not ocr_n and not lost:
+        asked_n = start
+        if continuing and not quote:
+            start = line_from(manifest, view, start)         # a number an earlier answer named, where it pointed
+        if manifest.get("_pdfwin"):
+            # a PDF's pages this answer prints that wait for it are laid out and read first (KNOWN-ISSUES 400)
+            manifest, start, waits_at = pdf_window(workdir, manifest, view, start, chars, hint)
+            if quote:
+                start = start_of(workdir, manifest, view, quote) or start      # the quote where its page has it now
+            manifest["elapsed_ms"] = int((now() - t0) * 1000)                 # the header's time has the work in it
+        if continuing and not quote and start != asked_n:
+            moved = [asked_n, start]
     if ocr_n:
         # --ocr N answers with picture N's text: the window's other pictures are not wanted
         manifest, ocr = ocr_answer(workdir, manifest, ocr_n)
@@ -13556,6 +14263,12 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     if ocr is not None:
         # the picture's text is this call's answer; --json carries it for MCP, the file does not
         public["ocr"] = {k: v for k, v in ocr.items() if k != "text" or as_json}
+    if moved:
+        # the line asked and where it is now: the answer says so (answer.render), MCP renders from it
+        public["moved"] = moved
+    if waits_at and waits_at > start:
+        # the answer ends before the first page that still waits (answer.render): MCP ends its own there too
+        public["waits_at"] = waits_at
     if debuglog.enabled():
         # READ_PAGE_DEBUG=1: the end of the log - never the answer or the manifest, which MCP hands
         # to the model
@@ -13591,6 +14304,13 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
             out = answer.not_found(public, text, view, quote, **size)
         else:
             out, _ = answer.render(public, text, view, start, hint, **size)
+        if manifest.get("_lines") or manifest.get("_pdfwin"):
+            # the lines this answer names, for a later --from to find where they pointed once lines move (line_from)
+            line_said(manifest, view, out)
+            try:
+                write_manifest(os.path.join(workdir, "manifest.json"), manifest)
+            except Exception as _dbg_e:                                 # noqa: BLE001
+                debuglog.exc("finish: manifest write", _dbg_e)
         # READ_PAGE_TEST_CUT, a hook for testing the skill: the answer cut the way a harness cuts it; as it is without
         sys.stdout.write(answer.harness_cut(out, folder=workdir))
     sys.stdout.flush()

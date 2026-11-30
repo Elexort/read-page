@@ -124,6 +124,13 @@ file, from the saved copy, with no new request for the page (its block's picture
 lines may have moved. The files stay in the work folder: the per-URL cache entry under the system
 temp directory, or `--dir DIR`.
 
+A PDF's long steps - its tables, the pages OCR reads - are done for the lines an answer prints, before it prints
+them ([documents.md](documents.md#long-steps-window-by-window), KNOWN-ISSUES 400), so the lines after them move. A
+number an earlier answer named - an outline's row, a `next:` line - is taken where it pointed: the answer starts at
+the line it pointed at and says so, `note: line 4500 that an earlier answer named is line 4210 now: the pages before
+it were laid out as they were printed`. A PDF's page that still waits is not printed: the block ends before it and
+`next:` is its line.
+
 `--from "text"` starts at the first line that holds a piece of text, whitespace folded and then without case; when
 several do, the first at or after where the last answer of that file started, so an agent that quotes the last line
 it saw goes on from its own place. A quote cut in the middle of a line matches, one of several lines is looked for
@@ -267,7 +274,7 @@ for a short name, two for a longer one, and only when one flag is that near.
 `robots.txt` and `X-Robots-Tag: noai` are not consulted: one user-requested read behaves like a
 browser. A crawl of a whole site is not this skill's job.
 
-A PDF's tables come as Markdown tables where the layout model is installed (`--setup`): `signals.tables` has the pages laid out (`pages`, as ranges: "2, 8-9, 28-600"), their number of tables, the model's seconds, and `left` - the pages that look like a table and were not laid out: the read's time for tables ran out - 10 s of the model's own work, its processes side by side (as many as the CPUs and the memory hold), as many times longer as other work on the machine slows them, within the read's deadline (`more`: after it pages were judged by their text alone, so a page of rulings only may be missing), a page was too heavy for that time (`heavy`: over 8 000 vector paths, or 2 000 words in one block), or the model stopped (`error` says why: it does not load, or its process ended); `files` does the same for each PDF inside a ZIP, which share the read's time for tables. Then `advice` names the pages and why, and `--download`, which gives the model the time, with an estimate of its seconds. With `--alternate` (`markdown`) `left` names the pages that are PyMuPDF's text and not Markdown, and why - also when no page came as Markdown. Without the model `improve` says how many pages look like a table. More in [documents.md](documents.md).
+A PDF's tables come as Markdown tables where the layout model is installed (`--setup`), laid out as the answers print their pages, each answer's before it is printed (KNOWN-ISSUES 400): `signals.tables` has the pages laid out (`pages`, as ranges: "2, 8-9, 28-600"), their number of tables, the model's seconds, `pending` - the pages that look like a table and wait for the answer that prints them -, and `left` - the pages that look like a table and were not laid out: the read's time for tables ran out - 10 s of the model's own work, its processes side by side (as many as the CPUs and the memory hold), as many times longer as other work on the machine slows them, within the read's deadline (`more`: after it pages were judged by their text alone, so a page of rulings only may be missing), a page was too heavy for that time (`heavy`: over 8 000 vector paths, or 2 000 words in one block), or the model stopped (`error` says why: it does not load, or its process ended); `files` does the same for each PDF inside a ZIP, which share the read's time for tables. Then `advice` names the pages and why, and `--download`, which gives the model the time, with an estimate of its seconds. With `--alternate` (`markdown`) `left` names the pages that are PyMuPDF's text and not Markdown, and why - also when no page came as Markdown. Without the model `improve` says how many pages look like a table. More in [documents.md](documents.md).
 
 ## Flags
 
@@ -368,7 +375,8 @@ The full schema is [manifest-schema.json](manifest-schema.json).
 one string). Every read ends by 55 s, the CLI and MCP alike, with what it has; each step keeps its
 own bound inside that - HTTP until 14 s before the deadline (below 1 KB/s for 10 s the transfer is
 cut, `partial`); a site's API 10 s; browser 20 s, one browser; readers 20 s, 12 s each; archive
-20 s; converters 10 s; OCR 30 s for 3 pages at once; pictures 6 s, the text's first. A page over
+20 s; converters 10 s; OCR 30 s a page, the pages an answer prints side by side, 30 s of it an answer; pictures 6 s,
+the text's first; a PDF's window 3 s for rounds after its first. A page over
 3 MB of HTML is its own page.md. `--download` has no deadline. They live in
 `scripts/readpage.py` (the table with the reasons is in [engines.md](engines.md)); the MCP server
 imports them.
