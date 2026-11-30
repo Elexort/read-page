@@ -13,10 +13,17 @@ same one, when started(pid) was kept as `since`.
 cgroup_room() and cgroup_cpus(): a Linux cgroup's memory room and CPU quota, each the smallest from the read's cgroup
 up to the root (KNOWN-ISSUES 284, 285). READ_PAGE_TEST_CGROUP names a folder that stands for / (proc/self/cgroup and
 sys/fs/cgroup in it): the suites point both at a faked cgroup on any OS, and free_memory() takes its room there too.
+
+cpu_classes() and where(): a hybrid CPU's kinds of cores and the core a thread runs on now (Windows), from which the
+read tells that Windows keeps its processes on the slower cores (KNOWN-ISSUES 283); core_speed(): how many times a
+fastest core's time the same work takes there. READ_PAGE_TEST_CPU_CLASSES ("0-15:1,16-19:0"), READ_PAGE_TEST_WHERE
+("16,17", taken in turn) and READ_PAGE_TEST_CORE_SPEED ("2.4") stand in for them on any OS.
 """
 import json
 import os
 import sys
+import threading
+import time
 
 
 def _test_figures():
@@ -329,3 +336,193 @@ def alive(pid, since=None):
         return True
     except OSError:
         return False
+
+
+_CLASSES = []                  # cpu_classes() once a process: [{index: class}]
+_CORES = {}                    # ... and each of those CPUs' physical core (CoreIndex): HT siblings share one
+
+
+def _test_classes(raw):
+    """READ_PAGE_TEST_CPU_CLASSES: "0-15:1,16-19:0" - logical CPUs (one or a range) and their class."""
+    out = {}
+    try:
+        for part in raw.split(","):
+            cpus, _, cls = part.strip().partition(":")
+            lo, _, hi = cpus.partition("-")
+            for n in range(int(lo), int(hi or lo) + 1):
+                out[n] = int(cls)
+    except ValueError:
+        return {}
+    return out
+
+
+def cpu_classes():
+    """The efficiency class of each logical CPU this process may use, {index: class} (index: its group times 64 and
+    its number, as where() gives it), Windows' own (GetSystemCpuSetInformation's EfficiencyClass): a hybrid CPU's
+    P-cores are a class above its E-cores - an i7-12700K's sixteen P-core threads 1, its four E-cores 0 -, every CPU
+    of another the same class. {} where the OS does not say (POSIX, Windows before 10, a machine of more than one
+    processor group), and what READ_PAGE_TEST_CPU_CLASSES says where it is set."""
+    raw = os.environ.get("READ_PAGE_TEST_CPU_CLASSES")
+    if raw:
+        return _test_classes(raw)
+    if _CLASSES:
+        return _CLASSES[0]
+    out = {}
+    if os.name == "nt":
+        try:
+            import ctypes
+            import struct
+            from ctypes import wintypes
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.GetSystemCpuSetInformation.argtypes = (ctypes.c_void_p, wintypes.ULONG, ctypes.POINTER(wintypes.ULONG),
+                                                       wintypes.HANDLE, wintypes.ULONG)
+            k32.GetProcessAffinityMask.argtypes = (wintypes.HANDLE, ctypes.POINTER(ctypes.c_size_t),
+                                                   ctypes.POINTER(ctypes.c_size_t))
+            size = wintypes.ULONG(0)
+            k32.GetSystemCpuSetInformation(None, 0, ctypes.byref(size), None, 0)
+            buf = ctypes.create_string_buffer(size.value)
+            mine, system = ctypes.c_size_t(), ctypes.c_size_t()
+            if (size.value and k32.GetSystemCpuSetInformation(buf, size, ctypes.byref(size), None, 0)
+                    and k32.GetProcessAffinityMask(k32.GetCurrentProcess(), ctypes.byref(mine), ctypes.byref(system))):
+                raw_sets, off, sets = buf.raw[:size.value], 0, []
+                # SYSTEM_CPU_SET_INFORMATION: Size, Type, then Id, Group (a WORD at 12), LogicalProcessorIndex,
+                # CoreIndex, LastLevelCacheIndex, NumaNodeIndex, EfficiencyClass (bytes 14-18)
+                while off + 19 <= len(raw_sets):
+                    each, kind = struct.unpack_from("<II", raw_sets, off)
+                    if each < 19:
+                        break
+                    if kind == 0:                                        # CpuSetInformation
+                        group = struct.unpack_from("<H", raw_sets, off + 12)[0]
+                        sets.append((group, raw_sets[off + 14], raw_sets[off + 18], raw_sets[off + 15]))
+                    off += each
+                # the affinity mask is the process's group's alone: on a machine of several groups nothing is said
+                if sets and all(s[0] == 0 for s in sets):
+                    out = {n: c for _g, n, c, _core in sets if mine.value >> n & 1}
+                    _CORES.update({n: core for _g, n, _c, core in sets if mine.value >> n & 1})
+        except Exception:                                       # noqa: BLE001 - no classes said: none used
+            out = {}
+    _CLASSES.append(out)
+    return out
+
+
+def cpu_cores():
+    """The physical core of each logical CPU cpu_classes() names, {index: core} (CoreIndex: a P-core's two HT threads
+    share one), {} where it does not say or READ_PAGE_TEST_CPU_CLASSES stands in."""
+    if os.environ.get("READ_PAGE_TEST_CPU_CLASSES"):
+        return {}
+    cpu_classes()
+    return dict(_CORES)
+
+
+_WHERE = {"f": None, "k": 0}
+
+
+def where():
+    """The logical CPU the calling thread runs on now - its group times 64 and its number (GetCurrentProcessorNumberEx)
+    -, None where the OS does not say (every OS but Windows here). READ_PAGE_TEST_WHERE ("16,17,18,19") gives its
+    numbers in turn, on any OS."""
+    raw = os.environ.get("READ_PAGE_TEST_WHERE")
+    if raw:
+        try:
+            seq = [int(x) for x in raw.split(",") if x.strip()]
+        except ValueError:
+            return None
+        _WHERE["k"] += 1
+        return seq[_WHERE["k"] % len(seq)] if seq else None
+    if os.name != "nt":
+        return None
+    try:
+        f = _WHERE["f"]
+        if f is None:
+            import ctypes
+
+            class PN(ctypes.Structure):
+                _fields_ = [("Group", ctypes.c_ushort), ("Number", ctypes.c_ubyte), ("Reserved", ctypes.c_ubyte)]
+            get = ctypes.WinDLL("kernel32").GetCurrentProcessorNumberEx
+            get.argtypes, get.restype = (ctypes.POINTER(PN),), None
+
+            def f():
+                pn = PN()                                       # (one a call: threads may ask together)
+                get(ctypes.byref(pn))
+                return pn.Group * 64 + pn.Number
+            _WHERE["f"] = f
+        return f()
+    except Exception:                                           # noqa: BLE001
+        _WHERE["f"] = lambda: None
+        return None
+
+
+CORE_SPEED_LOOP = 100000       # a short loop of Python: 3-7 ms on a P-core here
+CORE_SPEED_MOST = 4.0          # the most it says: a read's time bounds the rest
+
+
+def core_speed(fast, slow, loops=5):
+    """How many times a fastest core's time the same work takes on the logical CPU `slow` as Windows runs this process
+    there now - a hybrid CPU's E-core, where it keeps a read that is not in the foreground (EcoQoS) - against its
+    P-cores `fast` (a logical CPU or a list of them, KNOWN-ISSUES 283): a loop of Python in a thread of its own, put on
+    each CPU in turn - its runs one after another, an uncounted quarter run first; on the fast ones three runs each,
+    the thread's power throttling off; on the slow one `loops` runs, as the system has it -, the fastest of the fast
+    ones' runs against the fastest of the slow one's (speed_of). A run that shared its core with other work is longer,
+    and the read's pace counts that waiting already: the medians of three runs read 3.4-3.5 twice in eight reads whose
+    E-cores other background work kept 50-78 % busy, against 2.2-2.4; one P-core alone read 1.5 while other work held
+    it or its HT sibling. An i7-12700K's E-core took 2.1-2.4 times a P-core's time, with EcoQoS or without. 1.0 where
+    it is not measured: any OS but Windows, a CPU the thread could not be put on, a run that did not end in a second;
+    READ_PAGE_TEST_CORE_SPEED says it on any OS."""
+    raw = os.environ.get("READ_PAGE_TEST_CORE_SPEED")
+    if raw:
+        try:
+            return min(CORE_SPEED_MOST, max(1.0, float(raw)))
+        except ValueError:
+            return 1.0
+    fasts = [fast] if isinstance(fast, int) else list(fast)
+    if os.name != "nt" or not fasts or slow in fasts or not all(0 <= c < 64 for c in fasts + [slow]):
+        return 1.0
+    got = {}
+
+    def run():
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class State(ctypes.Structure):              # THREAD_POWER_THROTTLING_STATE
+                _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentThread.restype = wintypes.HANDLE
+            k32.SetThreadAffinityMask.restype = ctypes.c_size_t
+            k32.SetThreadAffinityMask.argtypes = (wintypes.HANDLE, ctypes.c_size_t)
+            k32.SetThreadInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+            me = k32.GetCurrentThread()
+            took = {True: [], False: []}
+            for cpu, quick, runs in [(c, True, 3) for c in fasts] + [(slow, False, loops)]:
+                # ThreadPowerThrottling (3): execution speed not throttled on a fast one (its full pace), on the slow
+                # one the thread follows the process, as the model's processes run there
+                st = State(1, 1 if quick else 0, 0)
+                k32.SetThreadInformation(me, 3, ctypes.byref(st), ctypes.sizeof(st))
+                if not k32.SetThreadAffinityMask(me, 1 << cpu):
+                    return
+                # a quarter run first, not counted: a core woken from idle takes milliseconds to reach its clock (runs
+                # taken in turn on two CPUs read 1.2-1.5 now and then, against 2.1-2.4)
+                for k in range(runs + 1):
+                    t, x = time.perf_counter(), 0
+                    for i in range(CORE_SPEED_LOOP if k else CORE_SPEED_LOOP // 4):
+                        x += i
+                    dt = time.perf_counter() - t
+                    if k and where() == cpu and dt < 1.0:
+                        took[quick].append(dt)
+            got["r"] = speed_of(took[True], took[False])
+        except Exception:                                       # noqa: BLE001 - not measured: 1.0
+            pass
+    th = threading.Thread(target=run, daemon=True)               # (the caller's thread keeps its CPUs and state)
+    th.start()
+    th.join(3.0)
+    return got.get("r", 1.0)
+
+
+def speed_of(fast_runs, slow_runs):
+    """core_speed's figure from each CPU's runs (seconds): the fastest slow run over the fastest fast one, 1 to
+    CORE_SPEED_MOST - a run that shared the slow core with other work, or the first on a fast core woken from idle,
+    does not move it. 1.0 where either has no run."""
+    if not fast_runs or not slow_runs:
+        return 1.0
+    return min(CORE_SPEED_MOST, max(1.0, min(slow_runs) / max(1e-6, min(fast_runs))))

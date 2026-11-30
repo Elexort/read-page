@@ -6865,15 +6865,56 @@ TABLES_PROC_COMMIT = (640 << 20) if sys.platform.startswith("linux") else 512 <<
 TABLES_PROC_MEASURED = {"onnxruntime": "1.20.1", "pymupdf4llm": "1.28.2", "pymupdf-layout": "1.28.2"}
 TABLES_NOTE = "tables-procs"   # .json and .lock in the cache root: every read's model processes, what each takes
 PDF_TABLES_CROWDED = 1.5       # their pace past which no more processes start: they wait for the CPU already
+# KNOWN-ISSUES 283: on a hybrid CPU Windows runs a program that is not in the foreground as background (EcoQoS) and
+# keeps its threads on the E-cores - an agent's read while its user works or plays in another app -, which no affinity
+# shows: GPT-3's read planned for 20 CPUs ran 8 model processes on 4 E-cores, 16.9-17.4 s (the pace 1.7). Where the
+# read's model processes say their working thread ran (pdftables.seen: after their imports, around each page, after
+# each onnxruntime run), their last places tell it: nine in ten of every running process's below the CPU's fastest
+# class, the CPUs of the classes those were on are the CPUs the read plans for (tables_kept). Nine in ten, not all:
+# under EcoQoS Windows puts a working thread on a P-core now and then (1 place of 30 here); and every process's, not
+# the read's last few: in the foreground 17 processes on 20 CPUs have some on the E-cores (a quarter of the places), and
+# the last answers may all be theirs
+PDF_TABLES_PLACES = 12         # places a process keeps, its last ones
+PDF_TABLES_PLACES_FEW = 6      # the fewest, of all the running processes', that tell
+PDF_TABLES_SLOW_SHARE = 0.9    # the share of them below the fastest class that tells
+PDF_TABLES_PLACES_AGE = 20.0   # seconds a place counts - longer while its process is at a page still
+
+
+def tables_kept(pool=None):
+    """The CPUs the read's model processes really get where Windows keeps them off a hybrid CPU's fastest cores (KNOWN-
+    ISSUES 283): the logical CPUs of the classes their working threads were last on, when nine in ten of every running
+    process's last places (TablesWorker.places: at least PDF_TABLES_PLACES_FEW of them all, none older than
+    PDF_TABLES_PLACES_AGE unless its process is at a page still - a long page says nothing new, and its last places
+    are where it is) are below the fastest class - the four E-cores of an i7-12700K, the E- and low-power cores of a
+    chip with three classes where both are used; 0 where it is not so: a CPU of one class, too few places, more than
+    one in ten on a fastest core (the read in the foreground, a chip whose E-cores are most of its CPUs - eight of
+    twelve take eight of ten foreground processes -, the user's window coming to the read: the next places say so)."""
+    classes = hostmem.cpu_classes()
+    if len(set(classes.values())) < 2:
+        return 0
+    t = now()
+    seen = [classes.get(cpu) for w in (_TABLES["pool"] if pool is None else pool)
+            for at, cpu in (getattr(w, "places", None) or [])
+            if t - at <= PDF_TABLES_PLACES_AGE or getattr(w, "pages", None)]
+    if len(seen) < PDF_TABLES_PLACES_FEW or None in seen:
+        return 0                               # (a CPU the classes do not name: the classes are not this machine's)
+    fast = max(classes.values())
+    slow = {c for c in seen if c != fast}
+    if sum(1 for c in seen if c != fast) < PDF_TABLES_SLOW_SHARE * len(seen):
+        return 0
+    return sum(1 for c in classes.values() if c in slow)
 
 
 def tables_cpus():
-    """The CPUs the read may use (its affinity: pdftables.cpus); READ_PAGE_TEST_CPUS for the suites."""
+    """The CPUs the read may use (its affinity: pdftables.cpus), READ_PAGE_TEST_CPUS for the suites - of them, on a
+    hybrid CPU whose slower cores Windows keeps the read's model processes on, those they get (tables_kept)."""
     try:
         n = int(os.environ.get("READ_PAGE_TEST_CPUS") or 0)
     except ValueError:
         n = 0
-    return n if n > 0 else pdftables.cpus()
+    n = n if n > 0 else pdftables.cpus()
+    kept = tables_kept()
+    return min(n, kept) if kept else n
 
 
 def tables_cpu_share(cpus):
@@ -6884,7 +6925,7 @@ def tables_cpu_share(cpus):
     return max(1, (17 * max(1, int(cpus)) + 10) // 20)
 
 
-def tables_pace(w=None):
+def tables_pace(w=None, cores=True):
     """How many times longer than on a CPU of its own the read's model processes take: their seconds at
     work over their CPU seconds, all of them together, as they last said - or as the read's last ones
     did; 1 under PDF_TABLES_SLOW. Several processes are less the crowding they make among themselves
@@ -6892,13 +6933,47 @@ def tables_pace(w=None):
     read's own, no other work's: two model processes on two E-cores wait 35-40 % of the time by each
     other alone, each pinned to a core or not (a pace of 1.50-1.61; one alone 1.07-1.08, two on two
     P-cores 1.09-1.10), and taken for other work it kept two slow cores' step 15-17 s instead of 10.
-    The "one" is not the read's main thread, which works about 0.2 CPU s of such a step."""
+    The "one" is not the read's main thread, which works about 0.2 CPU s of such a step. `cores`: times
+    how much longer the slower cores Windows keeps the read on take than its fastest (KNOWN-ISSUES 283,
+    tables_speed): a CPU of their own is one of the machine's fastest, as for a read in the foreground."""
     live = [x for x in ([w] if w is not None else _TABLES["pool"]) if x is not None and x.work]
     slow = (max(1.0, sum(x.busy for x in live) / max(sum(x.work for x in live), 0.05)) if live
             else _TABLES["slow"])
     if w is None and len(live) > 1:
         slow = max(1.0, slow / max(1.0, (len(live) + 1.0) / max(1, tables_cpus())))
-    return slow if slow >= PDF_TABLES_SLOW else 1.0
+    slow = slow if slow >= PDF_TABLES_SLOW else 1.0
+    return slow * _TABLES.get("speed", 1.0) if cores and w is None else slow
+
+
+def tables_speed(pool=None):
+    """How many times a fastest core's time the read's model processes take on the slower cores Windows keeps them on
+    (KNOWN-ISSUES 283): hostmem.core_speed on the CPUs tables_speed_cpus names, once a read (_TABLES["speed"]); 1.0
+    where the places name no slower CPU."""
+    cpus = tables_speed_cpus(pool)
+    return hostmem.core_speed(*cpus) if cpus else 1.0
+
+
+def tables_speed_cpus(pool=None):
+    """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: four of the
+    fastest class's physical cores, spread over them (a core other work holds, or the HT sibling of one, is slower:
+    the fastest of them is the class's pace), and a CPU of the slower class the places name most - the one of that
+    class the read's processes were on least, as a core they keep busy would be shared."""
+    classes = hostmem.cpu_classes()
+    if len(set(classes.values())) < 2:
+        return None
+    fast = max(classes.values())
+    seen = [cpu for w in (_TABLES["pool"] if pool is None else pool)
+            for _at, cpu in (getattr(w, "places", None) or []) if classes.get(cpu, fast) != fast]
+    if not seen:
+        return None
+    kinds = [classes[cpu] for cpu in seen]
+    kind = max(set(kinds), key=kinds.count)
+    slow = min((c for c, k in classes.items() if k == kind), key=lambda c: (seen.count(c), -c))
+    cores, firsts = hostmem.cpu_cores(), []
+    for c in sorted(c for c, k in classes.items() if k == fast):
+        if cores.get(c, ("cpu", c)) not in {cores.get(d, ("cpu", d)) for d in firsts}:
+            firsts.append(c)                   # (one logical CPU a physical core: its first)
+    return sorted({firsts[i * len(firsts) // 4] for i in range(min(4, len(firsts)))}), slow
 
 
 def tables_note(change=None):
@@ -7057,6 +7132,7 @@ def tables_reset():
         _TABLES["slow"] = 1.0
         _TABLES.pop("per", None)
         _TABLES.pop("why", None)
+        _TABLES.pop("speed", None)
 
 
 def tables_command(threads=0):
@@ -7082,6 +7158,7 @@ class TablesWorker:
     def __init__(self, threads=0):
         self.slow, self.busy, self.work, self.mem, self.page, self.ready = None, 0.0, 0.0, {}, None, False
         self.noted_ram = 0
+        self.places = []                         # [(when, logical CPU)]: where its working thread last ran (283)
         popen_kw = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
         self.p = subprocess.Popen(tables_command(threads), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -7133,6 +7210,13 @@ class TablesWorker:
                         self.slow = max(1.0, self.busy / self.work)
                     if isinstance(a.get("mem"), dict) and a["mem"]:
                         self.mem = a["mem"]
+                    if isinstance(a.get("lp"), list) and a["lp"]:
+                        # where its working thread ran (KNOWN-ISSUES 283): its last places, a list put in whole (the
+                        # read's thread reads it as it stands)
+                        t = now()
+                        self.places = (self.places + [(t, cpu) for cpu in a["lp"][-PDF_TABLES_PLACES:]
+                                                      if isinstance(cpu, int) and not isinstance(cpu, bool)]
+                                       )[-PDF_TABLES_PLACES:]
                 except (TypeError, ValueError):
                     pass
                 if not a.get("tick"):                # a tick says its pace alone
@@ -7232,7 +7316,8 @@ def tables_stop(w, kill=False):
     """One of the read's model processes goes: killed (at a page, or broken), or told it has no more."""
     if w in _TABLES["pool"]:
         if len(_TABLES["pool"]) == 1 and w.work:
-            _TABLES["slow"] = tables_pace()      # the read's next PDF starts at the pace this one ended at
+            # the read's next PDF starts at the pace this one ended at (the slower cores' times on top, as they go)
+            _TABLES["slow"] = tables_pace(cores=False)
         _TABLES["pool"].remove(w)
     w.kill() if kill else w.close()
 
@@ -7383,9 +7468,19 @@ def pdf_tables(path, doc, pages):
                     pass
                 crowded = pace > PDF_TABLES_CROWDED
                 # twice the processes that have laid a page out, at most: a load at a time per running process,
-                # so a crowding shows before the next ones start (16 started at once here took 24.4 s for GPT-3)
+                # so a crowding shows before the next ones start (16 started at once here took 24.4 s for GPT-3);
+                # and the CPUs as they are now - the slower cores alone of a hybrid CPU whose fastest Windows keeps
+                # the read off, as the places of the first processes' load and page say (KNOWN-ISSUES 283)
                 proven = sum(1 for w in pool if getattr(w, "said", False))
-                limit = min(top, 2 * max(1, proven))
+                have = tables_cpus()
+                kept = tables_kept()
+                if kept and not state.get("kept"):
+                    # ... and the time those cores need: the model's 10 s are a fastest core's (tables_pace)
+                    state["kept"] = kept
+                    if "speed" not in _TABLES:
+                        _TABLES["speed"] = tables_speed()
+                    trace("pdf.tables", kept=kept, cpus=cpus, speed=round(_TABLES["speed"], 2))
+                limit = min(tables_cpu_share(have), 2 * max(1, proven))
                 if not worth or crowded or len(pool) >= limit:
                     state["cap"] = max(1, len(pool))
                 elif now() >= state["fit_at"]:     # (the note and the OS asked four times a second at most)
@@ -7509,7 +7604,8 @@ def pdf_tables(path, doc, pages):
                                        hold=True) == 0:
                     state["cap"], state["fit_at"] = len(pool), now() + 0.25
                     continue
-                threads = pdftables.threads_for(max(1, cpus // max(plan, len(pool) + 1)))     # (8 at most: 281)
+                have = tables_cpus()                       # (the CPUs as they are now: 283)
+                threads = pdftables.threads_for(max(1, have // max(min(plan, tables_cpu_share(have)), len(pool) + 1)))
                 w = tables_start(threads)
                 if w is None:
                     if not pool:
@@ -7555,7 +7651,8 @@ def pdf_tables(path, doc, pages):
                 named.append(k + 1)
         named += [p + 1 for p in todo]
         tables_unhold()                            # (room held for a process that did not start)
-        slow = tables_pace()
+        slow, pace = tables_pace(), tables_pace(cores=False)
+        speed = _TABLES.get("speed", 1.0) if state.get("kept") else 1.0
         for w in list(pool):
             if w.pages or state["stop"] == "error" or not w.ready:
                 # still at a page: it goes, its pages named; one still loading its model, with no page, goes too - kept,
@@ -7583,10 +7680,13 @@ def pdf_tables(path, doc, pages):
         budget.record("pdf-tables", t_start, "fail" if info.get("error") and not info["asked"] else
                       "ok" if not info["left"] else ended,
                       own=PDF_TABLES_SECONDS, given=None if unlimited else given,
-                      note="%d tables on %d of %d pages asked, %d model processes%s%s%s" % (
+                      note="%d tables on %d of %d pages asked, %d model processes%s%s%s%s" % (
                           info["tables"], len(info["pages"]), info["asked"], state["most"],
+                          (" on the %d slower cores Windows kept the read on%s" % (
+                              state["kept"], ", %.1f times a fast core's time" % speed if speed > 1.0 else "")
+                           if state.get("kept") else ""),
                           ", %d pages not laid out" % len(info["left"]) if info["left"] else "",
-                          ", %.1f times slower than on CPUs of their own" % slow if slow > 1.0 else "",
+                          ", %.1f times slower than on CPUs of their own" % pace if pace > 1.0 else "",
                           ", " + info["error"] if info.get("error") else ""))
         return info
 

@@ -561,9 +561,12 @@ def _detached(cmd, cwd, log, attached_ok=True):
 
 
 # ---------------------------------------------------------------- a folder of the user's alone (Windows)
-# SIDs of the groups whose write access makes a folder the machine's other users' too: Everyone, Authenticated Users,
-# Users, Interactive. A folder under C:\ (C:\read-page, the ASCII home OCR may need) inherits Authenticated Users'
-# Modify; a home under the profile has the profile's ACL - its user, SYSTEM, Administrators.
+# SIDs whose write access leaves a folder the user's own: SYSTEM, Administrators, and CREATOR OWNER - whoever makes a
+# file inside, the user here (with the user's own SID, user_sid). Any other that may write makes it others' too
+# (KNOWN-ISSUES 355): a folder under C:\ (C:\read-page, the ASCII home OCR may need) inherits Authenticated Users'
+# Modify, a company's share or folder a domain group's; a home under the profile has the profile's ACL - its user,
+# SYSTEM, Administrators. _OTHERS are the groups the command takes out: Everyone, Authenticated Users, Users, Interactive.
+_KEEPS = ("S-1-5-18", "S-1-5-32-544", "S-1-3-0")
 _OTHERS = ("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
 _WRITE = 0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x10000 | 0x40000 | 0x80000 | 0x10000000 | 0x40000000
 _OURS = {"setup.json", "setup.log", "setup-detail.log", "setup.lock", "setup.state", "setup.started", "setup-check.json",
@@ -610,14 +613,19 @@ def user_sid():
         return ""
 
 
-def others_write(path):
-    """Windows: whether the machine's other users may write in this folder - its DACL lets Everyone, Authenticated
-    Users, Users or Interactive add or change something (or it has none); False elsewhere, None where it cannot be read."""
+def write_sids(path, me=None):
+    """Windows: the SIDs an allowed ACE of this folder's DACL lets add or change something in it, but for this user's
+    (`me`, else user_sid), SYSTEM's, the administrators' and CREATOR OWNER's - a domain group, another local group or
+    another user counts (KNOWN-ISSUES 355: Everyone, Authenticated Users, Users and Interactive alone did) -, sorted;
+    ["*"] for no DACL at all (everyone may do anything); [] elsewhere; None where it cannot be read. An ACE that only
+    the files inside inherit counts too: what --setup puts there would be theirs to change."""
     if os.name != "nt":
-        return False
+        return []
     try:
         import ctypes
         from ctypes import wintypes
+        me = user_sid() if me is None else me
+        keeps = set(_KEEPS) | ({me} if me else set())
         advapi = ctypes.WinDLL("advapi32", use_last_error=True)
         dacl, sd = ctypes.c_void_p(), ctypes.c_void_p()
         advapi.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, ctypes.c_void_p,
@@ -627,31 +635,76 @@ def others_write(path):
             return None                                                     # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION
         try:
             if not dacl.value:
-                return True                                                 # no DACL at all: everyone may do anything
+                return ["*"]                                                # no DACL at all: everyone may do anything
             count = ctypes.cast(dacl.value + 4, ctypes.POINTER(ctypes.c_ushort))[0]      # ACL.AceCount
             advapi.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
+            found = set()
             for i in range(count):
                 ace = ctypes.c_void_p()
                 if not advapi.GetAce(dacl, i, ctypes.byref(ace)):
                     continue
-                if ctypes.cast(ace, ctypes.POINTER(ctypes.c_ubyte))[0] != 0:      # ACCESS_ALLOWED_ACE_TYPE alone
+                # ACCESS_ALLOWED_ACE and its conditional form (ACCESS_ALLOWED_CALLBACK_ACE): the SID after the mask
+                if ctypes.cast(ace, ctypes.POINTER(ctypes.c_ubyte))[0] not in (0, 9):
                     continue
                 mask = ctypes.cast(ace.value + 4, ctypes.POINTER(ctypes.c_uint32))[0]
-                if mask & _WRITE and _win_sid_text(ace.value + 8) in _OTHERS:
-                    return True
-            return False
+                sid = _win_sid_text(ace.value + 8) if mask & _WRITE else ""
+                # (where this user's SID cannot be read, the four groups alone, as before: its own ACE is no other's)
+                if sid and sid not in keeps and (me or sid in _OTHERS):
+                    found.add(sid)
+            return sorted(found)
         finally:
             ctypes.windll.kernel32.LocalFree(sd)
     except Exception:                                          # noqa: BLE001
         return None
 
 
+def others_write(path, me=None):
+    """Windows: whether anyone but this user, SYSTEM and the administrators may write in this folder (write_sids);
+    False elsewhere, None where it cannot be read."""
+    sids = write_sids(path, me)
+    return None if sids is None else bool(sids)
+
+
+def volume_acls(path):
+    """Windows: whether the volume of `path` keeps permissions (NTFS and ReFS do: FILE_PERSISTENT_ACLS) and its file
+    system's name - (False, "exFAT") for a USB stick's, where no ACL is kept and icacls cannot make a folder anyone's
+    alone; (None, "") where it cannot be told, and elsewhere."""
+    if os.name != "nt":
+        return None, ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetVolumePathNameW.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+        k32.GetVolumeInformationW.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD,
+                                              ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD),
+                                              ctypes.POINTER(wintypes.DWORD), wintypes.LPWSTR, wintypes.DWORD)
+        root, name, flags = ctypes.create_unicode_buffer(1024), ctypes.create_unicode_buffer(64), wintypes.DWORD()
+        if not k32.GetVolumePathNameW(path, root, 1024) or not k32.GetVolumeInformationW(
+                root.value, None, 0, None, None, ctypes.byref(flags), name, 64):
+            return None, ""
+        return bool(flags.value & 0x8), name.value
+    except Exception:                                          # noqa: BLE001
+        return None, ""
+
+
+def _home_entries(d):
+    """The entries --setup keeps in the folder d, by their names (_OURS): what an icacls cut off while it carried the
+    folder's new rights down left with their old ones (KNOWN-ISSUES 355)."""
+    try:
+        return [os.path.join(d, n) for n in sorted(os.listdir(d)) if n in _OURS]
+    except OSError:
+        return []
+
+
 def secure_home(d, new=False, profile=None):
     """Windows: the folder --setup puts programs in must be this user's alone - the machine's other users could
     otherwise replace python.exe, site-packages or the bytecode a read runs. A home under the profile is (the profile's
-    ACL); one elsewhere that others may write in is made this user's, SYSTEM's and the administrators' alone where it
-    is the skill's own (new, or nothing in it but what --setup keeps), else named with the command that would. What to
-    say ('' for nothing)."""
+    ACL); one elsewhere that others may write in - the folder, or one of the entries --setup keeps there, which an
+    icacls cut off while it carried the folder's new rights down leaves with their old ones - is made this user's,
+    SYSTEM's and the administrators' alone where it is the skill's own (new, or nothing in it but what --setup keeps),
+    else named with the command that would; one on a volume that keeps no permissions (FAT, exFAT) is named, with no
+    command, for none would work there (KNOWN-ISSUES 355). What to say ('' for nothing)."""
     if os.name != "nt":
         return ""
 
@@ -661,16 +714,30 @@ def secure_home(d, new=False, profile=None):
         return os.path.normcase(os.path.realpath(os.path.abspath(p)))
 
     profile = full(profile or os.path.expanduser("~")).rstrip(os.sep) + os.sep
-    if full(d).startswith(profile) or others_write(d) is not True:
+    if full(d).startswith(profile):
         return ""
+    keeps, fs = volume_acls(d)
+    if keeps is False:
+        return ("warning: %s is on a volume that keeps no permissions (%s): the machine's other users can change the "
+                "programs --setup puts there, and no command can make it yours alone; a READ_PAGE_HOME on a volume that "
+                "keeps them (NTFS, as your profile's) would be" % (d, fs or "no ACLs"))
     sid = user_sid()
+
+    def loose():
+        """The other SIDs that may write in the folder or in an entry --setup keeps there; None where none may."""
+        got = [write_sids(p, sid) for p in [d] + _home_entries(d)]
+        return sorted(set(s for g in got if g for s in g)) or None
+    others = loose()
+    if not others:
+        return ""
+    removed = sorted(set(_OTHERS) | set(s for s in others if s != "*"))
     cmd = ["icacls", d, "/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % (sid or "<your SID>"), "/grant:r",
-           "*S-1-5-18:(OI)(CI)F", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "/remove:g"] + ["*" + s for s in _OTHERS] + ["/Q"]
+           "*S-1-5-18:(OI)(CI)F", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "/remove:g"] + ["*" + s for s in removed] + ["/Q"]
     ours = new or set(n for n in os.listdir(d) if not n.startswith(".write-check.")) <= _OURS
     if sid and ours:
         try:
             p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
-            if p.returncode == 0 and others_write(d) is False:
+            if p.returncode == 0 and loose() is None:
                 return ("%s is outside your profile, and the machine's other users could write in it (it took the ACL "
                         "of its parent): it is yours alone now (yours, SYSTEM's and the administrators')" % d)
         except (OSError, subprocess.SubprocessError):
