@@ -101,13 +101,13 @@
   linear, which the suites check by the ratio of two sizes' times, not by seconds. A tag's name is read in ASCII
   alone, as a browser reads it: Python's case folding took U+017F, U+0131 and U+0130 for s and i, and a `<noscript>`
   holding `</scr` + U+0131 + `pt>` made the read an error (a KeyError).
-- **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
+- **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
   the logs said nothing more. `tests/harness.py`'s `run_read`
   now puts the stacks of every thread of such a read into the error it raises - on POSIX through
   `PYTHONFAULTHANDLER` and a SIGABRT, on Windows through the read's own `READ_PAGE_TEST_STACKS_AFTER` (a test hook a
   user never sets). A read that had ended while a process it started still held its output open is said so, and
-  that process is not waited for. The wait itself is found and bounded next.
+  that process is not waited for. The wait itself was curl_cffi's (KNOWN-ISSUES 411, below).
 - **The debug log asks no WMI** (KNOWN-ISSUES 407): with `READ_PAGE_DEBUG` or `READ_PAGE_DEBUG_DIR`, every read's run
   line named the machine through `platform` - on Windows under Python 3.12 and newer four WMI queries, 47 ms a read,
   and a COM thread left to the exit. The system and the machine come from `sys.getwindowsversion()` and the
@@ -121,6 +121,12 @@
   marked now: no helper process starts after it, and a tier the read did not wait for stops at its next step (no
   snapshot, no further paid reader). Closing the worker's stdin is bounded (2 s), so a launcher between the read
   and node - a shim the kill ends alone - no longer holds the read's end.
+- **A read on an old curl_cffi no longer hangs** (KNOWN-ISSUES 411): before 0.15 (0.13 is the newest for Python
+  3.9) curl_cffi's streamed request adds a callback to a transfer that may have ended already; it then ran in the
+  read's own thread and waited there, for good, for that thread - the read never answered, and an agent's call hung
+  with it. In WSL in CI's shape `tests/sources.py` hung so 1 run in 45. Such a curl_cffi is passed over now: the
+  HTTP step reads as with curl alone, and `--caps`, `--setup`'s report and the answer's `improve:` say why
+  (`--setup` installs 0.17; 0.15 needs Python 3.10) - first, ahead of a paid reader, on a page that refused it.
 - **A PDF's long steps run window by window** (KNOWN-ISSUES 400): a PDF's tables and the pages OCR reads were done for
   the whole document before the first answer - GPT-3's 33 table pages 7-11 s here -, and a scan's text stopped at its
   third page, the rest not in it at all. Now the pages an answer prints are laid out and read before it prints them,

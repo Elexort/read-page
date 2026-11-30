@@ -2255,6 +2255,100 @@ def main():
     check("worker: close() returns within its bounds when the pipe outlives the process it killed (KNOWN-ISSUES 409)",
           back and took < 10, "close() %s after %.1f s" % ("returned" if back else "still waiting", took))
 
+    # ------------------------------------------------ an old curl_cffi's streamed request holds no read (KNOWN-ISSUES 411)
+    # curl_cffi's stream request before 0.15 hands the transfer to its session's pool, then adds a callback to it; when
+    # the transfer had ended by then, the callback ran at once in the read's thread and waited there for what that
+    # thread sets afterwards - for good (the hunt of row 410: 1 in 45 runs of tests/sources.py under CI's Python 3.9,
+    # whose newest curl_cffi is 0.13). Here every transfer ends inside the pool's submit(): the race, every time.
+    gate11 = getattr(mods, "older_than", None)
+    floor11 = getattr(mods, "CFFI_STREAMS_FROM", (0, 15))
+    check("curl_cffi: 0.12, 0.13 and 0.14 are older than the first whose stream request has no race, 0.15 and "
+          "an unknown one are not (KNOWN-ISSUES 411)", gate11 is not None and floor11 == (0, 15)
+          and [gate11(v, floor11) for v in ("0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.17.0", "")]
+          == [True, True, True, False, False, False], str(floor11))
+    # a page that refused the HTTP step, read without the passed-over curl_cffi: the answer's two gap lines name it,
+    # with --setup, ahead of a paid reader; with no curl_cffi passed over the paid reader stays
+    c11 = json.loads(json.dumps(mods.caps()))
+    c11["libs"]["curl_cffi"], c11["passed"] = False, {"curl_cffi": "0.13.0"}
+    c11["keys"] = {k: False for k in c11.get("keys") or {}}
+    _m11, im11 = mods.gaps(c11, {"blocked": True})
+    c11b = dict(c11, passed={})
+    c11b["libs"] = dict(c11["libs"], curl_cffi=True)
+    _m11b, im11b = mods.gaps(c11b, {"blocked": True})
+    first11 = sorted(im11, key=lambda i: not i.get("recommended"))[:1]
+    check("curl_cffi passed over and a page refused the HTTP step: improve names it first, with --setup's fix "
+          "(KNOWN-ISSUES 411)", bool(first11) and first11[0]["what"] == "http-client"
+          and "0.13.0 passed over" in first11[0].get("gain", "") and "blocked-pages" in [i["what"] for i in im11]
+          and [i["what"] for i in im11b][:1] == ["blocked-pages"],
+          "%s | without: %s" % ([i["what"] for i in im11], [i["what"] for i in im11b]))
+    try:
+        import concurrent.futures
+        import curl_cffi.requests.session as cffi_session
+    except ImportError:
+        cffi_session = None
+    if cffi_session is None:
+        print("SKIP %-58s %s" % ("curl_cffi: a read's HTTP step under the race (KNOWN-ISSUES 411)", "no curl_cffi"))
+    else:
+        body11 = page(para(400), "At once")
+        srv11, port11, _ = serve({"/at-once": (200, {"Content-Type": "text/html; charset=utf-8"}, body11)})
+
+        class AtOnce:
+            def __init__(self, *a, **k):
+                pass
+
+            def submit(self, fn, *a, **k):
+                f = concurrent.futures.Future()
+                f.set_running_or_notify_cancel()
+                try:
+                    f.set_result(fn(*a, **k))
+                except BaseException as e:
+                    f.set_exception(e)
+                return f
+
+            def shutdown(self, *a, **k):
+                pass
+        ver11 = mods.dist_version("curl_cffi") if hasattr(mods, "dist_version") else ""
+        old11 = bool(gate11 and gate11(ver11, floor11))
+        old_tpe, old_caps = cffi_session.ThreadPoolExecutor, mods._CAPS_RUN.get("c")
+        old_pub = os.environ.get("READ_PAGE_TEST_PUBLIC_HOST")
+        os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = "127.0.0.1"       # a public host: the curl_cffi step is taken
+        got11 = {}
+        try:
+            caps11 = mods._CAPS_RUN["c"] = mods.caps(fresh=True)
+            cffi_session.ThreadPoolExecutor = AtOnce
+
+            def get11():
+                got11.update(mods._fetch_once("http://127.0.0.1:%d/at-once" % port11, workdir=tmp))
+            t11 = threading.Thread(target=get11, daemon=True)
+            t11.start()
+            t11.join(30)
+        finally:
+            cffi_session.ThreadPoolExecutor = old_tpe
+            mods._CAPS_RUN["c"] = old_caps
+            if old_pub is None:
+                os.environ.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
+            else:
+                os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = old_pub
+            srv11.shutdown()
+        body = got11.get("body") or b""
+        if not body and got11.get("path"):
+            with open(got11["path"], "rb") as f:
+                body = f.read()
+        engine11 = got11.get("engine") or ""
+        check("curl_cffi %s: a read's HTTP step comes back with the page when every transfer ends before its "
+              "callback is added - %s (KNOWN-ISSUES 411)" % (ver11 or "?", "curl_cffi passed over" if old11 else
+                                                             "curl_cffi's own"),
+              not t11.is_alive() and body == body11
+              and engine11 == ("http:curl" if old11 else "http:curl_cffi"),
+              "%s, %s, %d of %d bytes" % ("came back" if not t11.is_alive() else "still waiting after 30 s",
+                                          engine11 or "no engine", len(body), len(body11)))
+        row11 = next((r for r in mods.setup_rows(caps11) if r[0] == "curl_cffi"), None)
+        check("curl_cffi %s: --caps and --setup's report say %s (KNOWN-ISSUES 411)" % (
+                  ver11 or "?", "it is passed over and why" if old11 else "it is used"),
+              row11 is not None and (row11[1] is False and "passed over" in row11[3] and "0.15" in row11[3]
+                                     if old11 else row11[1] is True and "passed over" not in row11[3]),
+              str(row11 and row11[3])[:100])
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1

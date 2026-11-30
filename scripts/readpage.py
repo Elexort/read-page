@@ -190,6 +190,32 @@ HTML_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8"
 # Order matters: newest first, then older pinned fingerprints that sites have not blocked yet.
 IMPERSONATIONS = ("chrome151", "firefox135", "safari184", "chrome124")   # HTTP_ATTEMPTS cap
 IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
+# curl_cffi's streamed request before 0.15 (0.12-0.14; 0.13 is the newest for Python 3.9) hands the transfer to its
+# pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
+# which waited there for itself, for good (KNOWN-ISSUES 411). Such a curl_cffi is passed over (caps()).
+CFFI_STREAMS_FROM = (0, 15)
+
+
+def dist_version(mod):
+    """The version of the package `import mod` loads, from the name of the .dist-info folder beside it; "" where
+    none says (an egg, a source tree). 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13."""
+    try:
+        import importlib.util as u
+        site = os.path.dirname(os.path.dirname(u.find_spec(mod).origin))
+        pat = re.compile(r"(?i)^%s-([0-9][^-]*)\.dist-info$" % mod.replace("_", "[-_.]"))
+        for n in os.listdir(site):
+            m = pat.match(n)
+            if m:
+                return m.group(1)
+    except Exception:                                         # noqa: BLE001
+        pass
+    return ""
+
+
+def older_than(version, floor):
+    """`version` ("0.13.0") is older than `floor` ((0, 15)); an unknown one is not."""
+    nums = tuple(int(x) for x in re.findall(r"\d+", version or "")[:3])
+    return bool(nums) and nums < tuple(floor)
 
 
 def curl_cffi_requests():
@@ -1155,7 +1181,7 @@ def caps(fresh=False):
             with open(path, encoding="utf-8") as fh:
                 kept = json.load(fh)
             d = kept.get("caps") or {}
-            if (now() - float(kept.get("at") or 0) < CAPS_TTL and kept.get("key") == _caps_key(d)
+            if (now() - float(kept.get("at") or 0) < CAPS_TTL and kept.get("key") == _caps_key(d) and "passed" in d
                     and all(os.path.exists(b.get("path") or "") for b in d.get("browsers") or [])):
                 d["keys"] = _keys_now()            # a key exported a minute ago counts
                 return d
@@ -1221,6 +1247,12 @@ def _caps_now():
     libs = {m: have(m) for m in ("trafilatura", "html2text", "pymupdf", "curl_cffi", "patchright", "playwright",
                                  "markdownify", "readability", "youtube_transcript_api", "PIL", "tesserocr",
                                  "pymupdf4llm", "onnxruntime")}
+    passed = {}                       # installed, and passed over: what it is and why
+    if libs["curl_cffi"]:
+        v = dist_version("curl_cffi")
+        if older_than(v, CFFI_STREAMS_FROM):
+            libs["curl_cffi"] = False     # the HTTP step reads as without it (KNOWN-ISSUES 411)
+            passed["curl_cffi"] = v
     ocr_error = ""
     if libs["tesserocr"]:
         # tesserocr carries tesseract itself; its languages are the packs in READ_PAGE_TESSDATA
@@ -1236,6 +1268,7 @@ def _caps_now():
         "at": now(),
         "python": sys.version.split()[0],
         "libs": libs,
+        "passed": passed,
         "ocr_langs": langs,
         "ocr_error": ocr_error,
         "tessdata": _TESSDATA.get("dir") or "",
@@ -1279,11 +1312,14 @@ def setup_rows(c):
     else:
         bfix = ""
     extractors = bool(cli.get("defuddle") or libs.get("trafilatura") or libs.get("readability"))
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
     rows = [
         ("curl", bool(cli.get("curl")), os_install("curl"),
          "the last-resort fetch when nothing else answers"),
-        ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install curl_cffi"),
-         "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
+        ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install -U curl_cffi" if old else
+                                                       "pip install curl_cffi"),
+         ("%s is passed over: before 0.15 its request can hang a read (0.15 needs Python 3.10); " % old if old else "")
+         + "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
         ("defuddle", bool(cli.get("defuddle")), fix("defuddle", "npm install -g defuddle"),
          "best text on docs pages; keeps picture positions"),
         ("trafilatura", bool(libs.get("trafilatura")), fix("trafilatura", "pip install trafilatura"),
@@ -10773,12 +10809,20 @@ def gaps(c, ctx):
     libs, cli = c["libs"], c["cli"]
     fix = ownenv.fix                 # `readpage.py --setup` where it installs the engine here
     spec_m, spec_i, gen_m, gen_i = [], [], [], []
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
+    cffi_fix = fix("curl_cffi", "pip install -U curl_cffi" if old else "pip install curl_cffi")
+    cffi_old = "curl_cffi %s passed over (before 0.15 its request can hang a read; 0.15 needs Python 3.10): " % old \
+        if old else ""
     if not (libs.get("curl_cffi") or cli.get("curl")):
-        gen_m.append({"what": "http-client", "fix": fix("curl_cffi", "pip install curl_cffi"),
-                      "gain": "fetch at all (urllib only)"})
+        gen_m.append({"what": "http-client", "fix": cffi_fix, "gain": cffi_old + "fetch at all (urllib only)"})
+    elif old and ctx.get("blocked"):
+        # this page refused the HTTP step, which read without the curl_cffi that passes TLS walls: the free fix is
+        # this page's, ahead of a paid reader (the answer has two lines for gaps)
+        spec_i.append({"what": "http-client", "recommended": True, "fix": cffi_fix,
+                       "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
     elif not libs.get("curl_cffi"):
-        gen_i.append({"what": "http-client", "fix": fix("curl_cffi", "pip install curl_cffi"),
-                      "gain": "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+        gen_i.append({"what": "http-client", "fix": cffi_fix,
+                      "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
     if not (cli.get("defuddle") or libs.get("trafilatura") or libs.get("html2text")):
         gen_m.append({"what": "extractor", "fix": fix("defuddle", "npm install -g defuddle"),
                       "gain": "page text instead of a tag strip"})
@@ -12865,6 +12909,10 @@ def read(args):
                        "why": env.get("why") or "", "python": sys.executable}}
         if c.get("ocr_error"):
             out["ocr_error"] = c["ocr_error"]      # tesserocr is installed and does not start
+        old = (c.get("passed") or {}).get("curl_cffi")
+        if old:                                    # installed, and passed over (KNOWN-ISSUES 411)
+            out["passed"] = {"curl_cffi": "%s is passed over: before 0.15 its request can hang a read (0.15 needs "
+                                          "Python 3.10) - %s" % (old, ownenv.fix("curl_cffi", "pip install -U curl_cffi"))}
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return 0
     if not args.url:

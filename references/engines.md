@@ -95,6 +95,9 @@ every fingerprint is refused, plain `curl` gets one try: Hacker News answers 419
 handshake and the page to curl. The list is filtered
 at runtime against the targets this `curl_cffi` build actually has, so an old version degrades to
 `chrome124/120` instead of crashing. macOS uses `safari184 -> chrome151_macos -> ...`.
+A `curl_cffi` older than 0.15 is passed over altogether (KNOWN-ISSUES 411): its streamed request
+could wait for itself and hold the read for good, so the HTTP step reads as with `curl` alone, and
+`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17.
 
 Two rules taken from measurement and from the curl_cffi FAQ:
 
