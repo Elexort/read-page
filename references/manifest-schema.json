@@ -316,6 +316,10 @@
           "enum": ["reader", "archive", "browser"],
           "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no document it came from (Chrome's --dump-dom, a page that moved while its DOM was taken): the url: line says so, and the copy is not saved under url.final (a browser's text never is)"
         },
+        "browser_step": {
+          "type": "string",
+          "description": "a document's address answered with a page a browser passes before the file (PMC's \"Preparing to download ...\", a proof of work its script solves): the browser took the step, and the server sent the document to the cookie it set; what the page said"
+        },
         "network": {
           "type": "string"
         },

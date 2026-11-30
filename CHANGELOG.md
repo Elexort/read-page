@@ -36,6 +36,10 @@
   "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert, role alert or status outside the
   article, and a short notice about the visitor's browser, are chrome for the trim of a text's start - by their role
   and their words: nothing leaves the text for being hidden (a tab's, a section's, a details' text is the page's).
+- **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
+  "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read
+  was `empty` and a second read got the PDF. The browser takes the step - the page goes on to a download, or leaves
+  an empty document -, and the server is asked again with its cookies.
 
 ## 0.5.2 - 2026-11-30
 

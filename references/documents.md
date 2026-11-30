@@ -6,6 +6,13 @@ the extension alone. An archive says what it is in its own `mimetype` file: `app
 is an EPUB, `...opendocument.text` an ODT (an archive used to be an EPUB whatever its `mimetype`, and an ODT came
 out `empty`).
 
+A document's address may answer with a page a browser passes before the file: PMC's supplementary PDFs answer
+"Preparing to download ...", a proof of work the page's script solves before it sets a cookie and loads the PDF. Such
+a page - a document's address, an HTML answer of a few words with a script - is taken by the browser first; once the
+page goes on to a download, the browser's cookies are stored and the server is asked again, and its answer is read
+when it is the document (`signals.browser_step` says what the page said; KNOWN-ISSUES 424). A step that needs a
+person - a challenge to solve, a click, a form - is no such page: it stays what it is.
+
 A file on this machine goes through the same converters: the CLI takes a path or
 a `file://` URL, and nothing goes to the network - no reader, archive, browser or picture download.
 The file is copied, never moved. Over MCP only a file inside read-page's own folders is read (a

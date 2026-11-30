@@ -4240,6 +4240,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         end = t_page + load_cap
         inflight = set()
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
+        files = []              # the page went on to a file: a step a browser passes first (PMC's, KNOWN-ISSUES 424)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
             page.on("requestfinished", lambda q: inflight.discard(q))
@@ -4261,6 +4262,12 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("browser: request listeners", _dbg_e)
         try:
+            # a Python function, not a bound builtin: Playwright marks the handler it is given, and list.append takes
+            # no mark (the listeners after it went unregistered)
+            page.on("download", lambda d: files.append(d))
+        except Exception as _dbg_e:                            # noqa: BLE001
+            debuglog.exc("browser: download listener", _dbg_e)
+        try:
             # a wall's challenge that has not even loaded in 10 s is looping (wildberries once held
             # the whole 20 s); a page that loads keeps the full budget for the settle rule
             resp = page.goto(url, wait_until="domcontentloaded", timeout=max(1000, int(
@@ -4278,8 +4285,12 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         waited = ""
         polls = late_polls = 0
         last_key, last_t = None, loaded
+        had_text = False         # the page showed words once: a page they leave for nothing went on to a file
         while now() < end:
             page.wait_for_timeout(100)
+            if files:
+                waited = "a file"                  # the page went on to a download: nothing more comes into its DOM
+                break
             try:
                 chars, msize, mhead, chl = page.evaluate(settle.PROBE)
             except Exception as _dbg_e:                    # the page navigated under us (SPA redirect)
@@ -4287,6 +4298,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                 page.wait_for_timeout(300)
                 continue
             t_poll = now()
+            had_text = had_text or int(chars or 0) > 0
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
             if debuglog.enabled():
@@ -4364,7 +4376,23 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
             t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
         inside = sorted(set(inside_watch or []))
-        return {"html": html, "inner": inner, "visible": visible, "waited": waited,
+        got_file = None
+        if files:
+            # the file is the server's to send again, now that the browser holds the cookie the step set: this copy
+            # stops here (a 7.6 MB PDF twice was the alternative)
+            d = files[0]
+            got_file = {"url": str(getattr(d, "url", "") or ""), "name": str(getattr(d, "suggested_filename", "") or "")}
+            try:
+                d.cancel()
+            except Exception as _dbg_e:                    # noqa: BLE001
+                debuglog.exc("browser: download cancel", _dbg_e)
+            debuglog.log("browser", what="download", url=debuglog.mask_url(got_file["url"]), name=got_file["name"])
+        # ... or the page's words went and nothing came instead: PMC's step page, read live on 2026-11-30, left an
+        # empty document and no download the browser told of, its cookie stored (KNOWN-ISSUES 424)
+        emptied = bool(had_text and not got_file and not (inner or "").strip()
+                       and not re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<[^>]+>", "", html or "").strip())
+        return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
+                "emptied": emptied,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
                 "status": status or None, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
                 "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
@@ -4435,6 +4463,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
                         out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
+                        if out.get("download") or out.get("emptied"):
+                            # the read asks the server for the file at once, with the cookie the page's step set
+                            save_browser_cookies(ctx, url)
                         box["out"] = out
                         ready.set()                  # the read goes on; the browser closes here
                     finally:
@@ -8719,6 +8750,52 @@ class Background:
         return self.box["v"]
 
 
+class _Given(object):
+    """A tier's answer already in hand, where a Background is waited for (result())."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def result(self):
+        return self.value
+
+
+STEP_VISIBLE = 300             # a step page's characters: "Preparing to download ...", a link or two
+STEP_LEFT = 20                 # seconds a read needs left for the step and the document after it
+
+
+def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
+    """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
+    PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
+    PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
+    stored, got the 7.6 MB PDF (STRESS-FINDINGS 43). The step is a page of a few words with a script; the browser
+    loads it, and it was passed when the page went on to a download, or left its words for an empty document with no
+    download the browser told of (PMC's, read live): the server is asked again with the browser's cookies, and its
+    answer counts when it is the document. No person's step is taken - a challenge to solve, a form,
+    a click stay what they are. Returns (the server's new answer or None, what was found, the browser's answer for the
+    browser tier to take instead of a second launch, or None) (KNOWN-ISSUES 424)."""
+    if "browser" in SKIP or not (c.get("browsers") or []):
+        return None, "", None
+    page = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
+    if len(visible_text(page)) >= STEP_VISIBLE or not re.search(r"(?i)<script\b", page):
+        return None, "", None
+    if budget.left() < STEP_LEFT:
+        return None, "no time left for a step a browser takes", None
+    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
+    got = (r or {}).get("download") or {}
+    if not got and not (r or {}).get("emptied"):
+        return None, "", (r, err)              # a page and no file: the browser tier takes this answer as it is
+    there = got.get("url") or url
+    if there != url and hop_refused(url, there):
+        there = url                           # the file's address is checked as a redirect is
+    f2 = fetch_http(there, download, workdir)
+    k2, _conflict = detect_kind(f2.get("head") or body_bytes(f2, 512), f2.get("ct"), urllib.parse.urlparse(there).path)
+    if k2 not in ("pdf", "zip", "rtf") or (f2.get("status") or 0) >= 400 or not (f2.get("body") or f2.get("path")):
+        return None, "the browser passed the page to a file, and the server still sent no document", (r, err)
+    said = title_of(page) or first_heading(page) or "a page of a few words"
+    return f2, "a page a browser passes before the file (\"%s\"): the browser took it" % said[:80], None
+
+
 def bounded(seconds, fn, *a, **k):
     """fn(*a, **k) for at most `seconds`: (result, None), or (None, the exception), or (None, a
     TimeoutError) when it took longer. The call itself keeps running in a daemon thread until its
@@ -11921,6 +11998,24 @@ def read(args):
 
     kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
                                       urllib.parse.urlparse(url).path)
+    if kind == "html" and type_conflict and not local and not network_fail and (f["status"] or 0) < 400:
+        # a document's address answered with a page a browser passes on its way to the file - PMC's "Preparing to
+        # download ...", a proof of work its script solves before it sets a cookie and loads the PDF: the browser takes
+        # the step, and the server sends the file to the cookie it set (KNOWN-ISSUES 424)
+        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render)
+        if step_render is not None:
+            early_render = _Given(step_render)      # a page and no document: the browser tier takes this answer
+        if f2 is not None:
+            f = f2
+            manifest["chain"]["tried"] += ["browser:step", f["engine"] or "http"]
+            manifest["signals"]["browser_step"] = step_why
+            size = int(f.get("size") or len(f.get("body") or b""))
+            manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
+                                   etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
+                                              urllib.parse.urlparse(url).path)
+        elif step_why:
+            manifest["chain"]["skipped"].append({"tier": "browser step", "why": step_why})
     shot_entries, shot_needed, shot_why = [], 0, ""      # filled by the browser tier or by pdf_shots()
     if type_conflict:
         manifest["signals"]["type_conflict"] = True

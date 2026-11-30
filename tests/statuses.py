@@ -837,6 +837,60 @@ try:
     check("... in its words: --alternate gets no more, no reader's flag, the public readers are not asked as the URL "
           "may carry a secret", "--alternate gets no more" in said and "--force-external" not in said
           and "may carry a secret (a token= parameter)" in said, said[-200:])
+    # a PDF's address that answers a page a browser passes before the file (KNOWN-ISSUES 424)
+    # PMC's supplementary PDF answers a page a browser passes first: a proof of work its script solves, a cookie, then the
+    # file; the first read was `empty` on the page's three words (STRESS-FINDINGS 43). The page goes on to the file - a
+    # download - or, as PMC's did when read live, leaves an empty document. STEP_PDF is made below, with pymupdf
+    STEP_PDF = {}
+
+    def step_page(then):
+        def handler(h):
+            has = "step-pass=1" in (h.headers.get("Cookie") or "")
+            body, ctype = ((STEP_PDF.get("pdf") or b"", "application/pdf") if has else (
+                ("<html><head><title>Preparing to download ...</title></head><body><div id='main'><h1>Preparing to "
+                 "download ...</h1><p id='discl'><a href='/disclosure'>Vulnerability Disclosure</a></p></div><script>"
+                 "setTimeout(function () { document.cookie = 'step-pass=1; path=/; max-age=18000'; %s }, 300);"
+                 "</script></body></html>" % then).encode("utf-8"), "text/html; charset=utf-8"))
+            h.send_response(200)
+            h.send_header("Content-Type", ctype)
+            h.send_header("Content-Length", str(len(body)))
+            h.send_header("Connection", "close")
+            h.end_headers()
+            if h.command != "HEAD":
+                h.wfile.write(body)
+            h.close_connection = True
+        return handler
+    r_["/articles/instance/8387230/bin/supplement_ESM.pdf"] = step_page("location.reload();")
+    r_["/articles/instance/8387230/bin/supplement_ESM2.pdf"] = step_page("document.open(); document.close();")
+    try:
+        import pymupdf
+        doc = pymupdf.open()
+        pg = doc.new_page()
+        pg.insert_text((72, 72), "STEP-PDF-MARKER the supplementary information of the article.", fontsize=11)
+        for i in range(12):
+            pg.insert_text((72, 100 + 18 * i), "Line %d of the supplement, ordinary prose for the reader." % i,
+                           fontsize=10)
+        STEP_PDF["pdf"] = doc.tobytes()
+    except ImportError:
+        STEP_PDF.clear()
+    for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pdf", "leaves an empty page")):
+        step_name = ("424: a PDF's address that answers a page a browser passes first (\"Preparing to download ...\", "
+                     "a script that sets a cookie and %s) is read as the PDF on the first read" % how)
+        if not STEP_PDF:
+            check.skip(step_name, "pymupdf is not installed in the suite's Python")
+            continue
+        r = run_read(s.public.url("/articles/instance/8387230/bin/" + path))
+        tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
+        sig = r.manifest.get("signals") or {}
+        if not re.search(r"browser:(playwright|patchright)|browser:step", tried):
+            # Chrome's --dump-dom, the way without Playwright (CI's Python 3.9 job), tells of no download and gives no
+            # cookies: no step can be taken there, and the read is what it was
+            check.skip(step_name, "no Playwright browser here (%s)" % tried)
+            continue
+        check(step_name, status(r) == "ok" and "STEP-PDF-MARKER" in r.file("content.md")
+              and str((r.manifest.get("content") or {}).get("engine") or "").startswith("document")
+              and "Preparing to download" in str(sig.get("browser_step")),
+              "%s | %s | %s | %s" % (status(r), tried, sig.get("browser_step"), r.file("content.md")[:80]))
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
     content, first = r.file("content.md"), r.text.split("\n")[0]
     check("336: a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "
