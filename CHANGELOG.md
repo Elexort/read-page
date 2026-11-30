@@ -154,6 +154,9 @@
   line named the machine through `platform` - on Windows under Python 3.12 and newer four WMI queries, 47 ms a read,
   and a COM thread left to the exit. The system and the machine come from `sys.getwindowsversion()` and the
   environment now: 0.4 ms, the same strings.
+- **A local text file starts no node process** (KNOWN-ISSUES 408): a local .txt, .md, .csv or .json started the
+  defuddle worker that a file read as text never uses; on one CPU a note's read takes 0.64 s now, 0.84 before. A
+  local HTML page and every remote address still start it as the read begins.
 
 ## 0.5.2 - 2026-11-30
 

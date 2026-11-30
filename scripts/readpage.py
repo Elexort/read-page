@@ -2548,6 +2548,7 @@ LOCAL_TYPES = {".html": "text/html", ".htm": "text/html", ".xhtml": "text/html",
                ".markdown": "text/markdown", ".txt": "text/plain", ".json": "application/json",
                ".xml": "text/xml", ".csv": "text/plain", ".pdf": "application/pdf", ".rtf": "application/rtf",
                ".odt": "application/vnd.oasis.opendocument.text"}
+LOCAL_TEXT = ("text/plain", "text/markdown", "application/json")    # a local file read as it is: no extractor
 # a file's extension a bare name is told by (file_like): the local types, the documents' and archives', pictures,
 # sound and video, a notebook's and code's - not those that name many sites (.ai .io .so .sh .pl .me .tv .ly ...)
 FILE_EXTS = frozenset(LOCAL_TYPES) | frozenset(
@@ -11934,9 +11935,11 @@ def read(args):
                      ocr_langs=c.get("ocr_langs") or [], versions=lib_versions())
     if not VIDEO_URL.search(url) and not siteapi.which(url) and not re.search(
             r"(?i)\.(pdf|docx?|xlsx?|pptx?|epub|odt|rtf|zip|png|jpe?g|gif|webp|mp[34]|webm)$",
-            urllib.parse.urlparse(url).path):
+            urllib.parse.urlparse(url).path) and not (
+            local and LOCAL_TYPES.get(os.path.splitext(local)[1].lower()) in LOCAL_TEXT):
         # it loads while the HTTP request is in flight; not for a video, whose subtitles usually
-        # need no extractor (on one weak core it slowed yt-dlp down); it starts later if they do
+        # need no extractor (on one weak core it slowed yt-dlp down), nor for a local file read as text
+        # (a node process for nothing, KNOWN-ISSUES 408); it starts later if they do
         defuddle_worker(wait=False)
     workdir = args.dir or page_dir(url)
     trace("dir", workdir=workdir, explicit=bool(args.dir), refresh=bool(args.refresh))

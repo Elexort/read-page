@@ -1987,6 +1987,34 @@ def main():
     check("debug log: the run line's machine is named with no WMI query, as platform names it (KNOWN-ISSUES 407)",
           env_got.get("queries") == 0 and same_os and env_got.get("machine") == env_got.get("pmachine"), str(env_got))
 
+    # ------------------------------------------------ a local text file starts no defuddle worker (KNOWN-ISSUES 408)
+    # A read started the worker - a node process - as it began, unless its address named a PDF, a document or a
+    # video: a local .txt, .md, .csv or .json too, which is read as text and never extracted. A local HTML page keeps
+    # it, and a text file that turns out to need it starts it when it does.
+    starts = {}
+    had = "defuddle" in mods.SKIP
+    mods.SKIP.add("defuddle")                      # no node at all: the start is what is counted
+    try:
+        words = "Words of a local file on this machine, read as they stand in it. " * 6
+        for ext, body in ((".txt", words + "\n"), (".md", "# Notes\n\n%s\n" % words),
+                          (".csv", "name,note\n" + "".join("row %d,%s\n" % (k, words[:60]) for k in range(8))),
+                          (".json", json.dumps({"note": words}) + "\n"),
+                          (".html", "<html><body><article><h1>Page</h1><p>%s</p></article></body></html>" % words)):
+            src = os.path.join(wdir, "local%s" % ext)
+            with open(src, "w", encoding="utf-8", newline="\n") as f:
+                f.write(body)
+            calls = []
+            rc8, man8, _ = inproc([src, "--dir", os.path.join(wdir, "out" + ext)],
+                                  patch={"defuddle_worker": lambda wait=True, c=calls: c.append(wait)})
+            starts[ext] = (rc8, man8.get("status"), calls.count(False))
+    finally:
+        if not had:
+            mods.SKIP.discard("defuddle")
+    check("local files: a .txt, .md, .csv or .json starts no defuddle worker, an .html still does (KNOWN-ISSUES 408)",
+          all(v[0] == 0 for v in starts.values()) and starts[".html"][2] == 1
+          and not any(starts[e][2] for e in (".txt", ".md", ".csv", ".json")),
+          "; ".join("%s rc %s %s, %d start(s)" % (e, v[0], v[1], v[2]) for e, v in starts.items()))
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1
