@@ -37,6 +37,11 @@ git-ignored, so a contributor may keep a file of their own under that name.
   OpenCode, `file:30000` Claude Code) makes the skill cut its own answer, CLI and MCP alike, the way that harness
   would (`references/answer.md`, For testing the skill). The contract suite runs an answer's `next:` command in
   every shell the machine has (cmd, bash or sh, PowerShell 5.1 and 7): one check a shell.
+- A read that does not end in `tests/harness.py`'s `run_read` time is stopped with the stacks of its threads in the
+  `ReadTimeout` it raises, which a red job's log prints: on POSIX `PYTHONFAULTHANDLER` and a SIGABRT, on Windows the
+  read's own `READ_PAGE_TEST_STACKS_AFTER` (10 s before); they are read from its stderr and its cache's
+  `stderr.log` (KNOWN-ISSUES 410). A read that had ended while a process it started held its output open is said
+  so instead, and that process is not waited for.
 - `tests/cjk.py` is the Chinese, Japanese, Korean and Russian suite (encodings, raw non-ASCII addresses and file
   names, the MCP server's stdin, OCR packs, the languages sent, a Chinese home and cache). On Windows a copy of
   `python.exe` whose application manifest says `<activeCodePage>zh-CN</activeCodePage>` (UpdateResourceW,

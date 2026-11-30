@@ -95,6 +95,13 @@
   times a read; a `<noscript>` of `<style>` or `<script>` tags never closed sent one to its end for each, 8 000 in
   1.3 s. The title line is split and stripped, and a note's code is paired with its closings in one scan - both
   linear, which the suites check by the ratio of two sizes' times, not by seconds.
+- **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
+  `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
+  the logs said nothing more. `tests/harness.py`'s `run_read`
+  now puts the stacks of every thread of such a read into the error it raises - on POSIX through
+  `PYTHONFAULTHANDLER` and a SIGABRT, on Windows through the read's own `READ_PAGE_TEST_STACKS_AFTER` (a test hook a
+  user never sets). A read that had ended while a process it started still held its output open is said so, and
+  that process is not waited for. The wait itself is found and bounded next.
 
 ## 0.5.2 - 2026-11-30
 

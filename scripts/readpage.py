@@ -11472,6 +11472,21 @@ def quiet_stderr():
     return restore
 
 
+def stacks_later():
+    """READ_PAGE_TEST_STACKS_AFTER=<seconds>: a read still running that long after it began prints the stack of
+    every thread to stderr (faulthandler.dump_traceback_later) - the test harness, which has to stop a read that did
+    not end and on Windows cannot ask a process for its stacks from outside, finds there where it sat (KNOWN-ISSUES
+    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it."""
+    after = os.environ.get("READ_PAGE_TEST_STACKS_AFTER", "").strip()
+    if not after:
+        return
+    try:
+        import faulthandler
+        faulthandler.dump_traceback_later(float(after), exit=False)
+    except (ValueError, RuntimeError, OSError):
+        pass
+
+
 def say_error(msg):
     data = ("read-page: %s\n" % msg).encode("utf-8", "replace")
     try:
@@ -11575,6 +11590,7 @@ def ignored_flags(extra, args, known):
 
 
 def main(argv=None):
+    stacks_later()                         # a test harness's: where a read that did not end sat (KNOWN-ISSUES 410)
     # no abbreviations: one name per action. A flag that is not ours does not stop the
     # read: the answer says it was left out (ignored_flags)
     ap = argparse.ArgumentParser(add_help=True, allow_abbrev=False)

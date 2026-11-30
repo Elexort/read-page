@@ -13,6 +13,7 @@ is the target of the "must not reach" tests.
 import http.server
 import json
 import os
+import signal
 import socketserver
 import subprocess
 import sys
@@ -23,6 +24,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPT = os.path.join(SKILL, "scripts", "readpage.py")
+STACKS_MARGIN = 10.0     # s before run_read's timeout: a read still running then prints its threads' stacks (Windows)
 
 # A suite sees only what it sets: the user's own debug log switches (READ_PAGE_DEBUG_DIR stays set
 # for agent runs) would send every read's log elsewhere, and the debug checks found none
@@ -155,10 +157,50 @@ class Run:
             return f.read()
 
 
-def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_dir=True):
+class ReadTimeout(subprocess.TimeoutExpired):
+    """A read that did not end in run_read's time, with the stacks its threads had when it was stopped - in the
+    message a suite's uncaught error prints, so CI's log says where the read sat (KNOWN-ISSUES 410)."""
+
+    def __init__(self, cmd, timeout, output=None, stderr=None, stacks="", ended=None):
+        super().__init__(cmd, timeout, output=output, stderr=stderr)
+        self.stacks, self.ended = stacks, ended
+
+    def __str__(self):
+        if self.ended is not None:
+            # the read had ended: a process it started still held its output open, and nothing was waited for more
+            return ("%s\n-- the read itself had ended (exit code %s): a process it started kept its output open"
+                    % (super().__str__(), self.ended))
+        return "%s\n-- the read's threads when it was stopped:\n%s" % (
+            super().__str__(), self.stacks or "(none printed: no faulthandler output in its stderr or stderr.log)")
+
+
+def thread_stacks(err, log_path):
+    """What faulthandler printed of a read's threads: in its stderr, or in the stderr.log of its cache, where its
+    stderr goes while a page is read (readpage.quiet_stderr). The last dump of each, from its first line on."""
+    try:
+        with open(log_path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 262144))
+            log = f.read()
+    except OSError:
+        log = b""
+    found = []
+    for name, blob in (("stderr", err or b""), ("stderr.log", log)):
+        text = blob.decode("utf-8", "replace")
+        at = max(text.rfind("Fatal Python error"), text.rfind("Timeout ("))
+        if at >= 0:
+            found.append("[%s]\n%s" % (name, text[at:at + 30000].rstrip()))
+    return "\n".join(found)
+
+
+def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_dir=True, script=None):
     """One CLI read into a fresh folder with its own cache, or into the folder and cache of an
     earlier Run (`reuse`, for continuations). public=False leaves loopback private.
-    own_dir=False runs without --dir, the way an agent does: the folder is the cache entry."""
+    own_dir=False runs without --dir, the way an agent does: the folder is the cache entry.
+    A read that does not end in `timeout` is stopped with the stacks of its threads in the ReadTimeout
+    raised: on POSIX faulthandler (PYTHONFAULTHANDLER) prints them on the SIGABRT sent then; on Windows,
+    where no other process can ask, the read prints them itself STACKS_MARGIN s earlier
+    (READ_PAGE_TEST_STACKS_AFTER, readpage.stacks_later). `script`: another script in the read's place."""
     tmp = reuse.root if reuse is not None else tempfile.mkdtemp(prefix="rp-test-")
     out = os.path.join(tmp, "out")
     e = dict(os.environ)
@@ -169,11 +211,49 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
     e.pop("READ_PAGE_PYTHON_NAME", None)   # the interpreter's name the next: line gives is this run's (KNOWN-ISSUES 276)
     if public:
         e["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
+    if os.name == "posix":
+        e["PYTHONFAULTHANDLER"] = "1"        # the SIGABRT of a timeout prints every thread's stack
+    else:
+        e["READ_PAGE_TEST_STACKS_AFTER"] = "%.1f" % max(1.0, timeout - min(STACKS_MARGIN, timeout / 4.0))
     e.update(env or {})
     t0 = time.time()
     where = ["--dir", out] if own_dir else []
-    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url] + where + list(flags),
-                       capture_output=True, timeout=timeout, env=e)
+    cmd = [sys.executable, "-X", "utf8", script or SCRIPT, url] + where + list(flags)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e)
+    try:
+        so, se = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # the read may have ended already, with a process it started still holding its output open: then there is
+        # nobody to ask for stacks, and nothing here waits for that process - every wait below has its bound
+        ended = proc.poll()
+        if ended is None:
+            if os.name == "posix":
+                try:
+                    os.kill(proc.pid, signal.SIGABRT)
+                except OSError:
+                    pass
+            else:
+                proc.kill()
+        try:
+            so, se = proc.communicate(timeout=15 if ended is None else 2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            so, se = b"", b""
+            if os.name == "posix":
+                # communicate() read them in this thread: closing them waits for nobody. On Windows its threads
+                # read them (daemon threads) and a close would wait for theirs - they are left to end with the pipe
+                for f in (proc.stdout, proc.stderr):
+                    try:
+                        f.close()
+                    except OSError:
+                        pass
+            try:
+                proc.wait(5)
+            except subprocess.TimeoutExpired:
+                pass
+        raise ReadTimeout(cmd, timeout, so, se,
+                          thread_stacks(se, os.path.join(e.get("READ_PAGE_CACHE") or "", "stderr.log")), ended)
+    p = subprocess.CompletedProcess(cmd, proc.returncode, so, se)
     if not own_dir:
         # the folder of this read: the one whose manifest names this URL (a shared cache holds
         # the pages of earlier reads too)

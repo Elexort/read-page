@@ -12,8 +12,10 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1062,6 +1064,47 @@ try:
     r = run_read(s.public.url("/wall/en") + "?token=abc123", "--allow-external")
     check("a refused --allow-external is not advised again", "--allow-external" not in (r.manifest.get("advice") or "")
           and "--force-external" in (r.manifest.get("advice") or ""), (r.manifest.get("advice") or "")[:80])
+
+    # ------------------------------------------------ a read the harness has to stop leaves its threads' stacks
+    # Once in CI a read of /decision-menu?token=... with --alternate did not end in the harness's 240 s, and the log
+    # said nothing of where it sat (KNOWN-ISSUES 410). A stub read that never ends, its stderr in the read's
+    # stderr.log as while a page is read: both its threads must be in the report
+    stub = os.path.join(tempfile.mkdtemp(prefix="rp-stub-"), "stuck_read.py")
+    with open(stub, "w", encoding="utf-8") as f:
+        f.write("import sys, threading\nsys.path.insert(0, %r)\nimport readpage\n"
+                "readpage.stacks_later()            # what main() does first\n"
+                "readpage.quiet_stderr()            # stderr into the read's stderr.log\n"
+                "def helper_waits():\n    threading.Event().wait()\n"
+                "threading.Thread(target=helper_waits, name='stub-helper', daemon=True).start()\n"
+                "def stuck_here():\n    threading.Event().wait()\n"
+                "stuck_here()\n" % os.path.dirname(SCRIPT))
+    stacks, said = "", "the stub ended"
+    try:
+        run_read("http://127.0.0.1:9/never", timeout=8, script=stub)
+    except subprocess.TimeoutExpired as e:
+        stacks, said = getattr(e, "stacks", "") or "", str(e)
+    except TypeError as e:
+        said = "run_read: %s" % e
+    check("a read the harness has to stop leaves every thread's stack in its report (KNOWN-ISSUES 410)",
+          "stuck_here" in stacks and "helper_waits" in stacks and "stuck_here" in said,
+          (stacks or said)[-240:].replace("\n", " | "))
+    # a read that has ended while a process it started holds its output open: the harness says so, and waits for
+    # that process no longer than its own bounds (it waited until the process ended)
+    stub2 = os.path.join(os.path.dirname(stub), "leaves_a_child.py")
+    with open(stub2, "w", encoding="utf-8") as f:
+        f.write("import subprocess, sys\n"
+                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdin=subprocess.DEVNULL, "
+                "stdout=sys.stdout, stderr=sys.stderr)\n")
+    t_stub, said2 = time.time(), "the stub's read ended"
+    try:
+        run_read("http://127.0.0.1:9/never", timeout=5, script=stub2)
+    except subprocess.TimeoutExpired as e:
+        said2 = str(e)
+    except TypeError as e:
+        said2 = "run_read: %s" % e
+    took2 = time.time() - t_stub
+    check("a read that ended with a process of it holding its output: the harness says so and does not wait for it "
+          "(KNOWN-ISSUES 410)", "had ended" in said2 and took2 < 25, "%.0f s: %s" % (took2, said2[-160:]))
 finally:
     s.stop()
 
