@@ -524,3 +524,7 @@ Not for reading, and not in SKILL.md: tools for seeing what a harness does to an
 
   An answer under N, or a value that names no cut, is printed as it is; `--json`, `--probe`, `--probe-units` and
   MCP's `probe` are never cut.
+- `READ_PAGE_TEST_STACKS_AFTER=<seconds>`: a read still running that long after it began prints the stack of every
+  thread to stderr (`faulthandler.dump_traceback_later`; while a page is read, stderr is the cache's `stderr.log`).
+  The test harness sets it on Windows, where it cannot ask another process for its stacks, so that a read it has to
+  stop says where it sat (KNOWN-ISSUES 410); on POSIX it sends SIGABRT under `PYTHONFAULTHANDLER` instead.
