@@ -621,11 +621,12 @@ else:
     text = "\n\n".join(["STATUS-NOTE the article was updated today.", "# Article", body_md])
     check("... one inside the article is the article's", sitechrome.lead(text, inside)[0] == text, "")
 
-# ------------------------------------------------ a site's notice before the text (KNOWN-ISSUES 423)
+# ------------------------------------------------ a site's notice before the text (KNOWN-ISSUES 423, by design)
 # nature.com's "grade C" banner ("You are using a browser version with limited support for CSS"), which its framework's
-# `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did: a notice about the visitor's browser,
-# no part of any article, is the site's chrome by its words, not for being hidden: a tab's or a details' hidden text
-# is the page's and stays (STRESS-FINDINGS 31, 44)
+# `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did (STRESS-FINDINGS 31, 44). A kind of
+# chrome for such notices took GOG's banner alone on 1 599 saved texts, and three rounds of review found it taking a
+# story's own lede: the maintainer's call (2026-11-30) - one or two sites' chrome is not trimmed, and the notice stays
+# in the text, as a tab's or a details' hidden text does
 BANNER = ("BANNER-TEXT Thank you for visiting. You are using a browser version with limited support for CSS. To obtain "
           "the best experience, we recommend you use a more up to date browser.")
 BANNER_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story</title></head><body><div class='top'>"
@@ -654,8 +655,8 @@ if sitechrome is not None:
                         "[tab · hidden, but extracted · Data]", "PANEL-TWO the second tab's words, hidden until its "
                         "tab is pressed: the columns of each table and what they mean.", REPO2])
     got, info = sitechrome.lead(text, BANNER_PAGE)
-    check("423: a notice about the visitor's browser before the text goes (nature.com's \"grade C\" banner); the text "
-          "begins with its title", got.startswith("# Story") and info["blocks"] == 1, "%s | %r" % (info, got[:50]))
+    check("423: a notice about the visitor's browser before the text stays (nature.com's \"grade C\" banner): the text "
+          "is whole", got == text and info["blocks"] == 0, "%s | %r" % (info, got[:50]))
     check("... and every tab the skill marks stays, the hidden one's words with it", all(
         w in got for w in ("[tab · shown · Summary]", "PANEL-ONE", "[tab · hidden, but extracted · Data]", "PANEL-TWO")),
         "%r" % got[-200:])
@@ -663,8 +664,8 @@ if sitechrome is not None:
                         "should. We suggest you upgrade to a newer browser like [Chrome](https://example.org/c) or "
                         "[Firefox](https://example.org/f)", "# Jerky and sound stuttering", REPO1, REPO2])
     got, info = sitechrome.lead(text, OLD_BROWSER)
-    check("... GOG's outdated-browser banner on a page with no main element too",
-          got.startswith("# Jerky") and info["blocks"] == 1, "%s | %r" % (info, got[:50]))
+    check("... and GOG's outdated-browser banner on a page with no main element, the one the kind took on the corpus",
+          got == text and info["blocks"] == 0, "%s | %r" % (info, got[:50]))
     text = "\n\n".join(["# Why an outdated browser is a risk", "ABOUT-TEXT An outdated browser misses the fixes of every "
                         "year since it was released, and the sites you use stop testing it.", REPO1])
     check("... a post about outdated browsers, its h1 with it, is the page's", sitechrome.lead(text, ABOUT)[0] == text,
@@ -741,12 +742,10 @@ if sitechrome is not None:
               "</button></div><div><h1>Topic</h1><p>" + REPO1 + "</p></div></body></html>")
     text = "\n\n".join(["CLOSE-NOTE You are using an outdated browser; some things may not work.", "# Topic", REPO1])
     got, info = sitechrome.lead(text, closer)
-    check("... a notice about the visitor's browser that a close control marks as a banner goes",
-          got.startswith("# Topic") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
+    check("... a notice about the visitor's browser that a close control marks as a banner stays too",
+          got == text and info["blocks"] == 0, "%s | %r" % (info, got[:40]))
     # the merge review 3 (M2): the hero's lede went under a <title> worded otherwise - an SEO title, the site's name, one
-    # word -, and a story's intro box went in CI's shape for a link whose words say "close". A notice about the visitor's
-    # browser addresses the visitor ("you", "your", "this browser"): on 1 599 saved pages all 12 sentences of the kind do
-    # (PyPI's, GOG's, VK's, Microsoft Learn's); a story says "its browser". A close control's label begins with its word
+    # word -, and a story's intro box went in CI's shape for a link whose words say "close"
     text_h = "\n\n".join([lede, REPO1, "## What changes for businesses", REPO2])
     got = [sitechrome.lead(text_h, hero % title)[0] for title in (
         "IE's end: what businesses must do before June | Example News", "Example News", "News")]
@@ -767,11 +766,28 @@ if sitechrome is not None:
                           "the latest features.", "# Quickstart", REPO1])
     got_i, got_n = sitechrome.lead(text_i, intro), sitechrome.lead(text_n, learn)
     check("... a story's intro box, its link saying \"close\" mid-sentence, is the story's; Microsoft Learn's \"This "
-          "browser is no longer supported\" goes", got_i[0] == text_i and got_n[0].startswith("# Quickstart")
-          and got_n[1]["blocks"] == 1, "%r | %s %r" % (got_i[0][:30], got_n[1], got_n[0][:30]))
+          "browser is no longer supported\" stays", got_i[0] == text_i and got_n[0] == text_n and got_n[1]["blocks"] == 0,
+          "%r | %s %r" % (got_i[0][:30], got_n[1], got_n[0][:30]))
+    # the merge review 4 (M1): "addresses the visitor" took a story's "su", "ihren", "на сайте" and "Update:" for the
+    # visitor, and a Spanish story's lede in a hero-banner under an SEO title went - the third round to find the kind
+    # taking a story's own lede. With no kind left, each story keeps its lede
+    stories = ["LEDE-ES Microsoft retira su navegador obsoleto, Internet Explorer, el 15 de junio, y pide a las empresas "
+               "migrar.", "LEDE-DE Die Firma stellt ihren veralteten Browser zum Juni ein.",
+               "LEDE-RU Microsoft прекратила поддержку устаревшего браузера Internet Explorer, сообщается на сайте "
+               "компании.", "LEDE-EN Update: Microsoft ends support for its outdated browser, Internet Explorer."]
+    kept = []
+    for story in stories:
+        page = ("<!doctype html><html><head><meta charset='utf-8'><title>IE: what firms must do before June | Example "
+                "News</title></head><body><div class='hero-banner'><div class='headline'>Internet Explorer</div><p>"
+                + story + "</p></div><div class='story'><p>" + REPO1 + "</p><h2>More</h2><p>" + REPO2
+                + "</p></div></body></html>")
+        t = "\n\n".join([story, REPO1, "## More", REPO2])
+        kept.append(sitechrome.lead(t, page)[0] == t)
+    check("... a story's lede in a hero banner, in Spanish, German, Russian or under an English \"Update:\", is the "
+          "story's", all(kept), ascii(kept))
     # the merge review 3 (M3): a <title> of n unclosed <template>s - the lazy groups of the tag patterns went to the end
-    # for each, twice a page (the title's part, then around()): 32 000 took 56 s, past a read's deadline. The title's
-    # part reads 1 000 characters of the <title> at most, and tabs' and sitechrome's tags go in one scan
+    # for each (around() reads the title's template): 32 000 took 56 s, past a read's deadline. tabs' and sitechrome's
+    # tags go in one scan
     def titled(n):
         return ("<!doctype html><html><head><title>" + "<template>" * n + "</title></head><body><main><h1>T</h1><p>"
                 + REPO1 + "</p></main></body></html>")
@@ -1027,10 +1043,11 @@ try:
         if eng.split(":")[0] in ("full", "crude"):
             check.skip("423: a read (%s off): the browser notice is not first" % skip, "no extractor here (%s)" % eng)
             continue
-        check("423: a read (%s off): the notice about the visitor's browser is not in content.md; the article, its "
-              "hidden tab and its closed details are" % skip, "BANNER-TEXT" not in body
+        tried = [str(t) for t in (r.manifest.get("chain") or {}).get("tried") or []]
+        check("423: a read (%s off): the notice about the visitor's browser stays in content.md, the trim takes none of "
+              "it; the article, its hidden tab and its closed details are there" % skip, "BANNER-TEXT" in body
               and all(w in body for w in ("REPO-FIRST", "PANEL-TWO", "DETAILS-TEXT", "REPO-SECOND"))
-              and "BANNER-TEXT" in r.file("page.md"), "%s: %r" % (eng, body[:120]))
+              and not any(t.startswith("chrome:") for t in tried), "%s %s: %r" % (eng, tried, body[:120]))
     r = run_read(s.url("/site-md"), env={"READ_PAGE_SKIP": "browser"})
     body, page = r.file("content.md"), r.file("page.md")
     check("422: a site's Markdown that is its whole page converted begins at its title's heading; page.md keeps the "

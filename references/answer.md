@@ -195,11 +195,10 @@ whole page converted, menus first: the text then starts at the heading that says
 `page.md` keeps the rest (`chain.tried`: `menus:-N`, KNOWN-ISSUES 422).
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
-`page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice, a banner's notice about the visitor's browser before the page's first heading -
-taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its words, not for
-its label (a region labelled Alert is the page's) and not for being hidden: a tab's, a collapsed section's or a closed
-details' text is the page's, under its marker (KNOWN-ISSUES 423). A video read by its subtitles
+`page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner region, a site search, a
+dialog - taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice is the page's
+text - a notice about the visitor's browser, a region labelled Alert (KNOWN-ISSUES 423, by design) - and nothing goes
+for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker. A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`
 row is the uploader's description, below the transcript in `page.md` from the line it names. `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows

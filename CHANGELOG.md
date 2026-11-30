@@ -97,18 +97,14 @@
   399 lines of menus before `# Numbers and Figures`; the menus before the heading that says the front matter's title
   go to page.md alone. Its heading lines are read by answer's one linear parser of a heading line (row 395): a
   pattern that backtracked held a read 30 s on a line of 3 200 spaces before its last word.
-- **A site's notice about the visitor's browser before the text is the site's chrome** (KNOWN-ISSUES 423):
-  nature.com's "grade C" banner ("You are using a browser version with limited support for CSS") and GOG's "you're
-  using an outdated browser" began their texts. A short notice about the visitor's browser before the page's first
-  heading, that addresses the visitor ("you", "your", "this browser"), in a banner's box (its role, class or id, or a
-  close control - a label that begins with close or dismiss - says so) that holds no page title, is chrome for the trim
-  of a text's start - by its words. No region's label is: a region labelled Alert, Notice, Alerts, Announcements or
-  Notifications (a status page's incidents, a course's notice) is the page's, and so are a bare live region (a weather
-  page's warning), a help article's "update your browser" step, a news story's lede about "its browser" and a story's
-  title and lede in a hero banner, under any `<title>`. On 1 599 saved texts the kind takes GOG's banner alone, one
-  page twice; the 12 sentences of the kind there (PyPI's, GOG's, VK's, Microsoft Learn's) all address the visitor. NIH's "NIH Websites Are Changing" on PMC stays: the .gov banner's collapsed part stands before it -
-  on purpose: no rule is made for one family of sites' banners, and showing the site's chrome beats losing the page's
-  own.
+- **A site's notice stays in the text** (KNOWN-ISSUES 423, by design): nature.com's "grade C" banner ("You are
+  using a browser version with limited support for CSS"), GOG's "you're using an outdated browser" and NIH's "NIH
+  Websites Are Changing" on PMC begin their texts, and stay there. A kind of chrome for them - a region labelled
+  Alert or Notice, then a short notice about the visitor's browser in a banner's box - took GOG's banner alone on
+  1 599 saved texts, while three rounds of review found it taking a story's own lede (a lede about "its outdated
+  browser", a hero under an SEO title, a Spanish "su navegador", a German "ihren", a Russian "на сайте", an
+  English "Update:"). The maintainer's call: one or two sites' chrome is not trimmed - showing it beats losing the
+  page's own words.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
   "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read
   was `empty` and a second read got the PDF. The browser takes the step - the page goes on to a download, or leaves
@@ -133,11 +129,11 @@
   linear, which the suites check by the ratio of two sizes' times, not by seconds. A tag's name is read in ASCII
   alone, as a browser reads it: Python's case folding took U+017F, U+0131 and U+0130 for s and i, and a `<noscript>`
   holding `</scr` + U+0131 + `pt>` made the read an error (a KeyError).
-- **A `<title>` of broken tags no longer holds a read** (KNOWN-ISSUES 423): the trim of a text's start read a page's
-  title, and a region's text, through a pattern whose lazy group went to the end for every `<template>`, `<script>`,
-  `<style>` or comment never closed - a `<title>` of 32 000 unclosed `<template>`s held a read 56 s, past its
-  deadline. The title is read from 1 000 characters of its source at most, and the tags go in one scan
-  (`tabs.strip_tags`, the same text to the character). A `<pre>`'s comments and tags go so too (KNOWN-ISSUES 356):
+- **A `<title>` of broken tags no longer holds a read** (KNOWN-ISSUES 337): the trim of a text's start read a
+  region's text - a `<title>`'s outermost `<template>` among them - through a pattern whose lazy group went to the
+  end for every `<template>`, `<script>`, `<style>` or comment never closed: a `<title>` of 32 000 unclosed
+  `<template>`s held a read 56 s, past its deadline. The tags go in one scan (`tabs.strip_tags`, the same text to
+  the character). A `<pre>`'s comments and tags go so too (KNOWN-ISSUES 356):
   every `<!--` never closed in a code block sent the same kind of lazy group to the block's end.
 - **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;

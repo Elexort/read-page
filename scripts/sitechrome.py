@@ -8,13 +8,12 @@ page.md the text lacks, a site search's hint of thirty words among them (statist
 box, a Wikipedia table of contents: such blocks stood first, before the page's own words (KNOWN-ISSUES 337).
 
 The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
-article or main; a header or footer that no article, aside, main, nav or section holds; a site's notice outside
-them - a short notice about the visitor's browser in a banner's box that holds no page title, before the page's
-first heading (KNOWN-ISSUES 423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole
-page, a header around the article), or is a header or banner that holds the h1 (an article's header, its
-standfirst in it) or a template the browser shows (a declarative shadow root). Nothing is the chrome for being
-hidden: a collapsed section, an inactive tab, a select, an element with the `hidden` attribute are the page's (the
-maintainer's principle, 2026-11-30).
+article or main; a header or footer that no article, aside, main, nav or section holds; a dialog or a template
+anywhere - unless it holds a third of the text (a form around the whole page, a header around the article), or is a
+header or banner that holds the h1 (an article's header, its standfirst in it) or a template the browser shows (a
+declarative shadow root). Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an
+element with the `hidden` attribute are the page's (the maintainer's principle, 2026-11-30). A site's notice is none
+either: a region labelled Alert, a notice about the visitor's browser stay (KNOWN-ISSUES 423, by design).
 A block is the chrome's when its words are there and not in the rest of the page: a page's title in its header and
 in its h1 is the page's; a picture is the chrome's when the chrome alone shows it. Only the text's first blocks go, up
 to the first that is not the chrome's (a tab's marker is the skill's own: it stops there), and never so much that
@@ -33,103 +32,12 @@ import tabs
 MAINISH = ("article", "main")
 SECTIONING = ("article", "aside", "main", "nav", "section")
 OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
-# A region's label makes no chrome: a region labelled Alert (NIH's "NIH Websites Are Changing" on PMC) took no measured
-# page - the .gov banner before it stops the trim - and the label took a status page's incidents (Notifications, then
-# Alerts) and a course's announcements and notice (the merge reviews of 0.5.3, M1 and M2). A bare live region (role
-# alert or status) is none either: a weather page's warning is its own (the critical review).
-# A site's notice about the visitor's browser, no part of any article: nature.com's "grade C" banner ("You are using a
-# browser version with limited support for CSS"), GOG's "you're using an outdated browser" (STRESS-FINDINGS 31, 44;
-# KNOWN-ISSUES 423). Its element is chrome by its words, and only before the page's first heading: a help article's
-# step "update your browser" after its title is the article's (the critical review). It is a banner's box, never a
-# paragraph of the page's flow: a news story's lede "Microsoft ends support for its outdated browser" went (the merge
-# review of 0.5.3, M1) - a role, a class or id, or a close control says it is one (nature's `c-grade-c-banner`, GOG's
-# `old-browser`) - and a box that holds the page's <title> is the page's own: a story's title and lede in a
-# `hero-banner` went (the merge review 2, M2). A notice addresses the visitor: its sentence says "you", "your", "this
-# browser" or bids them upgrade (_ADDRESS) - on 1 599 saved pages all 12 sentences of the kind do, PyPI's, GOG's, VK's,
-# Microsoft Learn's -, while a story says "its browser": a hero under an SEO title, the site's name or one word went
-# (the merge review 3, M2). A close control's label begins with its word: a link "... moves to close the book on its
-# outdated browser" made a story's intro a banner
-BROWSER_WORDS = 80             # a notice is a sentence or two; an article about browsers runs longer, or holds the h1
-BANNER_ROLES = ("alert", "alertdialog", "status", "banner")
-BANNER_MARK = re.compile(r"(?i)banner|notice|alert|warn|browser|outdated|upgrade|unsupported")
-_CLOSE = re.compile(r"(?i)^\s*(?:close|dismiss)\b|^\s*[x×✕✖]\s*$")
-_CLOSE_CLASS = re.compile(r"(?i)(?:^|[-_])(?:close|dismiss)(?:$|[-_])")
-_ADDRESS = re.compile(
-    r"(?i)\b(?:you|your|you're|you've|yours|yourself)\b|\bthis\s+(?:web\s+)?browser\b"
-    r"|^\W*(?:please\s+)?(?:upgrade|update|switch|use|download|install|try)\b"
-    r"|\b(?:ihr\w*|bitte)\b|(?-i:\bSie\b)|\b(?:vous|votre|vos|veuillez)\b|\b(?:tu|su|usted|actualice|actualiza)\b"
-    r"|\b(?:вы|ваш\w*|вас|вам)\b|\b\w+(?:ите|йте)\b")
-_SENTENCE_END = re.compile(r"[.!?。]")
-BROWSER_NOTICE = re.compile(
-    r"(?i)browser version with limited support|(?:outdated|out[- ]of[- ]date|unsupported|obsolete)\s+(?:web\s+)?browser"
-    r"|browser\s+(?:version\s+)?(?:is\s+)?(?:outdated|out of date|too old|not (?:fully )?supported|no longer supported)"
-    r"|(?:upgrade|update)\s+(?:to\s+)?(?:your|a newer|a modern|a more up[- ]to[- ]date)\s+(?:web\s+)?browser"
-    r"|(?:more\s+)?up[- ]to[- ]date\s+browser|veraltete[nr]?\s+browser|browser\s+wird\s+nicht\s+(?:mehr\s+)?unterst"
-    r"|navigateur\s+(?:obsol|n'est pas|non pris)|navegador\s+(?:desactualizado|obsoleto|no es compatible)"
-    r"|устаревш\w*\s+браузер|браузер\s+устарел|обновите\s+(?:\w+\s+)?браузер")
-_BROWSER_WORD = re.compile(r"(?i)browser|navigateur|navegador|браузер")
-
-
-def _banner(src, el):
-    """The element is a banner by its role, its class or id (BANNER_MARK), or a close control in it: a button or link
-    whose label, title or words begin with close or dismiss, or are a lone x, or a class of its that is close or
-    dismiss (`btn-close`)."""
-    if el.get("role").lower() in BANNER_ROLES or BANNER_MARK.search(el.get("class") + " " + el.get("id")):
-        return True
-    for k in tabs._descendants(el):
-        if k.tag in ("button", "a") or k.get("role").lower() == "button":
-            said = (k.get("aria-label"), k.get("title"), tabs._text(src, k) if k.end is not None else "")
-            if any(_CLOSE.search(s) for s in said) or any(_CLOSE_CLASS.search(c) for c in k.get("class").split()):
-                return True
-    return False
-
-
-def _addressed(t):
-    """A sentence of `t` that BROWSER_NOTICE matches addresses the visitor (_ADDRESS)."""
-    for m in BROWSER_NOTICE.finditer(t):
-        a = max((e.end() for e in _SENTENCE_END.finditer(t, 0, m.start())), default=0)
-        e = _SENTENCE_END.search(t, m.end())
-        if _ADDRESS.search(t[a:e.end() if e else len(t)].strip()):
-            return True
-    return False
-
-
-_TITLE_PARTS = re.compile(r"\s+(?:[|·:~/–—]|-{1,2})\s+")
-
-
-TITLE_SOURCE = 1000            # a <title> whose source runs longer is no headline to match (the merge review 3, M3)
-
-
-def _title_part(src, tree):
-    """The page's own title as a box may hold it, lowered: the <title>'s longest part - a site's name after " | " or
-    " - " left out - when it has two words or more, else "". A <title> whose source runs over TITLE_SOURCE characters
-    is none: one of 32 000 unclosed <template>s was read whole on every page."""
-    el = next((el for el in tree.els if el.tag == "title" and el.end is not None), None)
-    t = tabs._text(src, el) if el is not None and el.end - el.open_end <= TITLE_SOURCE else ""
-    best = max(_TITLE_PARTS.split(t), key=len) if t else ""
-    return best.lower() if len(best.split()) >= 2 else ""
-
-
-def _browser_notice(src, el, titled_paths=(), first_heading=None, title=""):
-    """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else, that
-    addresses the visitor (_addressed) - not a heading or a paragraph, not inside an element that holds the page's h1 (a
-    post about outdated browsers is the page's own), not holding the page's title (_title_part: a story's hero), a
-    banner by its role, class or close control (_banner), and ended before the page's first heading: a page with no
-    heading has none."""
-    if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article", "p") or (
-            re.match(r"h[1-6]$", el.tag)) or first_heading is None or el.end > first_heading:
-        return False
-    p = el.parent
-    while p is not None and p.tag not in ("html", "body", "#root"):
-        if id(p) in titled_paths:
-            return False
-        p = p.parent
-    if not _BROWSER_WORD.search(src[el.start:el.end]):
-        return False
-    t = tabs._text(src, el)
-    if title and title in t.lower():
-        return False
-    return len(t.split()) <= BROWSER_WORDS and _addressed(t) and _banner(src, el)
+# A site's notice is no kind of chrome (KNOWN-ISSUES 423, by design). A region's label took no measured page - PMC's
+# region labelled Alert stands after the .gov banner, which stops the trim - and took a status page's incidents and
+# a course's notice; a notice about the visitor's browser took GOG's banner alone on 1 599 saved texts, while three
+# rounds of review found it taking a story's own lede (a lede about "its outdated browser", a hero under an SEO
+# title, a Spanish "su navegador"). The maintainer's call (2026-11-30): one or two sites' chrome is not trimmed -
+# showing it beats losing the page's own words. A bare live region (role alert or status) is the page's too.
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
 # a region's text as a reader sees it, a template's included (tabs._text drops what a <template> holds): its tags go
@@ -151,15 +59,6 @@ def _regions(tree, src, text_runs):
         # a header holding the h1 is the article's or the page's, standfirst and all, wherever it stands
         return any(k.tag == "h1" for k in tabs._descendants(el))
 
-    titled_paths = set()                        # every element that holds an h1: a notice inside one is the page's
-    for h in tree.els:
-        if h.tag == "h1":
-            p = h.parent
-            while p is not None and id(p) not in titled_paths:
-                titled_paths.add(id(p))
-                p = p.parent
-    first_heading = min((h.start for h in tree.els if re.match(r"h[1-6]$", h.tag)), default=None)
-    title = _title_part(src, tree)
     todo = [(k, False, False) for k in reversed(tree.root.kids)]
     while todo:
         el, in_main, in_section = todo.pop()
@@ -171,7 +70,6 @@ def _regions(tree, src, text_runs):
                or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true"
                or (not in_main and (tag in ("nav", "aside", "form") or role in OUT_ROLES)
                    and not (role == "banner" and titled(el)))
-               or (not in_main and _browser_notice(src, el, titled_paths, first_heading, title) and not titled(el))
                or (not in_main and not in_section and tag in ("header", "footer") and not titled(el)))
         if hit and el.end is not None and not around(el):
             out.append(el)
