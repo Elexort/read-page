@@ -119,7 +119,8 @@
   title, and a region's text, through a pattern whose lazy group went to the end for every `<template>`, `<script>`,
   `<style>` or comment never closed - a `<title>` of 32 000 unclosed `<template>`s held a read 56 s, past its
   deadline. The title is read from 1 000 characters of its source at most, and the tags go in one scan
-  (`tabs.strip_tags`, the same text to the character).
+  (`tabs.strip_tags`, the same text to the character). A `<pre>`'s comments and tags go so too (KNOWN-ISSUES 356):
+  every `<!--` never closed in a code block sent the same kind of lazy group to the block's end.
 - **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
   the logs said nothing more. `tests/harness.py`'s `run_read`

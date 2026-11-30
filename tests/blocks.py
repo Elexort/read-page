@@ -479,6 +479,14 @@ else:
     check("... a page of 20 000 <pre> tags never closed is looked at in under a second, and closed ones read as before",
           not unclosed and t_pre < 1.0 and mixed == [["a", "  b"], ["cd"], ["f"]],
           "%.2f s %r" % (t_pre, mixed))
+    # a <pre>'s comments and tags went by `(?s)<!--.*?-->|<[^>]+>`, whose lazy group ran to the block's end for every
+    # `<!--` never closed (the merge review 3 of 0.5.3): one scan now, the same text - linear by a ratio, never seconds
+    old_pre_tag = re.compile(r"(?s)<!--.*?-->|<[^>]+>")
+    insides = ["a<!-- b -->c<!-- d", "<span>e</span>f<", "g<!-->h-->i", "<>j<k<l>m", "n<!---->o<!-- p >q", "r<!--s"]
+    untag = getattr(blockrule, "_untagged", None)
+    ok, said = linear_time(blockrule.pre_texts, lambda n: "<pre>" + "<!--" * n + "x</pre>", 2000)
+    check("... a <pre>'s comments never closed are read in linear time, and its comments and tags go as before",
+          ok and untag is not None and all(untag(x) == old_pre_tag.sub("", x) for x in insides), said)
     # trafilatura 2.2 writes the next paragraph on the line after a closing fence: the code and the paragraph were one
     # block, which the code check did not take (STRESS-FINDINGS 48)
     glued = flat.replace("\n```\n\nCODE-DIAGRAM", "\n```\nCODE-DIAGRAM").replace("\n```\n\nCODE-PLAIN", "\n```\nCODE-PLAIN")
