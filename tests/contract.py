@@ -1502,10 +1502,10 @@ every_cp = "".join(chr(cp) for cp in range(0x20, 0x110000) if not 0xD800 <= cp <
 t_every = time.perf_counter()
 answer.frame_lines("\n".join(every_cp[i:i + 80] for i in range(0, len(every_cp), 80)))
 t_every = time.perf_counter() - t_every
-check("... the fold is one table of the code points that fold, made once: a text of every code point adds nothing to it, "
-      "in under 2 s (it was 3 s the first time)",
-      answer._frame_table() is fold_table and len(fold_table) == fold_size and 10000 < fold_size < 20000
-      and t_every < 2.0, "%d entries, %.2f s" % (fold_size, t_every))
+# (the table's size, not seconds: a slow runner makes every time longer; the table that grew took 3 s for that text)
+check("... the fold is one table of the code points that fold, made once: a text of every code point adds nothing to it",
+      answer._frame_table() is fold_table and len(fold_table) == fold_size and 10000 < fold_size < 20000,
+      "%d entries, %.2f s" % (fold_size, t_every))
 # ... a Python whose Unicode is newer than the file's folds the code points the file had unassigned by its own rules,
 # their parts as the file folds them, and keeps those that fold alone; without the file the table is this Python's own
 # fold (the round-2 review of 0.5.2, I1: "fall back to unicodedata only for code points the data does not know")

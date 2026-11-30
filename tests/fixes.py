@@ -136,6 +136,37 @@ def io_bytes(data):
     return _io.BytesIO(data)
 
 
+# "Linear, not quadratic" is a ratio, never a number of seconds, as in tests/docreaders.py: a slow runner makes every time
+# longer, not the ratio between two sizes on the same machine - 200 000 tags, comments and script escapes in "under
+# 2 s" failed at 2.01 s on CI's macOS on Intel. Four times the size takes about four times as long when the work is
+# linear, sixteen times when it is quadratic; over LINEAR_RATIO fails. Each size is timed three times, the best counts
+# (a busy machine slows one run, not all). The smaller size is doubled until its time is LINEAR_LEAST at least - a
+# shorter time is noise, and a quadratic piece of work with a small constant passed under a floor of time (one that
+# looked for a byte to the text's end at every thousandth character: 0.002 s, then 0.025 s)
+LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.03
+
+
+def linear_time(fn, make, small, factor=4, most=64):
+    """(whether fn(make(n)) takes linear time - n, doubled from `small` until it takes LINEAR_LEAST, up to `most` times
+    `small`, and factor x n on this machine, the best of three each, their ratio within LINEAR_RATIO -,
+    "n: seconds, factor x n: seconds (ratio)")."""
+    def best(arg):
+        out = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            fn(arg)
+            out.append(time.perf_counter() - t0)
+        return min(out)
+    n = small
+    lo = best(make(n))
+    while lo < LINEAR_LEAST and n < small * most:
+        n *= 2
+        lo = best(make(n))
+    hi = best(make(n * factor))
+    ratio = hi / max(lo, LINEAR_LEAST)
+    return ratio <= LINEAR_RATIO, "%d: %.3f s, %d: %.3f s (ratio %.1f)" % (n, lo, n * factor, hi, ratio)
+
+
 def tiny_png(color):
     """A valid 4x4 PNG in one colour (no external library needed)."""
     import struct
@@ -910,13 +941,16 @@ def main():
     wrong += [(h, mod14.meta_refresh_target(h, at)) for h in hidden if mod14.meta_refresh_target(h, at)]
     check("a meta refresh is the first one a browser's parser makes an element of, its content read as a browser "
           "reads it (%d followed, %d not)" % (len(follows), len(hidden)), not wrong, str(wrong)[:300])
-    t_mr = time.perf_counter()
-    for many in ("<b class='x' title=\"a>b\">" * 200000, "<!-- -->" * 200000,
-                 "<script>" + "<!-- <script> </script> -->" * 100000 + "</script>"):
-        mod14.meta_refresh_target('<meta http-equiv="x">' + many, at)
-    t_mr = time.perf_counter() - t_mr
-    check("... looking is linear: 200 000 tags, 200 000 comments and a script of 100 000 escapes in under 2 s",
-          t_mr < 2.0, "%.2f s" % t_mr)
+    # a first form of the parser looked for `--!>` to the document's end at every comment: 400 000 comments took minutes
+    lin_mr = [(label, linear_time(lambda h: mod14.meta_refresh_target(h, at),
+                                  lambda n, many=many: '<meta http-equiv="x">' + many(n), n))
+              for label, many, n in (("tags", lambda n: "<b class='x' title=\"a>b\">" * n, 12500),
+                                     ("comments", lambda n: "<!-- -->" * n, 25000),
+                                     ("script escapes", lambda n: "<script>" + "<!-- <script> </script> -->" * n
+                                      + "</script>", 12500))]
+    check("... looking is linear: tags, comments and a script's escapes, four times as many taking about four times as "
+          "long (the ratio, not seconds)", all(ok for _, (ok, _) in lin_mr),
+          "; ".join("%s %s" % (label, said) for label, (_, said) in lin_mr))
     m_med, _ = run([b16 + "/file", "--refresh"])
     check("Content-Disposition names the file",
           (m_med.get("files") or {}).get("media", "").endswith("song-2026.mp3"),
