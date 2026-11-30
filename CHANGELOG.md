@@ -122,13 +122,15 @@
   with `--setup`'s engines 202 blocks on 19. A page of `<pre>` tags never closed costs no more than another
   page (2 000 of them took 0.65 s).
 - **A text begins with the page's own words, not the site's chrome** (KNOWN-ISSUES 337): a block the page's HTML
-  holds only in a menu, a banner, a site search, a dialog, a template or an element it hides leaves the text when it
-  stands before the text's first block of the page's own (`scripts/sitechrome.py`, after the block rule). statistik.at's
-  search hint (30 words the block rule put back), the Bank of Russia's search box and GitHub's hidden "You signed in
-  with another tab or window" with a template's `{{ message }}` (trafilatura's own) stood first. `page.md` keeps them,
-  `outside the text` counts them, `chain.tried` says `chrome:-N`, and their words still count for the fragment line.
-  On 1 580 saved pages 88 texts lost 129 blocks (25 KB), each a menu, a logo, a login link, a notice, a search hint or
-  a table of contents; no first paragraph, status or fragment line changed; 0.01 s a page, 0.25 s at most.
+  holds only in a menu, a banner, a site search, a dialog or a template leaves the text when it stands before the
+  text's first block of the page's own (`scripts/sitechrome.py`, after the block rule). statistik.at's search hint (30
+  words the block rule put back), the Bank of Russia's search box and a template's `{{ message }}` (trafilatura's own)
+  stood first. Nothing leaves the text for being hidden: a collapsed section, an inactive tab, a select, an element
+  with the `hidden` attribute are the page's own. `page.md` keeps what goes, `outside the text` counts it,
+  `chain.tried` says `chrome:-N`, and its words still count for the fragment line. On 1 580 saved pages 86 texts lose
+  125 blocks (24 KB), each a menu, a logo, a login link, a notice, a search hint or a table of contents; no first
+  paragraph, status or fragment line changed; every tab, section and select marked keeps its words; 0.01 s a page,
+  0.25 s at most.
 ## 0.5.1 - 2026-11-29
 
 What 0.5.1 brings, for a user and for the agent that reads with it:

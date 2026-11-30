@@ -342,9 +342,10 @@ EN = ("Reading pages reliably is harder than it looks, because servers lie about
       "scripts change what a reader sees after the first paint. ")
 
 # ------------------------------------------------ the site's chrome before the text (KNOWN-ISSUES 337)
-# trafilatura keeps a <template>'s words (GitHub's "{{ message }}"), and the block rule put back a hidden notice of 27
-# words and a site search's hint of 29 from page.md, before the text's first block: they stood first in content.md.
-# Each paragraph its own words, as a page's are: a region that holds a third of the text's runs is around the text
+# trafilatura keeps a <template>'s words (GitHub's "{{ message }}"), and the block rule put back a site search's hint
+# of 29 words from page.md, before the text's first block: they stood first in content.md. A hidden notice of 27 words
+# is the page's: nothing leaves the text for being hidden (the maintainer's principle, 2026-11-30). Each paragraph its
+# own words, as a page's are: a region that holds a third of the text's runs is around the text
 NOTICE = ("HIDDEN-NOTICE Your session has expired in another window, and the page you see may be out of date until it "
           "is loaded again from the server.")
 REPO1 = ("REPO-FIRST The datasets of this repository were scraped from the official site, because the results were not "
@@ -354,7 +355,7 @@ REPO2 = ("REPO-SECOND A recipe folder shows how each table was built, step by st
          "site; the extras folder keeps the older exports, which use the previous column names, so that a notebook "
          "written against them still runs. Please cite the source and the author when you publish what you made.")
 CHROME_FLASH = ("<!doctype html><html><head><meta charset='utf-8'><title>Repo</title></head><body><div class='readme'>"
-                "<div class='notice' hidden>" + NOTICE + "</div><template><p>{{ message }}</p></template>"
+                "<template><p>{{ message }}</p></template><div class='notice' hidden>" + NOTICE + "</div>"
                 "<p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
 HINT = ("SEARCH-HINT Suche. Zur Auswahl von autovervollständigten Ergebnissen die Auf- und Abwärtspfeile sowie die "
         "Eingabetaste nutzen, und die Escape-Taste schließt die Liste der Vorschläge wieder, ohne etwas auszuwählen.")
@@ -511,10 +512,11 @@ if sitechrome is None:
     check("337: the site's chrome before the text goes (sitechrome.lead)", False, "no sitechrome module")
 else:
     body_md = "\n\n".join([REPO1, REPO2])
-    got, info = sitechrome.lead("\n\n".join([NOTICE, "{{ message }}", body_md]), CHROME_FLASH, "https://example.org/")
-    check("337: a hidden element's block and a template's before the text go; the text is the page's from its first "
-          "block", got == body_md and info["blocks"] == 2 and info["words"] == len(("%s {{ message }}" % NOTICE).split())
-          and info["bytes"] == len((NOTICE + "\n\n{{ message }}\n\n").encode("utf-8")), "%s | %r" % (info, got[:60]))
+    got, info = sitechrome.lead("\n\n".join(["{{ message }}", NOTICE, body_md]), CHROME_FLASH, "https://example.org/")
+    check("337: a template's block before the text goes; a hidden element's stays, the page's own (nothing leaves the "
+          "text for being hidden: the maintainer's principle; the review of 0.5.3's wave B, M5)",
+          got == "\n\n".join([NOTICE, body_md]) and info["blocks"] == 1 and info["words"] == 3
+          and info["bytes"] == len("{{ message }}\n\n".encode("utf-8")), "%s | %r" % (info, got[:60]))
     got, info = sitechrome.lead("\n\n".join([HINT, "# Consumer prices", PRICES1, PRICES2]), CHROME_SEARCH)
     check("... a site search's hint in the header goes, the article's title stays first",
           got.startswith("# Consumer prices") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
@@ -523,15 +525,15 @@ else:
           sitechrome.lead(text, CHROME_ARTICLE)[0] == text, "")
     found = CHROME_FLASH.replace("<div class='notice' hidden>", "<div class='notice' hidden='until-found'>")
     text = "\n\n".join([NOTICE, body_md])
-    check("... a hidden='until-found' section is the page's (find-in-page opens it); a shown template too",
+    check("... a hidden='until-found' section is the page's as a hidden one is; a shown template too",
           sitechrome.lead(text, found)[0] == text
           and sitechrome.lead("{{ message }}\n\n" + body_md,
                               CHROME_FLASH.replace("<template>", "<template shadowrootmode='open'>"))[0].startswith("{{"), "")
-    text = "\n\n".join([NOTICE, "{{ message }}"])
+    text = "{{ message }}"
     check("... a text that is nothing but the chrome stays as it is", sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
-    text = "\n\n".join([NOTICE, "REPO-FIRST tail words here"])
+    text = "\n\n".join(["{{ message }}", "REPO-FIRST tail"])
     check("... and so does one where more would go than stay", sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
-    text = "\n\n".join(["[tab · shown · Plans]", NOTICE, body_md])
+    text = "\n\n".join(["[tab · shown · Plans]", "{{ message }}", body_md])
     check("... a tab's marker first is the skill's own: nothing before it goes, nothing after it",
           sitechrome.lead(text, CHROME_FLASH)[0] == text, "")
     # de.wiktionary's entries began "## bedecktere (Deutsch)", a heading with a link inside, which the table of contents
@@ -688,7 +690,7 @@ try:
           and body.count("VPI_1977_bis_2025.ods") == 1, "%s: %s | %s" % (
               eng, (a, b, c, d), [ln[:70] for ln in body.split("\n") if "Historische" in ln or ".ods" in ln][:4]))
     # 337: whatever extractor wins, the text is the page's from its first block, and page.md keeps the whole page
-    for path, first, gone in (("/chrome-flash", "REPO-FIRST", ("HIDDEN-NOTICE", "{{ message }}")),
+    for path, first, gone in (("/chrome-flash", "", ("{{ message }}",)),
                               ("/chrome-search", "CHROME-FIRST", ("SEARCH-HINT",))):
         r = run_read(s.url(path), env={"READ_PAGE_SKIP": "browser"})
         body, page = r.file("content.md"), r.file("page.md")
@@ -697,6 +699,12 @@ try:
             check.skip("337: a read of %s: the site's chrome before the text goes" % path, "no extractor here (%s)" % eng)
             continue
         lead = [b for b in blockrule.blocks(body) if not b.startswith("#")][:1]
+        if not first:
+            # a template's words go, a hidden notice's stay: the page's own, whatever hides it
+            check("337: a read of %s: the template's words are in no line of content.md, the hidden notice's are; "
+                  "page.md keeps the notice" % path, "{{ message }}" not in body and "HIDDEN-NOTICE" in body
+                  and "REPO-FIRST" in body and "HIDDEN-NOTICE" in page, "%s: %r" % (eng, body[:80]))
+            continue
         check("337: a read of %s: content.md's first paragraph is the page's own, the chrome before it is not in the "
               "text; page.md keeps it, the header counts it outside the text" % path,
               lead and lead[0].startswith(first) and not any(g in body for g in gone) and all(g in page for g in gone)

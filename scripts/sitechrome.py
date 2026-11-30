@@ -1,23 +1,23 @@
 """The site's chrome at the start of a text: the blocks a page's HTML holds only in its menus, banners, site search,
-dialogs or what it hides go, when they stand before the text's first block of the page's own.
+dialogs or templates go, when they stand before the text's first block of the page's own.
 
     import sitechrome; text, info = sitechrome.lead(text, html, base)     # info: blocks, bytes, words taken out
 
-An extractor keeps what a page hides - trafilatura kept GitHub's `hidden` notice "You signed in with another tab or
-window" and a `<template>`'s "{{ message }}" - and the block rule puts back a block of page.md the text lacks, a
-site search's hint of thirty words among them (statistik.at), the Bank of Russia's search box, a Wikipedia table of
-contents: such blocks stood first, before the page's own words (KNOWN-ISSUES 337).
+An extractor keeps a `<template>`'s "{{ message }}" (trafilatura, GitHub's), and the block rule puts back a block of
+page.md the text lacks, a site search's hint of thirty words among them (statistik.at), the Bank of Russia's search
+box, a Wikipedia table of contents: such blocks stood first, before the page's own words (KNOWN-ISSUES 337).
 
-The chrome is a nav, an aside, a form, a search, banner or contentinfo region outside the page's article or main; a
-header or footer that no article, aside, main, nav or section holds; a dialog, a template, an element with the hidden
-attribute anywhere - unless it holds a third of the text (a form around the whole page, a header around the article),
-or is a header or banner that holds the h1 (an article's header, its standfirst in it), a template the browser shows
-(a declarative shadow root) or a `hidden="until-found"` section (find-in-page opens it: Wikipedia's mobile sections).
+The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
+article or main; a header or footer that no article, aside, main, nav or section holds; a dialog or a template
+anywhere - unless it holds a third of the text (a form around the whole page, a header around the article), or is a
+header or banner that holds the h1 (an article's header, its standfirst in it) or a template the browser shows (a
+declarative shadow root). Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an
+element with the `hidden` attribute are the page's (the maintainer's principle, 2026-11-30).
 A block is the chrome's when its words are there and not in the rest of the page: a page's title in its header and
 in its h1 is the page's; a picture is the chrome's when the chrome alone shows it. Only the text's first blocks go, up
 to the first that is not the chrome's (a tab's marker is the skill's own: it stops there), and never so much that
 less is left than went. On 1 580 saved pages (a walls corpus of 1 345, the tabs corpus, the offline corpus, the bench)
-88 texts lost 129 blocks this way, each a menu, a logo, a login link, a notice, a search hint or a table of contents
+86 texts lost 125 blocks this way, each a menu, a logo, a login link, a notice, a search hint or a table of contents
 by hand; no page lost its first paragraph, and no status or fragment decision changed (the words taken out still
 count for the fragment line: readpage adds them). 0.01 s a page, 0.25 s at most (a 1.8 MB page), the parse of the
 HTML most of it. Standard library only.
@@ -56,9 +56,11 @@ def _regions(tree, src, text_runs):
     while todo:
         el, in_main, in_section = todo.pop()
         tag, role = el.tag, el.get("role").lower()
-        hidden = "hidden" in el.attrs and el.get("hidden").lower() != "until-found"   # until-found: find-in-page opens it
+        # nothing is the chrome for being hidden - a collapsed section, an inactive tab, a select are the page's (the
+        # maintainer's principle, 2026-11-30): the `hidden` attribute took GitHub's session notice and a gov site's
+        # banner, and would take a hidden FAQ answer that stood first (the review of 0.5.3's wave B, M5)
         hit = ((tag == "template" and not el.get("shadowrootmode") and "shadowroot" not in el.attrs)  # a shadow root is shown
-               or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true" or hidden
+               or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true"
                or (not in_main and (tag in ("nav", "aside", "form") or role in OUT_ROLES)
                    and not (role == "banner" and titled(el)))
                or (not in_main and not in_section and tag in ("header", "footer") and not titled(el)))
