@@ -140,7 +140,57 @@ def _tree(html):
     return t
 
 
-_TAG = re.compile(r"(?s)<!--.*?-->|<(script|style|template)\b.*?</\1\s*>|<[^>]+>")
+_RAW_OPEN = re.compile(r"<(script|style|template)\b")
+_RAW_CLOSE = re.compile(r"</(script|style|template)\s*>")
+
+
+def strip_tags(h, raw=("script", "style", "template")):
+    """`h` with each comment, each `raw` element (a <script>, <style> or <template> with what it holds) and each other
+    tag a space - what `(?s)<!--.*?-->|<(script|style|template)\\b.*?</\\1\\s*>|<[^>]+>` left, in one scan: its lazy
+    groups went to the end for every comment or raw element never closed, and a <title> of 32 000 unclosed <template>s
+    took 56 s twice a page (the merge review 3 of 0.5.3, M3). An opening goes to the first closing of its name after it,
+    a comment to the first `-->`; one never closed is a tag alone, to its first `>`, as the pattern had it. The closings,
+    the `-->`s and the `>`s are listed once, and a pointer into each only moves on."""
+    if "<" not in h:
+        return h
+    gts = [m.start() for m in re.finditer(">", h)]
+    ends = [m.start() for m in re.finditer("-->", h)]
+    closes = {name: [] for name in raw}
+    for m in _RAW_CLOSE.finditer(h):
+        if m.group(1) in closes:
+            closes[m.group(1)].append((m.start(), m.end()))
+    at = {"gt": 0, "end": 0}
+    at.update((name, 0) for name in raw)
+
+    def first(key, lst, least, start=lambda x: x):
+        i = at[key]
+        while i < len(lst) and start(lst[i]) < least:
+            i += 1
+        at[key] = i
+        return lst[i] if i < len(lst) else None
+
+    out, pos = [], 0
+    for m in re.finditer("<", h):
+        p = m.start()
+        if p < pos:
+            continue                                    # inside what was just taken out
+        to = None
+        if h.startswith("<!--", p):
+            e = first("end", ends, p + 4)
+            to = e + 3 if e is not None else None
+        if to is None:
+            r = _RAW_OPEN.match(h, p)
+            if r and r.group(1) in closes:
+                c = first(r.group(1), closes[r.group(1)], r.end(), lambda x: x[0])
+                to = c[1] if c is not None else None
+        if to is None:
+            g = first("gt", gts, p + 1)
+            to = g + 1 if g is not None and g > p + 1 else None
+        if to is None:
+            continue
+        out += [h[pos:p], " "]
+        pos = to
+    return "".join(out) + h[pos:]
 
 
 def _text(src, el, outer=False):
@@ -148,7 +198,7 @@ def _text(src, el, outer=False):
     if el.end is None:
         return ""
     h = src[el.start:el.end] if outer else src[el.open_end:el.end]
-    return re.sub(r"\s+", " ", unescape(_TAG.sub(" ", h))).strip()
+    return re.sub(r"\s+", " ", unescape(strip_tags(h))).strip()
 
 
 def _inner(src, el):
@@ -425,7 +475,7 @@ def _details(tree, src, page, edits, info):
             continue                                     # an icon's popover, a menu, a feedback form
         inner = src[d.open_end:summary.start] + src[summary.end:d.end] if summary.end is not None else ""
         inner = re.sub(r"(?is)</details\s*>\s*$", "", inner)
-        body = re.sub(r"\s+", " ", unescape(_TAG.sub(" ", inner))).strip()
+        body = re.sub(r"\s+", " ", unescape(strip_tags(inner))).strip()
         if not body:
             continue
         # the summary is the marker; the <details> stays as it was, so an extractor takes what it took before. A

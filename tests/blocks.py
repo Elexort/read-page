@@ -735,6 +735,27 @@ if sitechrome is not None:
     got, info = sitechrome.lead(text, closer)
     check("... a notice about the visitor's browser that a close control marks as a banner goes",
           got.startswith("# Topic") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
+    # the merge review 3 (M3): a <title> of n unclosed <template>s - the lazy groups of the tag patterns went to the end
+    # for each, twice a page (the title's part, then around()): 32 000 took 56 s, past a read's deadline. The title's
+    # part reads 1 000 characters of the <title> at most, and tabs' and sitechrome's tags go in one scan
+    def titled(n):
+        return ("<!doctype html><html><head><title>" + "<template>" * n + "</title></head><body><main><h1>T</h1><p>"
+                + REPO1 + "</p></main></body></html>")
+    ok, said = linear_time(lambda h: sitechrome.lead("# T\n\n" + REPO1, h), titled, 500)
+    check("423: a <title> of n unclosed <template>s costs the trim of a text's start linear time", ok, said)
+    strip = getattr(sitechrome.tabs, "strip_tags", None)
+    old_all = re.compile(r"(?s)<!--.*?-->|<(script|style|template)\b.*?</\1\s*>|<[^>]+>")
+    old_shown = re.compile(r"(?s)<!--.*?-->|<(script|style)\b.*?</\1\s*>|<[^>]+>")
+    samples = ["<p>a</p><script>x</script>b", "<!-- c -->d<!-- e", "<template>t<template>u</template>v",
+               "<scripts>w</scripts>", "<style>s<script>q</style>r", "<>x<a", "<a<b>c", "<!--->x-->y",
+               "<SCRIPT>k</SCRIPT>", "<script>a</script >b", "<template>p</template>q<!--r", "<style>a</script>b"]
+    same = strip is not None and all(strip(x) == old_all.sub(" ", x) and strip(x, ("script", "style"))
+                                     == old_shown.sub(" ", x) for x in samples)
+    lin = [linear_time(strip, lambda n, s=s: "<p>x</p>" + s * n, 1000) if strip else (False, "no strip_tags")
+           for s in ("<template>", "<script>", "<style>", "<!--")]
+    check("... the tag patterns are one scan (tabs.strip_tags): what they leave is the old patterns', and n unclosed "
+          "<template>, <script>, <style> or comments take linear time", same and all(ok for ok, _ in lin),
+          " | ".join(s for _, s in lin))
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +

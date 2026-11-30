@@ -112,6 +112,11 @@
   linear, which the suites check by the ratio of two sizes' times, not by seconds. A tag's name is read in ASCII
   alone, as a browser reads it: Python's case folding took U+017F, U+0131 and U+0130 for s and i, and a `<noscript>`
   holding `</scr` + U+0131 + `pt>` made the read an error (a KeyError).
+- **A `<title>` of broken tags no longer holds a read** (KNOWN-ISSUES 423): the trim of a text's start read a page's
+  title, and a region's text, through a pattern whose lazy group went to the end for every `<template>`, `<script>`,
+  `<style>` or comment never closed - a `<title>` of 32 000 unclosed `<template>`s held a read 56 s, past its
+  deadline. The title is read from 1 000 characters of its source at most, and the tags go in one scan
+  (`tabs.strip_tags`, the same text to the character).
 - **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
   the logs said nothing more. `tests/harness.py`'s `run_read`

@@ -75,10 +75,15 @@ def _banner(src, el):
 _TITLE_PARTS = re.compile(r"\s+(?:[|·:~/–—]|-{1,2})\s+")
 
 
+TITLE_SOURCE = 1000            # a <title> whose source runs longer is no headline to match (the merge review 3, M3)
+
+
 def _title_part(src, tree):
     """The page's own title as a box may hold it, lowered: the <title>'s longest part - a site's name after " | " or
-    " - " left out - when it has two words or more, else ""."""
-    t = next((tabs._text(src, el) for el in tree.els if el.tag == "title" and el.end is not None), "")
+    " - " left out - when it has two words or more, else "". A <title> whose source runs over TITLE_SOURCE characters
+    is none: one of 32 000 unclosed <template>s was read whole on every page."""
+    el = next((el for el in tree.els if el.tag == "title" and el.end is not None), None)
+    t = tabs._text(src, el) if el is not None and el.end - el.open_end <= TITLE_SOURCE else ""
     best = max(_TITLE_PARTS.split(t), key=len) if t else ""
     return best.lower() if len(best.split()) >= 2 else ""
 
@@ -104,8 +109,8 @@ def _browser_notice(src, el, titled_paths=(), first_heading=None, title=""):
     return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t)) and _banner(src, el)
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
-# a region's text as a reader sees it, a template's included: tabs._text drops what a <template> holds
-_SHOWN_TAG = re.compile(r"(?s)<!--.*?-->|<(script|style)\b.*?</\1\s*>|<[^>]+>")
+# a region's text as a reader sees it, a template's included (tabs._text drops what a <template> holds): its tags go
+# in one scan, tabs.strip_tags with <script> and <style> its raw elements
 _IMG_SRC = re.compile(r"""(?is)<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)""")
 
 
@@ -173,8 +178,8 @@ class _Page(object):
             rest.append(src[pos:a])
             pos = b
         rest.append(src[pos:])
-        self.chrome = " ".join(_fold(_SHOWN_TAG.sub(" ", src[a:b])) for a, b in spans)
-        self.rest = _fold(tabs._TAG.sub(" ", " ".join(rest)))
+        self.chrome = " ".join(_fold(tabs.strip_tags(src[a:b], ("script", "style"))) for a, b in spans)
+        self.rest = _fold(tabs.strip_tags(" ".join(rest)))
         # a short block's literal is compared without its spaces: a tag stands for a space here, and a heading with a
         # link inside read "bedecktere ( Deutsch )" in the page and "bedecktere (Deutsch)" in its table of contents
         self.chrome_dense, self.rest_dense = re.sub(r"\s+", "", self.chrome), re.sub(r"\s+", "", self.rest)
