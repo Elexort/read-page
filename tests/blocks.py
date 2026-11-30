@@ -735,6 +735,32 @@ if sitechrome is not None:
     got, info = sitechrome.lead(text, closer)
     check("... a notice about the visitor's browser that a close control marks as a banner goes",
           got.startswith("# Topic") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
+    # the merge review 3 (M2): the hero's lede went under a <title> worded otherwise - an SEO title, the site's name, one
+    # word -, and a story's intro box went in CI's shape for a link whose words say "close". A notice about the visitor's
+    # browser addresses the visitor ("you", "your", "this browser"): on 1 599 saved pages all 12 sentences of the kind do
+    # (PyPI's, GOG's, VK's, Microsoft Learn's); a story says "its browser". A close control's label begins with its word
+    text_h = "\n\n".join([lede, REPO1, "## What changes for businesses", REPO2])
+    got = [sitechrome.lead(text_h, hero % title)[0] for title in (
+        "IE's end: what businesses must do before June | Example News", "Example News", "News")]
+    check("... a story's hero whose <title> is worded otherwise - an SEO title, the site's name, one word - is the story's",
+          got == [text_h, text_h, text_h], "%r" % [g[:30] for g in got])
+    link = "LINK-LEDE Microsoft moves to close the book on its outdated browser"
+    more = ("Internet Explorer's last day is 15 June; businesses still running it should move their old intranet sites "
+            "to Edge's compatibility mode.")
+    intro = ("<!doctype html><html><head><meta charset='utf-8'><title>Internet Explorer retires</title></head><body><div "
+             "class='intro'><a href='/ie'>" + link + "</a><span> " + more + "</span></div><div class='story'><p>" + REPO1
+             + "</p><h2>What changes for businesses</h2><p>" + REPO2 + "</p></div></body></html>")
+    text_i = "\n\n".join(["[%s](/ie) %s" % (link, more), REPO1, "## What changes for businesses", REPO2])
+    learn = ("<!doctype html><html><head><meta charset='utf-8'><title>Quickstart | Microsoft Learn</title></head><body>"
+             "<div class='unsupported-browser'><p>LEARN-NOTE This browser is no longer supported. Upgrade to Microsoft "
+             "Edge to take advantage of the latest features.</p></div><div><h1>Quickstart</h1><p>" + REPO1 + "</p></div>"
+             "</body></html>")
+    text_n = "\n\n".join(["LEARN-NOTE This browser is no longer supported. Upgrade to Microsoft Edge to take advantage of "
+                          "the latest features.", "# Quickstart", REPO1])
+    got_i, got_n = sitechrome.lead(text_i, intro), sitechrome.lead(text_n, learn)
+    check("... a story's intro box, its link saying \"close\" mid-sentence, is the story's; Microsoft Learn's \"This "
+          "browser is no longer supported\" goes", got_i[0] == text_i and got_n[0].startswith("# Quickstart")
+          and got_n[1]["blocks"] == 1, "%r | %s %r" % (got_i[0][:30], got_n[1], got_n[0][:30]))
     # the merge review 3 (M3): a <title> of n unclosed <template>s - the lazy groups of the tag patterns went to the end
     # for each, twice a page (the title's part, then around()): 32 000 took 56 s, past a read's deadline. The title's
     # part reads 1 000 characters of the <title> at most, and tabs' and sitechrome's tags go in one scan

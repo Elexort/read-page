@@ -80,12 +80,13 @@
 - **A site's notice about the visitor's browser before the text is the site's chrome** (KNOWN-ISSUES 423):
   nature.com's "grade C" banner ("You are using a browser version with limited support for CSS") and GOG's "you're
   using an outdated browser" began their texts. A short notice about the visitor's browser before the page's first
-  heading, in a banner's box (its role, class or id, or a close control says so) that holds no page title, is chrome
-  for the trim of a text's start - by its words. No region's label is: a region labelled Alert, Notice, Alerts,
-  Announcements or Notifications (a status page's incidents, a course's notice) is the page's, and so are a bare live
-  region (a weather page's warning), a help article's "update your browser" step, a news story's lede about a
-  browser's end and a story's title and lede in a hero banner. On 1 599 saved texts the kind takes GOG's banner alone,
-  one page twice. NIH's "NIH Websites Are Changing" on PMC stays: the .gov banner's collapsed part stands before it -
+  heading, that addresses the visitor ("you", "your", "this browser"), in a banner's box (its role, class or id, or a
+  close control - a label that begins with close or dismiss - says so) that holds no page title, is chrome for the trim
+  of a text's start - by its words. No region's label is: a region labelled Alert, Notice, Alerts, Announcements or
+  Notifications (a status page's incidents, a course's notice) is the page's, and so are a bare live region (a weather
+  page's warning), a help article's "update your browser" step, a news story's lede about "its browser" and a story's
+  title and lede in a hero banner, under any `<title>`. On 1 599 saved texts the kind takes GOG's banner alone, one
+  page twice; the 12 sentences of the kind there (PyPI's, GOG's, VK's, Microsoft Learn's) all address the visitor. NIH's "NIH Websites Are Changing" on PMC stays: the .gov banner's collapsed part stands before it -
   on purpose: no rule is made for one family of sites' banners, and showing the site's chrome beats losing the page's
   own.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer

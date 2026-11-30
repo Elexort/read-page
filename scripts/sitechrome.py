@@ -44,11 +44,22 @@ OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
 # paragraph of the page's flow: a news story's lede "Microsoft ends support for its outdated browser" went (the merge
 # review of 0.5.3, M1) - a role, a class or id, or a close control says it is one (nature's `c-grade-c-banner`, GOG's
 # `old-browser`) - and a box that holds the page's <title> is the page's own: a story's title and lede in a
-# `hero-banner` went (the merge review 2, M2)
+# `hero-banner` went (the merge review 2, M2). A notice addresses the visitor: its sentence says "you", "your", "this
+# browser" or bids them upgrade (_ADDRESS) - on 1 599 saved pages all 12 sentences of the kind do, PyPI's, GOG's, VK's,
+# Microsoft Learn's -, while a story says "its browser": a hero under an SEO title, the site's name or one word went
+# (the merge review 3, M2). A close control's label begins with its word: a link "... moves to close the book on its
+# outdated browser" made a story's intro a banner
 BROWSER_WORDS = 80             # a notice is a sentence or two; an article about browsers runs longer, or holds the h1
 BANNER_ROLES = ("alert", "alertdialog", "status", "banner")
 BANNER_MARK = re.compile(r"(?i)banner|notice|alert|warn|browser|outdated|upgrade|unsupported")
-_CLOSE = re.compile(r"(?i)\b(?:close|dismiss)\b|^\s*[x×✕✖]\s*$")
+_CLOSE = re.compile(r"(?i)^\s*(?:close|dismiss)\b|^\s*[x×✕✖]\s*$")
+_CLOSE_CLASS = re.compile(r"(?i)(?:^|[-_])(?:close|dismiss)(?:$|[-_])")
+_ADDRESS = re.compile(
+    r"(?i)\b(?:you|your|you're|you've|yours|yourself)\b|\bthis\s+(?:web\s+)?browser\b"
+    r"|^\W*(?:please\s+)?(?:upgrade|update|switch|use|download|install|try)\b"
+    r"|\b(?:ihr\w*|bitte)\b|(?-i:\bSie\b)|\b(?:vous|votre|vos|veuillez)\b|\b(?:tu|su|usted|actualice|actualiza)\b"
+    r"|\b(?:вы|ваш\w*|вас|вам)\b|\b\w+(?:ите|йте)\b")
+_SENTENCE_END = re.compile(r"[.!?。]")
 BROWSER_NOTICE = re.compile(
     r"(?i)browser version with limited support|(?:outdated|out[- ]of[- ]date|unsupported|obsolete)\s+(?:web\s+)?browser"
     r"|browser\s+(?:version\s+)?(?:is\s+)?(?:outdated|out of date|too old|not (?:fully )?supported|no longer supported)"
@@ -60,15 +71,26 @@ _BROWSER_WORD = re.compile(r"(?i)browser|navigateur|navegador|браузер")
 
 
 def _banner(src, el):
-    """The element is a banner by its role, its class or id (BANNER_MARK), or a close control in it (a button or link
-    named or labelled close or dismiss, or a lone x)."""
+    """The element is a banner by its role, its class or id (BANNER_MARK), or a close control in it: a button or link
+    whose label, title or words begin with close or dismiss, or are a lone x, or a class of its that is close or
+    dismiss (`btn-close`)."""
     if el.get("role").lower() in BANNER_ROLES or BANNER_MARK.search(el.get("class") + " " + el.get("id")):
         return True
     for k in tabs._descendants(el):
         if k.tag in ("button", "a") or k.get("role").lower() == "button":
-            said = " ".join((k.get("aria-label"), k.get("title"), k.get("class")))
-            if _CLOSE.search(said) or (k.end is not None and _CLOSE.search(tabs._text(src, k))):
+            said = (k.get("aria-label"), k.get("title"), tabs._text(src, k) if k.end is not None else "")
+            if any(_CLOSE.search(s) for s in said) or any(_CLOSE_CLASS.search(c) for c in k.get("class").split()):
                 return True
+    return False
+
+
+def _addressed(t):
+    """A sentence of `t` that BROWSER_NOTICE matches addresses the visitor (_ADDRESS)."""
+    for m in BROWSER_NOTICE.finditer(t):
+        a = max((e.end() for e in _SENTENCE_END.finditer(t, 0, m.start())), default=0)
+        e = _SENTENCE_END.search(t, m.end())
+        if _ADDRESS.search(t[a:e.end() if e else len(t)].strip()):
+            return True
     return False
 
 
@@ -89,10 +111,11 @@ def _title_part(src, tree):
 
 
 def _browser_notice(src, el, titled_paths=(), first_heading=None, title=""):
-    """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else - not a
-    heading or a paragraph, not inside an element that holds the page's h1 (a post about outdated browsers is the
-    page's own), not holding the page's title (_title_part: a story's hero), a banner by its role, class or close
-    control (_banner), and ended before the page's first heading: a page with no heading has none."""
+    """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else, that
+    addresses the visitor (_addressed) - not a heading or a paragraph, not inside an element that holds the page's h1 (a
+    post about outdated browsers is the page's own), not holding the page's title (_title_part: a story's hero), a
+    banner by its role, class or close control (_banner), and ended before the page's first heading: a page with no
+    heading has none."""
     if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article", "p") or (
             re.match(r"h[1-6]$", el.tag)) or first_heading is None or el.end > first_heading:
         return False
@@ -106,7 +129,7 @@ def _browser_notice(src, el, titled_paths=(), first_heading=None, title=""):
     t = tabs._text(src, el)
     if title and title in t.lower():
         return False
-    return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t)) and _banner(src, el)
+    return len(t.split()) <= BROWSER_WORDS and _addressed(t) and _banner(src, el)
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
 # a region's text as a reader sees it, a template's included (tabs._text drops what a <template> holds): its tags go

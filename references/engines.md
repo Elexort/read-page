@@ -282,15 +282,16 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   search's hint among them (statistik.at, the Bank of Russia): a block the page's HTML holds only in its chrome - a
   nav, an aside, a form, a search, banner or contentinfo region outside the article or main; a header or footer that
   no sectioning element holds and that does not hold the h1; a site's notice outside them about the visitor's browser,
-  of 80 words or fewer, that ends before the page's first heading, in a box that its role, class or id, or a close
-  control marks as a banner and that holds no page title (nature.com's "grade C" banner, which its framework's `u-hide`
-  hides, GOG's "you're using an outdated browser"; a help article's "update your browser" step after its title is the
-  article's, a news story's lede about a browser's end, a paragraph, is the story's, and so is a story's title and
-  lede in a hero banner), chrome by its words (KNOWN-ISSUES 423) - no region's label is: a region labelled Alert,
-  Notice, Alerts, Announcements or Notifications is the page's (a status page's incidents, a course's notice; NIH's
-  "NIH Websites Are Changing" on PMC, which the .gov banner's collapsed part stands before anyway - left so: no rule is
-  made for one family of sites' banners), and so is a bare live region, role alert or status (a weather page's
-  warning); a dialog, a template - and not in the rest of the page leaves
+  of 80 words or fewer, that ends before the page's first heading and addresses the visitor ("you", "your", "this
+  browser", a bidding to upgrade), in a box that its role, class or id, or a close control (a label that begins with
+  close or dismiss, or a lone x) marks as a banner and that holds no page title (nature.com's "grade C" banner, which
+  its framework's `u-hide` hides, GOG's "you're using an outdated browser"; a help article's "update your browser"
+  step after its title is the article's, a news story's lede about "its browser" is the story's, and so is a story's
+  title and lede in a hero banner, under any `<title>`), chrome by its words (KNOWN-ISSUES 423) - no region's label
+  is: a region labelled Alert, Notice, Alerts, Announcements or Notifications is the page's (a status page's
+  incidents, a course's notice; NIH's "NIH Websites Are Changing" on PMC, which the .gov banner's collapsed part
+  stands before anyway - left so: no rule is made for one family of sites' banners), and so is a bare live region,
+  role alert or status (a weather page's warning); a dialog, a template - and not in the rest of the page leaves
   the text when it stands before the text's first block of the page's own. A region that holds a third of the
   text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never takes more
   than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count for the
