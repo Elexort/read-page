@@ -537,7 +537,10 @@ def core_speed(fast, slow, loops=5):
 def speed_of(fast_runs, slow_runs):
     """core_speed's figure from each CPU's runs (cycles or seconds, one measure for all): the fastest slow run over the
     fastest fast one, 1 to CORE_SPEED_MOST - a run that shared the slow core with other work, or the first on a fast
-    core woken from idle, does not move it. 1.0 where either has no run."""
+    core woken from idle, does not move it. A run that counted nothing (a counter that stood still) is no run: a fast
+    one read CORE_SPEED_MOST through the floor under the divisor. 1.0 where either has no run."""
+    fast_runs = [r for r in fast_runs if r > 0]
+    slow_runs = [r for r in slow_runs if r > 0]
     if not fast_runs or not slow_runs:
         return 1.0
     return min(CORE_SPEED_MOST, max(1.0, min(slow_runs) / max(1e-6, min(fast_runs))))

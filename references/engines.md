@@ -894,8 +894,15 @@ none works there. A home another account owns, or one that holds an entry of ano
 before anything is touched, and once more after the icacls (an entry made while a new home still had `C:\`'s rights):
 an owner may always change its object's rights, whatever icacls made of them (KNOWN-ISSUES 431). SYSTEM and the
 administrators may own them (an elevated `--setup` makes its folders theirs), and OWNER RIGHTS - which Python 3.13's
-`mkdir(path, 0o700)` gives Full control - is then the user's own write. A home under the profile is taken for the user's
-alone (KNOWN-ISSUES 430). On POSIX a home that
+`mkdir(path, 0o700)` gives Full control - is then the user's own write. A home, or an entry it keeps, that is a link (a
+junction, a symbolic link) is looked at as the link and as the folder it leads to, owners and rights both: Windows
+reads and changes a junction itself, never its folder, and the default home moved to another drive with `mklink /J`
+kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
+alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
+command (KNOWN-ISSUES 431). A home under the profile is taken for the user's alone (KNOWN-ISSUES 430), each of these by
+where it stands. The folders above the home are not looked at yet: one another account owns, or may delete what is
+in, would let it swap the home for its own (KNOWN-ISSUES 433; the profile and a drive's root let no one do that). On
+POSIX a home that
 belongs to another user is refused before anything is touched, and one that group or others may write in is made
 0700, and said (`others_home`, `secure_home_posix`: nothing looked at either, while the environment's bytecode folder
 in it was refused for that very reason - KNOWN-ISSUES 350); on macOS an ACL entry that lets others write, which the

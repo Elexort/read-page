@@ -950,10 +950,16 @@ try:
             finally:
                 mod3.hostmem.core_speed = keep_speed
                 os.environ.pop("READ_PAGE_TEST_CPU_CLASSES", None)
+            # (a run whose count did not move - a cycle counter that stood still - is no run: it read 4.0, the most, through
+            # the floor under the divisor; the merge-4 review's D2)
+            still = (mod3.hostmem.speed_of([0.0] + fast5, slow5), mod3.hostmem.speed_of([0.0, 0.0], slow5),
+                     mod3.hostmem.speed_of(fast5, [0.0] + slow5))
             check("283: ... measured by the fastest runs on each side (three shared, one cold: 2.2, where the medians say "
-                  "3.3), on eight of the fastest class's cores and the slower CPU the read's processes were on least",
+                  "3.3), on eight of the fastest class's cores and the slower CPU the read's processes were on least; a "
+                  "run that counted nothing is no run",
                   abs(by_fastest - 0.0098 / 0.0044) < 0.01 and mod3.hostmem.speed_of([], slow5) == 1.0 and
-                  picked == [([0, 2, 4, 6, 8, 10, 12, 14], 19)] and chose == 2.0, "%s %s %s" % (by_fastest, picked, chose))
+                  picked == [([0, 2, 4, 6, 8, 10, 12, 14], 19)] and chose == 2.0 and still == (by_fastest, 1.0, by_fastest),
+                  "%s %s %s %s" % (by_fastest, picked, chose, still))
             d12.close()
             os.environ.update(RP_STUB_SLEEP="0.4", READ_PAGE_TEST_CPUS="4")
             # several reads count together: the processes another read has started and not yet measured take
@@ -1410,9 +1416,11 @@ try:
             tab = (r.manifest.get("signals") or {}).get("tables") or {}
             sped = [x for x in r.err.decode("utf-8", "replace").splitlines()
                     if x.startswith("RP_LOG event=pdf.tables ") and " speed=4.0" in x]
+            # (the read's end within 2 s of its deadline - 6.1 s here -, the step's inside it: a bound of 10 s let an
+            # overrun of nearly 4 s pass, the merge-4 review's D3)
             check("283: ... nor the slower cores' four times a fast core's time: ten pages of more work than a 6 s read "
                   "has - the deadline holds, the pages not reached named",
-                  r.manifest.get("status") == "ok" and r.seconds < 10 and bool(sped)
+                  r.manifest.get("status") == "ok" and r.seconds < 8 and tab.get("secs", 99) < 6 and bool(sped)
                   and str(tab.get("left") or "").endswith("-10"),
                   "%.1f s %s %s %s" % (r.seconds, r.manifest.get("status"), tab, sped[:1]))
             # --alternate lays out what fits the read's time, and names the rest

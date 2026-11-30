@@ -33,7 +33,10 @@
   Full control again and replace the Python every read runs. A home, or an entry `--setup` keeps in it, owned by anyone
   but the user, SYSTEM or the administrators is refused before anything is touched, and once more after the home's
   rights were set, as another user's home is on Linux and macOS. OWNER RIGHTS, which Python 3.13's `mkdir(0o700)` gives
-  Full control, is the owner's own write, no longer another account's.
+  Full control, is the owner's own write, no longer another account's. A home that is a junction - the default home
+  moved to another drive with `mklink /J`, whose root lets every signed-in user modify what is made there - is looked
+  at where it leads, the link too: Windows reads and changes a junction itself, never its folder, so that folder kept
+  everyone's Modify, unsaid; it is made the user's alone now, and refused where another account owns it.
 - **A paid reader is named only where the text is missing or weak** (KNOWN-ISSUES 415): `improve:` named
   FIRECRAWL_API_KEY on every read whose server refused it, whole `ok` texts the browser or Jina got too. It comes on a
   `blocked`, `empty` or `error` read, a fragment, a text under 400 characters: of 61 saved reads that named it,

@@ -3925,12 +3925,18 @@ if os.name == "nt":
     other431 = "S-1-5-21-1-2-3-1001"                       # (an account of no machine)
     real_owner431 = getattr(envsetup, "owner_sid", None)
 
+    def key431(p_):
+        """A path as one object: its folder's real path (GitHub's runners name TEMP by an 8.3 name) and its own last part
+        - a junction's own path, not where it leads."""
+        p_ = os.path.abspath(p_)
+        return os.path.normcase(os.path.join(os.path.realpath(os.path.dirname(p_)), os.path.basename(p_)))
+
     def with_owners431(owners, fn):
         """fn() with envsetup.owner_sid saying `owners` ({path: SID}) for those paths, the real owner for the rest."""
-        faked = dict((os.path.normcase(os.path.abspath(p_)), s_) for p_, s_ in owners.items())
+        faked = dict((key431(p_), s_) for p_, s_ in owners.items())
 
         def fake(p_):
-            key_ = os.path.normcase(os.path.abspath(p_))
+            key_ = key431(p_)
             if key_ in faked:
                 return faked[key_]
             return real_owner431(p_) if real_owner431 else ""
@@ -4009,6 +4015,63 @@ if os.name == "nt":
             "home made by Python 3.13's mkdir(0o700) is left as it is -, another's where another account owns it",
             lambda: (ow_set and ow_sids == [] and ow_other == ["S-1-3-4"] and ow_said == "",
                      "%s %s %s %r" % (ow_set, ow_sids, ow_other, ow_said[:80])))
+    # ... and a home that is a link (the merge-4 review's I1): GetNamedSecurityInfoW and icacls read and change a junction
+    # itself, never the folder it leads to, where the programs land - the default home moved to another drive with mklink
+    # /J (a second NTFS drive's root gives Authenticated Users Modify on what is made there) kept that Modify, unsaid. A
+    # folder of the test's that Users may modify stands for the other drive's; the junction is the user's own
+    def junction431(link_, target_):
+        return subprocess.run(["cmd", "/c", "mklink", "/J", link_, target_], capture_output=True,
+                              timeout=60).returncode == 0
+
+    def same431(a_, b_):
+        return os.path.normcase(os.path.realpath(a_)) == os.path.normcase(os.path.realpath(b_))
+    jb431 = scratch("rp-env-431j-")
+    jt431, jl431 = os.path.join(jb431, "on-another-drive"), os.path.join(jb431, "read-page")
+    os.makedirs(jt431)
+    own_acl(jt431)
+    subprocess.run(["icacls", jt431, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    made431 = junction431(jl431, jt431)
+    j_before = j_said = j_after = j_owner = None
+    try:
+        j_before = (envsetup.write_sids(jt431), envsetup.write_sids(jl431))
+        j_owner = with_owners431({jt431: other431}, lambda: envsetup.others_home(jl431))
+        j_said = envsetup.secure_home(jl431, profile=nowhere)
+        j_after = (envsetup.write_sids(jt431), same431(jl431, jt431))
+    finally:
+        if made431:
+            os.rmdir(jl431)                                 # (the junction alone: rmdir leaves where it leads)
+    attempt("431: a home that is a junction to a folder others may write in is made the user's alone - the folder it "
+            "leads to, where the programs land, not the link alone -, the junction left as it was",
+            lambda: (made431 and j_before == (["S-1-5-32-545"], []) and "yours alone now" in (j_said or "")
+                     and j_after == ([], True), "%s %s %r %s" % (made431, j_before, (j_said or "")[:70], j_after)))
+    attempt("431: ... and one that leads to a folder another account owns is refused, that folder named",
+            lambda: (other431 in (j_owner or "") and os.path.basename(jt431) in j_owner and "Nothing was touched" in j_owner,
+                     (j_owner or "")[:200]))
+    # ... the junction's own rights too (whoever may change it may point it elsewhere), and an entry that is a junction:
+    # what it leads to is looked at, and named with the command where others may write there - outside the home, it is
+    # not changed unasked
+    jb2 = scratch("rp-env-431j2-")
+    jt2, jl2, jc2 = (os.path.join(jb2, n_) for n_ in ("target", "read-page", "cache-elsewhere"))
+    for d_ in (jt2, jc2):
+        os.makedirs(d_)
+        own_acl(d_)
+    subprocess.run(["icacls", jc2, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    made2 = junction431(jl2, jt2) and junction431(os.path.join(jt2, "cache"), jc2)
+    subprocess.run(["icacls", jl2, "/L", "/grant", "*S-1-5-32-546:(W)", "/Q"], capture_output=True, timeout=60)
+    before2 = said2 = after2 = None
+    try:
+        before2 = (envsetup.write_sids(jl2), envsetup.write_sids(jc2))
+        said2 = envsetup.secure_home(jl2, profile=nowhere)
+        after2 = (envsetup.write_sids(jl2), envsetup.write_sids(jc2), same431(os.path.join(jl2, "cache"), jc2))
+    finally:
+        for d_ in (os.path.join(jt2, "cache"), jl2):
+            if os.path.lexists(d_):
+                os.rmdir(d_)
+    attempt("431: ... the junction's own rights are made the user's alone as well, and an entry that is a junction to a "
+            "folder others may write in is named with the command that would make that folder the user's",
+            lambda: (made2 and before2 == (["S-1-5-32-546"], ["S-1-5-32-545"]) and (said2 or "").startswith("warning")
+                     and os.path.basename(jc2) in said2 and after2 == ([], ["S-1-5-32-545"], True),
+                     "%s %s %r %s" % (made2, before2, (said2 or "")[:200], after2)))
 
 # ---------------------------------------------------------------- setup-detail.log keeps no secret (row 344)
 # The detail log kept an installer's own words whole - Playwright prints its download host, user and password and all,
