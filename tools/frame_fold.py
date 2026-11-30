@@ -15,7 +15,9 @@ answer.py folds those that Python knows by the rules, once.
 The file is plain text, a word and its value a line: `unicode`, `python` (the one that made it), `rules` (the first 16
 hex digits of the rules' SHA-256: tests/contract.py says when the rules changed and the file did not), `gaps` (the
 unassigned ranges); then one line a fold - what the code points become, its code points in hex joined by `+` (`-` for
-nothing), and the code points in hex, `a-b` a range.
+nothing), and the code points in hex, `a-b` a range; and last `count`, the number of code points that fold, which
+answer.read_frame_fold checks: a file cut short, or one that lost a line, is no fold (it loaded with no error: the
+round-3 review of 0.5.2, D3).
 """
 import hashlib
 import inspect
@@ -64,6 +66,7 @@ def make():
              "gaps %s" % _ranges(gaps)]
     for value, cps in sorted(by_value.items(), key=lambda kv: min(kv[1])):
         lines.append("%s %s" % ("+".join("%x" % ord(c) for c in value) if value else "-", _ranges(cps)))
+    lines.append("count %d" % len(fold))
     return "\n".join(lines) + "\n", len(fold)
 
 

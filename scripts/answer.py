@@ -18,11 +18,13 @@ the lines in the same ratio (limits), at least CHARS_MIN, at which the longest l
 import bisect
 import os
 import re
+import sys
 import tempfile
 import threading
 import unicodedata
 import urllib.parse
 
+import debuglog
 import pictures
 
 BUDGET_CHARS = 7900    # Cline's 8 000 per tool result, less room for its own marker
@@ -907,14 +909,16 @@ FRAME_FOLD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fram
 
 def read_frame_fold(path=FRAME_FOLD_FILE):
     """(the shipped fold, {code point: what it becomes, None for nothing}; the file's own lines - unicode, python,
-    rules, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes it."""
+    rules, count, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes
+    it, its last line the count of the code points that fold: a file without that line, or with another count, is cut
+    or broken, and ValueError says so - a file cut short loaded with no error (the round-3 review of 0.5.2, D3)."""
     table, info = {}, {}
     with open(path, encoding="ascii") as fh:
         for line in fh:
             key, _, rest = line.rstrip("\n").partition(" ")
             if not key or key.startswith("#"):
                 continue
-            if key in ("unicode", "python", "rules"):
+            if key in ("unicode", "python", "rules", "count"):
                 info[key] = rest
                 continue
             spans = []
@@ -930,6 +934,9 @@ def read_frame_fold(path=FRAME_FOLD_FILE):
                     table[a] = value
                 else:
                     table.update(dict.fromkeys(range(a, b + 1), value))
+    if info.get("count") != str(len(table)):
+        raise ValueError("%s is cut or broken: %d code points, its count line says %s" % (
+            os.path.basename(path), len(table), info.get("count") or "none"))
     return table, info
 
 
@@ -942,11 +949,15 @@ def _unicode_of(version):
 
 def _made_frame_table():
     """The shipped fold (framefold.txt) - and on a Python whose Unicode is newer than the file's, the code points the
-    file had unassigned folded as this Python has them, those that fold; without the file (a copy of the scripts
-    without it), this Python's own fold of every code point, made at once (0.6 s)."""
+    file had unassigned folded as this Python has them, those that fold; without the file, or with one cut short (a
+    copy of the scripts without it, a broken download), this Python's own fold of every code point, made at once
+    (0.6 s), and a line of the debug log says so: that fold differs from the file's where this Python's Unicode is
+    older (565 code points on 3.9, 233 on 3.13), and nothing said it (the round-3 review of 0.5.2, D3)."""
     try:
         table, info = read_frame_fold()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        debuglog.exc("frame fold: framefold.txt not read, Python %s's own fold (Unicode %s) used" % (
+            sys.version.split()[0], unicodedata.unidata_version), e)
         return build_frame_fold()
     if _unicode_of(unicodedata.unidata_version) > _unicode_of(info.get("unicode")):
         new = [cp for a, b in info.get("gaps") or () for cp in range(a, b + 1)

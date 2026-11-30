@@ -1530,6 +1530,36 @@ check("... a code point the file does not know is folded by this Python's rules,
       and newer_table.get(0x301, "kept") is None and newer_table.get(0xFF21) == "a" and 0x40000 not in newer_table
       and 10000 < len(own_table) < 20000 and own_table.get(0x41) == "a" and own_table.get(0x200B, "kept") is None,
       "%r; %d of %d; %d" % (more_, len(newer_table), len(fewer), len(own_table)))
+# ... a file cut short is no fold: it loaded with no error, and the fallback to this Python's own fold said nothing -
+# a fold that differs from the file's at 565 code points on 3.9, 233 on 3.13 (the round-3 review of 0.5.2, D3). The file
+# ends with the count of its code points, which its reader checks; the fallback is a line of the debug log
+with open(answer.FRAME_FOLD_FILE, encoding="ascii") as fh_:
+    fold_lines = fh_.read().split("\n")
+cut_dir = tempfile.mkdtemp(prefix="rp-fold-")
+cut_files = []
+for name_, rows_ in (("cut.txt", fold_lines[:len(fold_lines) // 2]), ("miscounted.txt", [
+        "count 1" if x.startswith("count ") else x for x in fold_lines])):
+    cut_files.append(os.path.join(cut_dir, name_))
+    with open(cut_files[-1], "w", encoding="ascii", newline="\n") as fh_:
+        fh_.write("\n".join(rows_))
+refused = []
+for path_ in cut_files:
+    try:
+        answer.read_frame_fold(path_)
+    except ValueError as e_:
+        refused.append(str(e_)[:80])
+logged = []
+keep_exc = answer.debuglog.exc
+try:
+    answer.read_frame_fold = lambda path=None: keep_read(cut_files[0])
+    answer.debuglog.exc = lambda where, e=None, **kw: logged.append("%s: %s" % (where, e))
+    cut_table = answer._made_frame_table()
+finally:
+    answer.read_frame_fold, answer.debuglog.exc = keep_read, keep_exc
+check("... and a file cut short, or one that miscounts its code points, is refused as no fold; the debug log says this "
+      "Python's own fold is used (the round-3 review of 0.5.2, D3)",
+      len(refused) == 2 and len(logged) == 1 and "framefold.txt" in logged[0] and 10000 < len(cut_table) < 20000,
+      "%s | %s" % (refused, logged))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import frame_fold                                                   # noqa: E402
 fold_info = answer.read_frame_fold()[1]

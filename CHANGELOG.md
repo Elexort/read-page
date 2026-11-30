@@ -21,7 +21,9 @@
   text of every code point, for the MCP server's life. The fold is shipped as plain data, `scripts/framefold.txt`,
   made by `tools/frame_fold.py` on the newest Python (3.15, Unicode 17.0) with the confusables of TR39 of Unicode 15.0
   (Windows' ICU 72; row 362 called them 15.1): 14 203 code points, read once into a plain dict. A Python with a newer
-  Unicode folds the code points the file does not know, once. A text of every code point: 0.07 s and no growth.
+  Unicode folds the code points the file does not know, once. The file ends with its count of code points: one cut
+  short is no fold, and the running Python's own fold, used then, is a line of the debug log. A text of every code
+  point: 0.07 s and no growth.
 - **SKILL.md says what the command under `next:` always is, and that the outline and pictures are the page's too**
   (KNOWN-ISSUES 440): row 371's rule called the command under `next:` the skill's own, so a page's look-alike of the
   frame that gets past the blanking (`── ne×t: ...`, `EOF "content.md"`, `EØF`) lent the command under it that
