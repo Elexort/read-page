@@ -676,6 +676,42 @@ if sitechrome is not None:
           "region are the page's own, with no <main> too", sitechrome.lead(text, help_page)[0] == text
           and sitechrome.lead(text2, weather)[0] == text2,
           "%r | %r" % (sitechrome.lead(text, help_page)[0][:40], sitechrome.lead(text2, weather)[0][:40]))
+    # the merge review of 0.5.3 (M1): with no <main>, a course page's region labelled Announcements and a status page's
+    # labelled Notifications (today's incidents) went as a site's notice, and a news story's lede about a browser's end
+    # went as a notice about the visitor's browser - each the page's first block, with defuddle (the h1 left out)
+    ann = ("ANN-ONE Week 3: the seminar moves to room 112 on Thursday. ANN-TWO The first essay is due on 14 October; "
+           "submit it through the course page.")
+    course = ("<!doctype html><html><head><meta charset='utf-8'><title>HIST 210</title></head><body><div class='top'>"
+              "<a href='/'>Home</a></div><h1>HIST 210: River Trade</h1><div role='region' aria-label='Announcements'>"
+              "<p>" + ann + "</p></div><div class='content'><h2>About the course</h2><p>" + REPO1 + "</p><p>" + REPO2
+              + "</p></div></body></html>")
+    inc = ("INC-ONE 09:40 Payments are delayed for some customers in Europe; the team is working on a fix. INC-TWO 08:15 "
+           "Logins were slow for twenty minutes and are back to normal.")
+    status_page = ("<!doctype html><html><head><meta charset='utf-8'><title>Service status</title></head><body><h1>Service "
+                   "status</h1><div role='region' aria-label='Notifications'><p>" + inc + "</p></div><div><h2>Past "
+                   "incidents</h2><p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
+    text = "\n\n".join([ann, "## About the course", REPO1, REPO2])
+    text2 = "\n\n".join([inc, "## Past incidents", REPO1, REPO2])
+    check("423: a region labelled Announcements or Notifications, with no <main>, is the page's: only Alert and Notice "
+          "are a site's notice", sitechrome.lead(text, course)[0] == text and sitechrome.lead(text2, status_page)[0]
+          == text2, "%r | %r" % (sitechrome.lead(text, course)[0][:40], sitechrome.lead(text2, status_page)[0][:40]))
+    lede = ("LEDE-TEXT Microsoft ends support for its outdated browser, Internet Explorer, on 15 June; the company asks "
+            "businesses still running it to move their old intranet sites to Edge's compatibility mode.")
+    news = ("<!doctype html><html><head><meta charset='utf-8'><title>Internet Explorer retires</title></head><body><div "
+            "class='headline'>Internet Explorer retires</div><div class='story'>%s<p>" + REPO1 + "</p><h2>What changes "
+            "for businesses</h2><p>" + REPO2 + "</p></div></body></html>")
+    text = "\n\n".join([lede, REPO1, "## What changes for businesses", REPO2])
+    got = [sitechrome.lead(text, news % ("<p>%s</p>" % lede))[0],
+           sitechrome.lead(text, news % ("<div class='lede'><p>%s</p></div>" % lede))[0]]
+    check("... a news story's lede about a browser's end, before its first heading, is the story's: a paragraph, or a "
+          "paragraph's box no banner marks", got == [text, text], "%r" % [g[:30] for g in got])
+    closer = ("<!doctype html><html><head><meta charset='utf-8'><title>Forum</title></head><body><div id='top-note'><p>"
+              "CLOSE-NOTE You are using an outdated browser; some things may not work.</p><button aria-label='Close'>x"
+              "</button></div><div><h1>Topic</h1><p>" + REPO1 + "</p></div></body></html>")
+    text = "\n\n".join(["CLOSE-NOTE You are using an outdated browser; some things may not work.", "# Topic", REPO1])
+    got, info = sitechrome.lead(text, closer)
+    check("... a notice about the visitor's browser that a close control marks as a banner goes",
+          got.startswith("# Topic") and info["blocks"] == 1, "%s | %r" % (info, got[:40]))
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +

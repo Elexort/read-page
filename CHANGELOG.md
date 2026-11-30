@@ -44,11 +44,14 @@
 - **A site's notice before the text is the site's chrome** (KNOWN-ISSUES 423): nature.com's "grade C" banner ("You
   are using a browser version with limited support for CSS"), GOG's "you're using an outdated browser" and NIH's
   "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert or Notice outside the article, and a
-  short notice about the visitor's browser before the page's first heading, are chrome for the trim of a text's start
-  - by their label and their words; a bare live region (a weather page's warning) and a help article's "update your
-  browser" step are the page's own. PMC's notice stays: the .gov banner's collapsed part stands before it, the page's
-  own now that nothing is the chrome for being hidden - on purpose: no rule is made for one family of sites' banners,
-  and showing the site's chrome beats losing the page's own.
+  short notice about the visitor's browser before the page's first heading in a banner's box (its role, class or id,
+  or a close control says so), are chrome for the trim of a text's start - by their label and their words. A bare live
+  region (a weather page's warning), a help article's "update your browser" step, a region labelled Announcements or
+  Notifications (a course's announcements, a status page's incidents) and a news story's lede about a browser's end
+  are the page's own. On 1 599 saved texts the kinds take GOG's banner alone, one page twice. PMC's notice stays: the
+  .gov banner's collapsed part stands before it, the page's own now that nothing is the chrome for being hidden - on
+  purpose: no rule is made for one family of sites' banners, and showing the site's chrome beats losing the page's
+  own.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
   "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read
   was `empty` and a second read got the PDF. The browser takes the step - the page goes on to a download, or leaves

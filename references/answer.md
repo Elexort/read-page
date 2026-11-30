@@ -196,7 +196,7 @@ whole page converted, menus first: the text then starts at the heading that says
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice, a region labelled Alert or Notice, a notice about the visitor's browser before the page's first heading -
+notice, a region labelled Alert or Notice, a banner's notice about the visitor's browser before the page's first heading -
 taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its label and its
 words, not for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker
 (KNOWN-ISSUES 423). A video read by its subtitles

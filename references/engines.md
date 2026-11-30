@@ -284,10 +284,13 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   no sectioning element holds and that does not hold the h1; a site's notice outside them - a region labelled Alert or
   Notice (NIH's "NIH Websites Are Changing" on PMC, though there the .gov banner's collapsed part, the page's own,
   stands before it and stops the trim - left so: no rule is made for one family of sites' banners; a bare live
-  region, role alert or status, is no such notice: a weather page's warning is its own), a notice of 80 words or fewer about the visitor's browser that ends before the
-  page's first heading (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're using an
-  outdated browser"; a help article's "update your browser" step after its title is the article's), chrome by its
-  label and its words (KNOWN-ISSUES 423); a dialog, a template - and not in the rest of the page leaves
+  region, role alert or status, is no such notice: a weather page's warning is its own, and nor is a region labelled
+  Announcements or Notifications: a course's announcements, a status page's incidents), a notice of 80 words or fewer
+  about the visitor's browser that ends before the page's first heading, in a box that its role, class or id, or a
+  close control marks as a banner (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're
+  using an outdated browser"; a help article's "update your browser" step after its title is the article's, and a news
+  story's lede about a browser's end, a paragraph, is the story's), chrome by its label and its words (KNOWN-ISSUES
+  423); a dialog, a template - and not in the rest of the page leaves
   the text when it stands before the text's first block of the page's own. A region that holds a third of the
   text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never takes more
   than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count for the
