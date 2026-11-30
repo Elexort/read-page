@@ -854,6 +854,25 @@ try:
     check("... in its words: --alternate gets no more, no reader's flag, the public readers are not asked as the URL "
           "may carry a secret", "--alternate gets no more" in said and "--force-external" not in said
           and "may carry a secret (a token= parameter)" in said, said[-200:])
+    # where no text is had at all - a wall, a page gone, a server's error - the advice names --force-external and says
+    # beside it that the address may carry a secret and that the flag hands it to public services: a gone page's and a
+    # failed read's advice named the flag with no word of the secret (the merge review of 0.5.3; the lead's call)
+    r_["/server-error"] = (500, {"Content-Type": "text/plain"}, b"Internal error")      # no wall's words: an error
+    beside = "(the URL may carry a secret: a token= parameter - the flag hands it to public services)"
+    said = []
+    for path in ("/503-wall", "/no-such-page", "/server-error"):
+        r = run_read(s.public.url(path) + "?token=3f9a2c71e4b86d05", env=NO_BROWSER)
+        said.append((status(r), r.manifest.get("advice") or ""))
+    check("a wall's, a gone page's and a failed read's advice of an address that may carry a secret: --force-external, "
+          "and beside it the secret and where the flag sends it", [st for st, _ in said] == ["blocked", "not_found",
+                                                                                            "error"]
+          and all("rerun with --force-external" in a and beside in a for _, a in said)
+          and getattr(mod_w, "secret_beside", lambda w: "")("a token= parameter") == " " + beside,
+          " | ".join("%s: %s" % x for x in said))
+    r = run_read(s.public.url("/no-such-page"), env=NO_BROWSER)
+    check("... of a public address, the flag alone as before", status(r) == "not_found"
+          and (r.manifest.get("advice") or "").endswith("rerun with --allow-external to try the archive")
+          and getattr(mod_w, "secret_beside", lambda w: None)("") == "", r.manifest.get("advice") or "")
     # a PDF's address that answers a page a browser passes before the file (KNOWN-ISSUES 424): tests/browser_live.py,
     # which CI's browser job runs - the offline jobs have no Playwright
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
