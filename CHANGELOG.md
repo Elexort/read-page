@@ -120,11 +120,12 @@
   (`tests/browser_live.py`).
 - **A read no longer crashes Python as it exits** (KNOWN-ISSUES 405): a read starts a defuddle worker - for a local
   text file too - and killed it at its end without waiting, so the thread that reads the worker's answers stayed
-  blocked on the pipe and woke inside the interpreter's finalization. Under Python 3.13.2 on Windows the process then
-  ended with an access violation (0xC0000005) after printing the whole answer: a local text file's read with the
-  cache kept and no debug log, 18 or 19 times in 20 on one CPU (none under 3.13.18; the debug log's later end hid
-  it). The worker's `close()` now waits for its process and for the threads on its pipes (a few ms after the kill):
-  0 times in 40.
+  blocked on the pipe and woke inside the interpreter's finalization. Under Python 3.13.2 on Windows a read then
+  printed its complete answer and exited with an access violation (0xC0000005). One slow core made it likely - an
+  efficiency core, efficiency mode, one CPU: a local text file's read with the cache kept, 18 or 19 times in 20 -,
+  all of a fast machine's cores rare (none in 10); the skill's own environment (`--setup`'s Python 3.13.18) was not
+  affected, nor a read with the debug log on, whose later end hid it. The worker's `close()` now waits for its
+  process and for the threads on its pipes (a few ms after the kill): 0 times in 40.
 - **No thread of a read's helper process outlives the read's end** (KNOWN-ISSUES 406), row 405's kind twice more.
   The defuddle worker's `close()` closed its stdin before it killed the worker, and a thread still writing a page
   into a full pipe holds that stdin: `close()` waited behind it for as long as node did not read, past the read's
