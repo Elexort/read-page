@@ -196,10 +196,10 @@ whole page converted, menus first: the text then starts at the heading that says
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice, a region labelled Alert or Notice, a banner's notice about the visitor's browser before the page's first heading -
-taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its label and its
-words, not for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker
-(KNOWN-ISSUES 423). A video read by its subtitles
+notice, a banner's notice about the visitor's browser before the page's first heading -
+taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its words, not for
+its label (a region labelled Alert is the page's) and not for being hidden: a tab's, a collapsed section's or a closed
+details' text is the page's, under its marker (KNOWN-ISSUES 423). A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`
 row is the uploader's description, below the transcript in `page.md` from the line it names. `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows
@@ -324,10 +324,13 @@ parameter, a sharing or reset link, an opaque token of 32+ characters - stays lo
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
 `oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
-For such a URL the advice on a fragment, a refused browser or an empty text names no flag that
-would send it to a reader: it says that no public reader is asked, and why. Where no text is had
-at all - a wall, a page gone, a server's error - it names `--force-external` and says beside it
-that the URL may carry a secret and that the flag hands it to public services.
+For such a URL, every status without a text names `--force-external` with one warning beside it -
+"(the URL may carry a secret: ... - this flag sends it to public readers and the archive; ask the
+user first)": an empty page (its browser refused, no text as rendered or no browser here, not
+rendered yet), a wall, a page gone, a host that did not answer, a server's error, and a redirect
+into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
+whose browser was refused - the advice names no flag for it: it says that no public reader is
+asked, and why.
 
 Whatever a page does, the reader takes only http(s) - on every redirect, picture, meta refresh and
 browser request - and a public page never reaches into the local network. The browser of a public
