@@ -343,6 +343,7 @@ site = serve({"/item": (200, HTML, PAGE),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
               "/to-rates-b": (302, {"Location": "/rates-b"}, b""), "/rates-b": (403, HTML, WAIT),
               "/to-rates-c": (302, {"Location": "/rates-c"}, b""), "/rates-c": (403, HTML, WAIT),
+              "/rates-d": (403, HTML, WAIT), "/own-d": (403, HTML, WAIT),
               # a server's short soft-404 answers: a site that shows a bot a stub while a reader has the page
               "/soft-nf": (200, HTML, b"<!doctype html><html><head><title>Not Found</title></head><body><h1>Not Found"
                                       b"</h1><p>Sorry, nothing here.</p></body></html>"),
@@ -757,6 +758,17 @@ try:
         again, _ = inproc(mod, [site.url("/rates-c")])
         check("a browser that landed on the final address itself: that address finds the saved copy",
               "BROWSER-PAGE" in text and again.get("cache") == "hit", "%s | %s" % (url_line(m)[:100], again.get("cache")))
+        # where the browser's page is, its script says: history.replaceState names any address of its site, a
+        # navigation once the DOM was taken any address at all. An address the server's redirects did not end on finds
+        # no copy of the browser's text (the review of the 0.5.2 fixes, C1)
+        landed[site.url("/rates-d")] = site.url("/own-d")
+        m, text = inproc(mod, [site.url("/rates-d"), "--refresh"])
+        again, _ = inproc(mod, [site.url("/own-d")])
+        check("a browser's page that named itself another address of its site: the url: line names it, and that "
+              "address finds no copy of the text",
+              "BROWSER-PAGE" in text and (m.get("url") or {}).get("final") == site.url("/own-d")
+              and again.get("cache") != "hit", "%s | %s | %s" % (url_line(m)[:100], again.get("cache"),
+                                                                (m.get("url") or {}).get("final")))
     finally:
         mod.render = keep_render
 finally:

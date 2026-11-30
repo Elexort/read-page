@@ -204,7 +204,9 @@ corpus and the campaign was. A redirect to another page - another path, or anoth
 closing slash, a query the redirect only adds to (`?lp=1`) or a tracking parameter (`utm_source`) is the same page;
 another value in the query (`?title=A` to `?title=B`) is another. The final address finds the same saved copy, a
 continuation too, when the text is that address's own: the server's answer there, or the browser's page that landed
-there (the browser's text names the address the browser landed on). A reader's or the archive's copy of the address
+where the server's redirects ended too. The browser's text names the address the browser landed on, which its page's
+script may choose (`history.replaceState`): an address the browser alone landed on keeps no copy, and a page that moved
+while its DOM was taken names none. A reader's or the archive's copy of the address
 asked may be anyone's, so the `url:` line says whose copy it is,
 `(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`), and that copy is
 never saved under the final address.

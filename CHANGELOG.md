@@ -70,10 +70,14 @@
   line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, or on
   another value in the query (`?title=A` to `?title=B`), and the saved copy is kept under the final address too - a
   continuation of /plans read the page again before. Only a text fetched from that address is kept so, the server's
-  own answer there or the browser's page that landed there: a reader's or the archive's copy of the address asked may
-  be anyone's (a page that redirects this skill's request to a bank's page that refuses bots can answer Jina with its
-  own text, which was then served as the bank's for 15 minutes), so it is never saved under the final address and the
-  `url:` line says whose copy it is, `(redirected from /x; the text is the reader's copy of the address asked)`. The
+  own answer there or the browser's page that landed where the server's redirects ended too: a reader's or the
+  archive's copy of the address asked may be anyone's (a page that redirects this skill's request to a bank's page that
+  refuses bots can answer Jina with its own text, which was then served as the bank's for 15 minutes), so it is never
+  saved under the final address and the `url:` line says whose copy it is,
+  `(redirected from /x; the text is the reader's copy of the address asked)`. Where the browser landed its page's
+  script says - `history.replaceState` names any address of its site, a navigation once the DOM was taken any address
+  at all, and the browser's text was saved under either - so an address the browser alone landed on is named on the
+  `url:` line and keeps no copy, and a page that moved while its DOM was taken names no address it landed on. The
   copy's texts are its own: linked, a refresh of one address rewrote the other's under its old manifest.
 - **A site's language switcher and a beacon leave no marker** (KNOWN-ISSUES 370): the WHO's report page began with
   `[select · chosen: - Select language - ...]`, and Bloomberg's text through Jina ended with

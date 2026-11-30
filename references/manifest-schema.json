@@ -309,7 +309,7 @@
         "copy_of_asked": {
           "type": "string",
           "enum": ["reader", "archive", "browser"],
-          "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no address it landed on (Chrome's --dump-dom): the url: line says so, and the copy is not saved under url.final"
+          "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no address it landed on (Chrome's --dump-dom, a page that moved while its DOM was taken): the url: line says so, and the copy is not saved under url.final"
         },
         "network": {
           "type": "string"

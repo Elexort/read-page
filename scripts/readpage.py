@@ -1722,10 +1722,12 @@ def store_final(d, manifest, url):
     and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
     ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
     for a redirect to the home page, whose advice is the address asked's (row 260). Only a text fetched from that
-    address itself (`_text_url`): the server's own answer there, the browser's page that landed there - never a reader's
-    or the archive's copy of the address asked, nor the browser's page of it, which may be anyone's: a page that
-    redirected this skill's own request to a bank's page that refuses bots, and answered Jina with its own text, had
-    that text served as the bank's, `from cache`, for 15 minutes (the review of 0.5.2, C1)."""
+    address itself (`_text_url`): the server's own answer there, the browser's page that landed there when the server's
+    redirects ended there too - never a reader's or the archive's copy of the address asked, nor the browser's page of
+    it, which may be anyone's: a page that redirected this skill's own request to a bank's page that refuses bots, and
+    answered Jina with its own text, had that text served as the bank's, `from cache`, for 15 minutes (the review of
+    0.5.2, C1). Where the browser landed its page's script says: history.replaceState named any address of its site,
+    a navigation once the DOM was taken any address at all (the review of the 0.5.2 fixes, C1)."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
             or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
@@ -4115,9 +4117,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         debuglog.log("browser", what="settled", waited=waited, polls=polls, late_polls=late_polls,
                      inflight_left=len(inflight), inflight_types=sorted({q.resource_type for q in list(inflight)}))
         t_dom = now()
-        html = inner = visible = ""
+        html = inner = visible = at_dom = ""
         for attempt in (1, 2):
             try:
+                at_dom = page.url or ""                 # where the page is as its DOM is taken
                 html = page.content()
                 inner = page.evaluate("document.body ? document.body.innerText : ''")
                 break
@@ -4134,6 +4137,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             shot_entries, shot_needed, shot_why = capture_shots(page, shot_dir, shots)
             if shot_entries and not html:
                 try:                                        # the DOM the tiles show, for the text
+                    at_dom = page.url or ""
                     html = page.content()
                     inner = page.evaluate("document.body ? document.body.innerText : ''")
                 except Exception as _dbg_e:                           # noqa: BLE001
@@ -4142,12 +4146,20 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             landed = page.url or ""
         except Exception:                                   # noqa: BLE001
             landed = ""
+        # the address the text is, where the page was as its DOM was taken - unless it moved since: a navigation that
+        # committed under VISIBLE_DOM or the screenshots, or its script's history.replaceState. Then the text may be
+        # the one address's and the name the other's, and the browser names no address it landed on (the review of
+        # the 0.5.2 fixes, C1). A fragment is the same page (a docs page's scroll-spy moves it under the screenshots)
+        moved = urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0]
+        if moved:
+            debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
+                         after=debuglog.mask_url(landed))
         phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
             t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
         inside = sorted(set(inside_watch or []))
         return {"html": html, "inner": inner, "visible": visible, "waited": waited,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
-                "status": status or None, "final": landed, "load_cap": load_cap, "phases": phases,
+                "status": status or None, "final": "" if moved else landed, "load_cap": load_cap, "phases": phases,
                 "error_page": browser_error_page(html, inner, landed), "inside": inside,
                 "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
 
@@ -11987,7 +11999,8 @@ def read(args):
                 source, source_code = "browser", r.get("status")
                 # the browser was asked for the address asked: its page is where it landed, which need not be where the
                 # server's redirects took this skill's own request (a page can answer the two apart: the review of
-                # 0.5.2, C1). Chrome's --dump-dom names no address it landed on
+                # 0.5.2, C1). Chrome's --dump-dom names no address it landed on, nor a page that moved while its DOM
+                # was taken (render)
                 browser_landed = ("" if str(r.get("engine") or "").startswith("browser:cli:")
                                   else str(r.get("final") or ""))
                 if not browser_landed.startswith(("http://", "https://")):
@@ -12556,12 +12569,15 @@ def read(args):
     if source == "browser" and browser_landed:
         manifest["url"]["final"] = browser_landed
     final_url = str((manifest.get("url") or {}).get("final") or "")
-    manifest["_text_url"] = (f["final"] or "") if source == "http" else browser_landed if source == "browser" else ""
-    if source in ("browser", "reader", "archive") and manifest["_text_url"] != final_url and answer.redirected_from(
-            url, final_url):
+    text_at = (f["final"] or "") if source == "http" else browser_landed if source == "browser" else ""
+    # the cache keeps a copy under the final address only of a text fetched from it by the server's redirects: where the
+    # browser landed is its page's to say (history.replaceState names any address of its site), so the browser's text
+    # is saved under it only where the server's redirects ended too (the review of the 0.5.2 fixes, C1)
+    manifest["_text_url"] = text_at if source != "browser" or browser_landed == (f["final"] or "") else ""
+    if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source
-    if manifest["status"] == "ok" and is_page and manifest["_text_url"] == final_url and lands_on_root(url, final_url):
+    if manifest["status"] == "ok" and is_page and text_at == final_url and lands_on_root(url, final_url):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
         manifest["signals"]["redirect_root"] = final_url
         manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "

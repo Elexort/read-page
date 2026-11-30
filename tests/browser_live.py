@@ -96,6 +96,19 @@ TABS_SHELL = """<!doctype html><html><head><title>Plans</title></head><body><div
   "</p></div><div role='tabpanel' id='p3' hidden></div></main>"; }, 250);</script></body></html>""" % (
     WORDS, WORDS[:200], WORDS[:200])
 
+# where the browser's page is, its own script says (the review of the 0.5.2 fixes, C1): a shell that names itself
+# another address of its site once drawn (history.replaceState), one that does so while its DOM is taken (the
+# skill's VISIBLE_DOM is the only caller of checkVisibility), and one that leaves for another address then
+RENAMED = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Renamed</h1><p>RENAMED-TEXT ").replace(
+    '"; }, 250);', '"; history.replaceState(null, "", "/renamed-to"); }, 250);')
+_WHILE_TAKEN = ("<script>(function () { var own = Element.prototype.checkVisibility; if (!own) return; "
+                "Element.prototype.checkVisibility = function (o) { if (!window.__moved) { window.__moved = 1; %s } "
+                "return own.call(this, o); }; })();</script></body>")
+RENAMES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Renames</h1><p>LATE-NAME-TEXT ").replace(
+    "</body>", _WHILE_TAKEN % 'history.replaceState(null, "", "/late-name");')
+MOVES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Moves</h1><p>MOVES-LATE-TEXT ").replace(
+    "</body>", _WHILE_TAKEN % 'location.href = "/moved-away";')
+
 
 def serve(routes):
     class H(http.server.BaseHTTPRequestHandler):
@@ -115,7 +128,8 @@ def serve(routes):
                     return
             else:
                 body = {"shell": SHELL, "late": LATE, "tall": TALL, "tiny": TINY, "broken": BROKEN,
-                        "tabs": TABS_SHELL}.get(kind, SHELL)
+                        "tabs": TABS_SHELL, "renamed": RENAMED, "renames-late": RENAMES_LATE,
+                        "moves-late": MOVES_LATE}.get(kind, SHELL)
             b = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -134,18 +148,26 @@ def serve(routes):
 
 cache = os.path.join(tempfile.mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
-                   "/tabs": "tabs"})
+                   "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late", "/moves-late": "moves-late"})
 base = "http://127.0.0.1:%d" % port
 
 
-def read(path, *flags, env_extra=None):
+def read(path, *flags, env_extra=None, refresh=True):
     env = dict(os.environ, READ_PAGE_CACHE=cache, **(env_extra or {}))
-    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, base + path, "--refresh", "--json"] + list(flags),
-                       capture_output=True, env=env, timeout=180)
+    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, base + path, "--json"] + ["--refresh"] * refresh
+                       + list(flags), capture_output=True, env=env, timeout=180)
     try:
         return json.loads(p.stdout.decode("utf-8", "replace"))
     except Exception:
         return {}
+
+
+def text_of(m):
+    try:
+        with open(os.path.join(m.get("dir") or "", "content.md"), encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
 
 
 def shots_said(m):
@@ -223,6 +245,26 @@ check("a tab set the browser drew: the shown tab, the hidden tab's text under it
 check("... page.md, made from what the browser shows, keeps the hidden panel under its marker",
       0 <= tab_page.find("[tab · hidden, but extracted · Developer Plan Limits]") < tab_page.find("DEV-PANEL"),
       [ln[:60] for ln in tab_page.split("\n") if "[tab" in ln or "PANEL" in ln])
+
+# the address the browser's text is named and saved under is not its page's to choose (the review of the 0.5.2 fixes,
+# C1): a page that names itself another address keeps that name on the url: line, and that address finds no copy of it;
+# a page that renames itself or leaves while its DOM is taken names nothing (the text is the address asked's)
+m_ren = read("/renamed")
+m_ren2 = read("/renamed-to", refresh=False)
+check("a page that names itself another address of its site: the url: line names it, that address finds no copy",
+      "RENAMED-TEXT" in text_of(m_ren) and (m_ren.get("url") or {}).get("final") == base + "/renamed-to"
+      and m_ren2.get("cache") != "hit" and "RENAMED-TEXT" not in text_of(m_ren2),
+      "%s | %s | %s" % ((m_ren.get("url") or {}).get("final"), m_ren2.get("cache"), m_ren2.get("status")))
+for path, flags, gone, word in (("/renames-late", (), "/late-name", "LATE-NAME-TEXT"),
+                                ("/moves-late", ("--screenshots", "1"), "/moved-away", "MOVES-LATE-TEXT")):
+    m_mv = read(path, *flags)
+    m_mv2 = read(gone, refresh=False)
+    check("a page that %s while its DOM is taken: the answer names the address asked, %s finds no copy" % (
+          "renames itself" if not flags else "leaves (--screenshots)", gone),
+          word in text_of(m_mv) and (m_mv.get("url") or {}).get("final") == base + path
+          and m_mv2.get("cache") != "hit" and word not in text_of(m_mv2),
+          "%s | %s | %s" % ((m_mv.get("url") or {}).get("final"), m_mv2.get("cache"), (m_mv.get("content") or {})
+                            .get("source")))
 
 m2 = read("/late")
 waited = (m2.get("signals") or {}).get("browser_waited")
