@@ -1399,6 +1399,17 @@ answer.unframe(["-" * 1000000, "─" * 1000000, "- " * 500000])
 t_frame = time.perf_counter() - t_frame
 check("a line of a million hyphens is no frame, and looking costs under a second (it was quadratic: 120 000 "
       "hyphens in a <pre> held a read 24 s; the review of 0.5.2, I1)", t_frame < 1.0, "%.2f s" % t_frame)
+# a heading line with a long run of spaces: the outline's pattern `^(#{1,6})\s+(.+?)\s*#*\s*$` split the run every way,
+# 800 spaces 0.5 s a match, eight times that a doubling - three such lines of 1 000 in a 1 605-line text/plain answer
+# held its printing 18 s, from the cache too (the review of 0.5.3's wave B, I1)
+t_head = time.perf_counter()
+heads = answer.headings(["# a" + " " * 5000 + "x", "## Learn C# ##", "### Title ###", "#### ", "#no space", "  # indented",
+                         "## Spaced \t  ", "######## seven"])
+t_head = time.perf_counter() - t_head
+check("a heading line with 5 000 spaces in it is read in no time, and the outline's headings are as before (a closing "
+      "run of # after a space goes, a C# stays)", t_head < 0.1 and heads == [
+          (1, 1, "a x"), (2, 2, "Learn C#"), (3, 3, "Title"), (7, 2, "Spaced")],
+      "%.2f s %r" % (t_head, heads))
 hy_page = os.path.join(spoof_dir, "hyphens.html")
 with open(hy_page, "w", encoding="utf-8") as fh_:
     fh_.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>Rule</title></head><body><article>"

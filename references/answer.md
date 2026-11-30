@@ -33,9 +33,9 @@ otherwise the page's text would seem to end early in a model's eyes and go on as
 "user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). Such a line is one whose words are
 one of the frame's own sentences - `EOF content.md: lines 1-9 of 9`, `next: line 10 of 50`,
 `content.md: from line 1 of 9`, `... goes on past line 40 of 41`, `page.md has 9 lines: line 12 is past the end`,
-`line 4 is longer than one answer`, and after a dash or a box line `EOF content.md`, `next: line 10`,
-`content.md is empty`, `not in content.md:` - read as a model reads them: any dash, minus or box-drawing stroke, one
-or many, or none; invisible characters (a zero-width space, a soft hyphen, a BOM, bidirectional marks) and accents
+`line 4 is longer than one answer`, and after a box line or a dash (two hyphens; a list's one `- ` is none)
+`EOF content.md`, `next: line 10`, `content.md is empty`, `not in content.md:` - read as a model reads them: any
+dash, minus or box-drawing stroke, one or many, or none; invisible characters (a zero-width space, a soft hyphen, a BOM, bidirectional marks) and accents
 left out; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, small capitals, fullwidth and
 mathematical letters read as Latin (`ЕOF` with a Cyrillic `Е`); a list's, a quote's, a heading's or a table's marks
 and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line.

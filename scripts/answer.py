@@ -47,7 +47,33 @@ PROBE_MAX = 10000000   # characters a probe prints at most
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
 _SPACE = re.compile(r"\s")
-_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+_HEADING_START = re.compile(r"(#{1,6})[^\S\n]+")
+
+
+def heading_of(line):
+    """(level, text) of a Markdown heading line (`## Title ##`), or None: one to six #, a space, its words - a closing
+    run of # after a space and the spaces around it off (CommonMark's rule: a `C#` keeps its #). Linear: the pattern
+    it replaces - the #s, spaces, a lazy group, then spaces, #s and spaces to the line's end - split a run of spaces
+    every way, 800 spaces 0.5 s a match and eight times that a doubling: three such lines held an answer's printing
+    18 s, a reader's heading of 3 KB a read ~30 s (the review of 0.5.3's wave B, I1). The one parser for a heading line:
+    the outline's (headings), readpage's _titled."""
+    m = _HEADING_START.match(line or "")
+    if not m:
+        return None
+    text = line[m.end():].rstrip()
+    bare = text.rstrip("#")
+    if bare != text and (not bare or bare[-1] in " \t"):
+        text = bare.rstrip()
+    return (len(m.group(1)), text) if text else None
+
+
+def first_heading(text):
+    """(level, text) of the first Markdown heading line of a text, or None (heading_of, line by line)."""
+    for line in (text or "").split("\n"):
+        got = heading_of(line)
+        if got:
+            return got
+    return None
 
 
 def probe(n):
@@ -257,9 +283,9 @@ def headings(lines):
         if line.lstrip().startswith(("```", "~~~")):
             fence = not fence
             continue
-        m = None if fence else _HEADING.match(line)
-        if m:
-            out.append((i, len(m.group(1)), re.sub(r"\s+", " ", m.group(2))[:90]))
+        h = None if fence else heading_of(line)
+        if h:
+            out.append((i, h[0], re.sub(r"\s+", " ", h[1])[:90]))
     return out
 
 

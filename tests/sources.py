@@ -642,6 +642,13 @@ try:
     titled = [mod._titled("# Home\n\nThe body.\n", "Home improvement for beginners | Site"),
               mod._titled("## A\n\nAbacus: a frame of beads.\n", "Glossary of terms: A"),
               mod._titled("# How we cut our cloud bill by 40%\n\nThe body.\n", "How we cut our cloud bill by 40% - Blog")]
+    # its heading was found with `^#{1,6}\s+(.+?)\s*#*\s*$`, which split a run of spaces every way (the review of 0.5.3's
+    # wave B, I1: ~30 s for 3 000 characters)
+    t_titled = time.perf_counter()
+    spaced = mod._titled("# a" + " " * 2900 + "x\n\nThe body.\n", "A title")
+    t_titled = time.perf_counter() - t_titled
+    check("a reader's text whose first heading holds 2 900 spaces gets its title in no time",
+          t_titled < 0.1 and spaced.startswith("# A title\n\n# a"), "%.2f s %r" % (t_titled, spaced[:30]))
     check("... a short heading that is a word of the title alone is not the title: the title goes on top; a heading that "
           "is the title less the site's name is",
           titled[0].startswith("# Home improvement for beginners | Site\n\n# Home\n")

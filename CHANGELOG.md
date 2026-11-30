@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A heading line of many spaces no longer holds an answer** (KNOWN-ISSUES 395): the outline's heading pattern
+  split a long run of spaces every way - three lines of 1 000 spaces held a text's answer 18 s, from the cache
+  too, and a reader's heading of 3 000 characters a read ~30 s. One linear parser reads a heading line for the
+  outline and for a reader's title; a closing run of # needs a space before it, so a `C#` keeps its #.
 - **A reader's text keeps the page's title** (KNOWN-ISSUES 372): Jina's envelope went (row 365) and its title went on
   top only when the text had no heading in its first 3 000 characters, so lib.ru's home page, whose section heading
   stands 2 925 characters in, lost "Lib.Ru: Библиотека Максима Мошкова" (the bench missed it). The title goes on top
@@ -53,15 +57,14 @@
   `--alternate` gets no more of it, and that a page.md with only menus and links beyond the text holds no more of it;
   where no public reader was asked, that a reader's copy may, and that `--force-external` asks them.
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
-  line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, or
-  on another value in the query (`?title=A` to `?title=B`), and
-  the saved copy is linked under the final address too - a continuation of /plans read the page again before. Only a
-  text fetched from that address is linked, the server's own answer there or the browser's page that landed there: a
-  reader's or the archive's copy of the address asked may be anyone's (a page that redirects this skill's request to a
-  bank's page that refuses bots can answer Jina with its own text, which was then served as the bank's for 15
-  minutes), so it is never saved under the final address and the `url:` line says whose copy it is,
-  `(redirected from /x; the text is the reader's copy of the address asked)`. The copy's texts are its own: linked,
-  a refresh of one address rewrote the other's under its old manifest.
+  line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, or on
+  another value in the query (`?title=A` to `?title=B`), and the saved copy is kept under the final address too - a
+  continuation of /plans read the page again before. Only a text fetched from that address is kept so, the server's
+  own answer there or the browser's page that landed there: a reader's or the archive's copy of the address asked may
+  be anyone's (a page that redirects this skill's request to a bank's page that refuses bots can answer Jina with its
+  own text, which was then served as the bank's for 15 minutes), so it is never saved under the final address and the
+  `url:` line says whose copy it is, `(redirected from /x; the text is the reader's copy of the address asked)`. The
+  copy's texts are its own: linked, a refresh of one address rewrote the other's under its old manifest.
 - **A site's language switcher and a beacon leave no marker** (KNOWN-ISSUES 370): the WHO's report page began with
   `[select · chosen: - Select language - ...]`, and Bloomberg's text through Jina ended with
   `[img #2 · not downloaded: empty · Image 6] 0`, Bing's beacon. A select whose every option is a language by its

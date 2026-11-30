@@ -8280,11 +8280,13 @@ def _titled(text, title):
     title = re.sub(r"\s+", " ", str(title or "")).strip()
     if not title or not (text or "").strip():
         return text
-    m = re.search(r"(?m)^#{1,6}\s+(.+?)\s*#*\s*$", text[:3000])
-    if m:
+    # the first heading line, by answer.heading_of: its pattern of a lazy group before optional spaces and #s split a
+    # run of spaces every way, ~30 s for 3 000 characters (the review of 0.5.3's wave B, I1)
+    h = answer.first_heading(text[:3000])
+    if h:
         # by words: the heading holds half the title's words at least, and four fifths of its own are the title's - a
         # substring let "Home", "News" or a glossary's "A" stand for the whole title (the review of 0.5.2, M3)
-        first, t = _plain_heading(m.group(1)), _plain_heading(title)
+        first, t = _plain_heading(h[1]), _plain_heading(title)
         tw, fw = re.findall(r"\w+", t), re.findall(r"\w+", first)
         if fw and tw and (first == t or (2 * sum(1 for w in tw if w in fw) >= len(tw)
                                          and 5 * sum(1 for w in fw if w in tw) >= 4 * len(fw))):
