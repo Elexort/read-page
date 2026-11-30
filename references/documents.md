@@ -239,7 +239,9 @@ text: a side of 40 px and 15 000 px at least (12 million at most), a ground - it
 thousands of colours and no ground), or 3 of its 3 x 3 tiles so (a news card: a photo above, its words on a plain panel
 below); then its reading stands only when OCR is sure of 3 words or more (confidence 80). On 169 labelled pictures of
 real pages that put the text of all 9 graphics, 2 of 8 logos and 1 of 16 photos with words in them in the answer, and
-none of the 125 pictures with no words.
+none of the 125 pictures with no words. The words are read in their own alphabet: on a page in a Latin-script language
+with its pack and English, not the user's packs of another script - unless tesseract's OSD is sure the picture is in
+one of them (row 404).
 An SVG drawing's text is its own `<text>`, `[picture text · the drawing's own text · img #4]`. 40 lines at most stand
 under the marker, then `--ocr N`, which gives the whole, stays for any picture. A picture is judged once (its entry's
 `text` in the manifest: `read`, or why there is none); one the 5 s did not reach is tried by the next answer that prints

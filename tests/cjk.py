@@ -907,6 +907,22 @@ if plan is not None:
     got = (attempt(plan_of, packs + ["deu"], LATIN["deu"] * 2, ""), attempt(plan_of, packs, LATIN["deu"] * 2, ""))
     check("OCR packs: a German page's picture is read with deu beside English; without deu, English, and nothing is "
           "named missing", got == ((["deu", "eng"], []), (["eng"], [])), str(got))
+    # the user's own pack of another alphabet beside English read an English page's pictures in its letters (`Мах
+    # GDT_TS`, `ТоКу` with eng+rus: row 404): a page in a Latin-script language keeps the user's Latin-script packs
+    en = LATIN["eng"] * 2
+    got = (attempt(plan_of, packs, en, "ru-RU"), attempt(plan_of, packs, en, "zh-CN"),
+           attempt(plan_of, packs + ["deu"], en, "de-DE"), attempt(plan_of, packs + ["deu"], LATIN["deu"] * 2, "ru-RU"))
+    check("OCR packs: an English or a German page's picture is read without the user's pack of another alphabet "
+          "(a Russian or a Chinese user); a German user's deu stays beside English",
+          got == ((["eng"], []), (["eng"], []), (["eng", "deu"], []), (["deu", "eng"], [])), str(got))
+    # ... and a page whose text calls for a script's pack: the user's packs of that script or of Latin stay beside it
+    # (an English page on Japan with kana in it read its map's KOSHU, TOBA as `козни`, `ЛОВА` with jpn+eng+rus)
+    got = (attempt(plan_of, packs, JA * 3, "ru-RU"), attempt(plan_of, packs, RU * 4, "zh-CN"),
+           attempt(plan_of, packs, ZH_S * 3, "zh-TW"), attempt(plan_of, packs + ["ukr"], RU * 4, "uk-UA"))
+    check("OCR packs: a Japanese page for a Russian user, a Russian one for a Chinese user: the page's pack and English "
+          "alone; a Taiwanese user's chi_tra beside a Chinese page, a Ukrainian's ukr beside a Russian one stay",
+          got == ((["jpn", "eng"], []), (["rus", "eng"], []), (["chi_sim", "eng", "chi_tra"], []),
+                  (["rus", "eng", "ukr"], [])), str(got))
 
     # a scan: the script tesseract's OSD saw on the page, and its confidence
     every = packs + ["deu", "fra", "spa", "por", "ukr"]
@@ -1301,6 +1317,74 @@ finally:
 check("OCR with the tesseract command: its OSD (--psm 0), then the Cyrillic page with rus+eng",
       len(asked5) == 2 and "--psm" in asked5[0] and "-l" in asked5[1] and asked5[1][asked5[1].index("-l") + 1] == "rus+eng",
       str(asked5)[:200])
+
+# a picture on a page in English whose own script is the user's other alphabet keeps it (row 404): where the page's
+# plan left a pack of the user's out, OSD tells the picture's script, and a script whose pack that is, told at its trust,
+# reads it as a scan's page would be read; an English user's picture is never asked
+EN_PAGE = LATIN["eng"] * 2
+picture_plan = getattr(mod, "_picture_plan", None)
+
+
+def picture_plan_of(lang, told, have=("eng", "osd", "rus"), page=EN_PAGE):
+    os.environ["READ_PAGE_LANG"] = lang
+    asked = []
+    try:
+        return picture_plan(list(have), page, lambda: (asked.append(1), told)[1]) + (len(asked),)
+    finally:
+        os.environ.pop("READ_PAGE_LANG", None)
+
+
+got = None if picture_plan is None else [attempt(picture_plan_of, *a) for a in (
+    ("ru-RU", ("Cyrillic", 13.33)), ("ru-RU", ("Latin", 6.67)), ("ru-RU", ("Cyrillic", 2.38)), ("ru-RU", ("Arabic", 9.0)),
+    ("en", ("Cyrillic", 13.33)), ("ru-RU", ("Cyrillic", 13.33), ("eng", "rus")))]
+check("OCR packs: a Russian user's picture on an English page that OSD tells Cyrillic (from 3.0) is read with rus+eng; "
+      "told Latin, unsure or another script, with English; an English user's is never asked; no osd pack, never asked",
+      got == [(["rus", "eng"], [], "Cyrillic 13.3", 1), (["eng"], [], "", 1), (["eng"], [], "", 1), (["eng"], [], "", 1),
+              (["eng"], [], "", 0), (["eng"], [], "", 0)], str(got))
+# ... and on a page whose text tells no language (a list of station names), where English and the user's packs read
+# it: OSD's Latin reads an English banner without rus (it gave `ТоКу` for Tokyo), its Cyrillic a Russian one rus first
+got = None if picture_plan is None else [attempt(picture_plan_of, "ru-RU", told, ("eng", "osd", "rus"), "Ueno 12:40")
+                                         for told in (("Latin", 1.67), ("Cyrillic", 9.39), ("Latin", 0.5))]
+check("OCR packs: a Russian user's picture on a page that tells no language: told Latin, English alone; Cyrillic, "
+      "rus+eng; unsure, English and the user's packs as before",
+      got == [(["eng"], [], "Latin 1.7", 1), (["rus", "eng"], [], "Cyrillic 9.4", 1), (["eng", "rus"], [], "", 1)],
+      str(got))
+if importlib.util.find_spec("PIL") is not None:
+    from PIL import Image as Image404
+    pic404 = os.path.join(ROOT, "picture-404.png")
+    Image404.new("RGB", (400, 120), "white").save(pic404)
+
+    def picture_cli(lang, report):
+        m = module()
+        m.which = lambda name: "tesseract" if name == "tesseract" else None
+        m.tesseract_langs = lambda exe=None: ["eng", "osd", "rus"]
+        asked = []
+
+        def tool(cmd, timeout=120):
+            asked.append(cmd)
+            if "--psm" in cmd and cmd[cmd.index("--psm") + 1] == "0":
+                return 0, report, b""
+            return 0, ("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+                       "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t95\tСкидка\n").encode("utf-8"), b""
+        m.run_tool = tool
+        held = sys.modules.get("tesserocr")
+        sys.modules["tesserocr"] = None                         # the command's way, whatever this Python has
+        os.environ["READ_PAGE_LANG"] = lang
+        try:
+            attempt(m.ocr_picture, pic404, EN_PAGE)
+        finally:
+            os.environ.pop("READ_PAGE_LANG", None)
+            if held is None:
+                sys.modules.pop("tesserocr", None)
+            else:
+                sys.modules["tesserocr"] = held
+        return ["osd" if "--psm" in c and c[c.index("--psm") + 1] == "0" else c[c.index("-l") + 1] for c in asked]
+    got = (picture_cli("ru-RU", b"Script: Cyrillic\nScript confidence: 13.33\n"),
+           picture_cli("ru-RU", b"Script: Latin\nScript confidence: 6.67\n"),
+           picture_cli("en", b"Script: Cyrillic\nScript confidence: 13.33\n"))
+    check("OCR with the tesseract command: a Russian user's picture on an English page, its OSD first, then rus+eng "
+          "where it is Cyrillic, English where it is Latin; an English user's, English with no OSD",
+          got == (["osd", "rus+eng", "rus+eng"], ["osd", "eng", "eng"], ["eng", "eng"]), str(got))
 
 # ... and a page its OSD report sees upside down: the command reads a copy turned upright
 osd_turn = getattr(mod, "_osd_turn", None)

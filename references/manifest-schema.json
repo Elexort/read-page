@@ -884,6 +884,10 @@
         "note": {
           "type": "string",
           "description": "a language pack the text called for and this machine lacks, and what gives it"
+        },
+        "script": {
+          "type": "string",
+          "description": "the picture's own script and the confidence tesseract's OSD told it with, when that chose its packs - a picture in the user's own alphabet on a page in another (KNOWN-ISSUES 404)"
         }
       },
       "additionalProperties": false

@@ -410,7 +410,10 @@ below runs on the standard library alone, so a machine that never ran `--setup` 
   (and the pack of the page text's script beside it); else the pack of the text's script (`chi_sim` or `chi_tra` by
   the characters only one of them has, `jpn` where kana is a real part of the text - a tenth at least - or kanji in
   Japan's own forms are there, `kor` for Hangul, `rus` for Cyrillic; `intl.script_pack`) or of its Latin-script
-  language (`intl.latin_pack`), English and the user's own packs beside it - a picture's page has text; else, on a
+  language (`intl.latin_pack`), English and the user's own packs of that script or of Latin beside it - a picture's
+  page has text; a pack of another alphabet beside English read an English picture's words in its letters, `Мах` for
+  Max (row 404), and where the page's packs leave the user's out, or the page tells no language, the picture's own
+  script as OSD tells it from 20 characters (`OCR_PICTURE_OSD_MIN`) chooses them when OSD is sure; else, on a
   scan, the script OSD sees on the page (`OCR_SCRIPT_PACKS`, from the confidence `OCR_SCRIPT_TRUST`): that script's
   pack - the user's own of it first - alone for `chi_sim`, `chi_tra` and `jpn`, with English beside it for the
   others; a Latin page with English and the user's Latin-script packs, read again with the pack of its words'

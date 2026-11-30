@@ -142,6 +142,18 @@
   the text of all 9 graphics with words, of 2 of 8 logos and 1 of 16 photos with words, and of none of the 125 pictures
   with no words. Haiku with no tools, asked 14 questions about pictures three times each from the answer alone: 33
   right and none wrong, against 2 right (and 9 from the page's prose) before. ⟨MEASURE⟩
+- **A picture's words are read in their own alphabet** (KNOWN-ISSUES 404): a picture was read with English and the
+  user's own packs of any script, and tesseract tries the other pack on the words it is unsure of - a Russian user's
+  English figure gave `Мах GDT_TS`, a banner `ТоКу`, a map `ЛОВА` for TOBA. A page in a Latin-script language has its
+  pictures read with its language's pack, English and the user's Latin-script packs (as a Latin scan since row 225);
+  a page whose text calls for a script's pack, with it, English and the user's packs of that script or of Latin. A
+  picture in the user's own alphabet keeps it: where the page's plan leaves the user's pack out, or the page tells no
+  language, tesseract's OSD tells the picture's script (from 20 characters), and a script it is sure of chooses the
+  packs - a Russian banner on an English page is read with `rus+eng`. On the 22 labelled text pictures of
+  Latin-script pages: words in another alphabet 11 in 4 pictures with `rus` beside, 8 in 3 with `chi_sim`, now 2 in 2
+  (kana from the page's own `jpn`); the same pictures' text stands; OCR 21-35 % faster. Made Russian pictures on an
+  English page read as before, 5 of 6 (a table of short words not), Chinese 2 of 3 (a one-line banner not). `--ocr N`
+  alike.
 
 ## 0.5.2 - 2026-11-30
 
