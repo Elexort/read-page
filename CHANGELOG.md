@@ -145,13 +145,13 @@
   `<template>`s held a read 56 s, past its deadline. The tags go in one scan (`tabs.strip_tags`, the same text to
   the character). A `<pre>`'s comments and tags go so too (KNOWN-ISSUES 356):
   every `<!--` never closed in a code block sent the same kind of lazy group to the block's end.
-- **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
+- **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
   the logs said nothing more. `tests/harness.py`'s `run_read`
   now puts the stacks of every thread of such a read into the error it raises - on POSIX through
   `PYTHONFAULTHANDLER` and a SIGABRT, on Windows through the read's own `READ_PAGE_TEST_STACKS_AFTER` (a test hook a
   user never sets). A read that had ended while a process it started still held its output open is said so, and
-  that process is not waited for. The wait itself is found and bounded next.
+  that process is not waited for. The wait itself was curl_cffi's (KNOWN-ISSUES 411, below).
 - **The debug log asks no WMI** (KNOWN-ISSUES 407): with `READ_PAGE_DEBUG` or `READ_PAGE_DEBUG_DIR`, every read's run
   line named the machine through `platform` - on Windows under Python 3.12 and newer four WMI queries, 47 ms a read,
   and a COM thread left to the exit. The system and the machine come from `sys.getwindowsversion()` and the
@@ -178,6 +178,12 @@
   before, 5 of 6 (a table of short words not), Chinese 2 of 3 (a one-line banner not). The manifest's `ocr` names
   the picture's script when it chose the packs (`script`), and a pack the text called for and the machine lacks
   (`note`, which the schema had left out).
+- **A read on an old curl_cffi no longer hangs** (KNOWN-ISSUES 411): before 0.15 (0.13 is the newest for Python
+  3.9) curl_cffi's streamed request adds a callback to a transfer that may have ended already; it then ran in the
+  read's own thread and waited there, for good, for that thread - the read never answered, and an agent's call hung
+  with it. In WSL in CI's shape `tests/sources.py` hung so 1 run in 45. Such a curl_cffi is passed over now: the
+  HTTP step reads as with curl alone, and `--caps`, `--setup`'s report and the answer's `improve:` say why
+  (`--setup` installs 0.17; 0.15 needs Python 3.10) - first, ahead of a paid reader, on a page that refused it.
 - **Two rows of a PDF's table that the model's grid holds as one are two** (KNOWN-ISSUES 323, in part): IRENA's
   wind table read `Djibouti Egypt | 755 | ... | 20 1 640` - Djibouti's figures stand in the last columns alone, and
   `split_rows` asked every cell for a line beside each of the anchor's - and its first row glued the years to
