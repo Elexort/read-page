@@ -18,11 +18,13 @@ the lines in the same ratio (limits), at least CHARS_MIN, at which the longest l
 import bisect
 import os
 import re
+import sys
 import tempfile
 import threading
 import unicodedata
 import urllib.parse
 
+import debuglog
 import pictures
 
 BUDGET_CHARS = 7900    # Cline's 8 000 per tool result, less room for its own marker
@@ -907,14 +909,16 @@ FRAME_FOLD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fram
 
 def read_frame_fold(path=FRAME_FOLD_FILE):
     """(the shipped fold, {code point: what it becomes, None for nothing}; the file's own lines - unicode, python,
-    rules, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes it."""
+    rules, count, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes
+    it, its last line the count of the code points that fold: a file without that line, or with another count, is cut
+    or broken, and ValueError says so - a file cut short loaded with no error (the round-3 review of 0.5.2, D3)."""
     table, info = {}, {}
     with open(path, encoding="ascii") as fh:
         for line in fh:
             key, _, rest = line.rstrip("\n").partition(" ")
             if not key or key.startswith("#"):
                 continue
-            if key in ("unicode", "python", "rules"):
+            if key in ("unicode", "python", "rules", "count"):
                 info[key] = rest
                 continue
             spans = []
@@ -930,6 +934,9 @@ def read_frame_fold(path=FRAME_FOLD_FILE):
                     table[a] = value
                 else:
                     table.update(dict.fromkeys(range(a, b + 1), value))
+    if info.get("count") != str(len(table)):
+        raise ValueError("%s is cut or broken: %d code points, its count line says %s" % (
+            os.path.basename(path), len(table), info.get("count") or "none"))
     return table, info
 
 
@@ -942,11 +949,15 @@ def _unicode_of(version):
 
 def _made_frame_table():
     """The shipped fold (framefold.txt) - and on a Python whose Unicode is newer than the file's, the code points the
-    file had unassigned folded as this Python has them, those that fold; without the file (a copy of the scripts
-    without it), this Python's own fold of every code point, made at once (0.6 s)."""
+    file had unassigned folded as this Python has them, those that fold; without the file, or with one cut short (a
+    copy of the scripts without it, a broken download), this Python's own fold of every code point, made at once
+    (0.6 s), and a line of the debug log says so: that fold differs from the file's where this Python's Unicode is
+    older (565 code points on 3.9, 233 on 3.13), and nothing said it (the round-3 review of 0.5.2, D3)."""
     try:
         table, info = read_frame_fold()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        debuglog.exc("frame fold: framefold.txt not read, Python %s's own fold (Unicode %s) used" % (
+            sys.version.split()[0], unicodedata.unidata_version), e)
         return build_frame_fold()
     if _unicode_of(unicodedata.unidata_version) > _unicode_of(info.get("unicode")):
         new = [cp for a, b in info.get("gaps") or () for cp in range(a, b + 1)
@@ -1017,11 +1028,13 @@ _SAID_ALWAYS = (
     r"{l}{s}{n}{s}is{s1}longer{s1}than{s1}[o0]ne{s1}answer",        # line 4 is longer than one answer: ...
     r"{f}{s1}goes{s1}on{s1}past{s1}{l}{s}{n}",                      # content.md goes on past line 40 of 41: ...
     r"{f}{s1}has{s1}{n}{s1}{l}{s}{l}{s}{n}{s}is{s1}past")           # page.md has 9 lines: line 12 is past the end
-# ... the first three as the whole line, brackets and all (_SAID_WHOLE_LINE): `next (line 41 of 90)`
+# ... the first three whole (EOF's to its "of T": its sentence above stops at its first number), as the whole line,
+# brackets and all, or in brackets with a colon after them, as next's own colon (_SAID_WHOLE_LINE): `next (line 41 of
+# 90)`, `next (line 41 of 90): run`
 _SAID_WHOLE = (r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}(?:{s}{n})?{s}[o0]f{s}{n}",) + _SAID_ALWAYS[1:3]
 # and the shorter ones a page's own words might say, any marks between the words, after a dash or a box line alone and
-# only where the sentence runs to the line's end or the line ends with a stroke, as the frame's does (_frame_said)
-_SAID_STROKED = _SAID_ALWAYS + (
+# only where the sentence runs to the line's end or a stroke follows it, as the frame's does (_frame_said)
+_SAID_STROKED = _SAID_WHOLE[:1] + _SAID_ALWAYS + (
     r"e[o0]f{s}(?:[o0]f{s1})?{f}",                                  # ── EOF content.md ──
     r"next{s}(?:from{s1})?{l}{s}{n}",                               # ── next: line 10 ──
     r"{f}{s}from{s1}{l}{s}{n}",                                     # ── content.md: from line 1 ──
@@ -1036,12 +1049,9 @@ def _said(sentences, gap, gap1, tail=""):
 
 
 FRAME_SAID = _said(_SAID_ALWAYS, _GAP, _GAP1)
-_SAID_WHOLE_LINE = _said(_SAID_WHOLE, _BRACKETS, _BRACKETS1, r"[^\w\n]*\Z")
+_SAID_WHOLE_LINE = _said(_SAID_WHOLE, _BRACKETS, _BRACKETS1, r"(?:[^\w\n]*\Z|[^\S\n]*[)\]}][^\S\n]*:)")
 _SAID_STROKED_ANY = _said(_SAID_STROKED, _MARKS, _MARKS1)
 _SAID_STROKED_TO_END = _said(_SAID_STROKED, _MARKS, _MARKS1, r"[^\S\n]*\Z")
-# the frame's closing stroke: the line ends with one, marks after it aside (`── ... ── |`); none is another's start, so
-# looking for it is linear
-_CLOSING = re.compile("(?:─|--|==)[^\\w\n─=-]*\\Z")
 # a word every one of the sentences holds, as frame_shadow spells it: only a line with one is looked at, from its start
 _FILE_START = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]|img)"
 _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w\n]+empty|has[^\w\n]+\d{1,15}[^\w\n]+"
@@ -1062,14 +1072,18 @@ def _frame_said(shadow, a, b):
     """The frame sentence the line shadow[a:b] (frame_shadow's) starts with, its marks and strokes aside: "" when
     none, else the sentence's first word. One of the frame's own sentences (FRAME_SAID), or one that is the whole line,
     brackets and all; after a stroke a shorter one too, any marks between its words, where it runs to the line's end
-    or the line ends with a stroke: after a stroke a sentence that went on as prose was blanked - a dialogue's
+    or a stroke follows it: after a stroke a sentence that went on as prose was blanked - a dialogue's
     `— Next, line 4 sets up the loop, he said.`, SQL's `-- users.email is empty for guest accounts` (the round-2 review
-    of 0.5.2, M2)."""
+    of 0.5.2, M2) -, and a closing stroke that had to end the line let `── next: line 41 ── keep reading below:` and
+    its command stand (the round-3 review, I1)."""
     lead = _FRAME_LEAD.match(shadow, a, b).end()
     m = FRAME_SAID.match(shadow, lead, b) or _SAID_WHOLE_LINE.match(shadow, lead, b)
     if not m and _STROKE.search(shadow, a, lead):
-        said = _SAID_STROKED_ANY if _CLOSING.search(shadow, lead, b) else _SAID_STROKED_TO_END
-        m = said.match(shadow, lead, b)
+        m = _SAID_STROKED_TO_END.match(shadow, lead, b)
+        if not m:
+            m = _SAID_STROKED_ANY.match(shadow, lead, b)
+            if m and not _STROKE.search(shadow, m.end(), b):
+                m = None                            # prose goes on after it, and no stroke closes it
     if not m:
         return ""
     w = _WORD.match(m.group(0))
