@@ -12,7 +12,9 @@ left out or could not read (parts that do not unpack, a table cut at its caps, p
 a format no browser shows, its time run out, its own error: `signals.document_note`); `screenshots:` is there
 only when `--screenshots` took no picture (`none taken`) or stopped early (`stopped early`, beside the screens that
 came) because a step of the page failed - the step and what it said (`signals.screenshots_failed`); `missing:` is
-what this machine lacks, never that.
+what this machine lacks, never that. `improve:` names a paid reader's key only where the server refused this read and
+its text came out missing or weak - `blocked`, `empty`, an `error`, a fragment, or under 400 characters -, not beside
+a whole text the browser or a free reader got (KNOWN-ISSUES 415).
 
 ```
 read-page · ok · defuddle · content.md 24.7 KB, 389 lines · 1.9 s
@@ -167,7 +169,7 @@ so a file tool that stops at 2 000 still sees every word.
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
+| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`); or the site's consent page that the address redirected to, its query naming the page asked for (DPG Media's `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make, KNOWN-ISSUES 420) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
 | `login_required` | an account is needed (a password form with its sign-in label on a short page, a sentence of a wall - "sign in to continue", "for subscribers only" - in 20 languages, redirect to /login, 401/407) | not this skill: the user's own browser, or their paste |
 | `not_found` | 404 or a soft 404 (a 200 page that says it is not there, in 20 languages: in its title or heading, or with few words; the browser's page counts, and a site's Markdown answer or a reader's text by its front matter's title and first heading); a reader's copy that says the same is no rescue; the archive was tried with `--allow-external` | report it |
 | `empty` | no usable text: an app shell, an error stub, or a binary body; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its scripts fetch never came - `signals.loading`, quoted in `reason:`) | follow `advice`: `--alternate` when the browser has not rendered it, `--screenshots` when it has; for a file that is no archive, what reads it; for a loading message, a page behind a sign-in most often: "When nothing works" |
@@ -180,22 +182,32 @@ so a file tool that stops at 2 000 still sees every word.
 page's start is marked in its text, `[page · 12]` ([documents.md](documents.md)).
 `(browser)` after the engine: the text is the browser's rendering of the page (`--alternate`, or a page its scripts
 build); `(server; browser's text no better)`: the browser ran and its text was no fuller, so the server's stands
-(`content.source`; an `--alternate` read named the extractor alone, KNOWN-ISSUES 330). `reader:firecrawl` (or
+(`content.source`; an `--alternate` read named the extractor alone, KNOWN-ISSUES 330); `(server; the browser was
+refused: HTTP 403)`: the site refused the browser, so nothing its scripts draw is in the text
+(`content.browser_refused`), and the advice names `--force-external`, which sends the address to a public reader that
+loads the page on its own side - for an address that may carry a secret it names no reader's flag, and says why
+(KNOWN-ISSUES 416). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
 `server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
-the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor.
+the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor - but for a
+whole page converted, menus first: the text then starts at the heading that says its front matter's title, and
+`page.md` keeps the rest (`chain.tried`: `menus:-N`, KNOWN-ISSUES 422).
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice - taken from before the text's first block: `chain.tried` says `chrome:-N`). A video read by its subtitles
+notice, a region labelled Alert or Notice, a notice about the visitor's browser before the page's first heading -
+taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its label and its
+words, not for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker
+(KNOWN-ISSUES 423). A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`
 row is the uploader's description, below the transcript in `page.md` from the line it names. `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows
 (menus, footers and links counted), is under 0.35 with a text over 200 characters, so the text may
 be part of what the page holds and the answer shows `page.md`, the whole page (`signals.fragment`) - unless every block
-of `page.md` the text lacks is a crumb (under 25 words, a banner, a heading, a marker, a picture): a short page among
-menus, a search box and a footer is whole (a bank's two-sentence decision, a dictionary's short entry).
+of `page.md` the text lacks is a crumb (under 25 words, a banner, a heading, a marker, a picture, a menu of links under
+80 words): a short page among menus, a search box and a footer is whole (a bank's two-sentence decision, a dictionary's
+short entry, a press release beside its site's menu - KNOWN-ISSUES 419).
 A page whose script holds its article for a viewer to draw - a Lake document, Yuque's format, in a script string, as
 Aliyun's developer articles keep theirs - has it drawn where that viewer draws it, for the extractors, `page.md` and
 the page's words alike (`signals.script_document`), and a text that holds that document is no fragment, however much of

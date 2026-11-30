@@ -3148,6 +3148,46 @@ def text_page(text):
     return title, md_heading(rest), rest
 
 
+MENUS_BEFORE_MIN = 8           # blocks of menus before the title's heading that make a page converted whole
+
+
+def markdown_menus(text):
+    """A site's own Markdown that is its whole page converted, menus first: cms.law's report answered text/markdown
+    with a skip link, `## Main Navigation`, its menus and a list of regions - 399 lines - before `# Numbers and Figures`,
+    its front matter's title (STRESS-FINDINGS 44). The text starts at the first heading that says the title, when every
+    block before it is a menu, a link, a heading or a few words - no paragraph, code, table or figure - and there are
+    MENUS_BEFORE_MIN of them or more; the front matter stays on top, and page.md keeps the whole answer. Never so much
+    that less is left than went. Returns (text, info) as sitechrome.lead does (KNOWN-ISSUES 422)."""
+    info = {"blocks": 0, "bytes": 0, "words": 0}
+    title, rest = front_matter(text)
+    if not title or len(rest) > blockrule.MAX_PAGE:
+        return text, info
+
+    def plain(s):
+        return " ".join(fold(re.sub(r"[*_`]+", "", blockrule.LINK.sub(r"\1", s))).split())
+
+    want = plain(title)
+    spans = blockrule.spans(rest)
+    for n, (a, b) in enumerate(spans):
+        block = rest[a:b]
+        # a heading line by answer's one parser, linear (a pattern with a lazy group before the closing spaces and #s
+        # held a read 30 s on a line of 3 200 spaces: the critical review, KNOWN-ISSUES 395 and 422)
+        h = answer.heading_of(block) if "\n" not in block else None
+        if h and h[0] <= 3 and plain(h[1]) == want:
+            if n < MENUS_BEFORE_MIN:
+                return text, info
+            gone, left = rest[:a], rest[a:]
+            gone_words, left_words = len(blockrule.words(gone)), len(blockrule.words(left))
+            if left_words < max(blockrule.K, gone_words):
+                return text, info
+            info.update(blocks=n, bytes=len(gone.encode("utf-8")), words=len(gone.split()))
+            return text[:len(text) - len(rest)] + left, info
+        ws = blockrule.words(block)
+        if blockrule.kind(block, ws) in ("prose", "code", "table", "figure"):
+            return text, info                       # the page's own words before its title: nothing is cut
+    return text, info
+
+
 def looks_binary(body):
     """Not HTML, not a known format, mostly control bytes: there is no text to read."""
     head = (body or b"")[:4096]
@@ -3540,6 +3580,133 @@ def huge_page(html, url, inner=None):
     return page, ("full" if page.strip() else ""), ({"full": page} if page.strip() else {}), page
 
 
+_NOSCRIPT_TAG = re.compile(r"(?i)<(/?)noscript\b[^>]*>")
+# a <noscript> that holds a table, a list, code, a form or a picture is a fallback of the page's own; a heading may be
+# a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
+_NOSCRIPT_OWN = re.compile(r"(?i)<(?:table|ul|ol|dl|pre|form|input|select|textarea|button)\b")
+_NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
+_NOSCRIPT_CODE = re.compile(r"(?is)<(style|script)\b.*?</\1\s*>")
+_NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
+                             r"|th|blockquote|figure|figcaption|main|nav|aside))\b[^>]*>")
+NOSCRIPT_NOTE_WORDS = 60       # a note is a sentence or two
+NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few words ("This video can not be played")
+
+
+def _noscript_note(inner):
+    """The text of a <noscript>'s inside when it is a note that the page needs JavaScript, else "": it names
+    JavaScript in any language, in 60 words or fewer, and says little of anything else; one that holds a picture or a
+    frame (a lazy picture's fallback), a table, a list, code or a form, or figures beside its JavaScript sentences (a
+    chart's fallback: "This interactive chart requires JavaScript. The figures:" and its table - the critical review),
+    runs long, holds the page's own words beside the sentence (bsky.app's profile: its name, handle and description)
+    or a wall's words (Cloudflare's "Enable JavaScript and cookies to continue", which the status reads) is no note.
+    On wave C's 1 591 saved pages the rule finds the notes the first one did, 75 pages, and no other."""
+    if _NOSCRIPT_MEDIA.search(inner) or _NOSCRIPT_OWN.search(inner):
+        return ""
+
+    def plain(s):
+        return re.sub(r"<[^>]+>", " ", _NOSCRIPT_BREAK.sub("\n", s))
+
+    text = plain(unescape(plain(_NOSCRIPT_CODE.sub(" ", inner))))              # Disqus escapes its link
+    if "javascript" not in text.lower() or len(text.split()) > NOSCRIPT_NOTE_WORDS:
+        return ""
+    low = fold(" ".join(text.split()))
+    if any(p in low for p in _WALL_STRONG):
+        return ""
+    other = "".join(p for p in re.split(r"[\n.!?。！？]+", text) if p.strip() and "javascript" not in p.lower())
+    if re.search(r"\d", other):
+        return ""                                  # figures: a chart's fallback (the critical review)
+    return text if len("".join(other.split())) <= NOSCRIPT_OTHER_CHARS else ""
+
+
+def _noscripts(html):
+    """(start, inside's start, inside's end, end) of each <noscript> of the page: its tags paired in one pass, an
+    opening with the next closing, as a browser that runs scripts reads them (what stands between is text, another
+    opening too) - linear in the page, where a lazy group to the closing tag scanned to the page's end for each opening
+    never closed (the critical review)."""
+    out, opened = [], None
+    for m in _NOSCRIPT_TAG.finditer(html or ""):
+        if not m.group(1):
+            if opened is None:
+                opened = (m.start(), m.end())
+        elif opened is not None:
+            out.append((opened[0], opened[1], m.start(), m.end()))
+            opened = None
+    return out
+
+
+def noscript_note_texts(html):
+    """The texts of the page's <noscript> notes that it needs JavaScript (_noscript_note), found once a read."""
+    if not html or not re.search(r"(?i)<noscript", html):
+        return []
+    return [t for t in (_noscript_note(html[a:b]) for _s, a, b, _e in _noscripts(html)) if t]
+
+
+def noscript_notes_out(html):
+    """The page without its <noscript> notes that it needs JavaScript (_noscript_note)."""
+    if not html or not re.search(r"(?i)<noscript", html):
+        return html
+    out, pos = [], 0
+    for start, a, b, end in _noscripts(html):
+        if _noscript_note(html[a:b]):
+            out.append(html[pos:start])
+            pos = end
+    return "".join(out) + html[pos:] if out else html
+
+
+def noscript_notes(text, html, notes=None):
+    """The text without its blocks that are the words of a <noscript> note that the page needs JavaScript ("This site
+    requires Javascript in order to view all its content", Disqus's "Please enable JavaScript to view the comments"): a
+    browser with scripts never shows a <noscript>, and the extractors kept the sentence in whole texts - 7 of 1 364
+    saved `ok` reads, NVIDIA's, AWS's docs, El País', a BBC video's (KNOWN-ISSUES 418, row 333). The extractors read
+    the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick to a text of
+    36 words from one of 198. A block goes when its words are a note's and not the rest of the page's; never more than
+    stays. Returns (text, info) as sitechrome.lead does."""
+    info = {"blocks": 0, "bytes": 0, "words": 0}
+    if not (text or "").strip() or not html:
+        return text, info
+    notes = noscript_note_texts(html) if notes is None else notes
+    if not notes:
+        return text, info
+    note_ws = blockrule.words(" ".join(notes))
+    note_runs, note_line = set(blockrule.runs(note_ws)), " %s " % " ".join(note_ws)
+    rest_ws = blockrule.words(visible_text(html))           # the visible text has no <noscript> in it
+    rest_runs, rest_line = set(blockrule.runs(rest_ws)), " %s " % " ".join(rest_ws)
+    spans = blockrule.spans(text)
+    gone = []
+    for n, (a, b) in enumerate(spans):
+        ws = blockrule.words(text[a:b])
+        if not ws:
+            continue
+        if len(ws) < blockrule.K:
+            j = " %s " % " ".join(ws)
+            mine, theirs = j in note_line, j in rest_line
+        else:
+            rs = blockrule.runs(ws)
+            mine = sum(1 for r in rs if r in note_runs) >= 0.5 * len(rs)
+            theirs = sum(1 for r in rs if r in rest_runs) >= 0.5 * len(rs)
+        if mine and not theirs:
+            gone.append(n)
+    if not gone:
+        return text, info
+    gone_words = sum(len(blockrule.words(text[spans[n][0]:spans[n][1]])) for n in gone)
+    if len(blockrule.words(text)) - gone_words < max(blockrule.K, gone_words):
+        return text, info
+    out, pos = [], 0
+    for n in gone:
+        a, b = spans[n]
+        info["blocks"] += 1
+        info["bytes"] += len(text[a:b].encode("utf-8"))
+        info["words"] += len(text[a:b].split())
+        # the block and the blank lines up to the next block go (the next keeps its indent); the last one goes with the
+        # blank lines before it
+        end = spans[n + 1][0] if n + 1 < len(spans) else b
+        start = a if n + 1 < len(spans) or n == 0 else spans[n - 1][1]
+        out.append(text[pos:max(pos, start)])
+        pos = max(pos, end)
+    out.append(text[pos:])
+    return "".join(out), info
+
+
 def extract(html, url, c, workdir, inner=None, want_all=False, page_html="", after=None):
     """Candidates + the primary pick. Returns (primary, engine, candidates, page).
 
@@ -3870,6 +4037,44 @@ def lands_on_root(asked, final):
         return False
     path = (a.path or "/").rstrip("/")
     return bool(path) and not re.match(r"(?i)^/((index|default|home|start|main)(\.\w+)?|[a-z]{2}([-_][a-z]{2})?)$", path)
+
+
+# a consent gate's host or path: myprivacy.dpgmedia.nl/consent, consent.example.com, /privacy-gate/, /cookiewall
+CONSENT_GATE = re.compile(r"(?i)(?:^|[/.])(?:consent|privacy-?gate|cookie-?wall|cookie-?consent)(?:$|[/.?_-])")
+
+
+def _bare_host(netloc):
+    h = (netloc or "").rsplit("@", 1)[-1].split(":")[0].lower().rstrip(".")
+    return h[4:] if h.startswith("www.") else h
+
+
+def consent_gate(asked, final):
+    """The site's consent page that the address redirected to - its host or path says consent or a privacy gate, and
+    its query names the page asked for, to go back to once a choice is made (DPG Media's
+    `myprivacy.dpgmedia.nl/consent?...&callbackUrl=https%3A%2F%2Fwww.ad.nl%2Fprivacy-gate%2F...` for AD, NU.nl, Parool,
+    RTL, Trouw, Volkskrant and Tweakers): a wall, named as one. The page comes after a choice this skill does not make
+    (a cookie choice there; an OAuth server's or a study's consent is one too); 19 of the 24 saved reads that ended there
+    read `ok` with the gate's subscriptions and newsletters for text (KNOWN-ISSUES 420). The query names the page by an
+    address of its host (or a subdomain's: a host is compared as a host, "t.co" is not in "microsoft.com") or by its
+    path, whole. The wall's reason, or ""."""
+    a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
+    if not b.netloc or (a.netloc.lower(), a.path, a.query) == (b.netloc.lower(), b.path, b.query):
+        return ""
+    if not CONSENT_GATE.search(b.netloc.split(":")[0] + b.path):
+        return ""
+    back = b.query
+    for _ in range(3):                         # the address to go back to, encoded once, twice, three times
+        back = urllib.parse.unquote(back)
+    back = back.lower()
+    host, path = _bare_host(a.netloc), a.path.rstrip("/").lower()
+    named = {_bare_host(m.group(1)) for m in re.finditer(r"(?:https?:)?//([^/?#&\s\"'<>]+)", back)}
+    if not ((host and any(h == host or h.endswith("." + host) or "." in h and host.endswith("." + h) for h in named))
+            or (len(path) > 1 and re.search(re.escape(path) + r"/?(?:$|[?#&;\s\"'])", back))):
+        return ""
+    return ("a consent page: the address redirected to %s%s, which shows the page once a choice is made there, and this "
+            "skill makes none" % (b.netloc, b.path))
+
+
 THIN_APP_STATE = 40000
 _STATE_GLOBAL = re.compile(r"__NEXT_DATA__|__NUXT__|__INITIAL_STATE__|__APOLLO_STATE__|__PRELOADED_STATE__"
                            r"|window\.__[A-Za-z_]+\s*=\s*[\[{]")
@@ -4081,6 +4286,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         end = t_page + load_cap
         inflight = set()
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
+        files = []              # the page went on to a file: a step a browser passes first (PMC's, KNOWN-ISSUES 424)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
             page.on("requestfinished", lambda q: inflight.discard(q))
@@ -4102,6 +4308,12 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("browser: request listeners", _dbg_e)
         try:
+            # a Python function, not a bound builtin: Playwright marks the handler it is given, and list.append takes
+            # no mark (the listeners after it went unregistered)
+            page.on("download", lambda d: files.append(d))
+        except Exception as _dbg_e:                            # noqa: BLE001
+            debuglog.exc("browser: download listener", _dbg_e)
+        try:
             # a wall's challenge that has not even loaded in 10 s is looping (wildberries once held
             # the whole 20 s); a page that loads keeps the full budget for the settle rule
             resp = page.goto(url, wait_until="domcontentloaded", timeout=max(1000, int(
@@ -4119,8 +4331,12 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         waited = ""
         polls = late_polls = 0
         last_key, last_t = None, loaded
+        had_text = False         # the page showed words once: a page they leave for nothing went on to a file
         while now() < end:
             page.wait_for_timeout(100)
+            if files:
+                waited = "a file"                  # the page went on to a download: nothing more comes into its DOM
+                break
             try:
                 chars, msize, mhead, chl = page.evaluate(settle.PROBE)
             except Exception as _dbg_e:                    # the page navigated under us (SPA redirect)
@@ -4128,6 +4344,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                 page.wait_for_timeout(300)
                 continue
             t_poll = now()
+            had_text = had_text or int(chars or 0) > 0
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
             if debuglog.enabled():
@@ -4205,7 +4422,23 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
             t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
         inside = sorted(set(inside_watch or []))
-        return {"html": html, "inner": inner, "visible": visible, "waited": waited,
+        got_file = None
+        if files:
+            # the file is the server's to send again, now that the browser holds the cookie the step set: this copy
+            # stops here (a 7.6 MB PDF twice was the alternative)
+            d = files[0]
+            got_file = {"url": str(getattr(d, "url", "") or ""), "name": str(getattr(d, "suggested_filename", "") or "")}
+            try:
+                d.cancel()
+            except Exception as _dbg_e:                    # noqa: BLE001
+                debuglog.exc("browser: download cancel", _dbg_e)
+            debuglog.log("browser", what="download", url=debuglog.mask_url(got_file["url"]), name=got_file["name"])
+        # ... or the page's words went and nothing came instead: PMC's step page, read live on 2026-11-30, left an
+        # empty document and no download the browser told of, its cookie stored (KNOWN-ISSUES 424)
+        emptied = bool(had_text and not got_file and not (inner or "").strip()
+                       and not re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<[^>]+>", "", html or "").strip())
+        return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
+                "emptied": emptied,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
                 "status": status or None, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
                 "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
@@ -4276,6 +4509,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
                         out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
+                        if out.get("download") or out.get("emptied"):
+                            # the read asks the server for the file at once, with the cookie the page's step set
+                            save_browser_cookies(ctx, url)
                         box["out"] = out
                         ready.set()                  # the read goes on; the browser closes here
                     finally:
@@ -6804,6 +7040,15 @@ def tables_reset():
         _TABLES.pop("why", None)
 
 
+def tables_command(threads=0):
+    """A model process's command. -E: a caller's PYTHONPATH stays out of the model, as the hop keeps it out of the
+    read (a folder of another Python's PyMuPDF cost every PDF its tables); -B, as the hop passes it. --parent: it
+    ends with this read, however the read ends."""
+    return [sys.executable, "-E", "-B", "-X", "utf8",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdftables.py"),
+            "--parent", str(os.getpid())] + (["--threads", str(threads)] if threads else [])
+
+
 class TablesWorker:
     """One of the read's layout model processes (pdftables.py): pages go in, each page's answer
     comes out as it is done, and the read takes what came by its time. The model's call cannot be
@@ -6820,17 +7065,12 @@ class TablesWorker:
         self.noted_ram = 0
         popen_kw = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-        # -E: a caller's PYTHONPATH stays out of the model, as the hop keeps it out of the read (a
-        # folder of another Python's PyMuPDF cost every PDF its tables); -B, as the hop passes it.
-        # --parent: it ends with this read, however the read ends
-        self.p = subprocess.Popen([sys.executable, "-E", "-B", "-X", "utf8",
-                                   os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdftables.py"),
-                                   "--parent", str(os.getpid())] + (["--threads", str(threads)] if threads else []),
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  **popen_kw)
+        self.p = subprocess.Popen(tables_command(threads), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, **popen_kw)
         _CHILDREN.add(self.p)
         self.q = _TABLES["q"]                    # one queue for the read's processes: an answer names its own
-        threading.Thread(target=self._pump, daemon=True).start()
+        self.pump = threading.Thread(target=self._pump, daemon=True)
+        self.pump.start()
         me = {"pid": self.p.pid, "read": os.getpid(), "pid_at": hostmem.started(self.p.pid), "read_at": read_started(),
               "ram": TABLES_PROC_RAM, "commit": TABLES_PROC_COMMIT, "said": False}
 
@@ -6908,6 +7148,12 @@ class TablesWorker:
             for a in aside:
                 self.q.put(a)
 
+    def ended(self, seconds=2.0):
+        """The thread that reads the process's answers has read their end: one still in the pipe when the
+        interpreter finalizes is row 405's crash (KNOWN-ISSUES 406). At once when the process has ended."""
+        if self.pump is not threading.current_thread():
+            self.pump.join(seconds)
+
     def kill(self):
         try:
             self.p.kill()                    # one process, no children of its own: no taskkill's 0.1 s
@@ -6915,6 +7161,7 @@ class TablesWorker:
         except Exception as e:                                # noqa: BLE001
             debuglog.exc("pdf: tables worker", e)
             kill_tree(self.p)
+        self.ended()
         _CHILDREN.discard(self.p)
         self.unnoted()
 
@@ -6924,6 +7171,7 @@ class TablesWorker:
             self.p.wait(2)
         except Exception:                                     # noqa: BLE001
             self.kill()
+        self.ended()
         _CHILDREN.discard(self.p)
         self.unnoted()
 
@@ -8558,6 +8806,52 @@ class Background:
         if "v" not in self.box:
             raise TimeoutError("no answer before the deadline")
         return self.box["v"]
+
+
+class _Given(object):
+    """A tier's answer already in hand, where a Background is waited for (result())."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def result(self):
+        return self.value
+
+
+STEP_VISIBLE = 300             # a step page's characters: "Preparing to download ...", a link or two
+STEP_LEFT = 20                 # seconds a read needs left for the step and the document after it
+
+
+def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
+    """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
+    PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
+    PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
+    stored, got the 7.6 MB PDF (STRESS-FINDINGS 43). The step is a page of a few words with a script; the browser
+    loads it, and it was passed when the page went on to a download, or left its words for an empty document with no
+    download the browser told of (PMC's, read live): the server is asked again with the browser's cookies, and its
+    answer counts when it is the document. No person's step is taken - a challenge to solve, a form,
+    a click stay what they are. Returns (the server's new answer or None, what was found, the browser's answer for the
+    browser tier to take instead of a second launch, or None) (KNOWN-ISSUES 424)."""
+    if "browser" in SKIP or not (c.get("browsers") or []):
+        return None, "", None
+    page = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
+    if len(visible_text(page)) >= STEP_VISIBLE or not re.search(r"(?i)<script\b", page):
+        return None, "", None
+    if budget.left() < STEP_LEFT:
+        return None, "no time left for a step a browser takes", None
+    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
+    got = (r or {}).get("download") or {}
+    if not got and not (r or {}).get("emptied"):
+        return None, "", (r, err)              # a page and no file: the browser tier takes this answer as it is
+    there = got.get("url") or url
+    if there != url and hop_refused(url, there):
+        there = url                           # the file's address is checked as a redirect is
+    f2 = fetch_http(there, download, workdir)
+    k2, _conflict = detect_kind(f2.get("head") or body_bytes(f2, 512), f2.get("ct"), urllib.parse.urlparse(there).path)
+    if k2 not in ("pdf", "zip", "rtf") or (f2.get("status") or 0) >= 400 or not (f2.get("body") or f2.get("path")):
+        return None, "the browser passed the page to a file, and the server still sent no document", (r, err)
+    said = title_of(page) or first_heading(page) or "a page of a few words"
+    return f2, "a page a browser passes before the file (\"%s\"): the browser took it" % said[:80], None
 
 
 def bounded(seconds, fn, *a, **k):
@@ -11762,6 +12056,24 @@ def read(args):
 
     kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
                                       urllib.parse.urlparse(url).path)
+    if kind == "html" and type_conflict and not local and not network_fail and (f["status"] or 0) < 400:
+        # a document's address answered with a page a browser passes on its way to the file - PMC's "Preparing to
+        # download ...", a proof of work its script solves before it sets a cookie and loads the PDF: the browser takes
+        # the step, and the server sends the file to the cookie it set (KNOWN-ISSUES 424)
+        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render)
+        if step_render is not None:
+            early_render = _Given(step_render)      # a page and no document: the browser tier takes this answer
+        if f2 is not None:
+            f = f2
+            manifest["chain"]["tried"] += ["browser:step", f["engine"] or "http"]
+            manifest["signals"]["browser_step"] = step_why
+            size = int(f.get("size") or len(f.get("body") or b""))
+            manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
+                                   etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
+                                              urllib.parse.urlparse(url).path)
+        elif step_why:
+            manifest["chain"]["skipped"].append({"tier": "browser step", "why": step_why})
     shot_entries, shot_needed, shot_why = [], 0, ""      # filled by the browser tier or by pdf_shots()
     if type_conflict:
         manifest["signals"]["type_conflict"] = True
@@ -11810,6 +12122,8 @@ def read(args):
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
     browser_weighed = False                # the browser's text was weighed against the server's (KNOWN-ISSUES 330)
+    browser_refused = 0                    # ... and the browser was refused: its HTTP code (STRESS-FINDINGS 40)
+    browser_final = ""                     # where the browser landed, when its text is the answer
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
@@ -12109,6 +12423,10 @@ def read(args):
     source, source_code = "http", f["status"]
     code_from = ""                                     # set when the code is not the text tier's own
     wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count)
+    # a redirect to the site's consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
+    # reader is asked where that is allowed, and the status says so
+    gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
+    wall_http = wall_http or gate_why
     block_words = bool(wall_http)
     blocked_http = bool(f["status"] in (401, 403, 407, 419, 429, 451) or wall_http)
     if blocked_http:
@@ -12231,6 +12549,7 @@ def read(args):
                                    if hash_route else "the HTTP text was weak" if text_reason else "screenshots only"))
             if take:
                 text, engine, page_text, html, visible = t2, eng2, page2, r["html"], visible2
+                browser_final = r.get("final") or ""
                 drawn_doc = drawn_browser
                 tabs_info = tabs2
                 visible_words = words2
@@ -12265,6 +12584,10 @@ def read(args):
             # the browser's text was weighed against the server's (not a screenshot alone): the answer says which it
             # shows, an --alternate read too, whose header named an extractor and no browser (KNOWN-ISSUES 330)
             browser_weighed = bool(args.alternate or hash_route or text_reason)
+            if browser_weighed and code_status(r.get("status")) in ("blocked", "login_required"):
+                # the browser met the site's refusal, so its text is the refusal's: "no better" said it had read the page
+                # (McDonald's nutrition pages, 403, STRESS-FINDINGS 40)
+                browser_refused = r["status"]
         else:
             manifest["chain"]["skipped"].append({"tier": "browser", "why": err})
 
@@ -12384,7 +12707,17 @@ def read(args):
     # banners stay in page.md, and the header says how much.
     pic_base = image_base(html, f["final"] or url) if html else (f["final"] or url)
     text = inline_svg_text(text)
+    # a closing fence with the next paragraph on its line's heels (trafilatura 2.2) is two blocks: the code check and the
+    # block rule read the code and the paragraph apart (KNOWN-ISSUES 417)
+    text = blockrule.fences_apart(text)
     restored = {}
+    if source == "http" and str(engine or "") == "server:markdown" and text:
+        # a site's Markdown that is its whole page converted: the menus before the title's heading go to page.md alone,
+        # which keeps the answer as it came (cms.law's 399 lines, KNOWN-ISSUES 422)
+        text, md_cut = markdown_menus(text)
+        if md_cut["blocks"]:
+            restored = {"outside": md_cut["bytes"]}
+            manifest["chain"]["tried"].append("menus:-%d" % md_cut["blocks"])
     tabs_info = tabs_info if source in ("http", "browser") else None
     pay_why = paywall_signal(html) if is_page and html else ""
     if not pay_why and source == "reader" and blocked_http and is_page:
@@ -12428,6 +12761,19 @@ def read(args):
             lead_words = lead_cut["words"]
             restored = dict(restored or {}, outside=(restored or {}).get("outside", 0) + lead_cut["bytes"])
             manifest["chain"]["tried"].append("chrome:-%d" % lead_cut["blocks"])
+
+    # ---------------------------------------------------------------- a <noscript> note
+    # "This site requires Javascript in order to view all its content": a browser with scripts never shows it, and the
+    # text and page.md lose its blocks; the extractors read the page as it came, so no pick changes by it (KNOWN-ISSUES
+    # 418). Its words still count for the fragment line, as the chrome's do
+    if html and text and source in ("http", "browser", "archive"):
+        notes = noscript_note_texts(html)
+        text, notes_cut = noscript_notes(text, html, notes)
+        if notes_cut["blocks"]:
+            lead_words += notes_cut["words"]
+            manifest["chain"]["tried"].append("noscript:-%d" % notes_cut["blocks"])
+        if notes and page_text and page_text is not text:
+            page_text = noscript_notes(page_text, html, notes)[0]
 
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture
@@ -12488,6 +12834,9 @@ def read(args):
         # whose browser met a 403 are 118 words and more, and real
         wall_why = ("the browser and the public readers were refused (HTTP %s, %s), and the server's text is %d words"
                     % (sig_codes + (word_count,)))
+    if not wall_why and source in ("http", "browser"):
+        # the text is the site's consent page that the address redirected to (KNOWN-ISSUES 420)
+        wall_why = gate_why if source == "http" else consent_gate(url, browser_final) if is_page else ""
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in
     # the first text
@@ -12550,6 +12899,8 @@ def read(args):
         manifest["content"]["source"] = "browser"           # the text is the browser's page's
     elif browser_weighed and source == "http":
         manifest["content"]["source"] = "server"            # the browser ran, and its text was no fuller
+        if browser_refused:
+            manifest["content"]["browser_refused"] = browser_refused   # ... because the site refused it
     manifest["signals"].update({"fragment": fragment, "js_shell": js_shell})
     if drawn_doc:
         manifest["signals"]["script_document"] = "lake"   # drawn into the page from its script (KNOWN-ISSUES 334)
@@ -12678,6 +13029,8 @@ def read(args):
     browser_ran = any(str(t).startswith("browser") for t in manifest["chain"]["tried"])
     readers_ran = any(str(t).startswith("reader:") for t in manifest["chain"]["tried"])
     browser_here = bool(c.get("browsers")) and "browser" not in SKIP and not local
+    # the site refused the browser this read asked: the reader is the step left (STRESS-FINDINGS 40)
+    refused_why = refused_said(browser_refused, readers_ran or "external" in SKIP, internal_why, secret_why)
     if manifest.get("archive"):
         a = manifest["archive"]
         ts = str(a.get("timestamp") or "")
@@ -12744,6 +13097,11 @@ def read(args):
                 "this skill cannot sign in - see \"When nothing works\" in SKILL.md" % (
                     ", in the browser either" if browser_ran else "" if not browser_here
                     else " (--alternate renders the page in the browser)"))
+        elif browser_refused:
+            # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
+            manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
+                browser_refused, "; rerun with %s to try a public reader" % out_flag if out_flag else
+                "; the public readers had nothing either" if readers_ran else "")
         elif browser_ran or not browser_here:
             # the browser has rendered it (or none is here): --alternate would only do it again
             manifest["advice"] = (("the page has no text as rendered: --screenshots shows what it draws"
@@ -12788,12 +13146,17 @@ def read(args):
                               "script hides; this skill cannot subscribe")
     elif fragment:
         # the public readers were not asked and may be: their copy may hold more (the review of 0.5.2, I5)
-        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3)
+        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3); a browser
+        # the site refused weighed nothing, and the advice says so (STRESS-FINDINGS 40)
         no_readers = readers_ran or internal_why or secret_why or "external" in SKIP
         manifest["advice"] = fragment_advice(cover, browser_weighed, "" if no_readers else "--force-external",
-                                             "" if readers_ran else secret_why)
+                                             "" if readers_ran else secret_why, refused_why)
     elif state == "weak":
         manifest["advice"] = "the page mentions signing in; the text may be partial"
+    elif manifest["status"] == "ok" and refused_why:
+        # the browser was asked for more and refused: a whole-looking text may lack what the page's scripts draw
+        # (McDonald's nutrition table, its heading empty in the text: STRESS-FINDINGS 40)
+        manifest["advice"] = refused_why
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
@@ -12843,9 +13206,14 @@ def read(args):
         if "cookies" in manifest["signals"]:
             manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
 
+    # a paid reader is named where this read's text is missing or weak, not on a whole text another tier got past the
+    # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
+    # too, and read as a step left undone (STRESS-FINDINGS 45)
+    weak_text = manifest["status"] in ("blocked", "empty", "error") or (
+        manifest["status"] == "ok" and bool(fragment or len(text or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
-                     "blocked": blocked_http,
+                     "blocked": blocked_http and weak_text,
                      "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
                                            or (_PDF.get("broken") or {}).get("left")),
                      "ocr_missing": ocr_missing, "pdf_tables": pdf_tables_wanted,
@@ -12868,7 +13236,24 @@ def read(args):
     return rc
 
 
-def fragment_advice(cover, browser_ran=False, readers="", secret=""):
+def refused_said(code, readers_ran, internal_why, secret_why):
+    """The browser was refused (HTTP 403 and its kin), so what the page's scripts draw is in no text this read has: the
+    step left is a public reader, which loads the page on its own side - McDonald's nutrition tables came through Jina
+    under --force-external after the advice had said that no flag gets more (STRESS-FINDINGS 40). --force-external, not
+    --allow-external: an `ok` text of 400 characters or more goes to no reader without it. Nothing once a reader was
+    asked, or for an internal host, which never leaves the machine. An address that may carry a secret names no
+    reader's flag, as in the fragment advice: there is a text, and the flag would send the token to four services (the
+    review of the 0.5.2 fixes, I3)."""
+    if not code or readers_ran or internal_why:
+        return ""
+    if secret_why:
+        return ("the browser was refused (HTTP %s), so what the page's scripts draw is in no text here; no public reader "
+                "is asked, as the URL may carry a secret (%s)" % (code, secret_why))
+    return ("the browser was refused (HTTP %s), so what the page's scripts draw is in no text here: --force-external "
+            "sends the address to a public reader, which loads the page on its own side" % code)
+
+
+def fragment_advice(cover, browser_ran=False, readers="", secret="", refused=""):
     """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
     browser it says that --alternate gets no more, and what page.md's holding only menus would mean: the advice that
     sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334).
@@ -12878,8 +13263,13 @@ def fragment_advice(cover, browser_ran=False, readers="", secret=""):
     McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be.
     `secret`: why the address may carry one, when no reader was asked for that reason - the answer says why, and names
     no flag that would send it: it named --force-external under a privacy line that said remote readers are not used,
-    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3)."""
+    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3).
+    A browser the site refused weighed nothing: `refused` says so, and names the reader where one may be asked
+    (refused_said)."""
     share = int(round((cover or 0) * 100))
+    if refused:
+        return ("content.md holds %d%% of the page's words, so the answer shows page.md, the whole page; %s"
+                % (share, refused))
     if browser_ran and readers:
         return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
                 "page.md, the whole page: --alternate gets no more of it, and if what page.md has beyond the text is "

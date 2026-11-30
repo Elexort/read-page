@@ -3,7 +3,9 @@
 Send `Accept: text/markdown` first — many docs sites answer with clean markdown (measured:
 `developers.cloudflare.com` 7 KB instead of 330 KB of HTML, `docs.github.com` 24 KB instead of
 154 KB). The script does this on every request; the list below is for cases where the API is
-better than both.
+better than both. A site whose Markdown is its whole page converted - its menus first, then a heading that says its
+front matter's title (cms.law: 399 lines before `# Numbers and Figures`) - has its text start at that heading, and
+`page.md` keeps the answer as it came (`chain.tried`: `menus:-N`; KNOWN-ISSUES 422).
 
 | Kind | URL |
 |---|---|

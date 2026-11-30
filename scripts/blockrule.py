@@ -41,6 +41,7 @@ BOILER = re.compile(r"(?i)cookie|privacy|copyright|©|all rights reserved|subscr
 K = 5                  # words in a run
 PROSE_WORDS = 25       # a paragraph shorter than this is a fragment
 BOILER_WORDS = 80      # a banner is shorter than this
+MENU_WORDS = 80        # ... and a menu of links that is a crumb (a forum's replies as one block of links run long)
 BACK = ("prose", "code", "table", "figure")
 MAX_PAGE = 4 * 1024 * 1024     # page.md bigger than this is left as it is: the work grows with it
 CARDS_MIN = 2          # empty headings a page needs before their figures go back: a grid of cards, not one teaser
@@ -58,16 +59,30 @@ def runs(ws, k=K):
     return [" ".join(ws[i:i + k]) for i in range(len(ws) - k + 1)] if k else []
 
 
+_FENCE_OPEN = re.compile(r"(`{3,}|~{3,})(.*)$")
+
+
+def fence_after(s, fence):
+    """The fence open after a line - "" none - by CommonMark's rule: `s` is the line stripped, `fence` the fence open
+    before it. Three backticks or tildes or more open one (a backtick fence's info string holds no backtick: "```x```"
+    is inline code); a line of the same character, at least as many and nothing else, closes it. A four-backtick block
+    that shows a ``` fence (a docs page about Markdown) is one block, its ``` lines code (the critical review)."""
+    if fence:
+        closes = len(s) >= len(fence) and s.startswith(fence) and not s.strip(fence[0])
+        return "" if closes else fence
+    m = _FENCE_OPEN.match(s)
+    if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+        return m.group(1)
+    return ""
+
+
 def spans(md):
     """(start, end) of every block in `md`: lines between blank lines, a fenced block whole."""
     out, start, end, fence, pos = [], None, None, "", 0
     for line in (md or "").split("\n"):
         s = line.strip()
-        if s.startswith(("```", "~~~")):
-            if not fence:
-                fence = s[:3]
-            elif s.startswith(fence):
-                fence = ""
+        if s[:1] in ("`", "~"):
+            fence = fence_after(s, fence)
         if s or fence:
             if start is None:
                 start = pos
@@ -83,6 +98,25 @@ def spans(md):
 
 def blocks(md):
     return [md[a:b] for a, b in spans(md)]
+
+
+def fences_apart(md):
+    """The text with a blank line after each closing fence that a line of text follows at once. trafilatura 2.2 -
+    CI's extractor where no defuddle is installed - writes the next paragraph on the line after a closing fence: the
+    code and that paragraph were then one block here (spans), so the code check took no such block (KNOWN-ISSUES
+    417). A fence opens and closes as spans() reads it (fence_after); nothing inside a code block changes."""
+    if "```" not in (md or "") and "~~~" not in (md or ""):
+        return md
+    lines = md.split("\n")
+    out, fence = [], ""
+    for i, line in enumerate(lines):
+        out.append(line)
+        s = line.strip()
+        if s[:1] in ("`", "~"):
+            was, fence = fence, fence_after(s, fence)
+            if was and not fence and i + 1 < len(lines) and lines[i + 1].strip():
+                out.append("")
+    return "\n".join(out)
 
 
 def kind(b, ws=None):
@@ -144,7 +178,10 @@ def crumbs_outside(content, page):
         rs = runs(ws)
         if sum(1 for r in rs if r in have) / len(rs) >= 0.5:
             continue                           # in the text
-        if kind(b, ws) not in ("boiler", "heading", "marker", "image"):
+        k = kind(b, ws)
+        if k == "links" and len(ws) < MENU_WORDS:
+            continue                           # a menu: OPEC's "General Information, Award for Journalism ..." (26 words)
+        if k not in ("boiler", "heading", "marker", "image"):
             return False
     return True
 

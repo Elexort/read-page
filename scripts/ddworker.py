@@ -90,7 +90,9 @@ class Worker:
         self.lock = threading.Lock()
         self.jobs = {}
         self.ids = itertools.count(1)
-        threading.Thread(target=self._read, daemon=True).start()
+        self.writers = []
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
 
     def _read(self):
         try:
@@ -133,19 +135,33 @@ class Worker:
                     self.jobs.pop(job.id, None)
                     job.done.set()
 
-        threading.Thread(target=write, daemon=True).start()
+        t = threading.Thread(target=write, daemon=True)
+        self.writers.append(t)
+        t.start()
         return job
 
     def alive(self):
         return not self.failed and self.p.poll() is None
 
-    def close(self):
-        try:
-            self.p.stdin.close()
-        except (OSError, ValueError):
-            pass
+    def close(self, seconds=2.0):
+        """Stop the worker, and return once its process has ended and no thread of ours is left in its pipes: a thread
+        still blocked there woke, as the killed process's end closed the pipe, inside the interpreter's finalization -
+        under Python 3.13.2 on Windows an access violation after the read's whole answer (KNOWN-ISSUES 405). The
+        process goes first: a thread still writing a page into a full pipe holds its stdin, and closing that first
+        waited behind the writer for as long as the worker did not read (KNOWN-ISSUES 406)."""
         if self.p.poll() is None:
             try:
                 self.p.kill()
             except OSError:
                 pass
+        try:
+            self.p.wait(seconds)
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            self.p.stdin.close()
+        except (OSError, ValueError):
+            pass
+        for t in [self.reader] + self.writers:
+            if t is not threading.current_thread():
+                t.join(seconds)
