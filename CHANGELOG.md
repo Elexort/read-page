@@ -63,9 +63,11 @@
   file's name and a line number (`app.py from line 15:`, `Next (line 4 of 9) sets up the loop.`) and a line that goes
   on as prose after a stroke stay - a dialogue's dash, SQL's and Lua's comments that are no frame sentence or go on
   past one (`-- Next: join the orders table`, `-- EOF`, `-- users.email is empty for guest accounts`); brackets
-  count only round a sentence that is the whole line (`next (line 41 of 90)`), and after a stroke the frame's shorter
-  sentences only where they run to the line's end or a closing stroke, so `-- EOF schema.sql` and
-  `-- notes.txt has 3 lines` are blanked, in a code block too. The rule blanks none of 8 918 489 lines of 5 186 saved
+  count only round a sentence that is the whole line or that a colon follows (`next (line 41 of 90)`,
+  `next (line 41 of 90): run`), and after a stroke the frame's shorter sentences only where they run to the line's end
+  or a stroke follows them, words after it or not (`── next: line 41 ── keep reading below:`, which a first form of
+  this rule kept with its command), so `-- EOF schema.sql` and `-- notes.txt has 3 lines` are blanked, in a code block
+  too. The rule blanks none of 9 086 012 lines of 5 393 saved
   texts and raw pages. Looking is linear: a line of a million hyphens takes 0.02 s, 20 000 fake lines in a row 0.1 s,
   a line of 1 MB that holds the word `line` 150 000 times 0.02 s (a walk over every fake line in a row, and a look
   back from each such word to its line's start, were quadratic: 8 000 in a row 5 s, a read of a `<pre>` of them
