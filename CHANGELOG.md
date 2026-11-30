@@ -11,7 +11,8 @@
   better)` and the advice that no flag gets more, while `--force-external` got the table through Jina. The first line
   says `(server; the browser was refused: HTTP 403)`, and the advice that `--force-external` sends the address to a
   public reader, which loads the page on its own side; for an address that may carry a secret it names no flag and
-  says why.
+  says why, and so does every advice on an empty text (a share link's empty shell, whose CDN refused the browser,
+  named `--force-external`).
 - **A paragraph right after a code block is a block of its own** (KNOWN-ISSUES 417): trafilatura 2.2 writes it on the
   line after the closing fence, and the code check then took no such block; a blank line goes after the fence. A fence
   closes by CommonMark's rule - a line of its own character, as many or more, and nothing else - so a four-backtick

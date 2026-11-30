@@ -13100,16 +13100,16 @@ def read(args):
         elif browser_refused:
             # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
             manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
-                browser_refused, "; rerun with %s to try a public reader" % out_flag if out_flag else
-                "; the public readers had nothing either" if readers_ran else "")
+                browser_refused, out_step(out_flag, secret_why, "; rerun with %s to try a public reader")
+                or ("; the public readers had nothing either" if readers_ran else ""))
         elif browser_ran or not browser_here:
             # the browser has rendered it (or none is here): --alternate would only do it again
             manifest["advice"] = (("the page has no text as rendered: --screenshots shows what it draws"
                                    if browser_ran else "no text in it" if local else "the server's page has no text")
-                                  + (", or rerun with %s to try a public reader" % out_flag if out_flag else ""))
+                                  + out_step(out_flag, secret_why, ", or rerun with %s to try a public reader"))
         else:
-            manifest["advice"] = "try --alternate (it renders the page in the browser)" + (
-                " or " + out_flag if out_flag else "")
+            manifest["advice"] = "try --alternate (it renders the page in the browser)" + out_step(
+                out_flag, secret_why, " or %s")
     elif manifest["status"] == "error" and network_fail:
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
@@ -13234,6 +13234,19 @@ def read(args):
     rc = finish(workdir, manifest, t0, args, content_path)
     trace("phase", total=int((now() - t0) * 1000))
     return rc
+
+
+def out_step(out_flag, secret_why, said):
+    """An empty text's step to a public reader: `said` % the flag that would take the address to one (--allow-external,
+    or --force-external) - for an address that may carry a secret, no flag but why no public reader is asked: an agent
+    that does what advice: names would send the token to four services (a share link's empty shell whose CDN refused
+    the browser named --force-external: the merge review of 0.5.3, M3; the fragment advice since the review of the
+    0.5.2 fixes, I3). "" where no flag would: the readers were allowed, or the host is internal."""
+    if not out_flag:
+        return ""
+    if secret_why:
+        return "; no public reader is asked, as the URL may carry a secret (%s)" % secret_why
+    return said % out_flag
 
 
 def refused_said(code, readers_ran, internal_why, secret_why):

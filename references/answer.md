@@ -324,6 +324,8 @@ parameter, a sharing or reset link, an opaque token of 32+ characters - stays lo
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
 `oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
+For such a URL the advice on a fragment, a refused browser or an empty text names no flag that
+would send it to a reader: it says that no public reader is asked, and why.
 
 Whatever a page does, the reader takes only http(s) - on every redirect, picture, meta refresh and
 browser request - and a public page never reaches into the local network. The browser of a public

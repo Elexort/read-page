@@ -342,13 +342,16 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+# an app's empty shell, as a share link's server sends it: its words come from its scripts
+SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div id='root'></div>"
+         "<script src='/app.js'></script></body></html>").encode("utf-8")
 # a page that refuses every client, reached by a redirect from another address (the review of 0.5.2's C1)
 WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wait.</p></body></html>".encode("utf-8")
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 site = serve({"/item": (200, HTML, PAGE),
               "/robot": (403, HTML, ROBOT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
-              "/one-more-step": (200, HTML, STEP),
+              "/one-more-step": (200, HTML, STEP), "/app-shell": (200, HTML, SHELL),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
               "/to-rates-b": (302, {"Location": "/rates-b"}, b""), "/rates-b": (403, HTML, WAIT),
               "/to-rates-c": (302, {"Location": "/rates-c"}, b""), "/rates-c": (403, HTML, WAIT),
@@ -761,6 +764,32 @@ try:
         secret = refused(403, False, "", "a token= parameter") if refused else ""
         check("... an address that may carry a secret: no reader's flag, and why (the review of the 0.5.2 fixes, I3)",
               "HTTP 403" in secret and "--force-external" not in secret and "may carry a secret" in secret, secret)
+        # a share link whose server sends an app's empty shell and whose CDN refuses the headless browser with an empty
+        # page: the advice on the empty text named --force-external, which sends the token to four readers (the merge
+        # review of 0.5.3, M3)
+        Api.mode = dict(ALL_WALL)
+        mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+            {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},
+            None)
+        m, text = inproc(mod, [site.url("/app-shell") + "?token=3f9a2c71e4b86d05", "--refresh"])
+        advice = m.get("advice") or ""
+        check("an empty text after a refused browser, of an address that may carry a secret: no reader's flag, and why",
+              m.get("status") == "empty" and "the browser was refused (HTTP 403)" in advice
+              and "--force-external" not in advice and "may carry a secret (a token= parameter)" in advice,
+              "%s | %s" % (m.get("status"), advice))
+        m, text = inproc(mod, [site.url("/app-shell"), "--refresh"])
+        check("... of a public address, the reader's flag as before",
+              m.get("status") == "empty" and "rerun with --allow-external to try a public reader" in (m.get("advice")
+                                                                                                     or ""),
+              "%s | %s" % (m.get("status"), m.get("advice")))
+        # every empty text's step to a reader, the browser's or the server's: the same rule (out_step)
+        step = getattr(mod, "out_step", None)
+        said = [step(f, s, ", or rerun with %s to try a public reader") for f, s in (
+            ("--allow-external", ""), ("--force-external", "a token= parameter"), ("", ""))] if step else []
+        check("... and the empty texts' other advice: the flag for a public address, for one that may carry a secret no "
+              "flag and why, nothing once the readers were allowed",
+              said == [", or rerun with --allow-external to try a public reader",
+                       "; no public reader is asked, as the URL may carry a secret (a token= parameter)", ""], said)
     finally:
         mod.render = keep_render
 
