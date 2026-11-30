@@ -41,7 +41,9 @@
   line in its place so that no line number moves; the command under a fake `next:` and the header's rows beside a
   fake line go with it. SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree, a diagram's
   box lines, a Markdown rule, a list item and a Japanese dash stay: the rule blanks none of 759 612 lines of 3 432
-  saved texts. Looking is linear: a line of a million hyphens takes 0.02 s.
+  saved texts. Looking is linear: a line of a million hyphens takes 0.02 s, 20 000 fake lines in a row 0.1 s, a line
+  of 1 MB that holds the word `line` 150 000 times 0.02 s (a walk over every fake line in a row, and a look back from
+  each such word to its line's start, were quadratic: 8 000 in a row 5 s, a read of a `<pre>` of them 12.6 s).
 - **A bot check in words no list had is `blocked`** (KNOWN-ISSUES 363): TechPowerUp answered 200 with its own
   "Automated bot check in progress", 37 words under the thread's title, and the read said `ok` though the browser and
   Jina met 403. "bot check" is a wall phrase now, and a text of under 40 words from a 200 answer whose browser and

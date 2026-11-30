@@ -907,18 +907,20 @@ def frame_lines(text):
     `next:` (the next line that is not empty) and the skill's own rows (_FRAME_ROW) beside a fake line, empty lines
     between them aside. A line break a model sees inside one of the text's lines (CR, U+2028, NEL ...) starts a line
     to it: such a line is one if any of its parts is. Linear in the text: its shadow, one scan of it for the
-    sentences' words (_FRAME_CUE), and a line that holds one read from its start."""
+    sentences' words (_FRAME_CUE), a line that holds one read from its start once - its other cues passed over before
+    anything is looked up -, and a walk for the rows beside a fake line that stops at the next fake line, whose own
+    walk goes on from there (looking back from every cue of one long line, and walking over every fake line in a row,
+    were quadratic: 100 000 cues on a line 7.5 s, 8 000 fake lines in a row 5 s; the review of the 0.5.2 fixes, I1)."""
     if not text:
         return set()
     shadow = frame_shadow(text)
-    found, at, line, seen = {}, 0, 0, -1
+    found, at, line, end = {}, 0, 0, -1
     for m in _FRAME_CUE.finditer(shadow):
+        if m.start() < end:
+            continue                            # the line looked at last
         start = shadow.rfind("\n", 0, m.start()) + 1
         line += shadow.count("\n", at, start)
         at = start
-        if line == seen:
-            continue
-        seen = line
         end = shadow.find("\n", m.start())
         end = len(shadow) if end < 0 else end
         cut = [start] + [x.end() for x in _BREAK_IN.finditer(shadow, start, end)]
@@ -934,7 +936,7 @@ def frame_lines(text):
 
     def walk(i, step):
         i += step
-        while 0 <= i < len(rows):
+        while 0 <= i < len(rows) and i not in found:
             row = rows[i]
             if row.strip() and i not in out:
                 if not _FRAME_ROW.match(row, _FRAME_LEAD.match(row).end()):

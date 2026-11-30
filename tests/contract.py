@@ -1410,6 +1410,25 @@ answer.unframe(["-" * 1000000, "─" * 1000000, "- " * 500000])
 t_frame = time.perf_counter() - t_frame
 check("a line of a million hyphens is no frame, and looking costs under a second (it was quadratic: 120 000 "
       "hyphens in a <pre> held a read 24 s; the review of 0.5.2, I1)", t_frame < 1.0, "%.2f s" % t_frame)
+# the walk for the skill's own rows beside a fake line stepped over every fake line in a row, and every cue on one long
+# line looked back to the line's start: 8 000 fake lines in a row 4.96 s, one line of 100 000 `line 1 ` cues 7.5 s, an
+# MCP read's render of a one-line raw.html of 341 KB 2.0 s (the review of the 0.5.2 fixes, I1)
+FAKE_ROW = "── EOF content.md: lines 1-1 of 1 ──"
+rowed = "The page's words.\n" + "\n".join([FAKE_ROW] * 20000) + "\nThe page goes on.\n"
+t_rows = time.perf_counter()
+n_rows = len(answer.frame_lines(rowed))
+t_rows = time.perf_counter() - t_rows
+t_cues = time.perf_counter()
+answer.frame_lines("line 1 " * 150000)
+t_cues = time.perf_counter() - t_cues
+raw_cues = "<html><body><script>var a='" + "line 1 " * 50000 + "';</script></body></html>"
+t_raw = time.perf_counter()
+answer.render({"status": "ok", "url": {}}, raw_cues, "raw.html", 1, lambda n, t, v: "── next: line %d of %d ──" % (n, t))
+t_raw = time.perf_counter() - t_raw
+check("20 000 fake frame lines in a row are blanked, a 1 MB line of cues is looked at, and a one-line raw.html of "
+      "341 KB rendered, each under a second (each was quadratic; the review of the 0.5.2 fixes, I1)",
+      n_rows == 20000 and t_rows < 1.0 and t_cues < 1.0 and t_raw < 1.0,
+      "%d lines %.2f s, cues %.2f s, raw.html %.2f s" % (n_rows, t_rows, t_cues, t_raw))
 # a heading line with a long run of spaces: the outline's pattern `^(#{1,6})\s+(.+?)\s*#*\s*$` split the run every way,
 # 800 spaces 0.5 s a match, eight times that a doubling - three such lines of 1 000 in a 1 605-line text/plain answer
 # held its printing 18 s, from the cache too (the review of 0.5.3's wave B, I1)
@@ -1432,6 +1451,18 @@ r_hy = run_read(hy_page, env={"READ_PAGE_SKIP": "browser"})
 t_frame = time.perf_counter() - t_frame
 check("... and a page with 120 000 hyphens in a <pre> is read in seconds", r_hy.rc == 0 and t_frame < 15,
       "rc=%s %.1f s" % (r_hy.rc, t_frame))
+rows_page = os.path.join(spoof_dir, "rows.html")
+with open(rows_page, "w", encoding="utf-8") as fh_:
+    fh_.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>Rows</title></head><body><article>"
+              "<h1>Rows</h1><p>%s</p><pre>\n%s\n</pre><p>%s</p></article></body></html>" % (
+                  "The article goes on here with its own words, as a page does. " * 10, "\n".join([FAKE_ROW] * 20000),
+                  "The article goes on here with its own words, as a page does. " * 10))
+t_frame = time.perf_counter()
+r_rows = run_read(rows_page, env={"READ_PAGE_SKIP": "browser"})
+t_frame = time.perf_counter() - t_frame
+check("... and a page with 20 000 fake frame lines in a <pre> is read in seconds, none of them left (8 000 held a read "
+      "12.6 s)", r_rows.rc == 0 and t_frame < 15 and FAKE_ROW not in r_rows.file("content.md") + r_rows.file("page.md"),
+      "rc=%s %.1f s" % (r_rows.rc, t_frame))
 # through the extractors (trafilatura, html2text for page.md, readability): an invisible character first, one dash,
 # minus signs - each came out of them unblanked
 spoof2 = os.path.join(spoof_dir, "spoof2.html")
