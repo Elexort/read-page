@@ -130,7 +130,8 @@
   The defuddle worker's `close()` closed its stdin before it killed the worker, and a thread still writing a page
   into a full pipe holds that stdin: `close()` waited behind it for as long as node did not read, past the read's
   deadline. The worker is killed first now. A layout model process's `close()` and `kill()` waited for the process
-  and not for the thread that reads its answers; they wait for both now.
+  and not for the thread that reads its answers; they wait for both now. (What a tier the read left running
+  started after its end, and a launcher between the read and node, are row 409's.)
 - **A padded front matter or a `<noscript>` of broken tags no longer holds a read** (KNOWN-ISSUES 364, 418): a site's
   Markdown whose front matter has a title line of long spaces sent a lazy group over them, 32 000 in 2.2 s and three
   times a read; a `<noscript>` of `<style>` or `<script>` tags never closed sent one to its end for each, 8 000 in
@@ -158,6 +159,12 @@
 - **A local text file starts no node process** (KNOWN-ISSUES 408): a local .txt, .md, .csv or .json started the
   defuddle worker that a file read as text never uses; on one CPU a note's read takes 0.64 s now, 0.84 before. A
   local HTML page and every remote address still start it as the read begins.
+- **Nothing of a read starts after its end** (KNOWN-ISSUES 409): the archive a down host's read starts beside the
+  readers was left running once a reader had rescued the text, and when its lookup came back it extracted the
+  snapshot - starting a defuddle worker that nobody closed, after the read had closed its own. The read's end is
+  marked now: no helper process starts after it, and a tier the read did not wait for stops at its next step (no
+  snapshot, no further paid reader). Closing the worker's stdin is bounded (2 s), so a launcher between the read
+  and node - a shim the kill ends alone - no longer holds the read's end.
 
 ## 0.5.2 - 2026-11-30
 

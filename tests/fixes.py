@@ -2015,6 +2015,98 @@ def main():
           and not any(starts[e][2] for e in (".txt", ".md", ".csv", ".json")),
           "; ".join("%s rc %s %s, %d start(s)" % (e, v[0], v[1], v[2]) for e, v in starts.items()))
 
+    # ------------------------------------------------ nothing of the read starts after its end (KNOWN-ISSUES 409)
+    # A host that is down starts the readers and the archive at once. Once a reader had rescued the text the read
+    # never waited for the archive: it ran on after main() returned, and when its lookup came back it fetched the
+    # snapshot and extracted it - starting a new defuddle worker after main()'s finally had closed the read's (the
+    # merge review of 0.5.3, M2). The archive's lookup is held HELD s here; the reader is a stub, no network.
+    held = 4.0
+    routes9 = {"/down": (503, {"Content-Type": "text/html"}, b"<html><body>Service Unavailable</body></html>")}
+    srv9, port9, _ = serve(routes9)
+    base9 = "http://127.0.0.1:%d" % port9
+
+    def cdx9(h):
+        time.sleep(held)
+        data = ("20200101000000 %s/down\n" % base9).encode()
+        h.send_response(200)
+        h.send_header("Content-Type", "text/plain")
+        h.send_header("Content-Length", str(len(data)))
+        h.end_headers()
+        h.wfile.write(data)
+    routes9["/cdx/search/cdx"] = cdx9
+    routes9["/web/20200101000000id_/%s/down" % base9] = (200, {"Content-Type": "text/html; charset=utf-8"},
+                                                          page(para(300, "archived"), "The archived copy"))
+    spec9 = importlib.util.spec_from_file_location("rp_fix_409_%d" % time.time_ns(), SCRIPT)
+    rp9 = importlib.util.module_from_spec(spec9)
+    spec9.loader.exec_module(rp9)
+    rp9.WAYBACK_URL = base9
+    rp9.READER_CALLS["jina"] = lambda url, key, seconds, refresh, got: (
+        time.sleep(0.3), ("# Rescued\n\n" + "A rescued paragraph of the page, words enough for a text. " * 60, 200, ""))[1]
+    rp9.READER_CALLS["defuddle.md"] = lambda *a: ("", 0, "no text")
+    before9 = set(threading.enumerate())
+    old_pub = os.environ.get("READ_PAGE_TEST_PUBLIC_HOST")
+    os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = "127.0.0.1"         # the host is public for the read: its tiers run
+    had_browser = "browser" in rp9.SKIP
+    rp9.SKIP.add("browser")                        # no browser: the read ends as soon as the reader has rescued it
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc9 = rp9.main([base9 + "/down", "--allow-external", "--refresh", "--dir", os.path.join(tmp, "down9"),
+                            "--json"])
+    finally:
+        if not had_browser:
+            rp9.SKIP.discard("browser")
+        if old_pub is None:
+            os.environ.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
+        else:
+            os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = old_pub
+    tiers9 = [t for t in set(threading.enumerate()) - before9
+              if getattr(getattr(t, "_target", None), "__qualname__", "") == "Background._run"]
+    for t in tiers9:
+        t.join(held + 15)
+    started9 = rp9._DD.get("spawn") is not None or rp9._DD.get("worker") is not None
+    check("down host: the archive the read did not wait for starts no defuddle worker after it, and stops "
+          "(KNOWN-ISSUES 409)", rc9 == 0 and bool(tiers9) and not started9 and not any(t.is_alive() for t in tiers9),
+          "rc %s, %d tier(s) left at the end, a worker started after it: %s" % (rc9, len(tiers9), started9))
+    rp9.defuddle_close()                           # whatever was started after the end goes now
+    srv9.shutdown()
+
+    # Worker.close()'s stdin.close() had no bound: a writer blocked on a full pipe holds the stdin, and when the pipe
+    # outlives the process the kill reached - a launcher between the read and node, a shim the kill ends alone - it
+    # never let go (the same review, D2). The launcher here leaves a child that holds both pipes and reads nothing.
+    launcher = os.path.join(wdir, "launcher.py")
+    with open(launcher, "w", encoding="utf-8") as f:
+        f.write("import json, subprocess, sys, time\n"
+                "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdin=sys.stdin, "
+                "stdout=sys.stdout, stderr=subprocess.DEVNULL)\n"
+                "open(sys.argv[1], 'w').write(str(g.pid))\n"
+                "sys.stdout.write(json.dumps({'ready': True}) + '\\n')\nsys.stdout.flush()\ntime.sleep(60)\n")
+    pidfile = os.path.join(wdir, "launcher-child.pid")
+    dd.JS = launcher
+    try:
+        w = dd.Worker(sys.executable, pidfile)
+        w.ready.wait(20)
+        w.submit("x" * (8 << 20))                  # its writer blocks: nobody reads the stdin
+        time.sleep(0.5)
+        closed, t0 = threading.Event(), time.time()
+        threading.Thread(target=lambda: (w.close(), closed.set()), daemon=True).start()
+        back = closed.wait(12)
+        took = time.time() - t0
+    finally:
+        dd.JS = js
+        try:
+            with open(pidfile, encoding="utf-8") as f:
+                kid = int(f.read().strip() or 0)
+        except (OSError, ValueError):
+            kid = 0
+        if kid:
+            try:
+                os.kill(kid, 9)                        # the launcher's child: the pipes close, the threads end
+            except OSError:
+                pass
+    closed.wait(10)
+    check("worker: close() returns within its bounds when the pipe outlives the process it killed (KNOWN-ISSUES 409)",
+          back and took < 10, "close() %s after %.1f s" % ("returned" if back else "still waiting", took))
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1

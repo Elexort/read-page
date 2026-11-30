@@ -148,7 +148,10 @@ class Worker:
         still blocked there woke, as the killed process's end closed the pipe, inside the interpreter's finalization -
         under Python 3.13.2 on Windows an access violation after the read's whole answer (KNOWN-ISSUES 405). The
         process goes first: a thread still writing a page into a full pipe holds its stdin, and closing that first
-        waited behind the writer for as long as the worker did not read (KNOWN-ISSUES 406)."""
+        waited behind the writer for as long as the worker did not read (KNOWN-ISSUES 406). The stdin's close is
+        bounded too: a pipe that outlives the process the kill reached - a launcher between the read and node, a shim
+        the kill ends alone - never lets the writer go; close() then returns after its bounds, and the threads on
+        the pipes stay until node ends (KNOWN-ISSUES 409)."""
         if self.p.poll() is None:
             try:
                 self.p.kill()
@@ -158,10 +161,15 @@ class Worker:
             self.p.wait(seconds)
         except subprocess.TimeoutExpired:
             pass
+        closer = threading.Thread(target=self._close_stdin, daemon=True)
+        closer.start()
+        closer.join(seconds)
+        for t in [self.reader] + self.writers:
+            if t is not threading.current_thread():
+                t.join(seconds)
+
+    def _close_stdin(self):
         try:
             self.p.stdin.close()
         except (OSError, ValueError):
             pass
-        for t in [self.reader] + self.writers:
-            if t is not threading.current_thread():
-                t.join(seconds)

@@ -3268,6 +3268,14 @@ def inline_svg_text(md):
 
 
 _DD = {"worker": None, "spawn": None}     # this read's defuddle worker (ddworker.py)
+_OVER = threading.Event()                 # this read has ended (main()'s finally): read_over()
+
+
+def read_over():
+    """The read has ended: no helper process starts after it - a defuddle worker or CLI, an extractor's process, a
+    layout model process - and a rescue tier it did not wait for stops at its next step. One that ran on started a
+    defuddle worker after defuddle_close() (KNOWN-ISSUES 409)."""
+    return _OVER.is_set()
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
 
 
@@ -3275,7 +3283,9 @@ def defuddle_worker(wait=True):
     """Start this read's defuddle worker once, as early as possible: it loads while the HTTP
     request is in flight. The process starts in a thread (a Windows process start is 0.1 s the HTTP
     request need not wait for). wait=True returns the worker, None when defuddle is off, missing,
-    or not an install we recognise."""
+    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409)."""
+    if read_over():
+        return None
     if _DD["spawn"] is None:
         def spawn():
             if "defuddle" in SKIP:
@@ -3331,6 +3341,8 @@ def defuddle_start(html, workdir, url=""):
     The worker when there is one, else the CLI in a thread, so Python works on the page meanwhile."""
     if "defuddle" in SKIP:
         return _Done("", "off")
+    if read_over():
+        return _Done("", "the read has ended")    # no CLI after it either (KNOWN-ISSUES 409)
     page = with_base(inline_ids_off(html), url)
     w = defuddle_worker()
     if w and w.alive():
@@ -3373,6 +3385,8 @@ def defuddle_text(html, workdir, url=""):
 def in_child(name, html, url, seconds):
     """One engine of engines.py in a process of its own (xchild.py): (text, why). A process still
     working after `seconds` is killed, so a huge page costs the deadline, not minutes."""
+    if read_over():
+        return "", "the read has ended"                # KNOWN-ISSUES 409
     data = html.encode("utf-8", "replace")
     # -E -B as the model's process: a caller's PYTHONPATH stays out of the engines here too
     cmd = [sys.executable, "-E", "-B", "-X", "utf8",
@@ -7302,7 +7316,9 @@ def tables_get(until):
 
 
 def tables_start(threads=0):
-    """One more model process for the read; None when it cannot start."""
+    """One more model process for the read; None when it cannot start - or the read has ended (KNOWN-ISSUES 409)."""
+    if read_over():
+        return None
     try:
         w = TablesWorker(threads)
     except OSError as e:
@@ -8634,6 +8650,8 @@ def external_read(url, c, refresh=False):
     no_key = [n for n in READERS if n in KEY_NEEDED and not os.environ.get(READER_KEYS[n])]
     walled = ""                    # a paid reader that reached the page and met its wall
     for name in READERS:
+        if read_over():
+            break                  # a tier the read did not wait for: no reader, no credit after it (KNOWN-ISSUES 409)
         if name in no_key:
             continue
         if walled and name in KEY_NEEDED:
@@ -9016,6 +9034,8 @@ def wayback(url):
             rows = [l.split() for l in r.read().decode("utf-8", "replace").splitlines() if l.strip()]
         if not rows:
             return b"", "", "never archived"
+        if read_over():
+            return b"", "", "the read had ended"       # a tier the read did not wait for (KNOWN-ISSUES 409)
         ts, orig = rows[-1][0], rows[-1][1]
         snap = "%s/web/%sid_/%s" % (WAYBACK_URL, ts, intl.iri_to_uri(orig))
         req = urllib.request.Request(snap, headers={"Accept": ACCEPT, "User-Agent": UA})
@@ -9087,6 +9107,9 @@ def archived_text(url, c, workdir):
     office file goes to the document readers, only HTML is decoded and extracted.
     Returns (text, engine, page_text, html, timestamp, engine_or_reason)."""
     body, ct, aeng, ats = wayback(url)
+    if read_over():
+        # the read ended while the archive answered: nothing is extracted for it (KNOWN-ISSUES 409)
+        return "", "", "", "", "", "archive:wayback (the read had ended)"
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
         return "", "", "", "", "", ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
@@ -11722,9 +11745,11 @@ def main(argv=None):
         import signal
         signal.signal(signal.SIGTERM, _on_term)   # a cancelled MCP call: curl and the rest go too
     restore = quiet_stderr()
+    _OVER.clear()
     try:
         return read(args)
     finally:
+        _OVER.set()                             # nothing of the read starts after this (KNOWN-ISSUES 409)
         defuddle_close()                        # this read's worker ends with it
         tables_close()                          # and its layout model's process
         # a browser still closing saves the site's cookies; a hung one does not hold the exit
