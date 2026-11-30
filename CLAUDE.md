@@ -106,6 +106,11 @@ git-ignored, so a contributor may keep a file of their own under that name.
   (`ytdlp_plans`; where pypi.org does not answer the index's dates decide, one `--exclude-newer` for the whole
   tree and the lock's packages let through). No source of `--setup` is used in plain http
   (`READ_PAGE_ALLOW_HTTP` names an intranet host that may be).
+- The fold that finds a page's fake frame line (`answer.frame_shadow`, KNOWN-ISSUES 362, 397) is shipped as data,
+  `scripts/framefold.txt`, so it is the same on every Python: after changing its rules (`answer._frame_fold`,
+  `_fold_rule`, `_LOOKALIKES`), or when a newer Python carries a newer Unicode, run `tools/frame_fold.py` on the newest
+  Python at hand and commit the file with the change. `tests/contract.py` fails while the file is not made of the rules
+  as they stand, and compares it whole on a Python of the file's Unicode (17.0: Python 3.15).
 - A packaged Windows app (MSIX; Claude's desktop app is one) gets a private copy of whatever its
   processes write under `AppData\Local` or `AppData\Roaming`
   (`AppData\Local\Packages\<app>\LocalCache\`): no other program sees it. `AppData\Local\Temp`
