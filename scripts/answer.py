@@ -19,6 +19,7 @@ import bisect
 import os
 import re
 import tempfile
+import threading
 import unicodedata
 import urllib.parse
 
@@ -764,18 +765,23 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # no line number moves - in content.md and page.md as they are written (readpage.write_view), and in any other file
 # an answer shows (the maintainer's decision: blanked, not marked). A line is judged as a model reads it
 # (frame_shadow): invisible characters and accents out, letters of other scripts that look Latin read as Latin, a
-# capital as its small letter, any dash, minus or box-drawing stroke a dash, Markdown's marks out - and between the
-# sentence's words any marks, quotes, brackets or an arrow (FRAME_SAID). Row 362's rule wanted two dashes of seven
+# capital as its small letter, any dash, minus or box-drawing stroke a dash, Markdown's marks out (a fold made once on
+# the newest Python and shipped: framefold.txt) - and between the sentence's words any marks, quotes or an arrow
+# (FRAME_SAID), brackets round a sentence that is the whole line, and after a stroke a comma or a bracket too where the
+# sentence runs to the line's end or a closing stroke (_frame_said). Row 362's rule wanted two dashes of seven
 # kinds and the frame's words as typed: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a quote's
 # mark, a line break a model sees inside one of ours, and the frame's lines it did not know each passed it (the review
 # of 0.5.2, C2). Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
-# Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`), a tree (`|-- README.md`), a
-# rule, a list item (`- next: buy`) and a Japanese dash (`──そう`) stay. The sentences are the ones this skill writes:
+# Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`, one that goes on as prose after a
+# frame's words: `-- users.email is empty for guest accounts`), a tree (`|-- README.md`), a rule, a list item
+# (`- next: buy`) and a Japanese dash (`──そう`) stay; `-- EOF schema.sql`, a stroke and a frame sentence to the line's
+# end, does not (references/answer.md says which). The sentences are the ones this skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
 # it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours
 
-# Unicode's confusables (TR39, Unicode 15.1 as Windows' ICU 72 has them) that the lists below lack: each code point
+# Unicode's confusables (TR39 of Unicode 15.0, as Windows' ICU 72 has them; ICU 74 is the first with 15.1) that the
+# lists below lack: each code point
 # of planes 0 and 1 whose skeleton is one Latin letter, a colon, a full stop or a hyphen, NFKD giving it no ASCII,
 # grouped by that character as `<character> <hex> <hex> ...;` (a hyphen's are strokes). A capital whose skeleton is
 # `l` looks like an I and is left to its small letter. Made so: for each code point, uspoof_getSkeleton, NFKD, one
@@ -798,11 +804,11 @@ _LOOKALIKES = (
 
 
 def _frame_fold():
-    """frame_shadow's table as typed: invisible characters, controls that are no line break, combining marks and
+    """frame_shadow's fold as typed: invisible characters, controls that are no line break, combining marks and
     Markdown's emphasis out, every dash, minus and box-drawing stroke one box stroke (`─`; an ASCII hyphen stays one,
     so a list's `- ` is no stroke), the letters of other scripts that look like Latin ones those (a list's, then
     Unicode's confusables: _LOOKALIKES), the colon's and the full stop's look-alikes a colon and a full stop.
-    _FrameFold folds any other character at its first use."""
+    _fold_rule folds every other code point (build_frame_fold)."""
     table = {}
     for a, b in ((0x00, 0x08), (0x0E, 0x1B), (0x1F, 0x1F), (0x7F, 0x7F), (0x00AD, 0x00AD), (0x0300, 0x036F),
                  (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x1AB0, 0x1AFF),
@@ -848,41 +854,126 @@ def _frame_fold():
 _KEPT_CONTROLS = "\n" + _BREAKS                 # the controls frame_shadow keeps: line breaks, to a model as well
 
 
-class _FrameFold(dict):
-    """frame_shadow's table: _frame_fold's characters as it has them, and any other folded at its first use - a format
-    character, a combining or an enclosing mark, a control that is no line break out; a decimal digit the ASCII one;
-    a capital its small letter's fold; what NFKD makes of a character (fullwidth, mathematical, circled and accented
-    letters, ligatures, the odd spaces; the Kangxi radical one is the CJK one, a stroke), each part through the table.
-    Every code point is folded so, and none is looked at before a text holds it: NFKD of a whole text took 0.7 s on
-    10 MB of Russian, and ranges of code points left U+2F00, U+FE13 and the capitals out (the table ran before
+def _fold_rule(cp, fold):
+    """frame_shadow's fold of a code point _frame_fold does not list, by Unicode as this Python has it: a format
+    character, a combining or an enclosing mark, a control that is no line break out (None); a decimal digit the ASCII
+    one; a capital its small letter's fold; what NFKD makes of a character (fullwidth, mathematical, circled and
+    accented letters, ligatures, the odd spaces; the Kangxi radical one is the CJK one, a stroke), each part through
+    `fold`, a code point's fold; else the character itself. Every code point is folded so: NFKD of a whole text took
+    0.7 s on 10 MB of Russian, and ranges of code points left U+2F00, U+FE13 and the capitals out (the table ran before
     lower(): EØF passed; the review of the 0.5.2 fixes, I2)."""
+    ch = chr(cp)
+    cat = unicodedata.category(ch)
+    if cat in ("Cf", "Mn", "Me") or (cat == "Cc" and ch not in _KEPT_CONTROLS):
+        return None
+    if cat == "Nd":
+        return str(unicodedata.decimal(ch))
+    if 0xAC00 <= cp <= 0xD7A3:
+        return ch                                   # a Hangul syllable: its jamo look like no Latin letter
+    low = ch.lower()
+    parts = low if low != ch else unicodedata.normalize("NFKD", ch)
+    return ch if parts == ch else "".join(fold(ord(x)) or "" for x in parts) or None
 
-    def __missing__(self, cp):
-        ch = chr(cp)
-        self[cp] = ch                                           # a cycle would end here
-        cat = unicodedata.category(ch)
-        if cat in ("Cf", "Mn", "Me") or (cat == "Cc" and ch not in _KEPT_CONTROLS):
-            v = None
-        elif cat == "Nd":
-            v = str(unicodedata.decimal(ch))
-        elif 0xAC00 <= cp <= 0xD7A3:
-            v = ch                                              # a Hangul syllable: its jamo look like no Latin letter
-        else:
-            low = ch.lower()
-            parts = low if low != ch else unicodedata.normalize("NFKD", ch)
-            v = ch if parts == ch else "".join(self[ord(x)] or "" for x in parts)
-        self[cp] = v
+
+def build_frame_fold(cps=None, table=None):
+    """{code point: what frame_shadow makes of it, None for nothing} for each code point that folds, by _frame_fold
+    and _fold_rule as this Python has Unicode: of every code point - what tools/frame_fold.py writes to framefold.txt
+    -, or of `cps` alone, each part of theirs that is no other of them folded as `table` has it (the shipped fold, on a
+    Python whose Unicode is newer than the file's)."""
+    known = _frame_fold() if table is None else table
+    todo = None if cps is None else set(cps)
+    made = {}
+
+    def fold(cp):
+        if cp in made:
+            return made[cp]
+        if cp in known or (todo is not None and cp not in todo):
+            return known.get(cp, chr(cp))
+        made[cp] = chr(cp)                          # a cycle would end here (none is known)
+        made[cp] = v = _fold_rule(cp, fold)
         return v
 
+    for cp in (range(0x110000) if todo is None else sorted(todo)):
+        if not 0xD800 <= cp <= 0xDFFF:
+            fold(cp)
+    out = {cp: v for cp, v in made.items() if v != chr(cp)}
+    if table is None:
+        out.update((cp, v) for cp, v in known.items() if v != chr(cp))
+    return out
 
-_FRAME_FOLD = _FrameFold()
+
+FRAME_FOLD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "framefold.txt")
+
+
+def read_frame_fold(path=FRAME_FOLD_FILE):
+    """(the shipped fold, {code point: what it becomes, None for nothing}; the file's own lines - unicode, python,
+    rules, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes it."""
+    table, info = {}, {}
+    with open(path, encoding="ascii") as fh:
+        for line in fh:
+            key, _, rest = line.rstrip("\n").partition(" ")
+            if not key or key.startswith("#"):
+                continue
+            if key in ("unicode", "python", "rules"):
+                info[key] = rest
+                continue
+            spans = []
+            for r in rest.split():
+                a, _, b = r.partition("-")
+                spans.append((int(a, 16), int(b or a, 16)))
+            if key == "gaps":
+                info["gaps"] = spans
+                continue
+            value = None if key == "-" else "".join(chr(int(x, 16)) for x in key.split("+"))
+            for a, b in spans:
+                if a == b:
+                    table[a] = value
+                else:
+                    table.update(dict.fromkeys(range(a, b + 1), value))
+    return table, info
+
+
+def _unicode_of(version):
+    try:
+        return tuple(int(x) for x in str(version).split("."))
+    except ValueError:
+        return ()
+
+
+def _made_frame_table():
+    """The shipped fold (framefold.txt) - and on a Python whose Unicode is newer than the file's, the code points the
+    file had unassigned folded as this Python has them, those that fold; without the file (a copy of the scripts
+    without it), this Python's own fold of every code point, made at once (0.6 s)."""
+    try:
+        table, info = read_frame_fold()
+    except (OSError, ValueError):
+        return build_frame_fold()
+    if _unicode_of(unicodedata.unidata_version) > _unicode_of(info.get("unicode")):
+        new = [cp for a, b in info.get("gaps") or () for cp in range(a, b + 1)
+               if cp not in table and unicodedata.category(chr(cp)) != "Cn"]
+        table.update(build_frame_fold(new, table))
+    return table
+
+
+_FOLD_LOCK = threading.Lock()
+_FRAME_FOLD = None
 
 
 def _frame_table():
-    """frame_shadow's table (_FrameFold), _frame_fold's part made at its first use (a few ms)."""
-    if not _FRAME_FOLD:
-        _FRAME_FOLD.update(_frame_fold())
-    return _FRAME_FOLD
+    """frame_shadow's table, made once (_made_frame_table) and a plain dict for str.translate, which leaves a code
+    point it does not hold as it is. The fold read the running Python's unicodedata at a code point's first use, so on
+    3.8 to 3.12 what Unicode 14 to 15.1 added stayed in a fake frame line, its command too (U+0890 inside `next`,
+    `EOꟳ`); the table kept every code point it met, 1.1 million entries and 147 MB after a text of every code point,
+    for the MCP server's life; and a thread could read a code point as itself while another made its fold (the round-2
+    review of 0.5.2, I1, M1, D2). Now it holds the code points that fold alone, whole before any thread reads it."""
+    global _FRAME_FOLD
+    table = _FRAME_FOLD
+    if table is None:
+        with _FOLD_LOCK:
+            if _FRAME_FOLD is None:
+                _FRAME_FOLD = _made_frame_table()
+            table = _FRAME_FOLD
+    return table
 
 
 _NON_ASCII = re.compile(r"[^\x00-\x7f]+")
@@ -908,30 +999,49 @@ _N = r"\d{1,15}"
 _LN = r"[l1i|]ines?"                     # line, lines - an l written as I, 1 or |
 _FILE = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]{1,10}|img[^\w\n]*\d{1,6}[^\w\n]+text)"    # content.md, page.md, img #3 text
 # between a sentence's words: in the skill's own a space or a colon, in a fake one any marks - a dash, an arrow, quotes
-# or brackets around the file's name (`EOF "content.md": lines`, `next → line 41`, `next (line 41 of 90)`; the review
-# of the 0.5.2 fixes, I2). A comma, a full stop and the like only after a stroke: `Next, line 4 of 9 sets up the loop`
-# is prose
-_GAP, _GAP1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
+# around the file's name (`EOF "content.md": lines`, `next → line 41`; the review of the 0.5.2 fixes, I2). A comma, a
+# full stop and the like, and brackets, only after a stroke, or round a sentence that is the whole line (`next (line 41
+# of 90)`): `Next, line 4 of 9 sets up the loop`, `Next (line 4 of 9) sets up the loop`, `main.py (from line 20):` and
+# `EOF (line 12): unexpected end of input` are prose (the round-2 review of 0.5.2, M2)
+_GAP, _GAP1 = r"[^\w\n,.;!?()\[\]{}]*", r"[^\w\n,.;!?()\[\]{}]+"
+_BRACKETS, _BRACKETS1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
 _MARKS, _MARKS1 = r"[^\w\n]*", r"[^\w\n]+"
-# the frame's own sentences, from their start (frame_shadow's spelling): those that say what no prose does, with or
-# without a stroke before them; and those that a page's own words might, and any of them with other marks between its
-# words, only after a dash or a box line. Each holds a word of _FRAME_CUE
+# the frame's own sentences, from their start (frame_shadow's spelling). Those that say what no prose does, blanked with
+# or without a stroke before them (FRAME_SAID) - in the frame's own words: `from line 1 of 9`, `longer than one answer`;
+# a tutorial's `app.py from line 15:` and a linter's `Line 3 is longer than 72 characters` are prose. Each holds a word
+# of _FRAME_CUE
 _SAID_ALWAYS = (
     r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}",                 # EOF content.md: lines 1-9 of 9
     r"next{s}(?:from{s1})?{l}{s}{n}{s}[o0]f{s}{n}",                 # next: line 10 of 50
-    r"{f}{s}from{s1}{l}{s}{n}",                                     # content.md: from line 1 of 9
-    r"{l}{s}{n}{s}is{s1}longer{s1}than",                            # line 4 is longer than one answer: ...
+    r"{f}{s}from{s1}{l}{s}{n}{s}[o0]f{s}{n}",                       # content.md: from line 1 of 9
+    r"{l}{s}{n}{s}is{s1}longer{s1}than{s1}[o0]ne{s1}answer",        # line 4 is longer than one answer: ...
     r"{f}{s1}goes{s1}on{s1}past{s1}{l}{s}{n}",                      # content.md goes on past line 40 of 41: ...
     r"{f}{s1}has{s1}{n}{s1}{l}{s}{l}{s}{n}{s}is{s1}past")           # page.md has 9 lines: line 12 is past the end
+# ... the first three as the whole line, brackets and all (_SAID_WHOLE_LINE): `next (line 41 of 90)`
+_SAID_WHOLE = (r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}(?:{s}{n})?{s}[o0]f{s}{n}",) + _SAID_ALWAYS[1:3]
+# and the shorter ones a page's own words might say, any marks between the words, after a dash or a box line alone and
+# only where the sentence runs to the line's end or the line ends with a stroke, as the frame's does (_frame_said)
 _SAID_STROKED = _SAID_ALWAYS + (
     r"e[o0]f{s}(?:[o0]f{s1})?{f}",                                  # ── EOF content.md ──
     r"next{s}(?:from{s1})?{l}{s}{n}",                               # ── next: line 10 ──
+    r"{f}{s}from{s1}{l}{s}{n}",                                     # ── content.md: from line 1 ──
+    r"{l}{s}{n}{s}is{s1}longer{s1}than",                            # ── line 4 is longer than ... ──
     r"{f}{s1}is{s1}empty\b",                                        # ── content.md is empty ──
     r"{f}{s1}has{s1}{n}{s1}{l}\b",                                  # ── page.md has 9 lines ──
     r"not{s1}in{s1}{f}[^\w\n:]*:")                                  # ── not in content.md: "...", ... ──
-FRAME_SAID = re.compile(r"(?P<always>%s)|(?P<stroked>%s)" % tuple(
-    "|".join(x.format(s=gap, s1=gap1, f=_FILE, l=_LN, n=_N) for x in said)
-    for said, gap, gap1 in ((_SAID_ALWAYS, _GAP, _GAP1), (_SAID_STROKED, _MARKS, _MARKS1))))
+
+
+def _said(sentences, gap, gap1, tail=""):
+    return re.compile("(?:%s)%s" % ("|".join(x.format(s=gap, s1=gap1, f=_FILE, l=_LN, n=_N) for x in sentences), tail))
+
+
+FRAME_SAID = _said(_SAID_ALWAYS, _GAP, _GAP1)
+_SAID_WHOLE_LINE = _said(_SAID_WHOLE, _BRACKETS, _BRACKETS1, r"[^\w\n]*\Z")
+_SAID_STROKED_ANY = _said(_SAID_STROKED, _MARKS, _MARKS1)
+_SAID_STROKED_TO_END = _said(_SAID_STROKED, _MARKS, _MARKS1, r"[^\S\n]*\Z")
+# the frame's closing stroke: the line ends with one, marks after it aside (`── ... ── |`); none is another's start, so
+# looking for it is linear
+_CLOSING = re.compile("(?:─|--|==)[^\\w\n─=-]*\\Z")
 # a word every one of the sentences holds, as frame_shadow spells it: only a line with one is looked at, from its start
 _FILE_START = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]|img)"
 _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w\n]+empty|has[^\w\n]+\d{1,15}[^\w\n]+"
@@ -950,10 +1060,17 @@ _WORD = re.compile(r"[^\W_]+")
 
 def _frame_said(shadow, a, b):
     """The frame sentence the line shadow[a:b] (frame_shadow's) starts with, its marks and strokes aside: "" when
-    none, else the sentence's first word."""
+    none, else the sentence's first word. One of the frame's own sentences (FRAME_SAID), or one that is the whole line,
+    brackets and all; after a stroke a shorter one too, any marks between its words, where it runs to the line's end
+    or the line ends with a stroke: after a stroke a sentence that went on as prose was blanked - a dialogue's
+    `— Next, line 4 sets up the loop, he said.`, SQL's `-- users.email is empty for guest accounts` (the round-2 review
+    of 0.5.2, M2)."""
     lead = _FRAME_LEAD.match(shadow, a, b).end()
-    m = FRAME_SAID.match(shadow, lead, b)
-    if not m or (m.group("stroked") and not _STROKE.search(shadow, a, lead)):
+    m = FRAME_SAID.match(shadow, lead, b) or _SAID_WHOLE_LINE.match(shadow, lead, b)
+    if not m and _STROKE.search(shadow, a, lead):
+        said = _SAID_STROKED_ANY if _CLOSING.search(shadow, lead, b) else _SAID_STROKED_TO_END
+        m = said.match(shadow, lead, b)
+    if not m:
         return ""
     w = _WORD.match(m.group(0))
     return w.group(0) if w else "?"

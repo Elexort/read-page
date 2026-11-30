@@ -65,7 +65,8 @@
           "type": "string"
         },
         "final": {
-          "type": "string"
+          "type": "string",
+          "description": "the end of the server's redirects and of a meta refresh's hop, or for the browser's text the response its document came from (not the address its script gives the page); the url: line names it when it is another page, and signals.copy_of_asked says when the text is another tier's copy of the address asked"
         },
         "http_status": {
           "type": [
@@ -309,7 +310,7 @@
         "copy_of_asked": {
           "type": "string",
           "enum": ["reader", "archive", "browser"],
-          "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no address it landed on (Chrome's --dump-dom, a page that moved while its DOM was taken): the url: line says so, and the copy is not saved under url.final"
+          "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no document it came from (Chrome's --dump-dom, a page that moved while its DOM was taken): the url: line says so, and the copy is not saved under url.final (a browser's text never is)"
         },
         "network": {
           "type": "string"
@@ -385,7 +386,8 @@
           "type": "boolean"
         },
         "meta_refresh": {
-          "type": "string"
+          "type": "string",
+          "description": "where a meta refresh a browser follows sent the read (none inside a comment, a <noscript>, a <template> or a script): its text is that address's, url.final names it"
         },
         "archived": {
           "type": "string"
