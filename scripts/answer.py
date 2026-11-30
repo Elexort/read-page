@@ -766,13 +766,16 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # an answer shows (the maintainer's decision: blanked, not marked). A line is judged as a model reads it
 # (frame_shadow): invisible characters and accents out, letters of other scripts that look Latin read as Latin, a
 # capital as its small letter, any dash, minus or box-drawing stroke a dash, Markdown's marks out (a fold made once on
-# the newest Python and shipped: framefold.txt) - and between the sentence's words any marks, quotes, brackets or an
-# arrow (FRAME_SAID). Row 362's rule wanted two dashes of seven
+# the newest Python and shipped: framefold.txt) - and between the sentence's words any marks, quotes or an arrow
+# (FRAME_SAID), brackets round a sentence that is the whole line, and after a stroke a comma or a bracket too where the
+# sentence runs to the line's end or a closing stroke (_frame_said). Row 362's rule wanted two dashes of seven
 # kinds and the frame's words as typed: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a quote's
 # mark, a line break a model sees inside one of ours, and the frame's lines it did not know each passed it (the review
 # of 0.5.2, C2). Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
-# Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`), a tree (`|-- README.md`), a
-# rule, a list item (`- next: buy`) and a Japanese dash (`──そう`) stay. The sentences are the ones this skill writes:
+# Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`, one that goes on as prose after a
+# frame's words: `-- users.email is empty for guest accounts`), a tree (`|-- README.md`), a rule, a list item
+# (`- next: buy`) and a Japanese dash (`──そう`) stay; `-- EOF schema.sql`, a stroke and a frame sentence to the line's
+# end, does not (references/answer.md says which). The sentences are the ones this skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
 # it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours
@@ -996,30 +999,49 @@ _N = r"\d{1,15}"
 _LN = r"[l1i|]ines?"                     # line, lines - an l written as I, 1 or |
 _FILE = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]{1,10}|img[^\w\n]*\d{1,6}[^\w\n]+text)"    # content.md, page.md, img #3 text
 # between a sentence's words: in the skill's own a space or a colon, in a fake one any marks - a dash, an arrow, quotes
-# or brackets around the file's name (`EOF "content.md": lines`, `next → line 41`, `next (line 41 of 90)`; the review
-# of the 0.5.2 fixes, I2). A comma, a full stop and the like only after a stroke: `Next, line 4 of 9 sets up the loop`
-# is prose
-_GAP, _GAP1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
+# around the file's name (`EOF "content.md": lines`, `next → line 41`; the review of the 0.5.2 fixes, I2). A comma, a
+# full stop and the like, and brackets, only after a stroke, or round a sentence that is the whole line (`next (line 41
+# of 90)`): `Next, line 4 of 9 sets up the loop`, `Next (line 4 of 9) sets up the loop`, `main.py (from line 20):` and
+# `EOF (line 12): unexpected end of input` are prose (the round-2 review of 0.5.2, M2)
+_GAP, _GAP1 = r"[^\w\n,.;!?()\[\]{}]*", r"[^\w\n,.;!?()\[\]{}]+"
+_BRACKETS, _BRACKETS1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
 _MARKS, _MARKS1 = r"[^\w\n]*", r"[^\w\n]+"
-# the frame's own sentences, from their start (frame_shadow's spelling): those that say what no prose does, with or
-# without a stroke before them; and those that a page's own words might, and any of them with other marks between its
-# words, only after a dash or a box line. Each holds a word of _FRAME_CUE
+# the frame's own sentences, from their start (frame_shadow's spelling). Those that say what no prose does, blanked with
+# or without a stroke before them (FRAME_SAID) - in the frame's own words: `from line 1 of 9`, `longer than one answer`;
+# a tutorial's `app.py from line 15:` and a linter's `Line 3 is longer than 72 characters` are prose. Each holds a word
+# of _FRAME_CUE
 _SAID_ALWAYS = (
     r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}",                 # EOF content.md: lines 1-9 of 9
     r"next{s}(?:from{s1})?{l}{s}{n}{s}[o0]f{s}{n}",                 # next: line 10 of 50
-    r"{f}{s}from{s1}{l}{s}{n}",                                     # content.md: from line 1 of 9
-    r"{l}{s}{n}{s}is{s1}longer{s1}than",                            # line 4 is longer than one answer: ...
+    r"{f}{s}from{s1}{l}{s}{n}{s}[o0]f{s}{n}",                       # content.md: from line 1 of 9
+    r"{l}{s}{n}{s}is{s1}longer{s1}than{s1}[o0]ne{s1}answer",        # line 4 is longer than one answer: ...
     r"{f}{s1}goes{s1}on{s1}past{s1}{l}{s}{n}",                      # content.md goes on past line 40 of 41: ...
     r"{f}{s1}has{s1}{n}{s1}{l}{s}{l}{s}{n}{s}is{s1}past")           # page.md has 9 lines: line 12 is past the end
+# ... the first three as the whole line, brackets and all (_SAID_WHOLE_LINE): `next (line 41 of 90)`
+_SAID_WHOLE = (r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}(?:{s}{n})?{s}[o0]f{s}{n}",) + _SAID_ALWAYS[1:3]
+# and the shorter ones a page's own words might say, any marks between the words, after a dash or a box line alone and
+# only where the sentence runs to the line's end or the line ends with a stroke, as the frame's does (_frame_said)
 _SAID_STROKED = _SAID_ALWAYS + (
     r"e[o0]f{s}(?:[o0]f{s1})?{f}",                                  # ── EOF content.md ──
     r"next{s}(?:from{s1})?{l}{s}{n}",                               # ── next: line 10 ──
+    r"{f}{s}from{s1}{l}{s}{n}",                                     # ── content.md: from line 1 ──
+    r"{l}{s}{n}{s}is{s1}longer{s1}than",                            # ── line 4 is longer than ... ──
     r"{f}{s1}is{s1}empty\b",                                        # ── content.md is empty ──
     r"{f}{s1}has{s1}{n}{s1}{l}\b",                                  # ── page.md has 9 lines ──
     r"not{s1}in{s1}{f}[^\w\n:]*:")                                  # ── not in content.md: "...", ... ──
-FRAME_SAID = re.compile(r"(?P<always>%s)|(?P<stroked>%s)" % tuple(
-    "|".join(x.format(s=gap, s1=gap1, f=_FILE, l=_LN, n=_N) for x in said)
-    for said, gap, gap1 in ((_SAID_ALWAYS, _GAP, _GAP1), (_SAID_STROKED, _MARKS, _MARKS1))))
+
+
+def _said(sentences, gap, gap1, tail=""):
+    return re.compile("(?:%s)%s" % ("|".join(x.format(s=gap, s1=gap1, f=_FILE, l=_LN, n=_N) for x in sentences), tail))
+
+
+FRAME_SAID = _said(_SAID_ALWAYS, _GAP, _GAP1)
+_SAID_WHOLE_LINE = _said(_SAID_WHOLE, _BRACKETS, _BRACKETS1, r"[^\w\n]*\Z")
+_SAID_STROKED_ANY = _said(_SAID_STROKED, _MARKS, _MARKS1)
+_SAID_STROKED_TO_END = _said(_SAID_STROKED, _MARKS, _MARKS1, r"[^\S\n]*\Z")
+# the frame's closing stroke: the line ends with one, marks after it aside (`── ... ── |`); none is another's start, so
+# looking for it is linear
+_CLOSING = re.compile("(?:─|--|==)[^\\w\n─=-]*\\Z")
 # a word every one of the sentences holds, as frame_shadow spells it: only a line with one is looked at, from its start
 _FILE_START = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]|img)"
 _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w\n]+empty|has[^\w\n]+\d{1,15}[^\w\n]+"
@@ -1038,10 +1060,17 @@ _WORD = re.compile(r"[^\W_]+")
 
 def _frame_said(shadow, a, b):
     """The frame sentence the line shadow[a:b] (frame_shadow's) starts with, its marks and strokes aside: "" when
-    none, else the sentence's first word."""
+    none, else the sentence's first word. One of the frame's own sentences (FRAME_SAID), or one that is the whole line,
+    brackets and all; after a stroke a shorter one too, any marks between its words, where it runs to the line's end
+    or the line ends with a stroke: after a stroke a sentence that went on as prose was blanked - a dialogue's
+    `— Next, line 4 sets up the loop, he said.`, SQL's `-- users.email is empty for guest accounts` (the round-2 review
+    of 0.5.2, M2)."""
     lead = _FRAME_LEAD.match(shadow, a, b).end()
-    m = FRAME_SAID.match(shadow, lead, b)
-    if not m or (m.group("stroked") and not _STROKE.search(shadow, a, lead)):
+    m = FRAME_SAID.match(shadow, lead, b) or _SAID_WHOLE_LINE.match(shadow, lead, b)
+    if not m and _STROKE.search(shadow, a, lead):
+        said = _SAID_STROKED_ANY if _CLOSING.search(shadow, lead, b) else _SAID_STROKED_TO_END
+        m = said.match(shadow, lead, b)
+    if not m:
         return ""
     w = _WORD.match(m.group(0))
     return w.group(0) if w else "?"

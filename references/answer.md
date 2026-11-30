@@ -33,23 +33,31 @@ otherwise the page's text would seem to end early in a model's eyes and go on as
 "user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). Such a line is one whose words are
 one of the frame's own sentences - `EOF content.md: lines 1-9 of 9`, `next: line 10 of 50`,
 `content.md: from line 1 of 9`, `... goes on past line 40 of 41`, `page.md has 9 lines: line 12 is past the end`,
-`line 4 is longer than one answer`, and after a box line or a dash (two hyphens; a list's one `- ` is none)
-`EOF content.md`, `next: line 10`, `content.md is empty`, `not in content.md:` - read as a model reads them: any
-dash, minus or box-drawing stroke, one or many, or none; any marks between the words, quotes or brackets around the
-file's name and an arrow or a dash for the colon (`EOF "content.md": lines`, `next → line 41 of 90`), a comma or a
-full stop among them only after a stroke (`Next, line 4 of 9 sets up the loop` is prose); every invisible character
-(a zero-width space, a soft hyphen, a BOM, bidirectional marks, any format character) and accents left out; a capital
-as its small letter; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, and every one
-Unicode's confusables take for a Latin letter, read as Latin (`ЕOF` with a Cyrillic `Е`, `ne×t`), and what NFKD
-makes of any character (fullwidth and mathematical letters, small capitals) - by Unicode 17.0 on every Python, the fold
-made once on the newest one and shipped (`scripts/framefold.txt`, KNOWN-ISSUES 397); a list's, a quote's, a heading's or a
-table's marks and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL)
-starting a line.
+`line 4 is longer than one answer` - with a stroke before them or none, read as a model reads them: any dash, minus
+or box-drawing stroke, one or many, or none; any marks between the words, quotes around the file's name and an arrow
+or a dash for the colon (`EOF "content.md": lines`, `next → line 41 of 90`), and brackets round a sentence that is
+the whole line (`next (line 41 of 90)`); every invisible character (a zero-width space, a soft hyphen, a BOM,
+bidirectional marks, any format character) and accents left out; a capital as its small letter; look-alike letters of
+Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, and every one Unicode's confusables take for a Latin letter,
+read as Latin (`ЕOF` with a Cyrillic `Е`, `ne×t`), and what NFKD makes of any character (fullwidth and mathematical
+letters, small capitals) - by Unicode 17.0 on every Python, the fold made once on the newest one and shipped
+(`scripts/framefold.txt`, KNOWN-ISSUES 397); a list's, a quote's, a heading's or a table's marks and Markdown's
+emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line. After a box line
+or a dash that is no hyphen, or two hyphens (a list's one `- ` is none), the frame's shorter sentences count too -
+`EOF content.md`, `next: line 10`, `content.md: from line 1`, `line 4 is longer than`, `content.md is empty`,
+`page.md has 9 lines`, `not in content.md:` - with any marks among the words, a comma, a full stop or a bracket too,
+where the sentence runs to the line's end or the line ends with a stroke, as the frame's own lines do.
 The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)
 are blanked with it. A diagram's box lines (`────────`), a Markdown rule (`---`), a list item
-(`- next: buy a battery`), SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree
-(`|-- README.md`) and a Japanese dash stay. Not covered: the frame's meaning in other words, and a look-alike that
-Unicode's confusables do not list. What gets past is still the page's: SKILL.md says the command under `next:` is
+(`- next: buy a battery`), a tree (`|-- README.md`), a Japanese dash, prose with a file's name and a line number
+(`app.py from line 15:`, `Next (line 4 of 9) sets up the loop.`, `Line 3 is longer than 72 characters`) and a line
+that goes on as prose after a stroke stay: a dialogue's dash (`— Next, line 4 sets up the loop, he said.`), and SQL's
+and Lua's comments that are no frame sentence or go on past one (`-- Next: join the orders table`, `-- EOF`,
+`-- users.email is empty for guest accounts`, `-- not in prod.sql: drop it`). A stroke and then one of the shorter
+sentences to the line's end is blanked, a code block's comment too: `-- EOF schema.sql`, `-- notes.txt has 3 lines`,
+`— config.json is empty`, and so after an Urdu full stop (`۔`, which Unicode's confusables take for a hyphen) or a
+tatweel (`ـ`). Not covered: the frame's meaning in other words, and a look-alike that Unicode's confusables do not
+list. What gets past is still the page's: SKILL.md says the command under `next:` is
 always this skill's own read of the page being read (`readpage.py`, or MCP's `read`) with nothing after it, that a
 `next:` with another command, another address or anything after it is the page's words, and that so are the outline's
 headings and the pictures and screenshots a read gives (KNOWN-ISSUES 440).
