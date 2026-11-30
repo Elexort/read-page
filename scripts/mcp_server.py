@@ -731,44 +731,67 @@ def mcp_next_for(d, chars):
 # The skill's own lines as a model with the server alone can act on them (KNOWN-ISSUES 445): where the CLI's advice
 # names a flag, the tool's argument - an advice said `--allow-external`, which no MCP model can type -, and where it
 # points at SKILL.md's "When nothing works", which such a model never reads, the server's instructions.
-# readpage.py --setup stays: a shell command for the user. The skill's own rows alone (in_tool_terms), never the text.
-_SWITCH = re.compile(r"--(allow-external|force-external|alternate|download|deny-images|refresh|clear-cookies)(?![\w-])")
-_VALUED = re.compile(r"--(ocr|from|chars|screenshots|file)(?: (\d+|N|page\.md|content\.md))?(?![\w-])")
+# readpage.py --setup stays: a shell command for the user. The skill's own rows alone (in_tool_terms), never the text,
+# and in them the skill's own words alone: a flag where it stands alone - not inside a word, a host's name or an
+# address (`files--refresh.lan` became `filesrefresh=true.lan`) -, and nothing inside what the row quotes of a page's
+# or a site's words, an address or a path (_KEPT): a page's loading line in reason:, "retry with --force-external",
+# reached an MCP agent as the tool's own `force_external=true`, outside the frame (the merge-5 review's M1)
+_SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh|"
+                     r"clear-cookies)(?![\w-])")
+_VALUED = re.compile(r"(?<![\w-])--(ocr|from|chars|screenshots|file)(?: (\d+|N|page\.md|content\.md))?(?![\w-])")
+_SECTION = '"When nothing works" in SKILL.md'
+_KEPT = re.compile(r'"When nothing works" in SKILL\.md|"[^"\n]*"|“[^”\n]*”|\S*/\S*')
 
 
-def tool_terms(said):
-    """A line of the skill's in the tools' terms: `--refresh` -> `refresh=true`, `--ocr 3` -> `ocr=3`, `--file page.md`
-    -> `file="page.md"`, `--screenshots` -> `screenshots=true`; SKILL.md's "When nothing works" -> the server's
-    instructions'. `readpage.py --setup` and its `--ocr-langs` as they are."""
-    if not isinstance(said, str) or ("--" not in said and "SKILL.md" not in said):
-        return said
-
+def _as_arguments(said):
+    """The skill's own words with each flag the tool's argument (tool_terms)."""
     def valued(m):
         name, value = m.group(1), m.group(2)
         if value is None:
             return name + "=true" if name == "screenshots" else name
         return '%s="%s"' % (name, value) if name == "file" else "%s=%s" % (name, value)
     said = _SWITCH.sub(lambda m: m.group(1).replace("-", "_") + "=true", said)
-    said = _VALUED.sub(valued, said)
-    return said.replace('"When nothing works" in SKILL.md', '"When nothing works" in this server\'s instructions')
+    return _VALUED.sub(valued, said)
+
+
+def tool_terms(said):
+    """A line of the skill's in the tools' terms: `--refresh` -> `refresh=true`, `--ocr 3` -> `ocr=3`, `--file page.md`
+    -> `file="page.md"`, `--screenshots` -> `screenshots=true`; SKILL.md's "When nothing works" -> the server's
+    instructions'. `readpage.py --setup` and its `--ocr-langs` as they are, and so are a quote ("..." or “...”), an
+    address and a path the line holds (_KEPT)."""
+    if not isinstance(said, str) or ("--" not in said and "SKILL.md" not in said):
+        return said
+    out, at = [], 0
+    for m in _KEPT.finditer(said):
+        out.append(_as_arguments(said[at:m.start()]))
+        out.append('"When nothing works" in this server\'s instructions' if m.group(0) == _SECTION else m.group(0))
+        at = m.end()
+    out.append(_as_arguments(said[at:]))
+    return "".join(out)
 
 
 def in_tool_terms(m):
-    """The manifest an answer is rendered from, its rows of the skill's own in the tools' terms (tool_terms): reason:,
-    advice:, missing:, improve:, document:, screenshots:, environment:, ocr: and ignored:. A copy; the page's text is
-    not in it."""
+    """The manifest an answer is rendered from, its rows of the skill's own in the tools' terms (tool_terms): advice:,
+    missing:, improve:, document:, screenshots:, environment:, ocr: and ignored:, and reason: where it is the advice's
+    own copy. A copy; the page's text is not in it."""
     m = dict(m or {})
-    if m.get("advice"):
-        m["advice"] = tool_terms(m["advice"])
+    advice = m.get("advice")
+    if advice:
+        m["advice"] = tool_terms(advice)
     for key in ("missing", "improve"):
         if isinstance(m.get(key), list):
             m[key] = [dict(i, **{k: tool_terms(v) for k, v in i.items() if isinstance(v, str)})
                       if isinstance(i, dict) else i for i in m[key]]
     if isinstance(m.get("signals"), dict):
-        m["signals"] = dict(m["signals"], **{
-            k: tool_terms(m["signals"][k]) for k in ("status_reason", "document_note", "screenshots_failed",
-                                                     "env_failed", "screenshot_unsupported")
-            if isinstance(m["signals"].get(k), str)})
+        sig = m["signals"]
+        own = {k: tool_terms(sig[k]) for k in ("document_note", "screenshots_failed", "env_failed",
+                                               "screenshot_unsupported") if isinstance(sig.get(k), str)}
+        # reason: is the rule that fired, often in the page's own words (a loading line, a wall's title): it names a
+        # flag only where it is the advice itself, a read that stopped before any rule of its own (readpage.finish),
+        # and is reworded there alone - a quote of a page stays the page's words, whatever it holds (M1)
+        if advice and sig.get("status_reason") == advice:
+            own["status_reason"] = m["advice"]
+        m["signals"] = dict(sig, **own)
     if isinstance(m.get("ocr"), dict):
         m["ocr"] = dict(m["ocr"], **{k: tool_terms(m["ocr"][k]) for k in ("note", "why")
                                      if isinstance(m["ocr"].get(k), str)})

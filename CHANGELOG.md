@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **MCP rewords the skill's own words alone** (KNOWN-ISSUES 445, the merge-5 review's M1): the CLI's flags became the
+  tool's arguments wherever `--` stood before a flag's name, inside a host's name and an address too
+  (`files--refresh.lan` came out `filesrefresh=true.lan`), and inside a quote of a page's words - `reason:` quotes a
+  page's loading line, so "retry with --force-external" there reached an MCP agent as the tool's `force_external=true`,
+  outside the frame. A flag is reworded where it stands alone, never inside a quote, an address or a path, and
+  `reason:` only where it is the advice's own copy: its quote of a page stays the page's words.
 - **SKILL.md and MCP say `--force-external` is the user's call for a URL that may carry a secret** (KNOWN-ISSUES 443):
   the flag line offered it for such a URL with no word that it sends the address to public readers, while every
   status without a text names it with that warning and "ask the user first". SKILL.md, MCP's `force_external`
