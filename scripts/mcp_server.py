@@ -106,7 +106,8 @@ TOOLS = [
                 "allow_external": {"type": "boolean", "default": False,
                                    "description": "the URL is public: public readers and archives may be used if local engines fail"},
                 "force_external": {"type": "boolean", "default": False,
-                                   "description": "use a public reader even when the local text looks complete (implies allow_external)"},
+                                   "description": "use a public reader even when the local text looks complete (implies allow_external); "
+                                                  "for a URL that may carry a secret only on the user's yes: it sends the address to public readers"},
                 "alternate": {"type": "boolean", "default": False,
                               "description": "re-read locally by other means: browser and every extractor, keep the best"},
                 "deny_images": {"type": "boolean", "default": False,

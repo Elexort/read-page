@@ -190,7 +190,37 @@ FENCE = re.compile(r"(```|~~~)")
 _PRE_OPEN = re.compile(r"(?i)<pre\b[^>]*>")
 _PRE_CLOSE = re.compile(r"(?i)</pre\s*>")
 _BR = re.compile(r"(?i)<br\s*/?>")
-_TAG = re.compile(r"(?s)<!--.*?-->|<[^>]+>")
+
+
+def _untagged(h):
+    """`h` with its comments and tags out, as `(?s)<!--.*?-->|<[^>]+>` took them, in one scan: the pattern's lazy group
+    ran to the end for every `<!--` never closed (the merge review 3 of 0.5.3; tabs.strip_tags does the same with its
+    raw elements). A comment goes to the first `-->` after it; one never closed is a tag alone, to its first `>`, as
+    the pattern had it. The `-->`s and the `>`s are listed once, and a pointer into each only moves on."""
+    if "<" not in h:
+        return h
+    gts = [m.start() for m in re.finditer(">", h)]
+    ends = [m.start() for m in re.finditer("-->", h)]
+    gi = ei = pos = 0
+    out = []
+    for m in re.finditer("<", h):
+        p = m.start()
+        if p < pos:
+            continue                                    # inside what was just taken out
+        to = None
+        if h.startswith("<!--", p):
+            while ei < len(ends) and ends[ei] < p + 4:
+                ei += 1
+            to = ends[ei] + 3 if ei < len(ends) else None
+        if to is None:
+            while gi < len(gts) and gts[gi] <= p:
+                gi += 1
+            to = gts[gi] + 1 if gi < len(gts) and gts[gi] > p + 1 else None
+        if to is None:
+            continue
+        out.append(h[pos:p])
+        pos = to
+    return "".join(out) + h[pos:]
 
 
 def _pres(html):
@@ -215,7 +245,7 @@ def pre_texts(html):
     line's end, the entities read, the blank lines around taken off."""
     out = []
     for inside in _pres(html or ""):
-        t = unescape(_TAG.sub("", _BR.sub("\n", inside)))
+        t = unescape(_untagged(_BR.sub("\n", inside)))
         lines = [ln.rstrip() for ln in t.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ").split("\n")]
         while lines and not lines[0].strip():
             lines.pop(0)

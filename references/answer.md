@@ -279,7 +279,7 @@ A PDF's tables come as Markdown tables where the layout model is installed (`--s
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures (see Pictures) |
 | `--allow-external` | the URL is public: public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if local engines fail |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret (implies allow; never for an internal host) |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only on the user's yes, since it sends the address to public readers (implies allow; never for an internal host; KNOWN-ISSUES 443) |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (Markdown with its headings; the pages it did not reach in the read's time stay PyMuPDF's text, named in `signals.tables.left` and the advice); the page itself where a site's API would answer. For a text that looks thinner than the page (measured 2026-11-19 on 72 pages read both ways: half as much text again or more on 7 script-built portals - the three thinnest now go to the browser by themselves -, less text on 3, the same on the rest; 6.8 s against 2.5) - not for a wall |
 | `--download` | **no size and no time limit**: the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
@@ -317,13 +317,15 @@ advice says what the live page did - "is gone" only for a 404/410 - and names `-
 
 Default is sensitive: the URL never goes to a third party. Two rules decide when it may.
 **An internal host** - loopback, RFC 1918, link-local, IPv6 private, cloud metadata, `*.local`, or
-a name that resolves to one of those - never goes to a remote reader, whatever the flags: the
+a name that resolves to one of those - never goes to a public reader, whatever the flags: the
 reader could not open it anyway, and `--force-external` is refused with the reason in
 `privacy.conflict`. **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like
 parameter, a sharing or reset link, an opaque token of 32+ characters - stays local with
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
-`oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
+`oauth2-server`) is not a secret. `privacy.why` says which rule held, in the advice's words: for a
+URL that may carry a secret, that no public reader is asked, and that `--force-external` sends it
+to public readers and the archive - ask the user first. Cookies never go to a reader.
 For such a URL, every status without a text names `--force-external` with one warning beside it -
 "(the URL may carry a secret: ... - this flag sends it to public readers and the archive; ask the
 user first)": an empty page (its browser refused, no text as rendered or no browser here, not

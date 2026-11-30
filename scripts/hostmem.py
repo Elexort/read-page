@@ -455,6 +455,7 @@ def where():
 
 CORE_SPEED_LOOP = 100000       # a short loop of Python: 3-7 ms on a P-core here
 CORE_SPEED_MOST = 4.0          # the most it says: a read's time bounds the rest
+CORE_SPEED_CORES = 8           # the fastest class's physical cores it is measured on, at most (an i7-12700K has 8)
 
 
 def core_speed(fast, slow, loops=5):
@@ -462,13 +463,17 @@ def core_speed(fast, slow, loops=5):
     there now - a hybrid CPU's E-core, where it keeps a read that is not in the foreground (EcoQoS) - against its
     P-cores `fast` (a logical CPU or a list of them, KNOWN-ISSUES 283): a loop of Python in a thread of its own, put on
     each CPU in turn - its runs one after another, an uncounted quarter run first; on the fast ones three runs each,
-    the thread's power throttling off; on the slow one `loops` runs, as the system has it -, the fastest of the fast
-    ones' runs against the fastest of the slow one's (speed_of). A run that shared its core with other work is longer,
-    and the read's pace counts that waiting already: the medians of three runs read 3.4-3.5 twice in eight reads whose
-    E-cores other background work kept 50-78 % busy, against 2.2-2.4; one P-core alone read 1.5 while other work held
-    it or its HT sibling. An i7-12700K's E-core took 2.1-2.4 times a P-core's time, with EcoQoS or without. 1.0 where
-    it is not measured: any OS but Windows, a CPU the thread could not be put on, a run that did not end in a second;
-    READ_PAGE_TEST_CORE_SPEED says it on any OS."""
+    the thread's power throttling off; on the slow one `loops` runs, as the system has it -, each run timed by the
+    thread's own cycles (QueryThreadCycleTime: another thread's turns on that CPU do not count; the clock where they
+    cannot be read), the fastest of the fast ones' runs against the fastest of the slow one's (speed_of). A run that
+    shared its core with other work is longer, and the read's pace counts that waiting already: the medians of three
+    runs read 3.4-3.5 twice in eight reads whose E-cores other background work kept 50-78 % busy, against 2.2-2.4. A
+    busy HT sibling slows the run itself, cycles and all: four P-cores measured alone read 1.03-1.14 while other work
+    held them, both threads of each - a user's work in another app, when Windows keeps the read on the E-cores -, and
+    the fastest class's every core 1.95-2.23 then (the wave C review's M1); with every P-core thread busy no core is
+    free, and it reads about 1.1. An i7-12700K's E-core took 2.1-2.4 times a P-core's time, with EcoQoS or without. 1.0
+    where it is not measured: any OS but Windows, a CPU the thread could not be put on, a run that did not end in a
+    second; READ_PAGE_TEST_CORE_SPEED says it on any OS."""
     raw = os.environ.get("READ_PAGE_TEST_CORE_SPEED")
     if raw:
         try:
@@ -492,7 +497,17 @@ def core_speed(fast, slow, loops=5):
             k32.SetThreadAffinityMask.restype = ctypes.c_size_t
             k32.SetThreadAffinityMask.argtypes = (wintypes.HANDLE, ctypes.c_size_t)
             k32.SetThreadInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+            k32.QueryThreadCycleTime.argtypes = (wintypes.HANDLE, ctypes.POINTER(ctypes.c_ulonglong))
             me = k32.GetCurrentThread()
+            cycles = ctypes.c_ulonglong()
+            by_cycles = bool(k32.QueryThreadCycleTime(me, ctypes.byref(cycles)))
+
+            def now():
+                """This thread's cycles (the clock's seconds where they cannot be read): one measure for every run."""
+                if by_cycles:
+                    k32.QueryThreadCycleTime(me, ctypes.byref(cycles))
+                    return float(cycles.value)
+                return time.perf_counter()
             took = {True: [], False: []}
             for cpu, quick, runs in [(c, True, 3) for c in fasts] + [(slow, False, loops)]:
                 # ThreadPowerThrottling (3): execution speed not throttled on a fast one (its full pace), on the slow
@@ -504,11 +519,11 @@ def core_speed(fast, slow, loops=5):
                 # a quarter run first, not counted: a core woken from idle takes milliseconds to reach its clock (runs
                 # taken in turn on two CPUs read 1.2-1.5 now and then, against 2.1-2.4)
                 for k in range(runs + 1):
-                    t, x = time.perf_counter(), 0
+                    w, t, x = time.perf_counter(), now(), 0
                     for i in range(CORE_SPEED_LOOP if k else CORE_SPEED_LOOP // 4):
                         x += i
-                    dt = time.perf_counter() - t
-                    if k and where() == cpu and dt < 1.0:
+                    dt, dw = now() - t, time.perf_counter() - w
+                    if k and where() == cpu and dw < 1.0:
                         took[quick].append(dt)
             got["r"] = speed_of(took[True], took[False])
         except Exception:                                       # noqa: BLE001 - not measured: 1.0
@@ -520,9 +535,9 @@ def core_speed(fast, slow, loops=5):
 
 
 def speed_of(fast_runs, slow_runs):
-    """core_speed's figure from each CPU's runs (seconds): the fastest slow run over the fastest fast one, 1 to
-    CORE_SPEED_MOST - a run that shared the slow core with other work, or the first on a fast core woken from idle,
-    does not move it. 1.0 where either has no run."""
+    """core_speed's figure from each CPU's runs (cycles or seconds, one measure for all): the fastest slow run over the
+    fastest fast one, 1 to CORE_SPEED_MOST - a run that shared the slow core with other work, or the first on a fast
+    core woken from idle, does not move it. 1.0 where either has no run."""
     if not fast_runs or not slow_runs:
         return 1.0
     return min(CORE_SPEED_MOST, max(1.0, min(slow_runs) / max(1e-6, min(fast_runs))))

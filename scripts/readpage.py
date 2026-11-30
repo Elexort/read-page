@@ -6957,10 +6957,11 @@ def tables_speed(pool=None):
 
 
 def tables_speed_cpus(pool=None):
-    """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: four of the
-    fastest class's physical cores, spread over them (a core other work holds, or the HT sibling of one, is slower:
-    the fastest of them is the class's pace), and a CPU of the slower class the places name most - the one of that
-    class the read's processes were on least, as a core they keep busy would be shared."""
+    """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: the fastest
+    class's physical cores, hostmem.CORE_SPEED_CORES at most, spread over them (a core other work holds, or the HT
+    sibling of one, is slower: the fastest of them is the class's pace - four alone, all held by a user's work in
+    another app, read 1.03-1.14, the wave C review's M1), and a CPU of the slower class the places name most - the one
+    of that class the read's processes were on least, as a core they keep busy would be shared."""
     classes = hostmem.cpu_classes()
     if len(set(classes.values())) < 2:
         return None
@@ -6976,7 +6977,8 @@ def tables_speed_cpus(pool=None):
     for c in sorted(c for c, k in classes.items() if k == fast):
         if cores.get(c, ("cpu", c)) not in {cores.get(d, ("cpu", d)) for d in firsts}:
             firsts.append(c)                   # (one logical CPU a physical core: its first)
-    return sorted({firsts[i * len(firsts) // 4] for i in range(min(4, len(firsts)))}), slow
+    n = min(hostmem.CORE_SPEED_CORES, len(firsts))
+    return sorted({firsts[i * len(firsts) // n] for i in range(n)}), slow
 
 
 def tables_note(change=None):
@@ -9271,22 +9273,25 @@ def _entropy(s):
 
 
 def privacy_note(internal_why, secret_why, allow, force):
-    """The one line `privacy.why` says about remote readers for this URL."""
+    """The one line `privacy.why` says about public readers for this URL, in the advice's words (secret_beside): for an
+    address that may carry a secret, what --force-external does with it and that the choice is the user's - it said
+    "remote readers are not used" and "--force-external sends it anyway" (the merge review 3 of 0.5.3, D1)."""
     if internal_why:
         if allow or force:
-            return ("%s refused: an internal host (%s) never goes to a remote reader, which could "
+            return ("%s refused: an internal host (%s) never goes to a public reader, which could "
                     "not open it anyway" % ("--force-external" if force else "--allow-external", internal_why))
-        return "internal host (%s): remote readers are never used" % internal_why
+        return "internal host (%s): public readers are never used" % internal_why
     if secret_why:
         if force:
-            return "sent by --force-external although the URL may carry a secret (%s)" % secret_why
+            return ("sent by --force-external to public readers and the archive although the URL may carry a "
+                    "secret (%s)" % secret_why)
+        warning = "--force-external sends it to public readers and the archive; ask the user first"
         if allow:
-            return ("--allow-external ignored: the URL may carry a secret (%s); --force-external "
-                    "sends it anyway" % secret_why)
-        return "sensitive: the URL may carry a secret (%s); remote readers are not used" % secret_why
+            return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
+        return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
     if force:
         return "allowed by --force-external"
-    return "allowed by --allow-external" if allow else "sensitive: third-party readers are not used"
+    return "allowed by --allow-external" if allow else "sensitive: public readers are not used"
 
 
 def hop_refused(origin, target):
