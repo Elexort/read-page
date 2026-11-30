@@ -151,7 +151,9 @@ own; 41 pages worse at 300 and 29 better -, in the same CPU time a page (4.3-4.4
 (498 -> 620 MB at the peak). Fraktur alone gains (27.8 -> 16.2 % at 300 dpi): a rule for it is to be measured.
 `READ_PAGE_OCR_LANGS`, when
 set, decides every page; a picture (`--ocr N`) is read with the pack of its page's text - its script, or its Latin
-language - and English beside it. The measurement is in [engines.md](engines.md#ocr-languages-measured).
+language - and English beside it, in the picture's own alphabet: the user's packs of another script only when
+tesseract's OSD is sure the picture is in one of them (row 404). The measurement is in
+[engines.md](engines.md#ocr-languages-measured).
 `READ_PAGE_TESSDATA` points at a data folder outside the install (the environment sets its own). Without OCR nothing
 changes: the answer names the fix, and a vision model can still read `files.pages` more accurately than OCR.
 

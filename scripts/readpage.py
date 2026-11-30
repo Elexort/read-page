@@ -6081,9 +6081,11 @@ def _ocr_plan(have, page_text="", script=None):
 
     The user's word first: what READ_PAGE_OCR_LANGS names, and the pack of the page text's script beside it. Else the
     page's own: the pack of its text's script (Chinese, Japanese, Korean, Russian text: intl.script_pack), English and
-    the user's own packs beside it; or the pack of the script OSD saw on a scan (`script`: its name and confidence;
-    OCR_SCRIPT_PACKS, OCR_SCRIPT_TRUST), English beside it unless the pack reads alone (OCR_ALONE); a scan OSD saw as
-    Latin, English and the user's Latin-script packs. Where neither tells, English and the user's own packs
+    the user's own packs of that script or of Latin beside it; a text in a Latin-script language (intl.latin_pack), its
+    pack when here, English and the user's Latin-script packs; or the pack of the script OSD saw on a scan (`script`:
+    its name and confidence; OCR_SCRIPT_PACKS, OCR_SCRIPT_TRUST), English beside it unless the pack reads alone
+    (OCR_ALONE); a scan OSD saw as Latin, English and the user's Latin-script packs (row 404: a pack of another alphabet
+    read English in its letters). Where neither tells, English and the user's own packs
     (intl.locale_packs, and those --setup was named). Only packs this machine has are used. A pack the user named,
     the text called for or the script needs, and that is not here, is reported; the user's own are only wishes."""
     asked = [x.strip() for x in OCR_LANGS.split("+") if x.strip()]
@@ -6099,12 +6101,16 @@ def _ocr_plan(have, page_text="", script=None):
         pick = next((x for x in own if x in packs and (not have or x in have)), "") or next(
             (x for x in packs if not have or x in have), "")
         need = [hint or (packs[0] if packs and not pick else "")]
-        # a page whose text is in a Latin-script language: its pack, when it is here (a wish, never reported)
+        # a page whose text is in a Latin-script language: its pack, when it is here (a wish, never reported), English
+        # and the user's Latin-script packs, as a scan OSD saw as Latin; a page whose text calls for a script's pack,
+        # the user's packs of that script or of Latin beside it - a pack of another alphabet beside English read the
+        # page's pictures in its letters (`Мах GDT_TS` with eng+rus, `ЛОВА` for TOBA with jpn+eng+rus: row 404)
         latin = "" if hint else intl.latin_pack(page_text)
-        if latin and latin != "eng" and (not have or latin in have):
-            hint = latin
         if hint:
-            want = [hint, "eng"] + own
+            want = [hint, "eng"] + [x for x in own if _pack_script(x) in ("Latin", _pack_script(hint))]
+        elif latin:
+            want = ([latin] if latin != "eng" and (not have or latin in have) else []) + ["eng"] + [
+                x for x in own if _pack_script(x) == "Latin"]
         elif pick:
             want = [pick] + ([] if pick in OCR_ALONE else ["eng"])
         elif trusted and name == "Latin":
@@ -6155,6 +6161,78 @@ def svg_text(path):
     return "\n".join(out)
 
 
+# A picture in the user's own alphabet on a page in another (a Russian banner on an English page): the page's plan leaves
+# the user's pack out (row 404), so the picture's own script is asked of tesseract's OSD, from this many characters -
+# its own 50 told 2 of 20 one-line Russian pictures, 20 told 12 of them at Cyrillic's trust and took none of 20 English
+# or 20 Chinese ones for another script, 10 took Chinese ones for Cyrillic (2026-11-30). On 99 pictures of English
+# pages in the stress rounds' cache it told the user's other script at its trust once, a photo with no words.
+OCR_PICTURE_OSD_MIN = 20
+
+
+def _picture_plan(have, page_text, osd):
+    """A picture's packs, (packs, lost, the script that chose them or ""): the page's (_ocr_plan), unless the page and
+    the user's own packs disagree - its language left out a pack of the user's that is here, or it told no language
+    and the user's packs of a script other than Latin stand beside English - and the picture's own script, as OSD tells
+    it (`osd()`, (name, confidence), asked only then), is told at its trust (OCR_SCRIPT_TRUST): that of one of those
+    packs, or Latin on a page that told no language. Then that script's packs, as a scan's page is read."""
+    langs, lost = _ocr_plan(have, page_text)
+    untold = not intl.script_pack(page_text) and not intl.latin_pack(page_text)
+    other = [x for x in _ocr_own_packs() if (not have or x in have)
+             and (x not in langs or (untold and _pack_script(x) != "Latin"))]
+    if not other or (have and "osd" not in have):
+        return langs, lost, ""
+    name, conf = osd()
+    if conf >= OCR_SCRIPT_TRUST.get(name, OCR_SCRIPT_TRUST_ELSE) and (
+            (untold and name == "Latin") or set(OCR_SCRIPT_PACKS.get(name, ())) & set(other)):
+        use, need = _ocr_plan(have, "", (name, conf))
+        return use, need, "%s %.1f" % (name, conf)
+    return langs, lost, ""
+
+
+def _picture_osd_lib(tesserocr, where, img):
+    """(script, confidence) of a picture by tesserocr's OSD; ("", 0.0) when it cannot tell."""
+    try:
+        api = tesserocr.PyTessBaseAPI(path=where, lang="osd", psm=tesserocr.PSM.OSD_ONLY)
+        try:
+            api.SetVariable("min_characters_to_try", str(OCR_PICTURE_OSD_MIN))
+            api.SetImage(img)
+            got = api.DetectOrientationScript() or {}
+        finally:
+            api.End()
+        return str(got.get("script_name") or ""), float(got.get("script_conf") or 0.0)
+    except Exception as e:                                     # noqa: BLE001  (no script told: the page's plan)
+        debuglog.exc("ocr: picture osd", e)
+        return "", 0.0
+
+
+def _picture_osd_cmd(exe, path, img, extra):
+    """(script, confidence) of a picture by the tesseract command's OSD (`--psm 0`): `img`, Pillow's grey copy, when
+    there is one, else the file itself; ("", 0.0) when it cannot tell."""
+    src = path
+    try:
+        if img is not None:
+            fd, src = tempfile.mkstemp(suffix=".png", dir=ascii_stage_root() or None)
+            os.close(fd)
+            img.save(src)
+        shown, _outs, narrow_done = narrow_paths([src])
+        try:
+            rc, so, _se = run_tool([exe, shown[0], "stdout", "--psm", "0", "-c",
+                                    "min_characters_to_try=%d" % OCR_PICTURE_OSD_MIN] + list(extra),
+                                   timeout=budget.cap(10.0, floor=2.0))
+        finally:
+            narrow_done()
+        return _osd_text(so.decode("utf-8", "replace")) if rc == 0 else ("", 0.0)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("ocr: picture osd", e)
+        return "", 0.0
+    finally:
+        if src != path:
+            try:
+                os.unlink(src)
+            except OSError:
+                pass
+
+
 def ocr_picture(path, page_text=""):
     """The text drawn in a picture, for a model that cannot see it (--ocr N: models that cannot
     see spent 18 to 84 calls reading one figure with tesseract by hand).
@@ -6191,7 +6269,7 @@ def ocr_picture(path, page_text=""):
     if not tessdata and exe and os.path.isdir(os.path.join(os.path.dirname(exe), "tessdata")):
         tessdata = os.path.join(os.path.dirname(exe), "tessdata")
     best = None                                          # (good words, text, pass)
-    engine, langs, broken, lost = "", [], "", []
+    engine, langs, broken, lost, told = "", [], "", [], ""
     try:
         import tesserocr
         if passes and passes[0][1] is not None:
@@ -6201,7 +6279,8 @@ def ocr_picture(path, page_text=""):
                 if tessdata and not api_dir:
                     raise OSError(ownenv.NONASCII_WHY % tessdata)
                 where, have = tesserocr.get_languages(api_dir) if tessdata else tesserocr.get_languages()
-                langs, lost = _ocr_plan(have, page_text)
+                langs, lost, told = _picture_plan(have, page_text,
+                                                  lambda: _picture_osd_lib(tesserocr, where, passes[0][1]))
                 api = tesserocr.PyTessBaseAPI(path=where, lang="+".join(langs))
             try:
                 for name, img in passes:
@@ -6222,9 +6301,10 @@ def ocr_picture(path, page_text=""):
     if best is None:
         if not exe:
             return "", {"why": broken or "no OCR engine here: tesseract, or tesserocr from pip"}
-        langs, lost = _ocr_plan(tesseract_langs(exe), page_text)
         extra = (["--tessdata-dir", _tess_dir(os.environ["READ_PAGE_TESSDATA"]) or os.environ["READ_PAGE_TESSDATA"]]
                  if os.environ.get("READ_PAGE_TESSDATA") else [])
+        langs, lost, told = _picture_plan(tesseract_langs(exe), page_text, lambda: _picture_osd_cmd(
+            exe, path, passes[0][1] if passes else None, extra))
         for name, img in passes:
             src = path
             if img is not None:
@@ -6253,6 +6333,8 @@ def ocr_picture(path, page_text=""):
         return "", {"why": "tesseract read nothing from it"}
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(ln.rstrip() for ln in (best[1] or "").splitlines())).strip()
     info = {"engine": engine, "langs": "+".join(langs), "pass": best[2], "seconds": round(now() - t0, 2)}
+    if told:
+        info["script"] = told                      # the picture's own script, which chose its packs (row 404)
     if lost:
         info["note"] = "no %s language data here: %s" % ("/".join(lost), ocr_pack_fix(lost))
     return text, info

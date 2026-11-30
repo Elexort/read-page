@@ -165,6 +165,19 @@
   marked now: no helper process starts after it, and a tier the read did not wait for stops at its next step (no
   snapshot, no further paid reader). Closing the worker's stdin is bounded (2 s), so a launcher between the read
   and node - a shim the kill ends alone - no longer holds the read's end.
+- **A picture's words are read in their own alphabet** (KNOWN-ISSUES 404): `--ocr N` read a picture with English and
+  the user's own packs of any script, and tesseract tries the other pack on the words it is unsure of - a Russian
+  user's English figure gave `Мах GDT_TS`, a banner `ТоКу`, a map `ЛОВА` for TOBA. A page in a Latin-script language
+  has its pictures read with its language's pack, English and the user's Latin-script packs (as a Latin scan since
+  row 225); a page whose text calls for a script's pack, with it, English and the user's packs of that script or of
+  Latin. A picture in the user's own alphabet keeps it: where the page's plan leaves the user's pack out, or the page
+  tells no language, tesseract's OSD tells the picture's script (from 20 characters), and a script it is sure of
+  chooses the packs - a Russian banner on an English page is read with `rus+eng`. On the 22 labelled text pictures
+  of Latin-script pages: words in another alphabet 11 in 4 pictures with `rus` beside, 8 in 3 with `chi_sim`, now 2
+  in 2 (kana from the page's own `jpn`); OCR 21-35 % faster. Made Russian pictures on an English page read as
+  before, 5 of 6 (a table of short words not), Chinese 2 of 3 (a one-line banner not). The manifest's `ocr` names
+  the picture's script when it chose the packs (`script`), and a pack the text called for and the machine lacks
+  (`note`, which the schema had left out).
 
 ## 0.5.2 - 2026-11-30
 
