@@ -1640,6 +1640,10 @@ def main():
                       and marks400[-1] == "a scan, read by OCR when printed · 8" and sg400.get("ocr_pages") == len(read400)
                       and str(sg400.get("ocr_pending") or "").endswith("8") and "CHAPTER 1" in out400.upper(),
                       "%s %s" % (marks400, {k: sg400.get(k) for k in ("ocr_pages", "ocr_pending")}))
+                # ... but no more than the old code read: a first answer that read every page its room held came later
+                # than before (a 24-page scan 5.4 s instead of 4.0, on two cores 16.0 instead of 11.8)
+                check("400: ... the first answer reads 3 pages by OCR at most, the old code's count; the rest wait for "
+                      "the answers that print them", 1 <= len(read400) <= 3, "%d read" % len(read400))
                 nxt400, turns400 = re.search(r"(?m)^── next: line (\d+) of", out400), 0
                 while nxt400 and turns400 < 12:
                     turns400 += 1

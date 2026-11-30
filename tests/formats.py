@@ -1492,7 +1492,20 @@ try:
                   printed2 and set(printed2) <= ranges(tab2.get("pages")) and laid1 <= ranges(tab2.get("pages"))
                   and row_whole(r2.text, T_ROWS[0]) and "from cache" in r2.text.split("\n", 1)[0],
                   "printed %s, laid out %s" % (printed2, tab2.get("pages")))
-            far = max((p for p in rows1 if p not in ranges(tab2.get("pages"))), default=0)
+            # a continuation that started the model for its own pages goes on with the pages after them while its
+            # window's work stays under 3 s: the next answer finds its pages laid out and lays out none (each one
+            # started the model for its own pages, a read to the end 2-3 times the time of a whole first read)
+            r2n = run_read(wp, "--from", str(next_of(r2.text) or 0), env=wenv, reuse=r1)
+            tab2n = (r2n.manifest.get("signals") or {}).get("tables") or {}
+            printed2n = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", r2n.text)]
+            check("400: ... it lays out the pages after its own while its work is under 3 s: the next answer's pages are "
+                  "laid out before it, and it lays out none", printed2 and printed2n and min(printed2n) > max(printed2)
+                  and set(printed2n) <= ranges(tab2.get("pages"))
+                  and ranges(tab2n.get("pages")) == ranges(tab2.get("pages")),
+                  "after the 2nd answer %s (it printed %s); the 3rd printed %s, laid out %s" % (
+                      tab2.get("pages"), printed2, printed2n, tab2n.get("pages")))
+            # a page the first answer's outline named, whose line moved as the pages before it were laid out since
+            far = max((p for p in rows1 if p not in laid1), default=0)
             r3 = run_read(wp, "--from", str(rows1.get(far, 0)), env=wenv, reuse=r1)
             body3 = r3.text.split("── content.md: from line", 1)[-1].split("\n")[1:4]
             check("400: ... and a line the first answer's outline named, past pages laid out since, is where it pointed: "

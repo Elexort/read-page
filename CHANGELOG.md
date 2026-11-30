@@ -136,7 +136,15 @@
   the first answer on (`[page · a scan, read by OCR when printed · 9]`); a block that reaches a page that still waits
   ends before it; a number an earlier answer named - an outline's row - goes to the line it pointed at once the pages
   before it were laid out, and the answer says so. `signals.tables.pending`, `scanned_pages.pending`,
-  `broken_text.pending`, `ocr_pending` name what waits. ⟨MEASURE⟩
+  `broken_text.pending`, `ocr_pending` name what waits. The first answer reads 3 pages by OCR at most, as before;
+  a continuation that laid out or read pages of its own goes on with the next ones while its work stays under 3 s.
+  The first answer, before -> after (here / two cores with 4 GB): GPT-3 7.2 -> 2.9 s / 16.1 -> 5.8 s, IRENA
+  11.7 -> 1.8 / 16.9 -> 3.6, WHO 5.7 -> 2.4 / 17.4 -> 4.4, NIST 4.8 -> 3.5 / 16.2 -> 6.8. The trade is the read
+  to the end: the old code's first answer had laid every table out, so its next answers took 0.6 s; when each
+  continuation started the model for its own pages a read to the end took 2-3 times as long (GPT-3 30 -> 118 s
+  here), with the continuations laying out ahead ⟨MEASURE⟩. Where more is read the read is longer: a mail PDF's
+  scanned pages the old code never read, 149 676 words instead of 89 723 in 845 s instead of 61; a 24-page scan,
+  22 pages instead of 3 in 33 s instead of 5.
 - **A scanned page with no OCR engine on the machine is named** (KNOWN-ISSUES 401): it was left as a photo's page,
   with nothing in its marker, the signals or the advice.
 - **A page's line that imitates a page marker is blanked** (KNOWN-ISSUES 402), as a line that imitates the answer's
@@ -148,7 +156,8 @@
   own pictures alike, after their page's text. `--ocr N` stays for any picture. On 169 labelled pictures of real pages:
   the text of all 9 graphics with words, of 2 of 8 logos and 1 of 16 photos with words, and of none of the 125 pictures
   with no words. Haiku with no tools, asked 14 questions about pictures three times each from the answer alone: 33
-  right and none wrong, against 2 right (and 9 from the page's prose) before. ⟨MEASURE⟩
+  right and none wrong, against 2 right (and 9 from the page's prose) before. Such an answer takes 0.27 s more here
+  (the median; 0.61 s at most), up to 1.4 s on a weak laptop's cores.
 - **A picture's words are read in their own alphabet** (KNOWN-ISSUES 404): a picture was read with English and the
   user's own packs of any script, and tesseract tries the other pack on the words it is unsure of - a Russian user's
   English figure gave `Мах GDT_TS`, a banner `ТоКу`, a map `ЛОВА` for TOBA. A page in a Latin-script language has its

@@ -8755,21 +8755,39 @@ def pdf_window_ocr(path, doc, W, want, workdir, most):
     return new
 
 
-def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
+def pdf_window_ahead(W, after, tried):
+    """The pages after page `after` that wait, in reading order, one round of them: as many as the model's processes
+    take side by side (tables_cpu_share, 2 at least) - for a continuation that goes on past its own block (KNOWN-ISSUES
+    400). Returns (tables, OCR, pictures): the window's lists for those pages."""
+    T, O, P = W.get("tables") or {}, W.get("ocr") or {}, W.get("pics") or {}
+    tt = [p for p in T.get("todo") or [] if p > after and p not in tried]
+    oo = [p for p in O.get("todo") or [] if p > after]
+    pp = [p for p in P.get("todo") or [] if p > after]
+    batch = set(sorted(set(tt) | set(oo) | set(pp))[:max(2, tables_cpu_share(tables_cpus()))])
+    return [p for p in tt if p in batch], [p for p in oo if p in batch], [p for p in pp if p in batch]
+
+
+def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, first=False):
     """The rounds of a window's work on a PDF's text (pdf_window): the window an answer from `start` prints is
     measured (answer.render), the pages it touches that wait are laid out by the model and read by OCR, their new
     parts put in their places, and the window measured again - a page laid out is shorter, a page read longer -,
     until none of its pages waits, PDF_WINDOW_MORE seconds of work are past (the first round always runs), the time
     is up or PDF_WINDOW_ROUNDS have run. --download takes every page at once. A round of OCR reads as many pages as
     the block's room left holds by what a page read held so far (OCR_PAGE_CHARS before any), at most as many side by
-    side as ocr_width says. Returns (text, [one round's edits, ...], start - the line asked, moved with the lines -,
-    stop - the line of the first page past start's that still waits in the window, where the answer ends; None when
-    none does -, the pages of the window that still wait: start's own, printed as it is)."""
+    side as ocr_width says. The read's `first` answer reads OCR_MAX_PAGES pages by OCR at most, as the old code did
+    (reading all its room held, a scan's first answer came later than before). A continuation that did work for its
+    own pages goes on with the pages after its block, in reading order (pdf_window_ahead), while its work stays under
+    PDF_WINDOW_MORE: the next answers find them done (when each did its own, a read to the end took 2-3 times the
+    time of the old whole first read: KNOWN-ISSUES 400). Returns (text, [one round's edits, ...], start - the line
+    asked, moved with the lines -, stop - the line of the first page past start's that still waits in the window,
+    where the answer ends; None when none does -, the pages of the window that still wait: start's own, printed as it
+    is)."""
     doc, at, rounds, limits = None, raw, [], answer.limits(chars)
     labels = _ints(W.get("labels"))
     t_ocr, t_pic, t_start = 0.0, 0.0, now()
     n = W["pages"]
     waiting, marks, lines, tried_late = [], [], text.split("\n"), set()
+    worked, last = False, start
     with contextlib.ExitStack() as stack:
         for rnd in range(PDF_WINDOW_ROUNDS + 1):
             lines = text.split("\n")
@@ -8797,10 +8815,15 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
             oo = [p for p in want if p in set(O.get("todo") or [])]
             pp = [p for p in want if p in set(P.get("todo") or [])]
             waiting = sorted((set(tt) | set(oo) | set(pp)) - tried_late)
-            if not waiting or rnd == PDF_WINDOW_ROUNDS:
+            ahead = False
+            if not waiting and worked and not first and not budget.unlimited():
+                tt, oo, pp = pdf_window_ahead(W, _page_of(marks, last), tried_late)   # past the block: the next answers'
+                ahead = bool(tt or oo or pp)
+            if not (waiting or ahead) or rnd == PDF_WINDOW_ROUNDS:
                 break
             if not budget.unlimited() and (budget.left() < 1.0 or rnd and now() - t_start >= PDF_WINDOW_MORE):
                 break                                  # what waits ends the answer before it (stop, below)
+            worked = True
             if doc is None:
                 at = stack.enter_context(lib_path(raw))         # a path PyMuPDF and the model's process open
                 doc = pymupdf_quiet().open(at)
@@ -8811,7 +8834,7 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
                 tried_late |= set(tt) & set(T.get("todo") or [])
             if oo and (budget.unlimited() or t_ocr < OCR_WINDOW_SECONDS):
                 width = ocr_width()
-                if budget.unlimited():
+                if budget.unlimited() or ahead:
                     k = width
                 else:
                     # the block's room left over the text before the first page that waits, by what a page read
@@ -8828,10 +8851,15 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
                         if ahead > room:
                             room -= min(answer.OUTLINE_BYTES, room // 3, int(80 * ahead / max(1, chars)))
                     k = min(width, max(1, int(-(-max(0, room - shown) // held))) + 1)
-                t0 = now()
-                new.update(pdf_window_ocr(at, doc, W, oo[:k], workdir, k))
-                t_ocr += now() - t0
-                O["secs"] = round(O.get("secs", 0.0) + now() - t0, 2)
+                if first and not budget.unlimited():
+                    # the old code's count, the read's and finish()'s windows of the first answer together: the rest
+                    # when printed (--download reads every page at once)
+                    k = min(k, OCR_MAX_PAGES - len(set(O.get("read") or []) | set(O.get("left") or [])))
+                if k > 0:
+                    t0 = now()
+                    new.update(pdf_window_ocr(at, doc, W, oo[:k], workdir, k))
+                    t_ocr += now() - t0
+                    O["secs"] = round(O.get("secs", 0.0) + now() - t0, 2)
             # a page's pictures once its tables are laid out (the model's text of a page is made anew from its blocks)
             ready = [p for p in pp if p not in set(T.get("todo") or []) and p not in set(O.get("todo") or [])]
             if ready and (budget.unlimited() or t_pic < PIC_TEXT_SECONDS):
@@ -9006,12 +9034,12 @@ def pdf_window_signals(manifest, W, text=None, workdir=""):
         manifest["advice"] = "; ".join(x for x in (said, base) if x)
 
 
-def pdf_window(workdir, manifest, view, start, chars, hint):
+def pdf_window(workdir, manifest, view, start, chars, hint, first=False):
     """A PDF's pages that wait for the answer that prints them (pdf_window_start), done before it prints them: the
     window from `start` in `view` (content.md or page.md, the same text for a document), its pages laid out and read
-    (pdf_window_text), both files written anew and the lines' revisions kept (line_edits), the manifest's signals and
-    advice brought up to date. Returns (manifest, start moved with the lines, the line the answer ends before - the
-    first page past start's that still waits -, or None)."""
+    (pdf_window_text; `first`: the read's first answer, not a continuation), both files written anew and the lines'
+    revisions kept (line_edits), the manifest's signals and advice brought up to date. Returns (manifest, start moved
+    with the lines, the line the answer ends before - the first page past start's that still waits -, or None)."""
     W = manifest.get("_pdfwin")
     if not pdf_window_todo(W) or view not in VIEWS:
         return manifest, start, None
@@ -9036,7 +9064,7 @@ def pdf_window(workdir, manifest, view, start, chars, hint):
     before = (len((W.get("tables") or {}).get("todo") or []), len((W.get("ocr") or {}).get("todo") or []))
     try:
         text, rounds, start, stop, W["shown"] = pdf_window_text(raw, W, text, view, start, chars, public, cli_next_for(
-            argparse.Namespace(url="", dir=""), chars) if hint is None else hint, workdir)
+            argparse.Namespace(url="", dir=""), chars) if hint is None else hint, workdir, first=first)
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: window", e)
         trace("pdf.window", error=short_reason(e, 160))
@@ -9066,7 +9094,7 @@ def pdf_window_first(raw, W, text, workdir, chars, manifest):
     try:
         text, rounds, _start, _stop, _shown = pdf_window_text(raw, W, text, "content.md", 1, chars, public,
                                                               cli_next_for(argparse.Namespace(url="", dir=""), chars),
-                                                              workdir)
+                                                              workdir, first=True)
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: first window", e)
         trace("pdf.window", error=short_reason(e, 160))
@@ -14654,7 +14682,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
             start = line_from(manifest, view, start)         # a number an earlier answer named, where it pointed
         if manifest.get("_pdfwin"):
             # a PDF's pages this answer prints that wait for it are laid out and read first (KNOWN-ISSUES 400)
-            manifest, start, waits_at = pdf_window(workdir, manifest, view, start, chars, hint)
+            manifest, start, waits_at = pdf_window(workdir, manifest, view, start, chars, hint, first=not continuing)
             if quote:
                 start = start_of(workdir, manifest, view, quote) or start      # the quote where its page has it now
             manifest["elapsed_ms"] = int((now() - t0) * 1000)                 # the header's time has the work in it
