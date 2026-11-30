@@ -35,6 +35,7 @@ if __name__ == "__main__":
 import argparse                                                     # noqa: E402
 import array                                                        # noqa: E402
 import base64                                                       # noqa: E402
+import collections                                                  # noqa: E402
 import contextlib                                                   # noqa: E402
 import hashlib                                                      # noqa: E402
 import io                                                           # noqa: E402
@@ -435,6 +436,45 @@ def soft_404_marker(title, heading, text, words):
     return ""
 
 
+def _notice(line):
+    """A line as a not-found notice is compared: a link's address and Markdown's marks out, folded, its spaces one and
+    its ends' punctuation off."""
+    t = re.sub(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", " ", line or "")
+    return " ".join(fold(re.sub(r"[#*_`>|\[\]]+", " ", t)).split()).strip(" .!?:;,-")
+
+
+def soft_404_notices(title, heading, text, mark):
+    """The lines of a server's soft-404 answer that say its marker - its title, its first heading, the lines of its
+    lead that hold it -, as _notice spells them: what a reader's copy of the same notice says (reader_says_gone)."""
+    out = set()
+    for line in [title or "", heading or ""] + (text or "")[:2000].split("\n")[:12]:
+        said = _notice(line)
+        if said and mark in said:
+            out.add(said)
+    return out
+
+
+def reader_says_gone(ext, notices, mark):
+    """The marker by which a reader's copy says the page is not there ("" when it does not): its own title, first
+    heading or lead, as a page is judged (soft_404_marker on text_page), or the server's own notice standing as a line
+    of its own - a notice of a sentence also inside a short line. Jina's copy of Nexus Mods' removed mod was the
+    server's "The mod you were looking for was removed by its author" under the site's menus, 1 433 words
+    (STRESS-FINDINGS 24); a marker anywhere in the copy dropped a real article that said the leak "was not found until
+    the third beta", or gave a phone number with a 404 in it (the review of 0.5.2, I2)."""
+    r_title, r_head, r_text = text_page(ext)
+    said = soft_404_marker(r_title, r_head, r_text, words_of(ext))
+    if said or not notices:
+        return said
+    long_ones = [n for n in notices if len(n.split()) >= 4]
+    for line in (ext or "").split("\n"):
+        if len(line) > 600:
+            continue
+        got = _notice(line)
+        if got in notices or (long_ones and len(got.split()) < SOFT_404_WORDS and any(n in got for n in long_ones)):
+            return mark
+    return ""
+
+
 def words_of(text):
     """Words, with Chinese and Japanese counted by character: they put no spaces between words,
     and a 2 000-character article must not look like a page of 40 words."""
@@ -538,8 +578,9 @@ def write_text(path, text):
 def write_view(path, text):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
-    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362)."""
-    write_text(path, answer.split_long_lines(answer.blank_frame_lines(short_data_uris(text))))
+    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362) -
+    looked for once the long lines are cut, since a cut can start a line with one (the review of 0.5.2, I1)."""
+    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
 
 
 def replace_file(src, dst, tries=40):
@@ -1680,10 +1721,14 @@ def store_final(d, manifest, url):
     """The saved copy once more under the address its redirects ended on, its files linked: a read of that address,
     and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
     ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
-    for a redirect to the home page, whose advice is the address asked's (row 260)."""
+    for a redirect to the home page, whose advice is the address asked's (row 260). Only a text fetched from that
+    address itself (`_text_url`): the server's own answer there, the browser's page that landed there - never a reader's
+    or the archive's copy of the address asked, nor the browser's page of it, which may be anyone's: a page that
+    redirected this skill's own request to a bank's page that refuses bots, and answered Jina with its own text, had
+    that text served as the bank's, `from cache`, for 15 minutes (the review of 0.5.2, C1)."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
-            or (manifest.get("signals") or {}).get("redirect_root")):
+            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
         return
     d2 = page_dir(final)
     if os.path.normcase(os.path.abspath(d2)) == os.path.normcase(os.path.abspath(d)):
@@ -1696,6 +1741,7 @@ def store_final(d, manifest, url):
         names = [x for v in (manifest.get("_files") or {}).values() for x in (v if isinstance(v, list) else [v])]
         img = os.path.join(d, "img")
         names += [os.path.join("img", n) for n in (os.listdir(img) if os.path.isdir(img) else [])]
+        media = os.path.basename(str((manifest.get("_files") or {}).get("media") or ""))
         for rel in names:
             src, dst = os.path.join(d, rel), os.path.join(d2, rel)
             if not os.path.isfile(src) or not within(d2, dst):
@@ -1703,6 +1749,12 @@ def store_final(d, manifest, url):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if os.path.isfile(dst):
                 os.unlink(dst)                   # that address's own stale copy, the cache's file
+            if not (rel.startswith("img" + os.sep) or (media and rel == media)):
+                # the texts and the raw file are written in place by the next read of either address: a link made a
+                # --refresh of the one rewrite the other's under its old manifest (the review of 0.5.2, M1). Pictures
+                # go through a temporary name and os.replace, and a media file is the response itself: those stay links
+                shutil.copyfile(src, dst)
+                continue
             try:
                 os.link(src, dst)
             except OSError:
@@ -7455,6 +7507,10 @@ PDF_SCAN_SHAPE = 0.15   # a picture is shaped as its page when its sides' ratio 
 PDF_SCAN_INK = 0.25     # ... or a picture of one bit a pixel - a scanner's black and white, which no figure of a
 PDF_SCAN_INK_DPI = 150  # paper is - covers this much at this many dots an inch (a hearing's letters inserted at a
                         # third of the page under GPO's line of 194 characters, 300 dpi)
+PDF_SCAN_TITLE = 18     # a scan bears no visible text this large over its picture: what stands there is an OCR layer
+                        # (invisible: the library's mail, the complaint's exhibits) or a stamp - a running header, a
+                        # court's ECF line, GPO's folio (4-12 points) -, where a slide shows its title over a photo
+                        # (28 points: a deck's slides were called scans; the review of 0.5.2, I4)
 PDF_SCAN_WORDS = 10     # OCR's reading is the page's text when it has this many words, and twice the page's own
 PDF_OCR_SAYS = "recognized by OCR, may be misread"
 PDF_SCAN_LEFT = "a scan, not recognized"
@@ -7489,6 +7545,24 @@ def _script_of(ch):
         return "?"
 
 
+# one script as a language writes it: Japanese's kanji, hiragana, katakana, the prolonged mark (ー) and the iteration
+# mark (々) - a Japanese manual's paragraph with English terms was four scripts, LATIN 42 %, HIRAGANA 24 %, KATAKANA 18 %,
+# CJK 12 % of its letters, and its text layer was called broken (the review of 0.5.2, I3)
+_SCRIPT_KIN = {"HIRAGANA": "CJK", "KATAKANA": "CJK", "KATAKANA-HIRAGANA": "CJK", "IDEOGRAPHIC": "CJK"}
+
+
+def _script_group(ch):
+    """A letter's script for pdf_garbled's count: _script_of's, a fullwidth or halfwidth form's own (FULLWIDTH LATIN is
+    Latin, HALFWIDTH KATAKANA Japanese), Japanese's scripts one (_SCRIPT_KIN)."""
+    s = _script_of(ch)
+    if s in ("FULLWIDTH", "HALFWIDTH"):
+        try:
+            s = unicodedata.name(ch).split()[1]
+        except (ValueError, IndexError):
+            pass
+    return _SCRIPT_KIN.get(s, s)
+
+
 _GARBLE_ODD = re.compile("[\x00-\x08\x0b\x0e-\x1f�-À-ÿ]|\\(cid:")
 _ASCII_LETTER = re.compile(r"[A-Za-z]")
 _VOWEL = re.compile(r"[aeiouyAEIOUY]")
@@ -7508,35 +7582,38 @@ def _plainly_text(t):
 
 def pdf_garbled(text):
     """Why this page's text layer is no text (KNOWN-ISSUES 379), or "": "unmapped glyphs", "codes in the order of
-    use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters"."""
+    use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters". Each distinct
+    character is looked at once (its category, its script): a Cyrillic page of 6 000 characters took 4 ms, one name
+    lookup a letter (the review of 0.5.2, M4)."""
     if _plainly_text(text or ""):
         return ""
     t = _GARBLE_RUNS.sub(lambda m: m.group(1) or m.group(2), text or "")
-    chars = [c for c in t if not c.isspace()]
-    n = len(chars)
+    counts = collections.Counter(c for c in t if not c.isspace())
+    n = sum(counts.values())
     if n < PDF_GARBLE_LEAST:
         return ""
-    bad = sum(1 for c in chars if c == "�" or ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF or ord(c) >= 0xF0000)
+    bad = sum(k for c, k in counts.items() if c == "\ufffd" or ord(c) < 32 or 0xE000 <= ord(c) <= 0xF8FF
+              or ord(c) >= 0xF0000)
     if (bad + 5 * t.count("(cid:")) >= PDF_GARBLE_BAD * n:
         return "unmapped glyphs"
-    letters = [c for c in chars if c.isalpha()]
-    signs = [c for c in chars if unicodedata.category(c)[0] in "PS"]
-    if (len(letters) < PDF_GARBLE_LETTERS * n and len(signs) >= PDF_GARBLE_PUNCT * n
-            and len(set(signs)) >= PDF_GARBLE_KINDS):
+    letters = dict((c, k) for c, k in counts.items() if c.isalpha())
+    n_letters = sum(letters.values())
+    signs = dict((c, k) for c, k in counts.items() if unicodedata.category(c)[0] in "PS")
+    if n_letters < PDF_GARBLE_LETTERS * n and sum(signs.values()) >= PDF_GARBLE_PUNCT * n and len(signs) >= PDF_GARBLE_KINDS:
         return "codes in the order of use"
-    if len(letters) >= 30 and sum(1 for c in letters if "\xc0" <= c <= "\xff") >= PDF_GARBLE_CODEPAGE * len(letters):
+    if n_letters >= 30 and sum(k for c, k in letters.items() if "\xc0" <= c <= "\xff") >= PDF_GARBLE_CODEPAGE * n_letters:
         return "a code page read as WinAnsi"
     scripts = {}
-    for c in letters:
-        s = _script_of(c)
-        scripts[s] = scripts.get(s, 0) + 1
-    if sum(1 for v in scripts.values() if v >= 0.1 * len(letters)) >= PDF_GARBLE_SCRIPTS:
+    for c, k in letters.items():
+        s = _script_group(c)
+        scripts[s] = scripts.get(s, 0) + k
+    if sum(1 for v in scripts.values() if v >= 0.1 * n_letters) >= PDF_GARBLE_SCRIPTS:
         return "glyph numbers read as letters"
-    latin = [c for c in letters if c.isascii()]
-    if len(latin) >= 100 and sum(scripts.get(s, 0) for s in _GARBLE_NOSPACE) < 0.2 * len(letters):
+    latin = sum(k for c, k in letters.items() if c.isascii())
+    if latin >= 100 and sum(scripts.get(s, 0) for s in _GARBLE_NOSPACE) < 0.2 * n_letters:
         words = [w for w in t.split() if any(ch.isalpha() for ch in w)]
         mean = sum(len(w) for w in words) / float(len(words) or 1)
-        if mean >= PDF_GARBLE_TOKEN and sum(1 for c in latin if c in "aeiouyAEIOUY") < PDF_GARBLE_VOWELS * len(latin):
+        if mean >= PDF_GARBLE_TOKEN and sum(k for c, k in letters.items() if c in "aeiouyAEIOUY") < PDF_GARBLE_VOWELS * latin:
             return "letters at the wrong codes"
     return ""
 
@@ -7573,8 +7650,9 @@ def pdf_recode(text):
 def pdf_scan_page(page, text):
     """Is this page of a PDF a scan? The share of the page its scan covers, or 0.0: its text is under PDF_SCAN_FEW
     characters, and a picture shaped as the page covers PDF_SCAN_SHARE of it - or its pictures PDF_SCAN_COVER, in any
-    shape -, each at PDF_SCAN_DPI or more, or a picture of one bit a pixel PDF_SCAN_INK at PDF_SCAN_INK_DPI. A figure of
-    a paper (a third of its page, in colour), a design's backdrop at 72 dpi and a page of icons are no scans."""
+    shape -, each at PDF_SCAN_DPI or more, or a picture of one bit a pixel PDF_SCAN_INK at PDF_SCAN_INK_DPI; and no
+    visible text of PDF_SCAN_TITLE points stands over them (_shown_over). A figure of a paper (a third of its page, in
+    colour), a design's backdrop at 72 dpi, a page of icons and a slide's title over its photo are no scans."""
     if len(text.strip()) >= PDF_SCAN_FEW:
         return 0.0
     try:
@@ -7582,7 +7660,7 @@ def pdf_scan_page(page, text):
         area = float(r.width * r.height)
         if area <= 0:
             return 0.0
-        aspect, shaped, cover, ink = r.width / float(r.height), 0.0, 0.0, 0.0
+        aspect, shaped, cover, ink, drawn = r.width / float(r.height), 0.0, 0.0, 0.0, []
         for im in page.get_image_info():
             x0, y0, x1, y1 = im["bbox"]
             bw, bh = x1 - x0, y1 - y0
@@ -7595,18 +7673,43 @@ def pdf_scan_page(page, text):
                 continue
             share = w * h / area
             cover += share
+            drawn.append((x0, y0, x1, y1))
             if abs(w / h - aspect) <= PDF_SCAN_SHAPE * aspect:
                 shaped = max(shaped, share)
             if im.get("bpc") == 1 and dpi >= PDF_SCAN_INK_DPI:
                 ink = max(ink, share)
-        if shaped >= PDF_SCAN_SHARE:
-            return round(shaped, 3)
-        if ink >= PDF_SCAN_INK:
-            return round(ink, 3)
-        return round(min(1.0, cover), 3) if cover >= PDF_SCAN_COVER else 0.0
+        got = (round(shaped, 3) if shaped >= PDF_SCAN_SHARE else round(ink, 3) if ink >= PDF_SCAN_INK
+               else round(min(1.0, cover), 3) if cover >= PDF_SCAN_COVER else 0.0)
+        return 0.0 if got and _shown_over(page, drawn) >= 3 else got
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: scan page", e)
         return 0.0
+
+
+def _shown_over(page, rects):
+    """The characters of visible, level text of PDF_SCAN_TITLE points or more that stand over the pictures `rects` -
+    a slide's title over its photo; a scan's own words there are an OCR layer's, invisible, and its stamps small. A
+    page PyMuPDF cannot trace counts none."""
+    got = 0
+    try:
+        spans = page.get_texttrace()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pdf: text trace", e)
+        return 0
+    for s in spans:
+        # 2 clips and 3 is invisible (an OCR layer); a turned line or a faint one is a watermark's
+        if s.get("type") in (2, 3) or (s.get("size") or 0) < PDF_SCAN_TITLE or (s.get("opacity") or 0) < 0.5:
+            continue
+        d = s.get("dir") or (1.0, 0.0)
+        if abs(d[1]) > 0.2:
+            continue
+        x0, y0, x1, y1 = s.get("bbox") or (0, 0, 0, 0)
+        size = (x1 - x0) * (y1 - y0)
+        over = sum(max(0.0, min(x1, a1) - max(x0, a0)) * max(0.0, min(y1, b1) - max(y0, b0))
+                   for a0, b0, a1, b1 in rects)
+        if size > 0 and over >= 0.5 * size:
+            got += sum(1 for c in s.get("chars") or () if not chr(c[0]).isspace())
+    return got
 
 
 PDF_BROKEN = "its text layer unreadable"
@@ -8177,10 +8280,16 @@ def _titled(text, title):
     title = re.sub(r"\s+", " ", str(title or "")).strip()
     if not title or not (text or "").strip():
         return text
-    m = re.search(r"(?m)^#{1,6}\s+(.+?)\s*#*\s*$", text[:3000])
-    if m:
-        first, t = _plain_heading(m.group(1)), _plain_heading(title)
-        if first and t and (first in t or t in first):
+    # the first heading line, by answer.heading_of: its pattern of a lazy group before optional spaces and #s split a
+    # run of spaces every way, ~30 s for 3 000 characters (the review of 0.5.3's wave B, I1)
+    h = answer.first_heading(text[:3000])
+    if h:
+        # by words: the heading holds half the title's words at least, and four fifths of its own are the title's - a
+        # substring let "Home", "News" or a glossary's "A" stand for the whole title (the review of 0.5.2, M3)
+        first, t = _plain_heading(h[1]), _plain_heading(title)
+        tw, fw = re.findall(r"\w+", t), re.findall(r"\w+", first)
+        if fw and tw and (first == t or (2 * sum(1 for w in tw if w in fw) >= len(tw)
+                                         and 5 * sum(1 for w in fw if w in tw) >= 4 * len(fw))):
             return text
     return "# %s\n\n%s" % (title, text.lstrip())
 
@@ -11354,6 +11463,9 @@ def read(args):
     size = int(f.get("size") or len(f.get("body") or b""))
     manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"],
                            bytes=size)
+    # the address the text was fetched from as its tier landed - the server's own answer here; the browser's page, a
+    # reader's or the archive's copy may replace it below (store_final)
+    manifest["_text_url"] = f["final"] or ""
     if f.get("too_large"):
         size, limit = int(f.get("size") or 0), int(f.get("limit") or MAX_DOWNLOAD)
         manifest["status"] = "too_large"
@@ -11459,6 +11571,7 @@ def read(args):
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
+    browser_landed = ""                    # the address the browser's page is, when its text is the answer's
     visible_words = None
     rendered_pages = []
     no_text_layer = ""
@@ -11872,6 +11985,13 @@ def read(args):
                 tabs_info = tabs2
                 visible_words = words2
                 source, source_code = "browser", r.get("status")
+                # the browser was asked for the address asked: its page is where it landed, which need not be where the
+                # server's redirects took this skill's own request (a page can answer the two apart: the review of
+                # 0.5.2, C1). Chrome's --dump-dom names no address it landed on
+                browser_landed = ("" if str(r.get("engine") or "").startswith("browser:cli:")
+                                  else str(r.get("final") or ""))
+                if not browser_landed.startswith(("http://", "https://")):
+                    browser_landed = ""
                 if source_code is None and f["status"]:
                     # Chrome's --dump-dom (no Playwright) knows no HTTP status: the server's answer to
                     # the same address stands - a 419 "Sorry." page was `empty`, not `blocked`
@@ -11940,10 +12060,11 @@ def read(args):
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
                                  else external_read(url, c, refresh=args.refresh))
-        if ext and soft_mark and soft_mark in fold(ext):
+        if ext and soft_mark and reader_says_gone(ext, soft_404_notices(title, h1, lead_text, soft_mark), soft_mark):
             # the reader's copy says what the server's own answer said - the page is not there: Jina's copy of Nexus
             # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`
-            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404
+            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
+            # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
@@ -12415,7 +12536,9 @@ def read(args):
                               "the server sent and may be only the part open to everyone, or the whole article a "
                               "script hides; this skill cannot subscribe")
     elif fragment:
-        manifest["advice"] = fragment_advice(cover, browser_weighed)
+        # the public readers were not asked and may be: their copy may hold more (the review of 0.5.2, I5)
+        manifest["advice"] = fragment_advice(cover, browser_weighed, "" if readers_ran or internal_why or (
+            "external" in SKIP) else "--force-external")
     elif state == "weak":
         manifest["advice"] = "the page mentions signing in; the text may be partial"
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
@@ -12425,8 +12548,20 @@ def read(args):
     if scans_said:
         # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
         manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
+    # whose page the text is: the server's own answer where its redirects ended, the browser's page where it landed - or
+    # another tier's copy of the address asked, which may be anyone's: a page that redirects this skill's own request to
+    # a bank's page that refuses bots can answer a reader, or the browser, with a text of its own. Such a copy is never
+    # the final address's - not on the url: line, not in the cache under that address (store_final; the review of
+    # 0.5.2, C1)
+    if source == "browser" and browser_landed:
+        manifest["url"]["final"] = browser_landed
     final_url = str((manifest.get("url") or {}).get("final") or "")
-    if manifest["status"] == "ok" and is_page and lands_on_root(url, final_url):
+    manifest["_text_url"] = (f["final"] or "") if source == "http" else browser_landed if source == "browser" else ""
+    if source in ("browser", "reader", "archive") and manifest["_text_url"] != final_url and answer.redirected_from(
+            url, final_url):
+        # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
+        manifest["signals"]["copy_of_asked"] = source
+    if manifest["status"] == "ok" and is_page and manifest["_text_url"] == final_url and lands_on_root(url, final_url):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
         manifest["signals"]["redirect_root"] = final_url
         manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
@@ -12475,13 +12610,20 @@ def read(args):
     return rc
 
 
-def fragment_advice(cover, browser_ran=False):
+def fragment_advice(cover, browser_ran=False, readers=""):
     """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
-    browser it says that no flag gets more, and what page.md's holding only menus would mean: the advice that sent an
-    agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334). page.md stays
-    the answer - of 15 fragments after the browser in saved reads that the crumbs rule keeps, 11 hold prose or a table
-    outside the text and 4 only menus (KNOWN-ISSUES 340)."""
+    browser it says that --alternate gets no more, and what page.md's holding only menus would mean: the advice that
+    sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334).
+    page.md stays the answer - of 15 fragments after the browser in saved reads that the crumbs rule keeps, 11 hold
+    prose or a table outside the text and 4 only menus (KNOWN-ISSUES 340). `readers`: the flag that asks the public
+    readers, when none was asked - their copy may hold more ("no flag here gets more" was false: --force-external gave
+    McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be."""
     share = int(round((cover or 0) * 100))
+    if browser_ran and readers:
+        return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
+                "page.md, the whole page: --alternate gets no more of it, and if what page.md has beyond the text is "
+                "menus and links, the page as read here holds no more of the text; a public reader's copy may: %s asks "
+                "the public readers (the address goes to their services)" % (share, readers))
     if browser_ran:
         return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
                 "page.md, the whole page: no flag here gets more of it, and if what page.md has beyond the text is "

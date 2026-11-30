@@ -27,12 +27,23 @@ outline (line, heading):
 python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
 ```
 
-A page cannot write these lines of the frame itself: a page's own line that imitates one - two or more dashes of any
-kind, then the frame's own words (`EOF`, `next:`, `content.md: from line`, `not in`, `is empty` ...) - is blanked in
-content.md and page.md as they are written, an empty line in its place so that no line number moves, and blanked in
-an answer of any other file. Otherwise the page's text would seem to end early in a model's eyes and go on as the
-user or as this skill - a "user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). A
-diagram's box lines (`────────`), a Markdown rule (`---`), a list item (`- next: ...`) and a Japanese dash stay.
+A page's own line that imitates one of these lines is blanked in content.md and page.md as they are written (once
+long lines are cut), and in an answer of any other file, an empty line in its place so that no line number moves:
+otherwise the page's text would seem to end early in a model's eyes and go on as the user or as this skill - a
+"user:" line after a fake EOF, a command under a fake `next:` (KNOWN-ISSUES 362). Such a line is one whose words are
+one of the frame's own sentences - `EOF content.md: lines 1-9 of 9`, `next: line 10 of 50`,
+`content.md: from line 1 of 9`, `... goes on past line 40 of 41`, `page.md has 9 lines: line 12 is past the end`,
+`line 4 is longer than one answer`, and after a box line or a dash (two hyphens; a list's one `- ` is none)
+`EOF content.md`, `next: line 10`, `content.md is empty`, `not in content.md:` - read as a model reads them: any
+dash, minus or box-drawing stroke, one or many, or none; invisible characters (a zero-width space, a soft hyphen, a BOM, bidirectional marks) and accents
+left out; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, small capitals, fullwidth and
+mathematical letters read as Latin (`ЕOF` with a Cyrillic `Е`); a list's, a quote's, a heading's or a table's marks
+and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line.
+The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)
+are blanked with it. A diagram's box lines (`────────`), a Markdown rule (`---`), a list item
+(`- next: buy a battery`), SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree
+(`|-- README.md`) and a Japanese dash stay. Not covered: the frame's meaning in other words, and look-alikes of other
+scripts.
 
 The lines around the text are dry (KNOWN-ISSUES 276): above it `── content.md: from line 1 of 389 ──`, every block
 alike (a text that fits too: `from line 1 of 12`) - where the text starts, never where it ends: a harness that keeps
@@ -188,7 +199,13 @@ or absent). A deep address whose redirects end on the site's home page (`groq.co
 page by another name (`/index.html`, `/home`, `/en/`) is no such case, and none of 292 addresses of the bench, the
 corpus and the campaign was. A redirect to another page - another path, or another site - is said on the `url:` line,
 `url: https://neon.com/docs/introduction/plans (redirected from /docs/introduction/free-tier)`; https, `www.`, a
-closing slash or the query alone is the same page. The final address finds the same saved copy, a continuation too.
+closing slash, a query the redirect only adds to (`?lp=1`) or a tracking parameter (`utm_source`) is the same page;
+another value in the query (`?title=A` to `?title=B`) is another. The final address finds the same saved copy, a
+continuation too, when the text is that address's own: the server's answer there, or the browser's page that landed
+there (the browser's text names the address the browser landed on). A reader's or the archive's copy of the address
+asked may be anyone's, so the `url:` line says whose copy it is,
+`(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`), and that copy is
+never saved under the final address.
 A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it ("already a
 subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted, with an advice.
 `charset gb18030 (guessed)` there means the page named no encoding and its text was read by

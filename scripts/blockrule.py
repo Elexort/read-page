@@ -150,17 +150,35 @@ def crumbs_outside(content, page):
 
 
 FENCE = re.compile(r"(```|~~~)")
-_PRE = re.compile(r"(?is)<pre\b[^>]*>(.*?)</pre\s*>")
+_PRE_OPEN = re.compile(r"(?i)<pre\b[^>]*>")
+_PRE_CLOSE = re.compile(r"(?i)</pre\s*>")
 _BR = re.compile(r"(?i)<br\s*/?>")
 _TAG = re.compile(r"(?s)<!--.*?-->|<[^>]+>")
+
+
+def _pres(html):
+    """Each <pre>'s inside: from its tag to the first </pre> after it, the next one looked for past that - the openings
+    and the closings found in one pass each and paired. A pattern of the two looked for a </pre> to the page's end from
+    every <pre> never closed: 2 000 such in 94 KB took 0.65 s, MAX_HTML's 3 MB minutes (the review of 0.5.2, M5)."""
+    closes = [(m.start(), m.end()) for m in _PRE_CLOSE.finditer(html)]
+    k, at = 0, 0
+    for m in _PRE_OPEN.finditer(html):
+        if m.start() < at:
+            continue                        # inside the last one's block, as the pattern took it
+        while k < len(closes) and closes[k][0] < m.end():
+            k += 1
+        if k == len(closes):
+            return
+        yield html[m.end():closes[k][0]]
+        at = closes[k][1]
 
 
 def pre_texts(html):
     """The page's <pre> blocks as a browser shows them: their lines, the tags inside out (a highlighter's spans), a <br> a
     line's end, the entities read, the blank lines around taken off."""
     out = []
-    for m in _PRE.finditer(html or ""):
-        t = unescape(_TAG.sub("", _BR.sub("\n", m.group(1))))
+    for inside in _pres(html or ""):
+        t = unescape(_TAG.sub("", _BR.sub("\n", inside)))
         lines = [ln.rstrip() for ln in t.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ").split("\n")]
         while lines and not lines[0].strip():
             lines.pop(0)
