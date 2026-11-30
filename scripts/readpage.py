@@ -3870,6 +3870,35 @@ def lands_on_root(asked, final):
         return False
     path = (a.path or "/").rstrip("/")
     return bool(path) and not re.match(r"(?i)^/((index|default|home|start|main)(\.\w+)?|[a-z]{2}([-_][a-z]{2})?)$", path)
+
+
+# a consent gate's host or path: myprivacy.dpgmedia.nl/consent, consent.example.com, /privacy-gate/, /cookiewall
+CONSENT_GATE = re.compile(r"(?i)(?:^|[/.])(?:consent|privacy-?gate|cookie-?wall|cookie-?consent)(?:$|[/.?_-])")
+
+
+def consent_gate(asked, final):
+    """The site's cookie consent page that the address redirected to - its host or path says consent or a privacy gate,
+    and its query names the page asked for, to go back to once a choice is made (DPG Media's
+    `myprivacy.dpgmedia.nl/consent?...&callbackUrl=https%3A%2F%2Fwww.ad.nl%2Fprivacy-gate%2F...` for AD, NU.nl, Parool,
+    RTL, Trouw, Volkskrant and Tweakers): a wall, named as one. The page comes after a cookie choice this skill does not
+    make; 19 of the 24 saved reads that ended there read `ok` with the gate's subscriptions and newsletters for text
+    (KNOWN-ISSUES 420). The wall's reason, or ""."""
+    a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
+    if not b.netloc or (a.netloc.lower(), a.path, a.query) == (b.netloc.lower(), b.path, b.query):
+        return ""
+    if not CONSENT_GATE.search(b.netloc.split(":")[0] + b.path):
+        return ""
+    back = b.query
+    for _ in range(3):                         # the address to go back to, encoded once, twice, three times
+        back = urllib.parse.unquote(back)
+    back = back.lower()
+    host = a.netloc.lower().rsplit("@", 1)[-1].split(":")[0]
+    host = host[4:] if host.startswith("www.") else host
+    path = a.path.rstrip("/").lower()
+    if not ((host and host in back) or (len(path) > 1 and path in back)):
+        return ""
+    return ("a cookie consent page: the address redirected to %s%s, which shows the page once a cookie choice is made, "
+            "and this skill makes none" % (b.netloc, b.path))
 THIN_APP_STATE = 40000
 _STATE_GLOBAL = re.compile(r"__NEXT_DATA__|__NUXT__|__INITIAL_STATE__|__APOLLO_STATE__|__PRELOADED_STATE__"
                            r"|window\.__[A-Za-z_]+\s*=\s*[\[{]")
@@ -11810,6 +11839,8 @@ def read(args):
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
     browser_weighed = False                # the browser's text was weighed against the server's (KNOWN-ISSUES 330)
+    browser_refused = 0                    # ... and the browser was refused: its HTTP code (STRESS-FINDINGS 40)
+    browser_final = ""                     # where the browser landed, when its text is the answer
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
@@ -12109,6 +12140,10 @@ def read(args):
     source, source_code = "http", f["status"]
     code_from = ""                                     # set when the code is not the text tier's own
     wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count)
+    # a redirect to the site's cookie consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
+    # reader is asked where that is allowed, and the status says so
+    gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
+    wall_http = wall_http or gate_why
     block_words = bool(wall_http)
     blocked_http = bool(f["status"] in (401, 403, 407, 419, 429, 451) or wall_http)
     if blocked_http:
@@ -12231,6 +12266,7 @@ def read(args):
                                    if hash_route else "the HTTP text was weak" if text_reason else "screenshots only"))
             if take:
                 text, engine, page_text, html, visible = t2, eng2, page2, r["html"], visible2
+                browser_final = r.get("final") or ""
                 drawn_doc = drawn_browser
                 tabs_info = tabs2
                 visible_words = words2
@@ -12265,6 +12301,10 @@ def read(args):
             # the browser's text was weighed against the server's (not a screenshot alone): the answer says which it
             # shows, an --alternate read too, whose header named an extractor and no browser (KNOWN-ISSUES 330)
             browser_weighed = bool(args.alternate or hash_route or text_reason)
+            if browser_weighed and code_status(r.get("status")) in ("blocked", "login_required"):
+                # the browser met the site's refusal, so its text is the refusal's: "no better" said it had read the page
+                # (McDonald's nutrition pages, 403, STRESS-FINDINGS 40)
+                browser_refused = r["status"]
         else:
             manifest["chain"]["skipped"].append({"tier": "browser", "why": err})
 
@@ -12488,6 +12528,9 @@ def read(args):
         # whose browser met a 403 are 118 words and more, and real
         wall_why = ("the browser and the public readers were refused (HTTP %s, %s), and the server's text is %d words"
                     % (sig_codes + (word_count,)))
+    if not wall_why and source in ("http", "browser"):
+        # the text is the site's cookie consent page that the address redirected to (KNOWN-ISSUES 420)
+        wall_why = gate_why if source == "http" else consent_gate(url, browser_final) if is_page else ""
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in
     # the first text
@@ -12550,6 +12593,8 @@ def read(args):
         manifest["content"]["source"] = "browser"           # the text is the browser's page's
     elif browser_weighed and source == "http":
         manifest["content"]["source"] = "server"            # the browser ran, and its text was no fuller
+        if browser_refused:
+            manifest["content"]["browser_refused"] = browser_refused   # ... because the site refused it
     manifest["signals"].update({"fragment": fragment, "js_shell": js_shell})
     if drawn_doc:
         manifest["signals"]["script_document"] = "lake"   # drawn into the page from its script (KNOWN-ISSUES 334)
@@ -12678,6 +12723,8 @@ def read(args):
     browser_ran = any(str(t).startswith("browser") for t in manifest["chain"]["tried"])
     readers_ran = any(str(t).startswith("reader:") for t in manifest["chain"]["tried"])
     browser_here = bool(c.get("browsers")) and "browser" not in SKIP and not local
+    # the site refused the browser this read asked: the reader is the step left (STRESS-FINDINGS 40)
+    refused_why = refused_said(browser_refused, readers_ran or "external" in SKIP, internal_why, secret_why)
     if manifest.get("archive"):
         a = manifest["archive"]
         ts = str(a.get("timestamp") or "")
@@ -12744,6 +12791,11 @@ def read(args):
                 "this skill cannot sign in - see \"When nothing works\" in SKILL.md" % (
                     ", in the browser either" if browser_ran else "" if not browser_here
                     else " (--alternate renders the page in the browser)"))
+        elif browser_refused:
+            # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
+            manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
+                browser_refused, "; rerun with %s to try a public reader" % out_flag if out_flag else
+                "; the public readers had nothing either" if readers_ran else "")
         elif browser_ran or not browser_here:
             # the browser has rendered it (or none is here): --alternate would only do it again
             manifest["advice"] = (("the page has no text as rendered: --screenshots shows what it draws"
@@ -12788,12 +12840,17 @@ def read(args):
                               "script hides; this skill cannot subscribe")
     elif fragment:
         # the public readers were not asked and may be: their copy may hold more (the review of 0.5.2, I5)
-        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3)
+        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3); a browser
+        # the site refused weighed nothing, and the advice says so (STRESS-FINDINGS 40)
         no_readers = readers_ran or internal_why or secret_why or "external" in SKIP
         manifest["advice"] = fragment_advice(cover, browser_weighed, "" if no_readers else "--force-external",
-                                             "" if readers_ran else secret_why)
+                                             "" if readers_ran else secret_why, refused_why)
     elif state == "weak":
         manifest["advice"] = "the page mentions signing in; the text may be partial"
+    elif manifest["status"] == "ok" and refused_why:
+        # the browser was asked for more and refused: a whole-looking text may lack what the page's scripts draw
+        # (McDonald's nutrition table, its heading empty in the text: STRESS-FINDINGS 40)
+        manifest["advice"] = refused_why
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
@@ -12843,9 +12900,14 @@ def read(args):
         if "cookies" in manifest["signals"]:
             manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
 
+    # a paid reader is named where this read's text is missing or weak, not on a whole text another tier got past the
+    # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
+    # too, and read as a step left undone (STRESS-FINDINGS 45)
+    weak_text = manifest["status"] in ("blocked", "empty", "error") or (
+        manifest["status"] == "ok" and bool(fragment or len(text or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
-                     "blocked": blocked_http,
+                     "blocked": blocked_http and weak_text,
                      "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
                                            or (_PDF.get("broken") or {}).get("left")),
                      "ocr_missing": ocr_missing, "pdf_tables": pdf_tables_wanted,
@@ -12868,7 +12930,24 @@ def read(args):
     return rc
 
 
-def fragment_advice(cover, browser_ran=False, readers="", secret=""):
+def refused_said(code, readers_ran, internal_why, secret_why):
+    """The browser was refused (HTTP 403 and its kin), so what the page's scripts draw is in no text this read has: the
+    step left is a public reader, which loads the page on its own side - McDonald's nutrition tables came through Jina
+    under --force-external after the advice had said that no flag gets more (STRESS-FINDINGS 40). --force-external, not
+    --allow-external: an `ok` text of 400 characters or more goes to no reader without it. Nothing once a reader was
+    asked, or for an internal host, which never leaves the machine. An address that may carry a secret names no
+    reader's flag, as in the fragment advice: there is a text, and the flag would send the token to four services (the
+    review of the 0.5.2 fixes, I3)."""
+    if not code or readers_ran or internal_why:
+        return ""
+    if secret_why:
+        return ("the browser was refused (HTTP %s), so what the page's scripts draw is in no text here; no public reader "
+                "is asked, as the URL may carry a secret (%s)" % (code, secret_why))
+    return ("the browser was refused (HTTP %s), so what the page's scripts draw is in no text here: --force-external "
+            "sends the address to a public reader, which loads the page on its own side" % code)
+
+
+def fragment_advice(cover, browser_ran=False, readers="", secret="", refused=""):
     """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
     browser it says that --alternate gets no more, and what page.md's holding only menus would mean: the advice that
     sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334).
@@ -12878,8 +12957,13 @@ def fragment_advice(cover, browser_ran=False, readers="", secret=""):
     McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be.
     `secret`: why the address may carry one, when no reader was asked for that reason - the answer says why, and names
     no flag that would send it: it named --force-external under a privacy line that said remote readers are not used,
-    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3)."""
+    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3).
+    A browser the site refused weighed nothing: `refused` says so, and names the reader where one may be asked
+    (refused_said)."""
     share = int(round((cover or 0) * 100))
+    if refused:
+        return ("content.md holds %d%% of the page's words, so the answer shows page.md, the whole page; %s"
+                % (share, refused))
     if browser_ran and readers:
         return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
                 "page.md, the whole page: --alternate gets no more of it, and if what page.md has beyond the text is "

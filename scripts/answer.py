@@ -542,6 +542,9 @@ def header(manifest, view, total_lines, text_bytes):
         engine = str(content["engine"])
         if content.get("source") == "browser":
             engine += " (browser)"                          # the text is the browser's page's (KNOWN-ISSUES 330)
+        elif content.get("source") == "server" and content.get("browser_refused"):
+            # the browser met the site's refusal: "no better" read as if it had seen the page (STRESS-FINDINGS 40)
+            engine += " (server; the browser was refused: HTTP %s)" % content["browser_refused"]
         elif content.get("source") == "server":
             engine += " (server; browser's text no better)"  # the browser ran, and its text was no fuller
         if content.get("restored"):

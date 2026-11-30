@@ -710,6 +710,16 @@ try:
     check("... a reader's text with no paywall's words says no paywall",
           m.get("status") == "ok" and not (m.get("signals") or {}).get("paywall"),
           "%s | %s" % (m.get("status"), (m.get("signals") or {}).get("paywall")))
+    # the paid key came on every read whose server refused it, a free reader's whole `ok` too (STRESS-FINDINGS 45)
+    paid = [i for i in m.get("improve") or [] if i.get("what") == "blocked-pages"]
+    check("the server refused and a free reader's text is whole: improve: names no paid reader",
+          m.get("status") == "ok" and not paid, "%s | %s" % (m.get("status"), paid))
+    Api.mode = dict(ALL_WALL)
+    m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])
+    paid = [i for i in m.get("improve") or [] if i.get("what") == "blocked-pages"]
+    check("... a wall every free reader met too: improve: names the paid key",
+          m.get("status") == "blocked" and paid and "paid service" in paid[0].get("fix", ""),
+          "%s | %s" % (m.get("status"), paid))
 
     # ------------------------------------------------ a few words whose browser and reader were refused (23)
     keep_render = mod.render
@@ -727,6 +737,30 @@ try:
         m, text = inproc(mod, [site.url("/one-more-step"), "--refresh"])
         check("... the browser alone refused (no reader asked) leaves the server's text ok",
               m.get("status") == "ok", "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("status_reason"))))
+        # McDonald's nutrition pages: the table script-drawn, the browser refused (403); the first line said "browser's
+        # text no better" and the advice that no flag gets more, while --force-external got the table (STRESS-FINDINGS 40)
+        m, text = inproc(mod, [site.url("/item"), "--alternate", "--refresh"])
+        first = (mod.answer.header(m, "content.md", 1, len(text.encode("utf-8"))) or [""])[0]
+        advice = m.get("advice") or ""
+        check("the browser was refused (403): the first line says so, not \"browser's text no better\"",
+              m.get("status") == "ok" and "(server; the browser was refused: HTTP 403)" in first
+              and (m.get("content") or {}).get("browser_refused") == 403, first)
+        check("... and the advice names --force-external, and that the address goes to a public reader",
+              "--force-external sends the address to a public reader" in advice and "HTTP 403" in advice, advice)
+        Api.mode = dict(ALL_WALL)
+        m, text = inproc(mod, [site.url("/item"), "--alternate", "--force-external", "--refresh"])
+        check("... not once the readers were asked (they met the wall here)",
+              m.get("status") == "ok" and "--force-external" not in (m.get("advice") or ""), m.get("advice") or "")
+        refused = getattr(mod, "refused_said", None)
+        said = mod.fragment_advice(0.28, True, refused=refused(403, False, "", "")) if refused else ""
+        check("a fragment after a refused browser: page.md, and the reader named - not \"no flag here gets more\"",
+              "28%" in said and "the browser was refused (HTTP 403)" in said and "--force-external" in said
+              and "no flag here gets more" not in said, said)
+        check("... an internal host never: no reader named",
+              refused is not None and refused(403, False, "a private address", "") == "", "")
+        secret = refused(403, False, "", "a token= parameter") if refused else ""
+        check("... an address that may carry a secret: no reader's flag, and why (the review of the 0.5.2 fixes, I3)",
+              "HTTP 403" in secret and "--force-external" not in secret and "may carry a secret" in secret, secret)
     finally:
         mod.render = keep_render
 

@@ -464,7 +464,22 @@ def lake_page(inner="", script=True):
                 "© 2009-现在 版权所有</p></footer>" % (LAKE_MENU, doc, inner, LAKE_MENU))
 
 
+# DPG Media's articles send a visitor without its cookies to the consent page, whose query names the article to go back
+# to; the read took the gate's subscriptions and newsletters for the page, `ok` (STRESS-FINDINGS 21)
+GATE_BACK = s.public.url("/privacy-gate/accept-tcf2?redirectUri=" + urllib.parse.quote("/news/gated-story~a0e0bf5b/",
+                                                                                         safe=""))
+CONSENT_PAGE = page("Privacy settings", "<main><h1>We value your privacy</h1><p>We and our partners store and access "
+                    "information on your device, such as cookies, to show you news, personalised ads and content. "
+                    + LONG_EN + "</p><h2>Choose your subscription</h2><p>Unlimited access to every article from 1 euro "
+                    "a week; pay by IBAN mandate.</p><h2>Newsletters</h2><p>" + LONG_EN + "</p></main>")
 r_.update({
+    "/news/gated-story~a0e0bf5b/": (302, {"Location": "/consent?siteKey=V9f6&callbackUrl=%s&isLoggedIn=false"
+                                          % urllib.parse.quote(GATE_BACK, safe="")}, b""),
+    "/consent": (200, H, CONSENT_PAGE),
+    # a redirect to a page about consent that names no page to go back to is that page
+    "/old-policy": (302, {"Location": "/consent/policy"}, b""),
+    "/consent/policy": (200, H, page("Consent policy", "<article><h1>How we ask for consent</h1><p>" + LONG_EN
+                                     + "</p></article>")),
     "/lake": (200, H, lake_page()),
     # the viewer drew it (a browser where it ran): the document is in its element already
     "/lake-drawn": (200, H, lake_page(inner="<p>需要配置一下三个系统环境变量：</p><pre><code>F:\\gongju\\Anaconda3\n"
@@ -542,6 +557,15 @@ try:
     r = run_read(s.public.url("/cookie-wall-102"))
     check("/cookie-wall-102: a cookie wall of 102 words with no sections, served with 200, is a wall",
           status(r) == "blocked", "%s: %s" % (status(r), reason(r)[:60]))
+    r = run_read(s.public.url("/news/gated-story~a0e0bf5b/"), env={"READ_PAGE_SKIP": "browser"})
+    check("420: an article whose address redirects to the site's cookie consent page, its query naming the article, "
+          "is blocked: the reason names the gate", status(r) == "blocked" and "cookie consent page" in reason(r)
+          and "/consent" in reason(r) and "--allow-external" in (r.manifest.get("advice") or ""),
+          "%s: %s | %s" % (status(r), reason(r)[:120], (r.manifest.get("advice") or "")[:80]))
+    r = run_read(s.public.url("/old-policy"), env={"READ_PAGE_SKIP": "browser"})
+    check("... a redirect to a page on consent that names no page to go back to is that page",
+          status(r) == "ok" and "How we ask for consent" in r.file("content.md") + r.file("page.md"),
+          "%s: %s" % (status(r), reason(r)[:60]))
     walls_missed, articles_hit = [], []
     for lang in WALLS:
         if status(run_read(s.public.url("/wall/" + lang))) != "blocked":

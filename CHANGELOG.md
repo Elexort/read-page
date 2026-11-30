@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **A paid reader is named only where the text is missing or weak** (KNOWN-ISSUES 415): `improve:` named
+  FIRECRAWL_API_KEY on every read whose server refused it, whole `ok` texts the browser or Jina got too. It comes on a
+  `blocked`, `empty` or `error` read, a fragment, a text under 400 characters: of 61 saved reads that named it,
+  3 whole texts and 8 sign-in pages no longer do.
+- **A browser the site refused is said so, and the advice names the reader** (KNOWN-ISSUES 416): McDonald's nutrition
+  pages draw their table by scripts and refuse the browser (403); the first line said `(server; browser's text no
+  better)` and the advice that no flag gets more, while `--force-external` got the table through Jina. The first line
+  says `(server; the browser was refused: HTTP 403)`, and the advice that `--force-external` sends the address to a
+  public reader, which loads the page on its own side; for an address that may carry a secret it names no flag and
+  says why.
+- **A redirect to the site's cookie consent page is a wall** (KNOWN-ISSUES 420): DPG Media's articles (AD, NU.nl,
+  Parool, RTL, Trouw, Volkskrant, Tweakers) went to `myprivacy.dpgmedia.nl/consent` and read `ok` on its subscriptions
+  and newsletters. Such a redirect - a consent or privacy-gate address whose query names the page asked for - is
+  `blocked`, the reason naming the gate; the readers step in where allowed. Of 211 saved redirects it names the 24
+  DPG addresses alone.
+
 ## 0.5.2 - 2026-11-30
 
 What 0.5.2 brings, for a user and for the agent that reads with it:

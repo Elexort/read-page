@@ -145,6 +145,10 @@
           "enum": ["browser", "server"],
           "description": "set when this read rendered the page in a browser and weighed its text against the server's: browser, the text is the browser's page's; server, the browser's text was no fuller (or a wall) and the server's stands. The answer's first line says it after the engine"
         },
+        "browser_refused": {
+          "type": "integer",
+          "description": "with source server: the browser was refused by the site with this HTTP code (403, 401, 429...), so its text was the refusal's; the answer's first line says `(server; the browser was refused: HTTP 403)`"
+        },
         "restored_bytes": {
           "type": "integer"
         },
