@@ -893,8 +893,11 @@ junction, a symbolic link) is looked at as the link and as the folder it leads t
 reads and changes a junction itself, never its folder, and the default home moved to another drive with `mklink /J`
 kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
 alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
-command (KNOWN-ISSUES 431). A home under the profile is taken for the user's alone (KNOWN-ISSUES 430), each of these by
-where it stands. The folders above the home are not looked at yet: one another account owns, or may delete what is
+command (KNOWN-ISSUES 431); the line `--setup` says names the folder the link leads to. A home that is a link to a
+folder that is not there or does not answer (a share that is down, a drive not plugged in) is said, nothing touched
+(`link_gone`; the write check had said only "cannot write to" the link). A home under the profile is taken for the
+user's alone (KNOWN-ISSUES 430), each of these by where it stands. The folders above the home are not looked at yet:
+one another account owns, or may delete what is
 in, would let it swap the home for its own (KNOWN-ISSUES 433; the profile and a drive's root let no one do that). On
 POSIX a home that
 belongs to another user is refused before anything is touched, and one that group or others may write in is made

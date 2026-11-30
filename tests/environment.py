@@ -4072,6 +4072,71 @@ if os.name == "nt":
             lambda: (made2 and before2 == (["S-1-5-32-546"], ["S-1-5-32-545"]) and (said2 or "").startswith("warning")
                      and os.path.basename(jc2) in said2 and after2 == ([], ["S-1-5-32-545"], True),
                      "%s %s %r %s" % (made2, before2, (said2 or "")[:200], after2)))
+    # ... and what --setup says of the default home moved by a junction names the folder it made the user's: the link is
+    # under the profile, the folder it leads to outside ("<profile>\.read-page is outside your profile ... yours alone
+    # now", the merge-5 review's D2)
+    pf3, od3 = scratch("rp-env-431profile-"), scratch("rp-env-431drive-")
+    jt3, jl3 = os.path.join(od3, "read-page"), os.path.join(pf3, ".read-page")
+    os.makedirs(jt3)
+    own_acl(jt3)
+    subprocess.run(["icacls", jt3, "/grant", "*S-1-5-32-545:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    made3 = junction431(jl3, jt3)
+    said3 = None
+    try:
+        said3 = envsetup.secure_home(jl3, True, pf3)
+    finally:
+        if made3:
+            os.rmdir(jl3)
+    attempt("431: ... and the line it says names the folder the junction leads to, outside the profile, not the link "
+            "under it as outside",
+            lambda: (made3 and "yours alone now" in (said3 or "") and os.path.realpath(jt3) in said3
+                     and (jl3 + " is outside") not in said3, (said3 or "")[:220]))
+
+# ---------------------------------------------------------------- a home that is a link to a folder not there (row 431)
+# A link to a share that does not answer, or to a drive that is not plugged in, is no folder: --setup stopped at its
+# write check, "cannot write to" the link, with no word of where it leads (the merge-5 review's D3). It says that now,
+# before anything is touched. A junction (Windows) or a symbolic link (POSIX) to a folder removed stands for it, and on
+# Windows a symbolic link to a share of no host where one can be made (Developer Mode, an administrator)
+gone_base = scratch("rp-env-linkgone-")
+gone_target, gone_link = os.path.join(gone_base, "on-a-share"), os.path.join(gone_base, "read-page")
+os.makedirs(gone_target)
+if os.name == "nt":
+    gone_made = subprocess.run(["cmd", "/c", "mklink", "/J", gone_link, gone_target], capture_output=True,
+                               timeout=60).returncode == 0
+else:
+    os.symlink(gone_target, gone_link)
+    gone_made = True
+os.rmdir(gone_target)
+gone_rc = gone_out = None
+try:
+    del fg_launched[:]
+    gone_rc, gone_out = fg_take(gone_link)
+    gone_kept = os.path.lexists(gone_link) and not os.path.isdir(gone_link)
+finally:
+    if os.path.lexists(gone_link):
+        (os.rmdir if os.name == "nt" else os.unlink)(gone_link)
+attempt("a home that is a link to a folder that is not there stops --setup before anything is touched, the link and "
+        "where it leads named, nothing launched",
+        lambda: (gone_made and gone_rc == 1 and gone_target in (gone_out or "") and "not there" in gone_out
+                 and not fg_launched and gone_kept, "%s %s | %s" % (gone_made, gone_rc, (gone_out or "")[:220])))
+if os.name == "nt":
+    share_link = os.path.join(gone_base, "read-page-share")
+    share = "\\\\localhost\\no-such-share-of-read-page\\read-page"
+    try:
+        os.symlink(share, share_link, target_is_directory=True)
+    except OSError as e_:
+        share_link = None
+        print("SKIP a home that is a symbolic link to a share that does not answer (%s: no symbolic link made here - "
+              "Developer Mode or an administrator makes one)" % type(e_).__name__)
+    if share_link:
+        try:
+            del fg_launched[:]
+            share_rc, share_out = fg_take(share_link)
+        finally:
+            os.rmdir(share_link)
+        attempt("... and so does one that is a symbolic link to a share that does not answer, the share named",
+                lambda: (share_rc == 1 and "no-such-share-of-read-page" in share_out and "not there" in share_out
+                         and not fg_launched, "%s | %s" % (share_rc, share_out[:220])))
 
 # ---------------------------------------------------------------- setup-detail.log keeps no secret (row 344)
 # The detail log kept an installer's own words whole - Playwright prints its download host, user and password and all,
