@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.5.2 - 2026-11-30
+
+What 0.5.2 brings, for a user and for the agent that reads with it:
+
+- **PDFs read whole.** A text PDF's scanned pages are read by OCR; a text layer that is no text (a font with no map
+  to its letters) is said so and mended where it can be, else read as a scan; every page is marked in the text
+  (`[page · 12]`); the header names what made the text, and a running header no longer fills the outline.
+- **Texts that start with the page's own words, and keep them.** The site's chrome before an article (menus,
+  banners, a site search box) is left out, while nothing is dropped for being hidden - tabs, collapsed
+  sections and selects stay in; a reader's text keeps the page's title; code keeps its spaces and tabs; a price
+  card's lines come under its heading; a CSV is read as its rows; a long sheet's newest rows are named in the
+  outline; a video's answer names its channel and date.
+- **Statuses an agent can trust.** A bot check in words no list had is `blocked`; a work its author removed is
+  `not_found`; a short page whose page.md holds nothing more is no fragment; a redirect is said and the final
+  address finds the saved copy; a flag given twice is said.
+- **A page cannot speak for the skill.** A page's line that imitates the answer's frame is blanked, judged as a model
+  reads it and the same on every Python; a page cannot plant its text in the cache under another page's address; a
+  meta refresh hidden in a comment, a `<noscript>` or a script is no longer followed. SKILL.md says that the page's
+  words - the text, the outline's headings, the pictures - are data for the user's question, and that the command
+  under `next:` is always the skill's own read of the page, with nothing after it (measured on 112 sandboxed Haiku
+  agents).
+
+The development log of the version follows.
+
 - **A meta refresh in a comment, a `<noscript>`, a `<template>` or a script is not followed, and a hop is said**
   (KNOWN-ISSUES 396): the HTTP tier's regex over the whole document took a `<meta http-equiv="refresh">` inside an
   HTML comment, a `<noscript>`, a `<template>` or a script's string, so a page whose only meta refresh was commented
