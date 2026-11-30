@@ -883,42 +883,64 @@ try:
                                                if os.name == "nt" else not real_places),
                   "%s %s %s" % (info.get("asked"), sorted(set(real_places)), sorted(set(real_classes.values()))))
             # ... and how much slower the slower cores are, measured where the CPU has two kinds (Windows) on the CPUs a
-            # read measures (four of the fastest class's cores, the slower CPU its processes were on least): an
+            # read measures (the fastest class's physical cores, the slower CPU its processes were on least): an
             # i7-12700K's E-core 2.1-2.2 times a P-core's time, the same with other work on that E-core half the time
-            # (a process busy 30 ms and idle 30 ms there) - and while a suite's processes held P-cores (one P-core alone
-            # read 1.5 then); a CPU of one kind is never measured (1.0)
+            # (a process busy 30 ms and idle 30 ms there), and the same while other work holds half the fastest class's
+            # cores, both threads of each - a user's work in another app: four P-cores measured alone read 1.03-1.14
+            # then (the wave C review's M1) -; a CPU of one kind is never measured (1.0)
             kinds = sorted(set(real_classes.values()))
-            speed_busy = None
+            speed_busy = speed_p_busy = None
             if len(kinds) > 1:
                 fast_cpus, slow_cpu = mod3.tables_speed_cpus(pool=[Placed([c for c, k in real_classes.items()
                                                                            if k == kinds[0]][:3] * 2)])
                 speed_real = mod3.hostmem.core_speed(fast_cpus, slow_cpu)
-                hog = subprocess.Popen([sys.executable, "-c", "import time\nend = time.time() + 20\nwhile time.time() < end:"
-                                        "\n    t = time.perf_counter()\n    while time.perf_counter() - t < 0.03:\n"
-                                        "        pass\n    time.sleep(0.03)\n"])
-                try:
-                    import ctypes
-                    k32 = ctypes.WinDLL("kernel32")
-                    k32.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
-                    k32.SetProcessAffinityMask(int(hog._handle), 1 << slow_cpu)
+                import ctypes
+                k32 = ctypes.WinDLL("kernel32")
+                k32.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+
+                def hogs(cpus, code):
+                    """A process running `code` on each of these logical CPUs, after its start (its end is 20 s)."""
+                    out = []
+                    for c in cpus:
+                        out.append(subprocess.Popen([sys.executable, "-c", "import time\nend = time.time() + 20\n"
+                                                     "while time.time() < end:\n" + code]))
+                        k32.SetProcessAffinityMask(int(out[-1]._handle), 1 << c)
                     time.sleep(0.3)
-                    speed_busy = mod3.hostmem.core_speed(fast_cpus, slow_cpu)
-                finally:
-                    hog.kill()
-                    hog.wait()
-                ok_speed = (1.2 <= speed_real <= 4.0 and 1.2 <= speed_busy <= 4.0
-                            and abs(speed_busy - speed_real) <= 0.35 * speed_real)
+                    return out
+
+                def measure_with(procs):
+                    try:
+                        return mod3.hostmem.core_speed(fast_cpus, slow_cpu)
+                    finally:
+                        for h in procs:
+                            h.kill()
+                            h.wait()
+                speed_busy = measure_with(hogs([slow_cpu], "    t = time.perf_counter()\n    while time.perf_counter() - t "
+                                                           "< 0.03:\n        pass\n    time.sleep(0.03)\n"))
+                cores_ = mod3.hostmem.cpu_cores()
+                firsts_ = []
+                for c in sorted(c for c, k in real_classes.items() if k == kinds[-1]):
+                    if cores_.get(c, ("cpu", c)) not in {cores_.get(d, ("cpu", d)) for d in firsts_}:
+                        firsts_.append(c)
+                n_ = max(1, len(firsts_) // 2)                  # (four of eight here, spread over them: 0, 4, 8, 12)
+                half_ = {cores_.get(f, ("cpu", f)) for f in (firsts_[i * len(firsts_) // n_] for i in range(n_))}
+                held_ = sorted(c for c in real_classes if cores_.get(c, ("cpu", c)) in half_)
+                speed_p_busy = measure_with(hogs(held_, "    pass\n"))
+                ok_speed = (1.2 <= speed_real <= 4.0 and all(1.2 <= s_ <= 4.0 and abs(s_ - speed_real) <= 0.35 * speed_real
+                                                             for s_ in (speed_busy, speed_p_busy)))
             else:
-                speed_real = mod3.tables_speed(pool=[])
+                speed_real, held_ = mod3.tables_speed(pool=[]), []
                 ok_speed = speed_real == 1.0
             check("283: ... how many times a fastest core's time the slower cores take, measured on a CPU of two kinds "
-                  "(1.2-4, and the same within a third with other work on that slower core half the time); on a CPU of "
-                  "one kind nothing is measured", ok_speed, "%s %s %s" % (kinds, speed_real, speed_busy))
+                  "(1.2-4, and the same within a third with other work on that slower core half the time, or on half "
+                  "the fastest class's cores, both threads of each); on a CPU of one kind nothing is measured", ok_speed,
+                  "%s %s %s %s (held: %s)" % (kinds, speed_real, speed_busy, speed_p_busy, held_))
             # ... the fastest of the runs on each side (hostmem.speed_of): three runs of five that shared the E-core with
             # other work and a first run on a P-core woken from idle do not move it - 2.2, where the medians say 3.3 (two
             # reads of eight measured 3.4-3.5 by the medians of three, their E-cores 50-78 % busy, 2026-11-30) -, on
-            # four of the fastest class's cores spread over them and, of the slower class the places name most, the CPU
-            # the read's processes were on least (one they keep busy would be shared)
+            # every physical core of the fastest class (eight at most, spread over them: four alone were all held by a
+            # user's work now and then) and, of the slower class the places name most, the CPU the read's processes were
+            # on least (one they keep busy would be shared)
             fast5, slow5 = [0.0090, 0.0044, 0.0045, 0.0046, 0.0044], [0.0098, 0.0150, 0.0157, 0.0160, 0.0099]
             by_fastest, picked, keep_speed = mod3.hostmem.speed_of(fast5, slow5), [], mod3.hostmem.core_speed
             mod3.hostmem.core_speed = lambda f, s: picked.append((f, s)) or 2.0
@@ -929,9 +951,9 @@ try:
                 mod3.hostmem.core_speed = keep_speed
                 os.environ.pop("READ_PAGE_TEST_CPU_CLASSES", None)
             check("283: ... measured by the fastest runs on each side (three shared, one cold: 2.2, where the medians say "
-                  "3.3), on four of the fastest class's cores and the slower CPU the read's processes were on least",
+                  "3.3), on eight of the fastest class's cores and the slower CPU the read's processes were on least",
                   abs(by_fastest - 0.0098 / 0.0044) < 0.01 and mod3.hostmem.speed_of([], slow5) == 1.0 and
-                  picked == [([0, 4, 8, 12], 19)] and chose == 2.0, "%s %s %s" % (by_fastest, picked, chose))
+                  picked == [([0, 2, 4, 6, 8, 10, 12, 14], 19)] and chose == 2.0, "%s %s %s" % (by_fastest, picked, chose))
             d12.close()
             os.environ.update(RP_STUB_SLEEP="0.4", READ_PAGE_TEST_CPUS="4")
             # several reads count together: the processes another read has started and not yet measured take
@@ -1375,6 +1397,24 @@ try:
             check("242: ... nor three processes, each at a slow page: the deadline holds, every page named",
                   r.manifest.get("status") == "ok" and tab.get("left") == "1-3" and r.seconds < 7,
                   "%.1f s %s %s" % (r.seconds, r.manifest.get("status"), tab))
+            # 283: ... nor the slower cores' time, the most of it: a read Windows keeps on its E-cores (their places and
+            # classes faked, as the cores 4 times slower - READ_PAGE_TEST_CORE_SPEED, the most core_speed says) on ten
+            # pages of 2 s of work each, far more than the read's 6 s, keeps its deadline and names what it did not reach
+            # (the step's own check gives the four times a read's time of its own; this one has the read's alone)
+            ten4 = os.path.join(tmp, "tables10-speed4.pdf")
+            table_pdf(ten4, pages=10)
+            r = run_read(ten4, env=dict(env, READ_PAGE_TEST_DEADLINE="6", READ_PAGE_TEST_MODEL_PATH=stubdir,
+                                        RP_STUB_BUSY="2", READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0",
+                                        READ_PAGE_TEST_WHERE="16,17,18,19", READ_PAGE_TEST_CORE_SPEED="4",
+                                        READ_PAGE_TRACE="1"))
+            tab = (r.manifest.get("signals") or {}).get("tables") or {}
+            sped = [x for x in r.err.decode("utf-8", "replace").splitlines()
+                    if x.startswith("RP_LOG event=pdf.tables ") and " speed=4.0" in x]
+            check("283: ... nor the slower cores' four times a fast core's time: ten pages of more work than a 6 s read "
+                  "has - the deadline holds, the pages not reached named",
+                  r.manifest.get("status") == "ok" and r.seconds < 10 and bool(sped)
+                  and str(tab.get("left") or "").endswith("-10"),
+                  "%.1f s %s %s %s" % (r.seconds, r.manifest.get("status"), tab, sped[:1]))
             # --alternate lays out what fits the read's time, and names the rest
             lp = os.path.join(tmp, "long.pdf")
             table_pdf(lp, pages=200)                         # 0.1-0.5 s a page: far more than 6 s

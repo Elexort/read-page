@@ -11,8 +11,10 @@
   shows, so a PDF's tables step planned its model processes for all 20 CPUs, ran 4-8 on 4 E-cores and took their
   crowding for other work's. The processes now say where their working thread runs; where nine in ten of their
   places are on the slower cores, the step plans for those (3 processes for 4 E-cores) and gives the model a fast
-  core's 10 s at those cores' pace, measured once a read (the fastest short runs on four P-cores and an E-core:
-  2.0-2.5 here). More tables for a little more time: on a quiet machine GPT-3 15.5 s against 15.1 s, 44 tables against
+  core's 10 s at those cores' pace, measured once a read (the fastest short runs on every P-core and an E-core, timed
+  by the thread's own cycles: 2.0-2.2 here on a quiet machine, 1.95-2.23 while other work holds half the P-cores,
+  where four P-cores measured alone read 1.03-1.14; with every P-core thread busy no core is free to measure on, and
+  it reads about 1.1, as the step was before). More tables for a little more time: on a quiet machine GPT-3 15.5 s against 15.1 s, 44 tables against
   42-43, grid200 22.9 s against 21.8 s, 116-122 tables against 90-97; with other background work on the E-cores
   17.9 against 16.3 s and 29.7 against 24.2 s, 44 against 34-43 and 146-147 against 77-87 tables. A read in the
   foreground, a CPU without E-cores and any other OS plan as before.

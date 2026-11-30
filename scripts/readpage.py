@@ -6957,10 +6957,11 @@ def tables_speed(pool=None):
 
 
 def tables_speed_cpus(pool=None):
-    """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: four of the
-    fastest class's physical cores, spread over them (a core other work holds, or the HT sibling of one, is slower:
-    the fastest of them is the class's pace), and a CPU of the slower class the places name most - the one of that
-    class the read's processes were on least, as a core they keep busy would be shared."""
+    """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: the fastest
+    class's physical cores, hostmem.CORE_SPEED_CORES at most, spread over them (a core other work holds, or the HT
+    sibling of one, is slower: the fastest of them is the class's pace - four alone, all held by a user's work in
+    another app, read 1.03-1.14, the wave C review's M1), and a CPU of the slower class the places name most - the one
+    of that class the read's processes were on least, as a core they keep busy would be shared."""
     classes = hostmem.cpu_classes()
     if len(set(classes.values())) < 2:
         return None
@@ -6976,7 +6977,8 @@ def tables_speed_cpus(pool=None):
     for c in sorted(c for c, k in classes.items() if k == fast):
         if cores.get(c, ("cpu", c)) not in {cores.get(d, ("cpu", d)) for d in firsts}:
             firsts.append(c)                   # (one logical CPU a physical core: its first)
-    return sorted({firsts[i * len(firsts) // 4] for i in range(min(4, len(firsts)))}), slow
+    n = min(hostmem.CORE_SPEED_CORES, len(firsts))
+    return sorted({firsts[i * len(firsts) // n] for i in range(n)}), slow
 
 
 def tables_note(change=None):
