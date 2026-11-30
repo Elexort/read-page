@@ -106,6 +106,10 @@
   `PYTHONFAULTHANDLER` and a SIGABRT, on Windows through the read's own `READ_PAGE_TEST_STACKS_AFTER` (a test hook a
   user never sets). A read that had ended while a process it started still held its output open is said so, and
   that process is not waited for. The wait itself is found and bounded next.
+- **The debug log asks no WMI** (KNOWN-ISSUES 407): with `READ_PAGE_DEBUG` or `READ_PAGE_DEBUG_DIR`, every read's run
+  line named the machine through `platform` - on Windows under Python 3.12 and newer four WMI queries, 47 ms a read,
+  and a COM thread left to the exit. The system and the machine come from `sys.getwindowsversion()` and the
+  environment now: 0.4 ms, the same strings.
 
 ## 0.5.2 - 2026-11-30
 
