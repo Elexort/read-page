@@ -283,8 +283,8 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   nav, an aside, a form, a search, banner or contentinfo region outside the article or main; a header or footer that
   no sectioning element holds and that does not hold the h1; a site's notice outside them - a region labelled Alert or
   Notice (NIH's "NIH Websites Are Changing" on PMC, though there the .gov banner's collapsed part, the page's own,
-  stands before it and stops the trim; a bare live region, role alert or status, is no such notice: a weather page's
-  warning is its own), a notice of 80 words or fewer about the visitor's browser that ends before the
+  stands before it and stops the trim - left so: no rule is made for one family of sites' banners; a bare live
+  region, role alert or status, is no such notice: a weather page's warning is its own), a notice of 80 words or fewer about the visitor's browser that ends before the
   page's first heading (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're using an
   outdated browser"; a help article's "update your browser" step after its title is the article's), chrome by its
   label and its words (KNOWN-ISSUES 423); a dialog, a template - and not in the rest of the page leaves
