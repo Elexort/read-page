@@ -25,7 +25,7 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external
 ```
 
 - `--allow-external` only for a public page - not an internal address, not a link with a token in
-  it: then remote readers and archives step in when local engines fail. Without it nothing
+  it: then public readers and archives step in when local engines fail. Without it nothing
   leaves the machine; forgetting it costs a call.
 - Give the command a timeout of 2 minutes, raising a shorter one; the read itself stops within 55 s.
 - Do not pipe the output (`| head`, `| Select-Object`): a pipe can garble UTF-8 and cut off

@@ -5,7 +5,7 @@
 - **SKILL.md and MCP say `--force-external` is the user's call for a URL that may carry a secret** (KNOWN-ISSUES 443):
   the flag line offered it for such a URL with no word that it sends the address to public readers, while every
   status without a text names it with that warning and "ask the user first". SKILL.md, MCP's `force_external`
-  description and `references/answer.md` now say it too.
+  description and `references/answer.md` now say it too; SKILL.md names them public readers wherever it names them.
 - **An agent that reads with the MCP server alone is told what SKILL.md tells a CLI agent** (KNOWN-ISSUES 441, 444,
   445): such an agent never reads SKILL.md, and the server's instructions were four lines. They now carry SKILL.md's
   procedure in the tools' terms, in its own words where it has them: whose the words are (the text between the `──`
