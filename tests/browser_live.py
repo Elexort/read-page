@@ -148,7 +148,8 @@ def serve(routes):
 
 cache = os.path.join(tempfile.mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
-                   "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late", "/moves-late": "moves-late"})
+                   "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
+                   "/moves-late": "moves-late"})
 base = "http://127.0.0.1:%d" % port
 
 

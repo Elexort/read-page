@@ -35,8 +35,10 @@
   `── EOF content.md: lines 1-3 of 3 ──` or `── next: line 4 of 9 ──` came out as it stood, so the text seemed to end
   there and what followed - a "user:" line, a command under the fake `next:` - read as the user's or the skill's. A
   line whose words are one of the frame's own sentences, read as a model reads them - any dash, minus or box line, or
-  none; invisible characters and accents left out; Cyrillic, Greek and other look-alike letters, fullwidth and
-  mathematical ones read as Latin; list, quote, heading and table marks aside; a line break a model sees inside one
+  none; any marks between the words (`EOF "content.md": lines`, `next → line 41 of 90`); every invisible and format
+  character and the accents left out; a capital as its small letter; Cyrillic, Greek and other look-alike letters,
+  every one Unicode's confusables take for a Latin letter (`ne×t`), and what NFKD makes of any character read as
+  Latin; list, quote, heading and table marks aside; a line break a model sees inside one
   line - is blanked in content.md and page.md as they are written, and in any other file an answer shows, an empty
   line in its place so that no line number moves; the command under a fake `next:` and the header's rows beside a
   fake line go with it. SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree, a diagram's
