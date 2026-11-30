@@ -196,7 +196,7 @@ whole page converted, menus first: the text then starts at the heading that says
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice, a region labelled Alert or Notice, a notice about the visitor's browser before the page's first heading -
+notice, a region labelled Alert or Notice, a banner's notice about the visitor's browser before the page's first heading -
 taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its label and its
 words, not for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker
 (KNOWN-ISSUES 423). A video read by its subtitles
@@ -324,6 +324,10 @@ parameter, a sharing or reset link, an opaque token of 32+ characters - stays lo
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
 `oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
+For such a URL the advice on a fragment, a refused browser or an empty text names no flag that
+would send it to a reader: it says that no public reader is asked, and why. Where no text is had
+at all - a wall, a page gone, a server's error - it names `--force-external` and says beside it
+that the URL may carry a secret and that the flag hands it to public services.
 
 Whatever a page does, the reader takes only http(s) - on every redirect, picture, meta refresh and
 browser request - and a public page never reaches into the local network. The browser of a public

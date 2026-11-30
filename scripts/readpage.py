@@ -3127,12 +3127,15 @@ _MD_HEADING = re.compile(r"(?m)^#{1,6}[ \t]+(.+?)[ \t#]*$")
 
 def front_matter(text):
     """A Markdown text's YAML front matter: (its title, the text after it). A site that answers with Markdown puts its
-    page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text."""
+    page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text.
+    The title line is split and stripped, not matched: a lazy group before `[ \\t]*$` backtracked over a padded title's
+    spaces - 32 000 took 2.2 s, three times a read (the merge review of 0.5.3, M4)."""
     m = _FRONT.match(text or "")
     if not m:
         return "", text or ""
-    t = re.search(r"(?m)^title:[ \t]*(.*?)[ \t]*$", m.group(1))
-    return (t.group(1).strip().strip("\"'") if t else ""), (text or "")[m.end():].lstrip("\r\n")
+    title = next((line[len("title:"):].strip().strip("\"'") for line in m.group(1).split("\n")
+                  if line.startswith("title:")), "")
+    return title, (text or "")[m.end():].lstrip("\r\n")
 
 
 def md_heading(text):
@@ -3585,11 +3588,39 @@ _NOSCRIPT_TAG = re.compile(r"(?i)<(/?)noscript\b[^>]*>")
 # a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
 _NOSCRIPT_OWN = re.compile(r"(?i)<(?:table|ul|ol|dl|pre|form|input|select|textarea|button)\b")
 _NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
-_NOSCRIPT_CODE = re.compile(r"(?is)<(style|script)\b.*?</\1\s*>")
+_NOSCRIPT_CODE_OPEN = re.compile(r"(?i)<(style|script)\b")
+_NOSCRIPT_CODE_CLOSE = re.compile(r"(?i)</(style|script)\s*>")
 _NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
                              r"|th|blockquote|figure|figcaption|main|nav|aside))\b[^>]*>")
 NOSCRIPT_NOTE_WORDS = 60       # a note is a sentence or two
 NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few words ("This video can not be played")
+
+
+def _noscript_code_out(inner):
+    """A <noscript>'s inside without its <style> and <script> elements, each a space: an opening goes to the first
+    closing of its name after it, and one never closed stays, as `(?is)<(style|script)\\b.*?</\\1\\s*>` had it - in one
+    scan, where the lazy group went to the inside's end for every opening never closed (8 000 took 1.3 s: the merge
+    review of 0.5.3, M4). The closings are listed once; a pointer for each name only moves on."""
+    closes = {"style": [], "script": []}
+    for m in _NOSCRIPT_CODE_CLOSE.finditer(inner):
+        closes[m.group(1).lower()].append((m.start(), m.end()))
+    if not closes["style"] and not closes["script"]:
+        return inner
+    at = {"style": 0, "script": 0}
+    out, pos = [], 0
+    for m in _NOSCRIPT_CODE_OPEN.finditer(inner):
+        if m.start() < pos:
+            continue                                        # inside the element just taken out
+        name = m.group(1).lower()
+        ends, i = closes[name], at[name]
+        while i < len(ends) and ends[i][0] < m.end():
+            i += 1
+        at[name] = i
+        if i == len(ends):
+            continue                                        # never closed: it stays as it came
+        out += [inner[pos:m.start()], " "]
+        pos = ends[i][1]
+    return "".join(out) + inner[pos:]
 
 
 def _noscript_note(inner):
@@ -3606,7 +3637,7 @@ def _noscript_note(inner):
     def plain(s):
         return re.sub(r"<[^>]+>", " ", _NOSCRIPT_BREAK.sub("\n", s))
 
-    text = plain(unescape(plain(_NOSCRIPT_CODE.sub(" ", inner))))              # Disqus escapes its link
+    text = plain(unescape(plain(_noscript_code_out(inner))))                   # Disqus escapes its link
     if "javascript" not in text.lower() or len(text.split()) > NOSCRIPT_NOTE_WORDS:
         return ""
     low = fold(" ".join(text.split()))
@@ -3639,18 +3670,6 @@ def noscript_note_texts(html):
     if not html or not re.search(r"(?i)<noscript", html):
         return []
     return [t for t in (_noscript_note(html[a:b]) for _s, a, b, _e in _noscripts(html)) if t]
-
-
-def noscript_notes_out(html):
-    """The page without its <noscript> notes that it needs JavaScript (_noscript_note)."""
-    if not html or not re.search(r"(?i)<noscript", html):
-        return html
-    out, pos = [], 0
-    for start, a, b, end in _noscripts(html):
-        if _noscript_note(html[a:b]):
-            out.append(html[pos:start])
-            pos = end
-    return "".join(out) + html[pos:] if out else html
 
 
 def noscript_notes(text, html, notes=None):
@@ -13053,8 +13072,7 @@ def read(args):
                               "(%s) through a redirect%s" % (
                                   browser_inside,
                                   "; rerun with %s to read it through a remote reader instead%s" % (
-                                      out_flag, " (the URL may carry a secret: %s)" % secret_why if secret_why else "")
-                                  if out_flag else ""))
+                                      out_flag, secret_beside(secret_why)) if out_flag else ""))
     elif manifest["status"] == "blocked":
         # --alternate is not named for a wall: on 8 walls in a read of 238 pages it opened none
         # (the browser had been at 6 already and met the same wall at the other 2), and agents
@@ -13064,8 +13082,7 @@ def read(args):
                 internal_why, "" if browser_ran or not browser_here
                 else "; --alternate re-reads it in the browser")
         elif out_flag:
-            manifest["advice"] = "rerun with %s to try a public reader%s" % (
-                out_flag, " (the URL may carry a secret: %s)" % secret_why if secret_why else "")
+            manifest["advice"] = "rerun with %s to try a public reader%s" % (out_flag, secret_beside(secret_why))
         elif not readers_ran and not args.force_external and "external" not in SKIP:
             manifest["advice"] = "the readers were not asked: rerun with --force-external"
         else:
@@ -13078,8 +13095,8 @@ def read(args):
         manifest["advice"] = "this page needs an account; this skill cannot sign in"
     elif manifest["status"] == "not_found":
         manifest["advice"] = ("the page is gone; the archive was tried" if external_allowed else
-                              "the page is gone; rerun with %s to try the archive" % out_flag if out_flag
-                              else "the page is gone")
+                              "the page is gone; rerun with %s to try the archive%s" % (out_flag, secret_beside(
+                                  secret_why)) if out_flag else "the page is gone")
     elif broke:
         manifest["advice"] = zip_advice(broke, local, word_count, transit, f.get("cut") == "step")
     elif pdf_broken:
@@ -13100,29 +13117,29 @@ def read(args):
         elif browser_refused:
             # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
             manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
-                browser_refused, "; rerun with %s to try a public reader" % out_flag if out_flag else
-                "; the public readers had nothing either" if readers_ran else "")
+                browser_refused, out_step(out_flag, secret_why, "; rerun with %s to try a public reader")
+                or ("; the public readers had nothing either" if readers_ran else ""))
         elif browser_ran or not browser_here:
             # the browser has rendered it (or none is here): --alternate would only do it again
             manifest["advice"] = (("the page has no text as rendered: --screenshots shows what it draws"
                                    if browser_ran else "no text in it" if local else "the server's page has no text")
-                                  + (", or rerun with %s to try a public reader" % out_flag if out_flag else ""))
+                                  + out_step(out_flag, secret_why, ", or rerun with %s to try a public reader"))
         else:
-            manifest["advice"] = "try --alternate (it renders the page in the browser)" + (
-                " or " + out_flag if out_flag else "")
+            manifest["advice"] = "try --alternate (it renders the page in the browser)" + out_step(
+                out_flag, secret_why, " or %s")
     elif manifest["status"] == "error" and network_fail:
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
                               "(a failure is not cached)%s"
-                              % (", or rerun with %s to try a reader or the archive" % out_flag
-                                 if out_flag else ""))
+                              % (", or rerun with %s to try a reader or the archive%s" % (
+                                  out_flag, secret_beside(secret_why)) if out_flag else ""))
     elif manifest["status"] == "error" and cut:
         manifest["advice"] = ("%s before the page arrived: --refresh tries again, --download waits as "
                               "long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "error" and by_code == "error" and not network_fail:
         manifest["advice"] = ("the server answered HTTP %s; its own page is the text. Retry later%s"
-                              % (source_code, ", or rerun with %s for an archived copy" % out_flag
-                                 if out_flag else ""))
+                              % (source_code, ", or rerun with %s for an archived copy%s" % (
+                                  out_flag, secret_beside(secret_why)) if out_flag else ""))
     elif cut and source != "http":
         manifest["advice"] = ("the %s was still sending when its time ran out, so the text may stop "
                               "early: --refresh tries again" % SOURCE_NAMES.get(source, source))
@@ -13234,6 +13251,28 @@ def read(args):
     rc = finish(workdir, manifest, t0, args, content_path)
     trace("phase", total=int((now() - t0) * 1000))
     return rc
+
+
+def secret_beside(secret_why):
+    """What goes beside a flag that would send the address to public services, when it may carry a secret: that it may,
+    and that the flag hands it to them. Where no text is had at all - a wall, a page gone, a server's error, a redirect
+    into the local network - the advice names --force-external, the user's choice to make; a gone page's and a failed
+    read's advice named it with no word of the secret (the merge review of 0.5.3, the lead's call). A text or an empty
+    page names no flag there (out_step, fragment_advice). "" for an address that may carry none."""
+    return " (the URL may carry a secret: %s - the flag hands it to public services)" % secret_why if secret_why else ""
+
+
+def out_step(out_flag, secret_why, said):
+    """An empty text's step to a public reader: `said` % the flag that would take the address to one (--allow-external,
+    or --force-external) - for an address that may carry a secret, no flag but why no public reader is asked: an agent
+    that does what advice: names would send the token to four services (a share link's empty shell whose CDN refused
+    the browser named --force-external: the merge review of 0.5.3, M3; the fragment advice since the review of the
+    0.5.2 fixes, I3). "" where no flag would: the readers were allowed, or the host is internal."""
+    if not out_flag:
+        return ""
+    if secret_why:
+        return "; no public reader is asked, as the URL may carry a secret (%s)" % secret_why
+    return said % out_flag
 
 
 def refused_said(code, readers_ran, internal_why, secret_why):

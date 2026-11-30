@@ -9,8 +9,8 @@ box, a Wikipedia table of contents: such blocks stood first, before the page's o
 
 The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
 article or main; a header or footer that no article, aside, main, nav or section holds; a site's notice outside
-them - a region labelled Alert or Notice, a short notice about the visitor's browser before the page's first heading
-(KNOWN-ISSUES 423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole
+them - a region labelled Alert or Notice, a short notice about the visitor's browser in a banner's box before the
+page's first heading (KNOWN-ISSUES 423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole
 page, a header around the article), or is a header or banner that holds the h1 (an article's header, its
 standfirst in it) or a template the browser shows (a declarative shadow root). Nothing is the chrome for being
 hidden: a collapsed section, an inactive tab, a select, an element with the `hidden` attribute are the page's (the
@@ -35,13 +35,21 @@ SECTIONING = ("article", "aside", "main", "nav", "section")
 OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
 # a site's notice outside the article: NIH's "NIH Websites Are Changing" on every PMC page, a `role=region` labelled
 # "Alert" between the .gov banner and the header (STRESS-FINDINGS 44, KNOWN-ISSUES 423)
-# a bare live region (role alert or status) is no such notice: a weather page's warning is its own (the critical review)
-ALERT_LABEL = re.compile(r"(?i)^\s*(site[- ]wide\s+)?(alerts?|notices?|announcements?|notifications?)\s*$")
+# a bare live region (role alert or status) is no such notice: a weather page's warning is its own (the critical review).
+# Only the labels measured: a course page's region labelled Announcements and a status page's Notifications (today's
+# incidents) are the page's (the merge review of 0.5.3, M1)
+ALERT_LABEL = re.compile(r"(?i)^\s*(site[- ]wide\s+)?(alerts?|notices?)\s*$")
 # ... and a notice about the visitor's browser, no part of any article: nature.com's "grade C" banner ("You are using a
 # browser version with limited support for CSS"), GOG's "you're using an outdated browser" (STRESS-FINDINGS 31, 44;
 # KNOWN-ISSUES 423). Its element is chrome by its words, and only before the page's first heading: a help article's
-# step "update your browser" after its title is the article's (the critical review)
+# step "update your browser" after its title is the article's (the critical review). It is a banner's box, never a
+# paragraph of the page's flow: a news story's lede "Microsoft ends support for its outdated browser" went (the merge
+# review of 0.5.3, M1) - a role, a class or id, or a close control says it is one (nature's `c-grade-c-banner`, GOG's
+# `old-browser`)
 BROWSER_WORDS = 80             # a notice is a sentence or two; an article about browsers runs longer, or holds the h1
+BANNER_ROLES = ("alert", "alertdialog", "status", "banner")
+BANNER_MARK = re.compile(r"(?i)banner|notice|alert|warn|browser|outdated|upgrade|unsupported")
+_CLOSE = re.compile(r"(?i)\b(?:close|dismiss)\b|^\s*[x×✕✖]\s*$")
 BROWSER_NOTICE = re.compile(
     r"(?i)browser version with limited support|(?:outdated|out[- ]of[- ]date|unsupported|obsolete)\s+(?:web\s+)?browser"
     r"|browser\s+(?:version\s+)?(?:is\s+)?(?:outdated|out of date|too old|not (?:fully )?supported|no longer supported)"
@@ -52,11 +60,25 @@ BROWSER_NOTICE = re.compile(
 _BROWSER_WORD = re.compile(r"(?i)browser|navigateur|navegador|браузер")
 
 
+def _banner(src, el):
+    """The element is a banner by its role, its class or id (BANNER_MARK), or a close control in it (a button or link
+    named or labelled close or dismiss, or a lone x)."""
+    if el.get("role").lower() in BANNER_ROLES or BANNER_MARK.search(el.get("class") + " " + el.get("id")):
+        return True
+    for k in tabs._descendants(el):
+        if k.tag in ("button", "a") or k.get("role").lower() == "button":
+            said = " ".join((k.get("aria-label"), k.get("title"), k.get("class")))
+            if _CLOSE.search(said) or (k.end is not None and _CLOSE.search(tabs._text(src, k))):
+                return True
+    return False
+
+
 def _browser_notice(src, el, titled_paths=(), first_heading=None):
     """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else - not a
-    heading, not inside an element that holds the page's h1 (a post about outdated browsers is the page's own), and
-    ended before the page's first heading: a page with no heading has none."""
-    if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article") or (
+    heading or a paragraph, not inside an element that holds the page's h1 (a post about outdated browsers is the
+    page's own), a banner by its role, class or close control (_banner), and ended before the page's first heading: a
+    page with no heading has none."""
+    if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article", "p") or (
             re.match(r"h[1-6]$", el.tag)) or first_heading is None or el.end > first_heading:
         return False
     p = el.parent
@@ -67,7 +89,7 @@ def _browser_notice(src, el, titled_paths=(), first_heading=None):
     if not _BROWSER_WORD.search(src[el.start:el.end]):
         return False
     t = tabs._text(src, el)
-    return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t))
+    return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t)) and _banner(src, el)
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
 # a region's text as a reader sees it, a template's included: tabs._text drops what a <template> holds
