@@ -90,36 +90,37 @@ def page_base(html, url):
     return url or ""
 
 
-_LONE_HEADING = re.compile(r"^(#{1,6})[ \t]*$")
-_NOT_A_TITLE = re.compile(r"^\s*(#|```|~~~|\||>|!\[|[*+-]\s|\d+[.)]\s)")
+_HEAD_TAG = re.compile(r"(?i)<(/?)h([1-6])\b[^>]*>")
+# the block elements html2text ends a heading's line at: inside an <h1>-<h6> they hold the heading's own words
+_HEAD_BLOCK = re.compile(r"(?i)</?(?:div|p|section|header|footer|article|aside|nav|figure|figcaption|blockquote|ul|ol"
+                         r"|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|br|hr)\b[^>]*>")
 
 
-def headings_whole(md):
-    """A heading whose words html2text put on a line of their own, after a lone `#`: `<h1><div>What's the best form of
-    transport from Narita Airport to Shinjuku?</div></h1>` came as `# ` and the question as a paragraph (Wanderlog's
-    question page, KNOWN-ISSUES 421). The `#` takes the line of words after it; not inside a code block, and not a list,
-    a table, a quote, a picture or another heading."""
-    if not md or not re.search(r"(?m)^#{1,6}[ \t]*$", md):
-        return md
-    lines = md.split("\n")
-    out, fence, i = [], "", 0
-    while i < len(lines):
-        line = lines[i]
-        s = line.strip()
-        if s.startswith(("```", "~~~")):
-            fence = "" if fence and s.startswith(fence) else (fence or s[:3])
-        m = None if fence else _LONE_HEADING.match(line)
-        if m:
-            j = i + 1
-            while j < len(lines) and not lines[j].strip() and j - i < 3:
-                j += 1
-            if j < len(lines) and lines[j].strip() and not _NOT_A_TITLE.match(lines[j]) and len(lines[j]) <= 300:
-                out.append("%s %s" % (m.group(1), lines[j].strip()))
-                i = j + 1
-                continue
-        out.append(line)
-        i += 1
-    return "\n".join(out)
+def headings_unwrapped(html):
+    """The HTML with the block elements inside each <h1>-<h6> unwrapped, for html2text: it wrote `<h1><div>What's the
+    best form of transport from Narita Airport to Shinjuku?</div></h1>` as a lone `#` and the question as a paragraph
+    of its own (Wanderlog's question page, KNOWN-ISSUES 421) - and the same lone `#` for an empty heading (an icon, a
+    logo, an anchor), so no lone `#` can be joined to the line after it: welt.de's paragraph became a heading so. A
+    heading's tags are paired in one pass, each opening with the next closing of its level (one left open is passed
+    over at the next opening), linear in the page."""
+    if not html or "<h" not in html and "<H" not in html:
+        return html
+    out, pos, opened = [], 0, None
+    for m in _HEAD_TAG.finditer(html):
+        if not m.group(1):
+            opened = (m.end(), m.group(2))
+        elif opened is not None and m.group(2) == opened[1]:
+            a, b = opened[0], m.start()
+            inner = html[a:b]
+            if _HEAD_BLOCK.search(inner):
+                out.append(html[pos:a])
+                out.append(_HEAD_BLOCK.sub(" ", inner).strip())     # "# Title", not "#  Title"
+                pos = b
+            opened = None
+    if not out:
+        return html
+    out.append(html[pos:])
+    return "".join(out)
 
 
 def html2text_full(html, vis=None, base=""):
@@ -136,8 +137,8 @@ def html2text_full(html, vis=None, base=""):
         h = html2text.HTML2Text()
         h.body_width = 0
         h.baseurl = base or ""
-        out = h.handle(html)
-        out = headings_whole(re.sub(r"\n{3,}", "\n\n", out))
+        out = h.handle(headings_unwrapped(html))
+        out = re.sub(r"\n{3,}", "\n\n", out)
     except Exception:                                         # noqa: BLE001
         out = ""
     vis = visible_len(html) if vis is None else vis
@@ -164,7 +165,7 @@ def readability_text(html, url=""):
         h = _h2t.HTML2Text()
         h.body_width = 0
         h.baseurl = page_base(html, url)
-        return headings_whole(h.handle(summary).strip())
+        return h.handle(headings_unwrapped(summary)).strip()
     except Exception:                                         # noqa: BLE001
         return ""
 

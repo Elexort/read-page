@@ -180,21 +180,36 @@ else:
     check.skip("html2text resolves links and pictures against <base href>", "no html2text here")
 check("without <base href> the base is the page's address",
       engines.page_base("<p>x</p>", "https://example.org/a/b") == "https://example.org/a/b", "")
-# Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44)
+# Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44);
+# html2text writes the same lone `#` for an empty heading, whose next line is no heading's (welt.de's paragraph)
 QUESTION = ("<!doctype html><html><head><meta charset='utf-8'><title>Q</title></head><body><main><h1 class='q'>"
             "<div class='mt-1'>QUESTION-TITLE What is the best way from the airport to the city?</div></h1><p>"
             + "An answer of the community, with the trains, the buses and their prices. " * 4 + "</p></main></body></html>")
+PARA = ("PARA-FIRST The council voted on Tuesday to close the bridge for repairs from March, and buses will run on the "
+        "old road while the work goes on.")
+EMPTY_HEADS = ("<h2></h2>", "<h2><span class='icon'></span></h2>",
+               "<h1><svg viewBox='0 0 10 10'><path d='M0 0h10v10z'/></svg></h1>", "<h3><a id='top'></a></h3>")
 if importlib.util.find_spec("html2text"):
     md = engines.html2text_full(QUESTION)
-    check("421: page.md: a heading whose words html2text put on the next line is one heading line",
+    check("421: page.md: a heading whose words stand in a block element inside it is one heading line",
           re.search(r"(?m)^# QUESTION-TITLE What is the best way", md) is not None and not re.search(r"(?m)^#\s*$", md),
           repr(md[:120]))
+    promoted = []
+    for head in EMPTY_HEADS:
+        md = engines.html2text_full("<!doctype html><html><head><title>T</title></head><body><main>%s<p>%s</p><p>%s"
+                                    "</p></main></body></html>" % (head, PARA, "The rest of the article goes on with its own words. " * 4))
+        if any(ln.startswith("#") and "PARA-FIRST" in ln for ln in md.split("\n")):
+            promoted.append(head)
+    check("... an empty heading (an icon, a logo, an anchor) before a paragraph leaves the paragraph a paragraph",
+          not promoted, str(promoted))
 else:
-    check.skip("421: page.md: a heading whose words html2text put on the next line is one heading line", "no html2text")
-joined = getattr(engines, "headings_whole", lambda s: None)
-check("... a lone `#` in a code block, or before a list, a table or a picture, stays as it is",
-      joined("```\n#\n\nnot a title\n```") == "```\n#\n\nnot a title\n```" and joined("#\n\n* item") == "#\n\n* item"
-      and joined("##\n\n| a | b |") == "##\n\n| a | b |" and joined("#\n\n![logo](l.png)") == "#\n\n![logo](l.png)", "")
+    check.skip("421: page.md: a heading whose words stand in a block element inside it is one heading line",
+               "no html2text")
+unwrap = getattr(engines, "headings_unwrapped", lambda s: None)
+odd = "<h2>open<p>x</p><h3>A<div>B</div></h3><p>text</p>"
+check("... the unwrapping is linear and keeps a heading left open as it is",
+      unwrap("<h2><div>A</div><br>B</h2>") == "<h2>A  B</h2>" and unwrap(odd) == "<h2>open<p>x</p><h3>A B</h3><p>text</p>"
+      and unwrap("<h1>" * 3000 + "x") == "<h1>" * 3000 + "x", "%r" % (unwrap(odd),))
 
 # ------------------------------------------------ tabs, collapsed sections and selects (KNOWN-ISSUES 256-258)
 # a tab set's labels were dropped with the buttons that hold them, and a hidden panel came with no word of it or
@@ -475,6 +490,16 @@ else:
     check("... a text whose fences have their blank lines is left as it is, and so is the code inside a fence",
           getattr(blockrule, "fences_apart", lambda s: None)(flat) == flat
           and getattr(blockrule, "fences_apart", lambda s: None)("```\na\n```\n") == "```\na\n```\n", "")
+    # a docs page about Markdown shows a fence inside a longer one: CommonMark closes a fence only on a line of its own
+    # character, as many or more, and nothing else (the critical review)
+    shown = {"a four-backtick block showing a fence": "Write it so:\n\n````markdown\n```python\nprint(1)\n```\n````\n\nDone.",
+             "a ~~~ block showing a ``` fence": "Write it so:\n\n~~~\n```\nprint(1)\n```\n~~~\n\nDone.",
+             "a code line that starts ```python": "Shell:\n\n```\n```python is how a fence opens\nnext line\n```\n"}
+    moved = [k for k, md in shown.items() if getattr(blockrule, "fences_apart", lambda s: s)(md) != md]
+    nested = "````\n```python\nx = 1\n\ny = 2\n```\n````\n\nAfter."
+    check("... a fence shown inside a longer block is code: nothing inside changes, and the block is one block",
+          not moved and blockrule.blocks(nested) == [nested[:nested.index("\n\nAfter")], "After."]
+          and len(blockrule.blocks("```x``` is inline code\n\nNext.")) == 2, "%s | %r" % (moved, blockrule.blocks(nested)))
 
 # ------------------------------------------------ a price card's lines (KNOWN-ISSUES 335)
 # trafilatura kept Shockbyte's plans as headings and dropped each card's short lines - its memory, its price - and the
@@ -578,7 +603,7 @@ else:
              "</main></body></html>")
     text = "\n\n".join(["### ALERT-HEAD Websites Are Changing", "  * [Get the latest updates](/u)", "# Article", body_md])
     got, info = sitechrome.lead(text, alert)
-    check("423: a site's notice outside the article - a region labelled Alert, role alert or status - before the text "
+    check("423: a site's notice outside the article - a region labelled Alert - before the text "
           "goes", got.startswith("# Article") and info["blocks"] == 2, "%s | %r" % (info, got[:60]))
     inside = alert.replace("<main><article><h1>Article</h1>", "<main><article><h1>Article</h1><div role='status'>"
                                                               "<p>STATUS-NOTE the article was updated today.</p></div>")
@@ -588,8 +613,8 @@ else:
 # ------------------------------------------------ a site's notice before the text (KNOWN-ISSUES 423)
 # nature.com's "grade C" banner ("You are using a browser version with limited support for CSS"), which its framework's
 # `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did: a notice about the visitor's browser,
-# no part of any article, is the site's chrome by its words - not for being hidden, which takes nothing out: a tab's or
-# a details' hidden text is the page's and stays (STRESS-FINDINGS 31, 44)
+# no part of any article, is the site's chrome by its words, not for being hidden: a tab's or a details' hidden text
+# is the page's and stays (STRESS-FINDINGS 31, 44)
 BANNER = ("BANNER-TEXT Thank you for visiting. You are using a browser version with limited support for CSS. To obtain "
           "the best experience, we recommend you use a more up to date browser.")
 BANNER_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story</title></head><body><div class='top'>"
@@ -633,6 +658,24 @@ if sitechrome is not None:
                         "year since it was released, and the sites you use stop testing it.", REPO1])
     check("... a post about outdated browsers, its h1 with it, is the page's", sitechrome.lead(text, ABOUT)[0] == text,
           "%r" % sitechrome.lead(text, ABOUT)[0][:60])
+    # the critical review: on a page with no <main> a help article's first step and a weather page's warning were taken
+    step = ("STEP-ONE First, update your browser to the latest version: an old one lacks the codecs the player needs.")
+    steps = ("STEP-TWO Clear the cache from the settings page, then close every window and open the player again; most "
+             "stutters stop there. STEP-THREE If they do not, turn off hardware acceleration in the settings.")
+    help_page = ("<!doctype html><html><head><meta charset='utf-8'><title>Help</title></head><body><div class='hc-header'>"
+                 "<h1>Videos stutter or do not play</h1></div><div class='hc-body'><p>" + step + "</p><p>" + steps +
+                 "</p><p>" + REPO1 + "</p></div></body></html>")
+    text = "\n\n".join([step, steps, REPO1])
+    warn = ("WARNING-TEXT Severe thunderstorm warning until 21:00 for the river valley: hail of three centimetres and "
+            "gusts of ninety kilometres an hour; stay indoors and away from trees.")
+    weather = ("<!doctype html><html><head><meta charset='utf-8'><title>Forecast</title></head><body><div "
+               "class='hazards' role='alert'><p>" + warn + "</p></div><div id='forecast'><h1>Seven-day forecast</h1>"
+               "<p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
+    text2 = "\n\n".join([warn, REPO1, REPO2])
+    check("... a help article's step to update the browser, after its title, and a weather warning in a bare role=alert "
+          "region are the page's own, with no <main> too", sitechrome.lead(text, help_page)[0] == text
+          and sitechrome.lead(text2, weather)[0] == text2,
+          "%r | %r" % (sitechrome.lead(text, help_page)[0][:40], sitechrome.lead(text2, weather)[0][:40]))
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +
@@ -878,6 +921,16 @@ try:
           and "Main Navigation" not in body and "SITE-MD-MORE" in body and "Main Navigation" in page
           and "outside the text" in r.text and "server:markdown" in r.text.split("\n")[0],
           "%r | %s" % (body[:90], r.text.split("\n")[:3]))
+    # the critical review: the heading's regex backtracked cubically on a line of long spaces (3.2 KB: a 30 s read);
+    # markdown_menus reads a heading line by answer.heading_of, the one linear parser (KNOWN-ISSUES 395)
+    spaced = ("---\ntitle: Report\n---\n\n# a" + " " * 1200 + "x\n\n" + SITE_MD_MENUS + "\n\n## Report ##\n\n"
+              + EN * 20)
+    t0 = time.time()
+    cut, cut_info = readpage.markdown_menus(spaced)
+    took = time.time() - t0
+    check("422: ... a heading line of long spaces is read in linear time, and the title's heading with its closing #s "
+          "is where the text starts", took < 0.2 and cut_info["blocks"] > 0 and "\n## Report ##" in cut
+          and "# a " not in cut, "%.2f s, %s" % (took, cut_info))
     r = run_read(s.url("/site-md-own"), env={"READ_PAGE_SKIP": "browser"})
     check("... a site's Markdown with a paragraph of its own before the menus is left as it came",
           r.file("content.md").startswith("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD")
@@ -904,6 +957,27 @@ try:
           and out(profile) == profile and out("<noscript>Enable JavaScript.</noscript>x") == "x"
           and out("<noscript>To play this video you need to enable JavaScript in your browser. This video can not be "
                   "played</noscript>y") == "y", "")
+    # a chart's fallback: "This interactive chart requires JavaScript. The figures:" and a table of them - the page's
+    # own figures, in page.md and wherever an extractor kept them (the critical review)
+    chart = ("<noscript><p>This interactive chart requires JavaScript. The figures:</p><table><tr><th>Year</th><th>Rate"
+             "</th></tr><tr><td>2023</td><td>4.1%</td></tr><tr><td>2025</td><td>5.2%</td></tr></table></noscript>")
+    figures = "<noscript><p>This chart needs JavaScript. In 2025 the rate was 5.2 per cent.</p></noscript>"
+    chart_page = ("<!doctype html><html><head><title>Rates</title></head><body><main><h1>Unemployment</h1><p>INTRO "
+                  + EN * 3 + "</p>" + chart + "<p>AFTER " + EN * 3 + "</p></main></body></html>")
+    md = engines.html2text_full(chart_page) if importlib.util.find_spec("html2text") else ""
+    kept = getattr(readpage, "noscript_notes", lambda t, h: (None, None))(md, chart_page)[0] if md else ""
+    check("418: a <noscript> fallback with the page's figures - a table of them, or a sentence - is no note: it stays",
+          out(chart + "x") == chart + "x" and out(figures + "y") == figures + "y" and (not md or "5.2%" in kept),
+          "page.md kept the table: %s" % (not md or "5.2%" in (kept or "")))
+    note = "<noscript>JavaScript is needed.</noscript>"
+    unclosed = "<p>" + EN + "</p>" + note + "<noscript><span>x</span>" * 4000 + "<p>" + EN + "</p>"
+    t0 = time.perf_counter()
+    texts = getattr(readpage, "noscript_note_texts", lambda h: None)(unclosed)
+    gone = out(unclosed)
+    took = time.perf_counter() - t0
+    check("... the <noscript> tags are paired in one pass: 4 000 never closed take no time (a lazy group scanned to "
+          "the page's end for each)", texts == ["JavaScript is needed."] and gone == unclosed.replace(note, "", 1)
+          and took < 0.2, "%.2f s, %r" % (took, (texts or [])[:2]))
     r = run_read(s.url("/linky"), env={"READ_PAGE_SKIP": "browser"})
     page = r.file("page.md")
     check("page.md is the whole page, menu included, though the text's absolute links are longer",

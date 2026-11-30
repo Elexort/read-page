@@ -95,6 +95,26 @@ TABS_SHELL = """<!doctype html><html><head><title>Plans</title></head><body><div
   "<div role='tabpanel' id='p1'><p>FREE-PANEL %s</p></div><div role='tabpanel' id='p2' hidden><p>DEV-PANEL %s" +
   "</p></div><div role='tabpanel' id='p3' hidden></div></main>"; }, 250);</script></body></html>""" % (
     WORDS, WORDS[:200], WORDS[:200])
+# a PDF's address that answers a page a browser passes before the file: PMC's supplementary PDF answered a proof of work
+# its script solves, a cookie, then the file (KNOWN-ISSUES 424). The page goes on to the file - a download - or, as
+# PMC's did when read live, leaves an empty document. Here, not in the offline suites: their CI jobs have no Playwright,
+# and Chrome's --dump-dom tells of no download and gives no cookies
+STEP_PAGE = ("<html><head><title>Preparing to download ...</title></head><body><div id='main'><h1>Preparing to "
+             "download ...</h1><p id='discl'><a href='/disclosure'>Vulnerability Disclosure</a></p></div><script>"
+             "setTimeout(function () { document.cookie = '%s=1; path=/; max-age=18000'; %s }, 300);"
+             "</script></body></html>")
+# each route its own cookie: this suite's reads share one cache, and so one jar
+STEP_THEN = {"step": ("step-load", "location.reload();"), "step-empty": ("step-empty", "document.open(); document.close();")}
+try:
+    import pymupdf
+    _doc = pymupdf.open()
+    _pg = _doc.new_page()
+    _pg.insert_text((72, 72), "STEP-PDF-MARKER the supplementary information of the article.", fontsize=11)
+    for _i in range(12):
+        _pg.insert_text((72, 100 + 18 * _i), "Line %d of the supplement, ordinary prose for the reader." % _i, fontsize=10)
+    STEP_PDF = _doc.tobytes()
+except ImportError:
+    STEP_PDF = b""
 
 # where the browser's page is, its own script says (the review of the 0.5.2 fixes, C1): a shell that names itself
 # another address of its site once drawn (history.replaceState), one that does so while its DOM is taken (the
@@ -137,9 +157,27 @@ VICTIM_SHELL = ("<!doctype html><html><head><title>Admissions</title></head><bod
 
 def serve(routes):
     class H(http.server.BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            if routes.get(self.path.split("?")[0]) in STEP_THEN:
+                return self.do_GET()
+            self.send_error(501)
+
         def do_GET(self):
             kind = routes.get(self.path.split("?")[0], "shell")
             cookie = self.headers.get("Cookie") or ""
+            if kind in STEP_THEN:
+                name = STEP_THEN[kind][0]
+                b, ctype = ((STEP_PDF, "application/pdf") if re.search(r"(?:^|;\s*)%s=1" % name, cookie)
+                            else ((STEP_PAGE % STEP_THEN[kind]).encode(), "text/html; charset=utf-8"))
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(b)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(b)
+                self.close_connection = True
+                return
             if kind == "gate":
                 body = GATE_ARTICLE if "pass=1" in cookie else GATE_SHELL
                 if "pass=1" not in cookie:
@@ -177,7 +215,9 @@ cache = os.path.join(tempfile.mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
                    "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
                    "/moves-late": "moves-late", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
-                   "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim"})
+                   "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim",
+                   "/articles/instance/8387230/bin/supplement_ESM.pdf": "step",
+                   "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty"})
 base = "http://127.0.0.1:%d" % port
 
 
@@ -323,6 +363,27 @@ waited = (m2.get("signals") or {}).get("browser_waited")
 check("a shell that mounts after the budget is still caught", m2.get("status") == "ok",
       "%s %s chars" % (m2.get("status"), (m2.get("content") or {}).get("chars")))
 check("the manifest says what the extra wait caught", bool(waited), str(waited))
+
+# the browser's download, or its emptied page, and the cookie its script set take the HTTP tier to the file
+for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pdf", "leaves an empty page")):
+    step_name = ("424: a PDF's address that answers a page a browser passes first (\"Preparing to download ...\", a "
+                 "script that sets a cookie and %s) is read as the PDF on the first read" % how)
+    if not STEP_PDF:
+        skip(step_name, "pymupdf is not installed in the suite's Python")
+        continue
+    ms = read("/articles/instance/8387230/bin/" + path, env_extra={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    step_text = ""
+    try:
+        with open(os.path.join(ms.get("dir") or "", "content.md"), encoding="utf-8") as fh:
+            step_text = fh.read()
+    except OSError:
+        pass
+    step_sig = ms.get("signals") or {}
+    check(step_name, ms.get("status") == "ok" and "STEP-PDF-MARKER" in step_text
+          and str((ms.get("content") or {}).get("engine") or "").startswith("document")
+          and "Preparing to download" in str(step_sig.get("browser_step")),
+          "%s | %s | %s | %s" % (ms.get("status"), (ms.get("chain") or {}).get("tried"), step_sig.get("browser_step"),
+                                 step_text[:60]))
 
 # --screenshots counts screens of a 1280x784 window; two are glued into one 1280x1568
 # picture when Pillow or PyMuPDF is there (READ_PAGE_SKIP=glue pretends neither is)

@@ -3170,8 +3170,10 @@ def markdown_menus(text):
     spans = blockrule.spans(rest)
     for n, (a, b) in enumerate(spans):
         block = rest[a:b]
-        m = re.match(r"#{1,3}\s+(.+?)\s*#*\s*$", block)
-        if m and "\n" not in block and plain(m.group(1)) == want:
+        # a heading line by answer's one parser, linear (a pattern with a lazy group before the closing spaces and #s
+        # held a read 30 s on a line of 3 200 spaces: the critical review, KNOWN-ISSUES 395 and 422)
+        h = answer.heading_of(block) if "\n" not in block else None
+        if h and h[0] <= 3 and plain(h[1]) == want:
             if n < MENUS_BEFORE_MIN:
                 return text, info
             gone, left = rest[:a], rest[a:]
@@ -3578,7 +3580,10 @@ def huge_page(html, url, inner=None):
     return page, ("full" if page.strip() else ""), ({"full": page} if page.strip() else {}), page
 
 
-_NOSCRIPT = re.compile(r"(?is)<noscript\b[^>]*>(.*?)</noscript\s*>")
+_NOSCRIPT_TAG = re.compile(r"(?i)<(/?)noscript\b[^>]*>")
+# a <noscript> that holds a table, a list, code, a form or a picture is a fallback of the page's own; a heading may be
+# a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
+_NOSCRIPT_OWN = re.compile(r"(?i)<(?:table|ul|ol|dl|pre|form|input|select|textarea|button)\b")
 _NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
 _NOSCRIPT_CODE = re.compile(r"(?is)<(style|script)\b.*?</\1\s*>")
 _NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
@@ -3590,10 +3595,12 @@ NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few wor
 def _noscript_note(inner):
     """The text of a <noscript>'s inside when it is a note that the page needs JavaScript, else "": it names
     JavaScript in any language, in 60 words or fewer, and says little of anything else; one that holds a picture or a
-    frame (a lazy picture's fallback), runs long, holds the page's own words beside the sentence (bsky.app's profile: its
-    name, handle and description) or a wall's words (Cloudflare's "Enable JavaScript and cookies to continue", which
-    the status reads) is no note."""
-    if _NOSCRIPT_MEDIA.search(inner):
+    frame (a lazy picture's fallback), a table, a list, code or a form, or figures beside its JavaScript sentences (a
+    chart's fallback: "This interactive chart requires JavaScript. The figures:" and its table - the critical review),
+    runs long, holds the page's own words beside the sentence (bsky.app's profile: its name, handle and description)
+    or a wall's words (Cloudflare's "Enable JavaScript and cookies to continue", which the status reads) is no note.
+    On wave C's 1 591 saved pages the rule finds the notes the first one did, 75 pages, and no other."""
+    if _NOSCRIPT_MEDIA.search(inner) or _NOSCRIPT_OWN.search(inner):
         return ""
 
     def plain(s):
@@ -3605,18 +3612,48 @@ def _noscript_note(inner):
     low = fold(" ".join(text.split()))
     if any(p in low for p in _WALL_STRONG):
         return ""
-    other = [p for p in re.split(r"[\n.!?。！？]+", text) if p.strip() and "javascript" not in p.lower()]
-    return text if len("".join("".join(other).split())) <= NOSCRIPT_OTHER_CHARS else ""
+    other = "".join(p for p in re.split(r"[\n.!?。！？]+", text) if p.strip() and "javascript" not in p.lower())
+    if re.search(r"\d", other):
+        return ""                                  # figures: a chart's fallback (the critical review)
+    return text if len("".join(other.split())) <= NOSCRIPT_OTHER_CHARS else ""
+
+
+def _noscripts(html):
+    """(start, inside's start, inside's end, end) of each <noscript> of the page: its tags paired in one pass, an
+    opening with the next closing, as a browser that runs scripts reads them (what stands between is text, another
+    opening too) - linear in the page, where a lazy group to the closing tag scanned to the page's end for each opening
+    never closed (the critical review)."""
+    out, opened = [], None
+    for m in _NOSCRIPT_TAG.finditer(html or ""):
+        if not m.group(1):
+            if opened is None:
+                opened = (m.start(), m.end())
+        elif opened is not None:
+            out.append((opened[0], opened[1], m.start(), m.end()))
+            opened = None
+    return out
+
+
+def noscript_note_texts(html):
+    """The texts of the page's <noscript> notes that it needs JavaScript (_noscript_note), found once a read."""
+    if not html or not re.search(r"(?i)<noscript", html):
+        return []
+    return [t for t in (_noscript_note(html[a:b]) for _s, a, b, _e in _noscripts(html)) if t]
 
 
 def noscript_notes_out(html):
     """The page without its <noscript> notes that it needs JavaScript (_noscript_note)."""
     if not html or not re.search(r"(?i)<noscript", html):
         return html
-    return _NOSCRIPT.sub(lambda m: "" if _noscript_note(m.group(1)) else m.group(0), html)
+    out, pos = [], 0
+    for start, a, b, end in _noscripts(html):
+        if _noscript_note(html[a:b]):
+            out.append(html[pos:start])
+            pos = end
+    return "".join(out) + html[pos:] if out else html
 
 
-def noscript_notes(text, html):
+def noscript_notes(text, html, notes=None):
     """The text without its blocks that are the words of a <noscript> note that the page needs JavaScript ("This site
     requires Javascript in order to view all its content", Disqus's "Please enable JavaScript to view the comments"): a
     browser with scripts never shows a <noscript>, and the extractors kept the sentence in whole texts - 7 of 1 364
@@ -3625,14 +3662,14 @@ def noscript_notes(text, html):
     36 words from one of 198. A block goes when its words are a note's and not the rest of the page's; never more than
     stays. Returns (text, info) as sitechrome.lead does."""
     info = {"blocks": 0, "bytes": 0, "words": 0}
-    if not (text or "").strip() or not html or not re.search(r"(?i)<noscript", html):
+    if not (text or "").strip() or not html:
         return text, info
-    notes = [t for t in (_noscript_note(m.group(1)) for m in _NOSCRIPT.finditer(html)) if t]
+    notes = noscript_note_texts(html) if notes is None else notes
     if not notes:
         return text, info
     note_ws = blockrule.words(" ".join(notes))
     note_runs, note_line = set(blockrule.runs(note_ws)), " %s " % " ".join(note_ws)
-    rest_ws = blockrule.words(visible_text(noscript_notes_out(html)))
+    rest_ws = blockrule.words(visible_text(html))           # the visible text has no <noscript> in it
     rest_runs, rest_line = set(blockrule.runs(rest_ws)), " %s " % " ".join(rest_ws)
     spans = blockrule.spans(text)
     gone = []
@@ -4006,13 +4043,20 @@ def lands_on_root(asked, final):
 CONSENT_GATE = re.compile(r"(?i)(?:^|[/.])(?:consent|privacy-?gate|cookie-?wall|cookie-?consent)(?:$|[/.?_-])")
 
 
+def _bare_host(netloc):
+    h = (netloc or "").rsplit("@", 1)[-1].split(":")[0].lower().rstrip(".")
+    return h[4:] if h.startswith("www.") else h
+
+
 def consent_gate(asked, final):
-    """The site's cookie consent page that the address redirected to - its host or path says consent or a privacy gate,
-    and its query names the page asked for, to go back to once a choice is made (DPG Media's
+    """The site's consent page that the address redirected to - its host or path says consent or a privacy gate, and
+    its query names the page asked for, to go back to once a choice is made (DPG Media's
     `myprivacy.dpgmedia.nl/consent?...&callbackUrl=https%3A%2F%2Fwww.ad.nl%2Fprivacy-gate%2F...` for AD, NU.nl, Parool,
-    RTL, Trouw, Volkskrant and Tweakers): a wall, named as one. The page comes after a cookie choice this skill does not
-    make; 19 of the 24 saved reads that ended there read `ok` with the gate's subscriptions and newsletters for text
-    (KNOWN-ISSUES 420). The wall's reason, or ""."""
+    RTL, Trouw, Volkskrant and Tweakers): a wall, named as one. The page comes after a choice this skill does not make
+    (a cookie choice there; an OAuth server's or a study's consent is one too); 19 of the 24 saved reads that ended there
+    read `ok` with the gate's subscriptions and newsletters for text (KNOWN-ISSUES 420). The query names the page by an
+    address of its host (or a subdomain's: a host is compared as a host, "t.co" is not in "microsoft.com") or by its
+    path, whole. The wall's reason, or ""."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
     if not b.netloc or (a.netloc.lower(), a.path, a.query) == (b.netloc.lower(), b.path, b.query):
         return ""
@@ -4022,13 +4066,15 @@ def consent_gate(asked, final):
     for _ in range(3):                         # the address to go back to, encoded once, twice, three times
         back = urllib.parse.unquote(back)
     back = back.lower()
-    host = a.netloc.lower().rsplit("@", 1)[-1].split(":")[0]
-    host = host[4:] if host.startswith("www.") else host
-    path = a.path.rstrip("/").lower()
-    if not ((host and host in back) or (len(path) > 1 and path in back)):
+    host, path = _bare_host(a.netloc), a.path.rstrip("/").lower()
+    named = {_bare_host(m.group(1)) for m in re.finditer(r"(?:https?:)?//([^/?#&\s\"'<>]+)", back)}
+    if not ((host and any(h == host or h.endswith("." + host) or "." in h and host.endswith("." + h) for h in named))
+            or (len(path) > 1 and re.search(re.escape(path) + r"/?(?:$|[?#&;\s\"'])", back))):
         return ""
-    return ("a cookie consent page: the address redirected to %s%s, which shows the page once a cookie choice is made, "
-            "and this skill makes none" % (b.netloc, b.path))
+    return ("a consent page: the address redirected to %s%s, which shows the page once a choice is made there, and this "
+            "skill makes none" % (b.netloc, b.path))
+
+
 THIN_APP_STATE = 40000
 _STATE_GLOBAL = re.compile(r"__NEXT_DATA__|__NUXT__|__INITIAL_STATE__|__APOLLO_STATE__|__PRELOADED_STATE__"
                            r"|window\.__[A-Za-z_]+\s*=\s*[\[{]")
@@ -12365,7 +12411,7 @@ def read(args):
     source, source_code = "http", f["status"]
     code_from = ""                                     # set when the code is not the text tier's own
     wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count)
-    # a redirect to the site's cookie consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
+    # a redirect to the site's consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
     # reader is asked where that is allowed, and the status says so
     gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
     wall_http = wall_http or gate_why
@@ -12709,12 +12755,13 @@ def read(args):
     # text and page.md lose its blocks; the extractors read the page as it came, so no pick changes by it (KNOWN-ISSUES
     # 418). Its words still count for the fragment line, as the chrome's do
     if html and text and source in ("http", "browser", "archive"):
-        text, notes_cut = noscript_notes(text, html)
+        notes = noscript_note_texts(html)
+        text, notes_cut = noscript_notes(text, html, notes)
         if notes_cut["blocks"]:
             lead_words += notes_cut["words"]
             manifest["chain"]["tried"].append("noscript:-%d" % notes_cut["blocks"])
-        if page_text and page_text is not text:
-            page_text = noscript_notes(page_text, html)[0]
+        if notes and page_text and page_text is not text:
+            page_text = noscript_notes(page_text, html, notes)[0]
 
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture
@@ -12776,7 +12823,7 @@ def read(args):
         wall_why = ("the browser and the public readers were refused (HTTP %s, %s), and the server's text is %d words"
                     % (sig_codes + (word_count,)))
     if not wall_why and source in ("http", "browser"):
-        # the text is the site's cookie consent page that the address redirected to (KNOWN-ISSUES 420)
+        # the text is the site's consent page that the address redirected to (KNOWN-ISSUES 420)
         wall_why = gate_why if source == "http" else consent_gate(url, browser_final) if is_page else ""
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in

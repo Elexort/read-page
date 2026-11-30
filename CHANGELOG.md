@@ -13,33 +13,44 @@
   public reader, which loads the page on its own side; for an address that may carry a secret it names no flag and
   says why.
 - **A paragraph right after a code block is a block of its own** (KNOWN-ISSUES 417): trafilatura 2.2 writes it on the
-  line after the closing fence, and the code check then took no such block; a blank line goes after the fence.
+  line after the closing fence, and the code check then took no such block; a blank line goes after the fence. A fence
+  closes by CommonMark's rule - a line of its own character, as many or more, and nothing else - so a four-backtick
+  block that shows a ``` fence (a docs page about Markdown) is one block, and nothing inside it changes.
 - **A `<noscript>` note that the site needs JavaScript is no part of the text** (KNOWN-ISSUES 418, row 333): NVIDIA's
   "This site requires Javascript in order to view all its content" stood in whole texts. The blocks of the text and
   page.md that are a `<noscript>` note's words - JavaScript named in a few words and little else - go; a picture's
-  fallback, a page's own fallback and a wall's words stay, and the extractors read the page as it came.
+  fallback, a page's own fallback (a table, a list, a form, figures: a chart's "requires JavaScript. The figures:"
+  and its table) and a wall's words stay, and the extractors read the page as it came. The tags are paired in one
+  pass: a page with 4 000 `<noscript>` never closed took 1.6 s a pass by a regex.
 - **A short page beside one menu is no fragment** (KNOWN-ISSUES 419): OPEC's press releases read `maybe a fragment:
   32%` because of a menu of 26 words; a menu of links under 80 words is a crumb for row 366's rule:
   of 260 saved reads with the line it clears 41, each whole by hand, and keeps every true fragment.
-- **A redirect to the site's cookie consent page is a wall** (KNOWN-ISSUES 420): DPG Media's articles (AD, NU.nl,
-  Parool, RTL, Trouw, Volkskrant, Tweakers) went to `myprivacy.dpgmedia.nl/consent` and read `ok` on its subscriptions
-  and newsletters. Such a redirect - a consent or privacy-gate address whose query names the page asked for - is
-  `blocked`, the reason naming the gate; the readers step in where allowed. Of 211 saved redirects it names the 24
-  DPG addresses alone.
-- **A heading whose words came on the next line is one heading** (KNOWN-ISSUES 421): Wanderlog's question was a lone
-  `#` and a paragraph in page.md.
+- **A redirect to the site's consent page is a wall** (KNOWN-ISSUES 420): DPG Media's articles (AD, NU.nl, Parool,
+  RTL, Trouw, Volkskrant, Tweakers) went to `myprivacy.dpgmedia.nl/consent` and read `ok` on its subscriptions and
+  newsletters. Such a redirect - a consent or privacy-gate address whose query names the page asked for, by an
+  address of its host (compared as a host: `t.co` is not in `microsoft.com`) or by its path whole - is `blocked`, the
+  reason naming the gate and that the page comes after a choice made there; the readers step in where allowed. Of 211
+  saved redirects it names the 24 DPG addresses alone.
+- **A heading whose words stand in a block element inside it is one heading line** (KNOWN-ISSUES 421): Wanderlog's
+  question, `<h1><div>...</div></h1>`, was a lone `#` and a paragraph in page.md. The block elements inside a heading
+  are unwrapped before html2text (page.md, readability's text); an empty heading (an icon, a logo, an anchor) stays
+  as it was, the paragraph after it a paragraph. On 1 591 saved pages 95 page.md change, each changed line a heading's
+  own words (a kicker and its title, Wiktionary's language headings, teasers' titles).
 - **A site's Markdown that is its whole page starts at its title** (KNOWN-ISSUES 422): cms.law answered Markdown with
   399 lines of menus before `# Numbers and Figures`; the menus before the heading that says the front matter's title
-  go to page.md alone.
+  go to page.md alone. Its heading lines are read by answer's one linear parser of a heading line (row 395): a
+  pattern that backtracked held a read 30 s on a line of 3 200 spaces before its last word.
 - **A site's notice before the text is the site's chrome** (KNOWN-ISSUES 423): nature.com's "grade C" banner ("You
   are using a browser version with limited support for CSS"), GOG's "you're using an outdated browser" and NIH's
-  "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert, role alert or status outside the
-  article, and a short notice about the visitor's browser, are chrome for the trim of a text's start - by their role
-  and their words: nothing leaves the text for being hidden (a tab's, a section's, a details' text is the page's).
+  "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert or Notice outside the article, and a
+  short notice about the visitor's browser before the page's first heading, are chrome for the trim of a text's start
+  - by their label and their words; a bare live region (a weather page's warning) and a help article's "update your
+  browser" step are the page's own.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
   "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read
   was `empty` and a second read got the PDF. The browser takes the step - the page goes on to a download, or leaves
-  an empty document -, and the server is asked again with its cookies.
+  an empty document -, and the server is asked again with its cookies. Its checks run in CI's browser job
+  (`tests/browser_live.py`).
 
 ## 0.5.2 - 2026-11-30
 

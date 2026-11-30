@@ -26,7 +26,9 @@ git-ignored, so a contributor may keep a file of their own under that name.
   the suites import the skill's modules, and a `__pycache__` beside them is listed to agents.
 - Offline: reading sources blocks images speed mcp_parallel timeouts deadline formats statuses
   security contract props fixes channel office_fixtures docreaders mcp_smoke setup_audit
-  environment cjk. Live: browser_live, sources_live.
+  environment cjk. Live: browser_live, sources_live. CI's offline jobs install no Playwright (their browser is
+  Chrome's `--dump-dom`: no download events, no cookies): a check that needs Playwright goes in
+  `tests/browser_live.py`, which CI's browser job runs (row 424's two are there).
 - On a machine where `readpage.py --setup` has run, every suite that starts `readpage.py` or the
   MCP server as a process tests the environment's engines (they go under its Python by
   themselves); in-process checks use the Python the suite runs in. `READ_PAGE_SKIP=env` runs a

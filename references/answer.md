@@ -169,7 +169,7 @@ so a file tool that stops at 2 000 still sees every word.
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`); or the site's cookie consent page that the address redirected to, its query naming the page asked for (DPG Media's `myprivacy.dpgmedia.nl/consent`: the page comes after a cookie choice this skill does not make, KNOWN-ISSUES 420) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
+| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`); or the site's consent page that the address redirected to, its query naming the page asked for (DPG Media's `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make, KNOWN-ISSUES 420) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
 | `login_required` | an account is needed (a password form with its sign-in label on a short page, a sentence of a wall - "sign in to continue", "for subscribers only" - in 20 languages, redirect to /login, 401/407) | not this skill: the user's own browser, or their paste |
 | `not_found` | 404 or a soft 404 (a 200 page that says it is not there, in 20 languages: in its title or heading, or with few words; the browser's page counts, and a site's Markdown answer or a reader's text by its front matter's title and first heading); a reader's copy that says the same is no rescue; the archive was tried with `--allow-external` | report it |
 | `empty` | no usable text: an app shell, an error stub, or a binary body; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its scripts fetch never came - `signals.loading`, quoted in `reason:`) | follow `advice`: `--alternate` when the browser has not rendered it, `--screenshots` when it has; for a file that is no archive, what reads it; for a loading message, a page behind a sign-in most often: "When nothing works" |
@@ -196,9 +196,10 @@ whole page converted, menus first: the text then starts at the heading that says
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice, a site-wide alert, a notice about the visitor's browser - taken from before the text's first block:
-`chain.tried` says `chrome:-N`). Nothing leaves the text for being hidden: a tab's, a collapsed section's or a closed
-details' text is the page's, under its marker (KNOWN-ISSUES 423). A video read by its subtitles
+notice, a region labelled Alert or Notice, a notice about the visitor's browser before the page's first heading -
+taken from before the text's first block: `chain.tried` says `chrome:-N`). A site's notice goes by its label and its
+words, not for being hidden: a tab's, a collapsed section's or a closed details' text is the page's, under its marker
+(KNOWN-ISSUES 423). A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`
 row is the uploader's description, below the transcript in `page.md` from the line it names. `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows

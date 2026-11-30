@@ -274,15 +274,19 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   engines 182 of defuddle's on 17 and 20 of trafilatura 2.2's on 2. page.md's copy is not the source: html2text
   puts a `<pre>` inside a list more than 4 spaces in (27 of 1 002 blocks came out too deep). trafilatura 2.2 writes
   the next paragraph on the line after a closing fence, which made the code and the paragraph one block: a blank line
-  goes after such a fence first (`blockrule.fences_apart`, KNOWN-ISSUES 417).
+  goes after such a fence first (`blockrule.fences_apart`, KNOWN-ISSUES 417). A fence opens and closes by CommonMark's
+  rule (`blockrule.fence_after`): a line of its own character, as many or more and nothing else, closes it, so a
+  four-backtick block that shows a ``` fence is one block of code.
 - **The site's chrome before the text goes** (`scripts/sitechrome.py`, after the block rule). An extractor keeps a
   template's `{{ message }}` (trafilatura, GitHub's), and the block rule puts back a block the text lacks, a site
   search's hint among them (statistik.at, the Bank of Russia): a block the page's HTML holds only in its chrome - a
   nav, an aside, a form, a search, banner or contentinfo region outside the article or main; a header or footer that
-  no sectioning element holds and that does not hold the h1; a site's notice outside them - a region labelled Alert,
-  role alert or status (NIH's "NIH Websites Are Changing" on PMC), a notice of 80 words or fewer about the visitor's
-  browser (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're using an outdated
-  browser"), chrome by its words (KNOWN-ISSUES 423); a dialog, a template - and not in the rest of the page leaves
+  no sectioning element holds and that does not hold the h1; a site's notice outside them - a region labelled Alert or
+  Notice (NIH's "NIH Websites Are Changing" on PMC; a bare live region, role alert or status, is no such notice: a
+  weather page's warning is its own), a notice of 80 words or fewer about the visitor's browser that ends before the
+  page's first heading (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're using an
+  outdated browser"; a help article's "update your browser" step after its title is the article's), chrome by its
+  label and its words (KNOWN-ISSUES 423); a dialog, a template - and not in the rest of the page leaves
   the text when it stands before the text's first block of the page's own. A region that holds a third of the
   text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never takes more
   than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count for the
@@ -295,11 +299,18 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
 - **A `<noscript>` note is no text** (`noscript_notes`, after the chrome's trim). NVIDIA's "This site requires
   Javascript in order to view all its content", Disqus' "Please enable JavaScript to view the comments": a browser
   with scripts never shows a `<noscript>`, and the extractors kept the sentence in whole texts. A note names
-  JavaScript in 60 words or fewer and says little else - not a lazy picture's fallback, not a page's own (bsky.app's
+  JavaScript in 60 words or fewer and says little else - not a lazy picture's fallback, not a page's own fallback (a
+  table, a list, code, a form, figures: a chart's "requires JavaScript. The figures:" and its table; bsky.app's
   profile beside "Enable JavaScript"), not a wall's words (Cloudflare's "Enable JavaScript and cookies to continue",
   which the status reads) -, and a block of the text or `page.md` that is a note's words and not the rest of the
-  page's goes. The extractors read the page as it came: taken out of the HTML before them, a Yahoo News page's note
-  had tipped its pick from a text of 198 words to one of 36 (KNOWN-ISSUES 418).
+  page's goes. The `<noscript>` tags are paired in one pass, as a browser that runs scripts reads them. The extractors
+  read the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick from a
+  text of 198 words to one of 36 (KNOWN-ISSUES 418).
+- **A heading's words are its line** (`engines.headings_unwrapped`, page.md and readability's text). html2text ends a
+  heading's line at a block element inside it: Wanderlog's `<h1><div>question</div></h1>` came as a lone `#` and the
+  question as a paragraph. The block elements inside each `<h1>`-`<h6>` are unwrapped first; an empty heading (an
+  icon, a logo, an anchor) stays as html2text writes it, the paragraph after it a paragraph. On 1 591 saved pages 95
+  page.md files change, each changed line a heading's own words (KNOWN-ISSUES 421).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a
