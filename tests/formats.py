@@ -170,6 +170,35 @@ PAIRED = [("Task", "Metric", "Score"), ("LAMBADA", "acc", "68.0"), ("LAMBADA", "
 PAIRED_GRID = {"xs": [70, 190, 300, 420], "ys": [140, 158, 194, 212, 246]}
 
 
+# KNOWN-ISSUES 323: two rows of the page in one row of the model's grid where the upper has empty cells (IRENA's wind
+# table: Djibouti's figures in its last columns alone, Egypt's in all), and the first row holding the header's years
+# over the first row's totals (IRENA's "CAP (MW) World | 2016 467 316"); a mean over its deviation in one cell is one
+# row. Rows of (x, text) at their own heights; the grid's rows hold Djibouti and Egypt as one, and the header and
+# World as one
+SPAN_ROWS = [(151, [(72, "CAP (MW)"), (200, "2016"), (260, "2017"), (320, "2018")]),
+             (163, [(72, "World"), (200, "467 316"), (260, "487 000"), (320, "503 412")]),
+             (181, [(72, "Algeria"), (200, "10"), (260, "12"), (320, "14")]),
+             (199, [(72, "Djibouti"), (320, "20")]),
+             (211, [(72, "Egypt"), (200, "755"), (260, "1 130"), (320, "1 640")]),
+             (229, [(72, "Base"), (200, "27.3"), (260, "28.1"), (320, "26.9")]),
+             (241, [(200, "(0.4)"), (260, "(0.3)"), (320, "(0.5)")]),
+             (259, [(72, "Eritrea"), (200, "1"), (260, "1"), (320, "1")])]
+SPAN_GRID = {"xs": [70, 190, 250, 310, 420], "ys": [140, 170, 188, 218, 248, 266]}
+
+
+def span_rows_pdf(path):
+    import pymupdf
+    doc = pymupdf.open()
+    pg = doc.new_page()
+    pg.insert_text((72, 100), "SPAN-INTRO the paragraph before the table.", fontsize=10)
+    for y, row in SPAN_ROWS:
+        for x, cell in row:
+            pg.insert_text((x, y), cell, fontsize=8)          # rows 12 pt apart, a gap between them (IRENA's: 1 pt)
+    pg.insert_text((72, 300), "SPAN-OUTRO the paragraph after the table.", fontsize=10)
+    doc.save(path)
+    doc.close()
+
+
 def paired_pdf(path):
     import pymupdf
     doc = pymupdf.open()
@@ -640,6 +669,33 @@ try:
         check("... and a label of two lines beside one value stays one row (its lines are no items of one kind)",
               any("Average number of" in ln and "co-occurrences" in ln and "17.5" in ln
                   for ln in out_p.splitlines() if ln.startswith("|")), repr(out_p[-200:]))
+        # KNOWN-ISSUES 323: two rows of the page in one row of the grid whose upper has empty cells, and the header's
+        # years over the first row's totals
+        spd = os.path.join(tmp, "span-rows.pdf")
+        span_rows_pdf(spd)
+        os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(SPAN_GRID))
+        sys.modules["pymupdf4llm"] = stub
+        try:
+            ds_ = pymupdf.open(spd)
+            plain_s = ds_[0].get_text()
+            out_s, n_s, _notes = pt.page_tables(ds_, 0)
+        finally:
+            for k in ("RP_STUB_TABLE", "RP_STUB_GRID"):
+                os.environ.pop(k, None)
+            if real4llm is not None:
+                sys.modules["pymupdf4llm"] = real4llm
+            else:
+                sys.modules.pop("pymupdf4llm", None)
+        out_s = out_s or ""
+        check("323: two rows of the page in one row of the grid are two where the upper's figures stand in its last "
+              "columns alone (IRENA's \"Djibouti Egypt\"), and the header's years are a row of their own over the first "
+              "row's totals (\"CAP (MW) World | 2016 467 316\")",
+              n_s == 1 and "| Djibouti |  |  | 20 |" in out_s and "| Egypt | 755 | 1 130 | 1 640 |" in out_s
+              and "| CAP (MW) | 2016 | 2017 | 2018 |" in out_s and "| World | 467 316 | 487 000 | 503 412 |" in out_s
+              and wordbag(out_s) == wordbag(plain_s), repr(out_s[:700]))
+        check("... and a mean over its deviation beside one name stays one row",
+              any("Base" in ln and "27.3" in ln and "(0.4)" in ln for ln in out_s.splitlines() if ln.startswith("|")),
+              repr(out_s[-300:]))
         # KNOWN-ISSUES 209: two columns of the page in one column of the model's grid are two again
         cols = {}
         for key, rows_c, grid_c in (("merged", MERGED, MERGED_GRID), ("one", ONE_NAME, TWO_GRID),

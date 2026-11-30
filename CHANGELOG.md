@@ -154,6 +154,14 @@
   (kana from the page's own `jpn`); the same pictures' text stands; OCR 21-35 % faster. Made Russian pictures on an
   English page read as before, 5 of 6 (a table of short words not), Chinese 2 of 3 (a one-line banner not). `--ocr N`
   alike.
+- **Two rows of a PDF's table that the model's grid holds as one are two** (KNOWN-ISSUES 323, in part): IRENA's
+  wind table read `Djibouti Egypt | 755 | ... | 20 1 640` - Djibouti's figures stand in the last columns alone, and
+  `split_rows` asked every cell for a line beside each of the anchor's - and its first row glued the years to
+  World's totals (`CAP (MW) World | 2016 467 316`), a row it never split. A row is split where each line of every
+  cell stands beside one of the anchor's - an empty cell no bar - and a cell of words holds two of them; the first
+  row too where its anchor is numbers alone. On the corpus's 111 tables, with no time limit: none worse; GPT-3's
+  Table H.1 three pairs of rows and the WHO sitrep's Indonesia and Sri Lanka come apart. JR East's labels that span
+  several rows stay planned.
 
 ## 0.5.2 - 2026-11-30
 
