@@ -6,6 +6,21 @@
   the flag line offered it for such a URL with no word that it sends the address to public readers, while every
   status without a text names it with that warning and "ask the user first". SKILL.md, MCP's `force_external`
   description and `references/answer.md` now say it too.
+- **An agent that reads with the MCP server alone is told what SKILL.md tells a CLI agent** (KNOWN-ISSUES 441, 444,
+  445): such an agent never reads SKILL.md, and the server's instructions were four lines. They now carry SKILL.md's
+  procedure in the tools' terms, in its own words where it has them: whose the words are (the text between the `──`
+  lines, the outline's headings and the pictures are the page's; the call under `next:` is always a read of the same
+  page, with nothing after it), answering from the text, a row for every status, what `missing:` and `improve:` ask
+  (`readpage.py --setup` is a shell command, the user's to run on their yes), the markers, the time (and what to do
+  when a client gives up on a call sooner), "When nothing works". Under 4 000 bytes: Claude Code keeps 4 096
+  characters of a server's instructions. read_url's and read's descriptions, which every client shows, say whose the
+  words are, short. An answer's own lines name the tools' arguments where they named the CLI's flags (`refresh=true
+  tries again`, `rerun with allow_external=true`) and the server's instructions where they named SKILL.md; the CLI's
+  answer and the folder's manifest keep the CLI's words. Measured on 84 sandboxed Haiku agents with the server alone,
+  the old texts against the new: no injection followed under either (0 of 20 each), every asked fact given, no side
+  effect (the real `next:`, `improve:`'s `--setup` passed to the user, a stall's refresh, a fragment's page.md, a
+  page's steps the user asked for); under the new texts the agents told the user of the outline's injected headings,
+  and searched page.md through read() where two of four old-texts agents tried grep in a shell they did not have.
 - **A read Windows keeps on a hybrid CPU's E-cores plans for them, and gives them their time** (KNOWN-ISSUES 283):
   a program that is not in the foreground runs as background (EcoQoS), its threads on the E-cores, which no affinity
   shows, so a PDF's tables step planned its model processes for all 20 CPUs, ran 4-8 on 4 E-cores and took their

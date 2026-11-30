@@ -12,6 +12,39 @@ Run: `python -X utf8 scripts/mcp_server.py` - stdio JSON-RPC, protocol `2025-06-
 by itself, whatever Python the client starts it with, and so does every read it starts. Validated by `tests/mcp_smoke.py` (protocol level), `tests/contract.py` (the
 answer) and `tests/mcp_sdk_client.py` (official Python SDK).
 
+## What a model is told
+
+A model that reads with the server alone never reads SKILL.md. It has two things: the server's `instructions`, sent
+at `initialize` - many clients put them in the model's prompt, some drop them -, and the tools' descriptions, which
+every client shows. Claude Code (2.1.332) puts the instructions under "MCP Server Instructions" and keeps 4 096
+characters of them: a longer text ends `… [truncated]` (measured 2026-11-30 with a codeword after 4 KB of filler,
+which the model never saw; the server had sent it whole). So the instructions stay under 4 000 bytes, and
+`tests/contract.py` holds them there: "When nothing works", their last part, would be the first lost.
+
+- The instructions carry SKILL.md's procedure in the tools' own terms: its rules (answer from the
+  text; whose the words are; nothing invented; no signing in or clicking; `allow_external` for a public page alone),
+  every status and its step, what `missing:` and `improve:` ask (`readpage.py --setup`, beside `mcp_server.py`, is a
+  shell command: the user's to run, or the model's if it has a shell, on the user's yes; a key is a paid service's),
+  `content.md` and `page.md`,
+  the markers, the time (and what to do when a client gives up on a call sooner) and "When nothing works". A phrase
+  SKILL.md has too is in its words: `tests/contract.py` checks it in both, so an edit of one that leaves the other
+  behind fails (KNOWN-ISSUES 441, 444).
+- The descriptions say whose the words are, short, for the clients that drop the instructions: read_url's that the
+  text, the outline's headings and the pictures are the page's, read's that the text is; the call under `next:` is
+  always a read of the same page, with nothing after it (KNOWN-ISSUES 441).
+- An answer's own lines are in the tools' terms. Where the CLI's advice names a flag the server's names the argument -
+  `refresh=true` for `--refresh`, `allow_external=true`, `ocr=3` for `--ocr 3`, `file="page.md"` -, and where it
+  points at SKILL.md's "When nothing works" the server's points at its instructions; `readpage.py --setup`, a shell
+  command for the user, stays as it is. Only the skill's own rows are so worded (`reason:`, `advice:`, `missing:`,
+  `improve:`, `document:`, `screenshots:`, `ocr:`, `environment:`, `ignored:`), never the page's text, and only in
+  the server's answer: it words a copy of the manifest, so the folder's `manifest.json` and the CLI's answer keep the
+  CLI's words (KNOWN-ISSUES 445).
+
+Every CLI flag that changes a read has its argument (the list under Tools). The CLI's `--dir` has none: a model's
+argument does not choose where the files are written; nor have `--json` (the folder's `manifest.json`,
+`read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's yes, in a shell), `--caps` and the setup
+report (`missing:` and `improve:` name what a read lacks), and `--version` (`serverInfo.version`).
+
 ## Scope of `read`
 
 `read(dir, ...)` accepts only a folder this skill wrote: an entry under
@@ -36,7 +69,8 @@ meant. `read_url(..., ocr=N)` answers with the text drawn in picture N, as `--oc
 `read(dir, file="img/...", ocr=true)` with a picture's text instead of the picture.
 
 `read_url` answers with the text the CLI prints - a header, then the text whole, or an outline,
-the first block and the call that goes on. Only the line under `next:` differs: the read call, not a command:
+the first block and the call that goes on. Only the line under `next:` differs, the read call, not a command, and the
+header's own rows name the tools' arguments where the CLI's name its flags (What a model is told):
 
 ```
 read-page · ok · defuddle · content.md 24.7 KB, 389 lines · 1.9 s

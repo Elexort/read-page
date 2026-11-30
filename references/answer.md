@@ -508,7 +508,10 @@ image blocks right after their markers, as PNG or JPEG up to 1 568 px, the whole
 25 000 tokens; leave it off below a 1M context. The blocks of a result together, as Cline counts them (the result's
 JSON), stay inside the text's 7 900 characters: the text gives up the room the notes, the pictures and the JSON's
 escapes take. A result carries no `structuredContent`: the manifest is the folder's `manifest.json`. Calls run four
-at a time, and a cancelled call is killed. Details: [mcp.md](mcp.md).
+at a time, and a cancelled call is killed. A model with the server alone never reads SKILL.md: the server's
+instructions carry its procedure in the tools' terms, the tools' descriptions whose the words are, and an answer's own
+rows name the tools' arguments where the CLI's name its flags (`refresh=true` for `--refresh`). Details:
+[mcp.md](mcp.md).
 
 ## For testing the skill
 
