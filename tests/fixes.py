@@ -2349,6 +2349,30 @@ def main():
                                      if old11 else row11[1] is True and "passed over" not in row11[3]),
               str(row11 and row11[3])[:100])
 
+    # ------------------------------------------------ a test hook's value fails no read (KNOWN-ISSUES 410)
+    # READ_PAGE_TEST_STACKS_AFTER is main()'s first line; faulthandler raised OverflowError for a time it cannot hold
+    # (inf, 1e10; 4 294 968 s or more on Windows), and every read ended as an internal error that blamed the page (the
+    # merge review 3 of 0.5.3, M1).
+    import faulthandler
+    raised410 = []
+    old410 = os.environ.get("READ_PAGE_TEST_STACKS_AFTER")
+    try:
+        for v in ("inf", "1e10", "4294968", "nan", "-1", "soon"):
+            os.environ["READ_PAGE_TEST_STACKS_AFTER"] = v
+            try:
+                mods.stacks_later()
+            except Exception as e:                     # noqa: BLE001
+                raised410.append("%s: %s" % (v, type(e).__name__))
+            finally:
+                faulthandler.cancel_dump_traceback_later()
+    finally:
+        if old410 is None:
+            os.environ.pop("READ_PAGE_TEST_STACKS_AFTER", None)
+        else:
+            os.environ["READ_PAGE_TEST_STACKS_AFTER"] = old410
+    check("READ_PAGE_TEST_STACKS_AFTER: a time faulthandler cannot hold (inf, 1e10, 49.7 days) fails no read "
+          "(KNOWN-ISSUES 410)", not raised410, ", ".join(raised410) or "none raised")
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1

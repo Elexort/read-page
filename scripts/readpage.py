@@ -12594,14 +12594,15 @@ def stacks_later():
     """READ_PAGE_TEST_STACKS_AFTER=<seconds>: a read still running that long after it began prints the stack of
     every thread to stderr (faulthandler.dump_traceback_later) - the test harness, which has to stop a read that did
     not end and on Windows cannot ask a process for its stacks from outside, finds there where it sat (KNOWN-ISSUES
-    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it."""
+    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it, and no value of it
+    fails a read: one faulthandler cannot hold (inf, 1e10, 49.7 days on Windows: OverflowError) arms nothing."""
     after = os.environ.get("READ_PAGE_TEST_STACKS_AFTER", "").strip()
     if not after:
         return
     try:
         import faulthandler
         faulthandler.dump_traceback_later(float(after), exit=False)
-    except (ValueError, RuntimeError, OSError):
+    except Exception:                                         # noqa: BLE001
         pass
 
 

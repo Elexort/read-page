@@ -107,7 +107,8 @@
   now puts the stacks of every thread of such a read into the error it raises - on POSIX through
   `PYTHONFAULTHANDLER` and a SIGABRT, on Windows through the read's own `READ_PAGE_TEST_STACKS_AFTER` (a test hook a
   user never sets). A read that had ended while a process it started still held its output open is said so, and
-  that process is not waited for. The wait itself was curl_cffi's (KNOWN-ISSUES 411, below).
+  that process is not waited for. No value of the hook fails a read (`inf` raised OverflowError and every read
+  ended as an internal error). The wait itself was curl_cffi's (KNOWN-ISSUES 411, below).
 - **The debug log asks no WMI** (KNOWN-ISSUES 407): with `READ_PAGE_DEBUG` or `READ_PAGE_DEBUG_DIR`, every read's run
   line named the machine through `platform` - on Windows under Python 3.12 and newer four WMI queries, 47 ms a read,
   and a COM thread left to the exit. The system and the machine come from `sys.getwindowsversion()` and the
