@@ -66,6 +66,11 @@
   into a full pipe holds that stdin: `close()` waited behind it for as long as node did not read, past the read's
   deadline. The worker is killed first now. A layout model process's `close()` and `kill()` waited for the process
   and not for the thread that reads its answers; they wait for both now.
+- **A padded front matter or a `<noscript>` of broken tags no longer holds a read** (KNOWN-ISSUES 364, 418): a site's
+  Markdown whose front matter has a title line of long spaces sent a lazy group over them, 32 000 in 2.2 s and three
+  times a read; a `<noscript>` of `<style>` or `<script>` tags never closed sent one to its end for each, 8 000 in
+  1.3 s. The title line is split and stripped, and a note's code is paired with its closings in one scan - both
+  linear, which the suites check by the ratio of two sizes' times, not by seconds.
 
 ## 0.5.2 - 2026-11-30
 

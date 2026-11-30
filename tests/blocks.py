@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import blockrule                                             # noqa: E402
-from harness import Checks, run_read, serve                  # noqa: E402
+from harness import Checks, linear_time, run_read, serve     # noqa: E402
 
 check = Checks()
 
@@ -923,14 +923,26 @@ try:
           "%r | %s" % (body[:90], r.text.split("\n")[:3]))
     # the critical review: the heading's regex backtracked cubically on a line of long spaces (3.2 KB: a 30 s read);
     # markdown_menus reads a heading line by answer.heading_of, the one linear parser (KNOWN-ISSUES 395)
-    spaced = ("---\ntitle: Report\n---\n\n# a" + " " * 1200 + "x\n\n" + SITE_MD_MENUS + "\n\n## Report ##\n\n"
-              + EN * 20)
-    t0 = time.time()
-    cut, cut_info = readpage.markdown_menus(spaced)
-    took = time.time() - t0
+    def spaced(n):
+        return ("---\ntitle: Report\n---\n\n# a" + " " * n + "x\n\n" + SITE_MD_MENUS + "\n\n## Report ##\n\n"
+                + EN * 20)
+    ok, said = linear_time(readpage.markdown_menus, spaced, 1200)
+    cut, cut_info = readpage.markdown_menus(spaced(1200))
     check("422: ... a heading line of long spaces is read in linear time, and the title's heading with its closing #s "
-          "is where the text starts", took < 0.2 and cut_info["blocks"] > 0 and "\n## Report ##" in cut
-          and "# a " not in cut, "%.2f s, %s" % (took, cut_info))
+          "is where the text starts", ok and cut_info["blocks"] > 0 and "\n## Report ##" in cut
+          and "# a " not in cut, "%s, %s" % (said, cut_info))
+
+    # a padded title in a site's front matter: `^title:[ \t]*(.*?)[ \t]*$` backtracked over the spaces - 32 000 took
+    # 2.2 s, three times a read of a site's Markdown: text_page twice, markdown_menus once (the merge review, M4)
+    def padded(n):
+        return "---\ntitle: a" + " " * n + "x\n---\n# Report\n\nText.\n"
+    ok, said = linear_time(lambda s: (readpage.front_matter(s), readpage.text_page(s), readpage.markdown_menus(s)),
+                           padded, 2000)
+    fm = readpage.front_matter
+    check("422: a front matter's title line of long spaces is read in linear time, and a title is the line's whole "
+          "value, its quotes and a CRLF's CR off", ok and fm(padded(8))[0] == "a" + " " * 8 + "x"
+          and fm("---\r\ntitle:  \"Numbers and  Figures\"  \r\nlang: en\r\n---\r\n# N\r\n")[0] == "Numbers and  Figures"
+          and fm("---\nname: x\nsubtitle: y\n---\n# N\n")[0] == "", said)
     r = run_read(s.url("/site-md-own"), env={"READ_PAGE_SKIP": "browser"})
     check("... a site's Markdown with a paragraph of its own before the menus is left as it came",
           r.file("content.md").startswith("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD")
@@ -948,15 +960,15 @@ try:
           "%r" % [ln for ln in cands.split("\n") if "avaScript" in ln][:2])
     pic = "<p>a</p><noscript><img src='/plan.png' alt='Plan'></noscript>"
     long_ns = "<noscript><p>JavaScript " + "is a language a fallback page explains at length. " * 9 + "</p></noscript>"
-    out = getattr(readpage, "noscript_notes_out", lambda h: None)
+    notes = getattr(readpage, "noscript_note_texts", lambda h: None)
     # bsky.app's profile page: its noscript holds the profile itself beside "Enable JavaScript to use Bluesky"
     profile = ("<noscript><h1>Profile</h1><p>Jay</p><p>jay.example.team</p><p>Founder and chief officer of an example "
                "network, working on a client and its feeds</p><p>Enable JavaScript to use Example.</p></noscript>")
     check("... a <noscript> picture (a lazy picture's fallback), a long one, and one that holds the page's own words "
-          "beside the sentence (bsky.app's profile) stay", out(pic) == pic and out(long_ns) == long_ns
-          and out(profile) == profile and out("<noscript>Enable JavaScript.</noscript>x") == "x"
-          and out("<noscript>To play this video you need to enable JavaScript in your browser. This video can not be "
-                  "played</noscript>y") == "y", "")
+          "beside the sentence (bsky.app's profile) are no notes", notes(pic) == [] and notes(long_ns) == []
+          and notes(profile) == [] and len(notes("<noscript>Enable JavaScript.</noscript>x") or []) == 1
+          and len(notes("<noscript>To play this video you need to enable JavaScript in your browser. This video can "
+                        "not be played</noscript>y") or []) == 1, "")
     # a chart's fallback: "This interactive chart requires JavaScript. The figures:" and a table of them - the page's
     # own figures, in page.md and wherever an extractor kept them (the critical review)
     chart = ("<noscript><p>This interactive chart requires JavaScript. The figures:</p><table><tr><th>Year</th><th>Rate"
@@ -967,17 +979,34 @@ try:
     md = engines.html2text_full(chart_page) if importlib.util.find_spec("html2text") else ""
     kept = getattr(readpage, "noscript_notes", lambda t, h: (None, None))(md, chart_page)[0] if md else ""
     check("418: a <noscript> fallback with the page's figures - a table of them, or a sentence - is no note: it stays",
-          out(chart + "x") == chart + "x" and out(figures + "y") == figures + "y" and (not md or "5.2%" in kept),
+          notes(chart + "x") == [] and notes(figures + "y") == [] and (not md or "5.2%" in kept),
           "page.md kept the table: %s" % (not md or "5.2%" in (kept or "")))
     note = "<noscript>JavaScript is needed.</noscript>"
-    unclosed = "<p>" + EN + "</p>" + note + "<noscript><span>x</span>" * 4000 + "<p>" + EN + "</p>"
-    t0 = time.perf_counter()
-    texts = getattr(readpage, "noscript_note_texts", lambda h: None)(unclosed)
-    gone = out(unclosed)
-    took = time.perf_counter() - t0
-    check("... the <noscript> tags are paired in one pass: 4 000 never closed take no time (a lazy group scanned to "
-          "the page's end for each)", texts == ["JavaScript is needed."] and gone == unclosed.replace(note, "", 1)
-          and took < 0.2, "%.2f s, %r" % (took, (texts or [])[:2]))
+
+    def unclosed(n):
+        return "<p>" + EN + "</p>" + note + "<noscript><span>x</span>" * n + "<p>" + EN + "</p>"
+    ok, said = linear_time(notes, unclosed, 1000)
+    check("... the <noscript> tags are paired in one pass: n never closed take linear time (a lazy group scanned to "
+          "the page's end for each)", ok and notes(unclosed(4000)) == ["JavaScript is needed."], said)
+    # a <noscript> of <style> or <script> tags never closed: `<(style|script)\b.*?</\1\s*>` scanned to the inside's end
+    # for each - 8 000 took 1.3 s, once a read (the merge review, M4)
+    lin = [linear_time(notes, lambda n, tag=tag: "<p>x</p><noscript>" + ("<%s>" % tag) * n + "</noscript>", 1000)
+           for tag in ("style", "script")]
+    check("418: one <noscript> of n <style> or <script> tags never closed is read in linear time",
+          all(ok for ok, _ in lin), " | ".join(said for _, said in lin))
+
+    def flat(texts):
+        return [" ".join(x.split()) for x in texts or []]
+    # its code goes before the note is read: each <style> or <script> to the first closing of its name after it, one
+    # never closed left as it is, as the pattern did
+    check("... a <noscript>'s code goes before its note is read, each to the first closing of its name; one never "
+          "closed stays as it came", flat(notes("<noscript><script>var s = 'JavaScript';</script><style>p{x:1}</style>"
+                                                 "Please enable JavaScript to view the comments.</noscript>"))
+          == ["Please enable JavaScript to view the comments."]
+          and flat(notes("<noscript><style>a{}<script>var x;</SCRIPT >Enable JavaScript.</noscript>"))
+          == ["a{} Enable JavaScript."]
+          and flat(notes("<noscript><script>x</style>y</script>Turn on JavaScript.</noscript>"))
+          == ["Turn on JavaScript."], "")
     r = run_read(s.url("/linky"), env={"READ_PAGE_SKIP": "browser"})
     page = r.file("page.md")
     check("page.md is the whole page, menu included, though the text's absolute links are longer",

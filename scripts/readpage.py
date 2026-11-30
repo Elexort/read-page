@@ -3127,12 +3127,15 @@ _MD_HEADING = re.compile(r"(?m)^#{1,6}[ \t]+(.+?)[ \t#]*$")
 
 def front_matter(text):
     """A Markdown text's YAML front matter: (its title, the text after it). A site that answers with Markdown puts its
-    page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text."""
+    page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text.
+    The title line is split and stripped, not matched: a lazy group before `[ \\t]*$` backtracked over a padded title's
+    spaces - 32 000 took 2.2 s, three times a read (the merge review of 0.5.3, M4)."""
     m = _FRONT.match(text or "")
     if not m:
         return "", text or ""
-    t = re.search(r"(?m)^title:[ \t]*(.*?)[ \t]*$", m.group(1))
-    return (t.group(1).strip().strip("\"'") if t else ""), (text or "")[m.end():].lstrip("\r\n")
+    title = next((line[len("title:"):].strip().strip("\"'") for line in m.group(1).split("\n")
+                  if line.startswith("title:")), "")
+    return title, (text or "")[m.end():].lstrip("\r\n")
 
 
 def md_heading(text):
@@ -3585,11 +3588,39 @@ _NOSCRIPT_TAG = re.compile(r"(?i)<(/?)noscript\b[^>]*>")
 # a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
 _NOSCRIPT_OWN = re.compile(r"(?i)<(?:table|ul|ol|dl|pre|form|input|select|textarea|button)\b")
 _NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
-_NOSCRIPT_CODE = re.compile(r"(?is)<(style|script)\b.*?</\1\s*>")
+_NOSCRIPT_CODE_OPEN = re.compile(r"(?i)<(style|script)\b")
+_NOSCRIPT_CODE_CLOSE = re.compile(r"(?i)</(style|script)\s*>")
 _NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
                              r"|th|blockquote|figure|figcaption|main|nav|aside))\b[^>]*>")
 NOSCRIPT_NOTE_WORDS = 60       # a note is a sentence or two
 NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few words ("This video can not be played")
+
+
+def _noscript_code_out(inner):
+    """A <noscript>'s inside without its <style> and <script> elements, each a space: an opening goes to the first
+    closing of its name after it, and one never closed stays, as `(?is)<(style|script)\\b.*?</\\1\\s*>` had it - in one
+    scan, where the lazy group went to the inside's end for every opening never closed (8 000 took 1.3 s: the merge
+    review of 0.5.3, M4). The closings are listed once; a pointer for each name only moves on."""
+    closes = {"style": [], "script": []}
+    for m in _NOSCRIPT_CODE_CLOSE.finditer(inner):
+        closes[m.group(1).lower()].append((m.start(), m.end()))
+    if not closes["style"] and not closes["script"]:
+        return inner
+    at = {"style": 0, "script": 0}
+    out, pos = [], 0
+    for m in _NOSCRIPT_CODE_OPEN.finditer(inner):
+        if m.start() < pos:
+            continue                                        # inside the element just taken out
+        name = m.group(1).lower()
+        ends, i = closes[name], at[name]
+        while i < len(ends) and ends[i][0] < m.end():
+            i += 1
+        at[name] = i
+        if i == len(ends):
+            continue                                        # never closed: it stays as it came
+        out += [inner[pos:m.start()], " "]
+        pos = ends[i][1]
+    return "".join(out) + inner[pos:]
 
 
 def _noscript_note(inner):
@@ -3606,7 +3637,7 @@ def _noscript_note(inner):
     def plain(s):
         return re.sub(r"<[^>]+>", " ", _NOSCRIPT_BREAK.sub("\n", s))
 
-    text = plain(unescape(plain(_NOSCRIPT_CODE.sub(" ", inner))))              # Disqus escapes its link
+    text = plain(unescape(plain(_noscript_code_out(inner))))                   # Disqus escapes its link
     if "javascript" not in text.lower() or len(text.split()) > NOSCRIPT_NOTE_WORDS:
         return ""
     low = fold(" ".join(text.split()))
@@ -3639,18 +3670,6 @@ def noscript_note_texts(html):
     if not html or not re.search(r"(?i)<noscript", html):
         return []
     return [t for t in (_noscript_note(html[a:b]) for _s, a, b, _e in _noscripts(html)) if t]
-
-
-def noscript_notes_out(html):
-    """The page without its <noscript> notes that it needs JavaScript (_noscript_note)."""
-    if not html or not re.search(r"(?i)<noscript", html):
-        return html
-    out, pos = [], 0
-    for start, a, b, end in _noscripts(html):
-        if _noscript_note(html[a:b]):
-            out.append(html[pos:start])
-            pos = end
-    return "".join(out) + html[pos:] if out else html
 
 
 def noscript_notes(text, html, notes=None):

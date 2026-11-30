@@ -304,7 +304,8 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   table, a list, code, a form, figures: a chart's "requires JavaScript. The figures:" and its table; bsky.app's
   profile beside "Enable JavaScript"), not a wall's words (Cloudflare's "Enable JavaScript and cookies to continue",
   which the status reads) -, and a block of the text or `page.md` that is a note's words and not the rest of the
-  page's goes. The `<noscript>` tags are paired in one pass, as a browser that runs scripts reads them. The extractors
+  page's goes. The `<noscript>` tags are paired in one pass, as a browser that runs scripts reads them, and so are a
+  note's `<style>` and `<script>` with their closings, before its words are read. The extractors
   read the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick from a
   text of 198 words to one of 36 (KNOWN-ISSUES 418).
 - **A heading's words are its line** (`engines.headings_unwrapped`, page.md and readability's text). html2text ends a

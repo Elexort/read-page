@@ -198,6 +198,33 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
     return Run(p.returncode, p.stdout, p.stderr, man, out, time.time() - t0, tmp)
 
 
+# "Linear, not quadratic" is a ratio of two sizes' times on the same machine, never a number of seconds: a slow runner
+# makes every time longer, not the ratio (the rule of tests/fixes.py and tests/docreaders.py, whose copies are their own).
+# Four times the size takes about four times as long when the work is linear, sixteen times when it is quadratic.
+LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.03
+
+
+def linear_time(fn, make, small, factor=4, most=64):
+    """(whether fn(make(n)) takes linear time - n, doubled from `small` until it takes LINEAR_LEAST, up to `most` times
+    `small`, and factor x n, the best of three each, their ratio within LINEAR_RATIO -,
+    "n: seconds, factor x n: seconds (ratio)")."""
+    def best(arg):
+        out = []
+        for _ in range(3):
+            t0 = time.perf_counter()
+            fn(arg)
+            out.append(time.perf_counter() - t0)
+        return min(out)
+    n = small
+    lo = best(make(n))
+    while lo < LINEAR_LEAST and n < small * most:
+        n *= 2
+        lo = best(make(n))
+    hi = best(make(n * factor))
+    ratio = hi / max(lo, LINEAR_LEAST)
+    return ratio <= LINEAR_RATIO, "%d: %.3f s, %d: %.3f s (ratio %.1f)" % (n, lo, n * factor, hi, ratio)
+
+
 class Checks:
     def __init__(self):
         self.ok = self.failed = 0
