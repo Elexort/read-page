@@ -416,6 +416,16 @@
           "type": "string",
           "description": "a scan's pages that wait for the answer that prints them, as ranges: OCR reads a scan's pages as the answers print them (KNOWN-ISSUES 400)"
         },
+        "picture_text": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "a text PDF's own pictures that look like they hold text, read by OCR as the answers print their pages, each one's text after its page's under a line that says so and names its file (KNOWN-ISSUES 403)",
+          "properties": {
+            "pages": {"type": "string", "description": "the pages a picture's text stands on, as ranges"},
+            "pictures": {"type": "integer", "description": "the pictures whose text stands"},
+            "pending": {"type": "string", "description": "the pages whose pictures wait for the answer that prints them"}
+          }
+        },
         "no_transcript": {
           "type": "string",
           "description": "a video address without subtitles: why, and the page itself was read as a page"
@@ -765,6 +775,10 @@
           "line": {
             "type": "integer",
             "description": "the line of content.md (page.md for a picture of page.md) its marker first stands on"
+          },
+          "text": {
+            "type": "string",
+            "description": "the picture's text, looked for once an answer printed it (KNOWN-ISSUES 403): read - its text stands under its marker -, or why there is none (too small to hold words, many colours as a photo has, OCR read too little of it ...); no time: the next answer that prints it tries again"
           }
         }
       }
@@ -862,6 +876,14 @@
         },
         "text": {
           "type": "string"
+        },
+        "good": {
+          "type": "integer",
+          "description": "the words read at confidence 80 or more"
+        },
+        "note": {
+          "type": "string",
+          "description": "a language pack the text called for and this machine lacks, and what gives it"
         }
       },
       "additionalProperties": false

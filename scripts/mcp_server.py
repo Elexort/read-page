@@ -858,7 +858,10 @@ def window_fetch(d, rel, start, quote, chars):
     manifest (its `moved`: the line asked and where it is now), None when no child ran."""
     man = readpage.load_manifest(d) or {}
     url = str((man.get("url") or {}).get("requested") or "")
-    pages = readpage.pdf_window_todo(man.get("_pdfwin"))
+    pages = readpage.pdf_window_todo(man.get("_pdfwin")) or (
+        # a picture on disk whose text was not looked for yet (KNOWN-ISSUES 403)
+        "ocr" not in readpage.SKIP and any(isinstance(e, dict) and e.get("file") and e.get("text") in (None, "no time")
+                                           for e in man.get("images") or []))
     pictures = (url.startswith(("http://", "https://")) and "images" not in readpage.SKIP
                 and not (man.get("signals") or {}).get("images_denied")
                 and any(isinstance(e, dict) and not e.get("file") and readpage.retryable(e.get("why"))

@@ -134,6 +134,14 @@
   with nothing in its marker, the signals or the advice.
 - **A page's line that imitates a page marker is blanked** (KNOWN-ISSUES 402), as a line that imitates the answer's
   frame is: a page's own `[page · 3]` made the rest of its page another page's.
+- **Text in pictures, the middle way** (KNOWN-ISSUES 403): the pictures an answer prints that look like they hold text
+  - a screenshot, a diagram, a slide, a chart: a ground over much of it and few colours, not a photo; a news card's
+  panel of words below its photo - are read by OCR within 5 s an answer, and their text stands under the marker,
+  quoted and labelled `> [picture text · recognized by OCR, may be misread · img #3]`, never instead of it; a text PDF's
+  own pictures alike, after their page's text. `--ocr N` stays for any picture. On 169 labelled pictures of real pages:
+  the text of all 9 graphics with words, of 2 of 8 logos and 1 of 16 photos with words, and of none of the 125 pictures
+  with no words. Haiku with no tools, asked 14 questions about pictures three times each from the answer alone: 33
+  right and none wrong, against 2 right (and 9 from the page's prose) before. ⟨MEASURE⟩
 
 ## 0.5.2 - 2026-11-30
 

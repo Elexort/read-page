@@ -597,7 +597,7 @@ def write_view(path, text):
 
 def view_text(text):
     """A text as content.md and page.md hold it (write_view): what a window's work writes into them passes the same
-    steps - a PDF's page laid out or read (KNOWN-ISSUES 400)."""
+    steps - a PDF's page laid out or read, a picture's text (KNOWN-ISSUES 400, 403)."""
     return answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text)))
 
 
@@ -1499,6 +1499,8 @@ def prune_unreferenced(workdir, manifest):
     for e in (manifest.get("images") or []):
         if isinstance(e, dict) and e.get("file"):
             keep.add(e["file"].replace("/", os.sep))
+    for f in (((manifest.get("_pdfwin") or {}).get("pics") or {}).get("files") or []):
+        keep.add(str(f).replace("/", os.sep))          # a PDF's pictures whose text stands after their page's (403)
     for name in os.listdir(workdir):
         p = os.path.join(workdir, name)
         # never guess by a `raw.*` mask: a user's own raw.txt is not ours to delete
@@ -6259,7 +6261,8 @@ def ocr_picture(path, page_text=""):
     if best is None:
         return "", {"why": "tesseract read nothing from it"}
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(ln.rstrip() for ln in (best[1] or "").splitlines())).strip()
-    info = {"engine": engine, "langs": "+".join(langs), "pass": best[2], "seconds": round(now() - t0, 2)}
+    info = {"engine": engine, "langs": "+".join(langs), "pass": best[2], "seconds": round(now() - t0, 2),
+            "good": best[0]}                       # the words read at confidence 80 or more
     if lost:
         info["note"] = "no %s language data here: %s" % ("/".join(lost), ocr_pack_fix(lost))
     return text, info
@@ -8426,6 +8429,15 @@ def pdf_window_start(doc, pages, labels, model, scan=False):
         else:
             says[p] = PDF_SCAN_LATER if p in found else PDF_BROKEN_LATER
     W["ocr"] = O
+    if not scan and not off and "pictures" not in SKIP:
+        # its pages' own pictures, for the text they hold (KNOWN-ISSUES 403): a page OCR reads whole is its picture
+        try:
+            with_pictures = [p for p in range(1, n + 1) if p not in set(unread) and doc[p - 1].get_images()]
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("pdf: pictures", e)
+            with_pictures = []
+        if with_pictures:
+            W["pics"] = {"todo": with_pictures, "read": [], "files": [], "seen": {}}
     if model and "tables" not in SKIP and not scan:
         # a page OCR is to read has no words for the model; a code page read again has, and its table is read again
         todo = [p for p in range(1, n + 1) if p not in set(unread)]
@@ -8438,12 +8450,89 @@ def pdf_window_start(doc, pages, labels, model, scan=False):
 
 def pdf_window_todo(W):
     """Does anything of this PDF still wait for an answer to print it?"""
-    return bool(isinstance(W, dict) and ((W.get("tables") or {}).get("todo") or (W.get("ocr") or {}).get("todo")))
+    return bool(isinstance(W, dict) and ((W.get("tables") or {}).get("todo") or (W.get("ocr") or {}).get("todo")
+                                         or (W.get("pics") or {}).get("todo")))
 
 
 def pdf_window_left(W):
-    """How many pages wait, for each step: (tables, OCR)."""
-    return tuple(len((W.get(k) or {}).get("todo") or []) for k in ("tables", "ocr"))
+    """How many pages wait, for each step: (tables, OCR, pictures)."""
+    return tuple(len((W.get(k) or {}).get("todo") or []) for k in ("tables", "ocr", "pics"))
+
+
+def _page_now(lines, marks, p):
+    """Page p's text as the PDF's text holds it now (its lines as text.split("\\n") gives them, marks: pdf_marks):
+    its marker's line and the empty line before the next page's left out."""
+    a = marks[p - 1]
+    end = marks[p] - 2 if p < len(marks) else len(lines) - (1 if lines and lines[-1] == "" else 0)
+    return "\n".join(lines[a:end])
+
+
+PDF_PIC_AREA = 72 * 72 / 2.0   # pt²: a picture drawn on half a square inch at least - a bullet, a rule, a logo's dot not
+
+
+def pdf_window_pictures(doc, W, pages, workdir, texts, until=None):
+    """The text of the pictures these pages (from 1) hold where they look like text (picture_text), by the moment
+    `until` (None: no time limit): {page: (its text - `texts`, page by page - with its pictures' text after it, None)}
+    for the pages one was read on. A picture is read once a document (a logo on every page, on its first), its file
+    in img/ (pNNN-K.png), named on the line that says what its text is; a page the time did not reach waits."""
+    import pymupdf
+    P = W["pics"]
+    seen = P.setdefault("seen", {})            # a picture's xref -> its file when its text stands, else ""
+    new = {}
+    for p in pages:
+        if until is not None and now() > until:
+            break
+        page, blocks, k, whole, mine = doc[p - 1], [], 0, True, {}
+        words = (texts.get(p) or "")[:20000]
+        try:
+            infos = page.get_image_info(xrefs=True)
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("pdf: pictures", e)
+            infos = []
+        for im in infos:
+            xref = int(im.get("xref") or 0)
+            x0, y0, x1, y1 = im.get("bbox") or (0, 0, 0, 0)
+            if not xref or (x1 - x0) * (y1 - y0) < PDF_PIC_AREA or str(xref) in seen or str(xref) in mine:
+                continue
+            if until is not None and now() > until:
+                whole = False
+                break
+            k += 1
+            name = "img/p%03d-%d.png" % (p, k)
+            path = os.path.join(workdir, name.replace("/", os.sep))
+            try:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                pix = pymupdf.Pixmap(doc, xref)
+                if pix.alpha or pix.n - pix.alpha >= 4:
+                    pix = pymupdf.Pixmap(pymupdf.csRGB, pix)       # CMYK, or a mask: plain RGB for OCR
+                pix.save(path)
+                text, how = picture_text(path, words)
+            except Exception as e:                             # noqa: BLE001
+                debuglog.exc("pdf: picture", e)
+                text, how = "", "not a picture OCR can open"
+            mine[str(xref)] = name if text else ""
+            if text:
+                blocks.append("\n".join(picture_text_lines("page %d, picture %d" % (p, k), text, how, name)))
+            else:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+        if not whole:
+            for f in mine.values():                    # the page waits whole: its pictures are read again then
+                if f:
+                    try:
+                        os.unlink(os.path.join(workdir, f.replace("/", os.sep)))
+                    except OSError:
+                        pass
+            break
+        seen.update(mine)
+        P["files"] += [f for f in mine.values() if f]
+        P["todo"] = [x for x in P["todo"] if x != p]
+        if blocks:
+            P["read"] = sorted(set(P["read"]) | {p})
+            new[p] = ((texts.get(p) or "").rstrip("\n") + "\n\n" + "\n\n".join(blocks), None)
+    return new
 
 
 def _page_of(marks, line):
@@ -8560,7 +8649,7 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
     none does -, the pages of the window that still wait: start's own, printed as it is)."""
     doc, at, rounds, limits = None, raw, [], answer.limits(chars)
     labels = _ints(W.get("labels"))
-    t_ocr, t_start = 0.0, now()
+    t_ocr, t_pic, t_start = 0.0, 0.0, now()
     n = W["pages"]
     waiting, marks, lines, tried_late = [], [], text.split("\n"), set()
     with contextlib.ExitStack() as stack:
@@ -8582,13 +8671,14 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
                 # what the block holds of text: the answer's room less its header, outline and the lines around it
                 room = chars - (answer.u16(out) - sum(answer.u16(x) + 1 for x in lines[start - 1:last]))
                 whole = nxt is None and start == 1
-            T, O = W.get("tables") or {}, W.get("ocr") or {}
+            T, O, P = W.get("tables") or {}, W.get("ocr") or {}, W.get("pics") or {}
             # a page whose tables the time for them did not reach is printed as it is, one cell a line, and named
             # (signals.tables.left, the advice): the model's time is spent, and the next answer that prints it tries
             # again - its text is the page's own words, as a page with no model has them
             tt = [p for p in want if p in set(T.get("todo") or []) and p not in tried_late]
             oo = [p for p in want if p in set(O.get("todo") or [])]
-            waiting = sorted((set(tt) | set(oo)) - tried_late)
+            pp = [p for p in want if p in set(P.get("todo") or [])]
+            waiting = sorted((set(tt) | set(oo) | set(pp)) - tried_late)
             if not waiting or rnd == PDF_WINDOW_ROUNDS:
                 break
             if not budget.unlimited() and (budget.left() < 1.0 or rnd and now() - t_start >= PDF_WINDOW_MORE):
@@ -8624,6 +8714,15 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir):
                 new.update(pdf_window_ocr(at, doc, W, oo[:k], workdir, k))
                 t_ocr += now() - t0
                 O["secs"] = round(O.get("secs", 0.0) + now() - t0, 2)
+            # a page's pictures once its tables are laid out (the model's text of a page is made anew from its blocks)
+            ready = [p for p in pp if p not in set(T.get("todo") or []) and p not in set(O.get("todo") or [])]
+            if ready and (budget.unlimited() or t_pic < PIC_TEXT_SECONDS):
+                t0 = now()
+                texts = {p: (new[p][0] if p in new else _page_now(lines, marks, p)) for p in ready}
+                for p, v in pdf_window_pictures(doc, W, ready, workdir, texts,
+                                                None if budget.unlimited() else t0 + PIC_TEXT_SECONDS - t_pic).items():
+                    new[p] = (v[0], new[p][1] if p in new else None)
+                t_pic += now() - t0
             if not new:
                 if left_before == pdf_window_left(W):
                     break                              # nothing could be done: an answer's time for it is spent
@@ -8675,6 +8774,9 @@ def pdf_window_advice(W):
         if p in set(O.get("todo") or []):
             parts.append("page %d is printed before OCR read it (this answer's time for it ran out): an answer that "
                          "prints it again reads it" % p)
+        elif p in set((W.get("pics") or {}).get("todo") or []) and p not in set(T.get("todo") or []):
+            parts.append("page %d is printed before its pictures' text was looked for (this answer's time for it ran "
+                         "out): an answer that prints it again reads it" % p)
     # the tables the model did not lay out: too heavy for a read's time, the model stopped, or the time for tables ran
     # out (`late`: printed one cell a line; an answer that prints them again tries again, --download lays them all out)
     left = sorted(set(T.get("heavy") or []) | set(T.get("stopped") or []) | (set(T.get("late") or []) & set(
@@ -8709,6 +8811,14 @@ def pdf_window_signals(manifest, W, text=None, workdir=""):
             sig.pop("tables", None)
         if T.get("asked") and "tables:pymupdf4llm" not in chain:
             chain.append("tables:pymupdf4llm")
+    P = W.get("pics") or {}
+    if P.get("read") or P.get("todo"):
+        # a text PDF's own pictures whose text stands after their page's (KNOWN-ISSUES 403), and those that wait
+        sig["picture_text"] = {k: v for k, v in (("pages", page_ranges(P.get("read") or [])),
+                                                 ("pictures", len(P.get("files") or [])),
+                                                 ("pending", page_ranges(P.get("todo") or []))) if v}
+    else:
+        sig.pop("picture_text", None)
     found, broken = O.get("found") or [], _ints(O.get("broken"))
     read, left, todo = set(O.get("read") or []), set(O.get("left") or []), set(O.get("todo") or [])
     if found and not O.get("scan"):
@@ -11812,6 +11922,199 @@ def _window_round(workdir, manifest, url, view, start, nums, files, seconds, pha
     return manifest
 
 
+# ---------------------------------------------------------------- text in pictures, the middle way
+# The maintainer's decision of 2026-11-28 (KNOWN-ISSUES 403): the pictures an answer prints that look like they hold
+# text are read by OCR within a time budget, their text beside the marker - never instead of it -, labelled as
+# recognized and possibly wrong; `--ocr N` stays for the rest. OCR of every picture is too slow and noisy (a photo
+# gives false words), so a picture is read only when it looks like text: big enough to hold words, a ground that
+# covers much of it and few colours over it (a screenshot, a diagram, a slide, a chart - not a photo), and then only
+# a reading of a few words OCR is sure of stands. An SVG drawing's text is its own <text>, read, not recognized.
+PIC_TEXT_SECONDS = 5.0       # an answer's pictures' text, side by side, all of them (to be measured)
+PIC_TEXT_SIDE = 40           # px: its shorter side at least - an icon, a bullet hold no words to read
+PIC_TEXT_AREA = 15000        # px: its area at least, and at most PIC_TEXT_AREA_MAX
+PIC_TEXT_AREA_MAX = 12000000
+PIC_TEXT_GROUND = 0.30       # its commonest colour (4 bits a channel) covers this share at least: a ground
+PIC_TEXT_FEW = 0.85          # ... and its 16 commonest colours this share: few colours, not a photo's thousands
+PIC_TEXT_TILES = 3           # of its 3 x 3 tiles, how many that look so on their own let a picture through that does
+                             # not as a whole: a news card, a photo above and its words on a plain panel below
+PIC_TEXT_WORDS = 3           # words read at confidence 80 or more: fewer, and the reading is no text
+PIC_TEXT_LINES = 40          # lines of a picture's text under its marker at most; `--ocr N` gives the whole
+PIC_TEXT_SAYS = "recognized by OCR, may be misread"
+PIC_TEXT_SVG = "the drawing's own text"
+
+
+def picture_looks_text(path):
+    """("", True) when a picture looks like it holds words to read - big enough, a ground that covers much of it and
+    few colours over it: a screenshot, a diagram, a slide, a chart; or PIC_TEXT_TILES of its 3 x 3 tiles so, a news
+    card's words on their panel below its photo -, else (why not, False): a photo has thousands of colours and no
+    ground, an icon is too small to hold words. A thumbnail's colours: 4 ms a picture (the median of 158), 0.1 s for
+    one of 2 000 px."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            w, h = im.size
+            if min(w, h) < PIC_TEXT_SIDE or w * h < PIC_TEXT_AREA:
+                return "too small to hold words", False
+            if w * h > PIC_TEXT_AREA_MAX:
+                return "too large to read in an answer's time", False
+            try:
+                im.draft("RGB", (512, 512))       # a JPEG decoded at a fraction of its size
+            except Exception:                       # noqa: BLE001  (no draft mode for this format)
+                pass
+            th = im.convert("RGB")
+            th.thumbnail((256, 256))
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("pictures: text look", e)
+        return "not a picture OCR can open", False
+    few = th.point(lambda v: v & 0xF0)
+
+    def looks(im):                                             # "" when it looks like text, else why not
+        counts = sorted((c for c, _ in im.getcolors(1 << 16) or []), reverse=True)
+        total = float(sum(counts) or 1)
+        if not counts or counts[0] < PIC_TEXT_GROUND * total:
+            return "no ground under it, as a photo has"
+        return "many colours, as a photo has" if sum(counts[:16]) < PIC_TEXT_FEW * total else ""
+    why = looks(few)
+    if not why:
+        return "", True
+    w, h = few.size
+    tiles = sum(1 for i in range(3) for j in range(3)
+                if not looks(few.crop((w * j // 3, h * i // 3, w * (j + 1) // 3, h * (i + 1) // 3))))
+    return ("", True) if tiles >= PIC_TEXT_TILES else (why, False)
+
+
+def picture_text(path, page_text=""):
+    """(the text a picture holds, how it was read or why there is none): an SVG drawing's own <text>; a picture that
+    looks like text (picture_looks_text) read by OCR (ocr_picture, the page text's packs) - its reading when it has
+    PIC_TEXT_WORDS words at confidence 80 or more, else ""."""
+    if path.lower().endswith(".svg"):
+        t = svg_text(path)
+        return (t, PIC_TEXT_SVG) if t.strip() else ("", "an SVG drawing with no text in it")
+    why, ok = picture_looks_text(path)
+    if not ok:
+        return "", why
+    text, info = ocr_picture(path, page_text)
+    if not text.strip() or (info.get("good") or 0) < PIC_TEXT_WORDS:
+        return "", info.get("why") or "OCR read too little of it"
+    return text, PIC_TEXT_SAYS
+
+
+def picture_text_lines(label, text, how, path=""):
+    """The lines of a picture's text: what they are and whose (`label`: `img #3`, under its marker; `page 5, picture
+    1`, a PDF's, with its file's `path`), then the text, quoted - blank runs folded, PIC_TEXT_LINES at most, then
+    where the rest is (`--ocr N`, or the picture)."""
+    out, blank = [], False
+    for x in (text or "").strip().split("\n"):
+        x = " ".join(x.split())
+        if not x:
+            if out and not blank:
+                out.append("")
+            blank = True
+            continue
+        blank = False
+        out.append(x)
+    rest = len(out) > PIC_TEXT_LINES
+    body = ["> " + x if x else ">" for x in out[:PIC_TEXT_LINES]]
+    if rest:
+        body.append("> … the rest of it: %s" % ("--ocr " + label[5:] if label.startswith("img #") else "the picture"))
+    return ["> [picture text · %s · %s]%s" % (how, label, " " + path if path else "")] + body
+
+
+def window_picture_text(workdir, manifest, view, start, chars, hint, public):
+    """The text of the pictures this answer prints (from `start` in `view`, the lines answer.render gives it) that look
+    like they hold some, read side by side within PIC_TEXT_SECONDS and put under each one's first marker, in content.md
+    and page.md alike (picture_text_lines; the lines' revisions kept, line_edits). A picture is judged once: its
+    manifest entry's `text` says how it went ("read", or why there is none); one the time did not reach is tried by
+    the next answer that prints it."""
+    if "ocr" in SKIP or "tesseract" in SKIP or "pictures" in SKIP or view not in VIEWS:
+        return manifest
+    entries = [e for e in manifest.get("images") or [] if isinstance(e, dict)]
+    if not any(e.get("file") and e.get("text") in (None, "no time") for e in entries):
+        return manifest
+    path = os.path.join(workdir, view)
+    if not os.path.isfile(path):
+        return manifest
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    _, nxt = answer.render(public, text, view, start or 1, hint, **answer.limits(chars))
+    lines = text.split("\n")
+    shown = "\n".join(lines[(start or 1) - 1:(nxt or len(lines) + 1) - 1])
+    nums = []
+    for m in re.finditer(r"\[img #(\d+) · ", shown):
+        if int(m.group(1)) not in nums:
+            nums.append(int(m.group(1)))
+    todo = [e for e in entries if e.get("n") in nums and e.get("file") and e.get("text") in (None, "no time")]
+    if not todo:
+        return manifest
+    t0 = now()
+    secs = budget.cap(PIC_TEXT_SECONDS, budget.tail() * 0.3, floor=0.5)
+    got, lock, width = {}, threading.Lock(), ocr_width()
+    page_words = pictures.unmarked(text)[:20000]
+
+    def one(e):
+        p = e["file"] if os.path.isabs(e["file"]) else os.path.join(workdir, e["file"].replace("/", os.sep))
+        try:
+            res = picture_text(p, page_words) if os.path.isfile(p) else ("", "not on disk")
+        except Exception as ex:                                # noqa: BLE001
+            debuglog.exc("pictures: text", ex)
+            res = ("", "OCR failed: %s" % short_reason(ex, 80))
+        with lock:
+            got[e["n"]] = res
+    queue_ = list(todo)
+    running = []
+    while (queue_ or running) and now() - t0 < secs:
+        running = [t for t in running if t.is_alive()]
+        while queue_ and len(running) < width:
+            t = threading.Thread(target=one, args=(queue_.pop(0),), daemon=True)
+            t.start()
+            running.append(t)
+        if running:
+            running[0].join(max(0.0, min(0.1, secs - (now() - t0))))
+    with lock:
+        done = dict(got)
+    fresh, kept = {}, []
+    for e in entries:
+        if e in todo:
+            res = done.get(e["n"])
+            e = dict(e, text="no time" if res is None else "read" if res[0] else res[1])
+            if res and res[0]:
+                # as content.md holds a text: no line longer than a reader shows, none that imitates the frame
+                said = "\n".join(picture_text_lines("img #%d" % e["n"], res[0], res[1]))
+                fresh[e["n"]] = view_text(said).split("\n")
+        kept.append(e)
+    manifest["images"] = kept
+    files = manifest.get("files") or {}
+    for name in VIEWS:
+        p = os.path.join(workdir, name) if name == view else (files.get("content" if name == "content.md" else "page")
+                                                             or os.path.join(workdir, name))
+        if not fresh or not os.path.isfile(p):
+            continue
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            body = fh.read().split("\n")
+        under, seen = {}, set()                # a line: the pictures whose first marker it holds, their text after it
+        for i, line in enumerate(body, 1):
+            for m in re.finditer(r"\[img #(\d+) · ", line):
+                n = int(m.group(1))
+                if n in fresh and n not in seen:
+                    seen.add(n)
+                    if not (i < len(body) and body[i].startswith("> [picture text · ")):     # (not twice)
+                        under.setdefault(i, []).append(n)
+        if not under:
+            continue
+        edits = []
+        for i in sorted(under, reverse=True):
+            new = [x for n in under[i] for x in fresh[n]]
+            body[i:i] = new
+            edits.append((i + 1, i + 1, len(new)))
+        write_atomic(p, "\n".join(body))
+        line_edits(manifest, name, sorted(edits))
+    trace("images.text", view=view, start=start or 1, asked=len(todo), read=len(fresh),
+          late=sum(1 for e in todo if e["n"] not in done), secs=round(now() - t0, 2))
+    budget.record("picture-text", t0, "ok" if len(done) == len(todo) else "cap", own=PIC_TEXT_SECONDS, given=secs,
+                  note="%d asked, %d read" % (len(todo), len(fresh)))
+    return manifest
+
+
 _OWN_ADDRESS = re.compile(r"(?i)^\s*(?:[a-z][a-z0-9+.-]{0,31}:|//)")      # a picture's address of its own
 
 
@@ -14245,6 +14548,15 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
             trace("images.window", error=str(e)[:120])
         if url and json.dumps(manifest.get("images"), sort_keys=True) != before:
             store_cache(workdir, manifest, url)
+    if not ocr_n and not lost and manifest.get("images"):
+        # the text of the pictures it prints that look like they hold some, under their markers (KNOWN-ISSUES 403)
+        try:
+            manifest = window_picture_text(workdir, manifest, view, start, chars, hint, shown_paths(
+                _prune({k: v for k, v in manifest.items() if not k.startswith("_")})))
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("pictures: text", e)
+            trace("images.text", error=str(e)[:120])
+        manifest["elapsed_ms"] = int((now() - t0) * 1000)
     if args is not None and getattr(args, "refresh", False):
         try:
             # after the window's pictures: a picture a 304 confirmed keeps its file

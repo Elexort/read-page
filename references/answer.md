@@ -124,12 +124,12 @@ file, from the saved copy, with no new request for the page (its block's picture
 lines may have moved. The files stay in the work folder: the per-URL cache entry under the system
 temp directory, or `--dir DIR`.
 
-A PDF's long steps - its tables, the pages OCR reads - are done for the lines an answer prints, before it prints
-them ([documents.md](documents.md#long-steps-window-by-window), KNOWN-ISSUES 400), so the lines after them move. A
-number an earlier answer named - an outline's row, a `next:` line - is taken where it pointed: the answer starts at
-the line it pointed at and says so, `note: line 4500 that an earlier answer named is line 4210 now: the pages before
-it were laid out as they were printed`. A PDF's page that still waits is not printed: the block ends before it and
-`next:` is its line.
+A PDF's long steps - its tables, the pages OCR reads - and the text of the pictures an answer prints are done for
+the lines an answer prints, before it prints them ([documents.md](documents.md#long-steps-window-by-window),
+KNOWN-ISSUES 400, 403), so the lines after them move. A number an earlier answer named - an outline's row, a `next:`
+line - is taken where it pointed: the answer starts at the line it pointed at and says so, `note: line 4500 that an
+earlier answer named is line 4210 now: the pages before it were laid out as they were printed`. A PDF's page that
+still waits is not printed: the block ends before it and `next:` is its line.
 
 `--from "text"` starts at the first line that holds a piece of text, whitespace folded and then without case; when
 several do, the first at or after where the last answer of that file started, so an agent that quotes the last line
@@ -376,7 +376,7 @@ one string). Every read ends by 55 s, the CLI and MCP alike, with what it has; e
 own bound inside that - HTTP until 14 s before the deadline (below 1 KB/s for 10 s the transfer is
 cut, `partial`); a site's API 10 s; browser 20 s, one browser; readers 20 s, 12 s each; archive
 20 s; converters 10 s; OCR 30 s a page, the pages an answer prints side by side, 30 s of it an answer; pictures 6 s,
-the text's first; a PDF's window 3 s for rounds after its first. A page over
+the text's first, and their text 5 s an answer; a PDF's window 3 s for rounds after its first. A page over
 3 MB of HTML is its own page.md. `--download` has no deadline. They live in
 `scripts/readpage.py` (the table with the reasons is in [engines.md](engines.md)); the MCP server
 imports them.
@@ -427,7 +427,13 @@ private host named by a public page is not fetched (`signals.images_private_skip
 `inline_images=true` turns a marker into a real image block; a URL serving a single image comes
 back as that image in one hop.
 
-A model that cannot see pictures asks for their text: `--ocr N` answers with what is drawn in
+A picture an answer prints that looks like it holds text - a screenshot, a diagram, a slide, a chart: a ground over
+much of it and few colours, not a photo; a news card's words on their panel below its photo - is read by OCR before
+the answer is printed, within 5 s an answer, and its
+text stands under the marker, quoted, never instead of it: `> [picture text · recognized by OCR, may be misread · img
+#3]` and its lines, 40 at most (an SVG's own `<text>`: `the drawing's own text`); its manifest entry's `text` says how it
+went ([documents.md](documents.md#text-in-pictures), KNOWN-ISSUES 403). A model that cannot see pictures asks for the
+text of any other: `--ocr N` answers with what is drawn in
 picture N - the page's other files stay as they are, and a picture still only an address is
 downloaded first. An SVG drawing gives its own `<text>`; any other picture goes through
 tesseract twice, as it is in grey and as dark ink on light, and the reading with more confident

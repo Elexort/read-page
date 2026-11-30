@@ -220,6 +220,33 @@ and `broken_text`'s `pending`, a scan's `ocr_pending` name the pages that wait; 
 answer needs and the machine lacks is named in `improve` then (`signals.ocr_missing_langs`). --alternate's Markdown,
 an archive's PDFs and a PDF of one page are done whole, as before.
 
+## Text in pictures
+
+The pictures an answer prints that look like they hold text are read by OCR within 5 s an answer, side by side, and
+their text stands under the marker - never instead of it -, quoted and labelled (the maintainer's decision of
+2026-11-28, KNOWN-ISSUES 403):
+
+```
+[img #3 · 900x260 15K · the steps] img/03-the-steps.png
+> [picture text · recognized by OCR, may be misread · img #3]
+> Step 1: fetch the page over HTTPS
+> Step 2: extract the main text
+```
+
+OCR of every picture is too slow and noisy - a photo gives false words -, so a picture is read only when it looks like
+text: a side of 40 px and 15 000 px at least (12 million at most), a ground - its commonest colour, at 4 bits a channel
+- over 30 % of it, and its 16 commonest colours over 85 % (a screenshot, a diagram, a slide, a chart; a photo has
+thousands of colours and no ground), or 3 of its 3 x 3 tiles so (a news card: a photo above, its words on a plain panel
+below); then its reading stands only when OCR is sure of 3 words or more (confidence 80). On 169 labelled pictures of
+real pages that put the text of all 9 graphics, 2 of 8 logos and 1 of 16 photos with words in them in the answer, and
+none of the 125 pictures with no words.
+An SVG drawing's text is its own `<text>`, `[picture text · the drawing's own text · img #4]`. 40 lines at most stand
+under the marker, then `--ocr N`, which gives the whole, stays for any picture. A picture is judged once (its entry's
+`text` in the manifest: `read`, or why there is none); one the 5 s did not reach is tried by the next answer that prints
+it. A text PDF's own pictures alike, as the window's work reaches their page: each one's text after its page's, under
+`> [picture text · recognized by OCR, may be misread · page 5, picture 1] img/p005-1.png`, the picture in `img/`, a
+picture on many pages (a logo) read once (`signals.picture_text`); a page OCR reads whole is its own picture.
+
 ## Exact quotes
 
 `raw.pdf` is kept, but a PDF text layer is itself an approximation. The manifest marks

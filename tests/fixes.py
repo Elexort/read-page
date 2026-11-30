@@ -1579,6 +1579,22 @@ def main():
             check("401: with no OCR engine here a text PDF's scanned page is named not recognized (it was said of no "
                   "more), in its marker and the signals", says401.get(4) == "a scan, not recognized"
                   and (mod401._PDF.get("scans") or {}).get("left") == [4], "%s %s" % (says401, mod401._PDF.get("scans")))
+            # KNOWN-ISSUES 403: a news card - a photo above, its words on a plain panel below - failed the look as a whole
+            # (the photo's colours); its tiles that look like text on their own let it through, and a photo's do not
+            try:
+                from PIL import Image as Im403, ImageDraw as Dr403
+                card403 = Im403.new("RGB", (900, 900), (40, 30, 60))
+                card403.paste(Im403.merge("RGB", [Im403.effect_noise((900, 480), 90) for _ in range(3)]), (0, 0))
+                for k, line in enumerate(("Council delays the vote", "POSTPONED", "Decision moved to June")):
+                    Dr403.Draw(card403).text((40, 560 + 100 * k), line, fill=(250, 250, 250))
+                pc403, pp403 = os.path.join(tmp, "card-403.png"), os.path.join(tmp, "photo-403.png")
+                card403.save(pc403)
+                Im403.merge("RGB", [Im403.effect_noise((900, 900), 90) for _ in range(3)]).save(pp403)
+                got403 = (mod401.picture_looks_text(pc403), mod401.picture_looks_text(pp403))
+                check("403: a news card - a photo above, its words on a plain panel below - looks like text by its tiles; "
+                      "a photo does not", got403[0] == ("", True) and got403[1][1] is False, str(got403))
+            except ImportError:
+                print("SKIP 403's look of a news card (no Pillow here)")
             if ocr_here and fonts:
                 # KNOWN-ISSUES 400: a scan's pages are read by OCR as the answers print them - the first answer's in the
                 # read, the others when a continuation reaches them; every page's marker is in the text from the
@@ -1640,6 +1656,58 @@ def main():
                 m400d, _ = run([url400, "--dir", d400 + "-download", "--refresh", "--download"])
                 check("400: ... and --download reads every page at once", (m400d.get("signals") or {}).get("ocr_pages") == 8
                       and not (m400d.get("signals") or {}).get("ocr_pending"), str((m400d.get("signals") or {}).get("ocr_pages")))
+                # KNOWN-ISSUES 403: the pictures an answer prints that look like they hold text are read by OCR, the
+                # text quoted under the marker and labelled, never instead of it; a photo is not read (OCR of every
+                # picture gave false words); a text PDF's own pictures alike, after their page's text
+                steps = Image.new("RGB", (900, 260), (255, 255, 255))
+                for k, line in enumerate(("Step one fetch the page", "Step two extract the text",
+                                          "Step three answer the question")):
+                    ImageDraw.Draw(steps).text((30, 30 + 70 * k), line, fill=(20, 20, 20), font=prose_font)
+                noise = Image.merge("RGB", [Image.effect_noise((640, 420), 90) for _ in range(3)])
+                steps_png, noise_jpg = io.BytesIO(), io.BytesIO()
+                steps.save(steps_png, "PNG")
+                noise.save(noise_jpg, "JPEG", quality=85)
+                srv20.RequestHandlerClass.routes.update({
+                    "/pics.html": (200, {"Content-Type": "text/html"}, page(
+                        "<h1>How it works</h1>" + para() + "<img src='/steps.png' alt='the steps'>" + para()
+                        + "<img src='/photo.jpg' alt='a photo'>" + para())),
+                    "/steps.png": (200, {"Content-Type": "image/png"}, steps_png.getvalue()),
+                    "/photo.jpg": (200, {"Content-Type": "image/jpeg"}, noise_jpg.getvalue())})
+                d403 = os.path.join(tmp, "pics-out")
+                m403, _ = run([f"http://127.0.0.1:{port20}/pics.html", "--dir", d403, "--refresh"])
+                t403 = open(os.path.join(d403, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                    os.path.join(d403, "content.md")) else ""
+                said403 = {e.get("alt"): e.get("text") for e in m403.get("images") or []}
+                under = t403.split("] img/01-the-steps.png\n", 1)[-1].split("\n")[:3]
+                check("403: a picture an answer prints that looks like text is read by OCR, its text quoted under its "
+                      "marker and labelled; a photo is not read", said403.get("the steps") == "read"
+                      and said403.get("a photo") not in (None, "read", "no time")
+                      and under[0] == "> [picture text · recognized by OCR, may be misread · img #1]"
+                      and "fetch the page" in " ".join(under[1:]).lower() and t403.count("> [picture text · ") == 1,
+                      "%s %r" % (said403, under))
+
+                def pictures_pdf(d):
+                    for k in range(1, 4):
+                        pg = d.new_page()
+                        pg.insert_textbox((72, 72, 540, 300), "PAGE-%d %s" % (k, prose), fontsize=10)
+                        if k == 2:
+                            pg.insert_image(pymupdf.Rect(72, 320, 522, 450), stream=steps_png.getvalue())
+                        if k == 3:
+                            pg.insert_image(pymupdf.Rect(72, 320, 372, 518), stream=noise_jpg.getvalue())
+                srv20.RequestHandlerClass.routes["/pics.pdf"] = (200, {"Content-Type": "application/pdf"},
+                                                                made_pdf(pictures_pdf))
+                d403p = os.path.join(tmp, "pics-pdf-out")
+                m403p, _ = run([f"http://127.0.0.1:{port20}/pics.pdf", "--dir", d403p, "--refresh"])
+                t403p = open(os.path.join(d403p, "content.md"), encoding="utf-8").read() if os.path.isfile(
+                    os.path.join(d403p, "content.md")) else ""
+                p2 = t403p.split("[page · 2]", 1)[-1].split("[page · 3]")[0]
+                check("403: ... a text PDF's own picture alike: its text after its page's, the line naming its file; "
+                      "the photo on page 3 not read", "> [picture text · recognized by OCR, may be misread · page 2, "
+                      "picture 1] img/p002-1.png" in p2 and "fetch the page" in p2.lower()
+                      and "[picture text" not in t403p.split("[page · 3]")[-1]
+                      and os.path.isfile(os.path.join(d403p, "img", "p002-1.png"))
+                      and (m403p.get("signals") or {}).get("picture_text") == {"pages": "2", "pictures": 1},
+                      "%s %r" % ((m403p.get("signals") or {}).get("picture_text"), p2[-300:]))
             else:
                 print("SKIP 400's scan read window by window (no TrueType font or no tesseract here)")
         except ImportError:
