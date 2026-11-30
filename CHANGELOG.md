@@ -45,7 +45,8 @@
   "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert or Notice outside the article, and a
   short notice about the visitor's browser before the page's first heading, are chrome for the trim of a text's start
   - by their label and their words; a bare live region (a weather page's warning) and a help article's "update your
-  browser" step are the page's own.
+  browser" step are the page's own. PMC's notice stays: the .gov banner's collapsed part stands before it, the page's
+  own now that nothing is the chrome for being hidden.
 - **A PDF behind a page a browser passes is read on the first read** (KNOWN-ISSUES 424): PMC's supplementary PDFs answer
   "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the file; the read
   was `empty` and a second read got the PDF. The browser takes the step - the page goes on to a download, or leaves
