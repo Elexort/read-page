@@ -786,6 +786,25 @@ try:
           and "no flag here gets more" not in said[0] and "no flag here gets more" in said[1]
           and "--force-external" not in said[1] and "the extracted text may have missed part of it" in said[2],
           " | ".join(x[-140:] for x in said))
+    # an address that may carry a secret (a token=): the privacy line says no remote reader is used, and the advice
+    # named --force-external, which sends the token to the public readers (the review of the 0.5.2 fixes, I3)
+    r = run_read(s.public.url("/decision-menu") + "?token=3f9a2c71e4b86d05", "--alternate")
+    tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
+    if "browser" not in tried:
+        check.skip("a fragment after the browser, of an address with a token=", "no browser here (%s)" % tried)
+    else:
+        adv = r.manifest.get("advice") or ""
+        check("a fragment after the browser, of an address with a token=: the advice names no reader's flag and says "
+              "why no reader is asked",
+              (r.manifest.get("signals") or {}).get("fragment") is True and "--alternate gets no more" in adv
+              and "--force-external" not in adv and "may carry a secret" in adv, adv[:260])
+    try:
+        said = mod_w.fragment_advice(0.2, True, secret="a token= parameter")
+    except TypeError as e:
+        said = str(e)
+    check("... in its words: --alternate gets no more, no reader's flag, the public readers are not asked as the URL "
+          "may carry a secret", "--alternate gets no more" in said and "--force-external" not in said
+          and "may carry a secret (a token= parameter)" in said, said[-200:])
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
     content, first = r.file("content.md"), r.text.split("\n")[0]
     check("336: a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "

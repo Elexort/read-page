@@ -12550,8 +12550,10 @@ def read(args):
                               "script hides; this skill cannot subscribe")
     elif fragment:
         # the public readers were not asked and may be: their copy may hold more (the review of 0.5.2, I5)
-        manifest["advice"] = fragment_advice(cover, browser_weighed, "" if readers_ran or internal_why or (
-            "external" in SKIP) else "--force-external")
+        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3)
+        no_readers = readers_ran or internal_why or secret_why or "external" in SKIP
+        manifest["advice"] = fragment_advice(cover, browser_weighed, "" if no_readers else "--force-external",
+                                             "" if readers_ran else secret_why)
     elif state == "weak":
         manifest["advice"] = "the page mentions signing in; the text may be partial"
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
@@ -12626,20 +12628,28 @@ def read(args):
     return rc
 
 
-def fragment_advice(cover, browser_ran=False, readers=""):
+def fragment_advice(cover, browser_ran=False, readers="", secret=""):
     """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
     browser it says that --alternate gets no more, and what page.md's holding only menus would mean: the advice that
     sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334).
     page.md stays the answer - of 15 fragments after the browser in saved reads that the crumbs rule keeps, 11 hold
     prose or a table outside the text and 4 only menus (KNOWN-ISSUES 340). `readers`: the flag that asks the public
     readers, when none was asked - their copy may hold more ("no flag here gets more" was false: --force-external gave
-    McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be."""
+    McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be.
+    `secret`: why the address may carry one, when no reader was asked for that reason - the answer says why, and names
+    no flag that would send it: it named --force-external under a privacy line that said remote readers are not used,
+    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3)."""
     share = int(round((cover or 0) * 100))
     if browser_ran and readers:
         return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
                 "page.md, the whole page: --alternate gets no more of it, and if what page.md has beyond the text is "
                 "menus and links, the page as read here holds no more of the text; a public reader's copy may: %s asks "
                 "the public readers (the address goes to their services)" % (share, readers))
+    if browser_ran and secret:
+        return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
+                "page.md, the whole page: --alternate gets no more of it, and if what page.md has beyond the text is "
+                "menus and links, the page as read here holds no more of the text; no public reader is asked, as the "
+                "URL may carry a secret (%s)" % (share, secret))
     if browser_ran:
         return ("content.md holds %d%% of the page's words with the browser's page weighed too, so the answer shows "
                 "page.md, the whole page: no flag here gets more of it, and if what page.md has beyond the text is "

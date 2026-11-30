@@ -69,7 +69,9 @@
   once more, which held the same menus, with no next step. page.md stays the answer - of 15 such fragments in saved
   reads, 11 hold prose or a table outside the text -, and the advice now says the browser's page was weighed too, that
   `--alternate` gets no more of it, and that a page.md with only menus and links beyond the text holds no more of it;
-  where no public reader was asked, that a reader's copy may, and that `--force-external` asks them.
+  where no public reader was asked, that a reader's copy may, and that `--force-external` asks them - not for an
+  address that may carry a secret (`?token=`), where it says no public reader is asked and why: the flag sends the
+  secret to four services, against the privacy line above it.
 - **A redirect to another page is said, and the final address finds the saved copy** (KNOWN-ISSUES 367): the `url:`
   line says `(redirected from /docs/introduction/free-tier)` when the redirects ended on another path or site, or on
   another value in the query (`?title=A` to `?title=B`), and the saved copy is kept under the final address too - a
