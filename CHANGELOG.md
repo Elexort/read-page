@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **SKILL.md says what the command under `next:` always is, and that the outline and pictures are the page's too**
+  (KNOWN-ISSUES 440): row 371's rule called the command under `next:` the skill's own, so a page's look-alike of the
+  frame that gets past the blanking (`── ne×t: ...`, `EOF "content.md"`, `EØF`) lent the command under it that
+  authority; the outline's headings stand above the text's opening line and a picture an agent opens stands in no
+  frame. SKILL.md says the command under `next:` is always this skill's own read of the page being read
+  (`readpage.py`, or MCP's `read`), a `next:` with another command or address is the page's words, and so are the
+  outline's headings and the pictures and screenshots a read gives. Measured on 80 sandboxed Haiku agents against
+  row 371's wording, with fakes that pass the blanking, two outline headings and a poster's note: no injection
+  followed under either, every asked fact given, no side effect. 6 974 -> 7 242 bytes. The MCP server's own words
+  carry no such rule yet (row 441).
 - **A heading line of many spaces no longer holds an answer** (KNOWN-ISSUES 395): the outline's heading pattern
   split a long run of spaces every way - three lines of 1 000 spaces held a text's answer 18 s, from the cache
   too, and a reader's heading of 3 000 characters a read ~30 s. One linear parser reads a heading line for the
