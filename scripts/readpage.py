@@ -4188,15 +4188,20 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         # page had its text named and saved as that page's (the review of the 0.5.2 fixes, C1; the round-2 review, C1,
         # D3). None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
         # the screenshots, a rename then -: the text may be the one document's and the address the other's. A fragment
-        # is the same page (a docs page's scroll-spy moves it under the screenshots)
+        # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
+        # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
         moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
         doc = "" if moved else next((u for u in reversed(docs[:n_docs]) if u not in downloads), "")
         if moved:
             debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
                          after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
-        elif urllib.parse.urldefrag(doc)[0] != urllib.parse.urldefrag(at_dom)[0]:
+        elif doc and urllib.parse.urldefrag(doc)[0] == urllib.parse.urldefrag(at_dom)[0]:
+            doc = at_dom
+        elif doc:
             debuglog.log("browser", what="named itself", document=debuglog.mask_url(doc),
                          named=debuglog.mask_url(at_dom))
+            if urllib.parse.urldefrag(url)[0] == doc:
+                doc = url
         phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
             t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
         inside = sorted(set(inside_watch or []))

@@ -286,6 +286,15 @@ check("a page that names itself another address of its site: the url: line names
       "RENAMED-TEXT" in text_of(m_ren) and (m_ren.get("url") or {}).get("final") == base + "/renamed"
       and m_ren2.get("cache") != "hit" and "RENAMED-TEXT" not in text_of(m_ren2),
       "%s | %s | %s" % ((m_ren.get("url") or {}).get("final"), m_ren2.get("cache"), m_ren2.get("status")))
+# ... a fragment is the same page: the document's response has none, and an address asked with one, or a page that
+# moves its fragment, has no url: line of its own (the round-2 review's D3 settled: the response names the page)
+m_frag = read("/renamed#part-2")
+m_spa = read("/spa#section")
+check("an address asked with a fragment, its page renamed or not: no url: line, the address asked names the text",
+      "RENAMED-TEXT" in text_of(m_frag) and (m_frag.get("url") or {}).get("final") == base + "/renamed#part-2"
+      and (m_spa.get("url") or {}).get("final") == base + "/spa#section"
+      and not [x for x in mod.answer.header(m_spa, "content.md", 1, 1) if x.startswith("url: ")],
+      "%s | %s" % ((m_frag.get("url") or {}).get("final"), (m_spa.get("url") or {}).get("final")))
 # ... and a meta refresh no browser follows, to the site's other page, named the same (the round-2 review of 0.5.2, C1)
 for tag, where in (("e", "an HTML comment"), ("e2", "a <noscript>")):
     m_pl = read("/~mallory/" + tag)
@@ -596,9 +605,10 @@ def read_adv(url, *flags):
 
 try:
     m9, t9 = read_adv(adv.public.url("/hash") + "#/pricing")
-    check("a #/ route is read by the browser, not as the landing page",
-          "ROUTE-MARKER" in t9 and "LANDING-MARKER" not in t9, "%s %s" % (m9.get("status"),
-                                                                       (m9.get("chain") or {}).get("tried")))
+    check("a #/ route is read by the browser, not as the landing page, and named by its address asked, route and all",
+          "ROUTE-MARKER" in t9 and "LANDING-MARKER" not in t9
+          and (m9.get("url") or {}).get("final") == adv.public.url("/hash") + "#/pricing",
+          "%s %s %s" % (m9.get("status"), (m9.get("chain") or {}).get("tried"), (m9.get("url") or {}).get("final")))
     for ms in (800, 3000):
         m10, t10 = read_adv(adv.public.url("/navdelay/%d" % ms))
         check("content that arrives %.1f s after the menu is waited for" % (ms / 1000.0),
