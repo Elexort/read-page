@@ -29,6 +29,7 @@ MCP = os.path.join(SKILL, "scripts", "mcp_server.py")
 
 ok = failed = 0
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ""
+READ_ENDS = 10          # reads in a row whose ends are checked (KNOWN-ISSUES 405)
 
 
 def check(name, good, detail=""):
@@ -1869,6 +1870,45 @@ def main():
             os.environ.pop("READ_PAGE_SKIP", None)
         else:
             os.environ["READ_PAGE_SKIP"] = old_skip
+
+    # ------------------------------------------------ a read's defuddle worker has ended when the read has (KNOWN-ISSUES 405)
+    # A read starts a defuddle worker (ddworker.py) unless the address names a PDF, a document or a video, and kills it
+    # at its end. close() killed it and returned: the thread that reads the worker's answers stayed blocked on the
+    # pipe, and woke - as the killed process's end closed it - into the interpreter's finalization. On Windows that
+    # could be an access violation after the whole answer (Python 3.13.2, a local text file read into a folder on one
+    # CPU: up to 28 reads in 40, by the run). The worker is a Python child here (ddworker.JS patched): no node needed.
+    wdir = tempfile.mkdtemp(prefix="worker-", dir=tmp)
+    fake = os.path.join(wdir, "fake_worker.py")
+    with open(fake, "w", encoding="utf-8") as f:
+        f.write("import sys, time\nsys.stdout.write('{\"ready\": true}\\n')\nsys.stdout.flush()\ntime.sleep(60)\n")
+    dd, js = mods.ddworker, mods.ddworker.JS
+    dd.JS = fake
+    try:
+        w = dd.Worker(sys.executable, "unused")
+        ready = w.ready.wait(20)
+        w.close()
+        reading = [t for t in threading.enumerate() if getattr(t, "_target", None) == w._read]
+        check("worker: close() returns once its process has ended and no thread reads its pipe (KNOWN-ISSUES 405)",
+              ready and w.p.poll() is not None and not reading,
+              "ready %s, the process %s, %d thread(s) still reading" % (
+                  ready, "ended" if w.p.poll() is not None else "running", len(reading)))
+    finally:
+        dd.JS = js
+    # Whole reads, where a worker starts: whether a thread left in the pipe crashes the exit is the interpreter's (a
+    # freed thread state read again: 3.13.2 crashed, 3.13.18 never did), so they run on this suite's own Python, the
+    # skill's environment skipped
+    cli = mods.which("defuddle")
+    if cli and mods.ddworker.locate(cli, mods.which("node"))[0]:
+        src = os.path.join(wdir, "lines.txt")
+        with open(src, "w", encoding="utf-8", newline="\n") as f:
+            f.write("".join("line %03d: %s\n" % (i, "A local text file, read to its end. " * 3) for i in range(1, 301)))
+        codes = [run([src, "--dir", os.path.join(wdir, "read-%d" % i)], env={"READ_PAGE_SKIP": "browser,env"})[1]
+                 for i in range(READ_ENDS)]
+        bad = ["%#x" % (c & 0xFFFFFFFF) for c in codes if c]
+        check("worker: %d reads of a local text file in a row all exit 0 (KNOWN-ISSUES 405)" % READ_ENDS, not bad,
+              ("exit codes: %s" % ", ".join(bad) if bad else "") + " (Python %d.%d.%d)" % sys.version_info[:3])
+    else:
+        print("SKIP reads in a row that start a defuddle worker (no defuddle with node found)")
 
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
