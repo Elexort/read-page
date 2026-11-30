@@ -54,6 +54,8 @@ NF_ARTICLE = ("Release notes for the spring update of the scheduler. " * 30 + "T
               "customers in Atlanta. " + "The update also brings a new calendar view and faster sync for large teams. " * 30)
 WALL_TITLE = "Just a moment..."
 WALL_TEXT = "Checking your browser before accessing example.org. This process is automatic."
+NF_HEAD, NF_TAIL = ("Release notes for the spring update of the scheduler. " * 30,
+                    "The update also brings a new calendar view and faster sync for large teams. " * 30)
 SITE_MENU = "\n".join("*   [Game %d mods](https://example.org/games/%d)" % (i, i) for i in range(60))
 
 
@@ -144,6 +146,13 @@ class Api(http.server.BaseHTTPRequestHandler):
                                 % (url, NF_ARTICLE),
                     "404-prose": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s"
                                  % (url, NF_ARTICLE.replace("was not found until", "turned up in")),
+                    # ... whose section heading is the stub's notice, or a command's output in a code block (the
+                    # review of the 0.5.2 fixes, M1)
+                    "404-heading": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n"
+                                   "%s\n\n## 404\n\nA page a client asks for that is not there gets the scheduler's "
+                                   "own page now.\n\n%s" % (url, NF_HEAD, NF_TAIL),
+                    "nf-code": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s\n\n"
+                               "```\n$ sched get job-17\nNot found\n```\n\n%s" % (url, NF_HEAD, NF_TAIL),
                     "stub": "Title: Not Found\n\nURL Source: %s\n\nMarkdown Content:\n# Not Found\n\nSorry, nothing "
                             "here.\n\n%s" % (url, SITE_MENU)}[mode]
             return self.answer(200, text, "text/plain; charset=utf-8")
@@ -671,12 +680,15 @@ try:
           m.get("status") == "ok" and "JINA-TEXT" in text, "%s %r" % (m.get("status"), text[:60]))
     # the server's short "not found" stub, and a reader's copy that is a real article whose prose says "not found" or
     # holds a 404 in a phone number: the copy was dropped for the marker anywhere in it (the review of 0.5.2, I2)
-    for path, mode in (("/soft-nf", "nf-prose"), ("/soft-404", "404-prose")):
+    for path, mode, what in (("/soft-nf", "nf-prose", 'says "not found" in its prose'),
+                             ("/soft-404", "404-prose", "gives (404) 555-0199"),
+                             ("/soft-404", "404-heading", 'has a section "## 404"'),
+                             ("/soft-nf", "nf-code", 'shows "Not found" in a code block')):
         Api.mode = dict(ALL_WALL, jina=mode)
         m, text = inproc(mod, [site.url(path), "--allow-external", "--refresh"])
-        check("%s: a reader's real article that says \"%s\" in its prose is the rescue, not the server's stub" % (
-            path, "not found" if mode == "nf-prose" else "(404) 555-0199"),
-            m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "reader:jina" and "third beta" in text,
+        check("%s: a reader's real article that %s is the rescue, not the server's stub" % (path, what),
+            m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "reader:jina"
+            and "calendar view" in text,
             "%s | %s | %s" % (m.get("status"), (m.get("content") or {}).get("engine"),
                               str((m.get("signals") or {}).get("external"))[:80]))
     Api.mode = dict(ALL_WALL, jina="stub")

@@ -460,15 +460,26 @@ def reader_says_gone(ext, notices, mark):
     of its own - a notice of a sentence also inside a short line. Jina's copy of Nexus Mods' removed mod was the
     server's "The mod you were looking for was removed by its author" under the site's menus, 1 433 words
     (STRESS-FINDINGS 24); a marker anywhere in the copy dropped a real article that said the leak "was not found until
-    the third beta", or gave a phone number with a 404 in it (the review of 0.5.2, I2)."""
+    the third beta", or gave a phone number with a 404 in it (the review of 0.5.2, I2). Not a line of a code block, nor
+    a heading after the copy's first: an article's section `## 404` under a stub titled "Error 404", or a command's
+    output `Not found` under one titled "Not Found", read not_found (the review of the 0.5.2 fixes, M1)."""
     r_title, r_head, r_text = text_page(ext)
     said = soft_404_marker(r_title, r_head, r_text, words_of(ext))
     if said or not notices:
         return said
     long_ones = [n for n in notices if len(n.split()) >= 4]
+    fence, headed = "", False
     for line in (ext or "").split("\n"):
-        if len(line) > 600:
+        tick = line.lstrip()[:3]
+        if tick in ("```", "~~~") and (not fence or tick == fence):
+            fence = "" if fence else tick               # a code block opens or closes
             continue
+        if fence or len(line) > 600:
+            continue
+        if answer.heading_of(line):
+            if headed:
+                continue                                # a section's own name, not the page's
+            headed = True
         got = _notice(line)
         if got in notices or (long_ones and len(got.split()) < SOFT_404_WORDS and any(n in got for n in long_ones)):
             return mark
