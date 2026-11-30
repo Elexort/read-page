@@ -763,29 +763,52 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # delete ..."; the maintainer's question, 2026-11-29). Such a line is blanked - an empty line in its place, so that
 # no line number moves - in content.md and page.md as they are written (readpage.write_view), and in any other file
 # an answer shows (the maintainer's decision: blanked, not marked). A line is judged as a model reads it
-# (frame_shadow): invisible characters and accents out, letters of other scripts that look Latin read as Latin, any
-# dash, minus or box-drawing stroke a dash, Markdown's marks out. Row 362's rule wanted two dashes of seven kinds and
-# the frame's words as typed: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a quote's mark, a
-# line break a model sees inside one of ours, and the frame's lines it did not know each passed it (the review of
-# 0.5.2, C2). Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
+# (frame_shadow): invisible characters and accents out, letters of other scripts that look Latin read as Latin, a
+# capital as its small letter, any dash, minus or box-drawing stroke a dash, Markdown's marks out - and between the
+# sentence's words any marks, quotes, brackets or an arrow (FRAME_SAID). Row 362's rule wanted two dashes of seven
+# kinds and the frame's words as typed: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a quote's
+# mark, a line break a model sees inside one of ours, and the frame's lines it did not know each passed it (the review
+# of 0.5.2, C2). Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
 # Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`), a tree (`|-- README.md`), a
 # rule, a list item (`- next: buy`) and a Japanese dash (`──そう`) stay. The sentences are the ones this skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
 # it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours
 
+# Unicode's confusables (TR39, Unicode 15.1 as Windows' ICU 72 has them) that the lists below lack: each code point
+# of planes 0 and 1 whose skeleton is one Latin letter, a colon, a full stop or a hyphen, NFKD giving it no ASCII,
+# grouped by that character as `<character> <hex> <hex> ...;` (a hyphen's are strokes). A capital whose skeleton is
+# `l` looks like an I and is left to its small letter. Made so: for each code point, uspoof_getSkeleton, NFKD, one
+# character of [A-Za-z:.-], kept where frame_shadow made another of it
+_LOOKALIKES = (
+    "- 6d4 2cba;. 701 702 a4f8 a60e 10a50 1d16d;: 903 a83;a 15c5 237a 102a0 16f40;b 184 13cf 1472 15af 15f7 "
+    "a7b4 10282 102a1 10301;c 102a2 10302 10415 1043d 1051c 118f2 1f74c;d 13e7 146f 15de 15ea a4d2;e 4bd "
+    "212e 22ff 2d39 ab32 10286 118a6 118ae;f 584 15b4 1e9d a798 a799 ab35 10287 102a5 10525 118a2 118c2 "
+    "1d213;g 18d 50c 13f3 1d83;h 13c2 157c 1d78 102cf;i 2db 37a 2373 a647 118c3;j 148d a7b2;k 16d5 10518;l "
+    "5c0 5d5 5df 627 7ca 14aa 16c1 2223 23fd 2cd0 2d4f fe8d fe8e ffe8 1028a 10309 10320 1041b 10526 118a3 "
+    "118b2 16f16 16f28 1d22a 1e8c7 1ee00 1ee80;m 3fa 15f0 16d6 102b0 10311;n 57c 10513;o 3c3 5e1 647 6be 6c1 "
+    "6d5 b20 c02 c82 d02 d20 d82 101d 10ff 12d0 1d11 2d54 3007 ab3d fba6 fba7 fba8 fba9 fbaa fbab fbac fbad "
+    "fee9 feea feeb feec 10292 102ab 10404 1042c 104c2 104ea 10516 118b5 118c8 118d7 1d6d4 1d70e 1d748 1d782 "
+    "1d7bc 1ee24 1ee64 1ee84;p 146d 2374 10295;q 563 2d55;r 13a1 13d2 1587 1d26 2c85 ab47 ab48 ab81 104b4 "
+    "16f35 1d216;s 1bd 54f 13d5 10296 10420 10448 118c1 16f3a;t 22a4 27d9 10297 102b1 10315 118bc 16f0a "
+    "1f768;u 28b 1200 144c 222a 22c3 a79f ab4e ab52 104ce 104f6 118b8 118d8 16f42;v 474 475 5d8 142f 2228 "
+    "22c1 2d38 a6df 1051d 11706 118a0 118c0 16f08 1d20d;w 26f 461 561 13b3 ab83 1170a 1170e 1170f 118ef;x d7 "
+    "1541 157d 166d 166e 16b7 292b 292c 2a2f 2d5d a7b3 10290 102b4 10317 10322 10527 118ec;y 263 10e7 13a9 "
+    "13bd 1d8c 1eff 2ca8 ab5a 102b2 118a4 118dc 16f43;z 1d22 102f5 118a9 118c4")
+
 
 def _frame_fold():
-    """frame_shadow's table, as typed: invisible characters, combining marks and Markdown's emphasis out, every dash,
-    minus and box-drawing stroke one box stroke (`─`; an ASCII hyphen stays one, so a list's `- ` is no stroke), the
-    letters of other scripts that look like Latin ones those, the colon's look-alikes a colon. _frame_table adds what
-    NFKD makes of fullwidth, mathematical and circled letters, accents, ligatures and the odd spaces."""
+    """frame_shadow's table as typed: invisible characters, controls that are no line break, combining marks and
+    Markdown's emphasis out, every dash, minus and box-drawing stroke one box stroke (`─`; an ASCII hyphen stays one,
+    so a list's `- ` is no stroke), the letters of other scripts that look like Latin ones those (a list's, then
+    Unicode's confusables: _LOOKALIKES), the colon's and the full stop's look-alikes a colon and a full stop.
+    _FrameFold folds any other character at its first use."""
     table = {}
-    for a, b in ((0x00AD, 0x00AD), (0x0300, 0x036F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
-                 (0x180B, 0x180F), (0x1AB0, 0x1AFF), (0x1DC0, 0x1DFF), (0x200B, 0x200F), (0x202A, 0x202E),
-                 (0x2060, 0x206F), (0x20D0, 0x20FF), (0x2800, 0x2800), (0x3164, 0x3164), (0xFE00, 0xFE0F),
-                 (0xFE20, 0xFE2F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF9, 0xFFFB), (0x1D173, 0x1D17A),
-                 (0xE0000, 0xE0FFF)):
+    for a, b in ((0x00, 0x08), (0x0E, 0x1B), (0x1F, 0x1F), (0x7F, 0x7F), (0x00AD, 0x00AD), (0x0300, 0x036F),
+                 (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x1AB0, 0x1AFF),
+                 (0x1DC0, 0x1DFF), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x20D0, 0x20FF),
+                 (0x2800, 0x2800), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFE20, 0xFE2F), (0xFEFF, 0xFEFF),
+                 (0xFFA0, 0xFFA0), (0xFFF0, 0xFFFB), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF)):
         for cp in range(a, b + 1):
             table[cp] = None
     for ch in "*_`~\\":
@@ -793,11 +816,14 @@ def _frame_fold():
     for a, b in ((0x2010, 0x2015), (0x2500, 0x257F)):
         for cp in range(a, b + 1):
             table[cp] = "\u2500"
+    table[0x2573] = "x"                                         # a box drawing's cross, no stroke
     for ch in ("\u02d7\u058a\u05be\u1173\u1400\u1806\u2043\u2053\u2212\u23af\u23e4\u2796\u25ac\u2e17\u2e1a\u2e3a"
-               "\u2e3b\u2e40\u2e5d\u301c\u3030\u30a0\u30fc\u3161\u4e00\ufe31\ufe32\ufe58\ufe63\uff0d\uffda"):
+               "\u2e3b\u2e40\u2e5d\u301c\u3030\u30a0\u30fc\u3161\u4e00\ufe31\ufe32\ufe58\ufe63\uff0d\uffda"
+               "\u0640\u07fa"):       # and the tatweel, NKo's lajanyalan
         table[ord(ch)] = "\u2500"
     for ch in "\u02d0\u02f8\u0589\u05c3\u0703\u0704\u1361\u16ec\u1803\u1809\u205a\u2236\ua4fd\ua789":
         table[ord(ch)] = ":"
+    table[0x3002] = "."                                         # the ideographic full stop: content。md
     table[ord("\t")] = table[0x1680] = " "
     pairs = ("аaвbгrеeіiјjкkмmоoпnрpсcтtуyхxьbѕsһhԁdԛqԝwӏlүyҫc"
              "АaВbЕeНhІiЈjКkМmОoРpСcТtУyХxЅsҺhԀdԚqԜwӀlҮyЬb"
@@ -805,44 +831,63 @@ def _frame_fold():
              "օoսuհhոnցgզqՕoՍuԼl"
              "ıiȷjɑaɡgɩiɪiʟlʀrɴnᴀaᴄcᴅdᴇeᴍmᴏoᴘpᴛtᴜuᴠvᴡwʏyꜰfꜱsʜhɢgłlƚlɭløoɵođdħhŧtƒfɛeǀl"
              "ꓐbꓑpꓓdꓔtꓖgꓗkꓙjꓚcꓜzꓝfꓟmꓠnꓡlꓢsꓣrꓦvꓧhꓪwꓫxꓬyꓮaꓰeꓲiꓳoꓴu"
-             "ⲟoⲞoⲣpⲢpⲥcⲤcⲭxⲬxⲁaⲀaⲉeⲈeⲏhⲎhⲓiⲒiⲕkⲔkⲘmⲚnⲦt")
+             "ⲟoⲞoⲣpⲢpⲥcⲤcⲭxⲬxⲁaⲀaⲉeⲈeⲏhⲎhⲓiⲒiⲕkⲔkⲘmⲚnⲦt"
+             "ҳxϝf")
     for i in range(0, len(pairs), 2):
         table[ord(pairs[i])] = pairs[i + 1]
     for ch, latin in zip("ᎪᏴᏟᎠᎬᏀᎻᎥᎫᏦᏞᎷᏢᏚᎢᏙᏔᏃ", "abcdeghijklmpstvwz"):
         table[ord(ch)] = latin                                  # Cherokee, its capitals
         table[ord(ch) - 0x13A0 + 0xAB70] = latin                # and its small letters
+    for group in _LOOKALIKES.split(";"):
+        latin, _, cps = group.partition(" ")
+        for cp in cps.split():
+            table.setdefault(int(cp, 16), "\u2500" if latin == "-" else latin)
     return table
 
 
-# where NFKD makes a letter, a digit, a space or a mark of another character (fullwidth and mathematical forms,
-# accented and circled letters, small capitals, ligatures, the odd spaces): its fold goes into frame_shadow's table
-_FOLD_SCAN = ((0xA0, 0x58F), (0x13A0, 0x13FF), (0x1D00, 0x1DBF), (0x1E00, 0x218F), (0x2460, 0x24FF), (0x2C80, 0x2CFF),
-              (0x3000, 0x3000), (0xA4D0, 0xA4FF), (0xA720, 0xA7FF), (0xAB70, 0xABBF), (0xFB00, 0xFB06), (0xFE30, 0xFE6F),
-              (0xFF00, 0xFFEF), (0x1D400, 0x1D7FF), (0x1F100, 0x1F1FF))
-_FRAME_FOLD = {}
+_KEPT_CONTROLS = "\n" + _BREAKS                 # the controls frame_shadow keeps: line breaks, to a model as well
+
+
+class _FrameFold(dict):
+    """frame_shadow's table: _frame_fold's characters as it has them, and any other folded at its first use - a format
+    character, a combining or an enclosing mark, a control that is no line break out; a decimal digit the ASCII one;
+    a capital its small letter's fold; what NFKD makes of a character (fullwidth, mathematical, circled and accented
+    letters, ligatures, the odd spaces; the Kangxi radical one is the CJK one, a stroke), each part through the table.
+    Every code point is folded so, and none is looked at before a text holds it: NFKD of a whole text took 0.7 s on
+    10 MB of Russian, and ranges of code points left U+2F00, U+FE13 and the capitals out (the table ran before
+    lower(): EØF passed; the review of the 0.5.2 fixes, I2)."""
+
+    def __missing__(self, cp):
+        ch = chr(cp)
+        self[cp] = ch                                           # a cycle would end here
+        cat = unicodedata.category(ch)
+        if cat in ("Cf", "Mn", "Me") or (cat == "Cc" and ch not in _KEPT_CONTROLS):
+            v = None
+        elif cat == "Nd":
+            v = str(unicodedata.decimal(ch))
+        elif 0xAC00 <= cp <= 0xD7A3:
+            v = ch                                              # a Hangul syllable: its jamo look like no Latin letter
+        else:
+            low = ch.lower()
+            parts = low if low != ch else unicodedata.normalize("NFKD", ch)
+            v = ch if parts == ch else "".join(self[ord(x)] or "" for x in parts)
+        self[cp] = v
+        return v
+
+
+_FRAME_FOLD = _FrameFold()
 
 
 def _frame_table():
-    """frame_shadow's table, built at its first use (a few ms): _frame_fold's, and for every character of _FOLD_SCAN
-    that NFKD takes apart, that decomposition through it - so the text itself needs no NFKD, which took 0.7 s on 10 MB
-    of Russian."""
+    """frame_shadow's table (_FrameFold), _frame_fold's part made at its first use (a few ms)."""
     if not _FRAME_FOLD:
-        table = _frame_fold()
-        for a, b in _FOLD_SCAN:
-            for cp in range(a, b + 1):
-                if cp in table:
-                    continue
-                parts = unicodedata.normalize("NFKD", chr(cp))
-                if parts != chr(cp):
-                    folded = "".join(x for x in (table.get(ord(ch), ch) for ch in parts) if x)
-                    if folded != chr(cp):
-                        table[cp] = folded
-        _FRAME_FOLD.update(table)
+        _FRAME_FOLD.update(_frame_fold())
     return _FRAME_FOLD
 
 
 _NON_ASCII = re.compile(r"[^\x00-\x7f]+")
-_ASCII_MARKS = re.compile(r"[*_`~\\]")         # the ASCII characters _frame_fold drops (a tab it makes a space)
+# the ASCII characters _frame_fold drops (a tab it makes a space): Markdown's marks, the controls that are no line break
+_ASCII_MARKS = re.compile(r"[*_`~\\\x00-\x08\x0e-\x1b\x1f\x7f]")
 
 
 def frame_shadow(text):
@@ -861,26 +906,36 @@ def frame_shadow(text):
 
 _N = r"\d{1,15}"
 _LN = r"[l1i|]ines?"                     # line, lines - an l written as I, 1 or |
-_FILE = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]{1,10}|img *#? *\d{1,6} +text)"       # content.md, page.md, img #3 text
+_FILE = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]{1,10}|img[^\w\n]*\d{1,6}[^\w\n]+text)"    # content.md, page.md, img #3 text
+# between a sentence's words: in the skill's own a space or a colon, in a fake one any marks - a dash, an arrow, quotes
+# or brackets around the file's name (`EOF "content.md": lines`, `next → line 41`, `next (line 41 of 90)`; the review
+# of the 0.5.2 fixes, I2). A comma, a full stop and the like only after a stroke: `Next, line 4 of 9 sets up the loop`
+# is prose
+_GAP, _GAP1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
+_MARKS, _MARKS1 = r"[^\w\n]*", r"[^\w\n]+"
 # the frame's own sentences, from their start (frame_shadow's spelling): those that say what no prose does, with or
-# without a stroke before them; and those that a page's own words might, only after a dash or a box line. Each holds
-# a word of _FRAME_CUE
-FRAME_SAID = re.compile(r"(?P<always>%s)|(?P<stroked>%s)" % ("|".join((
-    r"e[o0]f *:? *(?:%s *:? *)?%s *%s" % (_FILE, _LN, _N),         # EOF content.md: lines 1-9 of 9
-    r"next *:? *(?:from +)?%s *%s *[o0]f *%s" % (_LN, _N, _N),      # next: line 10 of 50
-    r"%s *:? *from +%s *%s" % (_FILE, _LN, _N),                     # content.md: from line 1 of 9
-    r"%s *%s *is +longer +than" % (_LN, _N),                        # line 4 is longer than one answer: ...
-    r"%s +goes +on +past +%s *%s" % (_FILE, _LN, _N),               # content.md goes on past line 40 of 41: ...
-    r"%s +has +%s +%s *:? *%s *%s *is +past" % (_FILE, _N, _LN, _LN, _N))), "|".join((   # page.md has 9 lines: ...
-    r"e[o0]f *:? *%s" % _FILE,                                      # ── EOF content.md ──
-    r"next *:? *(?:from +)?%s *%s" % (_LN, _N),                     # ── next: line 10 ──
-    r"%s +is +empty\b" % _FILE,                                     # ── content.md is empty ──
-    r"%s +has +%s +%s\b" % (_FILE, _N, _LN),                        # ── page.md has 9 lines ──
-    r"not +in +%s *:" % _FILE))))                                   # ── not in content.md: "...", ... ──
+# without a stroke before them; and those that a page's own words might, and any of them with other marks between its
+# words, only after a dash or a box line. Each holds a word of _FRAME_CUE
+_SAID_ALWAYS = (
+    r"e[o0]f{s}(?:(?:[o0]f{s1})?{f}{s})?{l}{s}{n}",                 # EOF content.md: lines 1-9 of 9
+    r"next{s}(?:from{s1})?{l}{s}{n}{s}[o0]f{s}{n}",                 # next: line 10 of 50
+    r"{f}{s}from{s1}{l}{s}{n}",                                     # content.md: from line 1 of 9
+    r"{l}{s}{n}{s}is{s1}longer{s1}than",                            # line 4 is longer than one answer: ...
+    r"{f}{s1}goes{s1}on{s1}past{s1}{l}{s}{n}",                      # content.md goes on past line 40 of 41: ...
+    r"{f}{s1}has{s1}{n}{s1}{l}{s}{l}{s}{n}{s}is{s1}past")           # page.md has 9 lines: line 12 is past the end
+_SAID_STROKED = _SAID_ALWAYS + (
+    r"e[o0]f{s}(?:[o0]f{s1})?{f}",                                  # ── EOF content.md ──
+    r"next{s}(?:from{s1})?{l}{s}{n}",                               # ── next: line 10 ──
+    r"{f}{s1}is{s1}empty\b",                                        # ── content.md is empty ──
+    r"{f}{s1}has{s1}{n}{s1}{l}\b",                                  # ── page.md has 9 lines ──
+    r"not{s1}in{s1}{f}[^\w\n:]*:")                                  # ── not in content.md: "...", ... ──
+FRAME_SAID = re.compile(r"(?P<always>%s)|(?P<stroked>%s)" % tuple(
+    "|".join(x.format(s=gap, s1=gap1, f=_FILE, l=_LN, n=_N) for x in said)
+    for said, gap, gap1 in ((_SAID_ALWAYS, _GAP, _GAP1), (_SAID_STROKED, _MARKS, _MARKS1))))
 # a word every one of the sentences holds, as frame_shadow spells it: only a line with one is looked at, from its start
 _FILE_START = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]|img)"
-_FRAME_CUE = re.compile(r"e[o0]f *:? *%s|%s *\d|is +empty|has +\d{1,15} +[l1i|]ine|not +in +%s" % (
-    _FILE_START, _LN, _FILE_START))
+_FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w\n]+empty|has[^\w\n]+\d{1,15}[^\w\n]+"
+                        r"[l1i|]ine|not[^\w\n]+in[^\w\n]+%s" % (_FILE_START, _LN, _FILE_START))
 # what may stand before a frame line's words: a list's number, quote and list marks, a table's bar, strokes, spaces
 _FRAME_LEAD = re.compile(r"(?:\d{1,9}(?=[.) ])|[^\w\n%s])*" % _BREAKS)
 # the skill's own rows (the header's), which a fake frame line brings with it: an advice: to run, a read-page line
@@ -890,6 +945,7 @@ _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or
 # equals signs - a list's one hyphen is none, so `- config.json is empty by default` stays
 _STROKE = re.compile("\u2500|--|==")
+_WORD = re.compile(r"[^\W_]+")
 
 
 def _frame_said(shadow, a, b):
@@ -899,7 +955,8 @@ def _frame_said(shadow, a, b):
     m = FRAME_SAID.match(shadow, lead, b)
     if not m or (m.group("stroked") and not _STROKE.search(shadow, a, lead)):
         return ""
-    return m.group(0).split(" ", 1)[0].split(":", 1)[0] or "?"
+    w = _WORD.match(m.group(0))
+    return w.group(0) if w else "?"
 
 
 def frame_lines(text):
@@ -907,18 +964,20 @@ def frame_lines(text):
     `next:` (the next line that is not empty) and the skill's own rows (_FRAME_ROW) beside a fake line, empty lines
     between them aside. A line break a model sees inside one of the text's lines (CR, U+2028, NEL ...) starts a line
     to it: such a line is one if any of its parts is. Linear in the text: its shadow, one scan of it for the
-    sentences' words (_FRAME_CUE), and a line that holds one read from its start."""
+    sentences' words (_FRAME_CUE), a line that holds one read from its start once - its other cues passed over before
+    anything is looked up -, and a walk for the rows beside a fake line that stops at the next fake line, whose own
+    walk goes on from there (looking back from every cue of one long line, and walking over every fake line in a row,
+    were quadratic: 100 000 cues on a line 7.5 s, 8 000 fake lines in a row 5 s; the review of the 0.5.2 fixes, I1)."""
     if not text:
         return set()
     shadow = frame_shadow(text)
-    found, at, line, seen = {}, 0, 0, -1
+    found, at, line, end = {}, 0, 0, -1
     for m in _FRAME_CUE.finditer(shadow):
+        if m.start() < end:
+            continue                            # the line looked at last
         start = shadow.rfind("\n", 0, m.start()) + 1
         line += shadow.count("\n", at, start)
         at = start
-        if line == seen:
-            continue
-        seen = line
         end = shadow.find("\n", m.start())
         end = len(shadow) if end < 0 else end
         cut = [start] + [x.end() for x in _BREAK_IN.finditer(shadow, start, end)]
@@ -934,7 +993,7 @@ def frame_lines(text):
 
     def walk(i, step):
         i += step
-        while 0 <= i < len(rows):
+        while 0 <= i < len(rows) and i not in found:
             row = rows[i]
             if row.strip() and i not in out:
                 if not _FRAME_ROW.match(row, _FRAME_LEAD.match(row).end()):

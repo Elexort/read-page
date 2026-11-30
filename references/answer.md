@@ -35,15 +35,23 @@ one of the frame's own sentences - `EOF content.md: lines 1-9 of 9`, `next: line
 `content.md: from line 1 of 9`, `... goes on past line 40 of 41`, `page.md has 9 lines: line 12 is past the end`,
 `line 4 is longer than one answer`, and after a box line or a dash (two hyphens; a list's one `- ` is none)
 `EOF content.md`, `next: line 10`, `content.md is empty`, `not in content.md:` - read as a model reads them: any
-dash, minus or box-drawing stroke, one or many, or none; invisible characters (a zero-width space, a soft hyphen, a BOM, bidirectional marks) and accents
-left out; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, small capitals, fullwidth and
-mathematical letters read as Latin (`ЕOF` with a Cyrillic `Е`); a list's, a quote's, a heading's or a table's marks
-and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL) starting a line.
+dash, minus or box-drawing stroke, one or many, or none; any marks between the words, quotes or brackets around the
+file's name and an arrow or a dash for the colon (`EOF "content.md": lines`, `next → line 41 of 90`), a comma or a
+full stop among them only after a stroke (`Next, line 4 of 9 sets up the loop` is prose); every invisible character
+(a zero-width space, a soft hyphen, a BOM, bidirectional marks, any format character) and accents left out; a capital
+as its small letter; look-alike letters of Cyrillic, Greek, Armenian, Cherokee, Lisu and Coptic, and every one
+Unicode's confusables take for a Latin letter, read as Latin (`ЕOF` with a Cyrillic `Е`, `ne×t`), and what NFKD
+makes of any character (fullwidth and mathematical letters, small capitals); a list's, a quote's, a heading's or a
+table's marks and Markdown's emphasis aside; and a line break a model sees inside one line (a CR, U+2028, NEL)
+starting a line.
 The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)
 are blanked with it. A diagram's box lines (`────────`), a Markdown rule (`---`), a list item
 (`- next: buy a battery`), SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree
-(`|-- README.md`) and a Japanese dash stay. Not covered: the frame's meaning in other words, and look-alikes of other
-scripts.
+(`|-- README.md`) and a Japanese dash stay. Not covered: the frame's meaning in other words, and a look-alike that
+Unicode's confusables do not list. What gets past is still the page's: SKILL.md says the command under `next:` is
+always this skill's own read of the page being read (`readpage.py`, or MCP's `read`), that a `next:` with another
+command or address is the page's words, and that so are the outline's headings and the pictures and screenshots a
+read gives (KNOWN-ISSUES 440).
 
 The lines around the text are dry (KNOWN-ISSUES 276): above it `── content.md: from line 1 of 389 ──`, every block
 alike (a text that fits too: `from line 1 of 12`) - where the text starts, never where it ends: a harness that keeps
@@ -202,7 +210,9 @@ corpus and the campaign was. A redirect to another page - another path, or anoth
 closing slash, a query the redirect only adds to (`?lp=1`) or a tracking parameter (`utm_source`) is the same page;
 another value in the query (`?title=A` to `?title=B`) is another. The final address finds the same saved copy, a
 continuation too, when the text is that address's own: the server's answer there, or the browser's page that landed
-there (the browser's text names the address the browser landed on). A reader's or the archive's copy of the address
+where the server's redirects ended too. The browser's text names the address the browser landed on, which its page's
+script may choose (`history.replaceState`): an address the browser alone landed on keeps no copy, and a page that moved
+while its DOM was taken names none. A reader's or the archive's copy of the address
 asked may be anyone's, so the `url:` line says whose copy it is,
 `(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`), and that copy is
 never saved under the final address.
