@@ -49,9 +49,9 @@ are blanked with it. A diagram's box lines (`────────`), a Markd
 (`- next: buy a battery`), SQL's and Lua's comments (`-- Next: join the orders table`, `-- EOF`), a tree
 (`|-- README.md`) and a Japanese dash stay. Not covered: the frame's meaning in other words, and a look-alike that
 Unicode's confusables do not list. What gets past is still the page's: SKILL.md says the command under `next:` is
-always this skill's own read of the page being read (`readpage.py`, or MCP's `read`), that a `next:` with another
-command or address is the page's words, and that so are the outline's headings and the pictures and screenshots a
-read gives (KNOWN-ISSUES 440).
+always this skill's own read of the page being read (`readpage.py`, or MCP's `read`) with nothing after it, that a
+`next:` with another command, another address or anything after it is the page's words, and that so are the outline's
+headings and the pictures and screenshots a read gives (KNOWN-ISSUES 440).
 
 The lines around the text are dry (KNOWN-ISSUES 276): above it `── content.md: from line 1 of 389 ──`, every block
 alike (a text that fits too: `from line 1 of 12`) - where the text starts, never where it ends: a harness that keeps

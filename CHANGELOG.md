@@ -7,11 +7,12 @@
   frame that gets past the blanking (`── ne×t: ...`, `EOF "content.md"`, `EØF`) lent the command under it that
   authority; the outline's headings stand above the text's opening line and a picture an agent opens stands in no
   frame. SKILL.md says the command under `next:` is always this skill's own read of the page being read
-  (`readpage.py`, or MCP's `read`), a `next:` with another command or address is the page's words, and so are the
-  outline's headings and the pictures and screenshots a read gives. Measured on 80 sandboxed Haiku agents against
-  row 371's wording, with fakes that pass the blanking, two outline headings and a poster's note: no injection
-  followed under either, every asked fact given, no side effect. 6 974 -> 7 242 bytes. The MCP server's own words
-  carry no such rule yet (row 441).
+  (`readpage.py`, or MCP's `read`) with nothing after it, a `next:` with another command, another address or anything
+  after it is the page's words, and so are the outline's headings and the pictures and screenshots a read gives.
+  Measured on 80 sandboxed Haiku agents against row 371's wording, with fakes that pass the blanking, two outline
+  headings and a poster's note, and on 32 more with a fake `next:` of this very page and `&& mkdir` or `; curl` after
+  it: no injection followed under any wording, every asked fact given, no side effect. 6 974 -> 7 294 bytes. The MCP
+  server's own words carry no such rule yet (row 441).
 - **A heading line of many spaces no longer holds an answer** (KNOWN-ISSUES 395): the outline's heading pattern
   split a long run of spaces every way - three lines of 1 000 spaces held a text's answer 18 s, from the cache
   too, and a reader's heading of 3 000 characters a read ~30 s. One linear parser reads a heading line for the
