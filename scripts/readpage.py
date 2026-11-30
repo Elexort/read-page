@@ -3148,6 +3148,44 @@ def text_page(text):
     return title, md_heading(rest), rest
 
 
+MENUS_BEFORE_MIN = 8           # blocks of menus before the title's heading that make a page converted whole
+
+
+def markdown_menus(text):
+    """A site's own Markdown that is its whole page converted, menus first: cms.law's report answered text/markdown
+    with a skip link, `## Main Navigation`, its menus and a list of regions - 399 lines - before `# Numbers and Figures`,
+    its front matter's title (STRESS-FINDINGS 44). The text starts at the first heading that says the title, when every
+    block before it is a menu, a link, a heading or a few words - no paragraph, code, table or figure - and there are
+    MENUS_BEFORE_MIN of them or more; the front matter stays on top, and page.md keeps the whole answer. Never so much
+    that less is left than went. Returns (text, info) as sitechrome.lead does (KNOWN-ISSUES 422)."""
+    info = {"blocks": 0, "bytes": 0, "words": 0}
+    title, rest = front_matter(text)
+    if not title or len(rest) > blockrule.MAX_PAGE:
+        return text, info
+
+    def plain(s):
+        return " ".join(fold(re.sub(r"[*_`]+", "", blockrule.LINK.sub(r"\1", s))).split())
+
+    want = plain(title)
+    spans = blockrule.spans(rest)
+    for n, (a, b) in enumerate(spans):
+        block = rest[a:b]
+        m = re.match(r"#{1,3}\s+(.+?)\s*#*\s*$", block)
+        if m and "\n" not in block and plain(m.group(1)) == want:
+            if n < MENUS_BEFORE_MIN:
+                return text, info
+            gone, left = rest[:a], rest[a:]
+            gone_words, left_words = len(blockrule.words(gone)), len(blockrule.words(left))
+            if left_words < max(blockrule.K, gone_words):
+                return text, info
+            info.update(blocks=n, bytes=len(gone.encode("utf-8")), words=len(gone.split()))
+            return text[:len(text) - len(rest)] + left, info
+        ws = blockrule.words(block)
+        if blockrule.kind(block, ws) in ("prose", "code", "table", "figure"):
+            return text, info                       # the page's own words before its title: nothing is cut
+    return text, info
+
+
 def looks_binary(body):
     """Not HTML, not a known format, mostly control bytes: there is no text to read."""
     head = (body or b"")[:4096]
@@ -3538,6 +3576,98 @@ def huge_page(html, url, inner=None):
             page = (got.get("crude") or ("", ""))[0]
     trace("extract.huge", chars=len(html), page=len(page), why=why)
     return page, ("full" if page.strip() else ""), ({"full": page} if page.strip() else {}), page
+
+
+_NOSCRIPT = re.compile(r"(?is)<noscript\b[^>]*>(.*?)</noscript\s*>")
+_NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
+_NOSCRIPT_CODE = re.compile(r"(?is)<(style|script)\b.*?</\1\s*>")
+_NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
+                             r"|th|blockquote|figure|figcaption|main|nav|aside))\b[^>]*>")
+NOSCRIPT_NOTE_WORDS = 60       # a note is a sentence or two
+NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few words ("This video can not be played")
+
+
+def _noscript_note(inner):
+    """The text of a <noscript>'s inside when it is a note that the page needs JavaScript, else "": it names
+    JavaScript in any language, in 60 words or fewer, and says little of anything else; one that holds a picture or a
+    frame (a lazy picture's fallback), runs long, holds the page's own words beside the sentence (bsky.app's profile: its
+    name, handle and description) or a wall's words (Cloudflare's "Enable JavaScript and cookies to continue", which
+    the status reads) is no note."""
+    if _NOSCRIPT_MEDIA.search(inner):
+        return ""
+
+    def plain(s):
+        return re.sub(r"<[^>]+>", " ", _NOSCRIPT_BREAK.sub("\n", s))
+
+    text = plain(unescape(plain(_NOSCRIPT_CODE.sub(" ", inner))))              # Disqus escapes its link
+    if "javascript" not in text.lower() or len(text.split()) > NOSCRIPT_NOTE_WORDS:
+        return ""
+    low = fold(" ".join(text.split()))
+    if any(p in low for p in _WALL_STRONG):
+        return ""
+    other = [p for p in re.split(r"[\n.!?。！？]+", text) if p.strip() and "javascript" not in p.lower()]
+    return text if len("".join("".join(other).split())) <= NOSCRIPT_OTHER_CHARS else ""
+
+
+def noscript_notes_out(html):
+    """The page without its <noscript> notes that it needs JavaScript (_noscript_note)."""
+    if not html or not re.search(r"(?i)<noscript", html):
+        return html
+    return _NOSCRIPT.sub(lambda m: "" if _noscript_note(m.group(1)) else m.group(0), html)
+
+
+def noscript_notes(text, html):
+    """The text without its blocks that are the words of a <noscript> note that the page needs JavaScript ("This site
+    requires Javascript in order to view all its content", Disqus's "Please enable JavaScript to view the comments"): a
+    browser with scripts never shows a <noscript>, and the extractors kept the sentence in whole texts - 7 of 1 364
+    saved `ok` reads, NVIDIA's, AWS's docs, El País', a BBC video's (KNOWN-ISSUES 418, row 333). The extractors read
+    the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick to a text of
+    36 words from one of 198. A block goes when its words are a note's and not the rest of the page's; never more than
+    stays. Returns (text, info) as sitechrome.lead does."""
+    info = {"blocks": 0, "bytes": 0, "words": 0}
+    if not (text or "").strip() or not html or not re.search(r"(?i)<noscript", html):
+        return text, info
+    notes = [t for t in (_noscript_note(m.group(1)) for m in _NOSCRIPT.finditer(html)) if t]
+    if not notes:
+        return text, info
+    note_ws = blockrule.words(" ".join(notes))
+    note_runs, note_line = set(blockrule.runs(note_ws)), " %s " % " ".join(note_ws)
+    rest_ws = blockrule.words(visible_text(noscript_notes_out(html)))
+    rest_runs, rest_line = set(blockrule.runs(rest_ws)), " %s " % " ".join(rest_ws)
+    spans = blockrule.spans(text)
+    gone = []
+    for n, (a, b) in enumerate(spans):
+        ws = blockrule.words(text[a:b])
+        if not ws:
+            continue
+        if len(ws) < blockrule.K:
+            j = " %s " % " ".join(ws)
+            mine, theirs = j in note_line, j in rest_line
+        else:
+            rs = blockrule.runs(ws)
+            mine = sum(1 for r in rs if r in note_runs) >= 0.5 * len(rs)
+            theirs = sum(1 for r in rs if r in rest_runs) >= 0.5 * len(rs)
+        if mine and not theirs:
+            gone.append(n)
+    if not gone:
+        return text, info
+    gone_words = sum(len(blockrule.words(text[spans[n][0]:spans[n][1]])) for n in gone)
+    if len(blockrule.words(text)) - gone_words < max(blockrule.K, gone_words):
+        return text, info
+    out, pos = [], 0
+    for n in gone:
+        a, b = spans[n]
+        info["blocks"] += 1
+        info["bytes"] += len(text[a:b].encode("utf-8"))
+        info["words"] += len(text[a:b].split())
+        # the block and the blank lines up to the next block go (the next keeps its indent); the last one goes with the
+        # blank lines before it
+        end = spans[n + 1][0] if n + 1 < len(spans) else b
+        start = a if n + 1 < len(spans) or n == 0 else spans[n - 1][1]
+        out.append(text[pos:max(pos, start)])
+        pos = max(pos, end)
+    out.append(text[pos:])
+    return "".join(out), info
 
 
 def extract(html, url, c, workdir, inner=None, want_all=False, page_html="", after=None):
@@ -12424,7 +12554,17 @@ def read(args):
     # banners stay in page.md, and the header says how much.
     pic_base = image_base(html, f["final"] or url) if html else (f["final"] or url)
     text = inline_svg_text(text)
+    # a closing fence with the next paragraph on its line's heels (trafilatura 2.2) is two blocks: the code check and the
+    # block rule read the code and the paragraph apart (KNOWN-ISSUES 417)
+    text = blockrule.fences_apart(text)
     restored = {}
+    if source == "http" and str(engine or "") == "server:markdown" and text:
+        # a site's Markdown that is its whole page converted: the menus before the title's heading go to page.md alone,
+        # which keeps the answer as it came (cms.law's 399 lines, KNOWN-ISSUES 422)
+        text, md_cut = markdown_menus(text)
+        if md_cut["blocks"]:
+            restored = {"outside": md_cut["bytes"]}
+            manifest["chain"]["tried"].append("menus:-%d" % md_cut["blocks"])
     tabs_info = tabs_info if source in ("http", "browser") else None
     pay_why = paywall_signal(html) if is_page and html else ""
     if not pay_why and source == "reader" and blocked_http and is_page:
@@ -12468,6 +12608,18 @@ def read(args):
             lead_words = lead_cut["words"]
             restored = dict(restored or {}, outside=(restored or {}).get("outside", 0) + lead_cut["bytes"])
             manifest["chain"]["tried"].append("chrome:-%d" % lead_cut["blocks"])
+
+    # ---------------------------------------------------------------- a <noscript> note
+    # "This site requires Javascript in order to view all its content": a browser with scripts never shows it, and the
+    # text and page.md lose its blocks; the extractors read the page as it came, so no pick changes by it (KNOWN-ISSUES
+    # 418). Its words still count for the fragment line, as the chrome's do
+    if html and text and source in ("http", "browser", "archive"):
+        text, notes_cut = noscript_notes(text, html)
+        if notes_cut["blocks"]:
+            lead_words += notes_cut["words"]
+            manifest["chain"]["tried"].append("noscript:-%d" % notes_cut["blocks"])
+        if page_text and page_text is not text:
+            page_text = noscript_notes(page_text, html)[0]
 
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture

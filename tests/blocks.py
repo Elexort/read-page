@@ -180,6 +180,21 @@ else:
     check.skip("html2text resolves links and pictures against <base href>", "no html2text here")
 check("without <base href> the base is the page's address",
       engines.page_base("<p>x</p>", "https://example.org/a/b") == "https://example.org/a/b", "")
+# Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44)
+QUESTION = ("<!doctype html><html><head><meta charset='utf-8'><title>Q</title></head><body><main><h1 class='q'>"
+            "<div class='mt-1'>QUESTION-TITLE What is the best way from the airport to the city?</div></h1><p>"
+            + "An answer of the community, with the trains, the buses and their prices. " * 4 + "</p></main></body></html>")
+if importlib.util.find_spec("html2text"):
+    md = engines.html2text_full(QUESTION)
+    check("421: page.md: a heading whose words html2text put on the next line is one heading line",
+          re.search(r"(?m)^# QUESTION-TITLE What is the best way", md) is not None and not re.search(r"(?m)^#\s*$", md),
+          repr(md[:120]))
+else:
+    check.skip("421: page.md: a heading whose words html2text put on the next line is one heading line", "no html2text")
+joined = getattr(engines, "headings_whole", lambda s: None)
+check("... a lone `#` in a code block, or before a list, a table or a picture, stays as it is",
+      joined("```\n#\n\nnot a title\n```") == "```\n#\n\nnot a title\n```" and joined("#\n\n* item") == "#\n\n* item"
+      and joined("##\n\n| a | b |") == "##\n\n| a | b |" and joined("#\n\n![logo](l.png)") == "#\n\n![logo](l.png)", "")
 
 # ------------------------------------------------ tabs, collapsed sections and selects (KNOWN-ISSUES 256-258)
 # a tab set's labels were dropped with the buttons that hold them, and a hidden panel came with no word of it or
@@ -449,6 +464,17 @@ else:
     check("... a page of 20 000 <pre> tags never closed is looked at in under a second, and closed ones read as before",
           not unclosed and t_pre < 1.0 and mixed == [["a", "  b"], ["cd"], ["f"]],
           "%.2f s %r" % (t_pre, mixed))
+    # trafilatura 2.2 writes the next paragraph on the line after a closing fence: the code and the paragraph were one
+    # block, which the code check did not take (STRESS-FINDINGS 48)
+    glued = flat.replace("\n```\n\nCODE-DIAGRAM", "\n```\nCODE-DIAGRAM").replace("\n```\n\nCODE-PLAIN", "\n```\nCODE-PLAIN")
+    apart = getattr(blockrule, "fences_apart", lambda s: s)(glued)
+    got3, n3 = blockrule.code_lines(apart, CODE_PAGE)
+    check("417: a paragraph on the line after a closing fence is a block of its own: the code check takes the code, "
+          "the paragraph stays as it was", glued != flat and code_blocks(got3) == [PRES[0], PRES[1], PRES[2], PRES[3]]
+          and n3 == 4 and got3.count("CODE-") == 5 and "```\n\nCODE-DIAGRAM" in got3, "%d: %r" % (n3, code_blocks(got3)))
+    check("... a text whose fences have their blank lines is left as it is, and so is the code inside a fence",
+          getattr(blockrule, "fences_apart", lambda s: None)(flat) == flat
+          and getattr(blockrule, "fences_apart", lambda s: None)("```\na\n```\n") == "```\na\n```\n", "")
 
 # ------------------------------------------------ a price card's lines (KNOWN-ISSUES 335)
 # trafilatura kept Shockbyte's plans as headings and dropped each card's short lines - its memory, its price - and the
@@ -544,6 +570,69 @@ else:
     text = "\n\n".join(["## wolkig (Deutsch)", body_md])
     check("... a heading of the page's that its table of contents repeats stays, though a link inside it breaks its "
           "literal", sitechrome.lead(text, toc)[0] == text, "%r" % sitechrome.lead(text, toc)[0][:40])
+    # NIH's "NIH Websites Are Changing" on every PMC page: a region labelled Alert outside the article (STRESS-FINDINGS 44)
+    alert = ("<!doctype html><html><head><meta charset='utf-8'><title>Article</title></head><body><section "
+             "class='usa-banner'><p>An official website</p></section><div class='ncbi-alerts' role='region' "
+             "aria-label='Alert'><h3>ALERT-HEAD Websites Are Changing</h3><ul><li><a href='/u'>Get the latest updates"
+             "</a></li></ul></div><main><article><h1>Article</h1><p>" + REPO1 + "</p><p>" + REPO2 + "</p></article>"
+             "</main></body></html>")
+    text = "\n\n".join(["### ALERT-HEAD Websites Are Changing", "  * [Get the latest updates](/u)", "# Article", body_md])
+    got, info = sitechrome.lead(text, alert)
+    check("423: a site's notice outside the article - a region labelled Alert, role alert or status - before the text "
+          "goes", got.startswith("# Article") and info["blocks"] == 2, "%s | %r" % (info, got[:60]))
+    inside = alert.replace("<main><article><h1>Article</h1>", "<main><article><h1>Article</h1><div role='status'>"
+                                                              "<p>STATUS-NOTE the article was updated today.</p></div>")
+    text = "\n\n".join(["STATUS-NOTE the article was updated today.", "# Article", body_md])
+    check("... one inside the article is the article's", sitechrome.lead(text, inside)[0] == text, "")
+
+# ------------------------------------------------ a site's notice before the text (KNOWN-ISSUES 423)
+# nature.com's "grade C" banner ("You are using a browser version with limited support for CSS"), which its framework's
+# `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did: a notice about the visitor's browser,
+# no part of any article, is the site's chrome by its words - not for being hidden, which takes nothing out: a tab's or
+# a details' hidden text is the page's and stays (STRESS-FINDINGS 31, 44)
+BANNER = ("BANNER-TEXT Thank you for visiting. You are using a browser version with limited support for CSS. To obtain "
+          "the best experience, we recommend you use a more up to date browser.")
+BANNER_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story</title></head><body><div class='top'>"
+               "<div class='c-grade-c-banner u-hide'><p>" + BANNER + "</p></div><header><a href='/'>Home</a></header>"
+               "</div><main><article><h1>Story</h1><p>" + REPO1 + "</p><div role='tablist'><button role='tab' "
+               "aria-selected='true' aria-controls='p1'>Summary</button><button role='tab' aria-controls='p2'>Data"
+               "</button></div><div role='tabpanel' id='p1'><p>PANEL-ONE the first tab's words, the summary of the "
+               "datasets and what they hold for a reader of this page.</p></div><div role='tabpanel' id='p2' hidden><p>"
+               "PANEL-TWO the second tab's words, hidden until its tab is pressed: the columns of each table and what "
+               "they mean.</p></div><details><summary>Sources</summary><p>DETAILS-TEXT the official pages each table "
+               "was scraped from, and the dates of the scrapes, kept under a summary that is closed.</p></details>"
+               "<p>" + REPO2 + "</p></article></main></body></html>")
+OLD_BROWSER = ("<!doctype html><html><head><meta charset='utf-8'><title>Forum</title></head><body><div id='oldBrowserHolder'"
+               " class='old-browser'><p class='old-browser__text'>GOG-BANNER It seems that you're using an outdated "
+               "browser. Some things may not work as they should. We suggest you upgrade to a newer browser like "
+               "<a href='https://example.org/c'>Chrome</a> or <a href='https://example.org/f'>Firefox</a></p></div>"
+               "<div class='forum'><h1>Jerky and sound stuttering</h1><p>" + REPO1 + "</p><p>" + REPO2 + "</p></div>"
+               "</body></html>")
+ABOUT = ("<!doctype html><html><head><meta charset='utf-8'><title>Browsers</title></head><body><div class='post'>"
+         "<h1>Why an outdated browser is a risk</h1><p>ABOUT-TEXT An outdated browser misses the fixes of every year "
+         "since it was released, and the sites you use stop testing it.</p></div><main><p>" + REPO1 + "</p></main>"
+         "</body></html>")
+if sitechrome is not None:
+    text = "\n\n".join([BANNER, "# Story", REPO1, "[tab · shown · Summary]", "PANEL-ONE the first tab's words, the "
+                        "summary of the datasets and what they hold for a reader of this page.",
+                        "[tab · hidden, but extracted · Data]", "PANEL-TWO the second tab's words, hidden until its "
+                        "tab is pressed: the columns of each table and what they mean.", REPO2])
+    got, info = sitechrome.lead(text, BANNER_PAGE)
+    check("423: a notice about the visitor's browser before the text goes (nature.com's \"grade C\" banner); the text "
+          "begins with its title", got.startswith("# Story") and info["blocks"] == 1, "%s | %r" % (info, got[:50]))
+    check("... and every tab the skill marks stays, the hidden one's words with it", all(
+        w in got for w in ("[tab · shown · Summary]", "PANEL-ONE", "[tab · hidden, but extracted · Data]", "PANEL-TWO")),
+        "%r" % got[-200:])
+    text = "\n\n".join(["GOG-BANNER It seems that you're using an outdated browser. Some things may not work as they "
+                        "should. We suggest you upgrade to a newer browser like [Chrome](https://example.org/c) or "
+                        "[Firefox](https://example.org/f)", "# Jerky and sound stuttering", REPO1, REPO2])
+    got, info = sitechrome.lead(text, OLD_BROWSER)
+    check("... GOG's outdated-browser banner on a page with no main element too",
+          got.startswith("# Jerky") and info["blocks"] == 1, "%s | %r" % (info, got[:50]))
+    text = "\n\n".join(["# Why an outdated browser is a risk", "ABOUT-TEXT An outdated browser misses the fixes of every "
+                        "year since it was released, and the sites you use stop testing it.", REPO1])
+    check("... a post about outdated browsers, its h1 with it, is the page's", sitechrome.lead(text, ABOUT)[0] == text,
+          "%r" % sitechrome.lead(text, ABOUT)[0][:60])
 NAV = "<nav><ul>" + "".join("<li><a href='/section/%d'>Section %d of the guide</a></li>" % (i, i)
                             for i in range(60)) + "</ul></nav>"
 HTML = ("<!doctype html><html><head><meta charset='utf-8'><title>Guide</title></head><body>" + NAV +
@@ -599,7 +688,35 @@ PRICES = ("<!doctype html><html><head><meta charset='utf-8'><title>Prices</title
           "<main><article><h1>Types and prices</h1><p>PRICES-INTRO " + EN * 3 + "</p><h2>JAPAN RAIL PASS prices</h2>"
           "<p>Prices of Exchange Orders</p>" + JR_HTML + "<p>" + JR_NOTE + "</p><p>PRICES-END " + EN * 2 + "</p>"
           "</article></main></body></html>").encode("utf-8")
+# a page's <noscript> notes that it needs JavaScript, which a browser with scripts never shows: NVIDIA's sentence was in
+# the text of a whole page (KNOWN-ISSUES 333, 418); a lazy picture's fallback in a <noscript> is the page's
+NOSCRIPT_NVIDIA = ("This site requires Javascript in order to view all its content. Please enable Javascript in order "
+                   "to access all the functionality of this web site.")
+NOSCRIPT_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Plans</title></head><body><main><article>"
+                 "<h1>Membership plans</h1><noscript>" + NOSCRIPT_NVIDIA + "</noscript><p>NOSCRIPT-INTRO " + EN * 3 +
+                 "</p><noscript><p>このサイトを正しく表示するには、JavaScriptを有効にしてください。</p></noscript>"
+                 "<p>NOSCRIPT-BODY " + EN * 3 + "</p><noscript><img src='/plan.png' alt='NOSCRIPT-PICTURE'></noscript>"
+                 "<p>NOSCRIPT-END " + EN * 2 + "</p></article></main></body></html>")
+# a site's own Markdown that is its whole page converted, menus first: cms.law's 399 lines before its title (STRESS-
+# FINDINGS 44); and one whose menus stand after a paragraph of its own, which keeps them
+SITE_MD_MENUS = "\n\n".join(["[Skip to Main content](#main-content)", "## Main Navigation", "Germany EN", "Subscribe",
+                             "Search", "- Expertise\n- [People](https://example.org/people)\n- Offices\n- Insights",
+                             "### Sectors [View all Sectors](https://example.org/sectors)",
+                             "- [Banking](https://example.org/b)\n- [Energy](https://example.org/e)",
+                             "## Select your region", "\n".join("- [Region %d](https://example.org/region-%d)" % (i, i)
+                                                                for i in range(40)),
+                             "## Site search", "### Recently searched"])
+SITE_MD_BODY = ("# Numbers and Figures\n\nSITE-MD-BODY What has happened so far, expressed in numbers: the fines, their "
+                "sum and the sectors they fell on, year by year since the regulation applies, country by country.\n\n"
+                "## The largest fines\n\nSITE-MD-MORE " + EN * 6 + "\n")
+SITE_MD = "---\ntitle: Numbers and  Figures\n---\n\n" + SITE_MD_MENUS + "\n\n" + SITE_MD_BODY
+SITE_MD_OWN = ("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD " + EN + "\n\n" + SITE_MD_MENUS + "\n\n"
+               + SITE_MD_BODY)
 s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
+           "/banner": (200, {"Content-Type": "text/html; charset=utf-8"}, BANNER_PAGE.encode("utf-8")),
+           "/site-md": (200, {"Content-Type": "text/markdown; charset=utf-8"}, SITE_MD.encode("utf-8")),
+           "/site-md-own": (200, {"Content-Type": "text/markdown; charset=utf-8"}, SITE_MD_OWN.encode("utf-8")),
+           "/noscript": (200, {"Content-Type": "text/html; charset=utf-8"}, NOSCRIPT_PAGE.encode("utf-8")),
            "/prices": (200, {"Content-Type": "text/html; charset=utf-8"}, PRICES),
            "/files": (200, {"Content-Type": "text/html; charset=utf-8"}, FILES.encode("utf-8")),
            "/tabs-long": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS_LONG),
@@ -740,6 +857,53 @@ try:
     body = r.file("content.md")
     check("337: a read: an article's standfirst in a header that holds its h1 is kept, before the body",
           0 <= body.find("STANDFIRST") < body.find("POST-BODY"), "%r" % body[:120])
+    for skip in ("browser", "browser,defuddle"):
+        # the block rule put the banner back first from page.md, which an HTTP read makes of the whole HTML; trafilatura
+        # keeps it where defuddle drops it (STRESS-FINDINGS 44)
+        r = run_read(s.url("/banner"), env={"READ_PAGE_SKIP": skip})
+        body = r.file("content.md")
+        eng = str((r.manifest.get("content") or {}).get("engine") or "")
+        if eng.split(":")[0] in ("full", "crude"):
+            check.skip("423: a read (%s off): the browser notice is not first" % skip, "no extractor here (%s)" % eng)
+            continue
+        check("423: a read (%s off): the notice about the visitor's browser is not in content.md; the article, its "
+              "hidden tab and its closed details are" % skip, "BANNER-TEXT" not in body
+              and all(w in body for w in ("REPO-FIRST", "PANEL-TWO", "DETAILS-TEXT", "REPO-SECOND"))
+              and "BANNER-TEXT" in r.file("page.md"), "%s: %r" % (eng, body[:120]))
+    r = run_read(s.url("/site-md"), env={"READ_PAGE_SKIP": "browser"})
+    body, page = r.file("content.md"), r.file("page.md")
+    check("422: a site's Markdown that is its whole page converted begins at its title's heading; page.md keeps the "
+          "menus, and the header counts them outside the text",
+          body.startswith("---\ntitle: Numbers and  Figures\n---\n\n# Numbers and Figures")
+          and "Main Navigation" not in body and "SITE-MD-MORE" in body and "Main Navigation" in page
+          and "outside the text" in r.text and "server:markdown" in r.text.split("\n")[0],
+          "%r | %s" % (body[:90], r.text.split("\n")[:3]))
+    r = run_read(s.url("/site-md-own"), env={"READ_PAGE_SKIP": "browser"})
+    check("... a site's Markdown with a paragraph of its own before the menus is left as it came",
+          r.file("content.md").startswith("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD")
+          and "Main Navigation" in r.file("content.md"), repr(r.file("content.md")[:90]))
+    r = run_read(s.url("/noscript"), env={"READ_PAGE_SKIP": "browser"})
+    body, page = r.file("content.md"), r.file("page.md")
+    both = body + page
+    check("418: a read: a <noscript> note that the site needs JavaScript is in neither file, in English or Japanese; "
+          "the article is whole", "requires Javascript" not in both and "JavaScriptを有効" not in both
+          and all(w in body for w in ("NOSCRIPT-INTRO", "NOSCRIPT-BODY", "NOSCRIPT-END")),
+          "%r" % [ln for ln in both.split("\n") if "avaScript" in ln][:2])
+    r2 = run_read(s.url("/noscript"), "--alternate", env={"READ_PAGE_SKIP": "browser"})
+    cands = r2.file("content.md") + r2.file("page.md")
+    check("... nor in --alternate's text, every extractor's longest", "requires Javascript" not in cands,
+          "%r" % [ln for ln in cands.split("\n") if "avaScript" in ln][:2])
+    pic = "<p>a</p><noscript><img src='/plan.png' alt='Plan'></noscript>"
+    long_ns = "<noscript><p>JavaScript " + "is a language a fallback page explains at length. " * 9 + "</p></noscript>"
+    out = getattr(readpage, "noscript_notes_out", lambda h: None)
+    # bsky.app's profile page: its noscript holds the profile itself beside "Enable JavaScript to use Bluesky"
+    profile = ("<noscript><h1>Profile</h1><p>Jay</p><p>jay.example.team</p><p>Founder and chief officer of an example "
+               "network, working on a client and its feeds</p><p>Enable JavaScript to use Example.</p></noscript>")
+    check("... a <noscript> picture (a lazy picture's fallback), a long one, and one that holds the page's own words "
+          "beside the sentence (bsky.app's profile) stay", out(pic) == pic and out(long_ns) == long_ns
+          and out(profile) == profile and out("<noscript>Enable JavaScript.</noscript>x") == "x"
+          and out("<noscript>To play this video you need to enable JavaScript in your browser. This video can not be "
+                  "played</noscript>y") == "y", "")
     r = run_read(s.url("/linky"), env={"READ_PAGE_SKIP": "browser"})
     page = r.file("page.md")
     check("page.md is the whole page, menu included, though the text's absolute links are longer",

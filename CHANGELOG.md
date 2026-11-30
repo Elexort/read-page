@@ -12,11 +12,30 @@
   says `(server; the browser was refused: HTTP 403)`, and the advice that `--force-external` sends the address to a
   public reader, which loads the page on its own side; for an address that may carry a secret it names no flag and
   says why.
+- **A paragraph right after a code block is a block of its own** (KNOWN-ISSUES 417): trafilatura 2.2 writes it on the
+  line after the closing fence, and the code check then took no such block; a blank line goes after the fence.
+- **A `<noscript>` note that the site needs JavaScript is no part of the text** (KNOWN-ISSUES 418, row 333): NVIDIA's
+  "This site requires Javascript in order to view all its content" stood in whole texts. The blocks of the text and
+  page.md that are a `<noscript>` note's words - JavaScript named in a few words and little else - go; a picture's
+  fallback, a page's own fallback and a wall's words stay, and the extractors read the page as it came.
+- **A short page beside one menu is no fragment** (KNOWN-ISSUES 419): OPEC's press releases read `maybe a fragment:
+  32%` because of a menu of 26 words; a menu of links under 80 words is a crumb for row 366's rule:
+  of 260 saved reads with the line it clears 41, each whole by hand, and keeps every true fragment.
 - **A redirect to the site's cookie consent page is a wall** (KNOWN-ISSUES 420): DPG Media's articles (AD, NU.nl,
   Parool, RTL, Trouw, Volkskrant, Tweakers) went to `myprivacy.dpgmedia.nl/consent` and read `ok` on its subscriptions
   and newsletters. Such a redirect - a consent or privacy-gate address whose query names the page asked for - is
   `blocked`, the reason naming the gate; the readers step in where allowed. Of 211 saved redirects it names the 24
   DPG addresses alone.
+- **A heading whose words came on the next line is one heading** (KNOWN-ISSUES 421): Wanderlog's question was a lone
+  `#` and a paragraph in page.md.
+- **A site's Markdown that is its whole page starts at its title** (KNOWN-ISSUES 422): cms.law answered Markdown with
+  399 lines of menus before `# Numbers and Figures`; the menus before the heading that says the front matter's title
+  go to page.md alone.
+- **A site's notice before the text is the site's chrome** (KNOWN-ISSUES 423): nature.com's "grade C" banner ("You
+  are using a browser version with limited support for CSS"), GOG's "you're using an outdated browser" and NIH's
+  "NIH Websites Are Changing" on PMC began their texts. A region labelled Alert, role alert or status outside the
+  article, and a short notice about the visitor's browser, are chrome for the trim of a text's start - by their role
+  and their words: nothing leaves the text for being hidden (a tab's, a section's, a details' text is the page's).
 
 ## 0.5.2 - 2026-11-30
 

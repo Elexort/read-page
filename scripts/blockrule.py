@@ -41,6 +41,7 @@ BOILER = re.compile(r"(?i)cookie|privacy|copyright|©|all rights reserved|subscr
 K = 5                  # words in a run
 PROSE_WORDS = 25       # a paragraph shorter than this is a fragment
 BOILER_WORDS = 80      # a banner is shorter than this
+MENU_WORDS = 80        # ... and a menu of links that is a crumb (a forum's replies as one block of links run long)
 BACK = ("prose", "code", "table", "figure")
 MAX_PAGE = 4 * 1024 * 1024     # page.md bigger than this is left as it is: the work grows with it
 CARDS_MIN = 2          # empty headings a page needs before their figures go back: a grid of cards, not one teaser
@@ -83,6 +84,28 @@ def spans(md):
 
 def blocks(md):
     return [md[a:b] for a, b in spans(md)]
+
+
+def fences_apart(md):
+    """The text with a blank line after each closing fence that a line of text follows at once. trafilatura 2.2 -
+    CI's extractor where no defuddle is installed - writes the next paragraph on the line after a closing fence: the
+    code and that paragraph were then one block here (spans), so the code check took no such block (KNOWN-ISSUES
+    417). A fence opens and closes as spans() reads it; nothing inside a code block changes."""
+    if "```" not in (md or "") and "~~~" not in (md or ""):
+        return md
+    lines = md.split("\n")
+    out, fence = [], ""
+    for i, line in enumerate(lines):
+        out.append(line)
+        s = line.strip()
+        if s.startswith(("```", "~~~")):
+            if not fence:
+                fence = s[:3]
+            elif s.startswith(fence):
+                fence = ""
+                if i + 1 < len(lines) and lines[i + 1].strip():
+                    out.append("")
+    return "\n".join(out)
 
 
 def kind(b, ws=None):
@@ -144,7 +167,10 @@ def crumbs_outside(content, page):
         rs = runs(ws)
         if sum(1 for r in rs if r in have) / len(rs) >= 0.5:
             continue                           # in the text
-        if kind(b, ws) not in ("boiler", "heading", "marker", "image"):
+        k = kind(b, ws)
+        if k == "links" and len(ws) < MENU_WORDS:
+            continue                           # a menu: OPEC's "General Information, Award for Journalism ..." (26 words)
+        if k not in ("boiler", "heading", "marker", "image"):
             return False
     return True
 

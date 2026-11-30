@@ -190,18 +190,23 @@ loads the page on its own side - for an address that may carry a secret it names
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
 `server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
-the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor.
+the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor - but for a
+whole page converted, menus first: the text then starts at the heading that says its front matter's title, and
+`page.md` keeps the rest (`chain.tried`: `menus:-N`, KNOWN-ISSUES 422).
 `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or
 tables (or a price card's lines under its heading) and they were put back where they stood; `outside the text: 6.2 KB … - page.md` is what only
 `page.md` has (menus, link lists, fragments, and the site's chrome - a menu, a banner, a site search, a hidden
-notice - taken from before the text's first block: `chain.tried` says `chrome:-N`). A video read by its subtitles
+notice, a site-wide alert, a notice about the visitor's browser - taken from before the text's first block:
+`chain.tried` says `chrome:-N`). Nothing leaves the text for being hidden: a tab's, a collapsed section's or a closed
+details' text is the page's, under its marker (KNOWN-ISSUES 423). A video read by its subtitles
 says who made it and when after the engine (`video:yt-dlp · by PyCon US, 2026-07-02`), and its `outside the text:`
 row is the uploader's description, below the transcript in `page.md` from the line it names. `maybe a fragment: the text is 12% of the page's words`
 after the engine is not a status: `content.cover`, the text's words over the words the page shows
 (menus, footers and links counted), is under 0.35 with a text over 200 characters, so the text may
 be part of what the page holds and the answer shows `page.md`, the whole page (`signals.fragment`) - unless every block
-of `page.md` the text lacks is a crumb (under 25 words, a banner, a heading, a marker, a picture): a short page among
-menus, a search box and a footer is whole (a bank's two-sentence decision, a dictionary's short entry).
+of `page.md` the text lacks is a crumb (under 25 words, a banner, a heading, a marker, a picture, a menu of links under
+80 words): a short page among menus, a search box and a footer is whole (a bank's two-sentence decision, a dictionary's
+short entry, a press release beside its site's menu - KNOWN-ISSUES 419).
 A page whose script holds its article for a viewer to draw - a Lake document, Yuque's format, in a script string, as
 Aliyun's developer articles keep theirs - has it drawn where that viewer draws it, for the extractors, `page.md` and
 the page's words alike (`signals.script_document`), and a text that holds that document is no fragment, however much of

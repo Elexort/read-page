@@ -272,13 +272,18 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   trafilatura's text is the answer on 1 413 of 1 591 saved pages and kept none of the 492 indents its code needed;
   the rule changes 1 214 blocks on 73 pages, each then the page's `<pre>` as lxml reads it, and with `--setup`'s
   engines 182 of defuddle's on 17 and 20 of trafilatura 2.2's on 2. page.md's copy is not the source: html2text
-  puts a `<pre>` inside a list more than 4 spaces in (27 of 1 002 blocks came out too deep).
+  puts a `<pre>` inside a list more than 4 spaces in (27 of 1 002 blocks came out too deep). trafilatura 2.2 writes
+  the next paragraph on the line after a closing fence, which made the code and the paragraph one block: a blank line
+  goes after such a fence first (`blockrule.fences_apart`, KNOWN-ISSUES 417).
 - **The site's chrome before the text goes** (`scripts/sitechrome.py`, after the block rule). An extractor keeps a
   template's `{{ message }}` (trafilatura, GitHub's), and the block rule puts back a block the text lacks, a site
   search's hint among them (statistik.at, the Bank of Russia): a block the page's HTML holds only in its chrome - a
   nav, an aside, a form, a search, banner or contentinfo region outside the article or main; a header or footer that
-  no sectioning element holds and that does not hold the h1; a dialog, a template - and not in the rest of the page
-  leaves the text when it stands before the text's first block of the page's own. A region that holds a third of the
+  no sectioning element holds and that does not hold the h1; a site's notice outside them - a region labelled Alert,
+  role alert or status (NIH's "NIH Websites Are Changing" on PMC), a notice of 80 words or fewer about the visitor's
+  browser (nature.com's "grade C" banner, which its framework's `u-hide` hides, GOG's "you're using an outdated
+  browser"), chrome by its words (KNOWN-ISSUES 423); a dialog, a template - and not in the rest of the page leaves
+  the text when it stands before the text's first block of the page's own. A region that holds a third of the
   text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never takes more
   than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count for the
   fragment line. Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an element
@@ -287,6 +292,14 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   the chrome's blocks out of the block rule everywhere was measured and not taken: 872 blocks on 517 pages, but 129
   short articles fell under the fragment line's 35 % (the menus they lost had been counted among their words) and two
   pages became login pages.
+- **A `<noscript>` note is no text** (`noscript_notes`, after the chrome's trim). NVIDIA's "This site requires
+  Javascript in order to view all its content", Disqus' "Please enable JavaScript to view the comments": a browser
+  with scripts never shows a `<noscript>`, and the extractors kept the sentence in whole texts. A note names
+  JavaScript in 60 words or fewer and says little else - not a lazy picture's fallback, not a page's own (bsky.app's
+  profile beside "Enable JavaScript"), not a wall's words (Cloudflare's "Enable JavaScript and cookies to continue",
+  which the status reads) -, and a block of the text or `page.md` that is a note's words and not the rest of the
+  page's goes. The extractors read the page as it came: taken out of the HTML before them, a Yahoo News page's note
+  had tipped its pick from a text of 198 words to one of 36 (KNOWN-ISSUES 418).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a

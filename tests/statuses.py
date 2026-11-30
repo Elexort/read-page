@@ -386,6 +386,9 @@ r_.update({
     "/decision": (200, H, page("Decision", DECISION % "")),
     "/decision-menu": (200, H, page("Decision", DECISION % ("<nav><ul>%s</ul></nav>" % (
         "<li><a href='/s'>Section of the site menu and its sub pages</a></li>" * 40)))),
+    # OPEC's press releases: one menu of 26 words among the crumbs kept the fragment line (STRESS-FINDINGS 42)
+    "/decision-nav": (200, H, page("Decision", DECISION % ("<nav><ul>%s</ul></nav>" % "".join(
+        "<li><a href='/award-%d'>Award for Research and Journalism %d</a></li>" % (i, 2027 + i) for i in range(5))))),
     # an open part beside the site's menus, then the paywall's prompt and other articles' teasers, which the extractor
     # drops and page.md has: the block rule put the teasers back, `cover` rose over a third, and row 261's line did not
     # come (Bloomberg Law's article, the 0.5.0 stress round's task 7; KNOWN-ISSUES 336)
@@ -782,6 +785,11 @@ try:
     check("a short decision whose page holds only crumbs of chrome is no fragment: the answer shows content.md",
           status(r) == "ok" and sig.get("fragment") is False and "maybe a fragment" not in first
           and "── content.md:" in r.text and "DECISION-TEXT" in r.file("content.md"),
+          "%s | cover %s" % (first[:110], (r.manifest.get("content") or {}).get("cover")))
+    r = run_read(s.public.url("/decision-nav"), env=NO_BROWSER)
+    sig, first = r.manifest.get("signals") or {}, r.text.split("\n")[0]
+    check("419: ... and beside a menu of links of under 80 words (OPEC's releases: 26), no fragment either",
+          status(r) == "ok" and sig.get("fragment") is False and "── content.md:" in r.text,
           "%s | cover %s" % (first[:110], (r.manifest.get("content") or {}).get("cover")))
     r = run_read(s.public.url("/decision-menu"), env=NO_BROWSER)
     check("... the same page under a long menu of links keeps its fragment line, as before",

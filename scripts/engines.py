@@ -90,6 +90,38 @@ def page_base(html, url):
     return url or ""
 
 
+_LONE_HEADING = re.compile(r"^(#{1,6})[ \t]*$")
+_NOT_A_TITLE = re.compile(r"^\s*(#|```|~~~|\||>|!\[|[*+-]\s|\d+[.)]\s)")
+
+
+def headings_whole(md):
+    """A heading whose words html2text put on a line of their own, after a lone `#`: `<h1><div>What's the best form of
+    transport from Narita Airport to Shinjuku?</div></h1>` came as `# ` and the question as a paragraph (Wanderlog's
+    question page, KNOWN-ISSUES 421). The `#` takes the line of words after it; not inside a code block, and not a list,
+    a table, a quote, a picture or another heading."""
+    if not md or not re.search(r"(?m)^#{1,6}[ \t]*$", md):
+        return md
+    lines = md.split("\n")
+    out, fence, i = [], "", 0
+    while i < len(lines):
+        line = lines[i]
+        s = line.strip()
+        if s.startswith(("```", "~~~")):
+            fence = "" if fence and s.startswith(fence) else (fence or s[:3])
+        m = None if fence else _LONE_HEADING.match(line)
+        if m:
+            j = i + 1
+            while j < len(lines) and not lines[j].strip() and j - i < 3:
+                j += 1
+            if j < len(lines) and lines[j].strip() and not _NOT_A_TITLE.match(lines[j]) and len(lines[j]) <= 300:
+                out.append("%s %s" % (m.group(1), lines[j].strip()))
+                i = j + 1
+                continue
+        out.append(line)
+        i += 1
+    return "\n".join(out)
+
+
 def html2text_full(html, vis=None, base=""):
     """page.md: html2text when it works, crude_text when the page defeats it. Pictures stay in
     (page.md is the whole page, its pictures included), and nothing is wrapped: a
@@ -105,7 +137,7 @@ def html2text_full(html, vis=None, base=""):
         h.body_width = 0
         h.baseurl = base or ""
         out = h.handle(html)
-        out = re.sub(r"\n{3,}", "\n\n", out)
+        out = headings_whole(re.sub(r"\n{3,}", "\n\n", out))
     except Exception:                                         # noqa: BLE001
         out = ""
     vis = visible_len(html) if vis is None else vis
@@ -132,7 +164,7 @@ def readability_text(html, url=""):
         h = _h2t.HTML2Text()
         h.body_width = 0
         h.baseurl = page_base(html, url)
-        return h.handle(summary).strip()
+        return headings_whole(h.handle(summary).strip())
     except Exception:                                         # noqa: BLE001
         return ""
 

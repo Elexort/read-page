@@ -8,11 +8,13 @@ page.md the text lacks, a site search's hint of thirty words among them (statist
 box, a Wikipedia table of contents: such blocks stood first, before the page's own words (KNOWN-ISSUES 337).
 
 The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
-article or main; a header or footer that no article, aside, main, nav or section holds; a dialog or a template
-anywhere - unless it holds a third of the text (a form around the whole page, a header around the article), or is a
-header or banner that holds the h1 (an article's header, its standfirst in it) or a template the browser shows (a
-declarative shadow root). Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an
-element with the `hidden` attribute are the page's (the maintainer's principle, 2026-11-30).
+article or main; a header or footer that no article, aside, main, nav or section holds; a site's notice outside
+them - a region labelled Alert, role alert or status, a short notice about the visitor's browser (KNOWN-ISSUES
+423); a dialog or a template anywhere - unless it holds a third of the text (a form around the whole page, a header
+around the article), or is a header or banner that holds the h1 (an article's header, its standfirst in it) or a
+template the browser shows (a declarative shadow root). Nothing is the chrome for being hidden: a collapsed
+section, an inactive tab, a select, an element with the `hidden` attribute are the page's (the maintainer's
+principle, 2026-11-30).
 A block is the chrome's when its words are there and not in the rest of the page: a page's title in its header and
 in its h1 is the page's; a picture is the chrome's when the chrome alone shows it. Only the text's first blocks go, up
 to the first that is not the chrome's (a tab's marker is the skill's own: it stops there), and never so much that
@@ -31,6 +33,39 @@ import tabs
 MAINISH = ("article", "main")
 SECTIONING = ("article", "aside", "main", "nav", "section")
 OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
+# a site's notice outside the article: NIH's "NIH Websites Are Changing" on every PMC page, a `role=region` labelled
+# "Alert" between the .gov banner and the header (STRESS-FINDINGS 44, KNOWN-ISSUES 423)
+ALERT_ROLES = ("alert", "status")
+ALERT_LABEL = re.compile(r"(?i)^\s*(site[- ]wide\s+)?(alerts?|notices?|announcements?|notifications?)\s*$")
+# ... and a notice about the visitor's browser, no part of any article: nature.com's "grade C" banner ("You are using a
+# browser version with limited support for CSS"), GOG's "you're using an outdated browser" (STRESS-FINDINGS 31, 44;
+# KNOWN-ISSUES 423). Its element is chrome by its words, not by being hidden
+BROWSER_WORDS = 80             # a notice is a sentence or two; an article about browsers runs longer, or holds the h1
+BROWSER_NOTICE = re.compile(
+    r"(?i)browser version with limited support|(?:outdated|out[- ]of[- ]date|unsupported|obsolete)\s+(?:web\s+)?browser"
+    r"|browser\s+(?:version\s+)?(?:is\s+)?(?:outdated|out of date|too old|not (?:fully )?supported|no longer supported)"
+    r"|(?:upgrade|update)\s+(?:to\s+)?(?:your|a newer|a modern|a more up[- ]to[- ]date)\s+(?:web\s+)?browser"
+    r"|(?:more\s+)?up[- ]to[- ]date\s+browser|veraltete[nr]?\s+browser|browser\s+wird\s+nicht\s+(?:mehr\s+)?unterst"
+    r"|navigateur\s+(?:obsol|n'est pas|non pris)|navegador\s+(?:desactualizado|obsoleto|no es compatible)"
+    r"|устаревш\w*\s+браузер|браузер\s+устарел|обновите\s+(?:\w+\s+)?браузер")
+_BROWSER_WORD = re.compile(r"(?i)browser|navigateur|navegador|браузер")
+
+
+def _browser_notice(src, el, titled_paths=()):
+    """The element is a short notice about the visitor's browser (BROWSER_NOTICE), its own text and nothing else - not a
+    heading, and not inside an element that holds the page's h1 (a post about outdated browsers is the page's own)."""
+    if el.end is None or el.end - el.start > 6000 or el.tag in ("html", "head", "body", "main", "article") or (
+            re.match(r"h[1-6]$", el.tag)):
+        return False
+    p = el.parent
+    while p is not None and p.tag not in ("html", "body", "#root"):
+        if id(p) in titled_paths:
+            return False
+        p = p.parent
+    if not _BROWSER_WORD.search(src[el.start:el.end]):
+        return False
+    t = tabs._text(src, el)
+    return len(t.split()) <= BROWSER_WORDS and bool(BROWSER_NOTICE.search(t))
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
 # a region's text as a reader sees it, a template's included: tabs._text drops what a <template> holds
@@ -52,6 +87,13 @@ def _regions(tree, src, text_runs):
         # a header holding the h1 is the article's or the page's, standfirst and all, wherever it stands
         return any(k.tag == "h1" for k in tabs._descendants(el))
 
+    titled_paths = set()                        # every element that holds an h1: a notice inside one is the page's
+    for h in tree.els:
+        if h.tag == "h1":
+            p = h.parent
+            while p is not None and id(p) not in titled_paths:
+                titled_paths.add(id(p))
+                p = p.parent
     todo = [(k, False, False) for k in reversed(tree.root.kids)]
     while todo:
         el, in_main, in_section = todo.pop()
@@ -63,6 +105,9 @@ def _regions(tree, src, text_runs):
                or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true"
                or (not in_main and (tag in ("nav", "aside", "form") or role in OUT_ROLES)
                    and not (role == "banner" and titled(el)))
+               or (not in_main and (role in ALERT_ROLES or (role == "region" and ALERT_LABEL.match(el.get("aria-label")))
+                                    or _browser_notice(src, el, titled_paths))
+                   and not titled(el))
                or (not in_main and not in_section and tag in ("header", "footer") and not titled(el)))
         if hit and el.end is not None and not around(el):
             out.append(el)
