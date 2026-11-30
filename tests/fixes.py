@@ -1875,8 +1875,8 @@ def main():
     # A read starts a defuddle worker (ddworker.py) unless the address names a PDF, a document or a video, and kills it
     # at its end. close() killed it and returned: the thread that reads the worker's answers stayed blocked on the
     # pipe, and woke - as the killed process's end closed it - into the interpreter's finalization. On Windows that
-    # could be an access violation after the whole answer (Python 3.13.2, a local text file read into a folder on one
-    # CPU: up to 28 reads in 40, by the run). The worker is a Python child here (ddworker.JS patched): no node needed.
+    # was an access violation after the whole answer (Python 3.13.2, a local text file's read with the cache kept and
+    # no debug log: 18 or 19 in 20 on one CPU). The worker is a Python child here (ddworker.JS patched): no node needed.
     wdir = tempfile.mkdtemp(prefix="worker-", dir=tmp)
     fake = os.path.join(wdir, "fake_worker.py")
     with open(fake, "w", encoding="utf-8") as f:
