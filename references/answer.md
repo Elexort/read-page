@@ -317,13 +317,15 @@ advice says what the live page did - "is gone" only for a 404/410 - and names `-
 
 Default is sensitive: the URL never goes to a third party. Two rules decide when it may.
 **An internal host** - loopback, RFC 1918, link-local, IPv6 private, cloud metadata, `*.local`, or
-a name that resolves to one of those - never goes to a remote reader, whatever the flags: the
+a name that resolves to one of those - never goes to a public reader, whatever the flags: the
 reader could not open it anyway, and `--force-external` is refused with the reason in
 `privacy.conflict`. **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like
 parameter, a sharing or reset link, an opaque token of 32+ characters - stays local with
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
-`oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
+`oauth2-server`) is not a secret. `privacy.why` says which rule held, in the advice's words: for a
+URL that may carry a secret, that no public reader is asked, and that `--force-external` sends it
+to public readers and the archive - ask the user first. Cookies never go to a reader.
 For such a URL, every status without a text names `--force-external` with one warning beside it -
 "(the URL may carry a secret: ... - this flag sends it to public readers and the archive; ask the
 user first)": an empty page (its browser refused, no text as rendered or no browser here, not

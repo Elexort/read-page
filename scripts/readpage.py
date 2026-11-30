@@ -9273,22 +9273,25 @@ def _entropy(s):
 
 
 def privacy_note(internal_why, secret_why, allow, force):
-    """The one line `privacy.why` says about remote readers for this URL."""
+    """The one line `privacy.why` says about public readers for this URL, in the advice's words (secret_beside): for an
+    address that may carry a secret, what --force-external does with it and that the choice is the user's - it said
+    "remote readers are not used" and "--force-external sends it anyway" (the merge review 3 of 0.5.3, D1)."""
     if internal_why:
         if allow or force:
-            return ("%s refused: an internal host (%s) never goes to a remote reader, which could "
+            return ("%s refused: an internal host (%s) never goes to a public reader, which could "
                     "not open it anyway" % ("--force-external" if force else "--allow-external", internal_why))
-        return "internal host (%s): remote readers are never used" % internal_why
+        return "internal host (%s): public readers are never used" % internal_why
     if secret_why:
         if force:
-            return "sent by --force-external although the URL may carry a secret (%s)" % secret_why
+            return ("sent by --force-external to public readers and the archive although the URL may carry a "
+                    "secret (%s)" % secret_why)
+        warning = "--force-external sends it to public readers and the archive; ask the user first"
         if allow:
-            return ("--allow-external ignored: the URL may carry a secret (%s); --force-external "
-                    "sends it anyway" % secret_why)
-        return "sensitive: the URL may carry a secret (%s); remote readers are not used" % secret_why
+            return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
+        return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
     if force:
         return "allowed by --force-external"
-    return "allowed by --allow-external" if allow else "sensitive: third-party readers are not used"
+    return "allowed by --allow-external" if allow else "sensitive: public readers are not used"
 
 
 def hop_refused(origin, target):

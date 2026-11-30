@@ -48,7 +48,9 @@
   readers and the archive; ask the user first)": an empty page (its browser refused, no text as rendered or no browser
   here, not rendered yet), a wall, a page gone, a host that did not answer, a server's error, a redirect into the
   local network. An empty page had named no flag while a wall named it, and a gone page and a failed read had said
-  nothing of the secret.
+  nothing of the secret. The manifest's `privacy.why` says it in the same words - no public reader is asked, and
+  `--force-external` sends the URL to public readers and the archive: ask the user first -, where it said "remote
+  readers are not used" and, under `--allow-external`, "--force-external sends it anyway".
 - **A paragraph right after a code block is a block of its own** (KNOWN-ISSUES 417): trafilatura 2.2 writes it on the
   line after the closing fence, and the code check then took no such block; a blank line goes after the fence. A fence
   closes by CommonMark's rule - a line of its own character, as many or more, and nothing else - so a four-backtick
