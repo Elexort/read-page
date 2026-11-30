@@ -6,17 +6,19 @@
 
 What 0.5.2 brings, for a user and for the agent that reads with it:
 
-- **PDFs read whole.** A text PDF's scanned pages are read by OCR; a text layer that is no text (a font with no map
-  to its letters) is said so and mended where it can be, else read as a scan; every page is marked in the text
-  (`[page · 12]`); the header names what made the text, and a running header no longer fills the outline.
+- **More of a PDF is read.** A text PDF's scanned pages are read by OCR (the first three of a read; the others are
+  named in their markers and the advice); a text layer that is no text (a font with no map to its letters) is said
+  so and mended where it can be, else read as a scan; every page is marked in the text (`[page · 12]`); the header
+  names what made the text, and a running header no longer fills the outline.
 - **Texts that start with the page's own words, and keep them.** The site's chrome before an article (menus,
   banners, a site search box) is left out, while nothing is dropped for being hidden - tabs, collapsed
   sections and selects stay in; a reader's text keeps the page's title; code keeps its spaces and tabs; a price
   card's lines come under its heading; a CSV is read as its rows; a long sheet's newest rows are named in the
   outline; a video's answer names its channel and date.
 - **Statuses an agent can trust.** A bot check in words no list had is `blocked`; a work its author removed is
-  `not_found`; a short page whose page.md holds nothing more is no fragment; a redirect is said and the final
-  address finds the saved copy; a flag given twice is said.
+  `not_found`; a short page whose page.md holds nothing more is no fragment; a redirect is said, and the final
+  address finds the saved copy of the server's own answer (never a reader's, the archive's or the browser's text,
+  which may be anyone's); a flag given twice is said.
 - **A page cannot speak for the skill.** A page's line that imitates the answer's frame is blanked, judged as a model
   reads it and the same on every Python; a page cannot plant its text in the cache under another page's address; a
   meta refresh hidden in a comment, a `<noscript>` or a script is no longer followed. SKILL.md says that the page's
