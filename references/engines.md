@@ -281,22 +281,16 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   template's `{{ message }}` (trafilatura, GitHub's), and the block rule puts back a block the text lacks, a site
   search's hint among them (statistik.at, the Bank of Russia): a block the page's HTML holds only in its chrome - a
   nav, an aside, a form, a search, banner or contentinfo region outside the article or main; a header or footer that
-  no sectioning element holds and that does not hold the h1; a site's notice outside them about the visitor's browser,
-  of 80 words or fewer, that ends before the page's first heading and addresses the visitor ("you", "your", "this
-  browser", a bidding to upgrade), in a box that its role, class or id, or a close control (a label that begins with
-  close or dismiss, or a lone x) marks as a banner and that holds no page title (nature.com's "grade C" banner, which
-  its framework's `u-hide` hides, GOG's "you're using an outdated browser"; a help article's "update your browser"
-  step after its title is the article's, a news story's lede about "its browser" is the story's, and so is a story's
-  title and lede in a hero banner, under any `<title>`), chrome by its words (KNOWN-ISSUES 423) - no region's label
-  is: a region labelled Alert, Notice, Alerts, Announcements or Notifications is the page's (a status page's
-  incidents, a course's notice; NIH's "NIH Websites Are Changing" on PMC, which the .gov banner's collapsed part
-  stands before anyway - left so: no rule is made for one family of sites' banners), and so is a bare live region,
-  role alert or status (a weather page's warning); a dialog, a template - and not in the rest of the page leaves
-  the text when it stands before the text's first block of the page's own. A region that holds a third of the
+  no sectioning element holds and that does not hold the h1; a dialog, a template - and not in the rest of the page
+  leaves the text when it stands before the text's first block of the page's own. A region that holds a third of the
   text is around it, not beside it (a form around the whole page), a tab's marker stops it, and it never takes more
   than it leaves. `page.md` keeps those blocks, `outside the text` counts them and their words still count for the
   fragment line. Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an element
-  with the `hidden` attribute are the page's. On 1 580 saved pages 86 texts lost 125 blocks (24 KB), each looked at;
+  with the `hidden` attribute are the page's. A site's notice is no chrome either (KNOWN-ISSUES 423, by design):
+  nature.com's banner, GOG's "you're using an outdated browser", NIH's notice on PMC, a region labelled Alert stay in
+  the text - a kind for them took GOG's banner alone on 1 599 saved texts and a story's own lede in three rounds of
+  review, and one or two sites' chrome is not trimmed. A region's tags go in one scan (`tabs.strip_tags`): a
+  `<title>` of 32 000 unclosed `<template>`s took 56 s. On 1 580 saved pages 86 texts lost 125 blocks (24 KB), each looked at;
   no first paragraph went, no status or fragment line changed; 0.01 s a page, 0.25 s at most (a 1.8 MB page). Keeping
   the chrome's blocks out of the block rule everywhere was measured and not taken: 872 blocks on 517 pages, but 129
   short articles fell under the fragment line's 35 % (the menus they lost had been counted among their words) and two
@@ -894,8 +888,15 @@ none works there. A home another account owns, or one that holds an entry of ano
 before anything is touched, and once more after the icacls (an entry made while a new home still had `C:\`'s rights):
 an owner may always change its object's rights, whatever icacls made of them (KNOWN-ISSUES 431). SYSTEM and the
 administrators may own them (an elevated `--setup` makes its folders theirs), and OWNER RIGHTS - which Python 3.13's
-`mkdir(path, 0o700)` gives Full control - is then the user's own write. A home under the profile is taken for the user's
-alone (KNOWN-ISSUES 430). On POSIX a home that
+`mkdir(path, 0o700)` gives Full control - is then the user's own write. A home, or an entry it keeps, that is a link (a
+junction, a symbolic link) is looked at as the link and as the folder it leads to, owners and rights both: Windows
+reads and changes a junction itself, never its folder, and the default home moved to another drive with `mklink /J`
+kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
+alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
+command (KNOWN-ISSUES 431). A home under the profile is taken for the user's alone (KNOWN-ISSUES 430), each of these by
+where it stands. The folders above the home are not looked at yet: one another account owns, or may delete what is
+in, would let it swap the home for its own (KNOWN-ISSUES 433; the profile and a drive's root let no one do that). On
+POSIX a home that
 belongs to another user is refused before anything is touched, and one that group or others may write in is made
 0700, and said (`others_home`, `secure_home_posix`: nothing looked at either, while the environment's bytecode folder
 in it was refused for that very reason - KNOWN-ISSUES 350); on macOS an ACL entry that lets others write, which the

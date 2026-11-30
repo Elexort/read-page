@@ -94,8 +94,8 @@ code 0: an answer; 2: a wrong call.
 
 `--alternate` re-reads in the browser with every extractor, when neither the text nor `page.md`
 has what the page shows; not for a wall · `--force-external` uses a reader even for a text that
-looks complete, or for a URL that may carry a secret on the user's yes (it sends the address to public
-readers) · `--download` lifts size and time limits ·
+looks complete; for a URL that may carry a secret, only on the user's yes - it sends the address to
+public readers · `--download` lifts size and time limits ·
 `--deny-images` · `--refresh` skips the 15-minute cache · `--clear-cookies` · `--dir DIR` ·
 `--json` prints the manifest.
 

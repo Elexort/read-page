@@ -741,25 +741,75 @@ def _home_entries(d):
         return []
 
 
+def _link_target(p):
+    """Windows: the folder a link at p leads to - p's last part a junction or a symbolic link (a reparse point whose real
+    path is another; the links before it Windows follows itself) -, None where p is none. GetNamedSecurityInfoW and
+    icacls read and change a junction itself, never the folder it leads to (KNOWN-ISSUES 431)."""
+    try:
+        p = os.path.abspath(p)
+        if not getattr(os.lstat(p), "st_file_attributes", 0) & 0x400:            # FILE_ATTRIBUTE_REPARSE_POINT
+            return None
+        real = os.path.realpath(p)
+        here = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
+    except (OSError, ValueError):
+        return None
+    return real if os.path.normcase(real) != os.path.normcase(here) else None
+
+
+def _home_objects(d):
+    """What decides whether --setup's home is the user's alone, each once, [(path, kind, the link it is reached by)]:
+    "home", the folder the programs land in (the home, or where it leads); "link", a link - the home or an entry
+    --setup keeps there -, which its owner, or whoever may change it, can point elsewhere; "target", the folder such an
+    entry leads to; "entry", another entry --setup keeps (_home_entries), which the home carries its rights down to. A
+    home moved to another drive by a junction (mklink /J, as Windows users move big folders) is read there, not at the
+    link alone (KNOWN-ISSUES 355, 431)."""
+    out, seen = [], set()
+
+    def add(p, kind, via=None):
+        key = os.path.normcase(os.path.abspath(p))
+        if key not in seen:
+            seen.add(key)
+            out.append((p, kind, via))
+    d = os.path.abspath(d)
+    real = _link_target(d)
+    if real:
+        add(d, "link")
+    add(real or d, "home", d if real else None)
+    for e in _home_entries(d):
+        to = _link_target(e)
+        add(e, "link" if to else "entry")
+        if to:
+            add(to, "target", e)
+    return out
+
+
 def _others_home_windows(d, after=False):
-    """Windows: others_home - the folder, or an entry --setup keeps there (_home_entries), that another account owns. An
-    owner may always rewrite its object's DACL, whatever --setup made of it: a C:\\read-page another account made - every
-    signed-in user may make one in C:\\ - was made "yours alone" by icacls, and its owner could give itself Full control
-    again at any time and replace python.exe or a .pth that every read runs (KNOWN-ISSUES 431). The user, SYSTEM and the
-    administrators may own them (_owner_ok); one whose owner cannot be read is not taken either. Not looked at on a
-    volume that keeps no permissions (FAT, exFAT: no owners; secure_home says what that is), nor where the user's own
-    SID cannot be read. Inside those entries nothing is looked at: once the home is the user's alone no other account
-    can make anything there."""
-    if not os.path.isdir(d) or volume_acls(d)[0] is False:
+    """Windows: others_home - the folder, or an entry --setup keeps there (_home_entries), that another account owns; for
+    one that is a link, the link and the folder it leads to (_home_objects). An owner may always rewrite its object's
+    DACL, whatever --setup made of it: a C:\\read-page another account made - every signed-in user may make one in C:\\ -
+    was made "yours alone" by icacls, and its owner could give itself Full control again at any time and replace
+    python.exe or a .pth that every read runs (KNOWN-ISSUES 431). The user, SYSTEM and the administrators may own them
+    (_owner_ok); one whose owner cannot be read is not taken either. Not looked at on a volume that keeps no permissions
+    (FAT, exFAT: no owners; secure_home says what that is), nor where the user's own SID cannot be read. Inside those
+    entries nothing is looked at: once the home is the user's alone no other account can make anything there."""
+    if not os.path.isdir(d):
         return ""
     me = user_sid()
     if not me:
         return ""
-    for p in [d] + _home_entries(d):
+    d = os.path.abspath(d)
+    for p, kind, via in _home_objects(d):
+        if volume_acls(p)[0] is False:
+            continue
         owner = owner_sid(p)
         if _owner_ok(owner, me):
             continue
-        what = d if p == d else "%s holds %s, which" % (d, os.path.basename(p))
+        if kind == "home" and via:
+            what = "%s leads to %s, which" % (d, p)
+        elif kind == "target":
+            what = "%s holds %s, which leads to %s, which" % (d, os.path.basename(via), p)
+        else:
+            what = d if p == d else "%s holds %s, which" % (d, os.path.basename(p))
         who = ("belongs to another account (its owner is %s)" % owner if owner
                else "may belong to another account (its owner cannot be read)")
         return ("%s %s: an owner may always change a folder's permissions, whatever they say, so the Python, the engines "
@@ -777,8 +827,11 @@ def secure_home(d, new=False, profile=None):
     SYSTEM's and the administrators' alone where it is the skill's own (new, or nothing in it but what --setup keeps),
     else named with the command that would; one on a volume that keeps no permissions (FAT, exFAT) is named, with no
     command, for none would work there (KNOWN-ISSUES 355). A home another account owns never comes here: its owner could
-    take back what icacls takes, and --setup refuses it first (others_home, KNOWN-ISSUES 431). What to say ('' for
-    nothing)."""
+    take back what icacls takes, and --setup refuses it first (others_home, KNOWN-ISSUES 431). A home that is a link -
+    a junction to another drive - is the folder it leads to, and the link too, whoever may change it could point it
+    elsewhere: both are made the user's alone; an entry that is a link is looked at with the folder it leads to, which
+    is named with its command, not changed, for it is outside the home (_home_objects, KNOWN-ISSUES 431). Each is taken
+    by where it stands: one under the profile is the user's (KNOWN-ISSUES 430). What to say ('' for nothing)."""
     if os.name != "nt":
         return ""
 
@@ -787,37 +840,59 @@ def secure_home(d, new=False, profile=None):
         # name, and a READ_PAGE_HOME made from it) is the same folder
         return os.path.normcase(os.path.realpath(os.path.abspath(p)))
 
+    def where(p, kind):
+        # a link's own place is its folder's real path and its own name; realpath would be where it leads
+        if kind != "link":
+            return full(p)
+        p = os.path.abspath(p)
+        return os.path.normcase(os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p)))
+
     profile = full(profile or os.path.expanduser("~")).rstrip(os.sep) + os.sep
-    if full(d).startswith(profile):
+    d = os.path.abspath(d)
+    looked = [(p, kind, via) for p, kind, via in _home_objects(d) if not where(p, kind).startswith(profile)]
+    if not looked:
         return ""
-    keeps, fs = volume_acls(d)
+    home = next((p for p, kind, _via in looked if kind == "home"), None)
+    keeps, fs = volume_acls(home) if home else (None, "")
     if keeps is False:
         return ("warning: %s is on a volume that keeps no permissions (%s): the machine's other users can change the "
                 "programs --setup puts there, and no command can make it yours alone; a READ_PAGE_HOME on a volume that "
-                "keeps them (NTFS, as your profile's) would be" % (d, fs or "no ACLs"))
+                "keeps them (NTFS, as your profile's) would be" % (home, fs or "no ACLs"))
     sid = user_sid()
 
     def loose():
-        """The other SIDs that may write in the folder or in an entry --setup keeps there; None where none may."""
-        got = [write_sids(p, sid) for p in [d] + _home_entries(d)]
+        """The other SIDs that may write in what the home is made of; None where none may."""
+        got = [write_sids(p, sid) for p, _kind, _via in looked]
         return sorted(set(s for g in got if g for s in g)) or None
     others = loose()
     if not others:
         return ""
     removed = sorted(set(_OTHERS) | set(s for s in others if s != "*"))
-    cmd = ["icacls", d, "/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % (sid or "<your SID>"), "/grant:r",
-           "*S-1-5-18:(OI)(CI)F", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "/remove:g"] + ["*" + s for s in removed] + ["/Q"]
+
+    def icacls(p, link):
+        return (["icacls", p] + (["/L"] if link else []) +
+                ["/inheritance:r", "/grant:r", "*%s:(OI)(CI)F" % (sid or "<your SID>"), "/grant:r", "*S-1-5-18:(OI)(CI)F",
+                 "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "/remove:g"] + ["*" + s for s in removed] + ["/Q"])
+    # the home's folder and the links, which are the home's, are made the user's here (an entry that is no link takes the
+    # home's rights); a folder an entry leads to is outside the home: named with its command, not changed unasked
+    mine = [icacls(p, kind == "link") for p, kind, _via in looked if kind in ("home", "link")]
+    named = mine + [icacls(p, False) for p, kind, _via in looked if kind == "target"]
     ours = new or set(n for n in os.listdir(d) if not n.startswith(".write-check.")) <= _OURS
-    if sid and ours:
+    if sid and ours and mine:
         try:
-            p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
-            if p.returncode == 0 and loose() is None:
+            if all(subprocess.run(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  timeout=600).returncode == 0 for c in mine) and loose() is None:
                 return ("%s is outside your profile, and the machine's other users could write in it (it took the ACL "
                         "of its parent): it is yours alone now (yours, SYSTEM's and the administrators')" % d)
         except (OSError, subprocess.SubprocessError):
             pass
+    shown = []
+    for p, kind, _via in looked:
+        if write_sids(p, sid) and (d if kind == "entry" else p) not in shown:
+            shown.append(d if kind == "entry" else p)
     return ("warning: the machine's other users can write in %s, and so change the programs --setup puts there; make "
-            "it yours alone: %s" % (d, " ".join('"%s"' % c if " " in c else c for c in cmd)))
+            "it yours alone: %s" % (", ".join(shown or [d]),
+                                    "; then ".join(" ".join('"%s"' % c if " " in c else c for c in cmd) for cmd in named)))
 
 
 # ---------------------------------------------------------------- small tools
