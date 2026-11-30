@@ -912,7 +912,11 @@ def main():
         ('<meta http-equiv="&#114;efresh" content="0; url=/a">', "http://h.test/a"),
         ('<script></script ><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
         ('<script><!--</script><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
-        ('<style>a{}</STYLE><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"))
+        ('<style>a{}</STYLE><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
+        # the tokenizer lowercases ASCII alone: `<ſcript>` with a long s opens no script (re.I folded ſ to s and ı to
+        # i; the round-3 review of 0.5.2, M1)
+        ("<script>var x = '<!-- <ſcript>'; </script><meta http-equiv=\"refresh\" content=\"0; url=/a\">",
+         "http://h.test/a"))
     hidden = (
         '<!-- <meta http-equiv="refresh" content="0; url=/a"> -->',
         '<noscript><meta http-equiv="refresh" content="0; url=/a"></noscript>',
@@ -936,7 +940,13 @@ def main():
         '<iframe><meta http-equiv="refresh" content="0; url=/a"></iframe>',
         '<xmp><meta http-equiv="refresh" content="0; url=/a"></xmp>',
         '<noembed><meta http-equiv="refresh" content="0; url=/a"></noembed>',
-        '<?php <meta http-equiv="refresh" content="0; url=/a"> ?>')
+        '<?php <meta http-equiv="refresh" content="0; url=/a"> ?>',
+        # ... and `</ſcript>`, `</scrıpt>`, `</tıtle>`, `</ſtyle>`, `</noſcript>` end nothing
+        "<script>var x = '</ſcript><meta http-equiv=\"refresh\" content=\"0; url=/a\">';</script>",
+        "<script>var x = '</scrıpt><meta http-equiv=\"refresh\" content=\"0; url=/a\">';</script>",
+        '<title></tıtle><meta http-equiv="refresh" content="0; url=/a"></title>',
+        '<style>/* </ſtyle><meta http-equiv="refresh" content="0; url=/a"> */</style>',
+        '<noscript></noſcript><meta http-equiv="refresh" content="0; url=/a"></noscript>')
     wrong = [(h, mod14.meta_refresh_target(h, at)) for h, want in follows if mod14.meta_refresh_target(h, at) != want]
     wrong += [(h, mod14.meta_refresh_target(h, at)) for h in hidden if mod14.meta_refresh_target(h, at)]
     check("a meta refresh is the first one a browser's parser makes an element of, its content read as a browser "

@@ -2,15 +2,18 @@
 
 ## Unreleased
 
-- **A meta refresh is followed only where a browser follows it, and its hop is said** (KNOWN-ISSUES 396): the HTTP
-  tier's regex over the whole document took a `<meta http-equiv="refresh">` inside an HTML comment, a `<noscript>`, a
-  `<template>` or a script's string, so a page whose only meta refresh was commented out read as another page, another
-  site's too, under the address asked, and the `url:` line said nothing. The refresh followed is the first one a
-  browser's parser makes an element of - comments, bogus comments and CDATA sections, quoted values, the elements read
-  as text (`<script>` by its escapes, `<style>`, `<title>`, `<textarea>`, `<noscript>` as a browser with scripts on
-  reads it ...), a `<template>`'s and a `<select>`'s content left out - and its content is read as the HTML standard
-  reads it (a delay first; the address with or without `url=`). The hop's address is the answer's `url.final`, so the
-  `url:` line says `(redirected from /x)`. Linear: 200 000 tags or comments in 0.1-0.2 s.
+- **A meta refresh in a comment, a `<noscript>`, a `<template>` or a script is not followed, and a hop is said**
+  (KNOWN-ISSUES 396): the HTTP tier's regex over the whole document took a `<meta http-equiv="refresh">` inside an
+  HTML comment, a `<noscript>`, a `<template>` or a script's string, so a page whose only meta refresh was commented
+  out read as another page, another site's too, under the address asked, and the `url:` line said nothing. The
+  refresh followed is the first one the HTML standard's tokenizer makes an element of - comments, bogus comments and
+  CDATA sections, quoted values, the elements read as text (`<script>` by its escapes, `<style>`, `<title>`,
+  `<textarea>`, `<noscript>` as a browser with scripts on reads it ...), their end tags in ASCII alone (`</ſcript>`
+  ends nothing), a `<template>`'s and a `<select>`'s content left out - and its content is read as the standard reads
+  it (a delay first; the address with or without `url=`). Chromium's own parse differs in rarer forms, which row 396
+  names (foreign content, CDATA in HTML, two refreshes, a base inside an svg, `&copy=` in the address). The hop's
+  address is the answer's `url.final`, so the `url:` line says `(redirected from /x)`. Linear: 200 000 tags or
+  comments in 0.1-0.2 s.
 - **The fold that finds a fake frame line is the same on every Python** (KNOWN-ISSUES 397): row 362's fold read the
   running Python's Unicode at a code point's first use, so on Python 3.8 to 3.12 a mark, format character or modifier
   letter that Unicode 14 to 15.1 added (`ne` U+0890 `xt`, `EOꟳ`) kept a fake `next:` and its command in the answer,

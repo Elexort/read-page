@@ -9923,12 +9923,15 @@ _ATTR = (r"""([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*("[^"]*
 _ATTRS = re.compile("(?:%s)*" % _ATTR)
 _ONE_ATTR = re.compile(_ATTR)
 # the elements whose content the parser reads as text up to their own end tag (RCDATA, RAWTEXT; <noscript> as a browser
-# with scripts on reads it), each end tag's pattern; a <script> has its escapes (_script_end), <plaintext> no end
-_TEXT_ENDS = {name: re.compile(r"</%s(?=[\t\n\f\r />])" % name, re.I)
+# with scripts on reads it), each end tag's pattern; a <script> has its escapes (_script_end), <plaintext> no end. The
+# tokenizer lowercases ASCII alone, so the case is folded so (re.A): re.I folded `ſ` to s and `ı` to i, and
+# `</ſcript>` ended a script that no browser ends (the round-3 review of 0.5.2, M1)
+_TEXT_ENDS = {name: re.compile(r"</%s(?=[\t\n\f\r />])" % name, re.I | re.A)
               for name in ("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "noscript")}
-_SCRIPT_STATES = (re.compile(r"<!--|</script(?=[\t\n\f\r />])", re.I),      # script data
-                  re.compile(r"-->|<(/?)script(?=[\t\n\f\r />])", re.I),    # escaped, after <!--
-                  re.compile(r"-->|</script(?=[\t\n\f\r />])", re.I))       # double escaped, after <!-- <script>
+_SCRIPT_STATES = (re.compile(r"<!--|</script(?=[\t\n\f\r />])", re.I | re.A),      # script data
+                  re.compile(r"-->|<(/?)script(?=[\t\n\f\r />])", re.I | re.A),    # escaped, after <!--
+                  re.compile(r"-->|</script(?=[\t\n\f\r />])", re.I | re.A))       # double escaped, after <!-- <script>
+_ASCII_LOWER = {c: c + 32 for c in range(ord("A"), ord("Z") + 1)}       # str.translate: the tokenizer's lowercase
 
 
 def _tag_end(html, at):
@@ -9984,7 +9987,7 @@ def _refresh_url(content):
     if j >= len(s):
         return ""
     k = j
-    if s[k:k + 3].lower() == "url":
+    if s[k:k + 3].translate(_ASCII_LOWER) == "url":
         k = len(s) - len(s[k + 3:].lstrip(ws))
         if not s.startswith("=", k):
             return s[j:].strip(ws)                       # `url` is the address's own start
@@ -10006,10 +10009,14 @@ def meta_refresh(html):
     with scripts on reads it, <plaintext> to the end), a <select> (whose parser dropped it), or an attribute's value;
     the first whose content is a refresh. The HTTP tier's regex over the whole document followed one in a comment or a
     <noscript>, and a page read as another page under its address - another site's with no browser (the round-2 review
-    of 0.5.2, C1; KNOWN-ISSUES 396). A page's script can still make its browser do otherwise (document.write, a
-    navigation): the browser's text is named by its own document (render)."""
+    of 0.5.2, C1; KNOWN-ISSUES 396). Approximated, against Chromium's own parse (the round-3 review, M1): foreign
+    content (an <svg>'s or a <math>'s <style> or <title> is markup there, and a meta in it breaks out), a CDATA section
+    in HTML (a bogus comment to its first `>`), a <select>'s content, two refreshes (Chromium takes the later one whose
+    delay is no longer), a <base> inside an <svg>, and a legacy entity before `=` in the address (`&copy=`, kept as
+    typed in an attribute). A page's script can still make its browser do otherwise (document.write, a navigation):
+    the browser's text is named by its own document (render)."""
     html = html or ""
-    if not re.search(r"(?i)http-equiv", html):
+    if not re.search(r"(?ia)http-equiv", html):
         return None, None                            # an attribute's name is as typed: no meta refresh at all
     i, template, select, base, cdata_end = 0, 0, False, None, None
     while True:
@@ -10049,14 +10056,14 @@ def meta_refresh(html):
             i = _tag_end(html, nm.end())
             if i < 0:
                 return None, base
-            name = nm.group(0).lower()
+            name = nm.group(0).translate(_ASCII_LOWER)
             if name == "template" and template:
                 template -= 1
             elif name == "select":
                 select = False
             continue
         nm = _TAG_NAME.match(html, s + 1)
-        name = nm.group(0).lower()
+        name = nm.group(0).translate(_ASCII_LOWER)
         i = _tag_end(html, nm.end())
         if i < 0:
             return None, base                        # the document ends inside the tag: it is none
@@ -10075,14 +10082,15 @@ def meta_refresh(html):
         elif name in ("meta", "base") and not template and not select:
             attrs = {}
             for a in _ONE_ATTR.finditer(html, nm.end(), i - 1):
-                if a.group(1) and a.group(1).lower() not in attrs:     # the first of a name counts
+                key = (a.group(1) or "").translate(_ASCII_LOWER)
+                if key and key not in attrs:                            # the first of a name counts
                     v = a.group(2) or ""
-                    attrs[a.group(1).lower()] = unescape(v[1:-1] if v[:1] in "\"'" and v[-1:] == v[:1] and len(v) > 1
-                                                         else v.lstrip("\"'"))
+                    attrs[key] = unescape(v[1:-1] if v[:1] in "\"'" and v[-1:] == v[:1] and len(v) > 1
+                                          else v.lstrip("\"'"))
             if name == "base":
                 if base is None and "href" in attrs:
                     base = attrs["href"]
-            elif attrs.get("http-equiv", "").isascii() and attrs.get("http-equiv", "").lower() == "refresh" \
+            elif attrs.get("http-equiv", "").translate(_ASCII_LOWER) == "refresh" \
                     and attrs.get("content") and _refresh_url(attrs["content"]) is not None:
                 return attrs["content"], base
 
