@@ -1963,6 +1963,30 @@ def main():
     finally:
         mods.tables_command = tc
 
+    # ------------------------------------------------ the debug log's run line asks no WMI (KNOWN-ISSUES 407)
+    # With READ_PAGE_DEBUG or READ_PAGE_DEBUG_DIR set, every read's run line named the machine through platform: on
+    # Windows under Python 3.12 and newer four WMI queries (about 47 ms here) and a COM thread that stays to the exit.
+    # In a process of its own, as a read is: platform's module caches its answers.
+    probe = os.path.join(wdir, "environment.py")
+    with open(probe, "w", encoding="utf-8") as f:
+        f.write("import json, sys\nsys.path.insert(0, sys.argv[1])\ncalls = []\ntry:\n    import _wmi\n"
+                "except ImportError:\n    _wmi = None\nelse:\n    real = _wmi.exec_query\n"
+                "    _wmi.exec_query = lambda q: (calls.append(q), real(q))[1]\n"
+                "import debuglog\nimport platform\ne = debuglog.environment()\nn = len(calls)\n"
+                "print(json.dumps({'queries': n, 'os': e['os'], 'machine': e['machine'], "
+                "'platform': platform.platform(), 'pmachine': platform.machine()}))\n")
+    p = subprocess.run([sys.executable, "-B", "-X", "utf8", probe, os.path.join(SKILL, "scripts")],
+                       capture_output=True, timeout=60)
+    try:
+        env_got = json.loads(p.stdout.decode("utf-8", "replace"))
+    except ValueError:
+        env_got = {"error": p.stderr.decode("utf-8", "replace")[-200:]}
+    # its name of the system is platform's (on a Python before 3.12 platform calls Windows 11 "10": the build decides)
+    same_os = (env_got.get("os") == env_got.get("platform") if os.name != "nt" or sys.version_info >= (3, 12)
+               else "%d.%d.%d" % sys.getwindowsversion()[:3] in (env_got.get("os") or ""))
+    check("debug log: the run line's machine is named with no WMI query, as platform names it (KNOWN-ISSUES 407)",
+          env_got.get("queries") == 0 and same_os and env_got.get("machine") == env_got.get("pmachine"), str(env_got))
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1

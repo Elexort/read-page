@@ -153,6 +153,30 @@ def mask_url(url):
     return (head + "?" + "&".join(parts) + (hsep + frag if hsep else ""))[:600]
 
 
+# the releases platform names Windows by (Python 3.12's tables): the first whose version the system's reaches
+_WIN_CLIENT = ((10, 1, 0, "post11"), (10, 0, 22000, "11"), (6, 4, 0, "10"), (6, 3, 0, "8.1"), (6, 2, 0, "8"),
+               (6, 1, 0, "7"))
+_WIN_SERVER = ((10, 1, 0, "post2025Server"), (10, 0, 26100, "2025Server"), (10, 0, 20348, "2022Server"),
+               (10, 0, 17763, "2019Server"), (6, 4, 0, "2016Server"), (6, 3, 0, "2012ServerR2"),
+               (6, 2, 0, "2012Server"), (6, 1, 0, "2008ServerR2"))
+
+
+def system_names():
+    """(platform.platform(), platform.machine()), on Windows without platform's own way there: four WMI queries under
+    Python 3.12 and newer - about 47 ms a read, and a COM thread that stays to the exit - or a `cmd /c ver` before
+    (KNOWN-ISSUES 407). The version is the one Windows reports to Python (sys.getwindowsversion: 10.0.26200 on 25H2,
+    as WMI says; its platform_version is kernel32.dll's, 26100 there), the machine Windows's name for this process's
+    architecture."""
+    if os.name != "nt":
+        return platform.platform(), platform.machine()
+    v = sys.getwindowsversion()
+    ver = tuple(v[:3])
+    names = _WIN_CLIENT if getattr(v, "product_type", 1) == 1 else _WIN_SERVER
+    release = next((r for a, b, c, r in names if (a, b, c) <= ver), "")
+    name = "-".join(x for x in ("Windows", release, "%d.%d.%d" % ver, "SP%d" % v.service_pack_major) if x)
+    return name, os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE") or ""
+
+
 def environment():
     """The machine and this reader's settings, for the run line: what makes two logs comparable."""
     env = {}
@@ -164,6 +188,7 @@ def environment():
             env[k] = "set"                   # named, never printed
     proxies = {k: "set" for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy",
                                   "https_proxy", "all_proxy", "no_proxy") if os.environ.get(k)}
-    return {"os": platform.platform(), "machine": platform.machine(), "cpus": os.cpu_count(),
+    system, machine = system_names()
+    return {"os": system, "machine": machine, "cpus": os.cpu_count(),
             "python": sys.version.split()[0], "executable": sys.executable,
             "encoding": sys.getfilesystemencoding(), "env": env, "proxy_env": proxies}
