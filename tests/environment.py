@@ -3914,6 +3914,102 @@ attempt("... and never a drive's root or the home folder itself, whatever they h
         lambda: ("root of a drive" in envsetup.foreign_home(fg_root)
                  and "home folder" in envsetup.foreign_home(os.path.expanduser("~")), envsetup.foreign_home(fg_root)[:140]))
 
+# ---------------------------------------------------------------- a Windows home another account owns (row 431)
+# secure_home read a home's DACL alone, while an owner may always read and rewrite its object's DACL, whatever it says
+# (implicit READ_CONTROL and WRITE_DAC): a C:\read-page another account made - every signed-in user may make one in C:\ -
+# was taken, made "yours alone" by icacls, and stayed theirs to change, as an entry of theirs in a home would. POSIX refuses
+# another user's home (row 350); Windows now refuses one another account owns, or that holds an entry of theirs --setup
+# keeps, before anything is touched - and after its icacls once more, for an entry made while a new home was still open to
+# them. A test cannot give a folder another owner without privileges: owners are faked (envsetup.owner_sid), as exFAT is.
+if os.name == "nt":
+    other431 = "S-1-5-21-1-2-3-1001"                       # (an account of no machine)
+    real_owner431 = getattr(envsetup, "owner_sid", None)
+
+    def with_owners431(owners, fn):
+        """fn() with envsetup.owner_sid saying `owners` ({path: SID}) for those paths, the real owner for the rest."""
+        faked = dict((os.path.normcase(os.path.abspath(p_)), s_) for p_, s_ in owners.items())
+
+        def fake(p_):
+            key_ = os.path.normcase(os.path.abspath(p_))
+            if key_ in faked:
+                return faked[key_]
+            return real_owner431(p_) if real_owner431 else ""
+        envsetup.owner_sid = fake
+        try:
+            return fn()
+        finally:
+            if real_owner431:
+                envsetup.owner_sid = real_owner431
+            else:
+                del envsetup.owner_sid
+
+    def sddl431(path, sddl):
+        """The folder's DACL, protected, as `sddl` gives it ("D:P(...)"), set on it alone. True if set."""
+        psd = ctypes.c_void_p()
+        if not _advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(psd), None):
+            return False
+        try:
+            return bool(_advapi.SetFileSecurityW(path, 0x4 | 0x80000000, psd))      # DACL, PROTECTED_DACL
+        finally:
+            ctypes.windll.kernel32.LocalFree(psd)
+    h431 = scratch("rp-env-431own-")
+    own_acl(h431)
+    said431 = with_owners431({h431: other431}, lambda: envsetup.others_home(h431))
+    kept431 = [with_owners431({h431: s_}, lambda: envsetup.others_home(h431)) for s_ in ("S-1-5-18", "S-1-5-32-544")]
+    attempt("431: a Windows home another account owns is refused before anything is touched - its owner named, a folder "
+            "of the user's own or the default proposed; one the user, SYSTEM or the administrators own is taken",
+            lambda: (other431 in said431 and h431 in said431 and "Nothing was touched" in said431
+                     and ownenv.default_home() in said431 and envsetup.others_home(h431) == "" and kept431 == ["", ""],
+                     "%s | %r %r" % (said431[:150], envsetup.others_home(h431)[:60], kept431)))
+    unread431 = with_owners431({h431: ""}, lambda: envsetup.others_home(h431))
+    attempt("431: ... and one whose owner cannot be read, on a volume that keeps owners, as well",
+            lambda: ("cannot be read" in unread431 and "Nothing was touched" in unread431, unread431[:150]))
+    e431 = scratch("rp-env-431entry-")
+    open(os.path.join(e431, "setup.json"), "w").close()
+    os.makedirs(os.path.join(e431, "envs", "py"))
+    said431e = with_owners431({os.path.join(e431, "envs"): other431}, lambda: envsetup.others_home(e431))
+    attempt("431: ... as is one that holds an entry --setup keeps there (envs) another account owns",
+            lambda: ("envs" in said431e and other431 in said431e and "Nothing was touched" in said431e, said431e[:150]))
+    s431 = scratch("rp-env-431setup-")
+    own_acl(s431)
+    subprocess.run(["icacls", s431, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
+    s431_before = (fg_tree(s431), envsetup.write_sids(s431))
+    del fg_launched[:]
+    rc431, out431 = with_owners431({s431: other431}, lambda: fg_take(s431))
+    attempt("431: --setup in a home another account owns, others' write in it too, exits 1 with that said - its rights "
+            "as they were, no work launched, not a file made",
+            lambda: (rc431 == 1 and other431 in out431 and not fg_launched
+                     and (fg_tree(s431), envsetup.write_sids(s431)) == s431_before,
+                     "%s | %s" % (rc431, out431.replace("\n", " | ")[:200])))
+    r431 = os.path.join(scratch("rp-env-431race-"), "read-page")
+    real_secure431 = envsetup.secure_home
+
+    def secure_after_other(d_, new=False, profile=None):
+        """secure_home, after the other account made an entry in the new home while its rights were still C:\\'s."""
+        os.makedirs(os.path.join(d_, "envs"), exist_ok=True)
+        return real_secure431(d_, new, profile)
+    envsetup.secure_home = secure_after_other
+    try:
+        del fg_launched[:]
+        rc431r, out431r = with_owners431({os.path.join(r431, "envs"): other431}, lambda: fg_take(r431))
+    finally:
+        envsetup.secure_home = real_secure431
+    attempt("431: ... and an entry another account made in a new home before its rights were the user's alone stops "
+            "--setup after them: exit 1, that entry named, nothing launched",
+            lambda: (rc431r == 1 and other431 in out431r and "envs" in out431r and not fg_launched,
+                     "%s | %s" % (rc431r, out431r.replace("\n", " | ")[:200])))
+    # D1: Python 3.13's os.mkdir(path, 0o700) - tempfile.mkdtemp's - gives a folder SYSTEM, the administrators and OWNER
+    # RIGHTS (S-1-3-4: whoever owns it) Full control: its owner's own write, which write_sids took for another account's
+    ow431 = scratch("rp-env-431ow-")
+    ow_set = sddl431(ow431, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)")
+    ow_sids = envsetup.write_sids(ow431)
+    ow_other = with_owners431({ow431: other431}, lambda: envsetup.write_sids(ow431))
+    ow_said = envsetup.secure_home(ow431, profile=nowhere)
+    attempt("431: OWNER RIGHTS is the user's own write where the user, SYSTEM or the administrators own the folder - a "
+            "home made by Python 3.13's mkdir(0o700) is left as it is -, another's where another account owns it",
+            lambda: (ow_set and ow_sids == [] and ow_other == ["S-1-3-4"] and ow_said == "",
+                     "%s %s %s %r" % (ow_set, ow_sids, ow_other, ow_said[:80])))
+
 # ---------------------------------------------------------------- setup-detail.log keeps no secret (row 344)
 # The detail log kept an installer's own words whole - Playwright prints its download host, user and password and all,
 # before every download; uv a token in an index's path when a fetch fails - and the setup's own lines send the agent to it.
@@ -4186,8 +4282,11 @@ if os.name == "posix":
             lambda: ("another user" in envsetup.others_home("/") if os.getuid() != 0 else envsetup.others_home("/") == "",
                      envsetup.others_home("/")[:100]))
 else:
-    attempt("off POSIX neither the owner's nor the mode's rule says anything (Windows has secure_home)",
-            lambda: (envsetup.secure_home_posix(tempfile.gettempdir()) == "" and envsetup.others_home("C:\\") == "", ""))
+    mine359 = scratch("rp-env-mine-")
+    attempt("off POSIX the mode's rule says nothing (Windows has secure_home), and the owner's is Windows' own (row 431): "
+            "a folder of the user's is taken",
+            lambda: (envsetup.secure_home_posix(tempfile.gettempdir()) == "" and envsetup.others_home(mine359) == "",
+                     envsetup.others_home(mine359)[:100]))
 
 # ---------------------------------------------------------------- a uv of the machine's in the pin's place (row 351)
 # Where the pinned uv did not download, the one on PATH was used - any version - with a step's line alone: the report said

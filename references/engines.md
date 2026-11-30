@@ -889,10 +889,16 @@ holding nothing but what `--setup` keeps -, else says so with that command. Any 
 CREATOR OWNER, whoever makes a file inside) that may write counts - a domain group, another local group, another user
 (KNOWN-ISSUES 355) -, in the home's own rights and in its entries' (an icacls cut off while it carried the rights down
 leaves some with the old ones); a home on a volume that keeps no permissions (FAT, exFAT) is said with no command, for
-none works there. A home under the profile is taken for the user's alone (KNOWN-ISSUES 430). On POSIX a home that
+none works there. A home another account owns, or one that holds an entry of another's that `--setup` keeps, is refused
+before anything is touched, and once more after the icacls (an entry made while a new home still had `C:\`'s rights):
+an owner may always change its object's rights, whatever icacls made of them (KNOWN-ISSUES 431). SYSTEM and the
+administrators may own them (an elevated `--setup` makes its folders theirs), and OWNER RIGHTS - which Python 3.13's
+`mkdir(path, 0o700)` gives Full control - is then the user's own write. A home under the profile is taken for the user's
+alone (KNOWN-ISSUES 430). On POSIX a home that
 belongs to another user is refused before anything is touched, and one that group or others may write in is made
 0700, and said (`others_home`, `secure_home_posix`: nothing looked at either, while the environment's bytecode folder
-in it was refused for that very reason - KNOWN-ISSUES 350). On a POSIX mount with no
+in it was refused for that very reason - KNOWN-ISSUES 350); on macOS an ACL entry that lets others write, which the
+mode leaves in place, is not looked at yet (KNOWN-ISSUES 432). On a POSIX mount with no
 Unix modes (WSL's `/mnt/c`, exFAT) every folder looks writable by all, so the home's mode is said there, not mended,
 and the environment's bytecode folder fails its check: the temp folder's is used then (reads had run with no bytecode,
 0.25 s more each).

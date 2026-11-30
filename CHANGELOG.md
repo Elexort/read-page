@@ -25,6 +25,13 @@
   are looked at as well as the home, so an icacls cut off while it carried the new rights down is run again. A home
   under the profile is still taken for the user's alone (KNOWN-ISSUES 430, planned: a temp folder whose rights another
   program widened is not).
+- **A Windows home another account owns is refused** (KNOWN-ISSUES 431): `--setup` read a home's rights and never its
+  owner, who may always change them: a `C:\read-page` another account made - every signed-in user may make one there,
+  and the skill's OCR advice names that folder - was made "yours alone" and stayed its owner's, free to give itself
+  Full control again and replace the Python every read runs. A home, or an entry `--setup` keeps in it, owned by anyone
+  but the user, SYSTEM or the administrators is refused before anything is touched, and once more after the home's
+  rights were set, as another user's home is on Linux and macOS. OWNER RIGHTS, which Python 3.13's `mkdir(0o700)` gives
+  Full control, is the owner's own write, no longer another account's.
 - **A paid reader is named only where the text is missing or weak** (KNOWN-ISSUES 415): `improve:` named
   FIRECRAWL_API_KEY on every read whose server refused it, whole `ok` texts the browser or Jina got too. It comes on a
   `blocked`, `empty` or `error` read, a fragment, a text under 400 characters: of 61 saved reads that named it,

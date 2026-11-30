@@ -219,6 +219,12 @@ def setup(script, skill_version):
     said = secure_home(d, new) or secure_home_posix(d)
     if said:
         print("read-page --setup: " + said)
+    # once more: an entry another account made in a new home while it still had its parent's rights (C:\'s let every
+    # signed-in user make one) is theirs to change, whatever the home's rights are now (KNOWN-ISSUES 431)
+    foreign = others_home(d, after=True)
+    if foreign:
+        print("read-page --setup: " + foreign)
+        return 1
     t0 = time.time()
     run = "%d-%d" % (int(t0 * 1000), os.getpid())
     lock, state = os.path.join(d, "setup.lock"), os.path.join(d, "setup.state")
@@ -389,9 +395,13 @@ def foreign_home(d):
     return "%s holds other things (%s), and %s, so it takes only an empty folder or one it made. %s" % (d, shown, why, fix)
 
 
-def others_home(d):
-    """POSIX: what --setup says, and stops at, where its folder belongs to another user - the programs it puts there, which
-    every read runs, would be theirs to change; '' where it does not (or is not there yet), and on Windows (secure_home)."""
+def others_home(d, after=False):
+    """What --setup says, and stops at, where its folder belongs to another user - the programs it puts there, which every
+    read runs, would be theirs to change; '' where it does not, or is not there yet. POSIX: the folder's uid. Windows:
+    the owner of the folder and of each entry --setup keeps there (_others_home_windows). `after`: asked once more after
+    the folder was made the user's alone (secure_home), so something was touched."""
+    if os.name == "nt":
+        return _others_home_windows(d, after)
     if os.name != "posix":
         return ""
     try:
@@ -568,6 +578,7 @@ def _detached(cmd, cwd, log, attached_ok=True):
 # SYSTEM, Administrators. _OTHERS are the groups the command takes out: Everyone, Authenticated Users, Users, Interactive.
 _KEEPS = ("S-1-5-18", "S-1-5-32-544", "S-1-3-0")
 _OTHERS = ("S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4")
+_OWNERS_OK = ("S-1-5-18", "S-1-5-32-544")       # owners beside the user's own that leave a folder the user's: SYSTEM, Administrators
 _WRITE = 0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x10000 | 0x40000 | 0x80000 | 0x10000000 | 0x40000000
 _OURS = {"setup.json", "setup.log", "setup-detail.log", "setup.lock", "setup.state", "setup.started", "setup-check.json",
          "setup-new.json", "ytdlp.lock", "ytdlp.stamp", "ytdlp.failed", "envs", "python", "uv", "node", "npm", "browsers",
@@ -613,12 +624,43 @@ def user_sid():
         return ""
 
 
+def owner_sid(path):
+    """Windows: the owner of a file or folder, as a SID; '' where it cannot be read, and elsewhere. An owner may always
+    read and rewrite its object's DACL (implicit READ_CONTROL and WRITE_DAC), whatever the DACL says."""
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+        owner, sd = ctypes.c_void_p(), ctypes.c_void_p()
+        advapi.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD,
+                                                 ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p, ctypes.c_void_p,
+                                                 ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        if advapi.GetNamedSecurityInfoW(path, 1, 1, ctypes.byref(owner), None, None, None, ctypes.byref(sd)) != 0:
+            return ""                                                     # SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION
+        try:
+            return _win_sid_text(owner.value) if owner.value else ""
+        finally:
+            ctypes.windll.kernel32.LocalFree(sd)
+    except Exception:                                          # noqa: BLE001
+        return ""
+
+
+def _owner_ok(owner, me):
+    """Whether a folder's owner leaves it this user's own: the user (`me`), SYSTEM or the administrators - who may take
+    any folder of the machine anyway (an elevated --setup makes its folders theirs)."""
+    return bool(owner) and owner in ((me,) if me else ()) + _OWNERS_OK
+
+
 def write_sids(path, me=None):
     """Windows: the SIDs an allowed ACE of this folder's DACL lets add or change something in it, but for this user's
     (`me`, else user_sid), SYSTEM's, the administrators' and CREATOR OWNER's - a domain group, another local group or
     another user counts (KNOWN-ISSUES 355: Everyone, Authenticated Users, Users and Interactive alone did) -, sorted;
     ["*"] for no DACL at all (everyone may do anything); [] elsewhere; None where it cannot be read. An ACE that only
-    the files inside inherit counts too: what --setup puts there would be theirs to change."""
+    the files inside inherit counts too: what --setup puts there would be theirs to change. OWNER RIGHTS (S-1-3-4) is
+    whoever owns the folder: the user's own where the owner is (_owner_ok) - Python 3.13's os.mkdir(path, 0o700),
+    tempfile.mkdtemp's, gives it Full control beside SYSTEM and the administrators -, another's elsewhere (row 431)."""
     if os.name != "nt":
         return []
     try:
@@ -626,6 +668,8 @@ def write_sids(path, me=None):
         from ctypes import wintypes
         me = user_sid() if me is None else me
         keeps = set(_KEEPS) | ({me} if me else set())
+        if me and _owner_ok(owner_sid(path), me):
+            keeps.add("S-1-3-4")
         advapi = ctypes.WinDLL("advapi32", use_last_error=True)
         dacl, sd = ctypes.c_void_p(), ctypes.c_void_p()
         advapi.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, ctypes.c_void_p,
@@ -697,6 +741,34 @@ def _home_entries(d):
         return []
 
 
+def _others_home_windows(d, after=False):
+    """Windows: others_home - the folder, or an entry --setup keeps there (_home_entries), that another account owns. An
+    owner may always rewrite its object's DACL, whatever --setup made of it: a C:\\read-page another account made - every
+    signed-in user may make one in C:\\ - was made "yours alone" by icacls, and its owner could give itself Full control
+    again at any time and replace python.exe or a .pth that every read runs (KNOWN-ISSUES 431). The user, SYSTEM and the
+    administrators may own them (_owner_ok); one whose owner cannot be read is not taken either. Not looked at on a
+    volume that keeps no permissions (FAT, exFAT: no owners; secure_home says what that is), nor where the user's own
+    SID cannot be read. Inside those entries nothing is looked at: once the home is the user's alone no other account
+    can make anything there."""
+    if not os.path.isdir(d) or volume_acls(d)[0] is False:
+        return ""
+    me = user_sid()
+    if not me:
+        return ""
+    for p in [d] + _home_entries(d):
+        owner = owner_sid(p)
+        if _owner_ok(owner, me):
+            continue
+        what = d if p == d else "%s holds %s, which" % (d, os.path.basename(p))
+        who = ("belongs to another account (its owner is %s)" % owner if owner
+               else "may belong to another account (its owner cannot be read)")
+        return ("%s %s: an owner may always change a folder's permissions, whatever they say, so the Python, the engines "
+                "and the browser --setup puts there - which every read runs - would stay theirs to change (KNOWN-ISSUES "
+                "431). %s: set READ_PAGE_HOME to a new folder of your own, or unset it for the default (%s)."
+                % (what, who, "Nothing more was done there" if after else "Nothing was touched", ownenv.default_home()))
+    return ""
+
+
 def secure_home(d, new=False, profile=None):
     """Windows: the folder --setup puts programs in must be this user's alone - the machine's other users could
     otherwise replace python.exe, site-packages or the bytecode a read runs. A home under the profile is (the profile's
@@ -704,7 +776,9 @@ def secure_home(d, new=False, profile=None):
     icacls cut off while it carried the folder's new rights down leaves with their old ones - is made this user's,
     SYSTEM's and the administrators' alone where it is the skill's own (new, or nothing in it but what --setup keeps),
     else named with the command that would; one on a volume that keeps no permissions (FAT, exFAT) is named, with no
-    command, for none would work there (KNOWN-ISSUES 355). What to say ('' for nothing)."""
+    command, for none would work there (KNOWN-ISSUES 355). A home another account owns never comes here: its owner could
+    take back what icacls takes, and --setup refuses it first (others_home, KNOWN-ISSUES 431). What to say ('' for
+    nothing)."""
     if os.name != "nt":
         return ""
 
