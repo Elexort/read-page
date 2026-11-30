@@ -146,11 +146,9 @@ class Worker:
     def close(self, seconds=2.0):
         """Stop the worker, and return once its process has ended and no thread of ours is left in its pipes: a thread
         still blocked there woke, as the killed process's end closed the pipe, inside the interpreter's finalization -
-        under Python 3.13.2 on Windows an access violation after the read's whole answer (KNOWN-ISSUES 405)."""
-        try:
-            self.p.stdin.close()
-        except (OSError, ValueError):
-            pass
+        under Python 3.13.2 on Windows an access violation after the read's whole answer (KNOWN-ISSUES 405). The
+        process goes first: a thread still writing a page into a full pipe holds its stdin, and closing that first
+        waited behind the writer for as long as the worker did not read (KNOWN-ISSUES 406)."""
         if self.p.poll() is None:
             try:
                 self.p.kill()
@@ -159,6 +157,10 @@ class Worker:
         try:
             self.p.wait(seconds)
         except subprocess.TimeoutExpired:
+            pass
+        try:
+            self.p.stdin.close()
+        except (OSError, ValueError):
             pass
         for t in [self.reader] + self.writers:
             if t is not threading.current_thread():

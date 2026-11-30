@@ -7040,6 +7040,15 @@ def tables_reset():
         _TABLES.pop("why", None)
 
 
+def tables_command(threads=0):
+    """A model process's command. -E: a caller's PYTHONPATH stays out of the model, as the hop keeps it out of the
+    read (a folder of another Python's PyMuPDF cost every PDF its tables); -B, as the hop passes it. --parent: it
+    ends with this read, however the read ends."""
+    return [sys.executable, "-E", "-B", "-X", "utf8",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdftables.py"),
+            "--parent", str(os.getpid())] + (["--threads", str(threads)] if threads else [])
+
+
 class TablesWorker:
     """One of the read's layout model processes (pdftables.py): pages go in, each page's answer
     comes out as it is done, and the read takes what came by its time. The model's call cannot be
@@ -7056,17 +7065,12 @@ class TablesWorker:
         self.noted_ram = 0
         popen_kw = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-        # -E: a caller's PYTHONPATH stays out of the model, as the hop keeps it out of the read (a
-        # folder of another Python's PyMuPDF cost every PDF its tables); -B, as the hop passes it.
-        # --parent: it ends with this read, however the read ends
-        self.p = subprocess.Popen([sys.executable, "-E", "-B", "-X", "utf8",
-                                   os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdftables.py"),
-                                   "--parent", str(os.getpid())] + (["--threads", str(threads)] if threads else []),
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  **popen_kw)
+        self.p = subprocess.Popen(tables_command(threads), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, **popen_kw)
         _CHILDREN.add(self.p)
         self.q = _TABLES["q"]                    # one queue for the read's processes: an answer names its own
-        threading.Thread(target=self._pump, daemon=True).start()
+        self.pump = threading.Thread(target=self._pump, daemon=True)
+        self.pump.start()
         me = {"pid": self.p.pid, "read": os.getpid(), "pid_at": hostmem.started(self.p.pid), "read_at": read_started(),
               "ram": TABLES_PROC_RAM, "commit": TABLES_PROC_COMMIT, "said": False}
 
@@ -7144,6 +7148,12 @@ class TablesWorker:
             for a in aside:
                 self.q.put(a)
 
+    def ended(self, seconds=2.0):
+        """The thread that reads the process's answers has read their end: one still in the pipe when the
+        interpreter finalizes is row 405's crash (KNOWN-ISSUES 406). At once when the process has ended."""
+        if self.pump is not threading.current_thread():
+            self.pump.join(seconds)
+
     def kill(self):
         try:
             self.p.kill()                    # one process, no children of its own: no taskkill's 0.1 s
@@ -7151,6 +7161,7 @@ class TablesWorker:
         except Exception as e:                                # noqa: BLE001
             debuglog.exc("pdf: tables worker", e)
             kill_tree(self.p)
+        self.ended()
         _CHILDREN.discard(self.p)
         self.unnoted()
 
@@ -7160,6 +7171,7 @@ class TablesWorker:
             self.p.wait(2)
         except Exception:                                     # noqa: BLE001
             self.kill()
+        self.ended()
         _CHILDREN.discard(self.p)
         self.unnoted()
 

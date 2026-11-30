@@ -1910,6 +1910,59 @@ def main():
     else:
         print("SKIP reads in a row that start a defuddle worker (no defuddle with node found)")
 
+    # ------------------------------------------------ no thread of a read's helper process outlives its end (KNOWN-ISSUES 406)
+    # Row 405's kind. The defuddle worker's close() closed its stdin first, and a thread still writing a page into a
+    # full pipe - a worker that does not read, busy with an earlier page - holds that stdin: close() waited behind it
+    # for as long as node did not read, past the read's deadline. A layout model process's close() and kill() waited
+    # for the process, not for the thread that reads its answers, which could still be in the pipe at the exit.
+    dd.JS = fake                                   # a worker that never reads its stdin
+    try:
+        w = dd.Worker(sys.executable, "unused")
+        w.ready.wait(20)
+        w.submit("x" * (8 << 20))                  # 8 MB: its writer blocks on the full pipe
+        time.sleep(0.5)
+        closed = threading.Event()
+        threading.Thread(target=lambda: (w.close(), closed.set()), daemon=True).start()
+        back = closed.wait(10)
+        if not back:
+            w.p.kill()                             # the close() that waits behind the writer: let it go
+            closed.wait(10)
+        stuck = [t for t in [w.reader] + w.writers if t.is_alive()]
+        check("worker: close() does not wait behind a writer blocked on a full pipe (KNOWN-ISSUES 406)",
+              back and w.p.poll() is not None and not stuck,
+              "close() %s, %d thread(s) still in its pipes" % ("returned" if back else "still waiting after 10 s",
+                                                               len(stuck)))
+    finally:
+        dd.JS = js
+    # a model process that holds its answers' pipe open a while after it ends (a child of its own has it), as a
+    # process whose last answers are still on their way does: the thread that reads them is in the pipe then
+    fake_t = os.path.join(wdir, "fake_tables.py")
+    with open(fake_t, "w", encoding="utf-8") as f:
+        f.write("import subprocess, sys\n"
+                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(0.6)'], stdin=subprocess.DEVNULL,\n"
+                "                 stdout=sys.stdout, stderr=subprocess.DEVNULL)\n"
+                "sys.stdout.write('{\"hello\": 1}\\n')\nsys.stdout.flush()\nsys.stdin.read()\n")
+    tc = mods.tables_command
+    mods.tables_command = lambda threads=0: [sys.executable, "-B", fake_t]
+    try:
+        for how in ("close", "kill"):
+            tw = mods.TablesWorker()
+            said, end = {}, time.time() + 20       # its first line: its own child holds the pipe now
+            while not said and time.time() < end:
+                try:
+                    a = tw.q.get(timeout=max(0.1, end - time.time()))
+                except mods.queue.Empty:
+                    break
+                said = a if a.get("_w") is tw else {}      # (the queue is the read's: an earlier one's end too)
+            getattr(tw, how)()
+            pumping = [t for t in threading.enumerate() if getattr(t, "_target", None) == tw._pump]
+            check("tables: %s() returns once the thread reading the process's answers has read their end "
+                  "(KNOWN-ISSUES 406)" % how, said.get("hello") == 1 and tw.p.poll() is not None and not pumping,
+                  "said %s, the process %s, %d thread(s) still reading" % (
+                      said.get("hello"), "ended" if tw.p.poll() is not None else "running", len(pumping)))
+    finally:
+        mods.tables_command = tc
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))
     return 0 if failed == 0 else 1

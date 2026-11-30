@@ -60,6 +60,11 @@
   folder on one CPU: with 0.5.2's code 28 times in 40 in one run and none in 300 after it, with row 400's 5 to 20
   times in 40. The worker's `close()` now waits for its process and for the threads on its pipes (a few ms after the
   kill): 0 times in 80 where it had been 20 in 40.
+- **No thread of a read's helper process outlives the read's end** (KNOWN-ISSUES 406), row 405's kind twice more.
+  The defuddle worker's `close()` closed its stdin before it killed the worker, and a thread still writing a page
+  into a full pipe holds that stdin: `close()` waited behind it for as long as node did not read, past the read's
+  deadline. The worker is killed first now. A layout model process's `close()` and `kill()` waited for the process
+  and not for the thread that reads its answers; they wait for both now.
 
 ## 0.5.2 - 2026-11-30
 
