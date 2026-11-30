@@ -13190,8 +13190,8 @@ def read(args):
         manifest["advice"] = ("the browser's text was not used: the page reached into the local network "
                               "(%s) through a redirect%s" % (
                                   browser_inside,
-                                  "; rerun with %s to read it through a remote reader instead%s" % (
-                                      out_flag, secret_beside(secret_why)) if out_flag else ""))
+                                  flag_step(out_flag, secret_why,
+                                            "; rerun with %s to read it through a public reader instead")))
     elif manifest["status"] == "blocked":
         # --alternate is not named for a wall: on 8 walls in a read of 238 pages it opened none
         # (the browser had been at 6 already and met the same wall at the other 2), and agents
@@ -13201,7 +13201,7 @@ def read(args):
                 internal_why, "" if browser_ran or not browser_here
                 else "; --alternate re-reads it in the browser")
         elif out_flag:
-            manifest["advice"] = "rerun with %s to try a public reader%s" % (out_flag, secret_beside(secret_why))
+            manifest["advice"] = flag_step(out_flag, secret_why, "rerun with %s to try a public reader")
         elif not readers_ran and not args.force_external and "external" not in SKIP:
             manifest["advice"] = "the readers were not asked: rerun with --force-external"
         else:
@@ -13214,8 +13214,8 @@ def read(args):
         manifest["advice"] = "this page needs an account; this skill cannot sign in"
     elif manifest["status"] == "not_found":
         manifest["advice"] = ("the page is gone; the archive was tried" if external_allowed else
-                              "the page is gone; rerun with %s to try the archive%s" % (out_flag, secret_beside(
-                                  secret_why)) if out_flag else "the page is gone")
+                              "the page is gone" + flag_step(out_flag, secret_why, "; rerun with %s to try the "
+                                                                                   "archive"))
     elif broke:
         manifest["advice"] = zip_advice(broke, local, word_count, transit, f.get("cut") == "step")
     elif pdf_broken:
@@ -13236,29 +13236,28 @@ def read(args):
         elif browser_refused:
             # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
             manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
-                browser_refused, out_step(out_flag, secret_why, "; rerun with %s to try a public reader")
+                browser_refused, flag_step(out_flag, secret_why, "; rerun with %s to try a public reader")
                 or ("; the public readers had nothing either" if readers_ran else ""))
         elif browser_ran or not browser_here:
             # the browser has rendered it (or none is here): --alternate would only do it again
             manifest["advice"] = (("the page has no text as rendered: --screenshots shows what it draws"
                                    if browser_ran else "no text in it" if local else "the server's page has no text")
-                                  + out_step(out_flag, secret_why, ", or rerun with %s to try a public reader"))
+                                  + flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader"))
         else:
-            manifest["advice"] = "try --alternate (it renders the page in the browser)" + out_step(
+            manifest["advice"] = "try --alternate (it renders the page in the browser)" + flag_step(
                 out_flag, secret_why, " or %s")
     elif manifest["status"] == "error" and network_fail:
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
                               "(a failure is not cached)%s"
-                              % (", or rerun with %s to try a reader or the archive%s" % (
-                                  out_flag, secret_beside(secret_why)) if out_flag else ""))
+                              % flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive"))
     elif manifest["status"] == "error" and cut:
         manifest["advice"] = ("%s before the page arrived: --refresh tries again, --download waits as "
                               "long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "error" and by_code == "error" and not network_fail:
         manifest["advice"] = ("the server answered HTTP %s; its own page is the text. Retry later%s"
-                              % (source_code, ", or rerun with %s for an archived copy%s" % (
-                                  out_flag, secret_beside(secret_why)) if out_flag else ""))
+                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived "
+                                                                                "copy")))
     elif cut and source != "http":
         manifest["advice"] = ("the %s was still sending when its time ran out, so the text may stop "
                               "early: --refresh tries again" % SOURCE_NAMES.get(source, source))
@@ -13373,25 +13372,23 @@ def read(args):
 
 
 def secret_beside(secret_why):
-    """What goes beside a flag that would send the address to public services, when it may carry a secret: that it may,
-    and that the flag hands it to them. Where no text is had at all - a wall, a page gone, a server's error, a redirect
-    into the local network - the advice names --force-external, the user's choice to make; a gone page's and a failed
-    read's advice named it with no word of the secret (the merge review of 0.5.3, the lead's call). A text or an empty
-    page names no flag there (out_step, fragment_advice). "" for an address that may carry none."""
-    return " (the URL may carry a secret: %s - the flag hands it to public services)" % secret_why if secret_why else ""
+    """The one warning beside --force-external for an address that may carry a secret: that it may, what the flag does
+    with it, and that the choice is the user's - an agent that does what advice: names would otherwise send the token
+    to four readers. "" for an address that may carry none."""
+    return (" (the URL may carry a secret: %s - this flag sends it to public readers and the archive; ask the user first)"
+            % secret_why if secret_why else "")
 
 
-def out_step(out_flag, secret_why, said):
-    """An empty text's step to a public reader: `said` % the flag that would take the address to one (--allow-external,
-    or --force-external) - for an address that may carry a secret, no flag but why no public reader is asked: an agent
-    that does what advice: names would send the token to four services (a share link's empty shell whose CDN refused
-    the browser named --force-external: the merge review of 0.5.3, M3; the fragment advice since the review of the
-    0.5.2 fixes, I3). "" where no flag would: the readers were allowed, or the host is internal."""
-    if not out_flag:
-        return ""
-    if secret_why:
-        return "; no public reader is asked, as the URL may carry a secret (%s)" % secret_why
-    return said % out_flag
+def flag_step(out_flag, secret_why, said):
+    """An advice's step out: `said` % the flag that would take the address to public readers (--allow-external, or
+    --force-external for one that may carry a secret, the warning beside it: secret_beside) - every status without a
+    text says it so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a
+    wall, a page gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an
+    empty page had named no flag while a wall named it, a line no agent could see (the merge reviews of 0.5.3, M3 both
+    times; the lead's call). Where a text exists - a fragment, an `ok` text whose browser was refused - no flag is named
+    for such an address (fragment_advice, refused_said). "" where no flag would: the readers were allowed, or the host
+    is internal."""
+    return said % out_flag + secret_beside(secret_why) if out_flag else ""
 
 
 def refused_said(code, readers_ran, internal_why, secret_why):

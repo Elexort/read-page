@@ -765,31 +765,34 @@ try:
         check("... an address that may carry a secret: no reader's flag, and why (the review of the 0.5.2 fixes, I3)",
               "HTTP 403" in secret and "--force-external" not in secret and "may carry a secret" in secret, secret)
         # a share link whose server sends an app's empty shell and whose CDN refuses the headless browser with an empty
-        # page: the advice on the empty text named --force-external, which sends the token to four readers (the merge
-        # review of 0.5.3, M3)
+        # page. No text is had, as at a wall: the advice names --force-external, with the one warning every status
+        # without a text says beside it - the choice is the user's (the merge review 2 of 0.5.3, M3; an empty text had
+        # named no flag while a wall named it, a line no agent could see)
+        warn = ("(the URL may carry a secret: a token= parameter - this flag sends it to public readers and the archive; "
+                "ask the user first)")
         Api.mode = dict(ALL_WALL)
         mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
             {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},
             None)
         m, text = inproc(mod, [site.url("/app-shell") + "?token=3f9a2c71e4b86d05", "--refresh"])
         advice = m.get("advice") or ""
-        check("an empty text after a refused browser, of an address that may carry a secret: no reader's flag, and why",
-              m.get("status") == "empty" and "the browser was refused (HTTP 403)" in advice
-              and "--force-external" not in advice and "may carry a secret (a token= parameter)" in advice,
+        check("an empty text after a refused browser, of an address that may carry a secret: --force-external, and the "
+              "warning beside it", m.get("status") == "empty" and "the browser was refused (HTTP 403)" in advice
+              and "rerun with --force-external to try a public reader " + warn in advice,
               "%s | %s" % (m.get("status"), advice))
         m, text = inproc(mod, [site.url("/app-shell"), "--refresh"])
         check("... of a public address, the reader's flag as before",
               m.get("status") == "empty" and "rerun with --allow-external to try a public reader" in (m.get("advice")
                                                                                                      or ""),
               "%s | %s" % (m.get("status"), m.get("advice")))
-        # every empty text's step to a reader, the browser's or the server's: the same rule (out_step)
-        step = getattr(mod, "out_step", None)
+        # every advice without a text names the flag through one rule (flag_step)
+        step = getattr(mod, "flag_step", None)
         said = [step(f, s, ", or rerun with %s to try a public reader") for f, s in (
             ("--allow-external", ""), ("--force-external", "a token= parameter"), ("", ""))] if step else []
-        check("... and the empty texts' other advice: the flag for a public address, for one that may carry a secret no "
-              "flag and why, nothing once the readers were allowed",
+        check("... and every advice without a text: the flag for a public address, for one that may carry a secret the "
+              "flag and the warning, nothing once the readers were allowed",
               said == [", or rerun with --allow-external to try a public reader",
-                       "; no public reader is asked, as the URL may carry a secret (a token= parameter)", ""], said)
+                       ", or rerun with --force-external to try a public reader " + warn, ""], said)
     finally:
         mod.render = keep_render
 

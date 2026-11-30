@@ -324,10 +324,13 @@ parameter, a sharing or reset link, an opaque token of 32+ characters - stays lo
 `--allow-external` (only a hint: "public if it looks public"); `--force-external` is the explicit
 "I know, send it" and the manifest records the conflict. A slug with digits (`python3-tips`,
 `oauth2-server`) is not a secret. `privacy.why` says which rule held. Cookies never go to a reader.
-For such a URL the advice on a fragment, a refused browser or an empty text names no flag that
-would send it to a reader: it says that no public reader is asked, and why. Where no text is had
-at all - a wall, a page gone, a server's error - it names `--force-external` and says beside it
-that the URL may carry a secret and that the flag hands it to public services.
+For such a URL, every status without a text names `--force-external` with one warning beside it -
+"(the URL may carry a secret: ... - this flag sends it to public readers and the archive; ask the
+user first)": an empty page (its browser refused, no text as rendered or no browser here, not
+rendered yet), a wall, a page gone, a host that did not answer, a server's error, and a redirect
+into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
+whose browser was refused - the advice names no flag for it: it says that no public reader is
+asked, and why.
 
 Whatever a page does, the reader takes only http(s) - on every redirect, picture, meta refresh and
 browser request - and a public page never reaches into the local network. The browser of a public
