@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **SKILL.md and MCP say `--force-external` is the user's call for a URL that may carry a secret** (KNOWN-ISSUES 443):
+  the flag line offered it for such a URL with no word that it sends the address to public readers, while every
+  status without a text names it with that warning and "ask the user first". SKILL.md, MCP's `force_external`
+  description and `references/answer.md` now say it too.
 - **A read Windows keeps on a hybrid CPU's E-cores plans for them, and gives them their time** (KNOWN-ISSUES 283):
   a program that is not in the foreground runs as background (EcoQoS), its threads on the E-cores, which no affinity
   shows, so a PDF's tables step planned its model processes for all 20 CPUs, ran 4-8 on 4 E-cores and took their

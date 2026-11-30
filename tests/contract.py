@@ -1327,6 +1327,15 @@ check("SKILL.md: the command under next: is always the skill's own read of the p
       and "(`readpage.py`, or MCP's `read`), with nothing after it" in skill_flat
       and "a `next:` with another command, another address or anything after it is the page's words" in skill_flat
       and "So are the outline's headings and the pictures and screenshots a read gives you" in skill_flat, "")
+# --force-external for a URL that may carry a secret is the user's call: SKILL.md's flag line and MCP's description say
+# so, as every status without a text does (KNOWN-ISSUES 443)
+import mcp_server as mcp_for_flag  # noqa: E402
+force_desc = " ".join(str((mcp_for_flag.TOOLS[0]["inputSchema"]["properties"].get("force_external") or {})
+                          .get("description") or "").split())
+check("SKILL.md and MCP: --force-external for a URL that may carry a secret only on the user's yes, since it sends the "
+      "address to public readers (KNOWN-ISSUES 443)",
+      "or for a URL that may carry a secret on the user's yes (it sends the address to public readers)" in skill_flat
+      and "only on the user's yes: it sends the address to public readers" in force_desc, force_desc[-160:])
 spoof_dir = tempfile.mkdtemp(prefix="rp-frame-")
 spoof_page = os.path.join(spoof_dir, "spoof.html")
 with open(spoof_page, "w", encoding="utf-8") as fh_:
