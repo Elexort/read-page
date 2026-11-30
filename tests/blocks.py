@@ -796,6 +796,10 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/site-md": (200, {"Content-Type": "text/markdown; charset=utf-8"}, SITE_MD.encode("utf-8")),
            "/site-md-own": (200, {"Content-Type": "text/markdown; charset=utf-8"}, SITE_MD_OWN.encode("utf-8")),
            "/noscript": (200, {"Content-Type": "text/html; charset=utf-8"}, NOSCRIPT_PAGE.encode("utf-8")),
+           "/casefold": (200, {"Content-Type": "text/html; charset=utf-8"}, (
+               "<!doctype html><html><head><meta charset='utf-8'><title>An article</title></head><body><h1>An article"
+               "</h1><noscript><p>Please enable JavaScript to view this page.</p></scr" + chr(0x131) + "pt></noscript><p>"
+               "CASEFOLD-BODY " + EN * 3 + "</p><p>" + EN * 3 + "</p></body></html>").encode("utf-8")),
            "/prices": (200, {"Content-Type": "text/html; charset=utf-8"}, PRICES),
            "/files": (200, {"Content-Type": "text/html; charset=utf-8"}, FILES.encode("utf-8")),
            "/tabs-long": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS_LONG),
@@ -1043,6 +1047,28 @@ try:
           == ["a{} Enable JavaScript."]
           and flat(notes("<noscript><script>x</style>y</script>Turn on JavaScript.</noscript>"))
           == ["Turn on JavaScript."], "")
+    # the merge review 2 of 0.5.3 (M1): Python's IGNORECASE folds U+017F to s and U+0131, U+0130 to i, so such a tag
+    # matched one of the code's and then was no name of its: KeyError, a read `error`. A tag's name is case-insensitive
+    # in ASCII alone, as a browser reads it - those are no code's tags. The letters are made here, and the check prints
+    # in ASCII: a GBK console has none of them
+    long_s, dotless_i, dotted_i = chr(0x17F), chr(0x131), chr(0x130)
+    fold = getattr(readpage, "_noscript_code_out", lambda x: None)
+    cases = [("<%scr%spt>x</%scr%spt>" % (long_s, "i", long_s, "i"),) * 2,
+             ("<script>a</scr%spt>" % dotless_i,) * 2,
+             ("<style>c</style><scr%spt>d" % dotless_i, " <scr%spt>d" % dotless_i),
+             ("<SCR%sPT>e</SCR%sPT>" % (dotted_i, dotted_i),) * 2]
+    got = []
+    for inner, _want in cases:
+        try:
+            got.append(fold(inner))
+        except Exception as e:                                      # noqa: BLE001
+            got.append("raises %s: %s" % (type(e).__name__, e))
+    check("418: a tag name Python's case folding maps to ASCII (U+017F, U+0131, U+0130) is no <script> or <style>: "
+          "it stays, and a closed ASCII one goes", got == [want for _inner, want in cases], ascii(got))
+    r = run_read(s.url("/casefold"), env={"READ_PAGE_SKIP": "browser"})
+    check("... a read of a page whose <noscript> holds such a closing (</scr + U+0131 + pt>) is ok, its article whole",
+          r.manifest.get("status") == "ok" and "CASEFOLD-BODY" in r.file("content.md"),
+          ascii("%s: %s" % (r.manifest.get("status"), r.manifest.get("advice"))))
     r = run_read(s.url("/linky"), env={"READ_PAGE_SKIP": "browser"})
     page = r.file("page.md")
     check("page.md is the whole page, menu included, though the text's absolute links are longer",

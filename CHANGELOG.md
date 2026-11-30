@@ -94,7 +94,9 @@
   Markdown whose front matter has a title line of long spaces sent a lazy group over them, 32 000 in 2.2 s and three
   times a read; a `<noscript>` of `<style>` or `<script>` tags never closed sent one to its end for each, 8 000 in
   1.3 s. The title line is split and stripped, and a note's code is paired with its closings in one scan - both
-  linear, which the suites check by the ratio of two sizes' times, not by seconds.
+  linear, which the suites check by the ratio of two sizes' times, not by seconds. A tag's name is read in ASCII
+  alone, as a browser reads it: Python's case folding took U+017F, U+0131 and U+0130 for s and i, and a `<noscript>`
+  holding `</scr` + U+0131 + `pt>` made the read an error (a KeyError).
 - **A read the test harness has to stop says where it sat** (KNOWN-ISSUES 410, planned): once in CI a read with
   `--alternate` did not end in the harness's 240 s, and once a WSL run of CI's shape sat 900 s in `tests/sources.py`;
   the logs said nothing more. `tests/harness.py`'s `run_read`

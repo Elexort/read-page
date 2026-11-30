@@ -3583,13 +3583,16 @@ def huge_page(html, url, inner=None):
     return page, ("full" if page.strip() else ""), ({"full": page} if page.strip() else {}), page
 
 
-_NOSCRIPT_TAG = re.compile(r"(?i)<(/?)noscript\b[^>]*>")
+# a tag's name is case-insensitive in ASCII alone, as a browser reads it: Python's IGNORECASE also folds U+017F to s and
+# U+0131, U+0130 to i, and `</scrıpt>` then matched a tag of the code's that its name was no key of (KeyError, a
+# read `error`: the merge review 2 of 0.5.3, M1)
+_NOSCRIPT_TAG = re.compile(r"(?ai)<(/?)noscript\b[^>]*>")
 # a <noscript> that holds a table, a list, code, a form or a picture is a fallback of the page's own; a heading may be
 # a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
 _NOSCRIPT_OWN = re.compile(r"(?i)<(?:table|ul|ol|dl|pre|form|input|select|textarea|button)\b")
 _NOSCRIPT_MEDIA = re.compile(r"(?i)<(img|picture|video|audio|iframe|source)\b")
-_NOSCRIPT_CODE_OPEN = re.compile(r"(?i)<(style|script)\b")
-_NOSCRIPT_CODE_CLOSE = re.compile(r"(?i)</(style|script)\s*>")
+_NOSCRIPT_CODE_OPEN = re.compile(r"(?ai)<(style|script)\b")
+_NOSCRIPT_CODE_CLOSE = re.compile(r"(?ai)</(style|script)\s*>")
 _NOSCRIPT_BREAK = re.compile(r"(?i)<(?:br|/?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|section|article|header|footer|table|tr|td"
                              r"|th|blockquote|figure|figcaption|main|nav|aside))\b[^>]*>")
 NOSCRIPT_NOTE_WORDS = 60       # a note is a sentence or two
