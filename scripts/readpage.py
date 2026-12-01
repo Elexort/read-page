@@ -14209,9 +14209,10 @@ def remember_view(workdir, view, start=None):
 # with one gets the command in words (cli_command)
 UNQUOTABLE = re.compile(r'["“”„$`%\\\x00-\x1f\x7f�\ud800-\udfff]')
 # the flags that matter if the saved copy is gone and the page is read again; never --refresh (each step would fetch
-# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json
-CARRIED = (("allow_external", "--allow-external"), ("force_external", "--force-external"), ("alternate", "--alternate"),
-           ("deny_images", "--deny-images"), ("download", "--download"))
+# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json, nor --force-external, which no
+# continuation takes (KNOWN-ISSUES 442): an answer whose copy was gone said `ignored:` of a flag the skill had put there
+CARRIED = (("allow_external", "--allow-external"), ("alternate", "--alternate"), ("deny_images", "--deny-images"),
+           ("download", "--download"))
 
 
 _AGENT_PYTHON = {}

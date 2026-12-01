@@ -81,9 +81,9 @@ shell reaches the one that ran the first process (which hands it to the environm
 else on Windows `py -3.13`, else the words (a read started by `py -3.13`, where `python` is the Store's alias, said
 `python`: KNOWN-ISSUES 293), `-X utf8`, the script by its absolute path in forward slashes, the address and `--dir`
 in double quotes, the flags that matter if the saved copy is gone and the page is read again (`--allow-external`,
-`--force-external`, `--alternate`,
-`--deny-images`, `--download`, `--dir`; never `--refresh`, whose every step would fetch again and could move the
-lines, `--clear-cookies`, `--screenshots`, `--ocr` or `--json`), then `--from N --chars C --file F`, C the size this
+`--alternate`, `--deny-images`, `--download`, `--dir`; never `--refresh`, whose every step would fetch again and could
+move the lines, `--clear-cookies`, `--screenshots`, `--ocr` or `--json`, nor `--force-external`, which no continuation
+takes: KNOWN-ISSUES 442), then `--from N --chars C --file F`, C the size this
 answer was asked with. It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters,
 as the `files:` line names them (under zh_CN.GBK the GBK reading of their bytes). An address, a folder or a script
 path holding `"` or the three PowerShell takes for it (“ ” „, which file names hold), `$`, a backtick, `%` or a

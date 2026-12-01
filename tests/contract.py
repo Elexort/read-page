@@ -1060,9 +1060,9 @@ try:
                             force_external=True, alternate=True, deny_images=True, download=True, refresh=True,
                             clear_cookies=True, screenshots="2", ocr=3, json=True)
     cmd = rp.cli_command(ns, 12, 20000, "page.md") if hasattr(rp, "cli_command") else ""
-    check("the CLI's command carries --allow-external, --force-external, --alternate, --deny-images and --download; "
-          "never --refresh, --clear-cookies, --screenshots, --ocr or --json",
-          cmd == '%s -X utf8 "%s" "https://example.com/a" --allow-external --force-external --alternate --deny-images '
+    check("the CLI's command carries --allow-external, --alternate, --deny-images and --download; never --refresh, "
+          "--clear-cookies, --screenshots, --ocr, --json, nor --force-external, which no continuation takes (442)",
+          cmd == '%s -X utf8 "%s" "https://example.com/a" --allow-external --alternate --deny-images '
           '--download --from 12 --chars 20000 --file page.md' % (me, slashed(SCRIPT)),
           cmd[:160])
     res2 = mcp({"dir": d, "from": n}, "read")
