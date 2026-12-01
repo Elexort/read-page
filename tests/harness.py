@@ -286,16 +286,16 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
 LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 
-def linear_time(fn, make, small, factor=4, most=64):
+def linear_time(fn, make, small, factor=4, most=64, clock=time.perf_counter):
     """(whether fn(make(n)) takes linear time - n, doubled from `small` until it takes LINEAR_LEAST, up to `most` times
     `small`, and factor x n, the best of three each, their ratio within LINEAR_RATIO -,
-    "n: seconds, factor x n: seconds (ratio)")."""
+    "n: seconds, factor x n: seconds (ratio)"). `clock`: a check of this check counts on a clock of its own."""
     def best(arg):
         out = []
         for _ in range(3):
-            t0 = time.perf_counter()
+            t0 = clock()
             fn(arg)
-            out.append(time.perf_counter() - t0)
+            out.append(clock() - t0)
         return min(out)
     n = small
     lo = best(make(n))

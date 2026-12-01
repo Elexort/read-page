@@ -149,16 +149,16 @@ def io_bytes(data):
 LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 
-def linear_time(fn, make, small, factor=4, most=64):
+def linear_time(fn, make, small, factor=4, most=64, clock=time.perf_counter):
     """(whether fn(make(n)) takes linear time - n, doubled from `small` until it takes LINEAR_LEAST, up to `most` times
     `small`, and factor x n on this machine, the best of three each, their ratio within LINEAR_RATIO -,
-    "n: seconds, factor x n: seconds (ratio)")."""
+    "n: seconds, factor x n: seconds (ratio)"). `clock`: the check of the check itself counts on a clock of its own."""
     def best(arg):
         out = []
         for _ in range(3):
-            t0 = time.perf_counter()
+            t0 = clock()
             fn(arg)
-            out.append(time.perf_counter() - t0)
+            out.append(clock() - t0)
         return min(out)
     n = small
     lo = best(make(n))
@@ -967,12 +967,17 @@ def main():
 
     # the ratio check itself: a quadratic part that is cheap per step beside a linear one passed at a floor of 0.03 s,
     # where the linear part hid it - the parser with a byte looked for to the end at every thousandth character by
-    # str.find, 5.3-7.5 here (the review of 0.5.2, round 4, M1). At 0.15 s it fails (8.7-10.2). The check's own case is
-    # timed by sleep, the same on any machine: 1 us a character and 9.4e-12 s a character squared - 6.7 at 0.03 s, 10.6
-    # at 0.15 s; a slow runner reaches a floor at a smaller n, where a real stub's quadratic share is smaller
+    # str.find, 5.3-7.5 here (the review of 0.5.2, round 4, M1). At 0.15 s it fails (8.7-10.2). The check's own case
+    # counts on a clock of its own, the same on any machine: 1 us a character and 9.4e-12 s a character squared - 6.7 at
+    # 0.03 s, 10.6 at 0.15 s; a slow runner reaches a floor at a smaller n, where a real stub's quadratic share is
+    # smaller. It was timed by time.sleep, which is not the same on any machine: GitHub's macOS runners stretch a short
+    # sleep by a tenth of a second (0.04 s took 0.15), the floor was reached at a quarter of the size, and the stub
+    # passed for linear on all four macOS jobs (ratios 2.0-6.6; CI on dev 737844e)
+    stub_clock = [0.0]
+
     def linear_and_square(s):
-        time.sleep(len(s) * 1e-6 + len(s) ** 2 * 9.4e-12)
-    ok_stub, said_stub = linear_time(linear_and_square, lambda n: "x" * n, 4000)
+        stub_clock[0] += len(s) * 1e-6 + len(s) ** 2 * 9.4e-12
+    ok_stub, said_stub = linear_time(linear_and_square, lambda n: "x" * n, 4000, clock=lambda: stub_clock[0])
     check("... and the ratio check fails a quadratic part cheap per step beside a linear one (LINEAR_LEAST %.2f s)"
           % LINEAR_LEAST, not ok_stub, said_stub)
     m_med, _ = run([b16 + "/file", "--refresh"])

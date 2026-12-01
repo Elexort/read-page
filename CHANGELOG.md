@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The ratio check's own check counts on a clock of its own**: it was timed by `time.sleep`, and GitHub's macOS
+  runners stretch a short sleep by a tenth of a second (0.04 s took 0.15), so the floor was reached at a quarter
+  of the size and the quadratic stand-in passed for linear - the one red check of all four macOS jobs on dev
+  737844e. `linear_time` takes a `clock`; the stand-in adds its seconds to it (128 000: 0.282 s, 512 000: 2.976 s,
+  ratio 10.6 on every machine).
 - **The first line's engine is explained** (KNOWN-ISSUES 447; the Haiku stress round for 0.5.3): five of eight
   agents asked whether `defuddle` or `trafilatura` is local, what `(browser)` is, or whether a public reader had got
   the address. SKILL.md says it in one line - `reader:NAME`, `archive copy` or `api:x` (fxtwitter, for an X post)
