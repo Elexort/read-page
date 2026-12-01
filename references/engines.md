@@ -908,7 +908,8 @@ reads and changes a junction itself, never its folder, and the default home move
 kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
 alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
 command (KNOWN-ISSUES 431); the line `--setup` says names the folder the link leads to. A home that is a link to a
-folder that is not there or does not answer (a share that is down, a drive not plugged in) is said, nothing touched
+folder that is not there or does not answer (a share that is down, a server that is off - its target read from the
+link's own text where Windows cannot open it -, a drive not plugged in) is said, nothing touched
 (`link_gone`; the write check had said only "cannot write to" the link). A home under the profile is taken for the
 user's alone (KNOWN-ISSUES 430), each of these by where it stands. The folders above the home are not looked at yet:
 one another account owns, or may delete what is

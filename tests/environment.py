@@ -4126,8 +4126,8 @@ if os.name == "nt":
         os.symlink(share, share_link, target_is_directory=True)
     except OSError as e_:
         share_link = None
-        print("SKIP a home that is a symbolic link to a share that does not answer (%s: no symbolic link made here - "
-              "Developer Mode or an administrator makes one)" % type(e_).__name__)
+        print("SKIP a home that is a symbolic link to a share or a host that does not answer (two checks; %s: no symbolic "
+              "link made here - Developer Mode or an administrator makes one)" % type(e_).__name__)
     if share_link:
         try:
             del fg_launched[:]
@@ -4137,6 +4137,19 @@ if os.name == "nt":
         attempt("... and so does one that is a symbolic link to a share that does not answer, the share named",
                 lambda: (share_rc == 1 and "no-such-share-of-read-page" in share_out and "not there" in share_out
                          and not fg_launched, "%s | %s" % (share_rc, share_out[:220])))
+        # ... and one to a host that does not answer - a server that is off: Windows cannot open the link's target at
+        # all (winerror 53, where a missing share on a host that answers is 67), realpath gives the link itself back,
+        # and --setup said "cannot write to" the link again (the 0.5.3 candidate's review, M3)
+        host_link = os.path.join(gone_base, "read-page-host")
+        os.symlink("\\\\no-such-host-of-read-page\\share\\read-page", host_link, target_is_directory=True)
+        try:
+            del fg_launched[:]
+            host_rc, host_out = fg_take(host_link)
+        finally:
+            os.rmdir(host_link)
+        attempt("... and one to a host that does not answer (a server that is off), the host named",
+                lambda: (host_rc == 1 and "no-such-host-of-read-page" in host_out and "not there" in host_out
+                         and not fg_launched, "%s | %s" % (host_rc, host_out[:220])))
 
 # ---------------------------------------------------------------- setup-detail.log keeps no secret (row 344)
 # The detail log kept an installer's own words whole - Playwright prints its download host, user and password and all,
