@@ -3197,16 +3197,21 @@ def note_charset(manifest, got):
         manifest["signals"]["charset_guess"] = got.charset + (" (doubtful)" if got.doubt else "")
 
 
+def _element_words(html, name):
+    """(where, words) of the page's first <name> - its tags out, its entities read, its spaces folded - or (-1, ""): as
+    `(?is)<name[^>]*>(.*?)</name>` found it, in one look (tabs.first_element, KNOWN-ISSUES 450)."""
+    got = tabs.first_element(html or "", name)
+    if not got:
+        return -1, ""
+    return got[0], re.sub(r"\s+", " ", unescape(tabs.tags_out(html[got[1]:got[2]], ""))).strip()
+
+
 def title_of(html):
-    m = re.search(r"(?is)<title[^>]*>(.*?)</title>", html or "")
-    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip() if m else ""
+    return _element_words(html, "title")[1]
 
 
 def first_heading(html):
-    m = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", html or "")
-    if not m:
-        return ""
-    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip()
+    return _element_words(html, "h1")[1]
 
 
 _FRONT = re.compile(r"(?s)\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)")
@@ -3324,9 +3329,11 @@ _NOTE_TAG = re.compile(r"(?i)footnote|citation|noteref|biblioref")
 # span's words go with it: formula1.com's results hold a driver as `<span><span><img></span><span>Kimi</span>
 # <span>Antonelli</span></span>` and a team as `<span><span><img></span>Mercedes</span>`, and its tables came with a
 # picture in each cell and no name (KNOWN-ISSUES 462). Such a span goes to defuddle as a <font>, an inline element
-# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper
-_SPAN_SCAN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|textarea|noscript)\b[^>]*>.*?</\1\s*>"
-                        r"|<(/?)(span|img)\b[^>]*>|<[^>]*>")
+# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper.
+# The page is read in one pass (tabs.tag_scan): the pattern `<!--.*?-->|<(script|...)\b[^>]*>.*?</\1\s*>|...` looked to
+# its end from every comment or raw element never closed - 16 000 unclosed <noscript> held a read 8 s (KNOWN-ISSUES 450)
+_SPAN_RAW = ("script", "style", "template", "textarea", "noscript")
+_SPAN_NAMES = re.compile(r"(?i)<(/?)(span|img)\b")
 _NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
 
 
@@ -3334,22 +3341,21 @@ def image_spans_kept(html):
     if not html or "<img" not in html.lower():
         return html
     stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
-    for m in _SPAN_SCAN.finditer(html):
-        if stack and m.start() > pos and _NBSP.sub(" ", html[pos:m.start()]).strip():
+    for start, end, name, closing in tabs.tag_scan(html, _SPAN_RAW, _SPAN_NAMES):
+        if stack and start > pos and _NBSP.sub(" ", html[pos:start]).strip():
             for s in stack:
                 s[3] = True
-        pos = m.end()
-        name = (m.group(3) or "").lower()
+        pos = end
         if name == "img":
             for s in stack:
                 s[2] = True
-        elif name == "span" and not m.group(2):
-            if not m.group(0).endswith("/>"):
-                stack.append([m.start(), m.end(), False, False])
+        elif name == "span" and not closing:
+            if not html.endswith("/>", start, end):
+                stack.append([start, end, False, False])
         elif name == "span" and stack:
             s = stack.pop()
             if s[2] and s[3]:
-                swaps.append((s[0], s[1], m.start(), m.end()))
+                swaps.append((s[0], s[1], start, end))
     if not swaps:
         return html
     edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])
@@ -3378,21 +3384,53 @@ def inline_ids_off(html):
 # diagrams were 13.6 KB of path data, a third of lang_with.html's text. Its labels are the
 # diagram's words, so it becomes one line of them; one without labels (an icon) goes. A code block
 # keeps its markup: there an SVG is the example.
-_SVG = re.compile(r"(?is)<svg\b.*?</svg>")
-_SVG_LABEL = re.compile(r"(?is)<text\b[^>]*>(.*?)</text>")
+# An <svg> is `<svg\b.*?</svg>` and a label `<text\b[^>]*>(.*?)</text>`, each read in one pass: the lazy groups looked to
+# the text's end from every one never closed (KNOWN-ISSUES 450)
+_SVG_HEAD, _SVG_END = re.compile(r"(?i)<svg\b"), re.compile(r"(?i)</svg>")
+_SVG_LABEL_HEAD, _SVG_LABEL_END = re.compile(r"(?i)<text\b"), re.compile(r"(?i)</text>")
 _FENCE = re.compile(r"(?m)^[ \t]*(```|~~~)")
+
+
+def _svgs_out(md, one):
+    """`md` with each <svg> given to `one`, to the first </svg> after it; after one never closed none is."""
+    ends, out, pos = tabs.NextAt(md, _SVG_END), [], 0
+    for m in _SVG_HEAD.finditer(md):
+        if m.start() < pos:
+            continue
+        e = ends(m.end())
+        if not e:
+            break
+        out += [md[pos:m.start()], one(md[m.start():e[1]])]
+        pos = e[1]
+    out.append(md[pos:])
+    return "".join(out)
+
+
+def _svg_labels(svg):
+    """What each <text> of an <svg> holds, from its tag's `>` to the first </text> after it."""
+    gts, ends, out, pos = tabs.NextAt(svg, ">"), tabs.NextAt(svg, _SVG_LABEL_END), [], 0
+    for m in _SVG_LABEL_HEAD.finditer(svg):
+        if m.start() < pos:
+            continue
+        g = gts(m.end())
+        e = ends(g[1]) if g else None
+        if not e:
+            break
+        out.append(svg[g[1]:e[0]])
+        pos = e[1]
+    return out
 
 
 def inline_svg_text(md):
     if not md or "<svg" not in md.lower():
         return md
 
-    def one(m):
-        labels = [re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", t))).strip() for t in _SVG_LABEL.findall(m.group(0))]
+    def one(svg):
+        labels = [re.sub(r"\s+", " ", unescape(tabs.tags_out(t, ""))).strip() for t in _svg_labels(svg)]
         labels = [t for t in labels if t]
         return "[diagram: %s]" % " ".join(labels)[:600] if labels else ""
     parts = re.split(r"(?ms)(^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[^\n]*$)", md)
-    return "".join(p if _FENCE.match(p or "") else _SVG.sub(one, p) for p in parts)
+    return "".join(p if _FENCE.match(p or "") else _svgs_out(p, one) for p in parts)
 
 
 _DD = {"worker": None, "spawn": None}     # this read's defuddle worker (ddworker.py)
@@ -3682,9 +3720,9 @@ def page_meta(html, url):
 
     if not html:
         return {}
-    mt = re.search(r"(?is)<title[^>]*>(.*?)</title>", html)
+    mt = tabs.first_element(html, "title")          # `<title[^>]*>(.*?)</title>`, in one look (KNOWN-ISSUES 450)
     if mt:
-        out["title"] = clean(mt.group(1), 300)
+        out["title"] = clean(html[mt[1]:mt[2]], 300)
     ml = re.search(r"(?is)<html\b[^>]*\blang\s*=\s*[\"']([^\"']+)", html)
     if ml:
         out["lang"] = clean(ml.group(1), 20)
@@ -7758,6 +7796,20 @@ def pdf_tables(path, doc, pages):
             state["stop"] = "error"
         todo, named, retried = [], [], set()
 
+        def cores():
+            """Whether Windows keeps the read's processes on a hybrid CPU's slower cores (tables_kept), taken once a step
+            as soon as their places say it - two processes' load does, one process's load and first page - and with it
+            the time those cores need, once a read: the model's 10 s are a fastest core's (tables_pace, KNOWN-ISSUES
+            283). It was taken only where one more process was weighed, after a page laid out, and a read whose step
+            ended before that - a slow machine's load - never had the speed, nor said it."""
+            kept = tables_kept()
+            if kept and not state.get("kept"):
+                state["kept"] = kept
+                if "speed" not in _TABLES:
+                    _TABLES["speed"] = tables_speed()
+                trace("pdf.tables", kept=kept, cpus=cpus, speed=round(_TABLES["speed"], 2))
+            return kept
+
         def grow():
             """How many processes may run now, by the CPUs, the memory and what the pages need: more than
             those running only when the pages still to do - waiting, at a process, and those the text of
@@ -7784,13 +7836,7 @@ def pdf_tables(path, doc, pages):
                 # the read off, as the places of the first processes' load and page say (KNOWN-ISSUES 283)
                 proven = sum(1 for w in pool if getattr(w, "said", False))
                 have = tables_cpus()
-                kept = tables_kept()
-                if kept and not state.get("kept"):
-                    # ... and the time those cores need: the model's 10 s are a fastest core's (tables_pace)
-                    state["kept"] = kept
-                    if "speed" not in _TABLES:
-                        _TABLES["speed"] = tables_speed()
-                    trace("pdf.tables", kept=kept, cpus=cpus, speed=round(_TABLES["speed"], 2))
+                cores()                            # (... and the time those cores need)
                 limit = min(tables_cpu_share(have), 2 * max(1, proven))
                 if not worth or crowded or len(pool) >= limit:
                     state["cap"] = max(1, len(pool))
@@ -7835,6 +7881,7 @@ def pdf_tables(path, doc, pages):
             if a.get("ready") is not None:
                 w.ready = True
                 state["load"] = max(state["load"], float(a.get("busy") or a.get("ready") or 0))
+                cores()                            # (its load's places came with it)
                 return
             if a.get("fatal"):
                 if "MemoryError" in str(a["fatal"]):
@@ -7885,6 +7932,7 @@ def pdf_tables(path, doc, pages):
                 state["ram"] = max(state["ram"], ram)
                 state["commit"] = max(state["commit"], commit)
                 state["last"][w.p.pid] = [ram >> 20, commit >> 20]
+            cores()                                # (the page's places came with it)
 
         i = 0
         while True:
@@ -9050,17 +9098,17 @@ def _name_words(s):
     return out
 
 
-def _says(head, name):
-    """Whether a text's first lines say a name: four fifths of its words are there, or all its letters in a row (a
-    Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a site's
-    name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's rule:
-    Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
+def _says(head, name, loose=True):
+    """Whether a text's first lines say a name: four fifths of its words are there (`loose`), or all its letters in a
+    row (a Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a
+    site's name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's
+    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
     words = re.findall(r"\w+", (name or "").casefold())
     if not words:
         return False
     have = re.findall(r"\w+", head.casefold())
     there = set(have)
-    if sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
+    if loose and sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
         return True
     named = _name_words(name)
     for line in head.split("\n"):
@@ -9070,28 +9118,65 @@ def _says(head, name):
     return False
 
 
-def page_title_on_top(text, html, url, title=""):
+# a title's parts: `Headline | Site`, `Site: Section - Headline`, `Headline - Section · Site` (KNOWN-ISSUES 425)
+_TITLE_SEP = re.compile("\\s+[|\\-–—:·»«/•~]+\\s+|\\s*\\|\\s*|\\s*::\\s*")
+_PAGE_PARTS = re.compile(r"(?i)<(/?)(header|article|main)(?=[\s>/])")
+
+
+def _in_site_header(html, at):
+    """Whether the place `at` of the page stands in a <header> and in no <article> or <main>: the site's header, where
+    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals")."""
+    depth = {"header": 0, "article": 0, "main": 0}
+    for m in _PAGE_PARTS.finditer(html, 0, max(0, at)):
+        depth[m.group(2).lower()] += -1 if m.group(1) else 1
+    return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
+
+
+def _is_part(name, part):
+    """Whether a name is a part of the title, by row 372's rule both ways: it holds half the part's words, and four
+    fifths of its own are the part's."""
+    own, named = _name_words(name), _name_words(part)
+    return bool(own) and 2 * len(own & named) >= len(named) and 5 * len(own & named) >= 4 * len(own)
+
+
+def page_title_on_top(text, html, url, title="", site=""):
     """An extractor's text with the page's headline on top when its first 30 lines say neither the page's <h1> nor its
     title (KNOWN-ISSUES 425), and the line put there ("" when none). defuddle holds the title apart and leaves out an
     h1 outside the page's main part - Wanderlog's question was in no line, a news article began with its picture or
     its first paragraph -, trafilatura a dictionary page's word: 200 of 1 014 saved reads of the walls corpus. The h1
-    is what the page shows; the title stands in when the page has none, when the h1 is the address's own words (a
-    home page's logo: "wp.pl") or shares no word with the title (a widget's heading: "Redakcja poleca:")."""
+    is what the page shows; the title stands in when the page has none, when the h1 is the site's - the address's own
+    words (a home page's logo: "wp.pl"), the site's name (og:site_name), an h1 in the site's <header> (Lobsters,
+    PEP 686), a tagline that shares no word with the title's first part and is not its last (crates.io's "The Rust
+    community's crate registry" for serde, a section's "World") - unless it is the title's first part itself, or it
+    shares no word with the title (a widget's heading: "Redakcja poleca:"). Nothing goes on top when the text says
+    the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`
+    (the review of 0.5.4's second part, m1)."""
     if not (text or "").strip():
         return text, ""
-    h1 = re.sub(r"\s+", " ", first_heading(html)).strip()[:300]
+    at, h1 = _element_words(html, "h1")
+    h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
     # the first 30 lines content.md will have: its lines are cut at 1 998 characters when it is written, and a text of
     # a single line of megabytes gave its whole length to the pairs of letters
     head = "\n".join(answer.split_long_lines(text[:30 * answer.LINE_CHARS]).split("\n")[:30])
     if _says(head, h1) or _says(head, title):
         return text, ""
+    parts = [p.strip() for p in _TITLE_SEP.split(title) if p.strip()]
+    first = title.split("|")[0].strip() if "|" in title else (parts[0] if parts else "")
+    if first and first != title and len(re.findall(r"\w+", first)) >= 2 and _says(head, first, loose=False):
+        return text, ""                                     # in a row or a line: PEP 686's words stand apart in its text
     words = _name_words(h1)
     try:
         host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
     except ValueError:                                         # an address Python will not split ("http://[::1")
         host = set()
-    if not words or words <= host or (title and not words & _name_words(title)):
+    named = _name_words(site)
+    tagline = len(parts) > 1 and not words & _name_words(parts[0]) and not _is_part(h1, parts[-1])
+    # an h1 that is the title's first part is the page's headline wherever it stands: Estadão's, FAZ's, Yonhap's
+    # articles keep theirs in a <header> outside <article> (the title would add " | FAZ")
+    own = (bool(first) and _is_part(h1, first)) or (len(parts) > 1 and _is_part(h1, " ".join(parts[:-1])))
+    if (not words or words <= host or (title and not words & _name_words(title))
+            or not own and ((named and words <= named) or tagline or _in_site_header(html, at))):
         h1 = title if _name_words(title) else ""
     if not h1:
         return text, ""
@@ -13502,7 +13587,8 @@ def read(args):
     # tab's marker names a line of page.md (which is the text when the page is no page)
     if (html and text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
-        text, on_top = page_title_on_top(text, html, f.get("final") or url, (manifest.get("page") or {}).get("title"))
+        meta_now = manifest.get("page") or {}
+        text, on_top = page_title_on_top(text, html, f.get("final") or url, meta_now.get("title"), meta_now.get("site"))
         if on_top:
             manifest["chain"]["tried"].append("title")
             picture_lines([e for e in manifest.get("images") or [] if isinstance(e, dict)], text, page_text)
@@ -14123,9 +14209,10 @@ def remember_view(workdir, view, start=None):
 # with one gets the command in words (cli_command)
 UNQUOTABLE = re.compile(r'["“”„$`%\\\x00-\x1f\x7f�\ud800-\udfff]')
 # the flags that matter if the saved copy is gone and the page is read again; never --refresh (each step would fetch
-# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json
-CARRIED = (("allow_external", "--allow-external"), ("force_external", "--force-external"), ("alternate", "--alternate"),
-           ("deny_images", "--deny-images"), ("download", "--download"))
+# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json, nor --force-external, which no
+# continuation takes (KNOWN-ISSUES 442): an answer whose copy was gone said `ignored:` of a flag the skill had put there
+CARRIED = (("allow_external", "--allow-external"), ("alternate", "--alternate"), ("deny_images", "--deny-images"),
+           ("download", "--download"))
 
 
 _AGENT_PYTHON = {}

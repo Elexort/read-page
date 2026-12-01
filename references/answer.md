@@ -81,9 +81,9 @@ shell reaches the one that ran the first process (which hands it to the environm
 else on Windows `py -3.13`, else the words (a read started by `py -3.13`, where `python` is the Store's alias, said
 `python`: KNOWN-ISSUES 293), `-X utf8`, the script by its absolute path in forward slashes, the address and `--dir`
 in double quotes, the flags that matter if the saved copy is gone and the page is read again (`--allow-external`,
-`--force-external`, `--alternate`,
-`--deny-images`, `--download`, `--dir`; never `--refresh`, whose every step would fetch again and could move the
-lines, `--clear-cookies`, `--screenshots`, `--ocr` or `--json`), then `--from N --chars C --file F`, C the size this
+`--alternate`, `--deny-images`, `--download`, `--dir`; never `--refresh`, whose every step would fetch again and could
+move the lines, `--clear-cookies`, `--screenshots`, `--ocr` or `--json`, nor `--force-external`, which no continuation
+takes: KNOWN-ISSUES 442), then `--from N --chars C --file F`, C the size this
 answer was asked with. It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters,
 as the `files:` line names them (under zh_CN.GBK the GBK reading of their bytes). An address, a folder or a script
 path holding `"` or the three PowerShell takes for it (“ ” „, which file names hold), `$`, a backtick, `%` or a
@@ -472,8 +472,10 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
 or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
 the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
-else `data-state=active`, else every open section of an accordion (a list with `aria-multiselectable="true"`, a panel
-marked `collapse in` or `collapse show`: several may be open), else the one panel not hidden, else the first. A section is a closed `<details>` with a
+else `data-state=active`, else every open section of an accordion - the headings whose `aria-expanded` (on them or on
+their toggle) says "true", and where a heading says nothing, its panel in a list with `aria-multiselectable="true"` or
+marked `collapse in` or `collapse show`: several may be open (KNOWN-ISSUES 452) -, else the one panel not hidden, else
+the first; when every heading says closed, none. A section is a closed `<details>` with a
 summary, or a button with `aria-expanded` whose `aria-controls` region the page holds as text - not a menu of links or
 a form folded away (a responsive menu, a feedback popover). A button that is a heading's is an accordion's, and its
 region is a section whatever it holds: a list of files there is the page's (statistik.at's "Historische Daten"), and

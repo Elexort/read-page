@@ -8,6 +8,8 @@ import re
 import urllib.parse
 from html import unescape as _unescape
 
+import tabs                                                   # its one-pass scans of a page's tags (stdlib alone)
+
 # READ_PAGE_SKIP=defuddle,readability,... turns engines off (tests, and a machine where one hangs)
 SKIP = set(x.strip() for x in os.environ.get("READ_PAGE_SKIP", "").split(",") if x.strip())
 
@@ -53,8 +55,9 @@ def drop_blocks(html, tags):
 def visible_text(html):
     """The readable text of a page, tags and scripts gone (used for the cover ratio)."""
     h = drop_blocks(html or "", ("script", "style", "noscript"))
-    h = re.sub(r"(?s)<!--.*?-->", " ", h)
-    h = re.sub(r"<[^>]+>", " ", h)
+    # `(?s)<!--.*?-->` looked to the end from every comment never closed, `<[^>]+>` from every `<` with no `>` after
+    # it: one pass each (KNOWN-ISSUES 450)
+    h = tabs.tags_out(tabs.comments_out(h))
     h = re.sub(r"&nbsp;?", " ", h)
     return re.sub(r"\s+", " ", h).strip()
 
@@ -63,15 +66,17 @@ def visible_len(html):
     return len(visible_text(html))
 
 
+_LI_HEAD = re.compile(r"(?i)<li")
+
+
 def crude_text(html):
     """stdlib-only: block tags to newlines, everything else to spaces. Never fails."""
     import html as _html
     h = drop_blocks(html, ("script", "style", "noscript", "template", "svg"))
-    h = re.sub(r"(?is)<!--.*?-->", " ", h)
+    h = tabs.comments_out(h)
     h = re.sub(r"(?i)<br\s*/?>", "\n", h)
     h = re.sub(r"(?i)</(p|div|li|tr|h[1-6]|section|article|blockquote|pre|table)>", "\n", h)
-    h = re.sub(r"(?i)<li[^>]*>", "\n- ", h)
-    h = re.sub(r"<[^>]+>", " ", h)
+    h = tabs.tags_out(tabs.tags_out(h, "\n- ", _LI_HEAD, 0))      # `<li[^>]*>`, then `<[^>]+>`, each in one pass
     h = _html.unescape(h)
     lines = [re.sub(r"[ \t ]+", " ", ln).strip() for ln in h.splitlines()]
     return "\n".join(ln for ln in lines if ln)
@@ -177,9 +182,10 @@ def readability_text(html, url=""):
 # goes to trafilatura unwrapped, its words the cell's. One with no link stays: unwrapped, ESPN's standings cell (a
 # position, a flag, a driver's abbreviation in spans) lost all but the position. Not made a <p>, which trafilatura's
 # rule for a cell keeps (its GH #788): Baidu's page then came with 5 000 fewer characters of prose, its body chosen
-# elsewhere
-_CELL_SCAN = re.compile(r"(?is)<!--.*?-->|<(/?)(td|th|div|p|ul|ol|li|dl|table|tr|h[1-6]|pre|blockquote|section|article"
-                        r"|header|footer|nav|aside|figure|form|fieldset|details|hr|main|address|a)\b[^>]*>")
+# elsewhere. The page is read in one pass (tabs.tag_scan): the pattern `<!--.*?-->|<(/?)(td|...)\b[^>]*>` looked to its
+# end from every comment never closed - 16 000 held trafilatura's turn 4.7 s (KNOWN-ISSUES 450)
+_CELL_NAMES = re.compile(r"(?i)<(/?)(td|th|div|p|ul|ol|li|dl|table|tr|h[1-6]|pre|blockquote|section|article"
+                         r"|header|footer|nav|aside|figure|form|fieldset|details|hr|main|address|a)\b")
 
 
 def cell_divs_unwrapped(html):
@@ -198,21 +204,20 @@ def cell_divs_unwrapped(html):
                 divs[-1][5] = True
         return e
 
-    for m in _CELL_SCAN.finditer(html):
-        tag = (m.group(2) or "").lower()
-        if not tag:
+    for start, end, tag, closing in tabs.tag_scan(html, (), _CELL_NAMES, generic=False):
+        if tag == "!":
             continue                                       # a comment
         if tag == "a":
-            if divs and not m.group(1):
+            if divs and not closing:
                 divs[-1][5] = True
             continue
-        if not m.group(1):
+        if not closing:
             if stack and stack[-1][0] == "p" or (tag in ("li", "td", "th", "tr") and stack and stack[-1][0] == tag):
                 pop()                                      # a <p> or a list item, a cell left open: closed here
             if divs:
                 divs[-1][2] = True                         # a block inside: a div that holds it stays
             if tag != "hr":
-                stack.append([tag, m.start(), False, stack[-1][0] if stack else "", m.end(), False])
+                stack.append([tag, start, False, stack[-1][0] if stack else "", end, False])
                 if tag == "div":
                     divs.append(stack[-1])
             continue
@@ -223,7 +228,7 @@ def cell_divs_unwrapped(html):
             pop()                                          # what was left open inside it
         s = pop()
         if tag == "div" and s[3] in ("td", "th") and not s[2] and s[5]:
-            swaps.append((s[1], s[4], m.start(), m.end()))
+            swaps.append((s[1], s[4], start, end))
     if not swaps:
         return html
     # the closing tag a space: two such divs of one cell are two runs of words, not one
