@@ -12,8 +12,8 @@ description: >
 license: MIT
 compatibility: Any OS; Python 3.8+, stdlib core; `--setup` installs the engines on the user's yes.
 metadata:
-  version: "0.5.2"
-  updated: "2026-11-30"
+  version: "0.5.3"
+  updated: "2026-12-01"
 ---
 
 # read-page

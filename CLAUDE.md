@@ -137,6 +137,6 @@ git-ignored, so a contributor may keep a file of their own under that name.
   procedure live outside the repository; its findings become KNOWN-ISSUES rows or changes, measured first.
 - The maintainer tests the harnesses when it suits, not for a pin (the maintainer's word of 2026-11-29): a pin does
   not wait for those tests, and what they find goes into the next version. `tests/contract.py` cuts every answer as
-  each harness does in the meantime. 0.5.0, 0.5.1 and 0.5.2 were pinned so.
+  each harness does in the meantime. 0.5.0 to 0.5.3 were pinned so.
 - A tag, a GitHub Release or an announcement only on the maintainer's word; the first release that is announced is
   meant for 1.0.0.

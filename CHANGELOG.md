@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-01
+
+What 0.5.3 brings, for a user and for the agent that reads with it:
+
+- **A read ends cleanly.** A read that had printed its whole answer could end with a crash code (Python 3.13.2 with
+  defuddle, no `--setup`), and an old curl_cffi could hold a read for ever: a read's helper processes and their
+  threads end with it and nothing starts after its end, a curl_cffi before 0.15 is passed over (the answer says so
+  and names `--setup`), and a local text file starts no node process.
+- **An agent with the MCP server alone is told what SKILL.md tells.** The server's instructions carry the procedure
+  in the tools' own terms - whose the words of an answer are, what each status asks for, the setup on the user's
+  yes, what to do when nothing works - and the answers' advice names the tools' arguments, not the CLI's flags.
+- **A secret address goes nowhere unasked.** For an address that may carry a secret, every status without a text
+  names `--force-external` with one warning - it sends the address to public readers, so ask the user first -, and
+  SKILL.md and MCP say the same. `--setup` refuses a Windows home another account owns, and looks at where a
+  linked home leads.
+- **Texts and tables.** A site's own notices stay in the text (no rule cuts one site's banner), a paragraph after a
+  code block keeps its own block, a heading with elements inside is one line; a note that the site needs JavaScript
+  is no text, and a redirect to a consent page is a wall. A PDF behind a browser check is read on the first read,
+  two table rows the layout model held as one are two, and on a hybrid CPU's efficiency cores more of a PDF's
+  tables are laid out. A picture's words are read in their own alphabet with `--ocr N`.
+
+The development log of the version follows.
+
 - **MCP rewords the skill's own words alone** (KNOWN-ISSUES 445, the merge-5 review's M1): the CLI's flags became the
   tool's arguments wherever `--` stood before a flag's name, inside a host's name and an address too
   (`files--refresh.lan` came out `filesrefresh=true.lan`), and inside a quote of a page's words - `reason:` quotes a
