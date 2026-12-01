@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The slower cores are known from the model's load** (KNOWN-ISSUES 283): a read Windows keeps on a hybrid CPU's
+  E-cores took those cores, and how much slower they are, only after its model had laid a page out, so a step that
+  ended before its first page - a slow machine's load - planned and timed as on the fastest cores, and said
+  nothing of them (a check of it went red on GitHub's macOS 26 runner). They are taken as the model's processes
+  say where they run: two processes' load tells.
 - **The ratio check's own check counts on a clock of its own**: it was timed by `time.sleep`, and GitHub's macOS
   runners stretch a short sleep by a tenth of a second (0.04 s took 0.15), so the floor was reached at a quarter
   of the size and the quadratic stand-in passed for linear - the one red check of all four macOS jobs on dev

@@ -7758,6 +7758,20 @@ def pdf_tables(path, doc, pages):
             state["stop"] = "error"
         todo, named, retried = [], [], set()
 
+        def cores():
+            """Whether Windows keeps the read's processes on a hybrid CPU's slower cores (tables_kept), taken once a step
+            as soon as their places say it - two processes' load does, one process's load and first page - and with it
+            the time those cores need, once a read: the model's 10 s are a fastest core's (tables_pace, KNOWN-ISSUES
+            283). It was taken only where one more process was weighed, after a page laid out, and a read whose step
+            ended before that - a slow machine's load - never had the speed, nor said it."""
+            kept = tables_kept()
+            if kept and not state.get("kept"):
+                state["kept"] = kept
+                if "speed" not in _TABLES:
+                    _TABLES["speed"] = tables_speed()
+                trace("pdf.tables", kept=kept, cpus=cpus, speed=round(_TABLES["speed"], 2))
+            return kept
+
         def grow():
             """How many processes may run now, by the CPUs, the memory and what the pages need: more than
             those running only when the pages still to do - waiting, at a process, and those the text of
@@ -7784,13 +7798,7 @@ def pdf_tables(path, doc, pages):
                 # the read off, as the places of the first processes' load and page say (KNOWN-ISSUES 283)
                 proven = sum(1 for w in pool if getattr(w, "said", False))
                 have = tables_cpus()
-                kept = tables_kept()
-                if kept and not state.get("kept"):
-                    # ... and the time those cores need: the model's 10 s are a fastest core's (tables_pace)
-                    state["kept"] = kept
-                    if "speed" not in _TABLES:
-                        _TABLES["speed"] = tables_speed()
-                    trace("pdf.tables", kept=kept, cpus=cpus, speed=round(_TABLES["speed"], 2))
+                cores()                            # (... and the time those cores need)
                 limit = min(tables_cpu_share(have), 2 * max(1, proven))
                 if not worth or crowded or len(pool) >= limit:
                     state["cap"] = max(1, len(pool))
@@ -7835,6 +7843,7 @@ def pdf_tables(path, doc, pages):
             if a.get("ready") is not None:
                 w.ready = True
                 state["load"] = max(state["load"], float(a.get("busy") or a.get("ready") or 0))
+                cores()                            # (its load's places came with it)
                 return
             if a.get("fatal"):
                 if "MemoryError" in str(a["fatal"]):
@@ -7885,6 +7894,7 @@ def pdf_tables(path, doc, pages):
                 state["ram"] = max(state["ram"], ram)
                 state["commit"] = max(state["commit"], commit)
                 state["last"][w.p.pid] = [ram >> 20, commit >> 20]
+            cores()                                # (the page's places came with it)
 
         i = 0
         while True:

@@ -1486,31 +1486,42 @@ try:
             check("a PDF's tables: a slow page does not hold the read past its deadline (4 s here)",
                   r.manifest.get("status") == "ok" and tab.get("left") == "1" and r.seconds < 7
                   and "Row 8" in r.file("content.md"), "%.1f s %s %s" % (r.seconds, r.manifest.get("status"), tab))
+            # (two processes start at once - the memory said to hold them -, each at a slow page, and the third page
+            # waits: a third process starts only after a page laid out. The check's name said three, and nothing
+            # counted them; the trace's starts do now, which come before any answer, on any machine)
+            much_room = json.dumps({"phys": 64 << 30, "commit": 128 << 30})
             r = run_read(many, env=dict(env, READ_PAGE_TEST_DEADLINE="4", READ_PAGE_TEST_MODEL_PATH=stubdir,
-                                        RP_STUB_SLEEP="30", READ_PAGE_TEST_CPUS="4"))
+                                        RP_STUB_SLEEP="30", READ_PAGE_TEST_CPUS="4", READ_PAGE_TEST_MEMORY=much_room,
+                                        READ_PAGE_TRACE="1"))
             tab = (r.manifest.get("signals") or {}).get("tables") or {}
-            check("242: ... nor three processes, each at a slow page: the deadline holds, every page named",
-                  r.manifest.get("status") == "ok" and tab.get("left") == "1-3" and r.seconds < 7,
-                  "%.1f s %s %s" % (r.seconds, r.manifest.get("status"), tab))
+            started = [x for x in r.err.decode("utf-8", "replace").splitlines()
+                       if x.startswith("RP_LOG event=pdf.tables procs=")]
+            check("242: ... nor two processes, each at a slow page while the third waits: the deadline holds, every page "
+                  "named",
+                  r.manifest.get("status") == "ok" and tab.get("left") == "1-3" and r.seconds < 7 and len(started) == 2,
+                  "%.1f s %s %s %s" % (r.seconds, r.manifest.get("status"), tab, started))
             # 283: ... nor the slower cores' time, the most of it: a read Windows keeps on its E-cores (their places and
             # classes faked, as the cores 4 times slower - READ_PAGE_TEST_CORE_SPEED, the most core_speed says) on ten
-            # pages of 2 s of work each, far more than the read's 6 s, keeps its deadline and names what it did not reach
-            # (the step's own check gives the four times a read's time of its own; this one has the read's alone)
+            # pages each longer than the whole read (10 s of work, an 8 s read) keeps its deadline and names them all
+            # (the step's own check gives the four times a read's time of its own; this one has the read's alone). No
+            # page is laid out, so the slower cores are told by the places of the two processes' load alone: the speed
+            # was decided only where one more process was weighed, after a page laid out, and a slow runner's read ended
+            # before that (macOS 26, dev f22b6ee: no speed said) - it is decided as the places come
             ten4 = os.path.join(tmp, "tables10-speed4.pdf")
             table_pdf(ten4, pages=10)
-            r = run_read(ten4, env=dict(env, READ_PAGE_TEST_DEADLINE="6", READ_PAGE_TEST_MODEL_PATH=stubdir,
-                                        RP_STUB_BUSY="2", READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0",
+            r = run_read(ten4, env=dict(env, READ_PAGE_TEST_DEADLINE="8", READ_PAGE_TEST_MODEL_PATH=stubdir,
+                                        RP_STUB_BUSY="10", READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0",
                                         READ_PAGE_TEST_WHERE="16,17,18,19", READ_PAGE_TEST_CORE_SPEED="4",
-                                        READ_PAGE_TRACE="1"))
+                                        READ_PAGE_TEST_CPUS="4", READ_PAGE_TEST_MEMORY=much_room, READ_PAGE_TRACE="1"))
             tab = (r.manifest.get("signals") or {}).get("tables") or {}
             sped = [x for x in r.err.decode("utf-8", "replace").splitlines()
                     if x.startswith("RP_LOG event=pdf.tables ") and " speed=4.0" in x]
-            # (the read's end within 2 s of its deadline - 6.1 s here -, the step's inside it: a bound of 10 s let an
+            # (the read's end within 2 s of its deadline, the step's inside it: a bound of 10 s for a 6 s read let an
             # overrun of nearly 4 s pass, the merge-4 review's D3)
-            check("283: ... nor the slower cores' four times a fast core's time: ten pages of more work than a 6 s read "
-                  "has - the deadline holds, the pages not reached named",
-                  r.manifest.get("status") == "ok" and r.seconds < 8 and tab.get("secs", 99) < 6 and bool(sped)
-                  and str(tab.get("left") or "").endswith("-10"),
+            check("283: ... nor the slower cores' four times a fast core's time: ten pages each longer than an 8 s read - "
+                  "the deadline holds, every page named, the speed known from the processes' load before any page",
+                  r.manifest.get("status") == "ok" and r.seconds < 10 and tab.get("secs", 99) < 8 and bool(sped)
+                  and not tab.get("asked") and tab.get("left") == "1-10",
                   "%.1f s %s %s %s" % (r.seconds, r.manifest.get("status"), tab, sped[:1]))
             # --alternate lays out what fits the read's time, and names the rest
             lp = os.path.join(tmp, "long.pdf")
