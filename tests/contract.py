@@ -806,10 +806,16 @@ try:
     check("... a marker quoted by its number and name is found as before", answer.find(marks, "[img #299997]") == 299997
           and answer.find(marks, "[img #299997 · 100x80 3K · picture 299997]") == 299997, "")
 
-    # no saved copy (or --refresh): the page is read again and the answer says so
+    # no saved copy: the page is read again from line 1 and the answer says the copy is gone (KNOWN-ISSUES 442);
+    # --refresh: the page is read again, the block from the line asked, and a note says its lines may have moved
     fresh = run_read(srv.url("/long"), "--from", "40")
-    check("--from with no saved copy reads the page and says the lines may have moved",
-          fresh.rc == 0 and "\nnote: the page was read again" in fresh.text, first_line(fresh)[:80])
+    check("--from with no saved copy reads the page from line 1 and says the copy is gone",
+          fresh.rc == 0 and "── content.md: from line 1 of " in fresh.text
+          and "is gone: this is a new read of the page, its lines from line 1" in fresh.text, first_line(fresh)[:80])
+    again = run_read(srv.url("/long"), "--from", "40", "--refresh", reuse=fresh)
+    check("--from with --refresh reads the page and says the lines may have moved",
+          again.rc == 0 and "── content.md: from line 40 of " in again.text
+          and "\nnote: the page was read again" in again.text, first_line(again)[:80])
 
     # the 15 minutes: counted from the read or a 304, never from showing a copy (no --dir, as an agent runs it)
     def stamp(r):
@@ -868,8 +874,8 @@ try:
         ign = next((ln for ln in r.text.split("\n") if ln.startswith("ignored: ")), "")
         check("not ours, %s: the page is read, the header names it, exit 0" % " ".join(flags),
               r.rc == 0 and r.text.startswith("read-page · ok") and said in ign, "rc=%d %r" % (r.rc, ign[:90]))
-    # a misspelled flag is the one meant, silently: --fil page.md prints page.md, --form 2 goes on
-    r = run_read(srv.url("/short"), "--fil", "page.md", "--form", "2")
+    # a misspelled flag is the one meant, silently: --fil page.md prints page.md, --form 2 goes on in the saved copy
+    r = run_read(srv.url("/short"), "--fil", "page.md", "--form", "2", reuse=run_read(srv.url("/short")))
     check("a typo of a flag does what the flag does, with no note",
           r.rc == 0 and "── page.md: from line 2 of " in r.text and "ignored:" not in r.text, first_line(r)[:90])
     r = run_read("--until", "5", srv.url("/short"))        # the stray flag first, its value taken for the URL
