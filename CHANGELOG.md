@@ -28,6 +28,11 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **A server's error page is an error, not a wall** (KNOWN-ISSUES 426): an HTTP 500 whose page said "Something
+  went wrong" read `blocked`, the reason "a challenge page", and its advice offered a public reader. A 5xx
+  answer's weak phrases ("Something went wrong", "Please wait" and their kin) are the server's own error words:
+  such a page reads `error`, its advice "Retry later"; a header, the challenge's markup or a strong phrase still
+  make a 5xx a wall, as Cloudflare's 503 is.
 - **An old curl_cffi is told by any metadata beside it** (KNOWN-ISSUES 411, the 0.5.3 candidate's review M1): the
   gate read the first `.dist-info` name beside the package, so a curl_cffi installed with an `.egg-info` gave no
   version and was used - one older than 0.15 can hang a read -, and beside a stale newer name an old one was used

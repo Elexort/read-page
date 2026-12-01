@@ -568,9 +568,12 @@ def _bare(s, phrase):
     return re.sub(r"^[\W_]+|[\W_]+$", "", s or "") == phrase
 
 
-def wall_signal(headers, html, title, heading, text, words):
+def wall_signal(headers, html, title, heading, text, words, code=0):
     """Why this page is a wall ("" when it is not): what the server says without
-    words first (a header, a challenge in the markup), then a phrase where a wall puts it."""
+    words first (a header, a challenge in the markup), then a phrase where a wall puts it. A 5xx answer's weak phrases
+    ("Something went wrong", "Please wait") are the server's own error words, no wall's: a 500 so worded read
+    `blocked` and its advice offered a reader, not "Retry later" (KNOWN-ISSUES 426); a header, the markup or a strong
+    phrase still make a 5xx a wall (Cloudflare's 503 "Just a moment..." has its markup, a "Checking your browser")."""
     h = {str(k).lower(): str(v or "").lower() for k, v in (headers or {}).items()}
     for name, value in WALL_HEADERS:
         if name in h and (not value or value in h[name]):
@@ -596,6 +599,8 @@ def wall_signal(headers, html, title, heading, text, words):
     for p in _WALL_COOKIES:
         if (few and (p in t or p in hd or p in first)) or (words < 40 and p in body):
             return "a challenge page: %s" % said(p)
+    if 500 <= (code or 0) < 600:
+        return ""
     for p in _WALL_WEAK:
         if (words < 300 and (_bare(t, p) or _bare(hd, p))) or (words < 40 and p in body):
             return "a challenge page: %s" % said(p)
@@ -12857,7 +12862,7 @@ def read(args):
             # a wall says it in a header, its markup, its title/heading, or is a short page with
             # the words in it; prose that quotes the same words keeps its own title and runs long
             wall_seen = wall_signal(f.get("headers"), html, title_of(html), first_heading(html),
-                                    vis_text, words_of(vis_text))
+                                    vis_text, words_of(vis_text), f["status"])
             looks_blocked = bool(wall_seen)
             looks_shell = visible < 300 and len(re.findall(r"(?i)<script\b", html)) >= 3
             # a few words and a script, and not a 404/410/5xx: the browser reads it whatever the
@@ -12935,7 +12940,7 @@ def read(args):
     # from it. The browser, an archive or a reader may replace the HTTP text below.
     source, source_code = "http", f["status"]
     code_from = ""                                     # set when the code is not the text tier's own
-    wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count)
+    wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count, f["status"])
     # a redirect to the site's consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
     # reader is asked where that is allowed, and the status says so
     gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
@@ -13038,7 +13043,8 @@ def read(args):
                                               want_all=args.alternate)
             tabs2 = _TABS["last"]
             b_words = words_of(t2)
-            b_wall = wall_signal({}, r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words)
+            b_wall = wall_signal({}, r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words,
+                                 r.get("status") or 0)
             if args.alternate:
                 take = len(t2) > len(text)           # every means, the fullest text
             elif hash_route:
@@ -13338,7 +13344,7 @@ def read(args):
     word_count = words_of(text)
     wall_why = wall_signal(f.get("headers") if source == "http" else {}, html,
                            title_of(html) if html else title, first_heading(html) if html else h1,
-                           text, word_count)
+                           text, word_count, source_code if source in ("http", "browser") else 0)
     by_code = code_status(source_code)
     sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
     if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS

@@ -891,6 +891,18 @@ try:
                            "secret (a token= parameter)")
           and lines[3] == "internal host (a private address): public readers are never used",
           " | ".join(sorted(set(why))) + " || " + " | ".join(lines))
+    # a server's 500 whose page says "Something went wrong" read `blocked`, the reason "a challenge page: something went
+    # wrong", and its advice offered a reader, not "Retry later" (KNOWN-ISSUES 426): a 5xx answer's weak phrases are the
+    # server's own error words; a header, the markup or a strong phrase still make it a wall (the 503 above stays one)
+    r_["/oops-500"] = (500, H, page("Something went wrong", "<h1>Something went wrong</h1><p>Please try again later."
+                                                         "</p>"))
+    r_["/wait-503"] = (503, H, page("Please wait", "<h1>Please wait</h1><p>We are making some updates.</p>"))
+    got = [run_read(s.public.url(p), env=NO_BROWSER) for p in ("/oops-500", "/wait-503", "/503-wall")]
+    check("426: a server's 500 or 503 whose page says only \"Something went wrong\" or \"Please wait\" is an error, and "
+          "its advice says to retry; the 503 that checks the browser stays a wall",
+          [status(x) for x in got] == ["error", "error", "blocked"]
+          and all("Retry later" in (x.manifest.get("advice") or "") for x in got[:2]),
+          " | ".join("%s: %s / %s" % (status(x), reason(x)[:50], (x.manifest.get("advice") or "")[:50]) for x in got))
     r = run_read(s.public.url("/no-such-page"), env=NO_BROWSER)
     check("... of a public address, the flag alone as before", status(r) == "not_found"
           and (r.manifest.get("advice") or "").endswith("rerun with --allow-external to try the archive")
