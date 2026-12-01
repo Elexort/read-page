@@ -50,6 +50,11 @@ PROBE_MAX = 10000000   # characters a probe prints at most
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
 _SPACE = re.compile(r"\s")
+# a hard-wrapped paragraph's end (_wrapped_end): a line that ends a sentence, closing quotes and brackets after it; a
+# next line that opens no paragraph: a list's item, a quote, a table's row, a heading, a fence, a marker ([img #1 ...)
+_ENDS_SENTENCE, _CLOSERS = ".!?…。！？।؟۔", "\"'”’»)]"
+_BLOCK_START = re.compile(r"[-*+•·>|#\[]|\d+[.)](?:\s|$)|```|~~~")
+WRAP_WIDTH = 200       # the longest line a hard wrap makes: a PDF's text, a mail's, an RFC's run to about 100
 _HEADING_START = re.compile(r"(#{1,6})[^\S\n]+")
 
 
@@ -292,12 +297,61 @@ def headings(lines):
     return out
 
 
-def window(lines, start, byte_budget, line_budget, char_budget=None):
+def _wrapped_end(lines, i):
+    """Whether line i (from 1) ends a paragraph of hard-wrapped text that no blank line follows (KNOWN-ISSUES 428).
+
+    A PDF's text keeps the lines the page set and has a blank line only between pages. A paragraph ends there on a
+    line that ends a sentence and is shorter than the lines around it by more than the next line's first word - that
+    word would have fit - when the next line opens a sentence, not a list's item, a table's row or a marker. Lines
+    longer than WRAP_WIDTH are no hard wrap: a paragraph a line, or split_long_lines' pieces of one.
+    """
+    if i >= len(lines) or len(lines[i - 1]) > WRAP_WIDTH + 50:
+        return False
+    line, nxt = lines[i - 1].rstrip(), lines[i].strip()
+    said = line.rstrip(_CLOSERS)
+    if not said or said[-1] not in _ENDS_SENTENCE or not nxt or nxt[0].islower() or _BLOCK_START.match(nxt):
+        return False
+    near, j = [], i - 1
+    while j >= max(0, i - 7) and lines[j].strip():               # the line and up to six above it, in its block
+        near.append(len(lines[j].rstrip()))
+        j -= 1
+    j = i
+    while j < min(len(lines), i + 6) and lines[j].strip():         # up to six below it
+        near.append(len(lines[j].rstrip()))
+        j += 1
+    width = max(near)
+    if len(near) < 3 or width > WRAP_WIDTH:
+        return False
+    word = nxt.split(None, 1)[0]
+    return len(line) + 1 + (1 if unicodedata.east_asian_width(word[0]) in "WF" else len(word)) <= 0.9 * width
+
+
+def _fits_block(lines, first, byte_budget, line_budget, char_budget=None):
+    """Whether the paragraph from line `first` (from 1) - to a blank line, a hard-wrapped paragraph's end or the
+    text's end - fits in a block of these bytes, lines and characters."""
+    used = used_c = 0
+    for j in range(first, len(lines) + 1):
+        line = lines[j - 1]
+        if not line.strip():
+            return True
+        used += len(line.encode("utf-8")) + 1
+        used_c += u16(line) + 1 if char_budget is not None else 0
+        if used > byte_budget or (char_budget is not None and used_c > char_budget) or j - first >= line_budget:
+            return False
+        if _wrapped_end(lines, j):
+            return True
+    return True
+
+
+def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None):
     """Index after the last line of the block that starts at `start` (both from 1).
 
     The block takes whole lines while they fit its bytes, lines and characters, then steps back to
-    the last blank line in its second half, so it ends between paragraphs. It always takes at least
-    one line.
+    the last end of a paragraph in its second half - a blank line, or where a hard-wrapped one ends
+    (_wrapped_end) - so that the next block starts that paragraph whole. It does not step back before
+    a paragraph longer than a whole block (`whole`: a continuation's bytes, lines and characters, by
+    default this block's own): that one is cut anyway, and the step back only made this block
+    shorter (KNOWN-ISSUES 428). It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
     while end <= len(lines) and end - start < line_budget:
@@ -311,8 +365,10 @@ def window(lines, start, byte_budget, line_budget, char_budget=None):
         end += 1
     if end <= len(lines):
         for i in range(end - 1, start + (end - start) // 2, -1):
-            if not lines[i - 1].strip():
-                return i + 1
+            if not lines[i - 1].strip() or _wrapped_end(lines, i):
+                if i + 1 == end or _fits_block(lines, i + 1, *(whole or (byte_budget, line_budget, char_budget))):
+                    return i + 1
+                break
     return end
 
 
@@ -1238,12 +1294,13 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             return out
 
         title = outline_title(lines)
+        whole = (block, room_l - 3, block_c)        # a continuation's block: the paragraph a step back keeps whole
 
         def outline_rows(room_o):
             rows = outline(lines, room_o, starts_after(window(lines, 1, block - OUTLINE_BYTES, room_l - 60,
-                                                              block_c - OUTLINE_BYTES)))
+                                                              block_c - OUTLINE_BYTES, whole)))
             first_end = window(lines, 1, block - _bytes(rows) - 30, room_l - len(rows) - 4,
-                               block_c - _chars(rows) - 30)
+                               block_c - _chars(rows) - 30, whole)
             rows = outline(lines, room_o, starts_after(first_end))
             return [title] + rows if rows else []
 
@@ -1265,7 +1322,8 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
                     break
             else:
                 rows = []
-    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows))
+    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows),
+                 (block, room_l - 3, block_c))
     while True:
         # a picture's first marker in this answer is full, a repeat short
         body = [_lines(view, start, total)] + pictures.compact(lines[start - 1:end - 1])

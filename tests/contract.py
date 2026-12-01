@@ -932,6 +932,69 @@ try:
     check("an indented long line: no empty piece, nothing lost",
           all(x.strip() for x in out) and "".join(out) == indent, str([len(x) for x in out]))
 
+    # A block ends between paragraphs, and a few more bytes above the text cost a few bytes of it, not half
+    # (KNOWN-ISSUES 428). A PDF's text keeps the page's lines and has a blank line only between pages: the step back
+    # to the last blank line in the block's second half reached the page's break or not by a 125-byte files: line,
+    # and the first answer of a made-up PDF held 41 lines of its 80 (4.6 KB of 7.9).
+    import textwrap
+
+    def sentence(k):
+        return "%s %s %s %s." % (
+            ("The field team", "The data desk", "The review panel", "The regional office", "The auditors",
+             "The survey crew", "The steering group", "The maintenance unit")[k % 8],
+            ("recorded", "compared", "revisited", "summarised", "checked", "logged", "reviewed", "discussed")[k * 3 % 8],
+            ("the equipment inventory", "the calibration notes", "the seasonal schedule", "the staffing plan",
+             "the quarterly returns", "the sampling protocol", "the reporting format", "the access arrangements")[k * 5 % 8],
+            ("after the spring meeting", "against the previous year", "with the partner agencies", "as the charter requires",
+             "where the records allowed it", "in line with the agreed method", "before the next cycle began",
+             "without changing the overall design")[k * 7 % 8])
+
+    pdf, k, paras = ["[page · 1]"], 0, []
+    while len(pdf) < 420:
+        n_s = 3 + len(paras) * 5 % 6                                 # three to eight sentences a paragraph
+        rows_p = textwrap.wrap(" ".join(sentence(k + j) for j in range(n_s)), 100)
+        k += n_s
+        paras.append(sum(len(x) + 1 for x in rows_p))
+        for row in rows_p:
+            if len(pdf) % 44 == 42:                                  # the page breaks inside a paragraph, as a PDF's do
+                pdf += ["", "[page · %d]" % (len(pdf) // 44 + 2)]
+            pdf.append(row)
+
+    def ends_paragraph(rows, end):
+        last, nxt = rows[end - 2], rows[end - 1] if end <= len(rows) else ""
+        return not last.strip() or not nxt or (last.endswith(".") and not nxt[0].islower())
+
+    lost, torn = [], []
+    for room in range(4000, 9001, 50):
+        end = answer.window(pdf, 1, room, LINES, room)
+        lost.append(room - sum(len(x) + 1 for x in pdf[:end - 1]))
+        if not ends_paragraph(pdf, end):
+            torn.append(room)
+    check("428: a PDF's text, the block from 4 000 to 9 000 bytes: it loses at most a paragraph to its step back",
+          max(lost) <= max(paras) + 101, "lost up to %d bytes, the longest paragraph %d" % (max(lost), max(paras)))
+    check("428: ... and every block ends where a paragraph does", not torn, "torn at %s" % torn[:5])
+    pdf_text = "\n".join(pdf) + "\n"
+    sizes = []
+    for n_dir in range(0, 301, 25):                                  # the files: line from short to 300 bytes longer
+        m_pdf = {"status": "ok", "dir": "/tmp/" + "d" * n_dir} if n_dir else {"status": "ok"}
+        said_pdf, _ = answer.render(m_pdf, pdf_text, "content.md", 1, lambda n, t, v: "── next: line %d of %d ──\nread on" % (n, t))
+        sizes.append(u16(said_pdf))
+    check("428: ... and the first answer stays full while the files: line grows by 300 bytes",
+          min(sizes) >= CHARS - max(paras) - 400, "%s characters" % sizes)
+    # a paragraph longer than a whole block is cut anyway: stepping back before it only made the answer shorter
+    intro = []
+    for j in range(12):
+        intro += [" ".join(sentence(40 * j + i) for i in range(5)), ""]
+    huge = answer.split_long_lines(" ".join(sentence(j) for j in range(400))).split("\n")
+    end = answer.window(intro + huge, 1, CHARS, LINES, CHARS)
+    check("428: a paragraph longer than a block is no reason to step back: the block takes its first pieces",
+          end > len(intro) + 1 and (intro + huge)[end - 2].endswith("."), "ends at %d, the paragraph from %d" % (
+              end, len(intro) + 1))
+    whole_p = answer.split_long_lines(" ".join(sentence(j) for j in range(80))).split("\n")
+    end = answer.window(intro + whole_p + ["", "After."], 1, CHARS, LINES, CHARS)
+    check("428: ... one that fits a block still starts the next one whole", end == len(intro) + 1,
+          "ends at %d, the paragraph from %d (%d bytes)" % (end, len(intro) + 1, sum(len(x) + 1 for x in whole_p)))
+
     # MCP: the same answer, and the same continuation by line. A result is its blocks alone, no structuredContent
     # (KNOWN-ISSUES 275): Cline's SDK runtime hands the model the whole result object as JSON and counts it, so the
     # manifest there cost a read about 3 000 characters of its text. The folder is on the answer's files: line, the

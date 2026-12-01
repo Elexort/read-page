@@ -118,7 +118,10 @@ about 3 985 at each end; Codex passes 10 000 bytes of output to a model outside 
 Roo Code 10 240; Cline's VS Code extension shows 500 lines. Past that each one cuts differently, so
 nothing is cut between the script and the agent. English text meets the characters first: a block is
 about 7 700 characters where it was 9 850 (Node's fs reference, 381 KB, takes 54 answers instead of
-43); Cyrillic and CJK text meet the bytes, as before. `--from N`
+43); Cyrillic and CJK text meet the bytes, as before. A block ends where a paragraph does: at a blank line,
+or where a hard-wrapped paragraph ends (a PDF's text has a blank line only between pages), so the next block
+starts it whole; a paragraph longer than a whole block is cut where the block's lines run out (KNOWN-ISSUES 428).
+`--from N`
 prints the block that starts at line N - the next one, or a heading from the outline - of the same
 file, from the saved copy, with no new request for the page (its block's pictures come, see Pictures); without
 `--file` it goes on in the file read last
