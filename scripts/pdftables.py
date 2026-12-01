@@ -76,6 +76,10 @@ SPLIT_ROWS = True      # two rows of the page in one row of the grid are two row
 SPLIT_ROWS_ALIGNED = True
 # ... and the first row too, where the anchor's lines are numbers alone (IRENA's years glued to World's totals)
 SPLIT_FIRST_ROW = True
+# ... neither rule takes an anchor whose later lines are all in parentheses - a value over its share ("1 234" over
+# "(12%)"), a year over its note's number ("2019" over "(1)"), a coefficient over its standard error: one row of the
+# page whose name or header wraps beside it (the 0.5.3 candidate's review, M2)
+ASIDE = re.compile(r"^\(.*\)$")
 SPLIT_COLS = True      # columns of the page in one column of the grid are columns (split_cols)
 COL_EDGE = 1.0         # pt: the words of one column of the page share an edge (left, right or middle) this close
 NUMBER = re.compile(r"^[-+−–±$€£(]?\d[\d.,]*%?\)?[*†‡§]*$")
@@ -448,14 +452,19 @@ def split_rows(put, ys):
         tops = [top for top, _b, _t in a]
         # every cell with a line beside each line of the anchor (a cell's own text may wrap below its line)
         beside_each = r > 0 and all(all(any(abs(t[0] - top) <= 2.0 for t in v) for top in tops) for v in cells)
-        # or, the rule of KNOWN-ISSUES 323: each line of every cell beside a line of the anchor - an empty cell no bar -
-        # and a cell of words, the row's names, holding two of them: two rows of names; a mean over its deviation
-        # beside one name is one row
-        aligned = loose and all(any(abs(t[0] - top) <= 2.0 for top in tops) for v in cells for t in v) and any(
-            not all(_numeric(t[2], True) for t in v)
-            and sum(1 for top in tops if any(abs(t[0] - top) <= 2.0 for t in v)) >= 2 for v in cells)
-        if not (beside_each or aligned):
-            continue
+        if not beside_each:
+            # or, the rules of KNOWN-ISSUES 323, with an anchor whose later lines are not all in parentheses (ASIDE):
+            # each line of every cell beside a line of the anchor - an empty cell no bar - and a cell of words, the
+            # row's names, holding two of them: two rows of names; a mean over its deviation beside one name is one row
+            paired = [v for v in anchors if not all(ASIDE.match(t[2]) for t in v[1:])]
+            if not (loose and paired):
+                continue
+            a = max(paired, key=len)
+            tops = [top for top, _b, _t in a]
+            if not (all(any(abs(t[0] - top) <= 2.0 for top in tops) for v in cells for t in v) and any(
+                    not all(_numeric(t[2], True) for t in v)
+                    and sum(1 for top in tops if any(abs(t[0] - top) <= 2.0 for t in v)) >= 2 for v in cells)):
+                continue
         for i in range(1, len(a)):
             top = a[i][0]
             if top <= a[i - 1][1]:

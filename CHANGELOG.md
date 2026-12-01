@@ -25,6 +25,10 @@ What 0.5.3 brings, for a user and for the agent that reads with it:
 
 The development log of the version follows.
 
+- **A value over its share is one row of a PDF's table** (KNOWN-ISSUES 323, the same review's M2): the rules that
+  split two rows the model's grid holds as one took a name that wraps beside "1 234" over "(12%)", and a header that
+  wraps beside "2019" over "(1)", for two rows; an anchor whose later lines are all in parentheses splits nothing
+  now. IRENA's table pages and the 111 tables are laid out as before.
 - **MCP rewords the skill's own words alone** (KNOWN-ISSUES 445, the merge-5 review's M1): the CLI's flags became the
   tool's arguments wherever `--` stood before a flag's name, inside a host's name and an address too
   (`files--refresh.lan` came out `filesrefresh=true.lan`), and inside a quote of a page's words - `reason:` quotes a

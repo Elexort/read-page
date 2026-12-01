@@ -184,14 +184,23 @@ SPAN_ROWS = [(151, [(72, "CAP (MW)"), (200, "2016"), (260, "2017"), (320, "2018"
              (241, [(200, "(0.4)"), (260, "(0.3)"), (320, "(0.5)")]),
              (259, [(72, "Eritrea"), (200, "1"), (260, "1"), (320, "1")])]
 SPAN_GRID = {"xs": [70, 190, 250, 310, 420], "ys": [140, 170, 188, 218, 248, 266]}
+# ... and two shapes those rules took for two rows, each one row of the page (the 0.5.3 candidate's review, M2): a
+# first row whose header wraps beside a year over its note's number ("Country name | 2019 (1)"), and a name that wraps
+# beside a value over its share ("Total, all regions | 1 234 (12%)"), one line in the other cells
+ONE_ROWS = [(151, [(72, "Country"), (200, "2019"), (260, "2020"), (320, "2021")]),
+            (163, [(72, "name"), (200, "(1)")]),
+            (181, [(72, "Total, all"), (200, "1 234"), (260, "5 678"), (320, "9 012")]),
+            (193, [(72, "regions"), (200, "(12%)")]),
+            (211, [(72, "Algeria"), (200, "10"), (260, "12"), (320, "14")])]
+ONE_GRID = {"xs": [70, 190, 250, 310, 420], "ys": [140, 170, 200, 220]}
 
 
-def span_rows_pdf(path):
+def span_rows_pdf(path, rows=None):
     import pymupdf
     doc = pymupdf.open()
     pg = doc.new_page()
     pg.insert_text((72, 100), "SPAN-INTRO the paragraph before the table.", fontsize=10)
-    for y, row in SPAN_ROWS:
+    for y, row in rows or SPAN_ROWS:
         for x, cell in row:
             pg.insert_text((x, y), cell, fontsize=8)          # rows 12 pt apart, a gap between them (IRENA's: 1 pt)
     pg.insert_text((72, 300), "SPAN-OUTRO the paragraph after the table.", fontsize=10)
@@ -696,6 +705,30 @@ try:
         check("... and a mean over its deviation beside one name stays one row",
               any("Base" in ln and "27.3" in ln and "(0.4)" in ln for ln in out_s.splitlines() if ln.startswith("|")),
               repr(out_s[-300:]))
+        opd = os.path.join(tmp, "one-rows.pdf")
+        span_rows_pdf(opd, ONE_ROWS)
+        os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(ONE_GRID))
+        sys.modules["pymupdf4llm"] = stub
+        try:
+            do_ = pymupdf.open(opd)
+            plain_o = do_[0].get_text()
+            out_o, n_o, _notes = pt.page_tables(do_, 0)
+        finally:
+            for k in ("RP_STUB_TABLE", "RP_STUB_GRID"):
+                os.environ.pop(k, None)
+            if real4llm is not None:
+                sys.modules["pymupdf4llm"] = real4llm
+            else:
+                sys.modules.pop("pymupdf4llm", None)
+        rows_o = [ln for ln in (out_o or "").splitlines() if ln.startswith("|")]
+        check("323: a first row whose header wraps beside a year over its note's number (\"Country name | 2019 (1)\") "
+              "stays one row (the 0.5.3 candidate's review, M2)",
+              n_o == 1 and any(all(w in ln for w in ("Country", "name", "2019", "(1)", "2020")) for ln in rows_o)
+              and wordbag(out_o or "") == wordbag(plain_o), repr(rows_o))
+        check("323: a name that wraps beside a value over its share (\"Total, all regions | 1 234 (12%)\") stays one row "
+              "(the same review, M2)",
+              any(all(w in ln for w in ("Total,", "regions", "1 234", "(12%)", "5 678")) for ln in rows_o)
+              and len(rows_o) == 4, repr(rows_o))
         # KNOWN-ISSUES 209: two columns of the page in one column of the model's grid are two again
         cols = {}
         for key, rows_c, grid_c in (("merged", MERGED, MERGED_GRID), ("one", ONE_NAME, TWO_GRID),
