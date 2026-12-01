@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Row 463's check holds on trafilatura 2.0.0**: CI's Python 3.9 job failed on it - that trafilatura, the newest a
+  Python 3.9 gets, writes a row whose first cell is a `<div>` without its leading bar; the names and the cells the
+  check is about were there. A row is now told by its cells' bars.
 - **An old curl_cffi is told by any metadata beside it** (KNOWN-ISSUES 411, the 0.5.3 candidate's review M1): the
   gate read the first `.dist-info` name beside the package, so a curl_cffi installed with an `.egg-info` gave no
   version and was used - one older than 0.15 can hang a read -, and beside a stale newer name an old one was used

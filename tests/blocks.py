@@ -188,11 +188,14 @@ if trafilatura is None:
     check.skip("463: trafilatura keeps a table cell's words that hold a link", "trafilatura is not installed")
 else:
     tr_text = engines.trafilatura_text(BAIKE, "https://baike.baidu.com/item/x")
-    tr_rows = [ln for ln in tr_text.split("\n") if ln.startswith("|") and "内容" in ln]
+    # a row is told by its cells' bars, not by a bar that leads it: trafilatura 2.0.0, the newest a Python 3.9 gets,
+    # writes a row whose first cell is a <div> without its leading bar - the third law's, which holds no link and so
+    # keeps its div (CI's ubuntu-22.04 job of Python 3.9 failed on it; 2.3 writes the bar)
+    tr_rows = [ln for ln in tr_text.split("\n") if " | 内容 | " in " " + ln]
     check("463: trafilatura's table keeps a cell whose words hold a link: each law named in its row-spanning <th>, each "
           "内容 whole", len(tr_rows) == 3 and all("免役钱。官僚地主也不例外" in r for r in tr_rows)
-          and "| 青苗法 |" in tr_text and "| 募役法（免役法） |" in tr_text and "| 方田均税法 |" in tr_text,
-          repr(tr_rows)[:300])
+          and all(any((" " + r).lstrip("| ").startswith(law + " | 内容 | ") for r in tr_rows)
+                  for law in ("青苗法", "募役法（免役法）", "方田均税法")), repr(tr_rows)[:300])
     unwrap = getattr(engines, "cell_divs_unwrapped", None)
     nested = unwrap and unwrap("<table><tr><td><div><p>A</p></div><div>B <a href='/x'>C</a></div></td>"
                                          "</tr></table><div><span>D</span></div>")
