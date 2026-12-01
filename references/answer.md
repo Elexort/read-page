@@ -472,10 +472,10 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
 or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
 the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
-else `data-state=active`, else every open section of an accordion - the headings whose `aria-expanded` (on them or on
-their toggle) says "true", and where a heading says nothing, its panel in a list with `aria-multiselectable="true"` or
-marked `collapse in` or `collapse show`: several may be open (KNOWN-ISSUES 452) -, else the one panel not hidden, else
-the first; when every heading says closed, none. A section is a closed `<details>` with a
+else `data-state=active`, else every open section of an accordion - a panel marked `collapse in` or `collapse show`
+(`collapse` alone is closed), else as its heading's `aria-expanded` (on it or on its toggle) says, else every panel
+of a list with `aria-multiselectable="true"`: several may be open (KNOWN-ISSUES 452) -, else the one panel not
+hidden, else the first; when every heading says closed, none. A section is a closed `<details>` with a
 summary, or a button with `aria-expanded` whose `aria-controls` region the page holds as text - not a menu of links or
 a form folded away (a responsive menu, a feedback popover). A button that is a heading's is an accordion's, and its
 region is a section whatever it holds: a list of files there is the page's (statistik.at's "Historische Daten"), and

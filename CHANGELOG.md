@@ -9,7 +9,9 @@
   say where they run: two processes' load tells.
 - **An accordion's headings say which sections are open** (KNOWN-ISSUES 452): one whose closed panels carry no class
   to say so read every section open (or its first alone, the open one hidden) though each heading's `aria-expanded`
-  said which. A heading that says so is believed first; where none says, the classes decide as before.
+  said which. A heading that says so is believed for a panel whose own class says nothing; a panel's `collapse
+  in` or `collapse` decides first, as a stylesheet does - a template's stale `aria-expanded="false"` over
+  panels the server opened hid every section.
 - **What a desktop hides stays hidden from defuddle** (KNOWN-ISSUES 451): row 462 gave defuddle a phone's copy of a
   block beside the desktop's - X's top bar and Cumhuriyet's subtitle came twice, and two Spiegel articles moved to
   defuddle without their headlines. A conditional class a desktop of 1 280 px meets (`md:hidden`, `lg:hidden`) stays

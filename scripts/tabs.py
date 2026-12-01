@@ -498,11 +498,14 @@ def _tab_sets(tree, src, page, edits, info):
             # a script and a stylesheet fold a panel that carries no class to say so, and such an accordion read every
             # section open, a multiselectable one, or its first alone (KNOWN-ISSUES 452); where it says nothing, the
             # classes do
+            # - but a panel's own collapse class is what a stylesheet shows, and it decides where there is one: toggles
+            # that kept a template's aria-expanded="false" over panels the server opened (`collapse in`) hid every
+            # section (the review of 0.5.4's third part, m3)
             multi = tl.get("aria-multiselectable").lower() == "true"
             exp = [_expanded(t) for t in tabs]
             told = any(exp) and all(exp[i] for i, p in enumerate(panels) if p is not None)
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)
-                     and (exp[i] == "true" if exp[i] else multi or _opened(p))]
+                     and (_opened(p) if _folds(p) else exp[i] == "true" if exp[i] else multi)]
         if not shown and not told:
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)]
             shown = shown if len(shown) == 1 else []
@@ -750,6 +753,11 @@ def _opened(el):
     """A collapsible section the page itself marks open: Bootstrap's `collapse in` (3) or `collapse show` (4, 5)."""
     cls = set(el.get("class").lower().split())
     return "collapse" in cls and bool(cls & {"show", "in"})
+
+
+def _folds(el):
+    """A section whose own class says whether it is open: Bootstrap's `collapse`, open with `in` or `show`."""
+    return "collapse" in el.get("class").lower().split()
 
 
 def _expanded(tab):

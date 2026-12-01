@@ -618,6 +618,17 @@ else:
           "multiselectable or not, none when all say closed; where none says, the classes decide as before",
           got_acc == [[HID, HID, "shown"], [HID, HID, "shown"], [HID, HID, HID], ["shown"] * 3,
                       [HID, HID, "shown"]], str(got_acc))
+    # ... but a panel's own collapse class is what a stylesheet shows: toggles that keep a template's
+    # aria-expanded="false" over panels the server opened (`collapse in`) hid every section, and a long one went to
+    # page.md - EUR-Lex's failure again (the review of 0.5.4's third part, m3). aria decides for a panel with no such class
+    got_cls = [states(accordion(m, e, c)) for m, e, c in (
+        (" aria-multiselectable='true'", ["false"] * 3, ["panel-collapse collapse in"] * 3),
+        ("", ["false", "true", "false"], ["panel-collapse collapse in"] * 3),
+        (" aria-multiselectable='true'", ["true"] * 3, ["collapse", "collapse show", "collapse"]),
+        (" aria-multiselectable='true'", ["false", "false", "true"], ["panel-collapse collapse in", "", ""]))]
+    check("452: a panel's own collapse class decides over its heading's aria-expanded: `collapse in` under a stale "
+          "`false` is open, `collapse` under `true` closed; aria decides for a panel with no such class",
+          got_cls == [["shown"] * 3, ["shown"] * 3, [HID, "shown", HID], ["shown", HID, "shown"]], str(got_cls))
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading
