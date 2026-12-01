@@ -366,7 +366,8 @@ def outline(lines, budget, block_starts):
     tails = []
     for at, rows in table_tails(lines):
         words = re.sub(r"\s+", " ", lines[at - 1]).strip()
-        row = "%7d [rows · the last %d of %d] %s" % (at, TAIL_ROWS, rows, words[:50])
+        # "start here": beside the row's first cell "the last 10 of 132" read as the table's end (KNOWN-ISSUES 447)
+        row = "%7d [rows · the last %d of %d start here] %s" % (at, TAIL_ROWS, rows, words[:50])
         if _bytes(tails + [row]) > budget // 3:
             break
         tails.append(row)

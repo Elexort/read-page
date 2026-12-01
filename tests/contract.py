@@ -1424,6 +1424,22 @@ check("SKILL.md and MCP: --force-external for a URL that may carry a secret only
       "address to public readers (KNOWN-ISSUES 443)",
       "for a URL that may carry a secret, only on the user's yes - it sends the address to public readers" in skill_flat
       and "only on the user's yes: it sends the address to public readers" in force_desc, force_desc[-160:])
+# What the first line's engine tells: five of the eight agents of the Haiku stress round for 0.5.3 asked whether
+# defuddle or trafilatura is local, what `(browser)` is, or whether a public reader had got the address
+# (STRESS-FINDINGS 57; KNOWN-ISSUES 447). Measured 2026-12-01 on headless Haiku agents with no tools, SKILL.md as it
+# was against the line: sure that the text was made on this machine 0 of 8 against 8 of 8, `(browser)` explained 0 of
+# 8 against 8 of 8, where to learn who was asked 0 of 8 against 8 of 8; and on 24 in a sandbox reading two public pages
+# for a user who asks whether the address went to a third party: --allow-external used as often (8 of 12, 7 of 12),
+# manifest.json opened by 7 of 12 against 12 of 12, a wrong "it went nowhere" from 1 of 12 against none
+ENGINE_SAID = ("`reader:NAME` or `archive copy` is a public service's copy of the page; any other engine ran on this "
+               "machine, `(browser)`")
+check("SKILL.md and MCP's instructions: which engine of the first line is a public service's copy and which ran on this "
+      "machine, what (browser) is, and that manifest.json's chain.tried names every service asked (KNOWN-ISSUES 447)",
+      ENGINE_SAID in skill_flat and "on the page as this machine's headless browser drew it. Every service asked is in "
+      "`manifest.json`, `chain.tried`." in skill_flat
+      and ENGINE_SAID in " ".join(str(mcp_for_flag.INSTRUCTIONS).split())
+      and "Every service asked is in manifest.json, `chain.tried`." in " ".join(str(mcp_for_flag.INSTRUCTIONS).split()),
+      "")
 # A model that reads with the MCP server alone never reads SKILL.md: it has the server's instructions, which many
 # clients show and some drop, and the tools' descriptions, which every client shows (the maintainer's words, 2026-11-30:
 # MCP "in no way worse"; KNOWN-ISSUES 441, 444). The instructions carry SKILL.md's procedure in the tools' own terms -
@@ -1482,11 +1498,13 @@ check("the tools' descriptions, which every client shows, say whose the words ar
       all(p in url_d for p in URL_D) and all(p in read_d for p in READ_D),
       str([p for p in URL_D if p not in url_d] + [p for p in READ_D if p not in read_d])[:200])
 # Claude Code cuts a server's instructions at 4 096 characters, `… [truncated]` after them (measured 2026-11-30 with a
-# codeword after 4 KB of filler): "When nothing works", their last part, would be lost first
+# codeword after 4 KB of filler): "When nothing works", their last part, would be lost first. The bound is in bytes,
+# never fewer than the characters: the line on the first line's engine (KNOWN-ISSUES 447) took what was left under
+# 4 000, so the next thing these instructions gain has to make its room
 raw_i = str(init_m.get("instructions") or "")
 check("... and they stay lean, the instructions whole in Claude Code: read_url's description under 1 200 characters, "
-      "read's under 1 100, the instructions under 4 000 bytes (Claude Code keeps 4 096 characters)",
-      len(url_d) < 1200 and len(read_d) < 1100 and len(raw_i.encode("utf-8")) < 4000,
+      "read's under 1 100, the instructions under 4 096 bytes (Claude Code keeps 4 096 characters)",
+      len(url_d) < 1200 and len(read_d) < 1100 and len(raw_i.encode("utf-8")) < 4096,
       "%d, %d, %d bytes" % (len(url_d), len(read_d), len(raw_i.encode("utf-8"))))
 spoof_dir = tempfile.mkdtemp(prefix="rp-frame-")
 spoof_page = os.path.join(spoof_dir, "spoof.html")

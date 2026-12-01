@@ -84,7 +84,7 @@ check("initialize", init["protocolVersion"] == "2025-06-18" and
 # the frame's strokes intact, under the 4 096 characters Claude Code keeps of them
 said_i = init.get("instructions") or ""
 check("initialize: the instructions whole", "`── next:`" in said_i and said_i.rstrip().endswith(
-      "ask them to paste the page.") and len(said_i.encode("utf-8")) < 4000, "%d bytes" % len(said_i.encode("utf-8")))
+      "ask them to paste the page.") and len(said_i.encode("utf-8")) < 4096, "%d bytes" % len(said_i.encode("utf-8")))
 notify("notifications/initialized")
 
 # 2. tools

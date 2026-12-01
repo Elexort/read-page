@@ -90,8 +90,10 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif"
 # What a model that reads with this server alone is told: it never reads SKILL.md, so the instructions carry SKILL.md's
 # procedure in the tools' own terms - its rules, every status, missing:/improve:, the markers, the time, "When nothing
 # works" (KNOWN-ISSUES 441, 444). Many clients show them, some drop them, and Claude Code keeps 4 096 characters of
-# them (measured 2026-11-30): under 4 000 bytes. The rule of whose the words are stands in the tools' descriptions too,
-# which every client shows. A phrase SKILL.md has too is in its words: tests/contract.py checks it in both.
+# them (measured 2026-11-30): under 4 096 bytes, and what they gain next has to make its room (the line on the first
+# line's engine took what was left under 4 000, KNOWN-ISSUES 447). The rule of whose the words are stands in the
+# tools' descriptions too, which every client shows. A phrase SKILL.md has too is in its words: tests/contract.py
+# checks it in both.
 INSTRUCTIONS = """\
 read_url(url, ...) reads a page or a document; read(dir, file, from, chars) goes on in the files it left, dir the \
 folder on the answer's `files:` line.
@@ -127,6 +129,8 @@ beside this server's mcp_server.py) installs all (~0.5 GB download, no admin). T
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
+- The first line's engine: `reader:NAME` or `archive copy` is a public service's copy of the page; any other engine \
+ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, `chain.tried`.
 - content.md is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back), page.md the whole \
 page with its menus and links.
 - Markers stand where a page has a picture or tab, `[type · state · name]`: `[img #3 · 100x80 3K · alt] \

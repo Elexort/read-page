@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The first line's engine is explained** (KNOWN-ISSUES 447; the Haiku stress round for 0.5.3): five of eight
+  agents asked whether `defuddle` or `trafilatura` is local, what `(browser)` is, or whether a public reader had got
+  the address. SKILL.md says it in one line - `reader:NAME` or `archive copy` is a public service's copy of the
+  page, any other engine ran on this machine, `(browser)` on the page as this machine's headless browser drew it,
+  and every service asked is in `manifest.json`, `chain.tried` (row 448) -, the MCP server's instructions in short.
+  Measured on headless Haiku agents: sure that a `trafilatura (browser)` text was made on this machine 0 of 8
+  before, 8 of 8 with the line; where to learn who was asked 0 of 8, 8 of 8; and of 24 in a sandbox, asked by a
+  user whether the address went to a third party, 12 of 12 opened the manifest (7 of 12 before) and none said
+  "nowhere" while Jina had been asked (1 of 12 before).
+- **A long table's last rows are named as where they start** (KNOWN-ISSUES 447): the outline's `[rows · the last 10
+  of 132]` before the row's first cell read as the table's end - half of eight agents were unsure, two jumped
+  elsewhere. It says `[rows · the last 10 of 132 start here]`: 8 of 8 then took the line for the first of the ten.
 - **The manifest names every public service that was asked** (KNOWN-ISSUES 448): `chain.tried` named the reader or
   the archive whose answer the read weighed and nobody else - a reader that failed before the one that gave the
   text, and the archive a down host starts beside the readers and the read does not wait for, had the page's

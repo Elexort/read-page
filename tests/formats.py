@@ -2754,8 +2754,11 @@ try:
     r = run_read(p, env=env)
     lines = r.file("content.md").split("\n")
     head = r.text.split("── content.md", 1)[0]
-    named = re.findall(r"(?m)^ *(\d+) \[rows · the last 10 of (\d+)\] (.*)$", head)
-    check("326: a long sheet's last rows are named in the first answer's outline, by the line they start at - a "
+    # "the last 10 of 132" beside the row's first cell read as the table's end: half of eight agents were unsure whether
+    # the line shown was the first of the ten or the last, and two jumped elsewhere (STRESS-FINDINGS 57): the marker
+    # says they start here - 8 of 8 then took the line for the first of the ten and jumped to it (KNOWN-ISSUES 447)
+    named = re.findall(r"(?m)^ *(\d+) \[rows · the last 10 of (\d+) start here\] (.*)$", head)
+    check("326, 447: a long sheet's last rows are named in the first answer's outline, by the line they start at - a "
           "time series' newest are its last", len(named) == 1 and named[0][1] == "400"
           and "MONTH-390" in lines[int(named[0][0]) - 1] and "MONTH-390" in named[0][2],
           "%s\n%s" % (named, head[-600:]))

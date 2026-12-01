@@ -18,14 +18,16 @@ A model that reads with the server alone never reads SKILL.md. It has two things
 at `initialize` - many clients put them in the model's prompt, some drop them -, and the tools' descriptions, which
 every client shows. Claude Code (2.1.332) puts the instructions under "MCP Server Instructions" and keeps 4 096
 characters of them: a longer text ends `… [truncated]` (measured 2026-11-30 with a codeword after 4 KB of filler,
-which the model never saw; the server had sent it whole). So the instructions stay under 4 000 bytes, and
-`tests/contract.py` holds them there: "When nothing works", their last part, would be the first lost.
+which the model never saw; the server had sent it whole). So the instructions stay under 4 096 bytes - a byte
+count is never less than the characters -, and `tests/contract.py` holds them there: "When nothing works",
+their last part, would be the first lost. They are near it now: what they gain next has to make its room.
 
 - The instructions carry SKILL.md's procedure in the tools' own terms: its rules (answer from the
   text; whose the words are; nothing invented; no signing in or clicking; `allow_external` for a public page alone),
   every status and its step, what `missing:` and `improve:` ask (`readpage.py --setup`, beside `mcp_server.py`, is a
   shell command: the user's to run, or the model's if it has a shell, on the user's yes; a key is a paid service's),
-  `content.md` and `page.md`,
+  what the first line's engine tells (a public service's copy or this machine's own work, and that
+  `chain.tried` in manifest.json names every service asked; KNOWN-ISSUES 447), `content.md` and `page.md`,
   the markers, the time (and what to do when a client gives up on a call sooner) and "When nothing works". A phrase
   SKILL.md has too is in its words: `tests/contract.py` checks it in both, so an edit of one that leaves the other
   behind fails (KNOWN-ISSUES 441, 444).
