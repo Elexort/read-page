@@ -6,8 +6,10 @@ The public readers are asked in the order measured: Firecrawl, Jina, Exa,
 Tavily, then defuddle.md. A reader without its key is skipped, and a key goes only to its own
 service. The first reader with real text ends the chain, so no credit is spent after it; a wall,
 too little text, the service's own error or a slow reader moves on to the next one; a 404 the
-reader saw ends the chain. A site with its own API (Stack Exchange, npm, Hacker News, X through
-fxtwitter) is read through it without a flag; when the API fails, the ordinary path reads the page.
+reader saw ends the chain. A site with its own API (Stack Exchange, npm, Hacker News, PubMed) is
+read through it without a flag; a post on X is read by fxtwitter, which is not X's own service: a
+public reader, asked with --allow-external alone (KNOWN-ISSUES 449). When either fails, the
+ordinary path reads the page.
 """
 import gzip
 import http.server
