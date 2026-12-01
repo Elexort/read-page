@@ -9164,6 +9164,23 @@ def _in_site_header(html, at):
     return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
 
 
+_H1_TAG = re.compile(r"(?i)<(/?)(h1)(?=[\s>/])")
+
+
+def _page_h1(html):
+    """(where, words) of the page's first <h1> that is a tag of the page, or (-1, ""). One in a script's string, a
+    comment, a template, a <noscript>, a <textarea> or the <title> is none: opec.org's search script builds an h1 in
+    strings, the page has no other, and the script's own words stood on top of a press release - "# '; resultHtml +=
+    ' '; //resultHtml += ..." (KNOWN-ISSUES 464). The tags are the parser's (tabs.tag_scan), as _in_site_header's;
+    the words are the element's as _element_words reads them."""
+    html = html or ""
+    for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _H1_TAG, generic=False):
+        if name == "h1" and not closing:
+            at, words = _element_words(html[start:], "h1")
+            return (start, words) if at == 0 else (-1, "")
+    return -1, ""
+
+
 def _is_part(name, part):
     """Whether a name is a part of the title, by row 372's rule both ways: it holds half the part's words, and four
     fifths of its own are the part's."""
@@ -9187,7 +9204,7 @@ def page_title_on_top(text, html, url, title="", site=""):
     "# wsj.com" on top of articles (the review of 0.5.4's fourth part, I1, measured)."""
     if not (text or "").strip():
         return text, ""
-    at, h1 = _element_words(html, "h1")
+    at, h1 = _page_h1(html)
     h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
     try:
@@ -13637,6 +13654,7 @@ def read(args):
     # the page's headline on top of an extractor's text that says neither it nor the page's title (KNOWN-ISSUES 425),
     # once every signal has read the text as the extractor gave it; the pictures' lines are counted again, before a
     # tab's marker names a line of page.md (which is the text when the page is no page)
+    on_top = ""
     if (html and text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
         meta_now = manifest.get("page") or {}
@@ -13650,6 +13668,11 @@ def read(args):
         text = tabs.place_lines(text, page_view, tabs_info.get("page_long") or {})
     write_view(content_path, text or "")
     write_view(page_path, page_text if whole else (text or ""))
+    # what the status and the advice weigh is the text as the extractor gave it. The headline on top is the page's,
+    # and its words are none of the text's: with them a stub of three words read `ok` and no advice - PMC's step
+    # "Preparing to download ..." before a file, `empty` before row 425 (KNOWN-ISSUES 465)
+    lead = "# %s\n\n" % on_top if on_top else ""
+    judged = text[len(lead):] if lead and (text or "").startswith(lead) else text
 
     quality = {"defuddle": "high", "trafilatura": "high", "readability": "medium",
                "lynx": "medium", "w3m": "medium",
@@ -13691,7 +13714,7 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = login_state(html, text, f["status"], f["final"], url)
+    state, why = login_state(html, judged, f["status"], f["final"], url)
     trace("login", state=state or "-", why=why)
     if state == "weak":
         manifest["signals"]["login_hint"] = why
@@ -13713,7 +13736,7 @@ def read(args):
     # in the text are this skill's (a deck whose slides were all lost was `ok` on its 9 pictures' 60)
     doc_engine = str(engine or "").startswith("document")
     # ... and so are a PDF's page markers (KNOWN-ISSUES 325): a cut PDF of 30 words on two pages was no more `ok`
-    word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else text)
+    word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else judged)
     cut = bool(manifest["signals"].get("partial"))
     error_why = ""
     # an archive that is cut, damaged or no ZIP at all: what was read of it is the text
@@ -13769,10 +13792,10 @@ def read(args):
         # API *is* the answer (a DOI resolver returns 143 characters of citation metadata), and so
         # are a document's few words of its own (a DOCX that is one formula: `E = mc^2`)
         manifest["status"] = "empty"
-    elif is_page and source in ("http", "browser") and loading_stub(text):
+    elif is_page and source in ("http", "browser") and loading_stub(judged):
         # what the page shows is its loading message: the content its scripts fetch never came
         manifest["status"] = "empty"
-        manifest["signals"]["loading"] = loading_stub(text)
+        manifest["signals"]["loading"] = loading_stub(judged)
     else:
         manifest["status"] = "ok"
 
@@ -13989,7 +14012,7 @@ def read(args):
     # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
     # too, and read as a step left undone (STRESS-FINDINGS 45)
     weak_text = manifest["status"] in ("blocked", "empty", "error") or (
-        manifest["status"] == "ok" and bool(fragment or len(text or "") < 400))
+        manifest["status"] == "ok" and bool(fragment or len(judged or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
                      "blocked": blocked_http and weak_text,

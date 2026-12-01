@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **An `<h1` in a script's string is no headline** (KNOWN-ISSUES 464): the headline rule took the page's first
+  `<h1` wherever its letters stood. A press release of opec.org has no h1 of its own; its search script builds one
+  in strings, and the script's words went on top of the release: `# '; resultHtml += ' '; ...`. The page's h1 is
+  the first one that is a tag of the page - none in a script, a comment, a template, a `<noscript>`, a
+  `<textarea>` or the `<title>`. Of 2 099 saved pages 16 have such an `<h1` first; the line on top changes on 6
+  texts, all OPEC's (the re-read of the stress register for the pin).
+- **The status weighs the text the extractor gave, not the headline on top of it** (KNOWN-ISSUES 465): with the
+  title's words counted, a stub of three words read `ok` and no advice - PMC's step "Preparing to download ..."
+  before a supplementary PDF, `empty` in 0.5.3. The status, the login state, the loading stub and the weak-text
+  rule read the extractor's text again: of 557 saved texts that take a headline, every decision is 0.5.3's.
+- **Four older defects the pin's second stress round and the register's re-read found are planned first for the
+  next version**: a tab list that holds its own panel loses it (ESPN's standings: KNOWN-ISSUES 466), a many-dub
+  video cut at 20 s reads a dub's recognition as "the video's own" (467), a `next:` command longer than the room
+  kept for it still ends a block on a heading (468), and html2text splits a word in emphasis before a letter
+  written as an entity (`**caf é**` in page.md: 469).
 - **A service that is not the page's own site is asked only with `--allow-external`** (KNOWN-ISSUES 449): an X post
   was read through fxtwitter, a public service that is not X's, with no flag - for an address with a token in it too
   - while SKILL.md promised that without the flag nothing leaves the machine; 16 of 16 agents told a user that no
@@ -94,7 +109,8 @@
   and does not step back before a paragraph longer than a whole block, which is cut anyway. On 47 documents the
   least full first answer went from 47% of its room to 74%, the answers to read them all from 1 279 to 1 252,
   blocks cut in a sentence from 21 to 13; of 312 web pages 7 first answers changed, all longer. A block no longer
-  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453), nor tears a paragraph that fits a
+  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453; while its block fits beside the
+  `next:` command: row 468), nor tears a paragraph that fits a
   block where the blank line under that heading was the only end: it ends before the headings, keeping a quarter
   of its bytes at least (needless tears 7 and 8 on 47 documents and 312 pages, 9 and 8 before row 453).
 - **A continuation sends no address out, and one whose copy is gone says so** (KNOWN-ISSUES 442): a `--from`

@@ -1704,6 +1704,33 @@ try:
         seen.append(got[1])
     check("425: a `<header` a script's string, a comment or a template opens is no site's header: the h1 after it stays",
           seen == ["A stranger saved the bridge at dawn"] * 3, str(seen))
+    # ... and an `<h1` there is no headline of the page. A press release of opec.org has no h1 of its own; its search
+    # script builds one in strings, and the first `<h1` of the page being that string, the script's own words stood on
+    # top of the release: "# '; resultHtml += ' '; //resultHtml += ' '; ..." (KNOWN-ISSUES 464; the re-read of the
+    # stress register for 0.5.4). The page's first h1 is the first one that is a tag of the page
+    js_h1 = ("<script>function show(result) { var resultHtml = '<div class=\"card\">';\n"
+             "resultHtml += '    <h1 class=\"text-xl font-semibold\">';\n"
+             "resultHtml += '        <a href=\"' + linkPrefix + result.filename + '\">';\n"
+             "//resultHtml += '        <a href=\"' + linkPrefix + result.html + '\">';\n"
+             "resultHtml += '            ' + result.html + '';\nresultHtml += '        </a>';\n"
+             "resultHtml += '    </h1>';\nreturn resultHtml; }</script>")
+    release = "### 42nd Ministerial Meeting\n\n**Press Statement**\n\n" + body_p
+    got_js = on_top_site(release, "<html><head><title>Organization of the Example Exporting Countries</title></head>"
+                         "<body>%s<div><h3>42nd Ministerial Meeting</h3><p>x</p></div></body></html>" % js_h1,
+                         "https://www.oeec.example/pr-detail/628.html", "Organization of the Example Exporting Countries",
+                         "Organization of the Example Exporting Countries")
+    seen = []
+    for before in (js_h1, "<!-- <h1>The headline of last year</h1> -->", "<template><h1>{{ item.name }}</h1></template>",
+                   "<noscript><h1>Please enable JavaScript</h1></noscript>", "<textarea><h1>typed here</h1></textarea>"):
+        got = on_top_site(body_p, "<html><head><title>Bridge saved by a stranger | News Example</title></head><body>%s"
+                          "<article><h1>A stranger saved the bridge at dawn</h1><p>x</p></article></body></html>" % before,
+                          "https://news.example/a/5", "Bridge saved by a stranger | News Example", "")
+        seen.append(got[1])
+    check("464: an `<h1` in a script's string, a comment, a template, a <noscript> or a <textarea> is no headline: "
+          "nothing goes on top of a page that has no other and whose title is its site's name, and the page's own h1 "
+          "after one stays the headline",
+          got_js == (release, "") and seen == ["A stranger saved the bridge at dawn"] * 5,
+          "%r | %s" % (got_js[1][:60], seen))
     # a link's or a picture's address is no word of the text: Folha's "Erramos?" link held the article's address, whose
     # slug is its headline, and its pictures' addresses its date, so the text "said" its h1 and its title and neither
     # went on top of a text that holds neither - the headline was in no line of a live read (row 434's measurement by

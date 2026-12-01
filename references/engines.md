@@ -333,7 +333,10 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   A name is said by four fifths of its words, by its letters in a row, or by a line that is the name with a
   site's name around it (row 372's rule for a reader's text) - its links' addresses and its pictures aside; a
   title that is the site's name alone is no title (Medium's). 187 of 1 013 saved texts take such a line
-  (KNOWN-ISSUES 425).
+  (KNOWN-ISSUES 425). The h1 is the page's first that is a tag of the page: one in a script's string, a comment, a
+  template, a `<noscript>` or a `<textarea>` is none (opec.org's search script builds one in strings: row 464).
+  The line is the page's headline and no word of what the status weighs: the status, the login state and the
+  loading stub read the text as the extractor gave it (a stub of three words stays `empty`: row 465).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a
