@@ -4,9 +4,12 @@ name: detach
 # first answer and exits while a detached helper goes on with the rest). Does a helper a command starts detached outlive
 # the command and its step on GitHub's runners, and does the command return at once? It did in every shell of one
 # Windows machine it was tried on. tools/ci_detach.py starts the helpers and checks them; it
-# writes in the runner's temp folder alone. By hand only.
+# writes in the runner's temp folder alone. By hand, or by a push to the branch ci-detach (a workflow that has
+# never run cannot be started by hand from a branch).
 on:
   workflow_dispatch:
+  push:
+    branches: [ci-detach]
 
 env:
   PYTHONDONTWRITEBYTECODE: "1"
