@@ -9098,17 +9098,17 @@ def _name_words(s):
     return out
 
 
-def _says(head, name):
-    """Whether a text's first lines say a name: four fifths of its words are there, or all its letters in a row (a
-    Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a site's
-    name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's rule:
-    Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
+def _says(head, name, loose=True):
+    """Whether a text's first lines say a name: four fifths of its words are there (`loose`), or all its letters in a
+    row (a Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a
+    site's name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's
+    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
     words = re.findall(r"\w+", (name or "").casefold())
     if not words:
         return False
     have = re.findall(r"\w+", head.casefold())
     there = set(have)
-    if sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
+    if loose and sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
         return True
     named = _name_words(name)
     for line in head.split("\n"):
@@ -9118,28 +9118,65 @@ def _says(head, name):
     return False
 
 
-def page_title_on_top(text, html, url, title=""):
+# a title's parts: `Headline | Site`, `Site: Section - Headline`, `Headline - Section · Site` (KNOWN-ISSUES 425)
+_TITLE_SEP = re.compile("\\s+[|\\-–—:·»«/•~]+\\s+|\\s*\\|\\s*|\\s*::\\s*")
+_PAGE_PARTS = re.compile(r"(?i)<(/?)(header|article|main)(?=[\s>/])")
+
+
+def _in_site_header(html, at):
+    """Whether the place `at` of the page stands in a <header> and in no <article> or <main>: the site's header, where
+    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals")."""
+    depth = {"header": 0, "article": 0, "main": 0}
+    for m in _PAGE_PARTS.finditer(html, 0, max(0, at)):
+        depth[m.group(2).lower()] += -1 if m.group(1) else 1
+    return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
+
+
+def _is_part(name, part):
+    """Whether a name is a part of the title, by row 372's rule both ways: it holds half the part's words, and four
+    fifths of its own are the part's."""
+    own, named = _name_words(name), _name_words(part)
+    return bool(own) and 2 * len(own & named) >= len(named) and 5 * len(own & named) >= 4 * len(own)
+
+
+def page_title_on_top(text, html, url, title="", site=""):
     """An extractor's text with the page's headline on top when its first 30 lines say neither the page's <h1> nor its
     title (KNOWN-ISSUES 425), and the line put there ("" when none). defuddle holds the title apart and leaves out an
     h1 outside the page's main part - Wanderlog's question was in no line, a news article began with its picture or
     its first paragraph -, trafilatura a dictionary page's word: 200 of 1 014 saved reads of the walls corpus. The h1
-    is what the page shows; the title stands in when the page has none, when the h1 is the address's own words (a
-    home page's logo: "wp.pl") or shares no word with the title (a widget's heading: "Redakcja poleca:")."""
+    is what the page shows; the title stands in when the page has none, when the h1 is the site's - the address's own
+    words (a home page's logo: "wp.pl"), the site's name (og:site_name), an h1 in the site's <header> (Lobsters,
+    PEP 686), a tagline that shares no word with the title's first part and is not its last (crates.io's "The Rust
+    community's crate registry" for serde, a section's "World") - unless it is the title's first part itself, or it
+    shares no word with the title (a widget's heading: "Redakcja poleca:"). Nothing goes on top when the text says
+    the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`
+    (the review of 0.5.4's second part, m1)."""
     if not (text or "").strip():
         return text, ""
-    h1 = re.sub(r"\s+", " ", first_heading(html)).strip()[:300]
+    at, h1 = _element_words(html, "h1")
+    h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
     # the first 30 lines content.md will have: its lines are cut at 1 998 characters when it is written, and a text of
     # a single line of megabytes gave its whole length to the pairs of letters
     head = "\n".join(answer.split_long_lines(text[:30 * answer.LINE_CHARS]).split("\n")[:30])
     if _says(head, h1) or _says(head, title):
         return text, ""
+    parts = [p.strip() for p in _TITLE_SEP.split(title) if p.strip()]
+    first = title.split("|")[0].strip() if "|" in title else (parts[0] if parts else "")
+    if first and first != title and len(re.findall(r"\w+", first)) >= 2 and _says(head, first, loose=False):
+        return text, ""                                     # in a row or a line: PEP 686's words stand apart in its text
     words = _name_words(h1)
     try:
         host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
     except ValueError:                                         # an address Python will not split ("http://[::1")
         host = set()
-    if not words or words <= host or (title and not words & _name_words(title)):
+    named = _name_words(site)
+    tagline = len(parts) > 1 and not words & _name_words(parts[0]) and not _is_part(h1, parts[-1])
+    # an h1 that is the title's first part is the page's headline wherever it stands: Estadão's, FAZ's, Yonhap's
+    # articles keep theirs in a <header> outside <article> (the title would add " | FAZ")
+    own = (bool(first) and _is_part(h1, first)) or (len(parts) > 1 and _is_part(h1, " ".join(parts[:-1])))
+    if (not words or words <= host or (title and not words & _name_words(title))
+            or not own and ((named and words <= named) or tagline or _in_site_header(html, at))):
         h1 = title if _name_words(title) else ""
     if not h1:
         return text, ""
@@ -13550,7 +13587,8 @@ def read(args):
     # tab's marker names a line of page.md (which is the text when the page is no page)
     if (html and text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
-        text, on_top = page_title_on_top(text, html, f.get("final") or url, (manifest.get("page") or {}).get("title"))
+        meta_now = manifest.get("page") or {}
+        text, on_top = page_title_on_top(text, html, f.get("final") or url, meta_now.get("title"), meta_now.get("site"))
         if on_top:
             manifest["chain"]["tried"].append("title")
             picture_lines([e for e in manifest.get("images") or [] if isinstance(e, dict)], text, page_text)

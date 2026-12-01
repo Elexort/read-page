@@ -1527,6 +1527,42 @@ try:
         seen.append(got[0].startswith(want) or (got[0], want))
     check("425: the h1 stands on top, the title for a logo or a widget's h1; a text that says it gets nothing",
           all(x is True for x in seen), str([x for x in seen if x is not True])[:200])
+    # the site's h1 is no headline: its name or tagline in the site's <header>, in og:site_name, or sharing no word with
+    # the title's first part - Lobsters, PEP 686, crates.io's hero for serde, a section's "World" - and nothing goes on
+    # top where the text says the title's first part (Node's "## File system"); the review of 0.5.4's second part, m1
+    def on_top_site(text, html, url, title, site):
+        try:
+            return on_top(text, html, url, title, site)
+        except TypeError:                                    # the step before it took no site's name
+            return on_top(text, html, url, title)
+    body_p = "\n\n".join("Paragraph %d of the page's own text, the words an extractor kept." % i for i in range(1, 6))
+    seen = []
+    for html_t, title_t, site_t, text_t, want in (
+            ("<header><h1>Node.js v26.13.0 documentation</h1></header><div id='c'>", "File system | Node.js v26.13.0 "
+             "Documentation", "", "## File system\n\n" + body_p, "## File system"),
+            ("<header><nav></nav><h1>The Rust community's crate registry</h1></header><main>", "serde - crates.io: Rust "
+             "Package Registry", "", "### Stats Overview\n\n" + body_p, "# serde - crates.io: Rust Package Registry"),
+            ("<header><h1 data-pagefind-ignore>Python Enhancement Proposals</h1></header><main>", "PEP 686 – Make UTF-8 "
+             "mode default | peps.python.org", "Python Enhancement Proposals (PEPs)", "Table of Contents\n\n## Abstract"
+             "\n\nThis PEP proposes enabling UTF-8 mode by default.\n\n" + body_p,
+             "# PEP 686 – Make UTF-8 mode default | peps.python.org"),
+            ("<header><h1 id='logo'>Lobsters</h1></header><main>", "What are you doing this weekend? | Lobsters",
+             "Lobsters", body_p, "# What are you doing this weekend? | Lobsters"),
+            ("<header><h1>The Daily Planet</h1></header><article>", "Superman saves the day | The Daily Planet", "",
+             body_p, "# Superman saves the day | The Daily Planet"),
+            ("<h1>World</h1><article>", "Bridge saved by a stranger | World | News Example", "", body_p,
+             "# Bridge saved by a stranger | World | News Example"),
+            ("<header><a href='/'>TS</a></header><main><a href='/d'>Docs</a><h1>Narrowing</h1>",
+             "TypeScript: Documentation - Narrowing", "", body_p, "# Narrowing"),
+            ("<main><h1>Reactivity Fundamentals</h1>", "Reactivity Fundamentals | Vue.js", "Vue.js", body_p,
+             "# Reactivity Fundamentals"),
+            ("<h1 id='firstHeading'><span>Africans</span></h1>", "Africans - Wikizionario", "", body_p, "# Africans")):
+        got = on_top_site(text_t, "<html><head><title>%s</title></head><body>%s<p>x</p></body></html>" % (
+            title_t, html_t), "https://site.example/a", title_t, site_t)
+        seen.append(got[0].split("\n")[0] == want or (got[0].split("\n")[0], want))
+    check("425: a site's name, tagline or section in the h1 gives way to the title, nothing goes on top where the text "
+          "says the title's first part; TypeScript's, Vue's and a wiki's headwords stay",
+          all(x is True for x in seen), str([x for x in seen if x is not True])[:300])
     # the text is not cut into content.md's lines yet: a single line of 16 MB is looked at in its first lines alone
     t_big = time.perf_counter()
     got = on_top("这是一个没有空格的很长的句子用来检查切分" * 400000, "<title>标题</title><h1>完全不同的标题</h1>",

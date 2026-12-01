@@ -57,8 +57,10 @@
 - **The page's headline on top of a text that leaves it out** (KNOWN-ISSUES 425): defuddle leaves out an h1 outside
   the page's main part, so Wanderlog's question was in no line and a news article began with its picture or its
   first paragraph; trafilatura left out a dictionary page's word. An extractor's text whose first 30 lines say
-  neither the page's h1 nor its title gets the h1 on top (the title for a logo's or a widget's h1, or a page with
-  none). 189 of 1 013 saved texts take such a line, each read through; none gets a second headline.
+  neither the page's h1 nor its title gets the h1 on top - the title where the h1 is the site's (its logo, its
+  name, its header's tagline: Lobsters, PEP 686, crates.io's hero) or a widget's, or the page has none -, and
+  nothing where the text says the title's first part (Node's fs page). 187 of 1 013 saved texts take such a line,
+  each read through.
 - **A block ends where a paragraph does, in a PDF's text too, and a first answer stays full** (KNOWN-ISSUES 428):
   a block stepped back only to a blank line, and a PDF's text has one only between pages, so a 125-byte `files:`
   line cut a PDF's first answer from 80 lines to 41. A block now also ends where a hard-wrapped paragraph ends,
