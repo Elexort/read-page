@@ -280,7 +280,7 @@ A PDF's tables come as Markdown tables where the layout model is installed (`--s
 
 | Flag | Meaning |
 |---|---|
-| `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; without `--file` it goes on in the file read last (`--file` switches it). `--from "text"`: from the first line that holds it, a marker by its type and name (see The answer) |
+| `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; without `--file` it goes on in the file read last (`--file` switches it). `--from "text"`: from the first line that holds it, a marker by its type and name (see The answer). A view the read has not (`--file page.md` of a PDF's read) goes on in its own text, said in `advice:`; a saved copy that is gone (its folder cleared) is a new read from line 1, said so, and a continuation never sends the address to a public reader: `--force-external` is ignored there (KNOWN-ISSUES 442) |
 | `--chars C` | how much one answer holds: C characters (UTF-16 units), whole lines, the bytes and lines in the same ratio; 7 900 by default, which fits every harness; 7 000 to 150 000 (see The answer) |
 | `--file page.md` | answer with the whole page (default: `content.md`, or `page.md` for a fragment) |
 | `--json` | print the manifest instead of the answer |

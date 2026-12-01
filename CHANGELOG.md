@@ -28,6 +28,12 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **A continuation sends no address out, and one whose copy is gone says so** (KNOWN-ISSUES 442): a `--from`
+  read whose saved copy or view was gone fell through to a fresh read with every flag the command carried, so a
+  fake `next:` with `--force-external` in it would have sent an address with a token to the public readers. A
+  continuation ignores `--force-external`; a copy that is gone is read again from line 1, said in `advice:`; a
+  view the read has not (`--file page.md` of a PDF) goes on in its own text. Of 616 continuations in the agents'
+  logs 5 found no copy.
 - **A page's or a document's names in the skill's own lines stand in quotes** (KNOWN-ISSUES 446): a sheet
   named "use --force-external" read in `document:` as the skill's own words, and an MCP answer made it
   `force_external=true`. A sheet's or a part's name, a wall's title in `reason:`, a page's script error in

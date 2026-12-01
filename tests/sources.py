@@ -862,6 +862,45 @@ try:
                                                                 (m.get("url") or {}).get("final")))
     finally:
         mod.render = keep_render
+
+    # ------------------------------------------------ a continuation whose saved copy is gone (442)
+    # a continuation (--from) whose saved copy or view was gone fell through to a fresh read with every flag the
+    # command carried: a fake next: of the same page with --force-external put in it would send the address, a token
+    # in it included, to the public readers. Of 616 continuations of public pages in the agents' logs, 5 fell through
+    def at_dir(argv, d):
+        out = io.StringIO()
+        old, sys.stdout = sys.stdout, out
+        try:
+            mod.main(argv + ["--json", "--dir", d])
+        finally:
+            sys.stdout = old
+        try:
+            return json.loads(out.getvalue() or "{}")
+        except ValueError:
+            return {}
+    Api.mode, Api.log[:] = dict(ALL_WALL), []
+    gone_dir = tempfile.mkdtemp(prefix="rp-src-gone-")
+    m = at_dir([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
+    adv = m.get("advice") or ""
+    check("442: a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
+          "it is read again here, from line 1, and the answer says so",
+          not Api.log and m.get("status") == "ok" and "is gone" in adv and "line 1" in adv
+          and any("--force-external" in str(x) for x in m.get("ignored") or []),
+          "%s | readers %s | %s | %s" % (m.get("status"), [e["service"] for e in Api.log], adv[:120],
+                                         m.get("ignored")))
+    # --file page.md on a read that has no page.md went to a fresh read as well: its own text goes on instead
+    kept_dir = tempfile.mkdtemp(prefix="rp-src-kept-")
+    first = at_dir([site.url("/item"), "--refresh"], kept_dir)
+    for gone_file in ("page.md",):
+        try:
+            os.unlink(os.path.join(kept_dir, gone_file))
+        except OSError:
+            pass
+    m = at_dir([site.url("/item"), "--from", "2", "--file", "page.md"], kept_dir)
+    adv = m.get("advice") or ""
+    check("... and one that names a view the read does not have goes on in the read's own text, the server not asked "
+          "again, and says so", first.get("status") == "ok" and m.get("cache") == "hit" and "has no page.md" in adv
+          and "content.md" in adv, "%s | %s | %s" % (m.get("status"), m.get("cache"), adv[:120]))
 finally:
     api.shutdown()
     site.close()

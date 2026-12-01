@@ -12207,10 +12207,31 @@ def read(args):
         # given still point at the same text
         saved = args.dir or page_dir(url)
         prev = load_manifest(saved)
-        if prev and os.path.isfile(os.path.join(saved, answer_view(prev, saved, args.file, True))):
+        view = answer_view(prev, saved, args.file, True) if prev else ""
+        if prev and args.file and not os.path.isfile(os.path.join(saved, view)):
+            # --file page.md on a read that has none (a PDF's, a document's): the read's own text goes on, said so -
+            # it went to a fresh read with every flag the command carried (KNOWN-ISSUES 442)
+            own = answer_view(prev, saved, "", True)
+            if os.path.isfile(os.path.join(saved, own)):
+                prev["advice"] = ("this read has no %s: its text is %s, which this answer goes on in" % (view, own)
+                                  + ("; " + prev["advice"] if prev.get("advice") else ""))
+                args.file = view = own
+        if prev and os.path.isfile(os.path.join(saved, view)):
             prev["dir"] = saved
             prev["cache"] = "hit"
             return finish(saved, prev, t0, args)
+        # the saved copy is gone - its folder cleared, or no read under this address: the page is read again from line
+        # 1, its line numbers no longer the ones the continuation counted, and the answer says so
+        args.gone_copy = ("the saved copy this continuation (--from) went on in is gone: this is a new read of the "
+                          "page, its lines from line 1")
+        args.from_line, args.from_text = 0, ""
+    if args.from_line and args.force_external or getattr(args, "gone_copy", "") and args.force_external:
+        # a continuation sends no address to the public readers: a fake next: of the same page with --force-external
+        # put in it would send the address, a token in it included, out - of 616 continuations of public pages in the
+        # agents' logs 5 found no copy, none with the flag (KNOWN-ISSUES 442)
+        args.force_external = False
+        args.ignored.append("--force-external (a continuation sends no address to a public reader: read the page "
+                            "again without --from, on the user's word)")
     if local:
         args.refresh = True                  # a file is read as it is now; it may have changed
     trace("start", url=url, alternate=args.alternate, force=args.force_external,
@@ -13912,6 +13933,10 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         # this call's left-out flags: the answer and --json say so, the saved manifest does not
         # (a later call from the cache did not have them)
         public["ignored"] = list(args.ignored)
+    if getattr(args, "gone_copy", ""):
+        # a continuation whose saved copy was gone was read again from line 1 (KNOWN-ISSUES 442): this answer says so,
+        # the saved manifest does not
+        public["advice"] = args.gone_copy + ("; " + public["advice"] if public.get("advice") else "")
     if ocr is not None:
         # the picture's text is this call's answer; --json carries it for MCP, the file does not
         public["ocr"] = {k: v for k, v in ocr.items() if k != "text" or as_json}
