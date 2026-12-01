@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+## 0.5.4 - 2026-12-01
+
+What 0.5.4 brings, for a user and for the agent that reads with it:
+
+- **One rule for who is asked.** A service that is not the page's own site is a public reader, asked with
+  `--allow-external` alone - fxtwitter for a post on X too, which used to be asked with no flag - and, for an
+  address that may carry a secret, only with `--force-external`, on the user's word; a continuation (`--from`)
+  never takes that flag, so no such address goes out from it. The manifest's `chain.tried` names every reader
+  and archive that was asked, whether its answer was used, failed or not waited for, and SKILL.md and the MCP
+  server say in one line what the first line's engine tells.
+- **The page's own words, whole.** The headline goes on top of a text whose extractor left it out (the page's, not
+  the site's name, and no line of a script); letters, quotes and dashes a page writes as entities stay as they
+  are in page.md, and a word in bold or italics is whole there; names shown at another width and table cells that
+  hold a link are in the text; an accordion's open sections are shown, and a tab list that holds its own panel
+  keeps it (ESPN's standings were lost); a phone's copy of a block is not shown twice beside the desktop's.
+- **Walls, errors and documents told apart.** A challenge with an empty body goes to the browser before a reader
+  (EUR-Lex's PDFs and law pages read on this machine), a session cookie a page's script sets reaches the server,
+  a 5xx page that says "Something went wrong" is the server's error and no wall, and a wall's or a missing page's
+  sentence is found with a typographic apostrophe or hyphen too.
+- **A video in its speaker's own words.** yt-dlp gives the video's info before its tracks, so a video with a
+  recognition for each of twenty dubs, cut at its 20 s, is still read in the speaker's track and named with its
+  channel and date (an English tutorial came as an Arabic dub's, called "the video's own"); a track whose kind
+  is not known is never called so, and an address shared from a playlist (`watch?v=...&list=...`) reads its
+  own video, not the playlist's first.
+- **Answers cut where a reader would cut.** A block ends where a paragraph does - in a PDF's hard-wrapped text
+  too, whose first answer no longer stops at half its room - and not on a heading whose paragraphs open the
+  next one, however long the command under `next:` is; a long table's last rows are named as where they start;
+  a page's or a document's names in the skill's own lines stand in quotes.
+- **What a page cannot slow down any more.** The rewrites before the extractors read a page in one pass, however
+  many tags it leaves open; an old curl_cffi is told by any metadata beside it; no helper starts in the instant
+  a read ends; a hybrid CPU's slower cores are known from the layout model's load.
+
+The development log of the version follows.
+
 - **A page of many tab lists is marked in linear time** (KNOWN-ISSUES 458; the reviewer's tenth part): the tab
   rule asked whether a place met an edit already by looking at every edit of the page, the square of a page's
   lists - 3 200 of them took 5.3 s. An edit is kept by the 4 KB stretches it touches: 0.4 s, and every one of
