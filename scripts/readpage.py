@@ -8496,6 +8496,15 @@ PDF_WINDOW_MORE = 3.0
 # the end of its block's work, each round of it stopping at that end (KNOWN-ISSUES 400): counted from the answer's start
 # it never ran where the model's start alone took the 3 s (two slow cores: about 3.5 s)
 PDF_WINDOW_AHEAD = 3.0
+# The read's own first answer lays out the document's tables in reading order from its block on, with the model's own
+# budget (pdf_tables: PDF_TABLES_SECONDS at its pace, row 283), before it prints - 0.5.2's whole-document pass: an agent
+# that reads the file itself finds the tables it found then. Laying out the first answer's pages alone, GPT-3's file
+# held 1 table of 44 after it, its read to the end took 2-4 times as long and its lines moved (KNOWN-ISSUES 400). None,
+# the default: that budget; a number of seconds: the first answer's block, then this long ahead as a continuation
+# does - 0, its block alone (a sooner first answer, fewer tables in the file: the trade, the maintainer's call). The
+# markers, waiting: and the continuations are the same in both modes; tests/formats.py runs a copy set to 0
+PDF_FIRST_AHEAD = None
+PDF_TABLES_LATER = "its tables laid out when printed"        # a waiting page's marker (KNOWN-ISSUES 400)
 OCR_WINDOW_SECONDS = 30.0      # an answer's OCR, its rounds together (OCR_TIMEOUT a page, as before)
 OCR_PAGE_CHARS = 1500          # what a page's reading is taken to hold before any was read (a round's count of pages)
 # What one page's OCR takes beside the read, side by side with others (to be measured: KNOWN-ISSUES 400); the pages
@@ -8570,6 +8579,10 @@ def pdf_window_start(doc, pages, labels, model, scan=False):
         todo = [p for p in range(1, n + 1) if p not in set(unread)]
         W["tables"] = {"todo": todo, "likely": [p for p in todo if pdf_table_page(None, pages[p - 1], drawings=False)],
                        "done": [], "n": 0, "asked": 0, "secs": 0.0, "heavy": [], "stopped": [], "error": "", "of": n}
+        # a page whose tables wait says so where an agent that reads the file itself meets it: until an answer prints
+        # it, content.md holds its table one cell a line (the marker goes once it is laid out)
+        for p in W["tables"]["likely"]:
+            says.setdefault(p, PDF_TABLES_LATER)
     trace("pdf.window", pages=n, ocr=page_ranges(O["todo"]), tables=len((W.get("tables") or {}).get("todo") or []),
           found=page_ranges(found), broken=page_ranges(broken), repaired=page_ranges(repaired))
     return says, W
@@ -8691,11 +8704,12 @@ def pdf_splice(lines, marks, blocks):
     return "\n".join(out), sorted(edits)
 
 
-def pdf_window_tables(path, doc, W, want, by=None):
+def pdf_window_tables(path, doc, W, want, by=None, printed=None):
     """The layout model's look at these pages (from 1), a window's (pdf_tables, `only`): {page: (its text with its
     tables, None - its marker says what it said)} for the pages laid out. A page looked at is done whatever came, but
     one the time did not reach (`late`: it waits for the next answer that prints it); W's tables keep the counts.
-    `by`: a look-ahead round's end (pdf_tables): the pages it did not reach wait, unnamed - no answer printed them."""
+    `by`: a look-ahead round's end (pdf_tables). `printed`: the pages the answer prints (all of `want` when None) - of
+    those the time did not reach, only these are named late (printed one cell a line); the others wait, unnamed."""
     T = W["tables"]
     plain = [""] * W["pages"]
     for p in want:
@@ -8711,10 +8725,8 @@ def pdf_window_tables(path, doc, W, want, by=None):
     # again tries again
     late = set(info.get("left") or []) - heavy - stopped
     T["todo"] = [p for p in T["todo"] if p not in set(want) or p in late]
-    if by is None:
-        T["late"] = sorted((set(T.get("late") or []) - set(want)) | late)
-    else:
-        T["late"] = sorted(set(T.get("late") or []) - (set(want) - late))
+    shown = set(want) if printed is None else set(printed)
+    T["late"] = sorted((set(T.get("late") or []) - (set(want) - late)) | (late & shown))
     T["heavy"] = sorted(set(T["heavy"]) | heavy)
     T["stopped"] = sorted(set(T["stopped"]) | stopped)
     T["done"] = sorted(set(T["done"]) | set(info.get("pages") or []))
@@ -8781,7 +8793,7 @@ def pdf_window_ahead(W, after, tried):
     return [p for p in tt if p in batch], [p for p in oo if p in batch], [p for p in pp if p in batch]
 
 
-def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, first=False):
+def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, first=False, fresh=False):
     """The rounds of a window's work on a PDF's text (pdf_window): the window an answer from `start` prints is
     measured (answer.render), the pages it touches that wait are laid out by the model and read by OCR, their new
     parts put in their places, and the window measured again - a page laid out is shorter, a page read longer -,
@@ -8789,7 +8801,10 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, fir
     is up or PDF_WINDOW_ROUNDS have run. --download takes every page at once. A round of OCR reads as many pages as
     the block's room left holds by what a page read held so far (OCR_PAGE_CHARS before any), at most as many side by
     side as ocr_width says. The read's `first` answer reads OCR_MAX_PAGES pages by OCR at most, as the old code did
-    (reading all its room held, a scan's first answer came later than before). A continuation that did work for its
+    (reading all its room held, a scan's first answer came later than before); the read's own (`fresh`, not a saved
+    copy's) lays out the document's tables in reading order from its block on with the model's own budget before it
+    prints, 0.5.2's pass (PDF_FIRST_AHEAD: a number makes it its block and that long ahead). A continuation that did
+    work for its
     own pages goes on with the pages after its block, in reading order (pdf_window_ahead), for PDF_WINDOW_AHEAD
     seconds of its own counted from the end of its block's work, each round of it stopping at that end - no page
     starts after it, those it does not reach wait: the next answers find them done (when each did its own, a read to
@@ -8830,14 +8845,21 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, fir
             oo = [p for p in want if p in set(O.get("todo") or [])]
             pp = [p for p in want if p in set(P.get("todo") or [])]
             waiting = sorted((set(tt) | set(oo) | set(pp)) - tried_late)
+            # the read's own first answer: the document's tables in reading order from its block on, with the model's
+            # own budget, before it prints - 0.5.2's pass (PDF_FIRST_AHEAD); the pages it does not reach wait
+            sweep = (fresh and rnd == 0 and PDF_FIRST_AHEAD is None and not budget.unlimited()
+                     and bool(T.get("todo")) and bool(want))
+            if sweep:
+                tt = [p for p in T["todo"] if p >= want[0] and p not in tried_late]
             past_block = False
-            if not waiting and worked and not first and not budget.unlimited():
-                if t_ahead is None:
-                    t_ahead = now() + PDF_WINDOW_AHEAD     # the look-ahead's own time, from the end of the block's work
+            if (not waiting and worked and (not first or fresh and PDF_FIRST_AHEAD is not None)
+                    and not budget.unlimited()):
+                if t_ahead is None:                        # the look-ahead's own time, from the end of the block's work
+                    t_ahead = now() + (PDF_FIRST_AHEAD if first else PDF_WINDOW_AHEAD)
                 if now() < t_ahead:
                     tt, oo, pp = pdf_window_ahead(W, _page_of(marks, last), tried_late)   # the next answers' pages
                     past_block = bool(tt or oo or pp)
-            if not (waiting or past_block) or rnd == PDF_WINDOW_ROUNDS:
+            if not (waiting or past_block or sweep) or rnd == PDF_WINDOW_ROUNDS:
                 break
             if not budget.unlimited() and (budget.left() < 1.0 or not past_block and rnd
                                            and now() - t_start >= PDF_WINDOW_MORE):
@@ -8849,7 +8871,8 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, fir
                 stack.callback(doc.close)
             new, left_before = {}, pdf_window_left(W)
             if tt:
-                new.update(pdf_window_tables(at, doc, W, tt, by=t_ahead if past_block else None))
+                new.update(pdf_window_tables(at, doc, W, tt, by=t_ahead if past_block else None,
+                                             printed=[] if past_block else want if sweep else None))
                 tried_late |= set(tt) & set(T.get("todo") or [])
             # a look-ahead's round of OCR starts only with the time a round took left before its end
             if oo and (budget.unlimited() or t_ocr < OCR_WINDOW_SECONDS) and not (past_block and
@@ -8900,6 +8923,8 @@ def pdf_window_text(raw, W, text, view, start, chars, public, hint, workdir, fir
             blocks = {}
             for p, (t, said) in new.items():
                 was = pdf_mark_says(lines[marks[p - 1] - 1], labels.get(p, ""))
+                if said is None and was == PDF_TABLES_LATER and p not in set(T.get("todo") or []):
+                    was = ""                           # its tables are laid out: the marker that they wait goes
                 blocks[p] = pdf_page_block(p, t, labels, {p: was if said is None else said})
             text, edits = pdf_splice(lines, marks, blocks)
             rounds.append(edits)
@@ -9056,9 +9081,46 @@ def pdf_window_signals(manifest, W, text=None, workdir=""):
     base = W.get("advice") or ""
     if "advice" in W:
         manifest["advice"] = "; ".join(x for x in (said, base) if x)
+    waiting = pdf_window_waiting(W, text)
+    if waiting:
+        manifest["waiting"] = waiting
+    else:
+        manifest.pop("waiting", None)
 
 
-def pdf_window(workdir, manifest, view, start, chars, hint, first=False):
+def pdf_window_waiting(W, text=None):
+    """The header's `waiting:` line (KNOWN-ISSUES 400), for an agent that reads the file itself: the pages that still
+    wait for an answer to print them - their tables, a scan's text, their pictures' text -, what content.md holds of
+    them until then, the step that gets them, and that it moves the lines after them; "" when none waits (the
+    outline's line numbers are final then)."""
+    T, O, P = W.get("tables") or {}, W.get("ocr") or {}, W.get("pics") or {}
+    late = set(T.get("late") or []) & set(T.get("todo") or [])
+    tables = sorted((set(T.get("todo") or []) & set(T.get("likely") or [])) - late)
+    scans = sorted(set(O.get("todo") or []))
+    pics = sorted(set(P.get("todo") or []) - set(scans))
+    if not (tables or scans or pics):
+        return ""
+
+    def pages(ps):
+        many = len(ps) > 1
+        said = page_ranges(ps)
+        return "%s %s" % ("pages" if many else "page", said if len(said) <= 60 else "%d-%d (%d of them)" % (
+            ps[0], ps[-1], len(ps)))
+    what = []
+    if tables:
+        what.append("the tables of %s (content.md has them one cell a line)" % pages(tables))
+    if scans:
+        what.append("the text of the scanned %s (none in content.md yet)" % pages(scans))
+    if pics:
+        what.append("the pictures' text of %s" % pages(pics))
+    first = min(tables + scans + pics)
+    marks = pdf_marks((text or "").split("\n")) if text else []
+    step = "next:, or --from %d (page %d's line)" % (marks[first - 1], first) if marks else "next:"
+    return ("%s wait until an answer prints them - read them with %s; an answer that prints them moves the lines "
+            "after them" % ("; ".join(what), step))
+
+
+def pdf_window(workdir, manifest, view, start, chars, hint, first=False, fresh=False):
     """A PDF's pages that wait for the answer that prints them (pdf_window_start), done before it prints them: the
     window from `start` in `view` (content.md or page.md, the same text for a document), its pages laid out and read
     (pdf_window_text; `first`: the read's first answer, not a continuation), both files written anew and the lines'
@@ -9088,7 +9150,7 @@ def pdf_window(workdir, manifest, view, start, chars, hint, first=False):
     before = (len((W.get("tables") or {}).get("todo") or []), len((W.get("ocr") or {}).get("todo") or []))
     try:
         text, rounds, start, stop, W["shown"] = pdf_window_text(raw, W, text, view, start, chars, public, cli_next_for(
-            argparse.Namespace(url="", dir=""), chars) if hint is None else hint, workdir, first=first)
+            argparse.Namespace(url="", dir=""), chars) if hint is None else hint, workdir, first=first, fresh=fresh)
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("pdf: window", e)
         trace("pdf.window", error=short_reason(e, 160))
@@ -14706,7 +14768,8 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
             start = line_from(manifest, view, start)         # a number an earlier answer named, where it pointed
         if manifest.get("_pdfwin"):
             # a PDF's pages this answer prints that wait for it are laid out and read first (KNOWN-ISSUES 400)
-            manifest, start, waits_at = pdf_window(workdir, manifest, view, start, chars, hint, first=not continuing)
+            manifest, start, waits_at = pdf_window(workdir, manifest, view, start, chars, hint, first=not continuing,
+                                                   fresh=not continuing and manifest.get("cache") != "hit")
             if quote:
                 start = start_of(workdir, manifest, view, quote) or start      # the quote where its page has it now
             manifest["elapsed_ms"] = int((now() - t0) * 1000)                 # the header's time has the work in it

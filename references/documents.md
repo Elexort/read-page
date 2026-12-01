@@ -192,31 +192,40 @@ called 26 broken (two court filings', four made ones), none of 2 388 good pages;
 
 ## Long steps window by window
 
-A PDF's tables (the layout model: a process's load of 0.7-0.8 s, then 0.14-1.0 s a page) and its pages OCR reads (1-4
-s a page) ran for the whole document, up to the read's time, before the first answer: GPT-3's 33 table pages took
-7-11 s here, and an agent that saw from the first answer that the document was not what it needed waited for all of
-them; a scan's OCR stopped at its third page and the rest of the scan was not in the text at all, `--download` too.
-They run now for the pages an answer prints, before it prints them (KNOWN-ISSUES 400): the read's own PDF of more than
-one page, read by PyMuPDF. The first read writes every page's text - a table page one cell a line, a page OCR is to read
-under `[page · a scan, read by OCR when printed · 9]` - and the answer's block is measured; the pages it touches that
-wait are laid out by the model's processes (as many as the CPUs and the memory hold, above) and read by OCR (a round of
-as many pages side by side as 85 % of the CPUs and 80 % of the free memory hold, at most what the block's room left
-holds by what a page read held so far, and one more), their new text put in their place, and the block measured again
-- a page laid out is shorter, a page read longer -, until none of its pages waits; a later round starts only while the
-window's work has taken under 3 s, and where the block still reaches a page that waits the answer ends before it (its
-`next:` is that page's line, the next answer reads it: an answer prints no page that waits but the one it starts in,
-when that one's time ran out, and the advice says so). A continuation (`--from`, `next:`, MCP's `read()`) does the same
-for the pages it prints, from the saved copy (`raw.pdf` is in the folder); `--download` does every page in the first
-read. A scan's first answer is read in the read itself: its status and words are its readings'.
+A PDF's tables (the layout model: a process's load of 0.7-0.8 s, then 0.14-1.0 s a page) are laid out by the first
+read, before the first answer, in reading order with the model's own budget and pace (above): what it reached then is
+in content.md for an agent that reads the file itself. Before, what that budget did not reach stayed one cell a line
+for good (on two slow cores GPT-3's file held 15 of its 44 tables), and a scan's OCR stopped at its third page, the
+rest of the scan not in the text at all, `--download` too. Those pages wait now for the answers that print them
+(KNOWN-ISSUES 400): the read's own PDF of more than one page, read by PyMuPDF. A waiting page says so in its marker -
+`[page · its tables laid out when printed · 37]`, `[page · a scan, read by OCR when printed · 9]` -, and the header's
+`waiting:` line names the waiting pages, what content.md holds of them until then (tables one cell a line, a scan's
+pages no text) and the step that gets them: `next:`, or `--from LINE`, which moves the lines after them. Where nothing
+waits - the usual case on a fast machine - the outline's line numbers are final.
+
+An answer's block is measured; the pages it touches that wait are laid out by the model's processes (as many as the
+CPUs and the memory hold, above) and read by OCR (a round of as many pages side by side as 85 % of the CPUs and 80 % of
+the free memory hold, at most what the block's room left holds by what a page read held so far, and one more), their
+new text put in their place, and the block measured again - a page laid out is shorter, a page read longer -, until
+none of its pages waits; a later round starts only while the window's work has taken under 3 s, and where the block
+still reaches a page that waits the answer ends before it (its `next:` is that page's line, the next answer reads it:
+an answer prints no page that waits but the one it starts in, when that one's time ran out, and the advice says so). A
+continuation (`--from`, `next:`, MCP's `read()`) does the same for the pages it prints, from the saved copy (`raw.pdf`
+is in the folder), and where it laid out or read pages of its own it goes on with the pages after its block for 3 s
+counted from the end of that work, each round stopping at that end: the next answers find them done. The first answer
+reads 3 pages by OCR at most, as before; a scan's first answer is read in the read itself (its status and words are its
+readings'); `--download` does every page in the first read. `PDF_FIRST_AHEAD` in readpage.py is the first read's
+choice between the tables in the file and a sooner first answer: None, the default, the model's own budget; a number
+of seconds, the first answer's block and that long ahead - 0, its block alone. The markers, `waiting:` and the
+continuations are the same either way (KNOWN-ISSUES 400 has the measured trade).
 
 The lines after a page laid out or read move. Every line number an answer names - its outline's rows, its `next:` - is
 kept with the revision of the text it named it in (`_lines` in manifest.json), and so are each revision's changes: a
 number an earlier answer named is taken where it pointed - a row of the first answer's outline finds its block once
 the pages before it were laid out, the answer saying `note: line 4500 that an earlier answer named is line 4210 now`;
 inside a page laid out since, it is the page's start. A number no answer named (a grep's of the file) is the file's
-own; a quote (`--from "text"`) is looked for in the text as it is. content.md holds what the answers printed so far as
-it is laid out, the pages not printed yet as their text layer gives them: `signals.tables.pending`, `scanned_pages`'
-and `broken_text`'s `pending`, a scan's `ocr_pending` name the pages that wait; a language pack a page read by a later
+own; a quote (`--from "text"`) is looked for in the text as it is. `signals.tables.pending`, `scanned_pages`' and
+`broken_text`'s `pending`, a scan's `ocr_pending` name the pages that wait; a language pack a page read by a later
 answer needs and the machine lacks is named in `improve` then (`signals.ocr_missing_langs`). --alternate's Markdown,
 an archive's PDFs and a PDF of one page are done whole, as before.
 

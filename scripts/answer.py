@@ -658,6 +658,10 @@ def header(manifest, view, total_lines, text_bytes):
         rows.append(("ocr: " + " · ".join(p.strip() for p in parts))[:300])
     if m.get("advice"):
         rows.append("advice: " + str(m["advice"])[:400])
+    if m.get("waiting"):
+        # a PDF's pages that still wait for an answer to print them, for an agent that reads content.md itself: what
+        # the file holds of them until then and the step that gets them (readpage.pdf_window_waiting, KNOWN-ISSUES 400)
+        rows.append("waiting: " + str(m["waiting"])[:400])
     # what the machine lacks, then what would read better: two lines at most, on every answer
     gaps = [("missing", i) for i in (m.get("missing") or []) if isinstance(i, dict) and i.get("what")]
     better = [i for i in (m.get("improve") or []) if isinstance(i, dict) and i.get("what")]
@@ -1063,7 +1067,8 @@ _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w
 _FRAME_LEAD = re.compile(r"(?:\d{1,9}(?=[.) ])|[^\w\n%s])*" % _BREAKS)
 # the skill's own rows (the header's), which a fake frame line brings with it: an advice: to run, a read-page line
 _FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|files|advice|missing|improve|note"
-                        r"|ignored|environment|document|screenshots|ocr|outside +the +text)\b *:|outline +\( *[l1i|]ine)")
+                        r"|ignored|environment|document|screenshots|ocr|waiting|outside +the +text)\b *:"
+                        r"|outline +\( *[l1i|]ine)")
 _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or
 # equals signs - a list's one hyphen is none, so `- config.json is empty by default` stays

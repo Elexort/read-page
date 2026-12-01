@@ -17,6 +17,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -1448,13 +1449,23 @@ try:
             check("a ZIP of PDFs: their tables are laid out, and the manifest says so by file",
                   [f.get("name") for f in tab.get("files") or []] == ["report-0.pdf", "report-1.pdf", "report-2.pdf"]
                   and row_whole(r.file("content.md"), T_ROWS[0]), str(tab))
-            # KNOWN-ISSUES 400: a long PDF's tables are laid out window by window - the pages the first answer prints
-            # before it prints them, the rest as continuations print them (they were laid out from page 1 for 10 s of
-            # the model before the first answer); a number the first answer's outline named still finds its block once
-            # the pages before it were laid out; reading on to the end lays every page out
+            # KNOWN-ISSUES 400: a long PDF's first read lays out its tables in reading order before the first answer,
+            # with the model's own budget, as 0.5.2 did - an agent that reads the file itself finds them there (laying
+            # out the first answer's pages alone, GPT-3's file held 1 table of 44 after it). The pages that budget does
+            # not reach wait, each marked, and the header's `waiting:` names them, what the file holds and the step; the
+            # answers that print them lay them out, a continuation going on past its own for 3 s; a number the first
+            # answer's outline named still finds its block once the pages before it were laid out; reading on to the
+            # end lays every page out
             wp = os.path.join(tmp, "window.pdf")
             table_pdf(wp, pages=40)
+            wp80 = os.path.join(tmp, "window80.pdf")
+            table_pdf(wp80, pages=80)
             wenv = dict(env, READ_PAGE_TEST_MODEL_PATH=stubdir, RP_STUB_TABLE="1")
+            # one model process at the stub's 0.27 s a page; a first read of 14 s reaches about page 30 of 80 - the stub
+            # sleeps, so its pace says slow and the read's time bounds the model's, as for a slow machine's model
+            slow = dict(wenv, READ_PAGE_TEST_CPUS="1", READ_PAGE_TEST_PACE="1", RP_STUB_SLEEP="0.27")
+            short = {"READ_PAGE_TEST_DEADLINE": "14"}
+            later = "[page · its tables laid out when printed · %d]"
 
             def page_part(text_, n):
                 """Page n's part of a PDF's text: from its marker to the next one."""
@@ -1472,78 +1483,132 @@ try:
             def next_of(out):
                 m = re.search(r"(?m)^── next: line (\d+) of \d+ ──$", out)
                 return m and int(m.group(1))
+
+            def printed_of(out):
+                return [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$",
+                                                   out.split("── content.md: from line", 1)[-1])]
+
+            def mark_line(text_, n):
+                """The line (from 1) of page n's marker in a PDF's text, 0 when it has none."""
+                for i, ln in enumerate(text_.split("\n"), 1):
+                    if re.match(r"^\[page · (?:[^\]\n]* · )?%d\]$" % n, ln):
+                        return i
+                return 0
             r1 = run_read(wp, env=wenv)
             t1, tab1 = r1.file("content.md"), (r1.manifest.get("signals") or {}).get("tables") or {}
-            laid1, wait1 = ranges(tab1.get("pages")), ranges(tab1.get("pending"))
-            printed1 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$",
-                                                   r1.text.split("── content.md: from line", 1)[-1])]
-            check("400: a long PDF's first answer lays out the tables of the pages it prints, before it prints them, and "
-                  "no more: the others wait, named in signals.tables.pending",
-                  r1.manifest.get("status") == "ok" and printed1 and set(range(1, max(printed1) + 1)) <= laid1
-                  and max(laid1) <= max(printed1) + 2
-                  and 40 in wait1 and 40 not in laid1 and row_whole(page_part(t1, 1), T_ROWS[0])
-                  and not row_whole(page_part(t1, 40), T_ROWS[0]) and row_whole(r1.text, T_ROWS[1]),
-                  "printed %s, laid out %s, pending %s" % (printed1, tab1.get("pages"), tab1.get("pending")))
-            rows1 = {int(p): int(n) for n, p in re.findall(r"(?m)^ +(\d+) \[page · (\d+)\] ", r1.text.split("── ", 1)[0])}
-            r2 = run_read(wp, "--from", str(next_of(r1.text) or 0), env=wenv, reuse=r1)
-            tab2 = (r2.manifest.get("signals") or {}).get("tables") or {}
-            printed2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", r2.text)]
-            check("400: ... a continuation lays out the pages it prints, the first answer's kept as they were",
-                  printed2 and set(printed2) <= ranges(tab2.get("pages")) and laid1 <= ranges(tab2.get("pages"))
-                  and row_whole(r2.text, T_ROWS[0]) and "from cache" in r2.text.split("\n", 1)[0],
-                  "printed %s, laid out %s" % (printed2, tab2.get("pages")))
-            # a continuation that started the model for its own pages goes on with the pages after them, 3 s of its
-            # own from the end of its block's work: the next answer finds its pages laid out and lays out none (each
-            # one started the model for its own pages, a read to the end 2-3 times the time of a whole first read)
-            r2n = run_read(wp, "--from", str(next_of(r2.text) or 0), env=wenv, reuse=r1)
-            tab2n = (r2n.manifest.get("signals") or {}).get("tables") or {}
-            printed2n = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", r2n.text)]
-            check("400: ... it lays out the pages after its own, 3 s past its block's work: the next answer's pages are "
-                  "laid out before it, and it lays out none", printed2 and printed2n and min(printed2n) > max(printed2)
-                  and set(printed2n) <= ranges(tab2.get("pages"))
-                  and ranges(tab2n.get("pages")) == ranges(tab2.get("pages")),
-                  "after the 2nd answer %s (it printed %s); the 3rd printed %s, laid out %s" % (
-                      tab2.get("pages"), printed2, printed2n, tab2n.get("pages")))
-            # ... where the model's start alone takes the window's 3 s (two slow cores: about 3.5 s), the look-ahead
-            # still has its own 3 s, counted from the end of the block's work - counted from the answer's start it
-            # never ran there (the read to the end stayed 2.5 times as long) -, and its rounds stop at that end: no
-            # page starts after it, those not reached wait
-            senv = dict(wenv, RP_STUB_LOAD_SLEEP="3.5", RP_STUB_SLEEP="0.25")
-            s1 = run_read(wp, env=senv)
-            s2 = run_read(wp, "--from", str(next_of(s1.text) or 0), env=senv, reuse=s1)
-            ts2 = (s2.manifest.get("signals") or {}).get("tables") or {}
-            ps2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s2.text)]
-            s3 = run_read(wp, "--from", str(next_of(s2.text) or 0), env=senv, reuse=s1)
-            ps3 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s3.text)]
-            check("400: ... where the model's start takes the window's 3 s, the look-ahead has its own 3 s past the "
-                  "block's work and stops at their end: the next answer's pages laid out, not every page",
-                  ps2 and ps3 and min(ps3) > max(ps2) and set(ps3) <= ranges(ts2.get("pages"))
-                  and len(ranges(ts2.get("pages"))) < 40 and s2.seconds < 15,
-                  "the 2nd answer printed %s, laid out %s in %.1f s; the 3rd printed %s" % (
-                      ps2, ts2.get("pages"), s2.seconds, ps3))
-            # a page the first answer's outline named, whose line moved as the pages before it were laid out since
-            far = max((p for p in rows1 if p not in laid1), default=0)
-            r3 = run_read(wp, "--from", str(rows1.get(far, 0)), env=wenv, reuse=r1)
+            check("400: a long PDF's first read lays out its tables in reading order before the first answer, as 0.5.2 "
+                  "did: the file holds them all, nothing waits",
+                  r1.manifest.get("status") == "ok" and ranges(tab1.get("pages")) == set(range(1, 41))
+                  and not tab1.get("pending") and all(row_whole(page_part(t1, k), T_ROWS[0]) for k in (1, 20, 40))
+                  and "laid out when printed" not in t1 and "waiting:" not in r1.text.split("── ", 1)[0],
+                  "laid out %s, pending %s" % (tab1.get("pages"), tab1.get("pending")))
+            q1 = run_read(wp80, env=dict(slow, **short))
+            u1, tq1 = q1.file("content.md"), (q1.manifest.get("signals") or {}).get("tables") or {}
+            laid_q1, wait_q1 = ranges(tq1.get("pages")), ranges(tq1.get("pending"))
+            k1 = max(laid_q1) if laid_q1 else 0
+            head_q1 = q1.text.split("── ", 1)[0]
+            wline = next((ln for ln in head_q1.split("\n") if ln.startswith("waiting: ")), "")
+            first_wait = min(wait_q1) if wait_q1 else 0
+            at_wait = mark_line(u1, first_wait)
+            check("400: ... where its time does not reach every page: the pages it reached are laid out from page 1 on, "
+                  "those it did not wait, each marked in the file",
+                  0 < k1 < 80 and laid_q1 == set(range(1, k1 + 1)) and wait_q1 == set(range(k1 + 1, 81))
+                  and all(mark_line(u1, p) and later % p not in u1 for p in (1, k1))
+                  and all(later % p in u1 for p in (k1 + 1, 80)) and not row_whole(page_part(u1, 80), T_ROWS[0]),
+                  "laid out %s, pending %s" % (tq1.get("pages"), tq1.get("pending")))
+            check("400: ... and the answer's waiting: line names those pages, what the file holds of them and the step: "
+                  "next: or --from their line, which moves the lines after them",
+                  wline and "pages %d-80" % first_wait in wline and "one cell a line" in wline and "next:" in wline
+                  and ("--from %d" % at_wait) in wline and "moves the lines" in wline, wline[:240])
+            q2 = run_read(wp80, "--from", str(at_wait), env=slow, reuse=q1)
+            u2, tq2 = q2.file("content.md"), (q2.manifest.get("signals") or {}).get("tables") or {}
+            ps2 = printed_of(q2.text)
+            check("400: ... an answer that prints them lays them out first, their markers go, and it goes on with the "
+                  "pages after its own for 3 s past its work (a continuation)",
+                  ps2 and set(ps2) <= ranges(tq2.get("pages")) and all(later % p not in u2 for p in ps2)
+                  and max(ranges(tq2.get("pages"))) > max(ps2) and row_whole(q2.text, T_ROWS[0]),
+                  "printed %s, laid out %s, pending %s" % (ps2, tq2.get("pages"), tq2.get("pending")))
+            q3 = run_read(wp80, "--from", str(next_of(q2.text) or 0), env=slow, reuse=q1)
+            tq3 = (q3.manifest.get("signals") or {}).get("tables") or {}
+            ps3 = printed_of(q3.text)
+            check("400: ... the next answer's pages are laid out before it, and it lays out none",
+                  ps2 and ps3 and min(ps3) > max(ps2) and set(ps3) <= ranges(tq2.get("pages"))
+                  and ranges(tq3.get("pages")) == ranges(tq2.get("pages")),
+                  "after the answer before %s; this one printed %s, laid out %s" % (
+                      tq2.get("pages"), ps3, tq3.get("pages")))
+            # a page the first answer's outline named, past pages laid out since: its line moved under it
+            rows1 = {int(p): int(n) for n, p in re.findall(r"(?m)^ +(\d+) \[page · (?:[^\]\n]* · )?(\d+)\] ", head_q1)}
+            far = max((p for p in rows1 if p > max(ps3 or [0])), default=0)
+            r3 = run_read(wp80, "--from", str(rows1.get(far, 0)), env=slow, reuse=q1)
             body3 = r3.text.split("── content.md: from line", 1)[-1].split("\n")[1:4]
             check("400: ... and a line the first answer's outline named, past pages laid out since, is where it pointed: "
-                  "its page's block, said so", far > 0 and any(ln == "[page · %d]" % far or "TABLE-INTRO %d." % far in ln
-                                                               for ln in body3)
-                  and "that an earlier answer named is line" in r3.text,
+                  "its page's block, said so", far > 0 and any(
+                      re.match(r"^\[page · (?:[^\]\n]* · )?%d\]$" % far, ln) or "TABLE-INTRO %d." % far in ln
+                      for ln in body3) and "that an earlier answer named is line" in r3.text,
                   "page %d, line %s: %r" % (far, rows1.get(far), body3))
-            out, n_, turns = r2.text, next_of(r2.text), 0
+            out, n_, turns = q3.text, next_of(q3.text), 0
             while n_ and turns < 40:
                 turns += 1
-                out = run_read(wp, "--from", str(n_), env=wenv, reuse=r1).text
+                out = run_read(wp80, "--from", str(n_), env=slow, reuse=q1).text
                 n_ = next_of(out)
-            with open(os.path.join(r1.dir, "manifest.json"), encoding="utf-8") as fh:
+            with open(os.path.join(q1.dir, "manifest.json"), encoding="utf-8") as fh:
                 tabn = (json.load(fh).get("signals") or {}).get("tables") or {}
-            tn = r1.file("content.md")
-            check("400: ... read on to the end, every page's table is laid out: nothing a whole read gave is lost",
-                  "── EOF" in out and ranges(tabn.get("pages")) == set(range(1, 41)) and not tabn.get("pending")
-                  and tabn.get("tables") == 40 and all(row_whole(page_part(tn, k), T_ROWS[1]) for k in range(1, 41)),
+            tn = q1.file("content.md")
+            check("400: ... read on to the end, every page's table is laid out, no marker and no waiting: left",
+                  "── EOF" in out and ranges(tabn.get("pages")) == set(range(1, 81)) and not tabn.get("pending")
+                  and tabn.get("tables") == 80 and all(row_whole(page_part(tn, k), T_ROWS[1]) for k in range(1, 81))
+                  and "laid out when printed" not in tn and "waiting:" not in out.split("── ", 1)[0],
                   "%d turns, %s" % (turns, {k: tabn.get(k) for k in ("pages", "pending", "tables")}))
-            # ... over MCP alike: read_url's answer lays out its pages, read()'s the ones it prints (the CLI's child
-            # does the work and says where the lines moved; the server renders from the files)
+            # ... where the model's start alone takes 3 s (two slow cores: about 3.5 s), the look-ahead still has its own
+            # 3 s, counted from the end of the block's work - counted from the answer's start it never ran there (the
+            # read to the end stayed 2.5 times as long) -, and its rounds stop at that end: no page starts after it,
+            # those not reached wait
+            senv = dict(slow, RP_STUB_LOAD_SLEEP="3.5")
+            s1 = run_read(wp80, env=dict(senv, **short))
+            ts1 = (s1.manifest.get("signals") or {}).get("tables") or {}
+            w1 = min(ranges(ts1.get("pending")) or {0})
+            s2 = run_read(wp80, "--from", str(mark_line(s1.file("content.md"), w1)), env=senv, reuse=s1)
+            ts2 = (s2.manifest.get("signals") or {}).get("tables") or {}
+            ps2s = printed_of(s2.text)
+            s3 = run_read(wp80, "--from", str(next_of(s2.text) or 0), env=senv, reuse=s1)
+            ps3s = printed_of(s3.text)
+            check("400: ... where the model's start takes 3.5 s, the look-ahead has its own 3 s past the block's work and "
+                  "stops at their end: the next answer's pages laid out, not every page",
+                  w1 and ps2s and ps3s and min(ps3s) > max(ps2s) and set(ps3s) <= ranges(ts2.get("pages"))
+                  and 80 in ranges(ts2.get("pending")) and s2.seconds < 15,
+                  "from page %d: the answer printed %s, laid out %s in %.1f s; the next printed %s" % (
+                      w1, ps2s, ts2.get("pages"), s2.seconds, ps3s))
+            # ... and the other mode, PDF_FIRST_AHEAD = 0 (a sooner first answer; a copy of the scripts with that one
+            # value changed is how a test copy of the skill is made): the first answer lays out its own pages alone, the
+            # others wait with their markers and the waiting: line, and a continuation looks ahead as by default
+            zdir = os.path.join(tmp, "first-ahead-0", "scripts")
+            shutil.copytree(os.path.dirname(SCRIPT), zdir, ignore=shutil.ignore_patterns("__pycache__"))
+            zscript = os.path.join(zdir, os.path.basename(SCRIPT))
+            with open(zscript, encoding="utf-8") as fh:
+                src, swapped = re.subn(r"(?m)^PDF_FIRST_AHEAD = None$", "PDF_FIRST_AHEAD = 0", fh.read())
+            with open(zscript, "w", encoding="utf-8") as fh:
+                fh.write(src)
+            z1 = run_read(wp80, env=slow, script=zscript)
+            uz1, tz1 = z1.file("content.md"), (z1.manifest.get("signals") or {}).get("tables") or {}
+            laid_z1, pz1 = ranges(tz1.get("pages")), printed_of(z1.text)
+            mz = max(laid_z1) if laid_z1 else 0
+            zline = next((ln for ln in z1.text.split("── ", 1)[0].split("\n") if ln.startswith("waiting: ")), "")
+            z2 = run_read(wp80, "--from", str(next_of(z1.text) or 0), env=slow, reuse=z1, script=zscript)
+            uz2, tz2 = z2.file("content.md"), (z2.manifest.get("signals") or {}).get("tables") or {}
+            pz2 = printed_of(z2.text)
+            check("400: ... with PDF_FIRST_AHEAD = 0 the first answer lays out its own pages alone, the others wait, "
+                  "marked and named by waiting:, and the next answer lays its own out and looks ahead as by default",
+                  swapped == 1 and pz1 and pz2 and laid_z1 == set(range(1, mz + 1)) and set(pz1) <= laid_z1
+                  and mz <= max(pz1) + 3 and ranges(tz1.get("pending")) == set(range(mz + 1, 81))
+                  and later % mz not in uz1 and all(later % p in uz1 for p in (mz + 1, 80))
+                  and "pages %d-80" % (mz + 1) in zline and "next:" in zline
+                  and ("--from %d" % mark_line(uz1, mz + 1)) in zline
+                  and min(pz2) > max(pz1) and set(pz2) <= ranges(tz2.get("pages"))
+                  and all(later % p not in uz2 for p in pz2) and max(ranges(tz2.get("pages"))) > max(pz2),
+                  "swapped %d; the first answer printed %s, laid out %s, %r; the next printed %s, laid out %s" % (
+                      swapped, pz1, tz1.get("pages"), zline[:160], pz2, tz2.get("pages")))
+            # ... over MCP alike: read_url's first read lays out the document's tables, read()'s answer prints them (the
+            # CLI's child does the work; the server renders from the files)
             mroot = os.path.join(tmp, "mcp-win")
             mine = os.path.join(mroot, "pages", "mine")
             os.makedirs(mine, exist_ok=True)
@@ -1571,26 +1636,19 @@ try:
                     + "\n").encode())
                 mproc.stdin.flush()
                 mlines.get(timeout=30)
-                s1 = mcall(2, "read_url", {"url": wp2})
-                go = re.search(r'read\(dir="([^"]+)", file="content.md", from=(\d+)', s1)
+                s1m = mcall(2, "read_url", {"url": wp2})
+                go = re.search(r'read\(dir="([^"]+)", file="content.md", from=(\d+)', s1m)
                 mtab1 = {}
                 if go:
                     with open(os.path.join(go.group(1), "manifest.json"), encoding="utf-8") as fh:
                         mtab1 = (json.load(fh).get("signals") or {}).get("tables") or {}
-                s2 = mcall(3, "read", {"dir": go.group(1), "from": int(go.group(2))}) if go else ""
-                with open(os.path.join(go.group(1) if go else mine, "manifest.json"), encoding="utf-8") as fh:
-                    mtab = (json.load(fh).get("signals") or {}).get("tables") or {}
-                p1 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s1)]
-                p2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s2)]
-                # the first answer lays out its own pages and no more; read(), a continuation, its own and those
-                # after them for its look-ahead's time
-                check("400: over MCP read_url lays out the pages it prints, and read() the ones it prints next and on",
-                      p1 and p2 and min(p2) >= max(p1) and set(p1 + p2) <= ranges(mtab.get("pages"))
-                      and row_whole(s1, T_ROWS[0]) and row_whole(s2, T_ROWS[0])
-                      and 40 in ranges(mtab1.get("pending")) and max(ranges(mtab.get("pages"))) > max(p2),
-                      "%s %s; after read_url %s, after read() %s" % (
-                          p1, p2, {k: mtab1.get(k) for k in ("pages", "pending")},
-                          {k: mtab.get(k) for k in ("pages", "pending")}))
+                s2m = mcall(3, "read", {"dir": go.group(1), "from": int(go.group(2))}) if go else ""
+                p1 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s1m)]
+                p2 = [int(x) for x in re.findall(r"(?m)^\[page · (?:[^\]\n]* · )?(\d+)\]$", s2m)]
+                check("400: over MCP read_url's first read lays out the document's tables, and read() prints them",
+                      p1 and p2 and min(p2) >= max(p1) and ranges(mtab1.get("pages")) == set(range(1, 41))
+                      and not mtab1.get("pending") and row_whole(s1m, T_ROWS[0]) and row_whole(s2m, T_ROWS[0]),
+                      "%s %s; after read_url %s" % (p1, p2, {k: mtab1.get(k) for k in ("pages", "pending")}))
             finally:
                 mproc.stdin.close()
                 mproc.wait(timeout=30)

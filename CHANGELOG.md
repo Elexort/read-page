@@ -128,25 +128,21 @@
   with it. In WSL in CI's shape `tests/sources.py` hung so 1 run in 45. Such a curl_cffi is passed over now: the
   HTTP step reads as with curl alone, and `--caps`, `--setup`'s report and the answer's `improve:` say why
   (`--setup` installs 0.17; 0.15 needs Python 3.10) - first, ahead of a paid reader, on a page that refused it.
-- **A PDF's long steps run window by window** (KNOWN-ISSUES 400): a PDF's tables and the pages OCR reads were done for
-  the whole document before the first answer - GPT-3's 33 table pages 7-11 s here -, and a scan's text stopped at its
-  third page, the rest not in it at all. Now the pages an answer prints are laid out and read before it prints them,
-  the first answer's in one parallel batch sized by the free CPUs and memory, the rest when a continuation (`--from`,
-  `next:`, MCP's `read()`) reaches them; `--download` does every page at once. Every page's marker is in the text from
-  the first answer on (`[page · a scan, read by OCR when printed · 9]`); a block that reaches a page that still waits
-  ends before it; a number an earlier answer named - an outline's row - goes to the line it pointed at once the pages
-  before it were laid out, and the answer says so. `signals.tables.pending`, `scanned_pages.pending`,
-  `broken_text.pending`, `ocr_pending` name what waits. The first answer reads 3 pages by OCR at most, as before;
-  a continuation that laid out or read pages of its own goes on with the next ones for 3 s past that work, each round
-  stopping at that end.
-  The first answer, before -> after (here / two cores with 4 GB): GPT-3 7.2 -> 2.9 s / 16.1 -> 5.8 s, IRENA
-  11.7 -> 1.8 / 16.9 -> 3.6, WHO 5.7 -> 2.4 / 17.4 -> 4.4, NIST 4.8 -> 3.5 / 16.2 -> 6.8. The trade is the read
-  to the end: the old code's first answer had laid every table out, so its next answers took 0.6 s; when each
-  continuation started the model for its own pages a read to the end took 2-3 times as long (GPT-3 30 -> 118 s
-  here), with the continuations laying out ahead ⟨MEASURE⟩. Where more is read the read is longer: a mail PDF's
-  pictures, whose text the old code never read (KNOWN-ISSUES 403), 149 676 words instead of 89 723 in 845 s instead
-  of 61; a 24-page scan,
-  22 pages instead of 3 in 33 s instead of 5.
+- **A long PDF's deep pages get their tables, a scan its pages past the third** (KNOWN-ISSUES 400, 412): the first
+  read still lays out a PDF's tables before the first answer, in reading order with the model's own time, as before;
+  what that time does not reach - left one cell a line for good before (on two slow cores GPT-3's file held 15 of its
+  44 tables) - and a scan's pages past its third - never read before - are laid out and read as the answers print
+  them, each answer bounded: its own pages, then 3 s ahead from the end of that work, no page started after it. A
+  waiting page says so in content.md (`[page · its tables laid out when printed · 37]`, `[page · a scan, read by OCR
+  when printed · 9]`), and the header's new `waiting:` line names the waiting pages, what the file holds of them until
+  then and the step that gets them (`next:`, or `--from LINE`), which moves the lines after them; where nothing waits
+  the outline's line numbers are final. A number an earlier answer named goes to the line it pointed at once the pages
+  before it were laid out, and the answer says so. The first answer reads 3 pages by OCR at most, as before;
+  `--download` does every page at once. The other way stays one value away, not the default - `PDF_FIRST_AHEAD = 0`
+  in readpage.py: the first answer lays out its own pages alone, the rest as above. Measured: window by window,
+  GPT-3's first answer came 2.5 times sooner here (7.2 -> 2.9 s), but its file held 1 of its 44 tables after it, a
+  read to the end took 2-4 times as long (30 -> 118 s here; WHO 54 -> 142 s on two cores) and the lines moved under
+  an agent that read the file itself. ⟨MEASURE⟩
 - **A scanned page with no OCR engine on the machine is named** (KNOWN-ISSUES 401): it was left as a photo's page,
   with nothing in its marker, the signals or the advice.
 - **A page's line that imitates a page marker is blanked** (KNOWN-ISSUES 402), as a line that imitates the answer's

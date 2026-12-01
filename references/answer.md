@@ -6,8 +6,12 @@ flag, the privacy and network rules, the limits, cookies, pictures, tabs and vid
 ## The answer
 
 `readpage.py URL` prints a header - status, engine, size, the work folder, `reason:`, `ignored:`, `document:`,
-`screenshots:`, `advice:`, `missing:`/`improve:` - then the text: whole when it fits, otherwise an outline with line numbers,
-the first block and the command that goes on. `document:` is what a document's reader says of what it
+`screenshots:`, `advice:`, `waiting:`, `missing:`/`improve:` - then the text: whole when it fits, otherwise an outline
+with line numbers, the first block and the command that goes on. `waiting:` is a PDF's pages that still wait for an
+answer to print them - the tables its first read's time did not reach, a scan's pages past its third, pictures' text -,
+what content.md holds of them until then and the step that gets them (`next:`, or `--from LINE`), which moves the
+lines after them; with no `waiting:` the outline's line numbers are final ([documents.md](documents.md), Long steps
+window by window). `document:` is what a document's reader says of what it
 left out or could not read (parts that do not unpack, a table cut at its caps, pictures past its limit or in
 a format no browser shows, its time run out, its own error: `signals.document_note`); `screenshots:` is there
 only when `--screenshots` took no picture (`none taken`) or stopped early (`stopped early`, beside the screens that
