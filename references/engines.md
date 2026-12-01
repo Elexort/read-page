@@ -322,6 +322,13 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   question as a paragraph. The block elements inside each `<h1>`-`<h6>` are unwrapped first; an empty heading (an
   icon, a logo, an anchor) stays as html2text writes it, the paragraph after it a paragraph. On 1 591 saved pages 95
   page.md files change, each changed line a heading's own words (KNOWN-ISSUES 421).
+- **The page's headline on top** (`page_title_on_top`, the last step before `content.md` is written, after every
+  signal; the pictures' lines are counted again after it). An extractor's text whose first 30 lines say neither the page's h1 nor its title - defuddle leaves out an
+  h1 outside the page's main part, trafilatura a dictionary page's word - gets the h1 as `# ...` on its first line;
+  the title when the page has no h1, when the h1 is the address's own words (a logo) or shares no word with the
+  title (a widget's heading). A name is said by four fifths of its words, by its letters in a row, or by a line that
+  is the name with a site's name around it (row 372's rule for a reader's text). 189 of 1 013 saved texts take such a
+  line (KNOWN-ISSUES 425).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
   lake>...'`, beside the empty `<div id="lark-content">` the site's viewer draws it into; the server's HTML and a
@@ -908,7 +915,8 @@ reads and changes a junction itself, never its folder, and the default home move
 kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
 alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
 command (KNOWN-ISSUES 431); the line `--setup` says names the folder the link leads to. A home that is a link to a
-folder that is not there or does not answer (a share that is down, a drive not plugged in) is said, nothing touched
+folder that is not there or does not answer (a share that is down, a server that is off - its target read from the
+link's own text where Windows cannot open it -, a drive not plugged in) is said, nothing touched
 (`link_gone`; the write check had said only "cannot write to" the link). A home under the profile is taken for the
 user's alone (KNOWN-ISSUES 430), each of these by where it stands. The folders above the home are not looked at yet:
 one another account owns, or may delete what is

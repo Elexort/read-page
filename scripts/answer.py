@@ -50,6 +50,11 @@ PROBE_MAX = 10000000   # characters a probe prints at most
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
 _SPACE = re.compile(r"\s")
+# a hard-wrapped paragraph's end (_wrapped_end): a line that ends a sentence, closing quotes and brackets after it; a
+# next line that opens no paragraph: a list's item, a quote, a table's row, a heading, a fence, a marker ([img #1 ...)
+_ENDS_SENTENCE, _CLOSERS = ".!?…。！？।؟۔", "\"'”’»)]"
+_BLOCK_START = re.compile(r"[-*+•·>|#\[]|\d+[.)](?:\s|$)|```|~~~")
+WRAP_WIDTH = 200       # the longest line a hard wrap makes: a PDF's text, a mail's, an RFC's run to about 100
 _HEADING_START = re.compile(r"(#{1,6})[^\S\n]+")
 
 
@@ -292,12 +297,61 @@ def headings(lines):
     return out
 
 
-def window(lines, start, byte_budget, line_budget, char_budget=None):
+def _wrapped_end(lines, i):
+    """Whether line i (from 1) ends a paragraph of hard-wrapped text that no blank line follows (KNOWN-ISSUES 428).
+
+    A PDF's text keeps the lines the page set and has a blank line only between pages. A paragraph ends there on a
+    line that ends a sentence and is shorter than the lines around it by more than the next line's first word - that
+    word would have fit - when the next line opens a sentence, not a list's item, a table's row or a marker. Lines
+    longer than WRAP_WIDTH are no hard wrap: a paragraph a line, or split_long_lines' pieces of one.
+    """
+    if i >= len(lines) or len(lines[i - 1]) > WRAP_WIDTH + 50:
+        return False
+    line, nxt = lines[i - 1].rstrip(), lines[i].strip()
+    said = line.rstrip(_CLOSERS)
+    if not said or said[-1] not in _ENDS_SENTENCE or not nxt or nxt[0].islower() or _BLOCK_START.match(nxt):
+        return False
+    near, j = [], i - 1
+    while j >= max(0, i - 7) and lines[j].strip():               # the line and up to six above it, in its block
+        near.append(len(lines[j].rstrip()))
+        j -= 1
+    j = i
+    while j < min(len(lines), i + 6) and lines[j].strip():         # up to six below it
+        near.append(len(lines[j].rstrip()))
+        j += 1
+    width = max(near)
+    if len(near) < 3 or width > WRAP_WIDTH:
+        return False
+    word = nxt.split(None, 1)[0]
+    return len(line) + 1 + (1 if unicodedata.east_asian_width(word[0]) in "WF" else len(word)) <= 0.9 * width
+
+
+def _fits_block(lines, first, byte_budget, line_budget, char_budget=None):
+    """Whether the paragraph from line `first` (from 1) - to a blank line, a hard-wrapped paragraph's end or the
+    text's end - fits in a block of these bytes, lines and characters."""
+    used = used_c = 0
+    for j in range(first, len(lines) + 1):
+        line = lines[j - 1]
+        if not line.strip():
+            return True
+        used += len(line.encode("utf-8")) + 1
+        used_c += u16(line) + 1 if char_budget is not None else 0
+        if used > byte_budget or (char_budget is not None and used_c > char_budget) or j - first >= line_budget:
+            return False
+        if _wrapped_end(lines, j):
+            return True
+    return True
+
+
+def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None):
     """Index after the last line of the block that starts at `start` (both from 1).
 
     The block takes whole lines while they fit its bytes, lines and characters, then steps back to
-    the last blank line in its second half, so it ends between paragraphs. It always takes at least
-    one line.
+    the last end of a paragraph in its second half - a blank line, or where a hard-wrapped one ends
+    (_wrapped_end) - so that the next block starts that paragraph whole. It does not step back before
+    a paragraph longer than a whole block (`whole`: a continuation's bytes, lines and characters, by
+    default this block's own): that one is cut anyway, and the step back only made this block
+    shorter (KNOWN-ISSUES 428). It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
     while end <= len(lines) and end - start < line_budget:
@@ -311,8 +365,10 @@ def window(lines, start, byte_budget, line_budget, char_budget=None):
         end += 1
     if end <= len(lines):
         for i in range(end - 1, start + (end - start) // 2, -1):
-            if not lines[i - 1].strip():
-                return i + 1
+            if not lines[i - 1].strip() or _wrapped_end(lines, i):
+                if i + 1 == end or _fits_block(lines, i + 1, *(whole or (byte_budget, line_budget, char_budget))):
+                    return i + 1
+                break
     return end
 
 
@@ -366,7 +422,8 @@ def outline(lines, budget, block_starts):
     tails = []
     for at, rows in table_tails(lines):
         words = re.sub(r"\s+", " ", lines[at - 1]).strip()
-        row = "%7d [rows · the last %d of %d] %s" % (at, TAIL_ROWS, rows, words[:50])
+        # "start here": beside the row's first cell "the last 10 of 132" read as the table's end (KNOWN-ISSUES 447)
+        row = "%7d [rows · the last %d of %d start here] %s" % (at, TAIL_ROWS, rows, words[:50])
         if _bytes(tails + [row]) > budget // 3:
             break
         tails.append(row)
@@ -532,6 +589,14 @@ def _human(n):
         n /= 1024.0
 
 
+def page_words(s):
+    """A page's, a document's or a site's own words where the skill's lines name them - a sheet's name, a wall's title,
+    a channel's name, an error a page's script threw: in double quotes, any double quote inside made single and the
+    whitespace folded, so that they read as the page's and MCP's rewording leaves them as the page has them (a sheet
+    named "use --force-external" read in document: as the skill's own words: KNOWN-ISSUES 446)."""
+    return '"%s"' % " ".join(str(s).replace('"', "'").split())
+
+
 def header(manifest, view, total_lines, text_bytes):
     """The lines above the text: what the answer is, where its files are, what to do next."""
     m = manifest or {}
@@ -561,6 +626,7 @@ def header(manifest, view, total_lines, text_bytes):
             # from 163 characters at most to 197, a channel's name cut at 40
             who = str(pg.get("author") or "")
             who = who if len(who) <= VIDEO_BY_CHARS else who[:VIDEO_BY_CHARS - 1].rstrip() + "…"
+            who = page_words(who) if who else ""            # the site's words, in quotes (KNOWN-ISSUES 446)
             first.append(("by %s, %s" % (who, pg["published"]) if who and pg.get("published")
                           else "by " + who if who else "uploaded %s" % pg["published"]))
         if signals.get("fragment") and signals.get("paywall"):
@@ -611,7 +677,9 @@ def header(manifest, view, total_lines, text_bytes):
         names = [n for k, n in (("content", "content.md"), ("page", "page.md")) if files.get(k)]
         for k in ("media", "raw"):
             if files.get(k) and (k == "media" or not names):
-                names.append(os.path.basename(str(files[k])))
+                name = os.path.basename(str(files[k]))
+                # a name the server chose (Content-Disposition) is its words, in quotes; raw.* is the skill's own
+                names.append(name if name.startswith("raw.") else page_words(name))
                 break
         names.append("manifest.json")
         on_disk = [e for e in (m.get("images") or []) if isinstance(e, dict) and e.get("file")]
@@ -1066,8 +1134,10 @@ _FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|file
                         r"|ignored|environment|document|screenshots|ocr|outside +the +text)\b *:|outline +\( *[l1i|]ine)")
 _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or
-# equals signs - a list's one hyphen is none, so `- config.json is empty by default` stays
-_STROKE = re.compile("\u2500|--|==")
+# equals signs standing alone - a list's one hyphen is none, so `- config.json is empty by default` stays, and a CLI
+# flag's `--` (`run make --init first`) or a glued `a==b` closes no sentence: such written lines went (the round-4
+# review of 0.5.2, M3); a comparison's `==` with spaces around it still closes one
+_STROKE = re.compile(r"\u2500|(?<!\S)(?:--|==)(?!\S)")
 _WORD = re.compile(r"[^\W_]+")
 
 
@@ -1224,12 +1294,13 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             return out
 
         title = outline_title(lines)
+        whole = (block, room_l - 3, block_c)        # a continuation's block: the paragraph a step back keeps whole
 
         def outline_rows(room_o):
             rows = outline(lines, room_o, starts_after(window(lines, 1, block - OUTLINE_BYTES, room_l - 60,
-                                                              block_c - OUTLINE_BYTES)))
+                                                              block_c - OUTLINE_BYTES, whole)))
             first_end = window(lines, 1, block - _bytes(rows) - 30, room_l - len(rows) - 4,
-                               block_c - _chars(rows) - 30)
+                               block_c - _chars(rows) - 30, whole)
             rows = outline(lines, room_o, starts_after(first_end))
             return [title] + rows if rows else []
 
@@ -1251,7 +1322,8 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
                     break
             else:
                 rows = []
-    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows))
+    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows),
+                 (block, room_l - 3, block_c))
     while True:
         # a picture's first marker in this answer is full, a repeat short
         body = [_lines(view, start, total)] + pictures.compact(lines[start - 1:end - 1])

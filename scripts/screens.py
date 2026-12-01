@@ -186,9 +186,10 @@ def _alone(png, tool, page):
 
 
 def _why(step, e):
-    """A step's failure as one line: the step, the error's name and the first line of what it said."""
-    said = " ".join(str(e).split("\n", 1)[0].split())[:160]
-    return "%s: %s%s" % (step, type(e).__name__, (": " + said) if said else "")
+    """A step's failure as one line: the step, the error's name and the first line of what it said - in quotes: an
+    error a page's script threw is the page's words, not the skill's (KNOWN-ISSUES 446, as answer.page_words)."""
+    said = " ".join(str(e).split("\n", 1)[0].replace('"', "'").split())[:160]
+    return "%s: %s%s" % (step, type(e).__name__, (': "%s"' % said) if said else "")
 
 
 def capture(page, workdir, want, seconds_left=lambda: 1e9, per_screen=1.5):

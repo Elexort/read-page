@@ -25,8 +25,8 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external
 ```
 
 - `--allow-external` only for a public page - not an internal address, not a link with a token in
-  it: then public readers and archives step in when local engines fail. Without it nothing
-  leaves the machine; forgetting it costs a call.
+  it: then public readers and archives step in when local engines fail. Without it no public
+  reader or archive is asked; forgetting it costs a call.
 - Give the command a timeout of 2 minutes, raising a shorter one; the read itself stops within 55 s.
 - Do not pipe the output (`| head`, `| Select-Object`): a pipe can garble UTF-8 and cut off
   `next:`.
@@ -51,6 +51,9 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 -
   "<a few words in a row of the last line before the gap>"`, words as they stand that hold no `$`, backtick or quote,
   or the same `--from` if its start is missing - with the last `--chars` that came back whole (7 900, the default, if
   none did), and keep that size for the rest.
+- The first line names what made the text: `reader:NAME`, `archive copy` or `api:x` (fxtwitter) is a public service's
+  copy of the page; any other engine ran on this machine, `(browser)` on the page as this machine's headless browser
+  drew it. Every service asked is in `manifest.json`, `chain.tried`.
 - `content.md` is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back); `--file
   page.md` gives the whole page (menus, every link with its address, the site's layout), `--screenshots [N]` how it
   looks, N screens.

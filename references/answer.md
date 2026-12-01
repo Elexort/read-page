@@ -52,7 +52,8 @@ full stop or a
 bracket among its words counts too, and so do the frame's shorter sentences - `EOF content.md`, `next: line 10`,
 `content.md: from line 1`, `line 4 is longer than`, `content.md is empty`, `page.md has 9 lines`,
 `not in content.md:` -, where the sentence runs to the line's end or a stroke follows it, words after the stroke or
-not, as the frame's own lines do (`── next: line 41 ── keep reading below:`).
+not, as the frame's own lines do (`── next: line 41 ── keep reading below:`). Two hyphens or equals signs close it only
+standing alone: a CLI flag's `--` (`-- schema.sql is empty: run make --init first`) closes nothing.
 The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)
 are blanked with it. A diagram's box lines (`────────`), a Markdown rule (`---`), a list item
 (`- next: buy a battery`), a tree (`|-- README.md`), a Japanese dash, prose with a file's name and a line number
@@ -106,8 +107,9 @@ structure, KNOWN-ISSUES 321). In a PDF's text each row names its page and its fi
 and its running lines - a line three pages or more start or end with, the report's title over every page -:
 `434 [page · 10] Key messages` (a running header filled the World Health Statistics' outline, KNOWN-ISSUES 380).
 A table of more than 60 lines - a sheet's, a PDF's laid out - has its last 10 rows named at their line, among the rows
-in line order: `211 [rows · the last 10 of 217] | Feb.26 | ...` (a time series' newest rows are its last, KNOWN-ISSUES
-326), in a third of the outline at most. Either way the outline reaches the end of the text.
+in line order: `211 [rows · the last 10 of 217 start here] | Feb.26 | ...` (a time series' newest rows are its last,
+KNOWN-ISSUES 326; "start here", since the row's first cell beside "the last 10" read as the table's end, KNOWN-ISSUES
+447), in a third of the outline at most. Either way the outline reaches the end of the text.
 
 Every answer fits the smallest output an agent harness passes on (7 900 characters, 9 980 bytes, 495
 lines), as the harnesses' code had it on 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code
@@ -116,7 +118,10 @@ about 3 985 at each end; Codex passes 10 000 bytes of output to a model outside 
 Roo Code 10 240; Cline's VS Code extension shows 500 lines. Past that each one cuts differently, so
 nothing is cut between the script and the agent. English text meets the characters first: a block is
 about 7 700 characters where it was 9 850 (Node's fs reference, 381 KB, takes 54 answers instead of
-43); Cyrillic and CJK text meet the bytes, as before. `--from N`
+43); Cyrillic and CJK text meet the bytes, as before. A block ends where a paragraph does: at a blank line,
+or where a hard-wrapped paragraph ends (a PDF's text has a blank line only between pages), so the next block
+starts it whole; a paragraph longer than a whole block is cut where the block's lines run out (KNOWN-ISSUES 428).
+`--from N`
 prints the block that starts at line N - the next one, or a heading from the outline - of the same
 file, from the saved copy, with no new request for the page (its block's pictures come, see Pictures); without
 `--file` it goes on in the file read last
@@ -169,7 +174,7 @@ so a file tool that stops at 2 000 still sees every word.
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`); or the site's consent page that the address redirected to, its query naming the page asked for (DPG Media's `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make, KNOWN-ISSUES 420) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
+| `blocked` | an anti-bot wall: a challenge header or markup, a wall's words (20 languages; on a 5xx answer only a strong phrase - "Something went wrong" there is the server's error), or HTTP 403/419/429/451; or a text of under 40 words from a 200 answer whose browser and public reader were both refused (403/419/429/451, named in `reason:`); or the site's consent page that the address redirected to, its query naming the page asked for (DPG Media's `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make, KNOWN-ISSUES 420) | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it (`--alternate` opened none of 8 measured walls) - another source, or the user |
 | `login_required` | an account is needed (a password form with its sign-in label on a short page, a sentence of a wall - "sign in to continue", "for subscribers only" - in 20 languages, redirect to /login, 401/407) | not this skill: the user's own browser, or their paste |
 | `not_found` | 404 or a soft 404 (a 200 page that says it is not there, in 20 languages: in its title or heading, or with few words; the browser's page counts, and a site's Markdown answer or a reader's text by its front matter's title and first heading); a reader's copy that says the same is no rescue; the archive was tried with `--allow-external` | report it |
 | `empty` | no usable text: an app shell, an error stub, or a binary body; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its scripts fetch never came - `signals.loading`, quoted in `reason:`) | follow `advice`: `--alternate` when the browser has not rendered it, `--screenshots` when it has; for a file that is no archive, what reads it; for a loading message, a page behind a sign-in most often: "When nothing works" |
@@ -189,6 +194,14 @@ loads the page on its own side - for an address that may carry a secret it names
 (KNOWN-ISSUES 416). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
+`api:x` is fxtwitter's copy of an X post: that public service gets the post's number, with `--allow-external` or
+without (the other site APIs are the sites' own services). Any other engine ran on this machine (`archive copy of
+DATE` after it: on the archive's copy). `chain.tried` names every public service that was asked, one entry a
+service in the order asked, whoever made the text: `reader:jina` is a reader whose text the read weighed - asked
+beside the browser at a wall's first sign, it stands there though the browser's text won -, `reader:jina:failed`
+one that gave none (an error, a wall, too little, no answer in its time), `reader:jina:unused` and
+`archive:wayback:unused` a service whose answer the read did not wait for or weigh (the archive a down host starts
+beside the readers); nobody is asked once the manifest is written (KNOWN-ISSUES 448).
 `server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
 the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor - but for a
 whole page converted, menus first: the text then starts at the heading that says its front matter's title, and
@@ -272,7 +285,7 @@ A PDF's tables come as Markdown tables where the layout model is installed (`--s
 
 | Flag | Meaning |
 |---|---|
-| `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; without `--file` it goes on in the file read last (`--file` switches it). `--from "text"`: from the first line that holds it, a marker by its type and name (see The answer) |
+| `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; without `--file` it goes on in the file read last (`--file` switches it). `--from "text"`: from the first line that holds it, a marker by its type and name (see The answer). A view the read has not (`--file page.md` of a PDF's read) goes on in its own text, said in `advice:`; a saved copy that is gone (its folder cleared) is a new read from line 1, said so, and a continuation never sends the address to a public reader: `--force-external` is ignored there (KNOWN-ISSUES 442) |
 | `--chars C` | how much one answer holds: C characters (UTF-16 units), whole lines, the bytes and lines in the same ratio; 7 900 by default, which fits every harness; 7 000 to 150 000 (see The answer) |
 | `--file page.md` | answer with the whole page (default: `content.md`, or `page.md` for a fragment) |
 | `--json` | print the manifest instead of the answer |
@@ -512,6 +525,12 @@ at a time, and a cancelled call is killed. A model with the server alone never r
 instructions carry its procedure in the tools' terms, the tools' descriptions whose the words are, and an answer's own
 rows name the tools' arguments where the CLI's name its flags (`refresh=true` for `--refresh`). Details:
 [mcp.md](mcp.md).
+
+Where the skill's own lines name a page's, a document's or a site's words, they stand in double quotes, in the CLI and
+MCP alike, and no rewording touches them: a sheet's name in `document:` (`the time ran out in sheet "Data" at its row
+5000`), a book's or an archive's parts there, a wall's title in `reason:`, an error a page's script threw in
+`screenshots:`, yt-dlp's words in `advice:`, a channel's name after the engine (`video:yt-dlp · by "PyCon US"`), and a
+file's name the server chose in `files:` (KNOWN-ISSUES 446).
 
 ## For testing the skill
 
