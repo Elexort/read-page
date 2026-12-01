@@ -101,7 +101,7 @@ TABS_SHELL = """<!doctype html><html><head><title>Plans</title></head><body><div
 # and Chrome's --dump-dom tells of no download and gives no cookies
 STEP_PAGE = ("<html><head><title>Preparing to download ...</title></head><body><div id='main'><h1>Preparing to "
              "download ...</h1><p id='discl'><a href='/disclosure'>Vulnerability Disclosure</a></p></div><script>"
-             "setTimeout(function () { document.cookie = '%s=1; path=/; max-age=18000'; %s }, 300);"
+             "setTimeout(function () { document.cookie = '%s'; %s }, 300);"
              "</script></body></html>")
 # a challenge with no body: AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`
 # to a client that did not ask for HTML first, and its challenge page (a script that sets a cookie and reloads) to a
@@ -114,8 +114,11 @@ WAF_ARTICLE = ("<!doctype html><html><head><title>Regulation</title></head><body
                          "application on the operating system of the gatekeeper.</p>" % i for i in range(1, 30))
                + "</main></body></html>")
 WAF = ("waf-pdf", "waf-page")             # each its own cookie, by its name
-# each route its own cookie: this suite's reads share one cache, and so one jar
-STEP_THEN = {"step": ("step-load", "location.reload();"), "step-empty": ("step-empty", "document.open(); document.close();")}
+# each route its own cookie: this suite's reads share one cache, and so one jar. A session cookie (no expiry: the
+# browser gives it `expires: -1`) read as already expired and never reached the HTTP tier (KNOWN-ISSUES 427)
+STEP_THEN = {"step": ("step-load", "step-load=1; path=/; max-age=18000", "location.reload();"),
+             "step-empty": ("step-empty", "step-empty=1; path=/; max-age=18000", "document.open(); document.close();"),
+             "step-session": ("step-session", "step-session=1; path=/", "location.reload();")}
 try:
     import pymupdf
     _doc = pymupdf.open()
@@ -198,7 +201,7 @@ def serve(routes):
             if kind in STEP_THEN:
                 name = STEP_THEN[kind][0]
                 b, ctype = ((STEP_PDF, "application/pdf") if re.search(r"(?:^|;\s*)%s=1" % name, cookie)
-                            else ((STEP_PAGE % STEP_THEN[kind]).encode(), "text/html; charset=utf-8"))
+                            else ((STEP_PAGE % STEP_THEN[kind][1:]).encode(), "text/html; charset=utf-8"))
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(b)))
@@ -248,7 +251,8 @@ srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "
                    "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim",
                    "/articles/instance/8387230/bin/supplement_ESM.pdf": "step",
                    "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty",
-                   "/eli/reg/2022/1925/oj/eng/pdf": "waf-pdf", "/eli/reg/2022/1925/oj/eng": "waf-page"})
+                   "/eli/reg/2022/1925/oj/eng/pdf": "waf-pdf", "/eli/reg/2022/1925/oj/eng": "waf-page",
+                   "/articles/instance/8387230/bin/supplement_ESM3.pdf": "step-session"})
 base = "http://127.0.0.1:%d" % port
 
 
@@ -396,7 +400,8 @@ check("a shell that mounts after the budget is still caught", m2.get("status") =
 check("the manifest says what the extra wait caught", bool(waited), str(waited))
 
 # the browser's download, or its emptied page, and the cookie its script set take the HTTP tier to the file
-for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pdf", "leaves an empty page")):
+for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pdf", "leaves an empty page"),
+                  ("supplement_ESM3.pdf", "loads the file, the cookie a session's, with no expiry")):
     step_name = ("424: a PDF's address that answers a page a browser passes first (\"Preparing to download ...\", a "
                  "script that sets a cookie and %s) is read as the PDF on the first read" % how)
     if not STEP_PDF:

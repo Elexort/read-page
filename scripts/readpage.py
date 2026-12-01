@@ -2106,19 +2106,21 @@ def pw_cookies(url):
 
 
 def save_browser_cookies(ctx, url):
-    """Cookies the browser tier set go back into the same per-host jar as the HTTP tiers."""
+    """Cookies the browser tier set go back into the same per-host jar as the HTTP tiers. A session cookie comes as
+    `expires: -1` from Playwright: it is stored as the HTTP tier stores one, `e` 0 - it read as "already expired", so a
+    step a browser passes with a session cookie set by its script never reached the HTTP tier (KNOWN-ISSUES 427)."""
     jar = {}
     try:
         for c in ctx.cookies() or []:
             if not c.get("name"):
                 continue
             exp = int(float(c.get("expires") or 0))
-            if exp and exp < now():                    # already expired: do not store it
+            if exp > 0 and exp < now():                # already expired: do not store it
                 continue
             dom = str(c.get("domain") or "")
             jar[c["name"]] = {"v": c.get("value") or "",
                               "d": dom.lstrip(".") if dom.startswith(".") else "",
-                              "e": exp, "p": c.get("path") or "/",
+                              "e": exp if exp > 0 else 0, "p": c.get("path") or "/",
                               "s": bool(c.get("secure")), "h": host_of(url)}
     except Exception as _dbg_e:                                  # noqa: BLE001
         debuglog.exc("cookies: browser jar", _dbg_e)

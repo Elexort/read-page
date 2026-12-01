@@ -28,6 +28,10 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **A session cookie a page's script sets reaches the server** (KNOWN-ISSUES 427): Playwright gives one
+  `expires: -1`, and the browser's jar dropped it as already expired, so a step a browser passes whose cookie
+  has no expiry was read again without it and stayed `empty`. It is stored as the HTTP tier stores a session
+  cookie, and the document behind the step is read.
 - **A server's error page is an error, not a wall** (KNOWN-ISSUES 426): an HTTP 500 whose page said "Something
   went wrong" read `blocked`, the reason "a challenge page", and its advice offered a public reader. A 5xx
   answer's weak phrases ("Something went wrong", "Please wait" and their kin) are the server's own error words:

@@ -1733,7 +1733,11 @@ def main():
                 return [{"name": "js_session", "value": "x1", "domain": "app.example.com",
                          "path": "/", "expires": int(time.time()) + 300, "secure": False},
                         {"name": "gone", "value": "y", "domain": ".example.com", "path": "/",
-                         "expires": int(time.time()) - 300, "secure": False}]
+                         "expires": int(time.time()) - 300, "secure": False},
+                        # a session cookie a script set: Playwright gives it `expires: -1`, which read as
+                        # "already expired", so a step a browser passes with one never reached the HTTP tier
+                        {"name": "step_session", "value": "z", "domain": "app.example.com", "path": "/",
+                         "expires": -1, "secure": False}]
 
         n24 = mod23.save_browser_cookies(FakeCtx(), u24)
         got24 = mod23.cookies_for_url(u24)
@@ -1741,6 +1745,9 @@ def main():
               n24 >= 1 and (got24.get("js_session") or {}).get("v") == "x1", str(sorted(got24)))
         check("browser tier: an expired cookie is not stored", "gone" not in got24,
               str(sorted(got24)))
+        check("browser tier: a session cookie a script set (expires -1) is stored, as the HTTP tier's is",
+              (got24.get("step_session") or {}).get("v") == "z" and got24["step_session"].get("e") == 0,
+              str(got24.get("step_session")))
 
         seen24 = {}
         real_run24 = mod23.run
