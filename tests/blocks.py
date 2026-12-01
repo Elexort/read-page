@@ -527,6 +527,32 @@ else:
               and not any("hidden" in k and "Text" in k for k in i_acc["seen"])
               and "[tab · hidden, but extracted · Closed]" in tabs.unescape_markers(engines.html2text_full(m_acc)),
               "%s %s" % (i_acc["counts"], i_acc["seen"]))
+    # an accordion whose closed panels carry no class to say so - a script and a stylesheet fold them - read every
+    # section open when multiselectable, and its first alone when not, the open one hidden: its headings' aria-expanded
+    # says which (the review of 0.5.4's first part, M4; KNOWN-ISSUES 452)
+
+    def accordion(multi, expanded, classes):
+        return ("<html><body><main><h1>An act</h1><div class='panel-group' role='tablist'%s>" % multi + "".join(
+            "<div class='panel-heading' role='tab' id='a%d'><a role='button' aria-controls='q%d'%s>Section %d</a></div>"
+            "<div id='q%d' role='tabpanel' aria-labelledby='a%d'%s><p>SECTION-%d %s</p></div>" % (
+                i, i, " aria-expanded='%s'" % expanded[i - 1] if expanded else "", i, i, i,
+                " class='%s'" % classes[i - 1] if classes[i - 1] else "", i, LAW[:300]) for i in (1, 2, 3))
+            + "</div></main></body></html>")
+
+    def states(html):
+        return [state for state, _name in re.findall(r"\[tab · ([^·\]]+?) · (Section \d)", tabs.mark(html)[0])]
+    HID = "hidden, but extracted"
+    got_acc = [states(accordion(m, e, c)) for m, e, c in (
+        (" aria-multiselectable='true'", ["false", "false", "true"], ["", "", ""]),
+        ("", ["false", "false", "true"], ["", "", ""]),
+        (" aria-multiselectable='true'", ["false", "false", "false"], ["", "", ""]),
+        (" aria-multiselectable='true'", None, ["panel-collapse collapse in"] * 3),
+        (" aria-multiselectable='true'", None, ["accordion-collapse collapse", "accordion-collapse collapse",
+                                                "accordion-collapse collapse show"]))]
+    check("452: an accordion's headings that say which section is open (aria-expanded) are believed: the third shown, "
+          "multiselectable or not, none when all say closed; where none says, the classes decide as before",
+          got_acc == [[HID, HID, "shown"], [HID, HID, "shown"], [HID, HID, HID], ["shown"] * 3,
+                      [HID, HID, "shown"]], str(got_acc))
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading

@@ -489,16 +489,24 @@ def _tab_sets(tree, src, page, edits, info):
         shown = [i for i, t in enumerate(tabs) if t.get("aria-selected").lower() == "true"]
         if not shown:
             shown = [i for i, t in enumerate(tabs) if t.get("data-state").lower() in ("active", "on", "selected")]
+        told = False                                     # every section's heading says whether it is open
         if not shown:
             # an accordion's sections, several open at once: the list says so (aria-multiselectable), or each open
             # panel does (Bootstrap's `collapse in`, `collapse show`). EUR-Lex's law stood in the third of three open
-            # sections, counted hidden and over 4 KB: its 57 000 words went to page.md, 552 stayed (KNOWN-ISSUES 461)
+            # sections, counted hidden and over 4 KB: its 57 000 words went to page.md, 552 stayed (KNOWN-ISSUES 461).
+            # A heading that says whether its section is open - aria-expanded on it or on its toggle - is believed first:
+            # a script and a stylesheet fold a panel that carries no class to say so, and such an accordion read every
+            # section open, a multiselectable one, or its first alone (KNOWN-ISSUES 452); where it says nothing, the
+            # classes do
             multi = tl.get("aria-multiselectable").lower() == "true"
-            shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p) and (multi or _opened(p))]
-        if not shown:
+            exp = [_expanded(t) for t in tabs]
+            told = any(exp) and all(exp[i] for i, p in enumerate(panels) if p is not None)
+            shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)
+                     and (exp[i] == "true" if exp[i] else multi or _opened(p))]
+        if not shown and not told:
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)]
             shown = shown if len(shown) == 1 else []
-        shown = set(shown or [0])
+        shown = set(shown or ([] if told else [0]))
         rows = []                                        # (marker, the panel it heads or None)
         for i, (t, p) in enumerate(zip(tabs, panels)):
             name = labels[i]
@@ -737,6 +745,16 @@ def _opened(el):
     """A collapsible section the page itself marks open: Bootstrap's `collapse in` (3) or `collapse show` (4, 5)."""
     cls = set(el.get("class").lower().split())
     return "collapse" in cls and bool(cls & {"show", "in"})
+
+
+def _expanded(tab):
+    """"true" or "false" when a section's heading, or the toggle in it, says whether the section is open
+    (aria-expanded: ARIA's accordion puts it on the heading's button, Bootstrap 3 on its link), else ""."""
+    for el in [tab] + list(_descendants(tab)):
+        v = el.get("aria-expanded").lower()
+        if v in ("true", "false"):
+            return v
+    return ""
 
 
 def _a_form(el):

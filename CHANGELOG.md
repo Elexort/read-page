@@ -7,6 +7,9 @@
   ended before its first page - a slow machine's load - planned and timed as on the fastest cores, and said
   nothing of them (a check of it went red on GitHub's macOS 26 runner). They are taken as the model's processes
   say where they run: two processes' load tells.
+- **An accordion's headings say which sections are open** (KNOWN-ISSUES 452): one whose closed panels carry no class
+  to say so read every section open (or its first alone, the open one hidden) though each heading's `aria-expanded`
+  said which. A heading that says so is believed first; where none says, the classes decide as before.
 - **What a desktop hides stays hidden from defuddle** (KNOWN-ISSUES 451): row 462 gave defuddle a phone's copy of a
   block beside the desktop's - X's top bar and Cumhuriyet's subtitle came twice, and two Spiegel articles moved to
   defuddle without their headlines. A conditional class a desktop of 1 280 px meets (`md:hidden`, `lg:hidden`) stays
