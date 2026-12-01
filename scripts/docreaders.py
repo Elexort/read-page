@@ -168,6 +168,13 @@ def read(path, kind, until=None, finish=None, pictures=None):
     return "", "the reader failed: it does not know %s" % kind
 
 
+def _named(names):
+    """A document's own names (its parts', its members') where a note names them: each in double quotes, any double
+    quote inside made single, so that they read as the document's words and MCP's rewording leaves them as they are
+    (KNOWN-ISSUES 446, as answer.page_words)."""
+    return ", ".join('"%s"' % " ".join(str(n).replace('"', "'").split()) for n in names)
+
+
 def _join(*notes):
     return "; ".join(n for n in notes if n)
 
@@ -779,9 +786,9 @@ class _Zip(object):
         out = []
         if self.cut:
             out.append("%d part(s) over the size limit read in part or not at all (%s)"
-                       % (len(self.cut), ", ".join(self.cut[:3])))
+                       % (len(self.cut), _named(self.cut[:3])))
         if self.bad:
-            out.append("%d part(s) could not be unpacked (%s)" % (len(self.bad), ", ".join(self.bad[:3])))
+            out.append("%d part(s) could not be unpacked (%s)" % (len(self.bad), _named(self.bad[:3])))
         return "; ".join(out)
 
 
@@ -1593,11 +1600,11 @@ def epub_md(path, until=None, finish=None):
                         else m.group(0), md)
         note = _join(zf.note(), clock.said())
         if big:
-            note = _join("%d part(s) read up to their first %d elements (%s)" % (len(big), NODES, ", ".join(big[:3])),
+            note = _join("%d part(s) read up to their first %d elements (%s)" % (len(big), NODES, _named(big[:3])),
                          note)
         if broke:
             note = _join("%d part(s) could not be read whole, what came before the fault kept (%s)"
-                         % (len(broke), ", ".join(broke[:3])), note)
+                         % (len(broke), _named(broke[:3])), note)
         if late:
             note = _join("the time ran out: %d of the book's %d parts read%s"
                          % (done, len(parts), clock.more(float(read_chars) / size if size else 0)), note)

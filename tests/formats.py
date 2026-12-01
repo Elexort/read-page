@@ -2385,7 +2385,7 @@ try:
         text, note = r.file("content.md"), str((r.manifest.get("signals") or {}).get("document_note") or "")
         check("304: a workbook its time does not hold is read up to a row and says where the time ran out (no clock "
               "looked at it)", r.manifest.get("status") == "ok" and "LONG-ROW-1\n" in text + "\n"
-              and "LONG-ROW-300000" not in text and "the time ran out in sheet Data at its row" in note,
+              and "LONG-ROW-300000" not in text and "the time ran out in sheet \"Data\" at its row" in note,
               "%.1f s, %s | %s" % (r.seconds, note[:160], said(r)))
     except ImportError:
         check.skip("304: an XLSX's stated size", "openpyxl is not installed here")

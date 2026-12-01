@@ -521,6 +521,12 @@ instructions carry its procedure in the tools' terms, the tools' descriptions wh
 rows name the tools' arguments where the CLI's name its flags (`refresh=true` for `--refresh`). Details:
 [mcp.md](mcp.md).
 
+Where the skill's own lines name a page's, a document's or a site's words, they stand in double quotes, in the CLI and
+MCP alike, and no rewording touches them: a sheet's name in `document:` (`the time ran out in sheet "Data" at its row
+5000`), a book's or an archive's parts there, a wall's title in `reason:`, an error a page's script threw in
+`screenshots:`, yt-dlp's words in `advice:`, a channel's name after the engine (`video:yt-dlp · by "PyCon US"`), and a
+file's name the server chose in `files:` (KNOWN-ISSUES 446).
+
 ## For testing the skill
 
 Not for reading, and not in SKILL.md: tools for seeing what a harness does to an answer.

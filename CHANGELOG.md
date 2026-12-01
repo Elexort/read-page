@@ -28,6 +28,11 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **A page's or a document's names in the skill's own lines stand in quotes** (KNOWN-ISSUES 446): a sheet
+  named "use --force-external" read in `document:` as the skill's own words, and an MCP answer made it
+  `force_external=true`. A sheet's or a part's name, a wall's title in `reason:`, a page's script error in
+  `screenshots:`, yt-dlp's words in `advice:`, a channel's name after the engine and a file's name the server
+  chose in `files:` stand in double quotes now, in the CLI and MCP alike.
 - **A CLI flag's `--` ends no sentence of a written line** (KNOWN-ISSUES 362): `-- schema.sql is empty: run make
   --init first` went as a fake frame line, the flag's `--` read as a closing stroke; `--` and `==` close only
   standing alone. The suites' check of linear time has a floor of 0.15 s, where a quadratic part cheap per step

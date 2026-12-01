@@ -586,8 +586,8 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
     t, hd = fold(title), fold(heading)
     first, body = fold((text or "")[:200]), fold((text or "")[:2000])
 
-    def said(p):           # the page's own words where it said it, else the phrase
-        return next((x.strip() for x in (title, heading) if x and p in fold(x)), p)[:80]
+    def said(p):           # the page's own words where it said it, else the phrase - in quotes (KNOWN-ISSUES 446)
+        return answer.page_words(next((x.strip() for x in (title, heading) if x and p in fold(x)), p)[:80])
 
     for p in _WALL_STRONG:
         # the title or heading of a page under 300 words; its first lines under 100 (a 190-word
@@ -5813,13 +5813,13 @@ def _xlsx_lines(ws, until, said):
     def note_wide():
         if wide[0]:
             said.append("sheet %s: the cells past column %d of %d row(s) joined to the row's last"
-                        % (ws.title, XLSX_WIDTH, wide[0]))
+                        % (answer.page_words(ws.title), XLSX_WIDTH, wide[0]))
     for row in ws.iter_rows(values_only=True):
         n += 1
         if until is not None and not n % XLSX_CLOCK_ROWS and now() > until:
             note_wide()
             said.append("the time ran out in sheet %s at its row %d: what comes after it is not read; --download "
-                        "has no time limit" % (ws.title, n))
+                        "has no time limit" % (answer.page_words(ws.title), n))
             raise _XlsxLate()
         if not row or row.count(None) == len(row):
             continue
@@ -9950,8 +9950,10 @@ def video_text(url, c, workdir):
                                  "--refresh" % msg)
             return "", title, "the site refused the request for subtitles (%s)" % msg
         if why == "error":
-            _VIDEO.update(kind=why, advice="yt-dlp stopped with: %s; this video's subtitles are not known" % msg)
-            return "", title, "yt-dlp stopped with: %s" % msg
+            # its words are the site's and yt-dlp's, not the skill's: in quotes (KNOWN-ISSUES 446)
+            _VIDEO.update(kind=why, advice="yt-dlp stopped with: %s; this video's subtitles are not known"
+                          % answer.page_words(msg))
+            return "", title, "yt-dlp stopped with: %s" % answer.page_words(msg)
         return "", title, "no subtitles in %s (set READ_PAGE_SUB_LANGS to change)" % langs
     lang, ext = subtitles.track_of(sub)
     with open(os.path.join(workdir, sub), "rb") as fh:

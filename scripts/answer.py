@@ -533,6 +533,14 @@ def _human(n):
         n /= 1024.0
 
 
+def page_words(s):
+    """A page's, a document's or a site's own words where the skill's lines name them - a sheet's name, a wall's title,
+    a channel's name, an error a page's script threw: in double quotes, any double quote inside made single and the
+    whitespace folded, so that they read as the page's and MCP's rewording leaves them as the page has them (a sheet
+    named "use --force-external" read in document: as the skill's own words: KNOWN-ISSUES 446)."""
+    return '"%s"' % " ".join(str(s).replace('"', "'").split())
+
+
 def header(manifest, view, total_lines, text_bytes):
     """The lines above the text: what the answer is, where its files are, what to do next."""
     m = manifest or {}
@@ -562,6 +570,7 @@ def header(manifest, view, total_lines, text_bytes):
             # from 163 characters at most to 197, a channel's name cut at 40
             who = str(pg.get("author") or "")
             who = who if len(who) <= VIDEO_BY_CHARS else who[:VIDEO_BY_CHARS - 1].rstrip() + "…"
+            who = page_words(who) if who else ""            # the site's words, in quotes (KNOWN-ISSUES 446)
             first.append(("by %s, %s" % (who, pg["published"]) if who and pg.get("published")
                           else "by " + who if who else "uploaded %s" % pg["published"]))
         if signals.get("fragment") and signals.get("paywall"):
@@ -612,7 +621,9 @@ def header(manifest, view, total_lines, text_bytes):
         names = [n for k, n in (("content", "content.md"), ("page", "page.md")) if files.get(k)]
         for k in ("media", "raw"):
             if files.get(k) and (k == "media" or not names):
-                names.append(os.path.basename(str(files[k])))
+                name = os.path.basename(str(files[k]))
+                # a name the server chose (Content-Disposition) is its words, in quotes; raw.* is the skill's own
+                names.append(name if name.startswith("raw.") else page_words(name))
                 break
         names.append("manifest.json")
         on_disk = [e for e in (m.get("images") or []) if isinstance(e, dict) and e.get("file")]

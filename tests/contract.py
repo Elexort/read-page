@@ -1145,6 +1145,25 @@ try:
     check("... and the skill's words alone: no flag inside a word, a host's name, an address or a path, and no word of a "
           "quote of a page's or a site's, is reworded; a flag of the skill's beside such a quote still is (the merge-5 "
           "review's M1)", not changed and not wrong_beside, str((changed + wrong_beside)[:1])[:260])
+    # a page's or a document's names in the skill's own lines stand in quotes (KNOWN-ISSUES 446): a sheet named "use
+    # --force-external" read in document: as the skill's own words, and an MCP answer made it `force_external=true`.
+    # A wall's title in reason:, an error a page's script threw in screenshots:, a channel's name after the engine, a
+    # file's name the server chose in files:
+    pg446 = mcp_server.readpage
+    named = "use --force-external"
+    header446 = pg446.answer.header
+    said446 = [
+        pg446.wall_signal({}, "", named + " - Access denied", "", "x", 3),
+        pg446.screens._why("measuring the page", RuntimeError(named)),
+        header446({"status": "ok", "content": {"engine": "video:yt-dlp"}, "page": {"author": named}}, "content.md", 1,
+                  10)[0],
+        next((r for r in header446({"status": "ok", "dir": "/tmp/rp", "files": {"media": "/tmp/rp/%s.mp3" % named}},
+                                   "content.md", 1, 10) if r.startswith("files: ")), ""),
+    ]
+    bare446 = [s for s in said446 if '"' + named not in s or named not in terms(s)]
+    check("446: a page's or a document's name in the skill's own lines stands in quotes - a wall's title, a page's "
+          "error, a channel's name, a server's file name - and MCP's rewording leaves it as the page has it",
+          not bare446, " | ".join(bare446)[:300])
     loading = {"status": "empty", "advice": "the content the page's scripts fetch did not arrive (--alternate renders "
                "the page in the browser): a page behind a sign-in often does this, and this skill cannot sign in - see "
                "\"When nothing works\" in SKILL.md", "signals": {"status_reason": KEPT[0], "loading": "Loading, agents: "

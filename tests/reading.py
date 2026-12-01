@@ -670,14 +670,14 @@ try:
     nl10 = len(open(os.path.join(m["dir"], "content.md"), encoding="utf-8").read().split("\n")) if m.get("dir") else 0
     h10 = mod10.answer.header(m, "content.md", nl10, len(text.encode("utf-8")))
     check("... and the answer says who made it and when, after the engine, and where the description is",
-          "· video:yt-dlp · by Dough Bench Kitchen, 2026-03-14 · subtitles en" in h10[0]
+          "· video:yt-dlp · by \"Dough Bench Kitchen\", 2026-03-14 · subtitles en" in h10[0]
           and "outside the text: the video's description, %d B - page.md from line %d" % (
               len(desc10.encode("utf-8")), at10) in h10, "%s | %s" % (h10[0], [r for r in h10 if "outside" in r]))
     h10b = mod10.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": "subtitles en"},
                                 "page": {"author": "A Channel With A Very Long Name Indeed Truly Long"}},
                                "content.md", 75, 7188)[0]
     check("... a long channel's name is cut at 40 characters; a page that is no video says no `by`",
-          "· by A Channel With A Very Long Name Indeed… ·" in h10b
+          "· by \"A Channel With A Very Long Name Indeed…\" ·" in h10b
           and " · by " not in mod10.answer.header({"status": "ok", "content": {"engine": "defuddle"},
                                                    "page": {"author": "Someone", "published": "2026-01-02"}},
                                                   "content.md", 75, 7188)[0], h10b)

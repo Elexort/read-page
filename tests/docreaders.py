@@ -695,7 +695,8 @@ k = raw.find(b"OEBPS/c2.xhtml") + 30
 raw[k:k + 40] = bytes(b ^ 0x5A for b in raw[k:k + 40])
 open(path("damaged.epub"), "wb").write(bytes(raw))
 md, note = docreaders.read(path("damaged.epub"), "epub")
-check("hostile: a damaged part is named, the others read", "CHAPTER-ONE" in md and "could not be unpacked" in note,
+check("hostile: a damaged part is named, in quotes (KNOWN-ISSUES 446), the others read", "CHAPTER-ONE" in md
+      and "could not be unpacked (\"OEBPS/c2.xhtml\")" in note,
       repr(note))
 try:
     readpage.zip_images(path("damaged.epub"), TMP)
