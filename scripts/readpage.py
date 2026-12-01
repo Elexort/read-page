@@ -127,7 +127,7 @@ from engines import (crude_text, html2text_full, readability_text,  # noqa: E402
                      trafilatura_text, visible_len, visible_text)
 
 SCHEMA = 1
-VERSION = "0.5.3"
+VERSION = "0.5.4"
 BUILD = 12         # bump when the manifest shape or the cache key changes
 CACHE_TTL = 900                    # a page answer is fresh for 15 minutes
 COOKIE_TTL = 6 * 3600             # a host's cookies live 6 hours; 2-24 h via READ_PAGE_COOKIE_HOURS
@@ -9164,6 +9164,23 @@ def _in_site_header(html, at):
     return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
 
 
+_H1_TAG = re.compile(r"(?i)<(/?)(h1)(?=[\s>/])")
+
+
+def _page_h1(html):
+    """(where, words) of the page's first <h1> that is a tag of the page, or (-1, ""). One in a script's string, a
+    comment, a template, a <noscript>, a <textarea> or the <title> is none: opec.org's search script builds an h1 in
+    strings, the page has no other, and the script's own words stood on top of a press release - "# '; resultHtml +=
+    ' '; //resultHtml += ..." (KNOWN-ISSUES 464). The tags are the parser's (tabs.tag_scan), as _in_site_header's;
+    the words are the element's as _element_words reads them."""
+    html = html or ""
+    for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _H1_TAG, generic=False):
+        if name == "h1" and not closing:
+            at, words = _element_words(html[start:], "h1")
+            return (start, words) if at == 0 else (-1, "")
+    return -1, ""
+
+
 def _is_part(name, part):
     """Whether a name is a part of the title, by row 372's rule both ways: it holds half the part's words, and four
     fifths of its own are the part's."""
@@ -9187,7 +9204,7 @@ def page_title_on_top(text, html, url, title="", site=""):
     "# wsj.com" on top of articles (the review of 0.5.4's fourth part, I1, measured)."""
     if not (text or "").strip():
         return text, ""
-    at, h1 = _element_words(html, "h1")
+    at, h1 = _page_h1(html)
     h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
     try:
@@ -10103,12 +10120,35 @@ def video_text(url, c, workdir):
     # --ignore-errors: a track that cannot be fetched is a warning, not the end of the call. YouTube answers 429 to
     # a machine translation (the user's `en` for a Russian talk is one), and yt-dlp then stopped with nothing
     # written - no track of the others, no info file: a Russian talk read by an English user was "no subtitles"
-    rc, so, se = run([yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
-                      "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
-                     + extra + ["-o", os.path.join(workdir, "video.%(ext)s"), url],
+    # the video's info before its tracks: yt-dlp writes its info file after the last subtitle, and a video with a
+    # recognition for each of twenty dubs was still fetching them when its time ran out. No info: nothing said which
+    # track is the speaker's, the first by name was read - an English tutorial in an Arabic dub's recognition, called
+    # "the video's own" - and the title, the channel and the description were unknown (KNOWN-ISSUES 467). Printed
+    # at the `video` stage, the same info is on disk before the first track (4 s into a read whose tracks took 9 more)
+    early = os.path.join(workdir, EARLY_INFO)
+    try:
+        os.remove(early)                          # a stopped call's line: yt-dlp appends, and the last line is read
+    except OSError:
+        pass
+    # --no-playlist: an address that names a video and its playlist (`watch?v=X&list=PL...`, what sharing from a
+    # playlist gives) is the video - yt-dlp walked the playlist, and the files were its first entry's, not X's.
+    # yt-dlp reads -o and --print-to-file's file as output templates: a `%` of the folder's own name is `%%`
+    # (the review of 0.5.4's ninth part, m1 and its doubt; both older than row 467)
+    folder = workdir.replace("%", "%%")
+    head = [yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs", "--write-auto-subs",
+            "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
+    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"), url]
+    rc, so, se = run(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
                      timeout=video_secs)
-    files = os.listdir(workdir)
-    info = read_info(workdir, files)
+    if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
+        # a yt-dlp older than the option stops at once with its usage: the call as it was
+        rc, so, se = run(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
+    files = [f for f in os.listdir(workdir) if f != EARLY_INFO]
+    info = read_info(workdir, files) or early_info(early)
+    try:
+        os.remove(early)                          # 1.8 MB of a video's formats: read, never kept
+    except OSError:
+        pass
     _VIDEO["meta"] = video_meta(info)
     kinds = subtitle_kinds(info)
     spoken = spoken_language(info)
@@ -10121,9 +10161,9 @@ def video_text(url, c, workdir):
         own = own_tracks(info, kinds, asked, track_langs(files), human_only=bool(sub) and kind in ("", "auto"))
         left = video_secs - (now() - t_yt)
         if own and left > 3:
-            rc2, so2, se2 = run([yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
-                                 "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
-                                + ["-o", os.path.join(workdir, "video.%(ext)s"), url], timeout=max(1.0, left))
+            rc2, so2, se2 = run([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
+                                 "--write-auto-subs", "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
+                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], timeout=max(1.0, left))
             se = (se or b"") + b"\n" + (se2 or b"")
             files = os.listdir(workdir)
             got = pick_subtitle(files, own.split(",") + asked, kinds, spoken)
@@ -10171,7 +10211,14 @@ def video_text(url, c, workdir):
     except OSError:
         pass
     text = vtt_to_text(vtt)
-    return text, title, track_note(lang, kinds) if text else "subtitles were empty"
+    if text and rc == -1 and not (info and kinds.get(lang) in ("human", "auto")):
+        # stopped with tracks still coming, and what was read is not known to be the speaker's own words
+        _VIDEO.update(kind="cut", advice=(
+            "yt-dlp was stopped at %d s with this video's tracks still coming: %s; read it again, with --refresh"
+            % (video_secs, "the text is a dub's or a translation's, the speaker's own track had not come" if info
+               else "its tracks are not known, so the text may be a dub's and not the speaker's own words, and "
+                    "the video's title, channel and description are missing")))
+    return text, title, track_note(lang, kinds, known=bool(info)) if text else "subtitles were empty"
 
 
 def ytdlp_why(se):
@@ -10210,6 +10257,21 @@ def video_meta(info):
     return {"by": re.sub(r"\s+", " ", str(info.get("channel") or info.get("uploader") or "")).strip(),
             "date": "%s-%s-%s" % (day[:4], day[4:6], day[6:8]) if re.match(r"^\d{8}$", day) else "",
             "description": str(info.get("description") or "").replace("\r\n", "\n").replace("\r", "\n").strip()}
+
+
+EARLY_INFO = "video.early.json"      # yt-dlp's info as it prints it before the tracks; no subtitle track's name
+
+
+def early_info(path):
+    """The video's info as yt-dlp printed it before it fetched a track (`--print-to-file video:%()j`): a dict, {}
+    without the file or with one that does not read. yt-dlp appends a line a video: the last one is read."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [x for x in fh.read().split("\n") if x.strip()]
+        d = json.loads(lines[-1]) if lines else {}
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
 
 
 def read_info(workdir, files):
@@ -10284,11 +10346,17 @@ def subtitle_kinds(d):
     return out
 
 
-def track_note(lang, kinds):
+def track_note(lang, kinds, known=True):
     """How the answer names the track it read: `en`, `fr, automatic`, `en, automatic, of a dub (original audio
-    zh-Hant)`, `zh-Hans, machine-translated from en`."""
+    zh-Hant)`, `zh-Hans, machine-translated from en`. Without the video's info (`known` False: yt-dlp was stopped
+    before it wrote any) a track's kind is not known and is not claimed: a `-orig` track is YouTube's recognition
+    of one audio track, the speaker's or a dub's; any other is `of a kind not known` (it was named as a person's
+    track, "the video's own": KNOWN-ISSUES 467)."""
     kind = (kinds or {}).get(lang, "")
     name = lang[:-5] if lang.endswith("-orig") else lang
+    if not known and not kind:
+        return ("subtitles %s, automatic, the speaker's or a dub's" % name if lang.endswith("-orig")
+                else "subtitles %s, of a kind not known" % lang)
     if kind == "auto":
         return "subtitles %s, automatic" % name
     if kind.startswith("dub"):
@@ -10318,6 +10386,10 @@ def pick_subtitle(files, langs, kinds=None, spoken=""):
         kind = kinds.get(low, "")
         tier = 0 if kind == "human" else 2 if kind.startswith("dub") else 3 if kind.startswith("translated") else 1
         pos = want.index(low) if low in want else len(want) + (0 if low.endswith("-orig") else 1)
+        if not kinds and low.endswith("-orig") and low[:-5] in want:
+            # nothing known of the tracks (no info): the recognition in a language the reader asked for, before
+            # another's - `ar-orig` was read before `en-orig` for its name alone (KNOWN-ISSUES 467)
+            pos = want.index(low[:-5]) + 0.5
         theirs = 0 if spoken and _base_lang(low[:-5] if low.endswith("-orig") else low) == _base_lang(spoken) else 1
         return tier, pos, theirs, lang
     return best[min(best, key=order)] if best else ""
@@ -12631,6 +12703,8 @@ def read(args):
                                                          ("published", meta.get("date") or ""),
                                                          ("description", desc[:400])) if v))
             manifest["files"] = {"content": content_path, "page": page_path}
+            if _VIDEO.get("kind") == "cut" and v_engine == "video:yt-dlp":
+                manifest["advice"] = _VIDEO["advice"]     # stopped with tracks still coming: what the text may be
             m, im = gaps(c, {"video": True, "need_browser": False})
             manifest["missing"] += m
             manifest["improve"] += im
@@ -13637,6 +13711,7 @@ def read(args):
     # the page's headline on top of an extractor's text that says neither it nor the page's title (KNOWN-ISSUES 425),
     # once every signal has read the text as the extractor gave it; the pictures' lines are counted again, before a
     # tab's marker names a line of page.md (which is the text when the page is no page)
+    on_top = ""
     if (html and text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
         meta_now = manifest.get("page") or {}
@@ -13650,6 +13725,11 @@ def read(args):
         text = tabs.place_lines(text, page_view, tabs_info.get("page_long") or {})
     write_view(content_path, text or "")
     write_view(page_path, page_text if whole else (text or ""))
+    # what the status and the advice weigh is the text as the extractor gave it. The headline on top is the page's,
+    # and its words are none of the text's: with them a stub of three words read `ok` and no advice - PMC's step
+    # "Preparing to download ..." before a file, `empty` before row 425 (KNOWN-ISSUES 465)
+    lead = "# %s\n\n" % on_top if on_top else ""
+    judged = text[len(lead):] if lead and (text or "").startswith(lead) else text
 
     quality = {"defuddle": "high", "trafilatura": "high", "readability": "medium",
                "lynx": "medium", "w3m": "medium",
@@ -13691,7 +13771,7 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = login_state(html, text, f["status"], f["final"], url)
+    state, why = login_state(html, judged, f["status"], f["final"], url)
     trace("login", state=state or "-", why=why)
     if state == "weak":
         manifest["signals"]["login_hint"] = why
@@ -13713,7 +13793,7 @@ def read(args):
     # in the text are this skill's (a deck whose slides were all lost was `ok` on its 9 pictures' 60)
     doc_engine = str(engine or "").startswith("document")
     # ... and so are a PDF's page markers (KNOWN-ISSUES 325): a cut PDF of 30 words on two pages was no more `ok`
-    word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else text)
+    word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else judged)
     cut = bool(manifest["signals"].get("partial"))
     error_why = ""
     # an archive that is cut, damaged or no ZIP at all: what was read of it is the text
@@ -13769,10 +13849,10 @@ def read(args):
         # API *is* the answer (a DOI resolver returns 143 characters of citation metadata), and so
         # are a document's few words of its own (a DOCX that is one formula: `E = mc^2`)
         manifest["status"] = "empty"
-    elif is_page and source in ("http", "browser") and loading_stub(text):
+    elif is_page and source in ("http", "browser") and loading_stub(judged):
         # what the page shows is its loading message: the content its scripts fetch never came
         manifest["status"] = "empty"
-        manifest["signals"]["loading"] = loading_stub(text)
+        manifest["signals"]["loading"] = loading_stub(judged)
     else:
         manifest["status"] = "ok"
 
@@ -13989,7 +14069,7 @@ def read(args):
     # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
     # too, and read as a step left undone (STRESS-FINDINGS 45)
     weak_text = manifest["status"] in ("blocked", "empty", "error") or (
-        manifest["status"] == "ok" and bool(fragment or len(text or "") < 400))
+        manifest["status"] == "ok" and bool(fragment or len(judged or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
                      "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
                      "blocked": blocked_http and weak_text,

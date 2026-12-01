@@ -5,6 +5,7 @@ import contextlib
 import io
 import os
 import re
+import unicodedata
 import urllib.parse
 from html import unescape as _unescape
 
@@ -128,6 +129,27 @@ def headings_unwrapped(html):
     return "".join(out)
 
 
+_CHAR_REF = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
+
+
+def _ref_character(m):
+    ch = _unescape(m.group(0))
+    if len(ch) == 1 and ord(ch) > 127 and unicodedata.category(ch)[0] != "Z" and ch not in "\u200e\u200f":
+        return ch
+    return m.group(0)
+
+
+def refs_as_characters(html):
+    """The HTML with each character reference that stands for one character beyond ASCII written as that character
+    - a letter, a quote, a dash, a soft hyphen -, for html2text: it takes a reference for a piece of text of its own,
+    and inside emphasis it writes a space before the piece after the first, so `<b>Oyarz&uacute;n</b>` was
+    `**Oyarz ún**`, `<b>don&rsquo;t</b>` `**don ’t**`, a word of numbered letters `**П ривет**` (KNOWN-ISSUES 469).
+    A reference is what a page that writes the character itself gives. Left to html2text: the ASCII ones (`&lt;`,
+    `&amp;`, `&quot;` are markup once written out, and `&#42;` it writes unescaped), a space of any kind (`&nbsp;`
+    is the space every rule after it takes), the bidi marks html2text_md leaves out, a reference with no `;`."""
+    return _CHAR_REF.sub(_ref_character, html) if html and "&" in html else html
+
+
 def html2text_md(text, base=""):
     """Markdown of a page or a fragment by html2text, as every reader here writes it (page.md, readability's text, a
     site API's post): nothing wrapped - a wrapped line could split a picture's link in two -, links whole against
@@ -159,7 +181,7 @@ def html2text_md(text, base=""):
     h.body_width = 0
     h.unicode_snob = True
     h.baseurl = base or ""
-    return h.handle(text)
+    return h.handle(refs_as_characters(text))
 
 
 def html2text_full(html, vis=None, base=""):
