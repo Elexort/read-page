@@ -192,10 +192,14 @@ try:
     c8["cli"]["yt-dlp"] = "yt-dlp"             # the runner's machine may not have it installed
     sub8 = getattr(mod8, "subtitles", None)
 
-    def yt_video(info, available, lang="en", rc=0, err=b"", sub_langs=None, refuse_translated=False):
+    def yt_video(info, available, lang="en", rc=0, err=b"", sub_langs=None, refuse_translated=False, cut="",
+                 old=False):
         """video_text() on the stand-in: (what it returned, the yt-dlp commands it ran, its folder). With
         `refuse_translated` a machine translation (its address asks for `tlang=`) answers 429, as YouTube's now do:
-        yt-dlp then stops with nothing written - no track, no info file - unless it was told --ignore-errors."""
+        yt-dlp then stops with nothing written - no track, no info file - unless it was told --ignore-errors.
+        `cut`: the call is stopped at its time (rc -1) after its tracks and before its info file, which yt-dlp writes
+        last - "early": the info it was told to print before the tracks is there, "blind": not even that. `old`: a
+        yt-dlp that does not know --print-to-file."""
         folder, calls = tempfile.mkdtemp(prefix="rp-vid8-"), []
         translated8 = set(k for k, v in ((info or {}).get("automatic_captions") or {}).items()
                           if any("tlang=" in str(x.get("url") or "") for x in v))
@@ -204,6 +208,11 @@ try:
             if not (cmd and cmd[0] == "yt-dlp"):
                 return real8(cmd, timeout=timeout, **kw)
             calls.append(cmd)
+            if old and "--print-to-file" in cmd:
+                return 2, b"", b"Usage: yt-dlp [OPTIONS] URL [URL...]\n\nyt-dlp: error: no such option: --print-to-file\n"
+            if info is not None and "--print-to-file" in cmd and cut != "blind":
+                with open(cmd[cmd.index("--print-to-file") + 2], "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(dict(info, formats_table="x")) + "\n")
             asked8 = cmd[cmd.index("--sub-langs") + 1].split(",")
             prefs = cmd[cmd.index("--sub-format") + 1].split("/")
             wanted = [k for k in available if any(re.fullmatch(p, k) for p in asked8)]
@@ -211,7 +220,7 @@ try:
             if refused and "--ignore-errors" not in cmd:
                 return 1, b"", ("ERROR: Unable to download video subtitles for '%s': HTTP Error 429: Too Many Requests\n"
                                 % refused[0]).encode()
-            if info is not None and "--write-info-json" in cmd:
+            if info is not None and "--write-info-json" in cmd and not cut:
                 with open(os.path.join(folder, "video.info.json"), "w", encoding="utf-8") as fh:
                     json.dump(info, fh)
             for key in wanted:
@@ -225,7 +234,7 @@ try:
             if refused:
                 return 0, b"", ("WARNING: Unable to download video subtitles for '%s': HTTP Error 429: Too Many Requests\n"
                                 % refused[0]).encode()
-            return rc, b"", err
+            return (-1 if cut else rc), b"", err
         real8 = mod8.run
         mod8.run = fake
         os.environ["READ_PAGE_LANG"] = lang
@@ -470,6 +479,50 @@ try:
                                      "en-orig": {"vtt": cues("the talk itself")}}, lang="ru")
     check("a talk dubbed into the reader's language is read in its own words, not in the dub's",
           "the talk itself" in got[0] and got[2] == "subtitles en, automatic", "%s | %s" % (got[0][:30], got[2]))
+    # ... and so when yt-dlp is stopped at the video's time with a recognition for each of twenty dubs still coming:
+    # it writes its info file after the last track, so the cut left none - nothing said which track is the speaker's,
+    # the first by name was read (`ar-orig`, an English tutorial in Arabic), and the answer called it "the video's
+    # own, not speech recognition", with no title, channel or date (KNOWN-ISSUES 467; STRESS-FINDINGS 75). yt-dlp is
+    # told to print the info before the tracks, and it is read where the info file is not
+    dub_tracks = {"ar-orig": {"vtt": cues("arabic")}, "ru-orig": {"vtt": cues("russian dub")},
+                  "en-orig": {"vtt": cues("the talk itself")}}
+    got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early")
+    meta467 = dict(getattr(mod8, "_VIDEO", {}).get("meta") or {})
+    check("467: a many-dub video whose call is cut before yt-dlp's info file: the info it printed before the tracks "
+          "says which is the speaker's - the talk itself, named, with the video's title; nothing of the early file "
+          "stays",
+          "the talk itself" in got[0] and got[2] == "subtitles en, automatic" and got[1].startswith("Keynote")
+          and "--print-to-file" in calls[0] and not [f for f in os.listdir(folder) if "early" in f],
+          "%s | %s | %s | %s | %s" % (got[0][:30], got[2], got[1], meta467, sorted(os.listdir(folder))))
+    # ... where not even that came (stopped in its first seconds), nothing is known of the tracks but their names:
+    # a `-orig` track is YouTube's recognition of one audio track, the reader's language first, and the answer says
+    # what it does not know - never "the video's own"
+    seen467 = []
+    for lang467 in ("en", "ru", "de"):
+        got, calls, _ = yt_video(multi, dub_tracks, lang=lang467, cut="blind")
+        head467 = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": got[2]}},
+                                     "content.md", 5, 300)[0]
+        seen467.append((got[0].split("] ", 1)[-1].strip(), got[2], "video's own" in head467, "may be misheard" in head467,
+                        (getattr(mod8, "_VIDEO", {}).get("advice") or "")[:40]))
+    check("467: ... with no info at all a `-orig` track is the reader's language's first (English's for a German "
+          "reader, whose list ends with it; `ar-orig` was read for its name), said as automatic, the speaker's or a "
+          "dub's - never as the video's own - and the advice says yt-dlp was stopped",
+          [x[0] for x in seen467] == ["the talk itself", "russian dub", "the talk itself"]
+          and all(x[1] == "subtitles %s, automatic, the speaker's or a dub's" % k and not x[2] and x[3]
+                  and x[4].startswith("yt-dlp was stopped") for x, k in zip(seen467, ("en", "ru", "en"))),
+          str(seen467))
+    got, calls, _ = yt_video({"title": "T"}, {"en": {"vtt": cues("words of a track")}}, lang="en", cut="blind")
+    head467 = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": got[2]}},
+                                 "content.md", 5, 300)[0]
+    check("467: ... and a track that is no `-orig`, with no info, is of a kind not known: the answer says so and "
+          "claims nothing", got[2] == "subtitles en, of a kind not known" and "video's own" not in head467
+          and "misheard" not in head467 and "words of a track" in got[0], "%s | %s" % (got[2], head467))
+    # a yt-dlp older than the option stops at once with its usage: the call is made again without it, as before
+    got, calls, folder = yt_video(multi, dub_tracks, lang="ru", old=True)
+    check("467: a yt-dlp that does not know --print-to-file is called again without it: the same answer as before",
+          "the talk itself" in got[0] and got[2] == "subtitles en, automatic" and len(calls) == 2
+          and "--print-to-file" in calls[0] and "--print-to-file" not in calls[1],
+          "%s | %s | %d calls" % (got[0][:30], got[2], len(calls)))
 
     # a human track in the language spoken is better than YouTube's recognition, whoever asks
     ru_info = {"title": "Лекция", "language": "ru", "subtitles": {"ru": [{"ext": "vtt", "name": "Russian"}]},

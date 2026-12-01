@@ -1047,6 +1047,37 @@ try:
           "the block ends before the headings (paragraphs of long lines, blocks of 5 000 to 12 000 bytes)",
           not cut and not on_heading, "cut at %s; ends on a heading at %s (text, room, from, to)" % (
               cut[:3], on_heading[:3]))
+    # ... and so in a whole answer, whose pointer is as long as its command. 200 characters were kept for the two lines
+    # around the text; a real `next:` command with its separator is about 270 (the absolute path of readpage.py, the
+    # page's address), so the block window() chose did not fit, and render stepped back a line at a time, past the
+    # rule and onto the heading: the European Commission's page on the AI Act ended its first answer on `### Minimal
+    # or no risk` (KNOWN-ISSUES 468; the second stress round for 0.5.4). The room is the pointer's own length
+    w468 = ("reading pages reliably is harder than it looks because servers lie about what they send and scripts change "
+            "what a reader sees after the first paint so every answer says where it stops").split()
+
+    def s468(k):
+        return " ".join(w468[(k * 5 + i * 3) % len(w468)] for i in range(9 + k % 7)).capitalize() + "."
+    one_md = []
+    for k in range(1, 61):                                           # a heading over each paragraph
+        one_md += ["# Part %d" % k, "", " ".join(s468(20 * k + i) for i in range(6)), ""]
+    one_text, orphan_r = "\n".join(one_md) + "\n", []
+    for n_cmd in (20, 120, 200, 260, 320, 400):
+        def hint_r(n, t, v, n_cmd=n_cmd):
+            return "── next: line %d of %d ──\n%s" % (n, t, "c" * n_cmd)
+        for n_dir in (0, 60, 140):
+            m_r = {"status": "ok", "dir": "/tmp/" + "d" * n_dir} if n_dir else {"status": "ok"}
+            s_at = 1
+            while s_at is not None:
+                said_r, nxt_r = answer.render(m_r, one_text, "content.md", s_at, hint_r)
+                if nxt_r is not None and answer.heading_of(next((x for x in reversed(one_md[s_at - 1:nxt_r - 1])
+                                                                 if x.strip()), "")):
+                    orphan_r.append((n_cmd, n_dir, s_at, nxt_r))
+                if not (u16(said_r) <= CHARS and len(said_r.encode("utf-8")) <= 9980):
+                    orphan_r.append(("over the limits", n_cmd, n_dir, s_at))
+                s_at = nxt_r
+    check("468: no block of a whole answer ends with a heading, whatever the length of the command under next: (20 to "
+          "400 characters; it ended on one from 260 on), and every answer keeps its limits",
+          not orphan_r, "at %s (command, dir, from, next)" % orphan_r[:5])
 
     # MCP: the same answer, and the same continuation by line. A result is its blocks alone, no structuredContent
     # (KNOWN-ISSUES 275): Cline's SDK runtime hands the model the whole result object as JSON and counts it, so the

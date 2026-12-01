@@ -10120,12 +10120,25 @@ def video_text(url, c, workdir):
     # --ignore-errors: a track that cannot be fetched is a warning, not the end of the call. YouTube answers 429 to
     # a machine translation (the user's `en` for a Russian talk is one), and yt-dlp then stopped with nothing
     # written - no track of the others, no info file: a Russian talk read by an English user was "no subtitles"
-    rc, so, se = run([yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
-                      "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
-                     + extra + ["-o", os.path.join(workdir, "video.%(ext)s"), url],
-                     timeout=video_secs)
-    files = os.listdir(workdir)
-    info = read_info(workdir, files)
+    # the video's info before its tracks: yt-dlp writes its info file after the last subtitle, and a video with a
+    # recognition for each of twenty dubs was still fetching them when its time ran out. No info: nothing said which
+    # track is the speaker's, the first by name was read - an English tutorial in an Arabic dub's recognition, called
+    # "the video's own" - and the title, the channel and the description were unknown (KNOWN-ISSUES 467). Printed
+    # at the `video` stage, the same info is on disk before the first track (4 s into a read whose tracks took 9 more)
+    early = os.path.join(workdir, EARLY_INFO)
+    head = [yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
+            "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
+    tail = extra + ["-o", os.path.join(workdir, "video.%(ext)s"), url]
+    rc, so, se = run(head + ["--print-to-file", "video:%()j", early] + tail, timeout=video_secs)
+    if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
+        # a yt-dlp older than the option stops at once with its usage: the call as it was
+        rc, so, se = run(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
+    files = [f for f in os.listdir(workdir) if f != EARLY_INFO]
+    info = read_info(workdir, files) or early_info(early)
+    try:
+        os.remove(early)                          # 1.8 MB of a video's formats: read, never kept
+    except OSError:
+        pass
     _VIDEO["meta"] = video_meta(info)
     kinds = subtitle_kinds(info)
     spoken = spoken_language(info)
@@ -10188,7 +10201,14 @@ def video_text(url, c, workdir):
     except OSError:
         pass
     text = vtt_to_text(vtt)
-    return text, title, track_note(lang, kinds) if text else "subtitles were empty"
+    if text and rc == -1 and not (info and kinds.get(lang) in ("human", "auto")):
+        # stopped with tracks still coming, and what was read is not known to be the speaker's own words
+        _VIDEO.update(kind="cut", advice=(
+            "yt-dlp was stopped at %d s with this video's tracks still coming: %s; read it again, with --refresh"
+            % (video_secs, "the text is a dub's or a translation's, the speaker's own track had not come" if info
+               else "its tracks are not known, so the text may be a dub's and not the speaker's own words, and "
+                    "the video's title, channel and description are missing")))
+    return text, title, track_note(lang, kinds, known=bool(info)) if text else "subtitles were empty"
 
 
 def ytdlp_why(se):
@@ -10227,6 +10247,21 @@ def video_meta(info):
     return {"by": re.sub(r"\s+", " ", str(info.get("channel") or info.get("uploader") or "")).strip(),
             "date": "%s-%s-%s" % (day[:4], day[4:6], day[6:8]) if re.match(r"^\d{8}$", day) else "",
             "description": str(info.get("description") or "").replace("\r\n", "\n").replace("\r", "\n").strip()}
+
+
+EARLY_INFO = "video.early.json"      # yt-dlp's info as it prints it before the tracks; no subtitle track's name
+
+
+def early_info(path):
+    """The video's info as yt-dlp printed it before it fetched a track (`--print-to-file video:%()j`): a dict, {}
+    without the file or with one that does not read. yt-dlp appends a line a video: the last one is read."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = [x for x in fh.read().split("\n") if x.strip()]
+        d = json.loads(lines[-1]) if lines else {}
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
 
 
 def read_info(workdir, files):
@@ -10301,11 +10336,17 @@ def subtitle_kinds(d):
     return out
 
 
-def track_note(lang, kinds):
+def track_note(lang, kinds, known=True):
     """How the answer names the track it read: `en`, `fr, automatic`, `en, automatic, of a dub (original audio
-    zh-Hant)`, `zh-Hans, machine-translated from en`."""
+    zh-Hant)`, `zh-Hans, machine-translated from en`. Without the video's info (`known` False: yt-dlp was stopped
+    before it wrote any) a track's kind is not known and is not claimed: a `-orig` track is YouTube's recognition
+    of one audio track, the speaker's or a dub's; any other is `of a kind not known` (it was named as a person's
+    track, "the video's own": KNOWN-ISSUES 467)."""
     kind = (kinds or {}).get(lang, "")
     name = lang[:-5] if lang.endswith("-orig") else lang
+    if not known and not kind:
+        return ("subtitles %s, automatic, the speaker's or a dub's" % name if lang.endswith("-orig")
+                else "subtitles %s, of a kind not known" % lang)
     if kind == "auto":
         return "subtitles %s, automatic" % name
     if kind.startswith("dub"):
@@ -10335,6 +10376,10 @@ def pick_subtitle(files, langs, kinds=None, spoken=""):
         kind = kinds.get(low, "")
         tier = 0 if kind == "human" else 2 if kind.startswith("dub") else 3 if kind.startswith("translated") else 1
         pos = want.index(low) if low in want else len(want) + (0 if low.endswith("-orig") else 1)
+        if not kinds and low.endswith("-orig") and low[:-5] in want:
+            # nothing known of the tracks (no info): the recognition in a language the reader asked for, before
+            # another's - `ar-orig` was read before `en-orig` for its name alone (KNOWN-ISSUES 467)
+            pos = want.index(low[:-5]) + 0.5
         theirs = 0 if spoken and _base_lang(low[:-5] if low.endswith("-orig") else low) == _base_lang(spoken) else 1
         return tier, pos, theirs, lang
     return best[min(best, key=order)] if best else ""
@@ -12648,6 +12693,8 @@ def read(args):
                                                          ("published", meta.get("date") or ""),
                                                          ("description", desc[:400])) if v))
             manifest["files"] = {"content": content_path, "page": page_path}
+            if _VIDEO.get("kind") == "cut" and v_engine == "video:yt-dlp":
+                manifest["advice"] = _VIDEO["advice"]     # stopped with tracks still coming: what the text may be
             m, im = gaps(c, {"video": True, "need_browser": False})
             manifest["missing"] += m
             manifest["improve"] += im

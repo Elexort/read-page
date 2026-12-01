@@ -269,6 +269,25 @@ if importlib.util.find_spec("html2text"):
               and "anuncio que" not in rt, ascii(rt[:160]))
     else:
         check.skip("434: ... and readability's text, which html2text writes", "no readability here")
+    # html2text writes a space before a character written as an entity when it follows text inside emphasis: a page
+    # that writes its accents so had `**Felipe Oyarz ún**` in page.md (emol.com, STRESS-FINDINGS 89), an English one
+    # `**don ’t**`, a page of numbered letters `**П ривет**` (KNOWN-ISSUES 469; older than row 434, which made the
+    # letter right). A letter, a quote, a dash or a soft hyphen written as an entity is the character itself before
+    # html2text reads the page; `&lt;`, `&amp;`, a non-breaking space and an ASCII character by its number stay its
+    EMPH = ("<p><b>Felipe Oyarz&uacute;n</b>, <em>ni&ntilde;o</em>, <strong>caf&#233;</strong>, <i>&Eacute;tat</i>, "
+            "<strong>don&rsquo;t</strong>, <b>It&#8217;s</b>, <b>&#1055;&#1088;&#1080;&#1074;&#1077;&#1090;</b>, "
+            "<b>x&mdash;y</b>, <b>&laquo;mot&raquo;</b>, <b>Donau&shy;dampf</b>, <b>a&#x00e9;b</b></p>")
+    em = engines.html2text_md(EMPH)
+    same = [engines.html2text_md(x).strip() for x in (
+        "<p><b>a &lt; b &amp; c</b> <b>x&nbsp;y</b> <b>5&#42;3</b></p>",
+        "<p><a href='/x?a=1&amp;b=2' title='caf&eacute;'>caf&eacute;</a> z&lrm;w e&#8206;f</p>",
+        "<pre>caf&eacute; &lt;b&gt; x&#160;y</pre>")]
+    check("469: a letter, a quote, a dash or a soft hyphen written as an entity inside emphasis stands in its word, no "
+          "space before it; `&lt;`, `&amp;`, a non-breaking space, a bidi mark and `&#42;` are written as before",
+          all(s in em for s in ("**Felipe Oyarzún**", "_niño_", "**café**", "_État_", "**don’t**", "**It’s**",
+                                "**Привет**", "**x—y**", "**«mot»**", "**Donau\xaddampf**", "**aéb**"))
+          and same == ["**a < b & c** **x  y** **5 *3**", '[café](/x?a=1&b=2 "café") zw ef', "café <b> x\xa0y"],
+          "%s | %s" % (ascii(em), ascii(same)))
 else:
     check.skip("434: page.md keeps a page's letters, dashes, quotes and signs written as entities", "no html2text here")
 # Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44);
@@ -672,6 +691,36 @@ else:
     check("452: a panel's own collapse class decides over its heading's aria-expanded: `collapse in` under a stale "
           "`false` is open, `collapse` under `true` closed; aria decides for a panel with no such class",
           got_cls == [["shown"] * 3, ["shown"] * 3, [HID, "shown", HID], ["shown", HID, "shown"]], str(got_cls))
+    # a tab list that holds its own panel: ESPN's standings wrap the four `role="tab"` items (links to the other views,
+    # in a <nav>) and the one `role="tabpanel"`, which holds both tables, in one `role="tablist"` element. No tab names
+    # its panel, one panel is not four, and the list was replaced whole by the markers: the tables were in neither
+    # content.md nor page.md, under `[tab · shown · Standings]` (KNOWN-ISSUES 466; STRESS-FINDINGS 74)
+    ESPN = ("<html><body><main><h1>NBA Standings 2026-27</h1><div class='tabs__wrapper' role='tablist'><nav "
+            "class='tabs__nav'><ul class='tabs__list'>" + "".join(
+                "<li class='tabs__list__item' role='tab' aria-selected='%s' title='%s'><a href='/nba/standings%s'>%s</a>"
+                "</li>" % ("true" if i == 0 else "false", name, path, name) for i, (name, path) in enumerate(
+                    (("Standings", ""), ("Expanded", "/_/view/expanded"), ("Vs. Division", "/_/view/vs-division"),
+                     ("NBA Cup", "/_/view/nba-cup"))))
+            + "</ul></nav><div class='tabs__content' tabindex='0' role='tabpanel'><section><table><tr><th>Team</th>"
+            "<th>W</th><th>L</th></tr><tr><td>STANDINGS-ROW Philadelphia 76ers</td><td>16</td><td>5</td></tr></table>"
+            "</section></div></div><p>After the list.</p></main></body></html>")
+    m_espn, i_espn = tabs.mark(ESPN)
+    md_espn = tabs.unescape_markers(engines.html2text_full(m_espn))
+    check("466: a tab list that holds its own panel keeps it: the lone panel is the selected tab's, its marker heads "
+          "the panel, and the other tabs are their markers",
+          "STANDINGS-ROW Philadelphia 76ers" in md_espn
+          and -1 < md_espn.find("[tab · shown · Standings]") < md_espn.find("STANDINGS-ROW")
+          and md_espn.count("[tab · loads on click, not extracted ·") == 3 and "After the list." in md_espn,
+          "%s | %r" % (i_espn["counts"], md_espn[:300]))
+    # ... and where the panels inside the list are not one and no tab names its own, nothing says whose they are: the
+    # tabs are their markers, and the panels stay where they stand
+    TWO = ("<html><body><main><h1>Guide</h1><div role='tablist'><button role='tab' aria-selected='true'>One</button>"
+           "<button role='tab'>Two</button><button role='tab'>Three</button><div role='tabpanel'><p>PANEL-A the words of "
+           "the first panel.</p></div><div role='tabpanel'><p>PANEL-B the words of the second panel.</p></div></div>"
+           "</main></body></html>")
+    md_two = tabs.unescape_markers(engines.html2text_full(tabs.mark(TWO)[0]))
+    check("466: ... a list that holds panels no tab claims has its tabs replaced, not itself: the panels' words stay",
+          "PANEL-A" in md_two and "PANEL-B" in md_two and md_two.count("[tab ·") == 3, repr(md_two[:300]))
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading

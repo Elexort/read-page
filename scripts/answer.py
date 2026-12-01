@@ -699,8 +699,10 @@ def header(manifest, view, total_lines, text_bytes):
             # automatic track says so beside it (KNOWN-ISSUES 327); content.track stays the track's name
             track = str(content["track"])
             # a person's track said its language alone, and a model could not tell whose it is (STRESS-FINDINGS 33)
+            # (a track of a kind not known - yt-dlp stopped before its info - claims nothing: KNOWN-ISSUES 467)
             first.append(track + (": numbers and names may be misheard" if ", automatic" in track else
-                                  "" if "machine-translated" in track else ": the video's own, not speech recognition"))
+                                  "" if "machine-translated" in track or "kind not known" in track else
+                                  ": the video's own, not speech recognition"))
     stamp = str((m.get("archive") or {}).get("timestamp") or "")
     if stamp:
         first.append("archive copy of %s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]) if len(stamp) >= 8
@@ -1333,7 +1335,15 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
         return "\n".join(head + [_lines(view, 1, total)] + pictures.compact(lines)
                          + [_eof(view, 1, total, total)]) + "\n", None
 
-    block, block_c = room_b - POINTER_BYTES, room_c - POINTER_BYTES
+    # the room of the two lines around the text - the separator above it, the pointer below - is their own length. 200
+    # characters were kept for them, and a real `next:` command is often longer: about 270 with the absolute path of
+    # readpage.py and an address of 70 characters. The block `window` chose then did not fit, and the loop below
+    # stepped back a line at a time, past the block's rules: the European Commission's page on the AI Act ended its
+    # first answer on `### Minimal or no risk`, the paragraph in the next (KNOWN-ISSUES 468). The longest pointer
+    # this text can have, as first_fits measures it
+    around = [_lines(view, start, total), next_hint(max(2, total), total, view) if total > 1 else ""]
+    block = room_b - max(POINTER_BYTES, _bytes(around))
+    block_c = room_c - max(POINTER_BYTES, _chars(around))
     rows = []
     if start == 1 and not whole:
         # the blocks the answers will really have: the first one shares its room with the

@@ -477,7 +477,9 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
 or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
-the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
+the tabpanels in order; one panel inside the list that no tab names is the selected tab's, and a list that holds
+panels no tab claims keeps them - its tabs become their markers, never the list itself: KNOWN-ISSUES 466); a set
+of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
 else `data-state=active`, else every open section of an accordion - a panel marked `collapse in` or `collapse show`
 (`collapse` alone is closed), else as its heading's `aria-expanded` (on it or on its toggle) says, else every panel
 of a list with `aria-multiselectable="true"`: several may be open (KNOWN-ISSUES 452) -, else the one panel not
@@ -505,7 +507,10 @@ as `transcript.vtt` (WEBVTT whatever format the site sent: VTT, SRT, TTML, ASS .
 track: `subtitles en` (a person's), `subtitles fr, automatic` (speech recognition), `subtitles en, automatic, of a dub
 (original audio zh-Hant)` (the recognition of a dubbed video's default audio, which is not the speaker's words: a
 track in the speaker's own language, a human one first, is read before it), `subtitles zh-Hans, machine-translated
-from en` (YouTube's translation, read only when the video has no other track); `content.track`. An automatic track
+from en` (YouTube's translation, read only when the video has no other track); `content.track`. Where yt-dlp was
+stopped before any info of the video came, a track's kind is not known and not claimed: `subtitles en, automatic,
+the speaker's or a dub's` for YouTube's recognition of one audio track, `subtitles en, of a kind not known` for
+any other, and `advice:` says yt-dlp was stopped (KNOWN-ISSUES 467). An automatic track
 adds `: numbers and names may be misheard` there (speech recognition's words are what it heard - a model could not
 tell whether a recipe's "0.2 g of active dry yeast" was said or misheard, KNOWN-ISSUES 327), and a person's track
 `: the video's own, not speech recognition` (a model could not tell whose `subtitles en-US` was, KNOWN-ISSUES 358);

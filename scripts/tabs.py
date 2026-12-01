@@ -484,6 +484,19 @@ def _tab_sets(tree, src, page, edits, info):
                 used.add(id(p))
             panels.append(p)
         present = [p for p in panels if p is not None]
+        held = [d for d in pool if d.end is not None and _inside(d, tl) and id(d) not in used
+                and not any(_inside(d, t) or _inside(t, d) for t in tabs)]
+        if not present and len(pool) == 1 and held:
+            # one panel for every tab, named by none, inside the list itself: a script fills it for the tab that is
+            # selected, so what it holds is that tab's - the first's where none says. ESPN's standings: four tabs and
+            # the panel with both tables in one `role="tablist"` element; the list went whole for its markers, and
+            # the tables with it, from content.md and page.md alike (KNOWN-ISSUES 466)
+            sel = ([i for i, t in enumerate(tabs) if t.get("aria-selected").lower() == "true"]
+                   or [i for i, t in enumerate(tabs) if t.get("data-state").lower() in ("active", "on", "selected")]
+                   or [0])
+            panels[sel[0]] = held[0]
+            used.add(id(held[0]))
+            present, held = [held[0]], []
         if any(edits.taken(p.start, p.end) for p in present):
             continue
         shown = [i for i, t in enumerate(tabs) if t.get("aria-selected").lower() == "true"]
@@ -540,9 +553,11 @@ def _tab_sets(tree, src, page, edits, info):
         kept = set(id(p) for _m, p in rows if p is not None)
         # a panel keeps its place and its own attributes but those that hide it, its marker first inside it: the
         # page's structure is the extractors' as before (a panel they took before they take now, with a name)
-        if any(_inside(p, tl) for p in present):
+        if any(_inside(p, tl) for p in present) or held:
             # the panels stand inside the list, each after its tab (arXiv's labs): a tab with a panel goes, its
-            # marker heads the panel; a tab with none is its marker, where it stood
+            # marker heads the panel; a tab with none is its marker, where it stood. So where the list holds
+            # panels no tab claims (two for three tabs): nothing says whose they are, and they stay as they stand
+            # - the list is never replaced whole over a panel inside it (KNOWN-ISSUES 466)
             for t, (m, p) in zip(tabs, rows):
                 edits.add(t.start, t.end, "" if p is not None else m)
                 if p is not None:

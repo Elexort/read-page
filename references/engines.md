@@ -317,6 +317,12 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   note's `<style>` and `<script>` with their closings, before its words are read. The extractors
   read the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick from a
   text of 198 words to one of 36 (KNOWN-ISSUES 418).
+- **A character written as an entity is the character** (`engines.refs_as_characters`, before html2text): it takes
+  a reference for a piece of text of its own and writes a space before the piece that follows text inside emphasis
+  - `<b>caf&eacute;</b>` was `**caf é**`, `<b>don&rsquo;t</b>` `**don ’t**`. A reference for one character beyond
+  ASCII is written out first, as on a page that writes the character itself; `&lt;`, `&amp;`, `&quot;`, a space of
+  any kind, the bidi marks and an ASCII character by its number stay html2text's. On 2 122 saved pages 98 page.md
+  files change, 157 lines (KNOWN-ISSUES 469).
 - **A heading's words are its line** (`engines.headings_unwrapped`, page.md and readability's text). html2text ends a
   heading's line at a block element inside it: Wanderlog's `<h1><div>question</div></h1>` came as a lone `#` and the
   question as a paragraph. The block elements inside each `<h1>`-`<h6>` are unwrapped first; an empty heading (an

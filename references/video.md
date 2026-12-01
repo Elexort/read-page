@@ -72,7 +72,14 @@ infos could be read (163 YouTube, 31 RuTube, 5 Bilibili), as an English, a Russi
   speech of a dub, not the speaker's words: the answer names it (`subtitles en, automatic, of a dub (original audio
   zh-Hant)`), and a track in the speaker's own language - human, or speech recognition - is read before it. Every
   automatic track's name has `: numbers and names may be misheard` beside it in the answer's first line
-  (KNOWN-ISSUES 327), a person's `: the video's own, not speech recognition` (358). One
+  (KNOWN-ISSUES 327), a person's `: the video's own, not speech recognition` (358). The info that says which
+  track is whose is printed before the tracks (`--print-to-file video:%()j`, read where yt-dlp's info file is
+  not): yt-dlp writes its info file after the last subtitle, and a video with a recognition for each of twenty
+  dubs was still fetching them when its 20 s ran out - no info, the first track by name read (`ar-orig` for an
+  English tutorial) and called the video's own, no channel, date or description (KNOWN-ISSUES 467). With no
+  info at all (a yt-dlp stopped in its first seconds) a track's kind is not claimed: `automatic, the speaker's
+  or a dub's` for a `-orig` track, the reader's language's first, `of a kind not known` for any other, and the
+  advice says yt-dlp was stopped. A yt-dlp older than the option is called again without it. One
   more case is named the same way and is not a dub: a video whose original audio YouTube takes for English while
   it is spoken in Russian lists the Russian recognition as a dub's (1 of the 39 videos with a dub's recognition).
   Of the 39: 7 have only that (5 Chinese news videos with the English dub's, a Portuguese one and the Russian talk

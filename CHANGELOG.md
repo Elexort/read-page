@@ -12,11 +12,30 @@
   title's words counted, a stub of three words read `ok` and no advice - PMC's step "Preparing to download ..."
   before a supplementary PDF, `empty` in 0.5.3. The status, the login state, the loading stub and the weak-text
   rule read the extractor's text again: of 557 saved texts that take a headline, every decision is 0.5.3's.
-- **Four older defects the pin's second stress round and the register's re-read found are planned first for the
-  next version**: a tab list that holds its own panel loses it (ESPN's standings: KNOWN-ISSUES 466), a many-dub
-  video cut at 20 s reads a dub's recognition as "the video's own" (467), a `next:` command longer than the room
-  kept for it still ends a block on a heading (468), and html2text splits a word in emphasis before a letter
-  written as an entity (`**caf é**` in page.md: 469).
+- **A tab list that holds its own panel keeps it** (KNOWN-ISSUES 466; the second stress round for the pin): ESPN's
+  standings wrap their four tabs and the one panel with both tables in one `role="tablist"` element; no tab named
+  the panel, and the list went whole for its markers - the tables were in neither file, under `[tab · shown ·
+  Standings]`. One panel inside the list, named by no tab, is the selected tab's; a list that holds panels no tab
+  claims has its tabs replaced, never itself. Of 166 saved pages with a tab list 4 change, ESPN's: 330 words to
+  2 313, none gone.
+- **A video's info comes before its tracks** (KNOWN-ISSUES 467; the same round): a video with a recognition for
+  each of twenty dubs was still fetching them when its 20 s ran out, and yt-dlp writes its info file last - so
+  the first track by name was read, an English tutorial in an Arabic dub's recognition, called "the video's own,
+  not speech recognition", with no channel, date or description. yt-dlp now prints the info first (4 s in), and
+  it is read where the file is not: the speaker's own track, named, `by "...", <date>`. With no info at all a
+  track's kind is not claimed (`automatic, the speaker's or a dub's`, `of a kind not known`), and the advice says
+  yt-dlp was stopped. Such a read still takes its whole 20 s (every dub's track is asked: row 219's part).
+- **The pointer under an answer has its own room** (KNOWN-ISSUES 468; the same round): 200 characters were kept
+  for the lines around the text, a real `next:` command takes about 270, and the block's rules were undone by a
+  step back line by line - a first answer ended on `### Minimal or no risk`. The room is the pointer's own length.
+  On 1 667 saved texts read to their end with a real command: blocks that end on a heading 76 to 0, inside a
+  paragraph 1 257 to 1 142, the answers 5 804 to 5 821; 77 first answers are shorter (112 bytes at the median,
+  3.1 KB where a list that fits a block now opens the next one whole).
+- **A character written as an entity stands in its word** (KNOWN-ISSUES 469; the re-read of the register):
+  html2text wrote a space before one that follows text inside emphasis - `**Felipe Oyarz ún**`, `**don ’t**`,
+  `**S ão Paulo**` in page.md and in the blocks taken from it. A reference for one character beyond ASCII is the
+  character before html2text reads the page. Of 2 122 saved pages page.md changes on 98, 157 lines; no character
+  lost.
 - **A service that is not the page's own site is asked only with `--allow-external`** (KNOWN-ISSUES 449): an X post
   was read through fxtwitter, a public service that is not X's, with no flag - for an address with a token in it too
   - while SKILL.md promised that without the flag nothing leaves the machine; 16 of 16 agents told a user that no
@@ -109,8 +128,8 @@
   and does not step back before a paragraph longer than a whole block, which is cut anyway. On 47 documents the
   least full first answer went from 47% of its room to 74%, the answers to read them all from 1 279 to 1 252,
   blocks cut in a sentence from 21 to 13; of 312 web pages 7 first answers changed, all longer. A block no longer
-  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453; while its block fits beside the
-  `next:` command: row 468), nor tears a paragraph that fits a
+  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453; under a real command since row
+  468), nor tears a paragraph that fits a
   block where the blank line under that heading was the only end: it ends before the headings, keeping a quarter
   of its bytes at least (needless tears 7 and 8 on 47 documents and 312 pages, 9 and 8 before row 453).
 - **A continuation sends no address out, and one whose copy is gone says so** (KNOWN-ISSUES 442): a `--from`
