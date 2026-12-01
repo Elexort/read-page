@@ -331,7 +331,8 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   part - unless it is the title's first part itself, or shares no word with the title (a widget's heading).
   Nothing goes on top when the text says the title's first part as a line or in a row (Node's "## File system").
   A name is said by four fifths of its words, by its letters in a row, or by a line that is the name with a
-  site's name around it (row 372's rule for a reader's text). 187 of 1 013 saved texts take such a line
+  site's name around it (row 372's rule for a reader's text) - its links' addresses and its pictures aside; a
+  title that is the site's name alone is no title (Medium's). 187 of 1 013 saved texts take such a line
   (KNOWN-ISSUES 425).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype

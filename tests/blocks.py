@@ -1704,6 +1704,47 @@ try:
         seen.append(got[1])
     check("425: a `<header` a script's string, a comment or a template opens is no site's header: the h1 after it stays",
           seen == ["A stranger saved the bridge at dawn"] * 3, str(seen))
+    # a link's or a picture's address is no word of the text: Folha's "Erramos?" link held the article's address, whose
+    # slug is its headline, and its pictures' addresses its date, so the text "said" its h1 and its title and neither
+    # went on top of a text that holds neither - the headline was in no line of a live read (row 434's measurement by
+    # wave C). A link's own words still say a name
+    f_title = "Marido de Flávia Oliveira comemora gol na GloboNews - 21/11/2026 - Você viu? - F5"
+    f_h1 = "Marido de Flávia Oliveira comemora título do Flamengo e rouba a cena na GloboNews; Veja vídeo"
+    f_text = "\n".join([
+        "[Você viu?](https://f5.folha.uol.com.br/voceviu/)",
+        "- Comentarista falava sobre política quando foi surpreendida por grito durante transmissão",
+        "- Vascaína, ela caiu na risada e explicou que marido e neto são torcedores do time carioca", "",
+        "[img #1 · 768x512 41K · Mulher de pele morena e cabelo preso sorri] img/01-mulher-de-pele-morena-e.jpg", "",
+        "Jornalista Flávia Oliveira cai na risada após ser interrompida por marido comemorando gol do Flamengo - "
+        "Reprodução/GloboNews", "",
+        "A jornalista Flávia Oliveira foi interrompida por uma comemoração inesperada na GloboNews neste sábado (21).", "",
+        "- [Erramos?](https://tools.folha.com.br/feedback?url=https://f5.folha.uol.com.br/voceviu/2026/11/marido-de-"
+        "flavia-oliveira-comemora-titulo-do-flamengo-e-rouba-a-cena-na-globonews-veja-video.shtml)",
+        "- [img #2 · 1024x683 60K · capa] https://f.i.uol.com.br/fotografia/2026/11/21/17952978776920d8a1.jpeg"])
+    got_f = on_top_site(f_text, "<html><head><title>%s</title></head><body><article><h1>%s</h1><p>x</p></article>"
+                        "</body></html>" % (f_title, f_h1), "https://f5.folha.uol.com.br/voceviu/2026/11/a.shtml",
+                        f_title, "F5")[1]
+    l_text = "[Bridge saved by a stranger](https://news.example/a/bridge-saved-by-a-stranger)\n\n" + body_p
+    got_l = on_top_site(l_text, "<html><head><title>Bridge saved by a stranger | News Example</title></head><body>"
+                        "<article><h1>Bridge saved by a stranger</h1><p>x</p></article></body></html>",
+                        "https://news.example/a/4", "Bridge saved by a stranger | News Example", "")[1]
+    check("425: a link's or a picture's address says no headline: Folha's h1 goes on top of a text whose links and "
+          "pictures held its words; a link whose own words are the headline still says it",
+          got_f == f_h1 and got_l == "", "%r | %r" % (got_f, got_l))
+    # a title that is the site's name alone says nothing of the page: Medium titles its articles "Medium", and once
+    # links' addresses no longer said it, "# Medium" stood on top where the article's h1 belongs; "# wsj.com" and
+    # "# liberation.fr" stood on top of articles (the review of 0.5.4's fourth part, I1, measured)
+    m_text = ("[img #1 · not downloaded: --deny-images] https://miro.medium.com/v2/resize/1.png\n\nWhen you commit to "
+              "owning your search, you end up owning a lot of other things too.\n\n" + body_p + "\n\nPublished on Medium")
+    got_m = on_top_site(m_text, "<html><head><title>Medium</title></head><body><article><h1>Two Years, Our Own Index, "
+                        "and a Very Busy November</h1><p>x</p></article></body></html>",
+                        "https://medium.com/@someone/two-years-25514ba23d86", "Medium", "Medium")[1]
+    got_s = on_top_site(body_p, "<html><head><title>liberation.fr</title></head><body><header><h1>Libération</h1>"
+                        "</header><div><p>x</p></div></body></html>", "https://www.liberation.fr/politique/a/",
+                        "liberation.fr", "")[1]
+    check("425: a title that is the site's name alone is no title: a Medium article's h1 goes on top, and nothing "
+          "where the h1 is the site's and the title its name", got_m == "Two Years, Our Own Index, and a Very Busy "
+          "November" and got_s == "", "%r | %r" % (got_m, got_s))
     # the text is not cut into content.md's lines yet: a single line of 16 MB is looked at in its first lines alone
     t_big = time.perf_counter()
     got = on_top("这是一个没有空格的很长的句子用来检查切分" * 400000, "<title>标题</title><h1>完全不同的标题</h1>",

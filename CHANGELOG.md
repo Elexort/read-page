@@ -80,6 +80,9 @@
   name, its header's tagline: Lobsters, PEP 686, crates.io's hero) or a widget's, or the page has none -, and
   nothing where the text says the title's first part (Node's fs page). 187 of 1 013 saved texts take such a line,
   each read through. A `<header` that a script's string, a comment or a template opens is no site's header.
+  A link's address and a picture say no headline, and a title that is the site's name alone is no title:
+  f5.folha's headline, which row 434's accents left in no line, comes on top again, and so do Lobsters' and
+  PEP 686's titles and Medium's articles' headlines; 47 of 1 013 and 79 of 1 580 saved texts change, each read.
 - **A block ends where a paragraph does, in a PDF's text too, and a first answer stays full** (KNOWN-ISSUES 428):
   a block stepped back only to a blank line, and a PDF's text has one only between pages, so a 125-byte `files:`
   line cut a PDF's first answer from 80 lines to 41. A block now also ends where a hard-wrapped paragraph ends,

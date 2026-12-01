@@ -481,11 +481,17 @@ _NOTFOUND_MARKERS = tuple(fold(p) for p in NOTFOUND_MARKERS)
 _NOTFOUND_PHRASES = tuple(fold(p) for p in NOTFOUND_PHRASES)
 
 
+_LINK_ADDRESS = re.compile(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)")
+
+
+def _as_read(text):
+    """A text as a reader sees it: a picture marker and a link's address left out."""
+    return _LINK_ADDRESS.sub("]", pictures.MARK.sub(" ", text or ""))
+
+
 def _lead(text, n):
-    """The first n characters of a text as a reader sees them: a picture marker and a link's address left out."""
-    t = pictures.MARK.sub(" ", (text or "")[:2000])
-    t = re.sub(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", "]", t)
-    return fold(re.sub(r"\s+", " ", t).strip()[:n])
+    """The first n characters of a text as a reader sees them (_as_read)."""
+    return fold(re.sub(r"\s+", " ", _as_read((text or "")[:2000])).strip()[:n])
 
 
 def soft_404_marker(title, heading, text, words):
@@ -9103,14 +9109,21 @@ def _name_words(s):
     return out
 
 
+_MD_PICTURE = re.compile(r"!\[[^\]\n]*\]\([^)\n]*\)")
+
+
 def _says(head, name, loose=True):
     """Whether a text's first lines say a name: four fifths of its words are there (`loose`), or all its letters in a
     row (a Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a
     site's name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's
-    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
+    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`). The lines as a reader sees them
+    (_as_read): a link's address holds a page's slug, its headline's words - Folha's "Erramos?" link said its h1, and
+    Lobsters' and PEP 686's links their titles, and nothing went on top of texts that hold none (the review of 0.5.4's
+    fourth part, I1). A picture in Markdown goes whole, as its marker does."""
     words = re.findall(r"\w+", (name or "").casefold())
     if not words:
         return False
+    head = _as_read(_MD_PICTURE.sub(" ", head))
     have = re.findall(r"\w+", head.casefold())
     there = set(have)
     if loose and sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
@@ -9160,12 +9173,21 @@ def page_title_on_top(text, html, url, title="", site=""):
     community's crate registry" for serde, a section's "World") - unless it is the title's first part itself, or it
     shares no word with the title (a widget's heading: "Redakcja poleca:"). Nothing goes on top when the text says
     the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`
-    (the review of 0.5.4's second part, m1)."""
+    (the review of 0.5.4's second part, m1). A title that is the site's name alone (og:site_name's, the address's
+    words) is no title: Medium titles its articles "Medium", "# Medium" stood where an article's h1 belongs, and
+    "# wsj.com" on top of articles (the review of 0.5.4's fourth part, I1, measured)."""
     if not (text or "").strip():
         return text, ""
     at, h1 = _element_words(html, "h1")
     h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
+    try:
+        host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
+    except ValueError:                                         # an address Python will not split ("http://[::1")
+        host = set()
+    named = _name_words(site)
+    if _name_words(title) and _name_words(title) <= named | host:
+        title = ""
     # the first 30 lines content.md will have: its lines are cut at 1 998 characters when it is written, and a text of
     # a single line of megabytes gave its whole length to the pairs of letters
     head = "\n".join(answer.split_long_lines(text[:30 * answer.LINE_CHARS]).split("\n")[:30])
@@ -9176,11 +9198,6 @@ def page_title_on_top(text, html, url, title="", site=""):
     if first and first != title and len(re.findall(r"\w+", first)) >= 2 and _says(head, first, loose=False):
         return text, ""                                     # in a row or a line: PEP 686's words stand apart in its text
     words = _name_words(h1)
-    try:
-        host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
-    except ValueError:                                         # an address Python will not split ("http://[::1")
-        host = set()
-    named = _name_words(site)
     tagline = len(parts) > 1 and not words & _name_words(parts[0]) and not _is_part(h1, parts[-1])
     # an h1 that is the title's first part is the page's headline wherever it stands: Estadão's, FAZ's, Yonhap's
     # articles keep theirs in a <header> outside <article> (the title would add " | FAZ")
