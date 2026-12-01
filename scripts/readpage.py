@@ -3410,8 +3410,9 @@ _TABS = {"last": None}                    # what the last extract() marked (tabs
 # The public services this read sent the address to - a reader, the archive -, as each is asked: chain.tried named
 # the one whose answer the read weighed and nobody else, so a reader that failed before it and a tier started early
 # and never waited for had the address with no word of it in the manifest (KNOWN-ISSUES 448)
-_ASKED = {"names": [], "closed": False}
+_ASKED = {"names": [], "gave": {}, "closed": False}
 _ASKED_LOCK = threading.Lock()
+_ASKED_MARK = re.compile(r":(?:failed|unused)$")
 
 
 def asking(name):
@@ -3422,24 +3423,44 @@ def asking(name):
             return False
         if name not in _ASKED["names"]:
             _ASKED["names"].append(name)
+        _ASKED["gave"].pop(name, None)      # asked, and not answered yet
         return True
 
 
+def answered(name, text):
+    """What a service that was asked gave: a text the read can weigh (true), or none - an error, a wall, too little, no
+    answer in its time."""
+    with _ASKED_LOCK:
+        _ASKED["gave"][name] = bool(text)
+
+
 def asked_into(manifest):
-    """Every service asked stands in chain.tried: one the chain does not name - its answer is not in the text - as
-    `reader:jina:unused`, `archive:wayback:unused`. Closes the list (asking)."""
+    """Every service asked stands in chain.tried, one entry a service in the order asked. A reader: `reader:jina`
+    when the read weighed its text (the first line says whose text won), `reader:jina:failed` when it gave none,
+    `reader:jina:unused` when the read did not wait for its answer or weigh it - they stand where the read wrote its
+    readers' entry (the one that gave the text, or every name joined when none did), at the end when it wrote none.
+    The archive the chain does not name: `archive:wayback:unused`. Closes the list (asking)."""
     with _ASKED_LOCK:
         _ASKED["closed"] = True
-        names = list(_ASKED["names"])
+        names, gave = list(_ASKED["names"]), dict(_ASKED["gave"])
     if not names:
         return                              # nobody was asked: a cached copy's manifest stays as it was written
     tried = manifest.setdefault("chain", {}).setdefault("tried", [])
+    readers = [n for n in names if n.startswith("reader:")]
+    if readers:
+        own = {n[7:] for n in readers}
+        at = [i for i, t in enumerate(tried) if isinstance(t, str) and t.startswith("reader:")
+              and set(_ASKED_MARK.sub("", t[7:]).split("/")) <= own]
+        weighed = any(not _ASKED_MARK.search(tried[i]) for i in at)     # the read took the readers' answer
+        rows = [n if gave.get(n) and weighed else n + (":failed" if gave.get(n) is False else ":unused")
+                for n in readers]
+        for i in reversed(at):
+            del tried[i]
+        k = at[0] if at else len(tried)
+        tried[k:k] = rows
     for name in names:
-        kind, _, who = name.partition(":")
-        named = any(t == name or t.startswith((name + ":", name + " "))
-                    or (kind == "reader" and t.startswith("reader:") and who in t[7:].split(":")[0].split("/"))
-                    for t in tried if isinstance(t, str))
-        if not named:
+        if not name.startswith("reader:") and not any(
+                t == name or t.startswith((name + ":", name + " ")) for t in tried if isinstance(t, str)):
             tried.append(name + ":unused")
 
 
@@ -3448,7 +3469,7 @@ def read_begins():
     that calls a tier as a read of its own does too."""
     _OVER.clear()
     with _ASKED_LOCK:
-        _ASKED.update(names=[], closed=False)
+        _ASKED.update(names=[], gave={}, closed=False)
 
 
 _DD_LOCK = threading.Lock()               # a tier's look at the read's end and its spawn, against defuddle_close()
@@ -8951,9 +8972,11 @@ def external_read(url, c, refresh=False):
                 part = streamed_text(name, part)
                 if not reader_text_why(part):
                     spare = (part, name)
+            answered("reader:" + name, False)
             notes.append("%s: %s" % (name, str(e)[:80] or type(e).__name__))
             continue
         text, st, why = res
+        answered("reader:" + name, not (why or (st and st >= 400)))
         if st and st >= 400:
             status = status or st
             notes.append("%s: the page answered it %s" % (name, st))
@@ -8969,6 +8992,7 @@ def external_read(url, c, refresh=False):
             continue
         return text, "reader:" + name, st or 200, ""
     if spare:
+        answered("reader:" + spare[1], True)       # what it had sent when its time ran out is the text to weigh
         return (spare[0], "reader:" + spare[1], 200,
                 "cut: %s was still sending after %d s; the text may stop early" % (spare[1], READER_SECONDS))
     if no_key:

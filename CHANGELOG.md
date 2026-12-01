@@ -4,9 +4,11 @@
 
 - **The first line's engine is explained** (KNOWN-ISSUES 447; the Haiku stress round for 0.5.3): five of eight
   agents asked whether `defuddle` or `trafilatura` is local, what `(browser)` is, or whether a public reader had got
-  the address. SKILL.md says it in one line - `reader:NAME` or `archive copy` is a public service's copy of the
-  page, any other engine ran on this machine, `(browser)` on the page as this machine's headless browser drew it,
-  and every service asked is in `manifest.json`, `chain.tried` (row 448) -, the MCP server's instructions in short.
+  the address. SKILL.md says it in one line - `reader:NAME`, `archive copy` or `api:x` (fxtwitter, for an X post)
+  is a public service's copy of the page, any other engine ran on this machine, `(browser)` on the page as this
+  machine's headless browser drew it, and every service asked is in `manifest.json`, `chain.tried` (row 448) -,
+  the MCP server's instructions in short; and "Without it nothing leaves the machine" says what holds for an X
+  post too: "Without it no public reader or archive is asked".
   Measured on headless Haiku agents: sure that a `trafilatura (browser)` text was made on this machine 0 of 8
   before, 8 of 8 with the line; where to learn who was asked 0 of 8, 8 of 8; and of 24 in a sandbox, asked by a
   user whether the address went to a third party, 12 of 12 opened the manifest (7 of 12 before) and none said
@@ -17,9 +19,11 @@
 - **The manifest names every public service that was asked** (KNOWN-ISSUES 448): `chain.tried` named the reader or
   the archive whose answer the read weighed and nobody else - a reader that failed before the one that gave the
   text, and the archive a down host starts beside the readers and the read does not wait for, had the page's
-  address and were named nowhere. Each is noted as it is asked and stands there as `reader:jina:unused`,
-  `archive:wayback:unused`, in the answer's manifest and the folder's alike; once the manifest is written nobody is
-  asked: a tier still running stops at its next request.
+  address and were named nowhere. Each is noted as it is asked, with what it gave, and `chain.tried` has one entry a
+  service in the order asked: `reader:jina` a reader whose text the read weighed, `reader:jina:failed` one that gave
+  none (readers that all failed stood joined in one entry), `reader:jina:unused` and `archive:wayback:unused` an
+  answer the read did not wait for or weigh - in the answer's manifest and the folder's alike; once the manifest is
+  written nobody is asked: a tier still running stops at its next request.
 - **Row 463's check holds on trafilatura 2.0.0**: CI's Python 3.9 job failed on it - that trafilatura, the newest a
   Python 3.9 gets, writes a row whose first cell is a `<div>` without its leading bar; the names and the cells the
   check is about were there. A row is now told by its cells' bars.

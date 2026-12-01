@@ -2144,8 +2144,11 @@ def main():
             disk10 = (json.load(fh10).get("chain") or {}).get("tried") or []
     except (OSError, ValueError):
         disk10 = []
-    check("448: a reader asked before the one whose text the read used is in chain.tried, `reader:NAME:unused`",
-          rc10 == 0 and asked10.count("jina") == 1 and "reader:jina:unused" in tried10 and "reader:defuddle.md" in tried10,
+    served10 = [t for t in tried10 if t.startswith(("reader:", "archive:"))]
+    check("448: a reader asked before the one whose text the read used is in chain.tried, `reader:NAME:failed`, each "
+          "service one entry in the order asked (the part-2 review of 0.5.4, m2)",
+          rc10 == 0 and asked10.count("jina") == 1
+          and served10 == ["reader:jina:failed", "reader:defuddle.md", "archive:wayback:unused"],
           "rc %s, asked %s, tried %s" % (rc10, asked10, tried10))
     check("448: ... and the archive a down host started, which the read did not wait for (`archive:wayback:unused`), "
           "in the folder's manifest.json as in the answer's", "archive" in asked10 and "archive:wayback:unused" in tried10
@@ -2156,6 +2159,29 @@ def main():
           sum(1 for t in tried10 if t.startswith("reader:defuddle.md")) == 1
           and sum(1 for t in tried10 if t.startswith("archive:")) == 1 and late10 is False,
           "tried %s, an ask after the end: %r" % (tried10, late10))
+    # the forms, one a service: readers that all failed stood joined in one entry (`reader:jina/defuddle.md`), a
+    # failed one beside a winner was "unused" and came after it, a site API's failure is `api:x:failed` - three ways
+    # to say "asked, gave nothing" (the same review). `:failed` is that; `:unused` an answer the read did not weigh
+    forms10 = []
+    if hasattr(rp10, "answered"):
+        for gave, wrote in (((False, False), ["reader:jina/defuddle.md"]), ((False, True), ["reader:defuddle.md"]),
+                            ((False, True), []), ((None, None), [])):
+            rp10.read_begins()
+            for name, g in zip(("reader:jina", "reader:defuddle.md"), gave):
+                rp10.asking(name)
+                if g is not None:
+                    rp10.answered(name, g)
+            man = {"chain": {"tried": ["http:urllib"] + wrote + ["blocks:+1"]}}
+            rp10.asked_into(man)
+            rp10.asked_into(man)                   # at store_cache and at finish: the second changes nothing
+            forms10.append(man["chain"]["tried"])
+    check("448: ... readers that all failed are `reader:A:failed`, `reader:B:failed` where the joined entry stood; a "
+          "failed one stands before the one that gave the text; a tier the read did not weigh is `:failed` or "
+          "`:unused` at the end, one still asking `:unused`; written twice, the same",
+          forms10 == [["http:urllib", "reader:jina:failed", "reader:defuddle.md:failed", "blocks:+1"],
+                      ["http:urllib", "reader:jina:failed", "reader:defuddle.md", "blocks:+1"],
+                      ["http:urllib", "blocks:+1", "reader:jina:failed", "reader:defuddle.md:unused"],
+                      ["http:urllib", "blocks:+1", "reader:jina:unused", "reader:defuddle.md:unused"]], str(forms10))
     rp10.defuddle_close()
     srv10.shutdown()
     # ... and no worker starts in the gap between a tier's look at the read's end and its spawn: a tier that passed
