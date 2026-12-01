@@ -680,6 +680,17 @@ try:
           "wrong: %s" % fp_404)
     check("a page about a word is not a 404: a dictionary entry for `404` is 150 words of prose",
           not mod_w.soft_404_marker("404 - Wiktionary", "404", "404 is a number. " * 50, 150))
+    # a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and since row 434 html2text
+    # writes a page's &rsquo; as ’ (page.md, readability's text, a site's API) - "We can’t find that page." gave no soft
+    # 404 and a title "Verify you’re human" no wall; titles and defuddle's and trafilatura's texts always carried it
+    # (the review of 0.5.4's fourth part, m1)
+    typo = [bool(mod_w.soft_404_marker("", "", "We can’t find that page. Try the search.", 7)),
+            bool(mod_w.soft_404_marker("Page can‘t be found", "", "Home", 1)),
+            bool(mod_w.wall_signal({}, "", "Verify you’re human", "", "x", 3)),
+            bool(mod_w.wall_signal({}, "", "", "Making sure youʼre not a bot", "x", 3)),
+            mod_w.fold("“Ich bin’s”") == mod_w.fold("\"Ich bin's\"")]
+    check("a typographic apostrophe or quote is the ASCII one: a soft 404's and a wall's sentences with ’ ‘ ʼ are found, "
+          "and “ ” are \"", all(typo), str(typo))
 
     # ------------------------------------------------ a page whose content is still loading (KNOWN-ISSUES 259)
     r = run_read(s.public.url("/loading-stub"), env=NO_BROWSER)

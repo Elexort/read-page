@@ -10,6 +10,10 @@
   never for an address that may carry a secret, noted in `chain.tried`. Without the flag a post is read as its site
   serves it, and the advice names the reader left out and the flag. SKILL.md and MCP name no site: "Without it
   only the page's own site is asked".
+- **A typographic apostrophe is the ASCII one where a status is told by words** (KNOWN-ISSUES 457): the phrases
+  with an apostrophe - "we can't find that page", "verify you're human", "effettua l'accesso" - never matched a
+  title or a text that writes `’`, and since row 434 html2text writes one too. `fold` takes ’ ‘ ʼ for ' and
+  “ ” for "; on 2 250 saved pages no status changes against the code before row 434 or with it.
 - **A page's accents written as entities stay its own** (KNOWN-ISSUES 434): html2text's default wrote what a page
   gives as an entity in ASCII - Emol's `anunci&oacute;` "anuncio", `&uuml;ber` "uber", `&mdash;` "--",
   `&copy;` "(C)", curly quotes straight -, so page.md and a site API's post lost the page's accents, and the block

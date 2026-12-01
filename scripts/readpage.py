@@ -468,9 +468,16 @@ _SECTION = re.compile(r"<h[2-6]\b")
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
 
 
+# a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and titles and defuddle's and
+# trafilatura's texts carry ’ (html2text's too since row 434) - "We can’t find that page." was no soft 404, a title
+# "Verify you’re human" no wall (the review of 0.5.4's fourth part, m1)
+_QUOTES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"'})
+
+
 def fold(s):
-    """Lower case without accents or marks: one phrase list matches ÜBERPRÜFUNG, İnsan and Tiếng."""
-    s = unicodedata.normalize("NFKD", (s or "").casefold())
+    """Lower case without accents or marks, a typographic apostrophe or quote the ASCII one: one phrase list matches
+    ÜBERPRÜFUNG, İnsan, Tiếng and "can’t"."""
+    s = unicodedata.normalize("NFKD", (s or "").casefold()).translate(_QUOTES)
     return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
 
 
