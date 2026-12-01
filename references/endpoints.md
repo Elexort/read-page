@@ -18,15 +18,16 @@ front matter's title (cms.law: 399 lines before `# Numbers and Figures`) - has i
 | Stack Exchange | `https://api.stackexchange.com/2.3/questions/ID?site=stackoverflow&filter=withbody` |
 | Hacker News | `https://hacker-news.firebaseio.com/v0/item/ID.json` |
 | arXiv | `https://arxiv.org/html/ID`, `https://export.arxiv.org/api/query?id_list=ID` |
-| X / Twitter | `https://api.fxtwitter.com/status/ID` (the account name is not needed, so it is not sent) |
+| X / Twitter | `https://api.fxtwitter.com/status/ID` (the account name is not needed, so it is not sent) - a public service, not X's own: the skill asks it only with `--allow-external` |
 | PubMed | `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=PMID&retmode=xml` (NCBI's E-utilities: the citation, authors, abstract, identifiers, MeSH terms; a book's record - StatPearls, GeneReviews - comes from the same call as `PubmedBookArticle`; `rettype=abstract&retmode=text` for plain text) |
 | Google Docs | `https://docs.google.com/document/d/ID/export?format=docx` — the skill's primary path (docx keeps the document's pictures; `?format=txt` is plain text without them) |
 | Google Sheets | `https://docs.google.com/spreadsheets/d/ID/export?format=xlsx` (`?format=csv` for one sheet) |
 | Google Slides | `https://docs.google.com/presentation/d/ID/export?format=pptx` |
 
-The script itself uses four of them, with no flag, for the sites the ordinary path fails on
-(`scripts/siteapi.py`): Stack Exchange, npm, Hacker News, X and PubMed. The
-rest are for a caller who wants the data rather than the page.
+The script itself uses five of them for the sites the ordinary path fails on (`scripts/siteapi.py`): four are the
+sites' own and need no flag - Stack Exchange, npm, Hacker News and PubMed -, and X's, which is fxtwitter's and not
+X's own, is asked with `--allow-external` alone, as every public reader is. The rest are for a caller who wants the
+data rather than the page.
 
 These endpoints answer with the page's own data: quoting them is quoting the page. A redirect to
 `accounts.google.com` or a `Sign in` title means the document is private — that is a different

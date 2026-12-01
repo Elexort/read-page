@@ -498,11 +498,14 @@ def _tab_sets(tree, src, page, edits, info):
             # a script and a stylesheet fold a panel that carries no class to say so, and such an accordion read every
             # section open, a multiselectable one, or its first alone (KNOWN-ISSUES 452); where it says nothing, the
             # classes do
+            # - but a panel's own collapse class is what a stylesheet shows, and it decides where there is one: toggles
+            # that kept a template's aria-expanded="false" over panels the server opened (`collapse in`) hid every
+            # section (the review of 0.5.4's third part, m3)
             multi = tl.get("aria-multiselectable").lower() == "true"
             exp = [_expanded(t) for t in tabs]
             told = any(exp) and all(exp[i] for i, p in enumerate(panels) if p is not None)
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)
-                     and (exp[i] == "true" if exp[i] else multi or _opened(p))]
+                     and (_opened(p) if _folds(p) else exp[i] == "true" if exp[i] else multi)]
         if not shown and not told:
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)]
             shown = shown if len(shown) == 1 else []
@@ -623,14 +626,14 @@ def variants_shown(html):
     if not html or (":hidden" not in html and ":invisible" not in html):
         return html
     out, pos = [], 0
-    gts, lts = NextAt(html, ">"), NextAt(html, "<")
+    gts, lts, leaves = NextAt(html, ">"), NextAt(html, "<"), {}
     for a, b in class_values(html):
         toks = html[a + 1:b - 1].split()
         leaf, kept = None, []
         for t in toks:
             if variant_hidden(t) and hidden_on_desktop(t):
                 if leaf is None:
-                    leaf = _short_leaf(html, b, gts, lts)
+                    leaf = _short_leaf(html, b, gts, lts, leaves)
                 if leaf:
                     continue                 # a name's short form: shown, as page.md has it
             elif variant_hidden(t):
@@ -645,16 +648,21 @@ def variants_shown(html):
     return "".join(out)
 
 
-def _short_leaf(html, at, gts, lts):
+def _short_leaf(html, at, gts, lts, leaves):
     """Whether the element whose class value ends at `at` holds two words at most and no tag before its closing one: a
     name's short form beside its long ones (formula1.com's "ANT" for Kimi Antonelli, `md:hidden`). A desktop hides it,
     but page.md holds it, and a table without it read as another table to the block rule, which put page.md's copy
-    beside it; a block the page writes twice (a top bar, a subtitle) is no leaf (KNOWN-ISSUES 451)."""
+    beside it; a block the page writes twice (a top bar, a subtitle) is no leaf (KNOWN-ISSUES 451). Decided once for
+    each `>` (`leaves`): the class values of tags with no `>` of their own reach the same one, and its text was read
+    again for each - the square of them (the review of 0.5.4's third part, m1)."""
     g = gts(at)
-    n = lts(g[1]) if g else None
-    if not n or not html.startswith("</", n[0]):
+    if not g:
         return False
-    return 0 < len(re.findall(r"\w+", unescape(html[g[1]:n[0]]))) <= 2
+    if g[0] not in leaves:
+        n = lts(g[1])
+        leaves[g[0]] = bool(n) and html.startswith("</", n[0]) and 0 < len(
+            re.findall(r"\w+", unescape(html[g[1]:n[0]]))) <= 2
+    return leaves[g[0]]
 
 
 def _closed(html, attrs, closes, j):
@@ -745,6 +753,11 @@ def _opened(el):
     """A collapsible section the page itself marks open: Bootstrap's `collapse in` (3) or `collapse show` (4, 5)."""
     cls = set(el.get("class").lower().split())
     return "collapse" in cls and bool(cls & {"show", "in"})
+
+
+def _folds(el):
+    """A section whose own class says whether it is open: Bootstrap's `collapse`, open with `in` or `show`."""
+    return "collapse" in el.get("class").lower().split()
 
 
 def _expanded(tab):

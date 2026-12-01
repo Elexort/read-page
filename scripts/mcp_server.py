@@ -129,9 +129,8 @@ beside this server's mcp_server.py) installs all (~0.5 GB download, no admin). T
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
-- The first line's engine: `reader:NAME`, `archive copy` or `api:x` (fxtwitter) is a public service's copy; any \
-other engine ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, \
-`chain.tried`.
+- The first line's engine: `reader:NAME` or `archive copy` is a public service's copy of the page; any other engine \
+ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, `chain.tried`.
 - content.md is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back), page.md the whole \
 page with its menus and links.
 - Markers stand where a page has a picture or tab, `[type · state · name]`: `[img #3 · 100x80 3K · alt] \

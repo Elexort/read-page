@@ -468,9 +468,18 @@ _SECTION = re.compile(r"<h[2-6]\b")
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
 
 
+# a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and titles and defuddle's and
+# trafilatura's texts carry ’ (html2text's too since row 434) - "We can’t find that page." was no soft 404, a title
+# "Verify you’re human" no wall (the review of 0.5.4's fourth part, m1)
+# ... and the hyphen U+2010 and its non-breaking form U+2011 the ASCII "-" of "connectez-vous" and "404-fehler"
+# (the part-5 review of 0.5.4, D2)
+_QUOTES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"', "\u2010": "-", "\u2011": "-"})
+
+
 def fold(s):
-    """Lower case without accents or marks: one phrase list matches ÜBERPRÜFUNG, İnsan and Tiếng."""
-    s = unicodedata.normalize("NFKD", (s or "").casefold())
+    """Lower case without accents or marks, a typographic apostrophe or quote the ASCII one: one phrase list matches
+    ÜBERPRÜFUNG, İnsan, Tiếng and "can’t"."""
+    s = unicodedata.normalize("NFKD", (s or "").casefold()).translate(_QUOTES)
     return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
 
 
@@ -481,11 +490,17 @@ _NOTFOUND_MARKERS = tuple(fold(p) for p in NOTFOUND_MARKERS)
 _NOTFOUND_PHRASES = tuple(fold(p) for p in NOTFOUND_PHRASES)
 
 
+_LINK_ADDRESS = re.compile(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)")
+
+
+def _as_read(text):
+    """A text as a reader sees it: a picture marker and a link's address left out."""
+    return _LINK_ADDRESS.sub("]", pictures.MARK.sub(" ", text or ""))
+
+
 def _lead(text, n):
-    """The first n characters of a text as a reader sees them: a picture marker and a link's address left out."""
-    t = pictures.MARK.sub(" ", (text or "")[:2000])
-    t = re.sub(r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", "]", t)
-    return fold(re.sub(r"\s+", " ", t).strip()[:n])
+    """The first n characters of a text as a reader sees them (_as_read)."""
+    return fold(re.sub(r"\s+", " ", _as_read((text or "")[:2000])).strip()[:n])
 
 
 def soft_404_marker(title, heading, text, words):
@@ -3340,15 +3355,17 @@ _NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
 def image_spans_kept(html):
     if not html or "<img" not in html.lower():
         return html
-    stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
+    # stack: [open tag's start, its end, a picture inside, words inside]. Only the innermost open span is marked, and a
+    # span that closes hands its marks to the one around it: every open span marked at each run of words and each
+    # picture took the square of a page's unclosed spans (the review of 0.5.4's third part, m1)
+    stack, swaps, pos = [], [], 0
     for start, end, name, closing in tabs.tag_scan(html, _SPAN_RAW, _SPAN_NAMES):
         if stack and start > pos and _NBSP.sub(" ", html[pos:start]).strip():
-            for s in stack:
-                s[3] = True
+            stack[-1][3] = True
         pos = end
         if name == "img":
-            for s in stack:
-                s[2] = True
+            if stack:
+                stack[-1][2] = True
         elif name == "span" and not closing:
             if not html.endswith("/>", start, end):
                 stack.append([start, end, False, False])
@@ -3356,6 +3373,9 @@ def image_spans_kept(html):
             s = stack.pop()
             if s[2] and s[3]:
                 swaps.append((s[0], s[1], start, end))
+            if stack:
+                stack[-1][2] = stack[-1][2] or s[2]
+                stack[-1][3] = stack[-1][3] or s[3]
     if not swaps:
         return html
     edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])
@@ -9098,14 +9118,21 @@ def _name_words(s):
     return out
 
 
+_MD_PICTURE = re.compile(r"!\[[^\]\n]*\]\([^)\n]*\)")
+
+
 def _says(head, name, loose=True):
     """Whether a text's first lines say a name: four fifths of its words are there (`loose`), or all its letters in a
     row (a Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a
     site's name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's
-    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
+    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`). The lines as a reader sees them
+    (_as_read): a link's address holds a page's slug, its headline's words - Folha's "Erramos?" link said its h1, and
+    Lobsters' and PEP 686's links their titles, and nothing went on top of texts that hold none (the review of 0.5.4's
+    fourth part, I1). A picture in Markdown goes whole, as its marker does."""
     words = re.findall(r"\w+", (name or "").casefold())
     if not words:
         return False
+    head = _as_read(_MD_PICTURE.sub(" ", head))
     have = re.findall(r"\w+", head.casefold())
     there = set(have)
     if loose and sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
@@ -9125,10 +9152,15 @@ _PAGE_PARTS = re.compile(r"(?i)<(/?)(header|article|main)(?=[\s>/])")
 
 def _in_site_header(html, at):
     """Whether the place `at` of the page stands in a <header> and in no <article> or <main>: the site's header, where
-    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals")."""
+    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals"). The tags are
+    the parser's (tabs.tag_scan): a `<header` in a script's string, a comment or a template opened none, and a headline
+    after it gave way to the title (the review of 0.5.4's third part, D1)."""
     depth = {"header": 0, "article": 0, "main": 0}
-    for m in _PAGE_PARTS.finditer(html, 0, max(0, at)):
-        depth[m.group(2).lower()] += -1 if m.group(1) else 1
+    for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _PAGE_PARTS, generic=False):
+        if start >= at:
+            break
+        if name in depth:
+            depth[name] += -1 if closing else 1
     return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
 
 
@@ -9150,12 +9182,21 @@ def page_title_on_top(text, html, url, title="", site=""):
     community's crate registry" for serde, a section's "World") - unless it is the title's first part itself, or it
     shares no word with the title (a widget's heading: "Redakcja poleca:"). Nothing goes on top when the text says
     the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`
-    (the review of 0.5.4's second part, m1)."""
+    (the review of 0.5.4's second part, m1). A title that is the site's name alone (og:site_name's, the address's
+    words) is no title: Medium titles its articles "Medium", "# Medium" stood where an article's h1 belongs, and
+    "# wsj.com" on top of articles (the review of 0.5.4's fourth part, I1, measured)."""
     if not (text or "").strip():
         return text, ""
     at, h1 = _element_words(html, "h1")
     h1 = h1[:300]
     title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
+    try:
+        host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
+    except ValueError:                                         # an address Python will not split ("http://[::1")
+        host = set()
+    named = _name_words(site)
+    if _name_words(title) and _name_words(title) <= named | host:
+        title = ""
     # the first 30 lines content.md will have: its lines are cut at 1 998 characters when it is written, and a text of
     # a single line of megabytes gave its whole length to the pairs of letters
     head = "\n".join(answer.split_long_lines(text[:30 * answer.LINE_CHARS]).split("\n")[:30])
@@ -9166,11 +9207,6 @@ def page_title_on_top(text, html, url, title="", site=""):
     if first and first != title and len(re.findall(r"\w+", first)) >= 2 and _says(head, first, loose=False):
         return text, ""                                     # in a row or a line: PEP 686's words stand apart in its text
     words = _name_words(h1)
-    try:
-        host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
-    except ValueError:                                         # an address Python will not split ("http://[::1")
-        host = set()
-    named = _name_words(site)
     tagline = len(parts) > 1 and not words & _name_words(parts[0]) and not _is_part(h1, parts[-1])
     # an h1 that is the title's first part is the page's headline wherever it stands: Estadão's, FAZ's, Yonhap's
     # articles keep theirs in a <header> outside <article> (the title would add " | FAZ")
@@ -12612,20 +12648,36 @@ def read(args):
     # ---------------------------------------------------------------- the site's own API
     # Only where the ordinary path fails in measurements: Stack Exchange and npm answer with a wall,
     # Hacker News' page lacks the comments' text, X is a script shell, PubMed answers a client that
-    # did not run its script with a cookie wall. The site's API answers first, with no flag
-    # (fxtwitter learns only the post number, NCBI the record's); a failure is the
-    # ordinary path. --alternate and --screenshots ask for the page itself.
+    # did not run its script with a cookie wall. The site's own API answers first, with no flag
+    # (NCBI learns the record's number); a failure is the ordinary path. --alternate and
+    # --screenshots ask for the page itself. A service that is not the site's own (siteapi.OUTSIDE: fxtwitter for
+    # X, which learns the post's number) is a public reader of one site, and the rule for it is every reader's: asked
+    # only where public readers may be - the flag, no internal host, no address that may carry a secret - and noted
+    # among the services asked. It ran with no flag, while SKILL.md said that nothing leaves the machine without
+    # one (KNOWN-ISSUES 449)
     api_hit = None if (args.alternate or shots_want or "api" in SKIP) else siteapi.which(url)
+    api_name = siteapi.engine_of(api_hit[0]) if api_hit else ""
+    reader_left = ""                     # the site's public reader this call's flags left out
+    if api_name.startswith("reader:") and ("external" in SKIP or not (external_allowed and asking(api_name))):
+        if "external" in SKIP:
+            # the switch that keeps every public reader off keeps this one off too (the part-5 review of 0.5.4, D1)
+            manifest["chain"]["skipped"].append({"tier": api_name, "why": "disabled by READ_PAGE_SKIP"})
+        elif not external_allowed:
+            reader_left = api_name[7:]
+            manifest["chain"]["skipped"].append({"tier": api_name, "why": privacy["why"]})
+        api_hit = None
     if api_hit:
         # not with the page's own request beside it: the API answers on its own nearly always,
         # and that request would be one more to the site and CPU on a weak laptop for nothing
         t_api, api_cap = now(), budget.cap(SITE_API_SECONDS, floor=1.0)
         got = siteapi.read(url, api_cap)
-        budget.record("api:" + api_hit[0], t_api, "ok" if got else (
+        if api_name.startswith("reader:"):
+            answered(api_name, bool(got))
+        budget.record(api_name, t_api, "ok" if got else (
             budget.ended(SITE_API_SECONDS, api_cap) if now() - t_api >= api_cap - 0.3 else "fail"),
             own=SITE_API_SECONDS, given=api_cap)
         if not got:
-            manifest["chain"]["tried"].append("api:%s:failed" % api_hit[0])
+            manifest["chain"]["tried"].append(api_name + ":failed")
         else:
             md, aeng, raw_json = got
             # a post's photos, a README's diagrams: markers like any other text's
@@ -13911,6 +13963,13 @@ def read(args):
     if video_advice:
         # why the video gave no subtitles comes first: what follows is only what its page says
         manifest["advice"] = video_advice + ("; " + manifest["advice"] if manifest["advice"] else "")
+    if reader_left and out_flag == "--allow-external":
+        # the site has a public reader of its own, and this call's flags left it out: the page came as its site
+        # serves it to a visitor who is not signed in, and the flag that asks the reader is named. Not for an
+        # address that may carry a secret: no advice names a flag for one whose text exists (KNOWN-ISSUES 449)
+        manifest["advice"] = ("this is the page as its site serves it; %s, a public service that reads this site, "
+                              "was not asked: --allow-external asks it, for a public page" % reader_left
+                              + ("; " + manifest["advice"] if manifest["advice"] else ""))
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}

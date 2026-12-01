@@ -121,6 +121,8 @@ about 7 700 characters where it was 9 850 (Node's fs reference, 381 KB, takes 54
 43); Cyrillic and CJK text meet the bytes, as before. A block ends where a paragraph does: at a blank line,
 or where a hard-wrapped paragraph ends (a PDF's text has a blank line only between pages), so the next block
 starts it whole; a paragraph longer than a whole block is cut where the block's lines run out (KNOWN-ISSUES 428).
+A heading goes with what it heads: a block ends before it rather than on it, or than in a paragraph under it that
+fits a block (KNOWN-ISSUES 453).
 `--from N`
 prints the block that starts at line N - the next one, or a heading from the outline - of the same
 file, from the saved copy, with no new request for the page (its block's pictures come, see Pictures); without
@@ -194,9 +196,13 @@ loads the page on its own side - for an address that may carry a secret it names
 (KNOWN-ISSUES 416). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
-`api:x` is fxtwitter's copy of an X post: that public service gets the post's number, with `--allow-external` or
-without (the other site APIs are the sites' own services). Any other engine ran on this machine (`archive copy of
-DATE` after it: on the archive's copy). `chain.tried` names every public service that was asked, one entry a
+`reader:fxtwitter` is one too: fxtwitter is a public service that reads X's posts, not X's own, so it is asked as
+every reader is - with `--allow-external`, never for an internal host or an address that may carry a secret - and
+learns the post's number; without the flag the post is read as its site serves it, and the advice names the flag
+(KNOWN-ISSUES 449). What the flag governs is whom the skill asks to read a page; a window's pictures come from
+their own hosts (which get the site's origin, not the page's address), and a page the browser draws loads what it
+loads in any visit, its own third-party scripts too. `api:NAME` is a site's own API (Stack Exchange, npm, Hacker News, NCBI for PubMed): the site
+itself, no flag. Any other engine ran on this machine (`archive copy of DATE` after it: on the archive's copy). `chain.tried` names every public service that was asked, one entry a
 service in the order asked, whoever made the text: `reader:jina` is a reader whose text the read weighed - asked
 beside the browser at a wall's first sign, it stands there though the browser's text won -, `reader:jina:failed`
 one that gave none (an error, a wall, too little, no answer in its time), `reader:jina:unused` and
@@ -358,9 +364,9 @@ only the site's origin as `Referer`. The cache is the user's own (`read-page-<ui
 
 A public Google Doc, Sheet or deck is read through its export endpoint (docx/xlsx/pptx), because
 the page itself is a JS shell. A question on Stack Overflow or another Stack Exchange site, an npm
-package, a Hacker News item, a PubMed record and a post on X are read through the site's own API with no flag
-(engine `api:…`; X through fxtwitter, which gets only the post number); if the API fails, the page
-is read as usual.
+package, a Hacker News item and a PubMed record are read through the site's own API with no flag (engine `api:…`);
+a post on X through fxtwitter, which is not X's own but a public reader of it - with `--allow-external` alone,
+engine `reader:fxtwitter`, and it gets only the post's number. If the API fails, the page is read as usual.
 
 ## The manifest (`--json`, trimmed)
 
@@ -472,10 +478,10 @@ its marker, the browser's copy too. A tab that loads on click is named, not extr
 What is marked is the main content's: nothing inside a nav, a header or footer, an aside, a form or a dialog, by tag
 or by role; a select whose every option is a language by its own `lang` is the site's language switcher, and goes. A tab set is `role=tablist` with its `role=tab`s and their panels (`aria-controls`, `aria-labelledby`, or
 the tabpanels in order); a set of links is navigation and stays as it is. The shown tab is the one `aria-selected`,
-else `data-state=active`, else every open section of an accordion - the headings whose `aria-expanded` (on them or on
-their toggle) says "true", and where a heading says nothing, its panel in a list with `aria-multiselectable="true"` or
-marked `collapse in` or `collapse show`: several may be open (KNOWN-ISSUES 452) -, else the one panel not hidden, else
-the first; when every heading says closed, none. A section is a closed `<details>` with a
+else `data-state=active`, else every open section of an accordion - a panel marked `collapse in` or `collapse show`
+(`collapse` alone is closed), else as its heading's `aria-expanded` (on it or on its toggle) says, else every panel
+of a list with `aria-multiselectable="true"`: several may be open (KNOWN-ISSUES 452) -, else the one panel not
+hidden, else the first; when every heading says closed, none. A section is a closed `<details>` with a
 summary, or a button with `aria-expanded` whose `aria-controls` region the page holds as text - not a menu of links or
 a form folded away (a responsive menu, a feedback popover). A button that is a heading's is an accordion's, and its
 region is a section whatever it holds: a list of files there is the page's (statistik.at's "Historische Daten"), and

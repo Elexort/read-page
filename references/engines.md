@@ -17,7 +17,7 @@ Measured on 2026-10-29/31. Times are warm, one page, one Windows machine.
 | `Exa` (`EXA_API_KEY`) | its index or a live crawl (`livecrawl: always` on `--refresh`); the only reader that opened Quora | 1 credit/page, 0.3 s median | X and `#/` routes |
 | `Tavily` (`TAVILY_API_KEY`) | extract as Markdown | 1 credit/page, 1.2 s median | nothing unique in that measurement; a failing page holds it 12 s |
 | `defuddle.md` (no key) | defuddle on their server; the YAML front matter goes, the title stays | free | simple pages only (4 of 14); a 404 is their 502 |
-| site APIs (no flag) | Stack Exchange (`api.stackexchange.com`, question + answers by votes), npm (the version's document + the README from its tarball, streamed until the README), Hacker News (Firebase: the story + 30 top comments), X (`api.fxtwitter.com/status/<n>`), PubMed (NCBI's E-utilities: the record's citation, authors, abstract by section, identifiers, MeSH terms; a book's record - a chapter of StatPearls or GeneReviews - from the same call; the old `www.ncbi.nlm.nih.gov/pubmed/ID` address, the old mobile `.../m/pubmed/ID` and a search for one record's number (`?term=ID`) too - the page itself answers a client without its script's cookie with "Cookies must be enabled", and a headless browser with 403) | free, 0.1-1.3 s | a failure, or 10 s, reads the page the ordinary way |
+| site APIs (the site's own: no flag; X's, a public reader's: with `--allow-external`) | Stack Exchange (`api.stackexchange.com`, question + answers by votes), npm (the version's document + the README from its tarball, streamed until the README), Hacker News (Firebase: the story + 30 top comments), X (`api.fxtwitter.com/status/<n>`: not X's own service but a public reader of it - `reader:fxtwitter`, asked with `--allow-external` alone, KNOWN-ISSUES 449), PubMed (NCBI's E-utilities: the record's citation, authors, abstract by section, identifiers, MeSH terms; a book's record - a chapter of StatPearls or GeneReviews - from the same call; the old `www.ncbi.nlm.nih.gov/pubmed/ID` address, the old mobile `.../m/pubmed/ID` and a search for one record's number (`?term=ID`) too - the page itself answers a client without its script's cookie with "Cookies must be enabled", and a headless browser with 403) | free, 0.1-1.3 s | a failure, or 10 s, reads the page the ordinary way |
 | Wayback (`--allow-external`) | an archived copy with `id_` | free | page never archived |
 
 The readers form one chain in the order measured on 14 hard pages (Firecrawl
@@ -326,11 +326,13 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   signal; the pictures' lines are counted again after it). An extractor's text whose first 30 lines say neither the page's h1 nor its title - defuddle leaves out an
   h1 outside the page's main part, trafilatura a dictionary page's word - gets the h1 as `# ...` on its first line;
   the title when the page has no h1, or the h1 is the site's - the address's own words (a logo), og:site_name's, in
-  the site's `<header>` (no `<article>` or `<main>` around it), a tagline sharing no word with the title's first
+  the site's `<header>` (no `<article>` or `<main>` around it, as the parser has them: not one a script's string
+  or a comment opens), a tagline sharing no word with the title's first
   part - unless it is the title's first part itself, or shares no word with the title (a widget's heading).
   Nothing goes on top when the text says the title's first part as a line or in a row (Node's "## File system").
   A name is said by four fifths of its words, by its letters in a row, or by a line that is the name with a
-  site's name around it (row 372's rule for a reader's text). 187 of 1 013 saved texts take such a line
+  site's name around it (row 372's rule for a reader's text) - its links' addresses and its pictures aside; a
+  title that is the site's name alone is no title (Medium's). 187 of 1 013 saved texts take such a line
   (KNOWN-ISSUES 425).
 - **An article a script holds is drawn first** (`scripts/lake.py`). Aliyun's developer articles keep the article as a
   Lake document (the format of Yuque's editor) in a JavaScript string, `GLOBAL_CONFIG.larkContent = '<!doctype
