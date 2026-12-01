@@ -1,7 +1,7 @@
 """Does a helper that a command starts detached outlive the command, and the step that ran it, on GitHub's runners - and
 does the command return at once, not waiting for the helper? A measurement for a "hybrid" read (the maintainer's
 question, 2026-12-01: a read prints its first answer and exits while a detached helper goes on with the rest), as
-review/hybrid-feasibility-2026-12-01/detach_probe.py measured it in the shells of one machine. Nothing of the skill
+it was measured by hand in the shells of one Windows machine. Nothing of the skill
 runs; detach.yml runs this, by hand.
 
     python tools/ci_detach.py start TAG [SECONDS]

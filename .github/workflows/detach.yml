@@ -2,8 +2,8 @@ name: detach
 
 # A measurement for a "hybrid" read, not a test of the skill (the maintainer's question, 2026-12-01: a read prints its
 # first answer and exits while a detached helper goes on with the rest). Does a helper a command starts detached outlive
-# the command and its step on GitHub's runners, and does the command return at once? It did in every shell of the
-# maintainer's machine (review/hybrid-feasibility-2026-12-01). tools/ci_detach.py starts the helpers and checks them; it
+# the command and its step on GitHub's runners, and does the command return at once? It did in every shell of one
+# Windows machine it was tried on. tools/ci_detach.py starts the helpers and checks them; it
 # writes in the runner's temp folder alone. By hand only.
 on:
   workflow_dispatch:
