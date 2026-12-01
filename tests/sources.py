@@ -337,6 +337,9 @@ def inproc(mod, argv):
 api, base = start_api()
 PAGE = ("<!doctype html><html><head><title>Local</title></head><body><article><h1>Local</h1><p>"
         "LOCAL-PAGE-TEXT " + EN + "</p></article></body></html>").encode("utf-8")
+# a post's page as its site serves it to a visitor who is not signed in (KNOWN-ISSUES 449)
+POST = ("<!doctype html><html><head><title>jack on Local</title></head><body><article><h1>Post</h1><p>"
+        "LOCAL-POST-TEXT " + EN + "</p></article></body></html>").encode("utf-8")
 REMOVED_MD = ("---\ntitle: Mod unavailable\ndescription: This mod is not currently available\n---\n\n### Removed by "
               "author\n\nThe mod you were looking for was removed by its author\n").encode("utf-8")
 # a wall in words no list has, from a 200 answer, with a script (so the browser is asked)
@@ -351,7 +354,7 @@ SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div
 # a page that refuses every client, reached by a redirect from another address (the review of 0.5.2's C1)
 WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wait.</p></body></html>".encode("utf-8")
 HTML = {"Content-Type": "text/html; charset=utf-8"}
-site = serve({"/item": (200, HTML, PAGE),
+site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, POST),
               "/robot": (403, HTML, ROBOT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
               "/one-more-step": (200, HTML, STEP), "/app-shell": (200, HTML, SHELL),
@@ -521,7 +524,7 @@ try:
     Api.log.clear()
     md, eng, raw = sa.read("https://x.com/jack/status/20?s=20&t=SECRET-TRACKER", 10) or ("", "", "")
     fx = [e["path"] for e in Api.log if e["service"] == "fx"]
-    check("X through fxtwitter: the post's text and author", eng == "api:x" and "FX-TWEET-TEXT" in md
+    check("X through fxtwitter: the post's text and author", eng == "reader:fxtwitter" and "FX-TWEET-TEXT" in md
           and "@jack" in md, "%s %r" % (eng, md[:60]))
     check("fxtwitter learns only the post number",
           fx == ["/fx/status/20"], str(fx))
@@ -630,6 +633,53 @@ try:
     check("--alternate reads the page itself, not the API",
           not any(e["service"] == "hn" for e in Api.log) and "LOCAL-PAGE-TEXT" in text,
           str((m.get("chain") or {}).get("tried")))
+
+    # ------------------------------------------------ a service that is not the site's own is a reader (KNOWN-ISSUES 449)
+    # fxtwitter is not X's: it reads X's posts for whoever asks. It ran as a "site API", with no flag, while SKILL.md
+    # promised that without --allow-external nothing leaves the machine: 16 of 16 agents told a user that no third
+    # party had got a post's address. One rule for every address: the site's own services need no flag (api:NAME);
+    # a service that is not the site's is a public reader - asked only where readers may be, named reader:NAME, noted
+    # among the services asked, never for an address that may carry a secret
+    post = site.url("/post") + "/jack/status/20"
+    sa.PATTERNS = (("x", re.compile(r"^" + re.escape(site.url("/post")) + r"/([^/?#]+)/status/(\d+)")),) + tuple(
+        sa.PATTERNS)
+    Api.mode, Api.log[:] = {}, []
+    m, text = inproc(mod, [post, "--refresh"])
+    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    check("449: without --allow-external a post is read from its own site - fxtwitter is not asked -, the chain names "
+          "the reader left out and the advice the flag that asks it",
+          not fx and m.get("status") == "ok" and "LOCAL-POST-TEXT" in text
+          and any(s.get("tier") == "reader:fxtwitter" for s in (m.get("chain") or {}).get("skipped") or [])
+          and "--allow-external" in (m.get("advice") or "") and "fxtwitter" in (m.get("advice") or ""),
+          "%s, asked %s, skipped %s, advice %r" % ((m.get("content") or {}).get("engine"), fx,
+                                                   (m.get("chain") or {}).get("skipped"), m.get("advice")))
+    Api.log[:] = []
+    m, text = inproc(mod, [post, "--allow-external", "--refresh"])
+    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    tried = (m.get("chain") or {}).get("tried") or []
+    check("449: ... with it fxtwitter reads the post: the engine is reader:fxtwitter, chain.tried names it once, and it "
+          "learns the post's number alone",
+          fx == ["/fx/status/20"] and (m.get("content") or {}).get("engine") == "reader:fxtwitter"
+          and tried.count("reader:fxtwitter") == 1 and "FX-TWEET-TEXT" in text and not m.get("advice"),
+          "%s, asked %s, tried %s, advice %r" % ((m.get("content") or {}).get("engine"), fx, tried, m.get("advice")))
+    Api.log[:] = []
+    m, text = inproc(mod, [post + "?token=0123456789abcdef0123456789abcdef", "--allow-external", "--refresh"])
+    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    check("449: ... an address that may carry a secret asks no public service, with the flag too, and its advice names "
+          "no flag for it",
+          not fx and "LOCAL-POST-TEXT" in text and "--allow-external" not in (m.get("advice") or ""),
+          "asked %s, advice %r" % (fx, m.get("advice")))
+    Api.mode, Api.log[:] = {"fx": "500"}, []
+    m, text = inproc(mod, [post, "--allow-external", "--refresh"])
+    tried = (m.get("chain") or {}).get("tried") or []
+    check("449: ... a reader that fails is `reader:fxtwitter:failed`, and the page is read the ordinary way",
+          "LOCAL-POST-TEXT" in text and tried.count("reader:fxtwitter:failed") == 1, "%s %s" % (m.get("status"), tried))
+    Api.mode = {}
+    outside = getattr(sa, "OUTSIDE", None)
+    check("449: every adapter is the site's own service or names the public service it asks: fxtwitter for X, alone",
+          outside == {"x": "fxtwitter"} and set(outside) <= set(sa.ADAPTERS)
+          and (sa.read("https://x.com/jack/status/20", 10) or ("", ""))[1] == "reader:fxtwitter"
+          and (sa.read("https://news.ycombinator.com/item?id=8863", 10) or ("", ""))[1] == "api:hn", str(outside))
 
     # ------------------------------------------------ Jina's envelope is not the text (STRESS-FINDINGS 38)
     keys(False)

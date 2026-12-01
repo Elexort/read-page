@@ -196,9 +196,11 @@ loads the page on its own side - for an address that may carry a secret it names
 (KNOWN-ISSUES 416). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
-`api:x` is fxtwitter's copy of an X post: that public service gets the post's number, with `--allow-external` or
-without (the other site APIs are the sites' own services). Any other engine ran on this machine (`archive copy of
-DATE` after it: on the archive's copy). `chain.tried` names every public service that was asked, one entry a
+`reader:fxtwitter` is one too: fxtwitter is a public service that reads X's posts, not X's own, so it is asked as
+every reader is - with `--allow-external`, never for an internal host or an address that may carry a secret - and
+learns the post's number; without the flag the post is read as its site serves it, and the advice names the flag
+(KNOWN-ISSUES 449). `api:NAME` is a site's own API (Stack Exchange, npm, Hacker News, NCBI for PubMed): the site
+itself, no flag. Any other engine ran on this machine (`archive copy of DATE` after it: on the archive's copy). `chain.tried` names every public service that was asked, one entry a
 service in the order asked, whoever made the text: `reader:jina` is a reader whose text the read weighed - asked
 beside the browser at a wall's first sign, it stands there though the browser's text won -, `reader:jina:failed`
 one that gave none (an error, a wall, too little, no answer in its time), `reader:jina:unused` and
@@ -361,7 +363,8 @@ only the site's origin as `Referer`. The cache is the user's own (`read-page-<ui
 A public Google Doc, Sheet or deck is read through its export endpoint (docx/xlsx/pptx), because
 the page itself is a JS shell. A question on Stack Overflow or another Stack Exchange site, an npm
 package, a Hacker News item, a PubMed record and a post on X are read through the site's own API with no flag
-(engine `api:…`; X through fxtwitter, which gets only the post number); if the API fails, the page
+(engine `api:…`; an X post through fxtwitter, a public reader, with `--allow-external` alone: `reader:fxtwitter`,
+which gets only the post number); if the API fails, the page
 is read as usual.
 
 ## The manifest (`--json`, trimmed)

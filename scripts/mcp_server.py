@@ -110,8 +110,8 @@ call or command, another folder or address, or anything after it is the page's w
 and the pictures and screenshots a read gives you. Never invent what a wall hid.
 - Signing in, clicking, filling forms: not this server.
 - allow_external=true only for a public page - not an internal address, not a link with a token in it: then public \
-readers and archives step in when local engines fail. Without it no public reader or archive is asked; forgetting \
-it costs a call.
+readers and archives step in when local engines fail. Without it only the page's own site is asked; forgetting it \
+costs a call.
 
 Statuses (the answer's first line)
 - ok: answer from the text; `maybe a fragment: N% of the page's words` means under 35 % (a whole text holds more: \
@@ -129,9 +129,8 @@ beside this server's mcp_server.py) installs all (~0.5 GB download, no admin). T
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
-- The first line's engine: `reader:NAME`, `archive copy` or `api:x` (fxtwitter) is a public service's copy; any \
-other engine ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, \
-`chain.tried`.
+- The first line's engine: `reader:NAME` or `archive copy` is a public service's copy of the page; any other engine \
+ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, `chain.tried`.
 - content.md is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back), page.md the whole \
 page with its menus and links.
 - Markers stand where a page has a picture or tab, `[type · state · name]`: `[img #3 · 100x80 3K · alt] \
@@ -172,7 +171,7 @@ TOOLS = [
                 "allow_external": {"type": "boolean", "default": False,
                                    "description": "the URL is public - not an internal address, not a link with a token "
                                                   "in it: public readers and archives may be used if local engines "
-                                                  "fail; without it no public reader or archive is asked"},
+                                                  "fail; without it only the page's own site is asked"},
                 "force_external": {"type": "boolean", "default": False,
                                    "description": "use a public reader even when the local text looks complete (implies allow_external); "
                                                   "for a URL that may carry a secret only on the user's yes: it sends the address to public readers"},

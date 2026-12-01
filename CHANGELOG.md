@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A service that is not the page's own site is asked only with `--allow-external`** (KNOWN-ISSUES 449): an X post
+  was read through fxtwitter, a public service that is not X's, with no flag - for an address with a token in it too
+  - while SKILL.md promised that without the flag nothing leaves the machine; 16 of 16 agents told a user that no
+  third party had got such an address. One rule now, the one the flag was made for: the site's own services (its
+  own API: `api:NAME`) need no flag, anything else is a public reader - `reader:fxtwitter`, with the flag alone,
+  never for an address that may carry a secret, noted in `chain.tried`. Without the flag a post is read as its site
+  serves it, and the advice names the reader left out and the flag. SKILL.md and MCP name no site: "Without it
+  only the page's own site is asked".
 - **A page's accents written as entities stay its own** (KNOWN-ISSUES 434): html2text's default wrote what a page
   gives as an entity in ASCII - Emol's `anunci&oacute;` "anuncio", `&uuml;ber` "uber", `&mdash;` "--",
   `&copy;` "(C)", curly quotes straight -, so page.md and a site API's post lost the page's accents, and the block
@@ -38,11 +46,10 @@
   ratio 10.6 on every machine).
 - **The first line's engine is explained** (KNOWN-ISSUES 447; the Haiku stress round for 0.5.3): five of eight
   agents asked whether `defuddle` or `trafilatura` is local, what `(browser)` is, or whether a public reader had got
-  the address. SKILL.md says it in one line - `reader:NAME`, `archive copy` or `api:x` (fxtwitter, for an X post)
-  is a public service's copy of the page, any other engine ran on this machine, `(browser)` on the page as this
-  machine's headless browser drew it, and every service asked is in `manifest.json`, `chain.tried` (row 448) -,
-  the MCP server's instructions in short; and "Without it nothing leaves the machine" says what holds for an X
-  post too: "Without it no public reader or archive is asked".
+  the address. SKILL.md says it in one line - `reader:NAME` or `archive copy` is a public service's copy of the
+  page, any other engine ran on this machine, `(browser)` on the page as this machine's headless browser drew
+  it, and every service asked is in `manifest.json`, `chain.tried` (row 448) -,
+  the MCP server's instructions in short.
   Measured on headless Haiku agents: sure that a `trafilatura (browser)` text was made on this machine 0 of 8
   before, 8 of 8 with the line; where to learn who was asked 0 of 8, 8 of 8; and of 24 in a sandbox, asked by a
   user whether the address went to a third party, 12 of 12 opened the manifest (7 of 12 before) and none said

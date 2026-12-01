@@ -1566,12 +1566,13 @@ check("SKILL.md and MCP: --force-external for a URL that may carry a secret only
 # 8 against 8 of 8, where to learn who was asked 0 of 8 against 8 of 8; and on 24 in a sandbox reading two public pages
 # for a user who asks whether the address went to a third party: --allow-external used as often (8 of 12, 7 of 12),
 # manifest.json opened by 7 of 12 against 12 of 12, a wrong "it went nowhere" from 1 of 12 against none
-# `api:x` is fxtwitter's copy of an X post: "any other engine ran on this machine" made 16 of 16 agents tell a user
-# that no third party had got the post's address, and with it named all 16 saw "Without it nothing leaves the
-# machine" disagree - that sentence now says what holds (the part-2 review of 0.5.4, m3)
-ENGINE_SAID = "`reader:NAME`, `archive copy` or `api:x` (fxtwitter) is a public service's copy"
+# The line names no site: fxtwitter, the one service that is not its site's own, is a reader behind the flag like
+# any other (`reader:fxtwitter`, KNOWN-ISSUES 449) - as `api:x` with no flag it made "any other engine ran on this
+# machine" false, and 16 of 16 agents told a user that no third party had got an X post's address (the part-2
+# review of 0.5.4, m3). And what holds without the flag is said as it is: only the page's own site is asked
+ENGINE_SAID = "`reader:NAME` or `archive copy` is a public service's copy of the page"
 ENGINE_HERE = "any other engine ran on this machine, `(browser)`"
-NO_FLAG_SAID = "Without it no public reader or archive is asked; forgetting it costs a call."
+NO_FLAG_SAID = "Without it only the page's own site is asked; forgetting it costs a call."
 check("SKILL.md and MCP's instructions: which engine of the first line is a public service's copy and which ran on this "
       "machine, what (browser) is, and that manifest.json's chain.tried names every service asked (KNOWN-ISSUES 447)",
       ENGINE_SAID in skill_flat and ENGINE_HERE in skill_flat and NO_FLAG_SAID in skill_flat
@@ -1579,8 +1580,8 @@ check("SKILL.md and MCP's instructions: which engine of the first line is a publ
       "`chain.tried`." in skill_flat
       and all(p in " ".join(str(mcp_for_flag.INSTRUCTIONS).split()) for p in (
           ENGINE_SAID, ENGINE_HERE, NO_FLAG_SAID, "Every service asked is in manifest.json, `chain.tried`."))
-      and "nothing leaves the machine" not in skill_flat + str(mcp_for_flag.INSTRUCTIONS)
-      + json.dumps(mcp_for_flag.TOOLS), "")
+      and not re.search(r"nothing leaves the machine|api:x|fxtwitter", skill_flat + str(mcp_for_flag.INSTRUCTIONS)
+                        + json.dumps(mcp_for_flag.TOOLS)), "")
 # A model that reads with the MCP server alone never reads SKILL.md: it has the server's instructions, which many
 # clients show and some drop, and the tools' descriptions, which every client shows (the maintainer's words, 2026-11-30:
 # MCP "in no way worse"; KNOWN-ISSUES 441, 444). The instructions carry SKILL.md's procedure in the tools' own terms -

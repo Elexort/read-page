@@ -5,8 +5,10 @@
 Only where the general path fails in measurements: Stack Exchange and npm answer a reader with a
 wall, Hacker News' item page lacks the comments' text, X is a JavaScript shell, PubMed answers a
 client that did not run its script with a cookie wall. PyPI, GitHub, arXiv and Wikipedia read
-fine the ordinary way. The APIs belong to the sites themselves (NCBI's E-utilities for PubMed);
-fxtwitter is a third party but only learns the number of a public post. No key, no flag; any
+fine the ordinary way. The APIs belong to the sites themselves (NCBI's E-utilities for PubMed):
+no key, no flag, engine `api:NAME`. One service is not its site's own - fxtwitter, which reads X's
+posts for whoever asks: OUTSIDE names it, its engine is `reader:fxtwitter`, and the read asks it only
+where a public reader may be asked (KNOWN-ISSUES 449); it learns the number of a public post. Any
 failure returns None and the ordinary path reads the page. JSON and XML become Markdown here.
 Standard library only.
 """
@@ -43,6 +45,10 @@ NPM_API = "https://registry.npmjs.org"
 HN_API = "https://hacker-news.firebaseio.com/v0"
 FX_API = "https://api.fxtwitter.com"
 PM_API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+# The adapters whose service is not the site's own, and the service's name: a public reader of one site. Every
+# other adapter asks the site's own API. One rule for all of them, whatever the site: the address goes to nobody
+# but the site unless public readers may be asked (KNOWN-ISSUES 449)
+OUTSIDE = {"x": "fxtwitter"}
 HN_COMMENTS = 30
 PM_AUTHORS = 40
 
@@ -56,9 +62,16 @@ def which(url):
     return None
 
 
+def engine_of(name):
+    """An adapter's engine: `api:NAME` for a site's own API, `reader:SERVICE` for a public service that is not the
+    site's (OUTSIDE)."""
+    return "reader:" + OUTSIDE[name] if name in OUTSIDE else "api:" + name
+
+
 def read(url, seconds=10):
     """(markdown, engine, raw_json) from the site's API, or None when there is no adapter for the
-    address or it failed in `seconds` - then the ordinary path reads the page."""
+    address or it failed in `seconds` - then the ordinary path reads the page. The caller decides whether an
+    adapter of OUTSIDE may be asked at all."""
     hit = which(url)
     if not hit:
         return None
@@ -77,7 +90,7 @@ def read(url, seconds=10):
     got = box.get("v")
     if t.is_alive() or not got or not (got[0] or "").strip():
         return None
-    return got[0], "api:" + name, got[1]
+    return got[0], engine_of(name), got[1]
 
 
 def get_json(url, deadline, headers=None):

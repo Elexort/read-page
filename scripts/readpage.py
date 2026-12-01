@@ -12622,20 +12622,33 @@ def read(args):
     # ---------------------------------------------------------------- the site's own API
     # Only where the ordinary path fails in measurements: Stack Exchange and npm answer with a wall,
     # Hacker News' page lacks the comments' text, X is a script shell, PubMed answers a client that
-    # did not run its script with a cookie wall. The site's API answers first, with no flag
-    # (fxtwitter learns only the post number, NCBI the record's); a failure is the
-    # ordinary path. --alternate and --screenshots ask for the page itself.
+    # did not run its script with a cookie wall. The site's own API answers first, with no flag
+    # (NCBI learns the record's number); a failure is the ordinary path. --alternate and
+    # --screenshots ask for the page itself. A service that is not the site's own (siteapi.OUTSIDE: fxtwitter for
+    # X, which learns the post's number) is a public reader of one site, and the rule for it is every reader's: asked
+    # only where public readers may be - the flag, no internal host, no address that may carry a secret - and noted
+    # among the services asked. It ran with no flag, while SKILL.md said that nothing leaves the machine without
+    # one (KNOWN-ISSUES 449)
     api_hit = None if (args.alternate or shots_want or "api" in SKIP) else siteapi.which(url)
+    api_name = siteapi.engine_of(api_hit[0]) if api_hit else ""
+    reader_left = ""                     # the site's public reader this call's flags left out
+    if api_name.startswith("reader:") and not (external_allowed and asking(api_name)):
+        if not external_allowed:
+            reader_left = api_name[7:]
+            manifest["chain"]["skipped"].append({"tier": api_name, "why": privacy["why"]})
+        api_hit = None
     if api_hit:
         # not with the page's own request beside it: the API answers on its own nearly always,
         # and that request would be one more to the site and CPU on a weak laptop for nothing
         t_api, api_cap = now(), budget.cap(SITE_API_SECONDS, floor=1.0)
         got = siteapi.read(url, api_cap)
-        budget.record("api:" + api_hit[0], t_api, "ok" if got else (
+        if api_name.startswith("reader:"):
+            answered(api_name, bool(got))
+        budget.record(api_name, t_api, "ok" if got else (
             budget.ended(SITE_API_SECONDS, api_cap) if now() - t_api >= api_cap - 0.3 else "fail"),
             own=SITE_API_SECONDS, given=api_cap)
         if not got:
-            manifest["chain"]["tried"].append("api:%s:failed" % api_hit[0])
+            manifest["chain"]["tried"].append(api_name + ":failed")
         else:
             md, aeng, raw_json = got
             # a post's photos, a README's diagrams: markers like any other text's
@@ -13921,6 +13934,13 @@ def read(args):
     if video_advice:
         # why the video gave no subtitles comes first: what follows is only what its page says
         manifest["advice"] = video_advice + ("; " + manifest["advice"] if manifest["advice"] else "")
+    if reader_left and out_flag == "--allow-external":
+        # the site has a public reader of its own, and this call's flags left it out: the page came as its site
+        # serves it to a visitor who is not signed in, and the flag that asks the reader is named. Not for an
+        # address that may carry a secret: no advice names a flag for one whose text exists (KNOWN-ISSUES 449)
+        manifest["advice"] = ("this is the page as its site serves it; %s, a public service that reads this site, "
+                              "was not asked: --allow-external asks it, for a public page" % reader_left
+                              + ("; " + manifest["advice"] if manifest["advice"] else ""))
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
