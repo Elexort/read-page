@@ -189,6 +189,12 @@ loads the page on its own side - for an address that may carry a secret it names
 (KNOWN-ISSUES 416). `reader:firecrawl` (or
 `jina`, `exa`, `tavily`, `defuddle.md`) as the engine: the public address went to that remote service, as
 `--allow-external` allows when the local engines' text was weak or none - `chain.tried` lists what ran before it.
+Any other engine ran on this machine (`archive copy of DATE` after it: on the archive's copy). `chain.tried` names
+every public service that was asked, whoever made the text: a reader asked beside the browser at a wall's first
+sign stands there as `reader:jina` though the browser's text won, and one whose answer the read never weighed -
+a reader that failed before the one that gave the text, the archive a down host starts beside the readers and the
+read does not wait for - as `reader:jina:unused`, `archive:wayback:unused`; nobody is asked once the manifest is
+written (KNOWN-ISSUES 448).
 `server:markdown` (or `server:plain`, `server:json`, `server:xml`) as the engine: the site answered in that type, as
 the skill asks it to first (`Accept: text/markdown`), and its text is taken as it came, with no extractor - but for a
 whole page converted, menus first: the text then starts at the heading that says its front matter's title, and

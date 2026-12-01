@@ -1759,6 +1759,7 @@ def stamp_read(manifest):
 
 def store_cache(workdir, manifest, url):
     """Keep the artifacts for 15 minutes so a follow-up call (another question) is free."""
+    asked_into(manifest)                    # whoever got the address is in the copy kept too (KNOWN-ISSUES 448)
     d = page_dir(url)
     try:
         os.makedirs(d, exist_ok=True)
@@ -3397,6 +3398,50 @@ def read_over():
     defuddle worker after defuddle_close() (KNOWN-ISSUES 409)."""
     return _OVER.is_set()
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
+
+
+# The public services this read sent the address to - a reader, the archive -, as each is asked: chain.tried named
+# the one whose answer the read weighed and nobody else, so a reader that failed before it and a tier started early
+# and never waited for had the address with no word of it in the manifest (KNOWN-ISSUES 448)
+_ASKED = {"names": [], "closed": False}
+_ASKED_LOCK = threading.Lock()
+
+
+def asking(name):
+    """Note that `name` (`reader:jina`, `archive:wayback`) is about to get the address. False once the read's
+    manifest is written: a tier the read did not wait for asks nobody after that, so the manifest stays whole."""
+    with _ASKED_LOCK:
+        if _ASKED["closed"]:
+            return False
+        if name not in _ASKED["names"]:
+            _ASKED["names"].append(name)
+        return True
+
+
+def asked_into(manifest):
+    """Every service asked stands in chain.tried: one the chain does not name - its answer is not in the text - as
+    `reader:jina:unused`, `archive:wayback:unused`. Closes the list (asking)."""
+    with _ASKED_LOCK:
+        _ASKED["closed"] = True
+        names = list(_ASKED["names"])
+    if not names:
+        return                              # nobody was asked: a cached copy's manifest stays as it was written
+    tried = manifest.setdefault("chain", {}).setdefault("tried", [])
+    for name in names:
+        kind, _, who = name.partition(":")
+        named = any(t == name or t.startswith((name + ":", name + " "))
+                    or (kind == "reader" and t.startswith("reader:") and who in t[7:].split(":")[0].split("/"))
+                    for t in tried if isinstance(t, str))
+        if not named:
+            tried.append(name + ":unused")
+
+
+def read_begins():
+    """A read starts: it is not over, and its list of the services asked is its own and open. main() calls it; a test
+    that calls a tier as a read of its own does too."""
+    _OVER.clear()
+    with _ASKED_LOCK:
+        _ASKED.update(names=[], closed=False)
 
 
 _DD_LOCK = threading.Lock()               # a tier's look at the read's end and its spawn, against defuddle_close()
@@ -8880,6 +8925,8 @@ def external_read(url, c, refresh=False):
         if left < READER_MIN_LEFT:
             notes.append("no time left for " + name)
             break
+        if not asking("reader:" + name):
+            break                  # the read's manifest is written: nobody is asked after it (KNOWN-ISSUES 448)
         tried.append(name)
         seconds = min(READER_SECONDS, left)
         got = []
@@ -9279,6 +9326,8 @@ def wayback(url):
     One step of ARCHIVE_STEP_SECONDS for the CDX lookup and the snapshot together: the CDX API
     itself sometimes takes a minute, and two requests of 20 s each were 40 s. A snapshot that is
     still arriving when the time runs out is kept as it is (engine "archive:wayback:partial")."""
+    if not asking("archive:wayback"):
+        return b"", "", "archive:wayback", "the read had ended"    # its manifest is written (KNOWN-ISSUES 448)
     snap_state = {"chunks": [], "ct": "", "ts": "", "enc": ""}
     secs = budget.cap(ARCHIVE_STEP_SECONDS, budget.tail() * 1.5, floor=1.0)   # its snapshot is extracted after
 
@@ -12009,7 +12058,7 @@ def main(argv=None):
         import signal
         signal.signal(signal.SIGTERM, _on_term)   # a cancelled MCP call: curl and the rest go too
     restore = quiet_stderr()
-    _OVER.clear()
+    read_begins()
     try:
         return read(args)
     finally:
@@ -13791,6 +13840,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         pass
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
+    asked_into(manifest)                    # every public service asked is in chain.tried (KNOWN-ISSUES 448)
     sig = manifest.setdefault("signals", {})
     sig.pop("env_failed", None)
     if ownenv.status().get("failed"):

@@ -2069,6 +2069,75 @@ def main():
           "rc %s, %d tier(s) left at the end, a worker started after it: %s" % (rc9, len(tiers9), started9))
     rp9.defuddle_close()                           # whatever was started after the end goes now
     srv9.shutdown()
+    # ... and every public service the read asked is in chain.tried (KNOWN-ISSUES 448). SKILL.md sends an agent there
+    # for who got the address (row 447), and it named the reader whose text the read weighed and nobody else: a reader
+    # asked before it (no text, a wall, a timeout) had the address too, and so had the archive a down host starts
+    # beside the readers, which the read never waits for once a reader has the text. Both are stubs here; the
+    # archive's lookup is held, so it is still asking as the read ends.
+    asked10 = []
+    routes10 = {"/down": (503, {"Content-Type": "text/html"}, b"<html><body>Service Unavailable</body></html>")}
+    srv10, port10, _ = serve(routes10)
+    base10 = "http://127.0.0.1:%d" % port10
+
+    def cdx10(h):
+        asked10.append("archive")
+        time.sleep(2.0)
+        h.send_response(200)
+        h.send_header("Content-Type", "text/plain")
+        h.send_header("Content-Length", "0")
+        h.end_headers()
+    routes10["/cdx/search/cdx"] = cdx10
+    spec10 = importlib.util.spec_from_file_location("rp_fix_448_%d" % time.time_ns(), SCRIPT)
+    rp10 = importlib.util.module_from_spec(spec10)
+    spec10.loader.exec_module(rp10)
+    rp10.WAYBACK_URL = base10
+    rp10.READER_CALLS["jina"] = lambda *a: (asked10.append("jina"), ("", 0, "returned too little"))[1]
+    rp10.READER_CALLS["defuddle.md"] = lambda *a: (asked10.append("defuddle.md"), (
+        "# Rescued\n\n" + "A rescued paragraph of the page, words enough for a text. " * 60, 200, ""))[1]
+    before10 = set(threading.enumerate())
+    old_pub = os.environ.get("READ_PAGE_TEST_PUBLIC_HOST")
+    os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = "127.0.0.1"         # the host is public for the read: its tiers run
+    had_browser = "browser" in rp10.SKIP
+    rp10.SKIP.add("browser")
+    out10 = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out10):
+            rc10 = rp10.main([base10 + "/down", "--allow-external", "--refresh", "--dir", os.path.join(tmp, "down10"),
+                              "--json"])
+    finally:
+        if not had_browser:
+            rp10.SKIP.discard("browser")
+        if old_pub is None:
+            os.environ.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
+        else:
+            os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = old_pub
+    late10 = getattr(rp10, "asking", lambda name: None)("reader:jina")      # the read has ended, its manifest written
+    for t in [t for t in set(threading.enumerate()) - before10
+              if getattr(getattr(t, "_target", None), "__qualname__", "") == "Background._run"]:
+        t.join(20)
+    try:
+        tried10 = (json.loads(out10.getvalue()).get("chain") or {}).get("tried") or []
+    except ValueError:
+        tried10 = []
+    try:
+        with open(os.path.join(tmp, "down10", "manifest.json"), encoding="utf-8") as fh10:
+            disk10 = (json.load(fh10).get("chain") or {}).get("tried") or []
+    except (OSError, ValueError):
+        disk10 = []
+    check("448: a reader asked before the one whose text the read used is in chain.tried, `reader:NAME:unused`",
+          rc10 == 0 and asked10.count("jina") == 1 and "reader:jina:unused" in tried10 and "reader:defuddle.md" in tried10,
+          "rc %s, asked %s, tried %s" % (rc10, asked10, tried10))
+    check("448: ... and the archive a down host started, which the read did not wait for (`archive:wayback:unused`), "
+          "in the folder's manifest.json as in the answer's", "archive" in asked10 and "archive:wayback:unused" in tried10
+          and [t for t in disk10 if t.startswith(("reader:", "archive:"))]
+          == [t for t in tried10 if t.startswith(("reader:", "archive:"))], "asked %s, tried %s, on disk %s" % (
+              asked10, tried10, disk10))
+    check("448: ... each service once, and nobody is asked once the manifest is written: a tier still running stops",
+          sum(1 for t in tried10 if t.startswith("reader:defuddle.md")) == 1
+          and sum(1 for t in tried10 if t.startswith("archive:")) == 1 and late10 is False,
+          "tried %s, an ask after the end: %r" % (tried10, late10))
+    rp10.defuddle_close()
+    srv10.shutdown()
     # ... and no worker starts in the gap between a tier's look at the read's end and its spawn: a tier that passed
     # read_over() just before the read ended, and set the spawn after defuddle_close() had looked at it, started a
     # worker nobody closed (the 0.5.3 candidate's review, D1: a few bytecodes wide). The read's end runs here inside

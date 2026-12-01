@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The manifest names every public service that was asked** (KNOWN-ISSUES 448): `chain.tried` named the reader or
+  the archive whose answer the read weighed and nobody else - a reader that failed before the one that gave the
+  text, and the archive a down host starts beside the readers and the read does not wait for, had the page's
+  address and were named nowhere. Each is noted as it is asked and stands there as `reader:jina:unused`,
+  `archive:wayback:unused`, in the answer's manifest and the folder's alike; once the manifest is written nobody is
+  asked: a tier still running stops at its next request.
 - **Row 463's check holds on trafilatura 2.0.0**: CI's Python 3.9 job failed on it - that trafilatura, the newest a
   Python 3.9 gets, writes a row whose first cell is a `<div>` without its leading bar; the names and the cells the
   check is about were there. A row is now told by its cells' bars.

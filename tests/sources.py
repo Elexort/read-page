@@ -310,8 +310,8 @@ def ask(mod, mode, url="https://example.org/doc", refresh=False):
     Api.mode = dict(mode)
     Api.log.clear()
     # the reader chain asked as a read of its own: an inproc() before it ended its read, and nothing of a read
-    # that has ended goes on (KNOWN-ISSUES 409)
-    mod._OVER.clear()
+    # that has ended goes on (KNOWN-ISSUES 409), nor is anybody asked once its manifest is written (KNOWN-ISSUES 448)
+    mod.read_begins()
     t0 = time.monotonic()
     out = mod.external_read(url, mod.caps(), refresh=refresh)
     return out, [e["service"] for e in Api.log], time.monotonic() - t0
