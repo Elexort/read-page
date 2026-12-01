@@ -65,7 +65,7 @@
   neither the page's h1 nor its title gets the h1 on top - the title where the h1 is the site's (its logo, its
   name, its header's tagline: Lobsters, PEP 686, crates.io's hero) or a widget's, or the page has none -, and
   nothing where the text says the title's first part (Node's fs page). 187 of 1 013 saved texts take such a line,
-  each read through.
+  each read through. A `<header` that a script's string, a comment or a template opens is no site's header.
 - **A block ends where a paragraph does, in a PDF's text too, and a first answer stays full** (KNOWN-ISSUES 428):
   a block stepped back only to a blank line, and a PDF's text has one only between pages, so a 125-byte `files:`
   line cut a PDF's first answer from 80 lines to 41. A block now also ends where a hard-wrapped paragraph ends,

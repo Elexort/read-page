@@ -1639,6 +1639,17 @@ try:
     check("425: a site's name, tagline or section in the h1 gives way to the title, nothing goes on top where the text "
           "says the title's first part; TypeScript's, Vue's and a wiki's headwords stay",
           all(x is True for x in seen), str([x for x in seen if x is not True])[:300])
+    # a `<header` that a script's string, a comment or a template opens is none: every one before the h1 was counted,
+    # and a headline gave way to the title (the review of 0.5.4's third part, D1)
+    seen = []
+    for before in ("<script>var t = '<header class=bar>';</script>", "<!-- <header class='site'> -->",
+                   "<template><header class='x'></template>"):
+        got = on_top_site(body_p, "<html><head><title>Bridge saved by a stranger | News Example</title>%s</head><body>"
+                          "<h1>A stranger saved the bridge at dawn</h1><div><p>x</p></div></body></html>" % before,
+                          "https://news.example/a/3", "Bridge saved by a stranger | News Example", "")
+        seen.append(got[1])
+    check("425: a `<header` a script's string, a comment or a template opens is no site's header: the h1 after it stays",
+          seen == ["A stranger saved the bridge at dawn"] * 3, str(seen))
     # the text is not cut into content.md's lines yet: a single line of 16 MB is looked at in its first lines alone
     t_big = time.perf_counter()
     got = on_top("这是一个没有空格的很长的句子用来检查切分" * 400000, "<title>标题</title><h1>完全不同的标题</h1>",

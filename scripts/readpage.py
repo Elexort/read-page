@@ -9130,10 +9130,15 @@ _PAGE_PARTS = re.compile(r"(?i)<(/?)(header|article|main)(?=[\s>/])")
 
 def _in_site_header(html, at):
     """Whether the place `at` of the page stands in a <header> and in no <article> or <main>: the site's header, where
-    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals")."""
+    an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals"). The tags are
+    the parser's (tabs.tag_scan): a `<header` in a script's string, a comment or a template opened none, and a headline
+    after it gave way to the title (the review of 0.5.4's third part, D1)."""
     depth = {"header": 0, "article": 0, "main": 0}
-    for m in _PAGE_PARTS.finditer(html, 0, max(0, at)):
-        depth[m.group(2).lower()] += -1 if m.group(1) else 1
+    for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _PAGE_PARTS, generic=False):
+        if start >= at:
+            break
+        if name in depth:
+            depth[name] += -1 if closing else 1
     return depth["header"] > 0 and depth["article"] <= 0 and depth["main"] <= 0
 
 

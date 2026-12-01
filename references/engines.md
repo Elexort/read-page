@@ -326,7 +326,8 @@ them the screens come one by one and `improve:` names Pillow. Nothing is scaled.
   signal; the pictures' lines are counted again after it). An extractor's text whose first 30 lines say neither the page's h1 nor its title - defuddle leaves out an
   h1 outside the page's main part, trafilatura a dictionary page's word - gets the h1 as `# ...` on its first line;
   the title when the page has no h1, or the h1 is the site's - the address's own words (a logo), og:site_name's, in
-  the site's `<header>` (no `<article>` or `<main>` around it), a tagline sharing no word with the title's first
+  the site's `<header>` (no `<article>` or `<main>` around it, as the parser has them: not one a script's string
+  or a comment opens), a tagline sharing no word with the title's first
   part - unless it is the title's first part itself, or shares no word with the title (a widget's heading).
   Nothing goes on top when the text says the title's first part as a line or in a row (Node's "## File system").
   A name is said by four fifths of its words, by its letters in a row, or by a line that is the name with a
