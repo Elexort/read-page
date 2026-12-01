@@ -16,6 +16,11 @@
   looked at the read's end just before it came, and spawned after the read had closed its worker, started one nobody
   closed. The look and the spawn are one step under a lock the close takes too.
 
+- **An accordion's open sections are the page's text** (KNOWN-ISSUES 461): EUR-Lex's law pages hold the act in the
+  third of three open Bootstrap sections (`role=tab` headings, `collapse in` panels), and the tab rule showed the
+  first alone: the act, over 4 KB, went to page.md as a hidden panel, and the GDPR's page read `ok` with 552 of its
+  57 000 words. Every section the page marks open (`collapse in`, `collapse show`, a list with
+  `aria-multiselectable="true"`) is shown now: the GDPR's page reads 59 675 words; no saved page of 3 100 changed.
 ## 0.5.3 - 2026-12-01
 
 What 0.5.3 brings, for a user and for the agent that reads with it:

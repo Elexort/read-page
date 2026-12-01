@@ -358,6 +358,12 @@ def _tab_sets(tree, src, page, edits, info):
         if not shown:
             shown = [i for i, t in enumerate(tabs) if t.get("data-state").lower() in ("active", "on", "selected")]
         if not shown:
+            # an accordion's sections, several open at once: the list says so (aria-multiselectable), or each open
+            # panel does (Bootstrap's `collapse in`, `collapse show`). EUR-Lex's law stood in the third of three open
+            # sections, counted hidden and over 4 KB: its 57 000 words went to page.md, 552 stayed (KNOWN-ISSUES 461)
+            multi = tl.get("aria-multiselectable").lower() == "true"
+            shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p) and (multi or _opened(p))]
+        if not shown:
             shown = [i for i, p in enumerate(panels) if p is not None and not _hidden(p)]
             shown = shown if len(shown) == 1 else []
         shown = set(shown or [0])
@@ -454,6 +460,12 @@ def _hidden(el):
     return ("hidden" in el.attrs or el.get("aria-hidden").lower() == "true" or "display:none" in style
             or "visibility:hidden" in style or bool(cls & {"hidden", "d-none", "is-hidden", "hide", "invisible"})
             or ("collapse" in cls and not cls & {"show", "in"}))
+
+
+def _opened(el):
+    """A collapsible section the page itself marks open: Bootstrap's `collapse in` (3) or `collapse show` (4, 5)."""
+    cls = set(el.get("class").lower().split())
+    return "collapse" in cls and bool(cls & {"show", "in"})
 
 
 def _a_form(el):

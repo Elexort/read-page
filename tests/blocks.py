@@ -327,6 +327,29 @@ else:
              "<a href='/c'>C</a></details></main></body></html>")
     check("a page with none of them is left as it is: a menu folded under a button, an icon's popover",
           tabs.mark(plain)[0] == plain, tabs.mark(plain)[1]["counts"])
+    # an accordion that leaves several sections open: EUR-Lex's law stood in the third of three open Bootstrap
+    # sections (`role=tab` headings, `panel-collapse collapse in`), counted hidden and over 4 KB - its words went to
+    # page.md and 552 of 57 000 stayed in the text (KNOWN-ISSUES 461)
+    LAW = " ".join("Article %d The controller shall implement measures to ensure the processing is lawful." % i
+                   for i in range(1, 80))
+    for multi, cls in ((" aria-multiselectable='true'", "panel-collapse collapse in"),
+                       ("", "panel-collapse collapse in"), ("", "panel-collapse collapse show")):
+        acc = ("<html><body><main><h1>Regulation</h1><div class='panel-group' role='tablist'%s>" % multi
+               + "".join("<div class='panel'><div class='panel-heading' role='tab' id='h%d'><p><button "
+                         "data-toggle='collapse' aria-expanded='true'>%s</button></p></div><div id='c%d' class='%s' "
+                         "role='tabpanel' aria-labelledby='h%d'><p>%s</p></div></div>" % (i, name, i, cls, i, words)
+                         for i, (name, words) in enumerate((("Languages", "HTML PDF Official Journal"),
+                                                            ("Multilingual display", "English French German"),
+                                                            ("Text", "LAW-TEXT " + LAW))))
+               + "<div class='panel'><div role='tab' id='h9'>Closed</div><div class='panel-collapse collapse' "
+                 "role='tabpanel' aria-labelledby='h9'><p>CLOSED-PANEL</p></div></div></div></main></body></html>")
+        m_acc, i_acc = tabs.mark(acc)
+        check("461: an accordion's open sections (%s) are shown: the law stays in the text, no marker calls it "
+              "hidden" % (cls.split()[-1] + (", aria-multiselectable" if multi else "")),
+              "LAW-TEXT" in m_acc and "Article 79" in m_acc and not i_acc["counts"]["long"]
+              and not any("hidden" in k and "Text" in k for k in i_acc["seen"])
+              and "[tab · hidden, but extracted · Closed]" in tabs.unescape_markers(engines.html2text_full(m_acc)),
+              "%s %s" % (i_acc["counts"], i_acc["seen"]))
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading
