@@ -57,6 +57,9 @@ git-ignored, so a contributor may keep a file of their own under that name.
   `uvx vermin --target=3.8- --violations --no-tips --eval-annotations scripts tests tools`.
 - CI: `tests.yml` on every push (Ubuntu with Python 3.9 and 3.12, Windows, a browser job, lint);
   `macos.yml` on every push to dev (macOS 15, arm64), or by hand from the Actions tab.
+  `detach.yml` (by hand alone) is a measurement for a hybrid read, not a test of the skill: whether a helper a
+  command starts detached outlives the command and its step on Linux, macOS and Windows runners, in each shell
+  (`tools/ci_detach.py`: start, then check; it writes in the runner's temp folder alone).
   Every suite runs even when an earlier one failed, so read all of a red run.
   `install.yml` (pushes to dev and ci-install, and by hand) is the real install: `--setup` into a
   folder with a space and Cyrillic in its path, the suites under the environment's Python, then a user's

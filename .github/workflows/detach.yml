@@ -1,0 +1,56 @@
+name: detach
+
+# A measurement for a "hybrid" read, not a test of the skill (the maintainer's question, 2026-12-01: a read prints its
+# first answer and exits while a detached helper goes on with the rest). Does a helper a command starts detached outlive
+# the command and its step on GitHub's runners, and does the command return at once? It did in every shell of the
+# maintainer's machine (review/hybrid-feasibility-2026-12-01). tools/ci_detach.py starts the helpers and checks them; it
+# writes in the runner's temp folder alone. By hand only.
+on:
+  workflow_dispatch:
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  detach:
+    name: detach (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x64, os: ubuntu-24.04}
+          - {name: macos-15-arm64, os: macos-15}
+          - {name: windows-x64, os: windows-2025}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # each step starts a helper that sleeps 20 s and ends at once; the check asks whether the next step came sooner
+      # than half that sleep (the step did not wait for its helper) and whether the helper wrote its file after its step
+      # had ended (it was not killed with it)
+      - name: a command in bash starts a detached helper and ends
+        shell: bash
+        run: python tools/ci_detach.py start bash 20
+
+      - name: ... in PowerShell
+        shell: pwsh
+        run: python tools/ci_detach.py start pwsh 20
+
+      - name: ... in cmd
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: python tools/ci_detach.py start cmd 20
+
+      - name: ... in sh
+        if: runner.os != 'Windows'
+        shell: sh
+        run: python tools/ci_detach.py start sh 20
+
+      - name: each helper outlived its step, and no step waited for its helper
+        shell: bash
+        run: python tools/ci_detach.py check bash pwsh ${{ runner.os == 'Windows' && 'cmd' || 'sh' }} --wait 60
