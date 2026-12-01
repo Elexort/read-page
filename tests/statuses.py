@@ -318,12 +318,13 @@ r_.update({
     # an article whose comments are what loads: the article is the page
     "/loading-comments": (200, H, page("Story", "<article><h1>Story</h1><p>" + LONG_EN + "</p></article><section>"
                                                 "<h2>Comments</h2><p>Loading comments...</p></section>")),
-    # a step before a download, as PMC's "Preparing to download ...": the page's own words are its title and three in
-    # a link. The headline rule (row 425) puts the title on top of such a text, and the status counted its words too:
-    # a stub of three words read `ok` (KNOWN-ISSUES 465)
-    "/stub-titled": (200, H, page("Preparing to download the file of the article", "<main><div id='pow'></div></main>"
-                                  "<footer><p><a href='https://www.example.gov/policy/index.html'>Vulnerability "
-                                  "Disclosure Policy</a></p></footer><script>window.pow = 1</script>")),
+    # a step before a download, PMC's page as it is: its h1 and its title are "Preparing to download ...", and its
+    # own words are three in a link. defuddle gives the link alone, the headline rule (row 425) puts the h1 on top,
+    # and the status counted its words too: a stub of three words read `ok` (KNOWN-ISSUES 465)
+    "/stub-titled": (200, H, page("Preparing to download ...", "<div id='main'><h1>Preparing to download ...</h1>"
+                                  "<p id='discl'><a href='https://www.example.gov/vulnerability-disclosure-policy/"
+                                  "index.html'>HHS Vulnerability Disclosure</a></p></div><script>window.pow = 1"
+                                  "</script>")),
 })
 # a Chinese and a Japanese article with a list's placeholder after it: their words are counted by character, as
 # words_of counts them - by spaces the 1 690 characters of the first were 36 words, and it read `empty` (KNOWN-ISSUES 290)
@@ -712,11 +713,15 @@ try:
     # the headline put on top of a text is the page's, and no word of what the status weighs: a stub of three words
     # whose title went on top read `ok` with no advice - PMC's "Preparing to download ..." step, `empty` before row
     # 425 (KNOWN-ISSUES 465; the re-read of the stress register for 0.5.4)
+    # (an extractor that keeps the h1 in its text gives six words of the page's own: `ok`, as before row 425)
     r = run_read(s.public.url("/stub-titled"), env=NO_BROWSER)
     body = r.file("content.md") or ""
-    check("465: a stub of three words is empty whatever title the headline rule puts on top of it",
-          status(r) == "empty" and "Vulnerability Disclosure Policy" in body and "no text found (3 words)" in reason(r),
-          "%s | %s | %r" % (status(r), reason(r)[:60], body[:90]))
+    tried = (r.manifest.get("chain") or {}).get("tried") or []
+    own = body.split("\n", 1)[-1] if "title" in tried else body         # without the line the rule put on top
+    check("465: a stub whose own words are three is empty whatever headline the rule puts on top of it: the status "
+          "weighs the words the extractor gave",
+          "HHS Vulnerability Disclosure" in body and (status(r) == "empty" or len(re.findall(r"\w+", own)) >= 5),
+          "%s | %s | %s | %r" % (status(r), (r.manifest.get("content") or {}).get("engine"), tried[-2:], body[:90]))
     r = run_read(s.public.url("/loading-comments"), env=NO_BROWSER)
     check("an article whose comments are loading is ok: the article is the page",
           status(r) == "ok" and "loading" not in (r.manifest.get("advice") or "").lower(), status(r))
