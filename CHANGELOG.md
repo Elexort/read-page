@@ -28,6 +28,11 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **The page's headline on top of a text that leaves it out** (KNOWN-ISSUES 425): defuddle leaves out an h1 outside
+  the page's main part, so Wanderlog's question was in no line and a news article began with its picture or its
+  first paragraph; trafilatura left out a dictionary page's word. An extractor's text whose first 30 lines say
+  neither the page's h1 nor its title gets the h1 on top (the title for a logo's or a widget's h1, or a page with
+  none). 189 of 1 013 saved texts take such a line, each read through; none gets a second headline.
 - **A block ends where a paragraph does, in a PDF's text too, and a first answer stays full** (KNOWN-ISSUES 428):
   a block stepped back only to a blank line, and a PDF's text has one only between pages, so a 125-byte `files:`
   line cut a PDF's first answer from 80 lines to 41. A block now also ends where a hard-wrapped paragraph ends,

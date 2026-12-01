@@ -904,9 +904,11 @@ try:
     rows = lines_of(r)
     longest = max(len(x) for x in rows)
     check("one 90 000-character paragraph: lines of 1 998 or less", longest <= 1998, "longest %d" % longest)
+    # an extractor's text that says the page's title nowhere has it on top (KNOWN-ISSUES 425)
+    said_rows = rows[2:] if rows[:2] == ["# One line", ""] else rows
     check("one long paragraph: every word kept, every piece ends a sentence",
-          " ".join(rows).split() == " ".join("Word number %d ends a sentence." % i for i in range(3000)).split()
-          and all(x.endswith(".") for x in rows if x.startswith("Word number")), "")
+          " ".join(said_rows).split() == " ".join("Word number %d ends a sentence." % i for i in range(3000)).split()
+          and all(x.endswith(".") for x in said_rows if x.startswith("Word number")), str(rows[:2])[:80])
     fits("oneline", r)
     r = run_read(srv.url("/nospace"))
     rows = lines_of(r)

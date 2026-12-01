@@ -9015,6 +9015,65 @@ def _titled(text, title):
     return "# %s\n\n%s" % (title, text.lstrip())
 
 
+def _name_words(s):
+    """A name's words, case aside; a run of Chinese, Japanese or Korean letters, which has no spaces between its
+    words, gives its pairs of letters too."""
+    out = set()
+    for w in re.findall(r"\w+", (s or "").casefold()):
+        out.add(w)
+        if any(unicodedata.east_asian_width(c) in "WF" for c in w):
+            out.update(w[i:i + 2] for i in range(len(w) - 1))
+    return out
+
+
+def _says(head, name):
+    """Whether a text's first lines say a name: four fifths of its words are there, or all its letters in a row (a
+    Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a site's
+    name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's rule:
+    Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`)."""
+    words = re.findall(r"\w+", (name or "").casefold())
+    if not words:
+        return False
+    have = re.findall(r"\w+", head.casefold())
+    there = set(have)
+    if sum(w in there for w in words) * 5 >= len(words) * 4 or "".join(words) in "".join(have):
+        return True
+    named = _name_words(name)
+    for line in head.split("\n"):
+        own = _name_words(line)
+        if own and 2 * len(named & own) >= len(named) and 5 * len(own & named) >= 4 * len(own):
+            return True
+    return False
+
+
+def page_title_on_top(text, html, url, title=""):
+    """An extractor's text with the page's headline on top when its first 30 lines say neither the page's <h1> nor its
+    title (KNOWN-ISSUES 425), and the line put there ("" when none). defuddle holds the title apart and leaves out an
+    h1 outside the page's main part - Wanderlog's question was in no line, a news article began with its picture or
+    its first paragraph -, trafilatura a dictionary page's word: 200 of 1 014 saved reads of the walls corpus. The h1
+    is what the page shows; the title stands in when the page has none, when the h1 is the address's own words (a
+    home page's logo: "wp.pl") or shares no word with the title (a widget's heading: "Redakcja poleca:")."""
+    if not (text or "").strip():
+        return text, ""
+    h1 = re.sub(r"\s+", " ", first_heading(html)).strip()[:300]
+    title = re.sub(r"\s+", " ", str(title or "")).strip()[:300]
+    # the first 30 lines content.md will have: its lines are cut at 1 998 characters when it is written, and a text of
+    # a single line of megabytes gave its whole length to the pairs of letters
+    head = "\n".join(answer.split_long_lines(text[:30 * answer.LINE_CHARS]).split("\n")[:30])
+    if _says(head, h1) or _says(head, title):
+        return text, ""
+    words = _name_words(h1)
+    try:
+        host = set(re.findall(r"\w+", (urllib.parse.urlsplit(url or "").hostname or "").casefold()))
+    except ValueError:                                         # an address Python will not split ("http://[::1")
+        host = set()
+    if not words or words <= host or (title and not words & _name_words(title)):
+        h1 = title if _name_words(title) else ""
+    if not h1:
+        return text, ""
+    return "# %s\n\n%s" % (h1, text.lstrip("\n")), h1
+
+
 def _json(body):
     try:
         d = json.loads((body or b"").decode("utf-8", "replace"))
@@ -13414,6 +13473,15 @@ def read(args):
     # (SQLite, namu.wiki, opennet...) lose their menus and links to a copy of the text.
     whole = bool(page_text) and (len(page_text) >= len(text or "")          # no counting on a 16 MB spec
                                  or len(blockrule.words(page_text)) * 2 >= len(blockrule.words(text or "")))
+    # the page's headline on top of an extractor's text that says neither it nor the page's title (KNOWN-ISSUES 425),
+    # once every signal has read the text as the extractor gave it; the pictures' lines are counted again, before a
+    # tab's marker names a line of page.md (which is the text when the page is no page)
+    if (html and text and source in ("http", "browser", "archive")
+            and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
+        text, on_top = page_title_on_top(text, html, f.get("final") or url, (manifest.get("page") or {}).get("title"))
+        if on_top:
+            manifest["chain"]["tried"].append("title")
+            picture_lines([e for e in manifest.get("images") or [] if isinstance(e, dict)], text, page_text)
     if tabs_info and tabs_info.get("long"):
         # a hidden panel too long for the text: its marker names the line of page.md where it is
         page_view = answer.split_long_lines(short_data_uris(page_text if whole else (text or "")))

@@ -973,6 +973,16 @@ SITE_MD_BODY = ("# Numbers and Figures\n\nSITE-MD-BODY What has happened so far,
 SITE_MD = "---\ntitle: Numbers and  Figures\n---\n\n" + SITE_MD_MENUS + "\n\n" + SITE_MD_BODY
 SITE_MD_OWN = ("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD " + EN + "\n\n" + SITE_MD_MENUS + "\n\n"
                + SITE_MD_BODY)
+# the page's question in an h1 outside its main part, as Wanderlog's: the extractor's text leaves it out (KNOWN-ISSUES
+# 425); and a page whose text holds its headline
+QUESTION_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Where to stay in the old town? - Example "
+                 "Travel</title></head><body><div class='hero'><h1><div>Where to stay in the old town?</div></h1></div>"
+                 "<main><div class='answers'><p>QUESTION-BODY " + EN * 4 + "</p><p>" + EN * 4 + "</p><p>" + EN * 4
+                 + "</p></div></main></body></html>")
+HEADLINE_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Night trains return to the valley line - The "
+                 "Daily Example</title></head><body><header><a href='/'>The Daily Example</a></header><main><article>"
+                 "<h1>Night trains return to the valley line</h1><p>HEADLINE-BODY " + EN * 4 + "</p><p>" + EN * 4
+                 + "</p></article></main></body></html>")
 s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/banner": (200, {"Content-Type": "text/html; charset=utf-8"}, BANNER_PAGE.encode("utf-8")),
            "/site-md": (200, {"Content-Type": "text/markdown; charset=utf-8"}, SITE_MD.encode("utf-8")),
@@ -994,6 +1004,8 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/chrome-article": (200, {"Content-Type": "text/html; charset=utf-8"}, CHROME_ARTICLE.encode("utf-8")),
            "/code": (200, {"Content-Type": "text/html; charset=utf-8"}, CODE_PAGE.encode("utf-8")),
            "/cards": (200, {"Content-Type": "text/html; charset=utf-8"}, CARDS_PAGE.encode("utf-8")),
+           "/question": (200, {"Content-Type": "text/html; charset=utf-8"}, QUESTION_PAGE.encode("utf-8")),
+           "/headline": (200, {"Content-Type": "text/html; charset=utf-8"}, HEADLINE_PAGE.encode("utf-8")),
            "/tabs": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS.encode("utf-8"))})
 try:
     # a read of a page with tabs: whatever extractor wins, the markers stand where the page has them
@@ -1292,6 +1304,45 @@ try:
         check("a read: the header says how much stayed out of the text",
               out_kb > 0 and "outside the text" in r.text, "%s B; %s" % (
                   out_kb, [ln for ln in r.text.split("\n")[:8] if "outside" in ln]))
+
+    # the page's headline on top of a text that says neither it nor the page's title (KNOWN-ISSUES 425): Wanderlog's
+    # question, in an h1 outside the page's main part, was in no line of content.md
+    r = run_read(s.url("/question"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md") or ""
+    check("425: a text that leaves out the page's h1 starts with it (defuddle's does; any extractor's holds it once)",
+          body.split("\n")[0].lstrip("# ") == "Where to stay in the old town?"
+          and body.count("Where to stay in the old town?") == 1 and "QUESTION-BODY" in body, body[:80])
+    r = run_read(s.url("/headline"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md") or ""
+    check("425: ... a text that holds it gets no second one",
+          body.count("Night trains return to the valley line") == 1 and "HEADLINE-BODY" in body, body[:80])
+    import readpage                                            # noqa: E402
+    on_top = getattr(readpage, "page_title_on_top", lambda text, html, url, title="": (text, ""))
+    seen = []
+    for text_t, h1_t, title_t, url_t, want in (
+            # a home page's logo: the h1 is the address's own words
+            ("Sprawdzamy, co nowego\n", "wp.pl", "Wirtualna Polska - Wszystko co ważne - www.wp.pl",
+             "https://www.wp.pl/", "# Wirtualna Polska - Wszystko co ważne - www.wp.pl\n\nSprawdzamy"),
+            # a widget's h1 before the article's: no word of the page's title
+            ("Myśli, że pisze z modelką.\n", "Redakcja poleca:", "Jak działają agencje? Dziennikarki ujawniają",
+             "https://news.example.pl/a", "# Jak działają agencje? Dziennikarki ujawniają\n\nMyśli"),
+            # a Chinese headline the title words differently: they share letters, so the h1 is the line
+            ("美国芯片巨头面临多重压力。\n", "英伟达深陷多重调查 特朗普盼黄仁勋回归", "英伟达遭会计调查 特朗普盼黄仁勋复出",
+             "https://news.example.cn/a", "# 英伟达深陷多重调查 特朗普盼黄仁勋回归\n\n美国"),
+            # a Chinese text that holds its headline, no space or mark around it: nothing goes on top
+            ("英伟达深陷多重调查特朗普盼黄仁勋回归美国芯片巨头面临多重压力\n", "英伟达深陷多重调查 特朗普盼黄仁勋回归",
+             "", "https://news.example.cn/b", "英伟达深陷多重调查特朗普盼黄仁勋回归美国")):
+        got = on_top(text_t, "<html><head><title>%s</title></head><body><h1>%s</h1>" % (title_t, h1_t), url_t, title_t)
+        seen.append(got[0].startswith(want) or (got[0], want))
+    check("425: the h1 stands on top, the title for a logo or a widget's h1; a text that says it gets nothing",
+          all(x is True for x in seen), str([x for x in seen if x is not True])[:200])
+    # the text is not cut into content.md's lines yet: a single line of 16 MB is looked at in its first lines alone
+    t_big = time.perf_counter()
+    got = on_top("这是一个没有空格的很长的句子用来检查切分" * 400000, "<title>标题</title><h1>完全不同的标题</h1>",
+                 "http://[::1", "标题")
+    t_big = time.perf_counter() - t_big
+    check("425: ... a text of one 16 MB line, and an address Python will not split, in a fraction of a second",
+          t_big < 2 and got[0].startswith("# 完全不同的标题\n\n这是"), "%.2f s, %r" % (t_big, got[0][:30]))
 finally:
     s.close()
 
