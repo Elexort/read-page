@@ -66,7 +66,8 @@
   line cut a PDF's first answer from 80 lines to 41. A block now also ends where a hard-wrapped paragraph ends,
   and does not step back before a paragraph longer than a whole block, which is cut anyway. On 47 documents the
   least full first answer went from 47% of its room to 74%, the answers to read them all from 1 279 to 1 252,
-  blocks cut in a sentence from 21 to 13; of 312 web pages 7 first answers changed, all longer.
+  blocks cut in a sentence from 21 to 13; of 312 web pages 7 first answers changed, all longer. A block no longer
+  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453).
 - **A continuation sends no address out, and one whose copy is gone says so** (KNOWN-ISSUES 442): a `--from`
   read whose saved copy or view was gone fell through to a fresh read with every flag the command carried, so a
   fake `next:` with `--force-external` in it would have sent an address with a token to the public readers. A

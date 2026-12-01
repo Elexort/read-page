@@ -998,6 +998,19 @@ try:
     check("428: a paragraph longer than a block is no reason to step back: the block takes its first pieces",
           end > len(intro) + 1 and (intro + huge)[end - 2].endswith("."), "ends at %d, the paragraph from %d" % (
               end, len(intro) + 1))
+    # a block that ends with a heading: the step back took the blank line under it, and `# Part 5` ended a first answer
+    # while its paragraphs opened the next (the review of 0.5.4's second part, D3; KNOWN-ISSUES 453)
+    parts_md = []
+    for k in range(1, 13):
+        parts_md += ["# Part %d" % k, ""]
+        for j in range(3):
+            parts_md += [" ".join(sentence(20 * k + 3 * j + i) for i in range(6)), ""]
+    orphan = []
+    for room in range(3000, 9001, 50):
+        end = answer.window(parts_md, 1, room, LINES, room)
+        if answer.heading_of(next((x for x in reversed(parts_md[:end - 1]) if x.strip()), "")):
+            orphan.append(room)
+    check("453: no block ends with a heading whose paragraphs open the next one", not orphan, "at %s" % orphan[:6])
     whole_p = answer.split_long_lines(" ".join(sentence(j) for j in range(80))).split("\n")
     end = answer.window(intro + whole_p + ["", "After."], 1, CHARS, LINES, CHARS)
     check("428: ... one that fits a block still starts the next one whole", end == len(intro) + 1,

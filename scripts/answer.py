@@ -351,7 +351,9 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
     (_wrapped_end) - so that the next block starts that paragraph whole. It does not step back before
     a paragraph longer than a whole block (`whole`: a continuation's bytes, lines and characters, by
     default this block's own): that one is cut anyway, and the step back only made this block
-    shorter (KNOWN-ISSUES 428). It always takes at least one line.
+    shorter (KNOWN-ISSUES 428). A blank line under a heading is no end: a first answer ended with
+    `# Part 5`, its paragraphs opening the next block (the review of 0.5.4's second part, D3;
+    KNOWN-ISSUES 453). It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
     while end <= len(lines) and end - start < line_budget:
@@ -364,11 +366,21 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
         used_c += size_c
         end += 1
     if end <= len(lines):
+        above, headed = None, False          # the first line with words above a run of blank lines, a heading or not
         for i in range(end - 1, start + (end - start) // 2, -1):
-            if not lines[i - 1].strip() or _wrapped_end(lines, i):
-                if i + 1 == end or _fits_block(lines, i + 1, *(whole or (byte_budget, line_budget, char_budget))):
-                    return i + 1
-                break
+            blank = not lines[i - 1].strip()
+            if blank:
+                if above is None or above >= i:
+                    above = i - 1
+                    while above >= start and not lines[above - 1].strip():
+                        above -= 1
+                    headed = above >= start and bool(heading_of(lines[above - 1]))
+            if blank or _wrapped_end(lines, i):
+                if i + 1 != end and not _fits_block(lines, i + 1, *(whole or (byte_budget, line_budget, char_budget))):
+                    break                    # a paragraph longer than a block: cut anyway, the heading with its start
+                if blank and headed:
+                    continue                 # the blank line under a heading: the heading goes with what it heads
+                return i + 1
     return end
 
 
