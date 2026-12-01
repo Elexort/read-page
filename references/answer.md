@@ -121,6 +121,8 @@ about 7 700 characters where it was 9 850 (Node's fs reference, 381 KB, takes 54
 43); Cyrillic and CJK text meet the bytes, as before. A block ends where a paragraph does: at a blank line,
 or where a hard-wrapped paragraph ends (a PDF's text has a blank line only between pages), so the next block
 starts it whole; a paragraph longer than a whole block is cut where the block's lines run out (KNOWN-ISSUES 428).
+A heading goes with what it heads: a block ends before it rather than on it, or than in a paragraph under it that
+fits a block (KNOWN-ISSUES 453).
 `--from N`
 prints the block that starts at line N - the next one, or a heading from the outline - of the same
 file, from the saved copy, with no new request for the page (its block's pictures come, see Pictures); without

@@ -72,7 +72,9 @@
   and does not step back before a paragraph longer than a whole block, which is cut anyway. On 47 documents the
   least full first answer went from 47% of its room to 74%, the answers to read them all from 1 279 to 1 252,
   blocks cut in a sentence from 21 to 13; of 312 web pages 7 first answers changed, all longer. A block no longer
-  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453).
+  ends with a heading whose paragraphs open the next one (KNOWN-ISSUES 453), nor tears a paragraph that fits a
+  block where the blank line under that heading was the only end: it ends before the headings, keeping a quarter
+  of its bytes at least (needless tears 7 and 8 on 47 documents and 312 pages, 9 and 8 before row 453).
 - **A continuation sends no address out, and one whose copy is gone says so** (KNOWN-ISSUES 442): a `--from`
   read whose saved copy or view was gone fell through to a fresh read with every flag the command carried, so a
   fake `next:` with `--force-external` in it would have sent an address with a token to the public readers. A

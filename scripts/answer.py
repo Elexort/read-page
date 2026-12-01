@@ -55,6 +55,7 @@ _SPACE = re.compile(r"\s")
 _ENDS_SENTENCE, _CLOSERS = ".!?…。！？।؟۔", "\"'”’»)]"
 _BLOCK_START = re.compile(r"[-*+•·>|#\[]|\d+[.)](?:\s|$)|```|~~~")
 WRAP_WIDTH = 200       # the longest line a hard wrap makes: a PDF's text, a mail's, an RFC's run to about 100
+KEEP_BEFORE_HEADINGS = 0.25  # a block that ends before headings, not to cut what they open, keeps this share of its bytes
 _HEADING_START = re.compile(r"(#{1,6})[^\S\n]+")
 
 
@@ -353,7 +354,10 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
     default this block's own): that one is cut anyway, and the step back only made this block
     shorter (KNOWN-ISSUES 428). A blank line under a heading is no end: a first answer ended with
     `# Part 5`, its paragraphs opening the next block (the review of 0.5.4's second part, D3;
-    KNOWN-ISSUES 453). It always takes at least one line.
+    KNOWN-ISSUES 453). Where it was the only end in the second half and the block would cut a
+    paragraph, the block ends before the heading, in the first half if need be: a paragraph that fits
+    a block was torn (the review's third part, m4). A text of headings alone is cut where its budget
+    ends. It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
     while end <= len(lines) and end - start < line_budget:
@@ -381,7 +385,44 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
                 if blank and headed:
                     continue                 # the blank line under a heading: the heading goes with what it heads
                 return i + 1
+        return _before_headings(lines, start, end, whole or (byte_budget, line_budget, char_budget)) or end
     return end
+
+
+def _before_headings(lines, start, end, budgets):
+    """Where a block from `start` that would end before line `end` (both from 1) ends instead: before the headings that
+    open the paragraph it would cut - one that fits a block (`budgets`) - or that it would end on, in its first half if
+    need be. The blank line under a heading is no end (KNOWN-ISSUES 453): where it was the only one in the second half,
+    a paragraph that fits a block was torn (the review of 0.5.4's third part, m4), or the block ended on the heading all
+    the same. None when the block cuts no paragraph and ends on no heading, when no heading opens the paragraph, or
+    when it would keep less than KEEP_BEFORE_HEADINGS of its bytes (a text of headings alone, a list of contents after
+    a few lines). A quarter, not a half: at a half a list that fits a block stayed torn on two Wikipedia pages of 312,
+    at a quarter the torn paragraphs are as many as before row 453 (9 and 8 needless tears of 47 documents and 312
+    pages: 7 and 8 now), for one answer more."""
+    last = end - 1
+    while last > start and not lines[last - 1].strip():
+        last -= 1
+    if heading_of(lines[last - 1]):
+        first, at = None, last                                   # it ends on headings: what follows is theirs
+    elif lines[end - 2].strip() and lines[end - 1].strip() and not heading_of(lines[end - 1]):
+        first = end - 1                                          # it cuts a paragraph: from the paragraph's first line
+        while first > start and lines[first - 2].strip() and not heading_of(lines[first - 2]):
+            first -= 1
+        at = first - 1
+    else:
+        return None
+    top = None
+    while True:                                                  # the headings over it, blank lines between them
+        while at >= start and not lines[at - 1].strip():
+            at -= 1
+        if at < start or not heading_of(lines[at - 1]):
+            break
+        top, at = at, at - 1
+    if top is None or top <= start or first is not None and not _fits_block(lines, first, *budgets):
+        return None
+    kept = sum(len(x.encode("utf-8")) + 1 for x in lines[start - 1:top - 1])
+    rest = sum(len(x.encode("utf-8")) + 1 for x in lines[top - 1:end - 1])
+    return top if kept >= KEEP_BEFORE_HEADINGS * (kept + rest) else None
 
 
 def _thinned(rows, budget, keep=()):

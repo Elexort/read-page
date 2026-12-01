@@ -1015,6 +1015,38 @@ try:
     end = answer.window(intro + whole_p + ["", "After."], 1, CHARS, LINES, CHARS)
     check("428: ... one that fits a block still starts the next one whole", end == len(intro) + 1,
           "ends at %d, the paragraph from %d (%d bytes)" % (end, len(intro) + 1, sum(len(x) + 1 for x in whole_p)))
+    # ... nor does a block cut a paragraph that fits one where the blank line under a heading was the only end in its
+    # second half: paragraphs of long lines (split_long_lines' pieces of one), headings between them - the step back
+    # found nothing and the block was cut at its budget, the next one opening in the middle of a paragraph (the review
+    # of 0.5.4's third part, m4). It ends before the heading, which opens the next block with its paragraph whole
+    heads_md, k = [], 0
+    for n_h, n_l in ((1, 3), (1, 2), (2, 3), (1, 3), (1, 1), (2, 2), (1, 3), (1, 2)):
+        for h in range(n_h):
+            heads_md += ["%s Heading %d" % ("#" * (h + 1), k), ""]
+        for _line in range(n_l):
+            heads_md.append(" ".join(sentence(k * 23 + i) for i in range(20)))
+            k += 1
+        heads_md.append("")
+    def long_para(k):                                                # three pieces of 1 500 characters
+        return [" ".join(sentence(k * 7 + j * 25 + i) for i in range(25))[:1500] for j in range(3)]
+    texts_md = [heads_md, long_para(1) + ["", "# Heading of B", ""] + long_para(2) + ["", "C " + sentence(3)] * 3,
+                long_para(4) + ["", "# One", "", "## Two", ""] + long_para(5) + [""] + long_para(6)]
+    cut, on_heading = [], []
+    for t_md, text_md in enumerate(texts_md):
+        for room in range(5000, 12001, 100):
+            s_at = 1
+            while s_at <= len(text_md):
+                e_at = answer.window(text_md, s_at, room, LINES, room)
+                if e_at <= len(text_md):
+                    if text_md[e_at - 2].strip() and not answer.heading_of(text_md[e_at - 1]):
+                        cut.append((t_md, room, s_at, e_at))
+                    if answer.heading_of(next((x for x in reversed(text_md[s_at - 1:e_at - 1]) if x.strip()), "")):
+                        on_heading.append((t_md, room, s_at, e_at))
+                s_at = e_at
+    check("453: ... nor cuts a paragraph that fits a block: where the blank line under a heading is the only end left, "
+          "the block ends before the headings (paragraphs of long lines, blocks of 5 000 to 12 000 bytes)",
+          not cut and not on_heading, "cut at %s; ends on a heading at %s (text, room, from, to)" % (
+              cut[:3], on_heading[:3]))
 
     # MCP: the same answer, and the same continuation by line. A result is its blocks alone, no structuredContent
     # (KNOWN-ISSUES 275): Cline's SDK runtime hands the model the whole result object as JSON and counts it, so the
