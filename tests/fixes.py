@@ -143,8 +143,10 @@ def io_bytes(data):
 # linear, sixteen times when it is quadratic; over LINEAR_RATIO fails. Each size is timed three times, the best counts
 # (a busy machine slows one run, not all). The smaller size is doubled until its time is LINEAR_LEAST at least - a
 # shorter time is noise, and a quadratic piece of work with a small constant passed under a floor of time (one that
-# looked for a byte to the text's end at every thousandth character: 0.002 s, then 0.025 s)
-LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.03
+# looked for a byte to the text's end at every thousandth character: 0.002 s, then 0.025 s). The floor is 0.15 s: at
+# 0.03 s the same stub written with str.find passed beside the parser's linear time, which hid it (ratios 5.3-7.5;
+# the review of 0.5.2, round 4, M1)
+LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 
 def linear_time(fn, make, small, factor=4, most=64):
@@ -962,6 +964,17 @@ def main():
     check("... looking is linear: tags, comments and a script's escapes, four times as many taking about four times as "
           "long (the ratio, not seconds)", all(ok for _, (ok, _) in lin_mr),
           "; ".join("%s %s" % (label, said) for label, (_, said) in lin_mr))
+
+    # the ratio check itself: a quadratic part that is cheap per step beside a linear one passed at a floor of 0.03 s,
+    # where the linear part hid it - the parser with a byte looked for to the end at every thousandth character by
+    # str.find, 5.3-7.5 here (the review of 0.5.2, round 4, M1). At 0.15 s it fails (8.7-10.2). The check's own case is
+    # timed by sleep, the same on any machine: 1 us a character and 9.4e-12 s a character squared - 6.7 at 0.03 s, 10.6
+    # at 0.15 s; a slow runner reaches a floor at a smaller n, where a real stub's quadratic share is smaller
+    def linear_and_square(s):
+        time.sleep(len(s) * 1e-6 + len(s) ** 2 * 9.4e-12)
+    ok_stub, said_stub = linear_time(linear_and_square, lambda n: "x" * n, 4000)
+    check("... and the ratio check fails a quadratic part cheap per step beside a linear one (LINEAR_LEAST %.2f s)"
+          % LINEAR_LEAST, not ok_stub, said_stub)
     m_med, _ = run([b16 + "/file", "--refresh"])
     check("Content-Disposition names the file",
           (m_med.get("files") or {}).get("media", "").endswith("song-2026.mp3"),

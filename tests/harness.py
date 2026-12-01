@@ -280,8 +280,10 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
 
 # "Linear, not quadratic" is a ratio of two sizes' times on the same machine, never a number of seconds: a slow runner
 # makes every time longer, not the ratio (the rule of tests/fixes.py and tests/docreaders.py, whose copies are their own).
-# Four times the size takes about four times as long when the work is linear, sixteen times when it is quadratic.
-LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.03
+# Four times the size takes about four times as long when the work is linear, sixteen times when it is quadratic. The
+# smaller size takes LINEAR_LEAST at least: at 0.03 s a quadratic part cheap per step passed beside a linear one
+# (the review of 0.5.2, round 4, M1)
+LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 
 def linear_time(fn, make, small, factor=4, most=64):

@@ -1067,8 +1067,10 @@ _FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|file
                         r"|ignored|environment|document|screenshots|ocr|outside +the +text)\b *:|outline +\( *[l1i|]ine)")
 _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or
-# equals signs - a list's one hyphen is none, so `- config.json is empty by default` stays
-_STROKE = re.compile("\u2500|--|==")
+# equals signs standing alone - a list's one hyphen is none, so `- config.json is empty by default` stays, and a CLI
+# flag's `--` (`run make --init first`) or a glued `a==b` closes no sentence: such written lines went (the round-4
+# review of 0.5.2, M3); a comparison's `==` with spaces around it still closes one
+_STROKE = re.compile(r"\u2500|(?<!\S)(?:--|==)(?!\S)")
 _WORD = re.compile(r"[^\W_]+")
 
 

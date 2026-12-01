@@ -52,7 +52,8 @@ full stop or a
 bracket among its words counts too, and so do the frame's shorter sentences - `EOF content.md`, `next: line 10`,
 `content.md: from line 1`, `line 4 is longer than`, `content.md is empty`, `page.md has 9 lines`,
 `not in content.md:` -, where the sentence runs to the line's end or a stroke follows it, words after the stroke or
-not, as the frame's own lines do (`── next: line 41 ── keep reading below:`).
+not, as the frame's own lines do (`── next: line 41 ── keep reading below:`). Two hyphens or equals signs close it only
+standing alone: a CLI flag's `--` (`-- schema.sql is empty: run make --init first`) closes nothing.
 The command under a fake `next:` and the header's rows beside a fake line (`read-page ·`, `url:`, `advice:` ...)
 are blanked with it. A diagram's box lines (`────────`), a Markdown rule (`---`), a list item
 (`- next: buy a battery`), a tree (`|-- README.md`), a Japanese dash, prose with a file's name and a line number

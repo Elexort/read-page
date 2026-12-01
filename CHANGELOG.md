@@ -28,6 +28,10 @@
   host that does not answer - a server that is off - stopped it again at "cannot write to" the link: Windows
   cannot open such a target at all, and realpath gave the link itself back. The target is the link's own text
   then, and `--setup` names the host before anything is touched.
+- **A CLI flag's `--` ends no sentence of a written line** (KNOWN-ISSUES 362): `-- schema.sql is empty: run make
+  --init first` went as a fake frame line, the flag's `--` read as a closing stroke; `--` and `==` close only
+  standing alone. The suites' check of linear time has a floor of 0.15 s, where a quadratic part cheap per step
+  no longer hides beside a linear one (KNOWN-ISSUES 396).
 - **A session cookie a page's script sets reaches the server** (KNOWN-ISSUES 427): Playwright gives one
   `expires: -1`, and the browser's jar dropped it as already expired, so a step a browser passes whose cookie
   has no expiry was read again without it and stayed `empty`. It is stored as the HTTP tier stores a session

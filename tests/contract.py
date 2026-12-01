@@ -1607,6 +1607,15 @@ eaten_real = [repr(k) for k in REAL_FORMS if answer.blank_frame_lines("a\n" + k 
 check("... nor a tutorial's line with a file's name and a line number, an error's, a dialogue's line, a comment that "
       "goes on as prose (%d forms; the round-2 review of 0.5.2, M2)" % len(REAL_FORMS), not eaten_real,
       "; ".join(eaten_real)[:400])
+# a CLI flag's `--` or a comparison's `==` closed a stroked sentence, and the written line went: `-- schema.sql is empty:
+# run make --init first` (the round-4 review of 0.5.2, M3). `--` and `==` close only standing alone; a dash or a box line
+# closes anywhere, and a comparison's `==` with spaces around it still does
+FLAG_FORMS = ["-- schema.sql is empty: run make --init first", "-- users.email is empty for guests; see --help",
+              "— page.md has 9 lines; pass --all for the rest"]
+eaten_flags = [repr(k) for k in FLAG_FORMS if answer.blank_frame_lines("a\n" + k + "\nb") != "a\n" + k + "\nb"]
+check("... nor a stroked sentence that a CLI flag's `--` follows (%d forms; the round-4 review of 0.5.2, M3); `==` "
+      "standing alone still closes one" % len(FLAG_FORMS),
+      not eaten_flags and frame_blanked("-- config.lua is empty when mode == 'test'")[0], "; ".join(eaten_flags)[:300])
 STROKED_WHOLE = ["-- EOF schema.sql", "— notes.txt has 3 lines", "۔ config.json is empty", "── next (line 41 of 90)",
                  "| ── content.md is empty ── |"]
 kept_whole = [repr(k) for k in STROKED_WHOLE if not frame_blanked(k)[0]]
