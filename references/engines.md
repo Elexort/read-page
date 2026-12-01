@@ -160,7 +160,12 @@ when it will surely be needed - a `#/` route, `--screenshots`, `--alternate` - a
 for a shell or a wall, beside the extraction. Not for every read: on an emulated Celeron a browser
 launching beside reads that never use it took them from 5.5 to 11.9 s (p50); on a fast machine it would save
 0.7 s. A 404, a 410 or a 5xx does not go to the browser (it gets the same answer), unless the answer
-is a wall's challenge. A `#/` or `#!` route always goes
+is a wall's challenge. A challenge's header with no body at all (AWS WAF's `x-amzn-waf-action: challenge`, HTTP 202,
+0 bytes, to a client that does not ask for HTML first) goes to the browser before any reader: it asks for HTML, gets
+the challenge's script and passes it; its cookies are stored, the server is asked again, and an answer that is no
+challenge is read as any answer is - EUR-Lex's PDFs by this machine's own engines, not a reader's copy
+(`signals.browser_step`, KNOWN-ISSUES 460). Where the server still challenges this skill's requests, the browser's
+page is the text to weigh; a reader is asked after that, as for any wall. A `#/` or `#!` route always goes
 to the browser (the server never sees it), and so does a page whose HTTP text is weak *and* that has
 a script, an empty mount node, or a wall: a page without any of them cannot change in a browser
 (4 of 22 browser runs in measurements were such pages). A page of under 200 words that carries 40 KB

@@ -16,6 +16,12 @@
   looked at the read's end just before it came, and spawned after the read had closed its worker, started one nobody
   closed. The look and the spawn are one step under a lock the close takes too.
 
+- **A challenge with no body goes to the browser before a reader** (KNOWN-ISSUES 460, STRESS-FINDINGS 50): AWS WAF
+  answers EUR-Lex's PDFs with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge` at times; no browser ran, for there
+  was no page, and the header started the public readers - Jina's copy of the PDF won, its words split at the line
+  ends, and without `--allow-external` the read was `blocked`. The browser now takes the challenge first, its cookies
+  are stored, and the server is asked again: EUR-Lex's PDFs read `ok · document` by this machine's own engines, its
+  law pages by defuddle; a reader is asked only when that fails, and nothing leaves the machine without the flag.
 - **An accordion's open sections are the page's text** (KNOWN-ISSUES 461): EUR-Lex's law pages hold the act in the
   third of three open Bootstrap sections (`role=tab` headings, `collapse in` panels), and the tab rule showed the
   first alone: the act, over 4 KB, went to page.md as a hidden panel, and the GDPR's page read `ok` with 552 of its

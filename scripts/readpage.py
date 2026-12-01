@@ -4635,8 +4635,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
                         out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
-                        if out.get("download") or out.get("emptied"):
-                            # the read asks the server for the file at once, with the cookie the page's step set
+                        if out.get("download") or out.get("emptied") or wall:
+                            # the read asks the server for the file at once, with the cookie the page's step set;
+                            # a challenge's page too: the server is asked again with what it set (KNOWN-ISSUES 460)
                             save_browser_cookies(ctx, url)
                         box["out"] = out
                         ready.set()                  # the read goes on; the browser closes here
@@ -9136,7 +9137,44 @@ STEP_VISIBLE = 300             # a step page's characters: "Preparing to downloa
 STEP_LEFT = 20                 # seconds a read needs left for the step and the document after it
 
 
-def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
+def empty_challenge(f):
+    """The server's answer is a challenge's header with no body at all: AWS WAF's `x-amzn-waf-action: challenge` with
+    HTTP 202 and 0 bytes to a client that did not ask for HTML first (EUR-Lex's ELI PDFs). There is no page to read and
+    nothing a reader's copy should stand in for yet: a browser asks for HTML, gets the challenge's script, passes it,
+    and the server then sends the page or the file (STRESS-FINDINGS 50, KNOWN-ISSUES 460)."""
+    if f.get("body") or f.get("path") or f.get("partial") or not f.get("status"):
+        return False
+    return bool(wall_signal(f.get("headers"), "", "", "", "", 0))
+
+
+def challenge_step(url, f, c, workdir, download=False, shots=0, early=None):
+    """A challenge with an empty body (empty_challenge): the browser takes it, its cookies go to the jar, and the server
+    is asked once more with them. The server's new answer counts when it is no challenge any more - a document or a
+    page, the HTTP tier then reads it as it reads any; else the browser's own page is the browser tier's to weigh. A
+    reader is asked only after this, as for any wall (KNOWN-ISSUES 460). Returns what browser_step returns."""
+    if budget.left() < STEP_LEFT:
+        return None, "no time left for a step a browser takes", None
+    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
+    if not r or r.get("inside"):
+        return None, "the browser did not pass the challenge (%s)" % (err or "its page reached the local network"), (
+            r, err)
+    got = r.get("download") or {}
+    there = got.get("url") or url
+    if there != url and hop_refused(url, there):
+        there = url                           # the file's address is checked as a redirect is
+    f2 = fetch_http(there, download, workdir)
+    said = "the server's challenge (%s) with no body" % ", ".join(
+        "%s: %s" % (k, v) for k, v in sorted((f.get("headers") or {}).items())
+        if k in ("cf-mitigated", "x-vercel-mitigated", "x-amzn-waf-action"))[:80]
+    if (not (f2.get("body") or f2.get("path")) or (f2.get("status") or 0) >= 400 or f2.get("partial")
+            or empty_challenge(f2) or wall_signal(f2.get("headers"), "", "", "", "", 0)):
+        # still the challenge to this skill's own requests: the browser's page is the answer to weigh
+        return None, "%s: the browser took it, the server still challenged the HTTP tier" % said, (r, err)
+    # the browser's page, when there was one, stands for the browser tier: no second launch
+    return f2, "%s: the browser took it, and the server answered" % said, None if got or r.get("emptied") else (r, err)
+
+
+def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challenge=False):
     """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
     PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
     PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
@@ -9148,6 +9186,8 @@ def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
     browser tier to take instead of a second launch, or None) (KNOWN-ISSUES 424)."""
     if "browser" in SKIP or not (c.get("browsers") or []):
         return None, "", None
+    if challenge:
+        return challenge_step(url, f, c, workdir, download, shots, early)
     page = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
     if len(visible_text(page)) >= STEP_VISIBLE or not re.search(r"(?i)<script\b", page):
         return None, "", None
@@ -12391,6 +12431,31 @@ def read(args):
     if network_fail:
         manifest["signals"]["network"] = f["error"] or "no response from the host"
 
+    # ---------------------------------------------------------------- a challenge with no body
+    # AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`: no page, so no browser
+    # ran, and the header started the readers - Jina's copy of the PDF won, its words split at the line ends, while this
+    # machine's own engines read the file well once past the challenge (STRESS-FINDINGS 50). What a browser would do
+    # comes first: it takes the challenge, and the server is asked again with its cookies; a reader only if that fails
+    challenge_browser = False              # the browser's page is the answer to weigh: the server still challenges
+    if not local and not network_fail and empty_challenge(f):
+        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render,
+                                                 challenge=True)
+        if step_render is not None:
+            early_render = _Given(step_render)
+        if f2 is not None:
+            f = f2
+            manifest["chain"]["tried"] += ["browser:challenge", f["engine"] or "http"]
+            manifest["signals"]["browser_step"] = step_why
+            size = int(f.get("size") or len(f.get("body") or b""))
+            manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
+                                   etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            if f.get("partial"):
+                manifest["signals"]["partial"] = True
+        elif step_why:
+            manifest["chain"]["skipped"].append({"tier": "browser step", "why": step_why})
+            challenge_browser = step_render is not None and bool((step_render[0] or {}).get("html"))
+        trace("challenge.step", passed=f2 is not None, why=step_why[:120])
+
     # ---------------------------------------------------------------- rescue tiers, at once
     # When HTTP's answer says the page will need rescuing, the next
     # tools start together instead of one after another - readers and the archive took 20 s each
@@ -12817,9 +12882,10 @@ def read(args):
     # of browser for its error page); the archive and the readers are the rescue there - unless
     # the answer is a wall's challenge, which may pass in a browser
     dead_answer = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not wall_http
-    text_reason = bool(hash_route or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
+    text_reason = bool(hash_route or challenge_browser
+                       or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
     need_browser = not local and ((bool(shots_want) and is_page and not network_fail) or args.alternate or (
-        bool(html) and not network_fail and text_reason))
+        bool(html) and not network_fail and text_reason) or challenge_browser)
     if debuglog.enabled():
         debuglog.log("decide", what="browser needed", need=need_browser, http_chars=len(text or ""),
                      http_words=words_of(text), visible_chars=visible, weak_http=weak_http,

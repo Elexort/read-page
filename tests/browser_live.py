@@ -103,6 +103,17 @@ STEP_PAGE = ("<html><head><title>Preparing to download ...</title></head><body><
              "download ...</h1><p id='discl'><a href='/disclosure'>Vulnerability Disclosure</a></p></div><script>"
              "setTimeout(function () { document.cookie = '%s=1; path=/; max-age=18000'; %s }, 300);"
              "</script></body></html>")
+# a challenge with no body: AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`
+# to a client that did not ask for HTML first, and its challenge page (a script that sets a cookie and reloads) to a
+# browser; the cookie then has the file, or the page (STRESS-FINDINGS 50, KNOWN-ISSUES 460)
+WAF_PAGE = ("<!doctype html><html><head><title></title></head><body><noscript>JavaScript is disabled</noscript><script>"
+            "setTimeout(function () { document.cookie = '%s=1; path=/; max-age=18000'; location.reload(); }, 300);"
+            "</script></body></html>")
+WAF_ARTICLE = ("<!doctype html><html><head><title>Regulation</title></head><body><main><h1>Regulation</h1>"
+               + "".join("<p>WAF-PAGE-TEXT Article %d: the gatekeeper shall allow end users to un-install any software "
+                         "application on the operating system of the gatekeeper.</p>" % i for i in range(1, 30))
+               + "</main></body></html>")
+WAF = ("waf-pdf", "waf-page")             # each its own cookie, by its name
 # each route its own cookie: this suite's reads share one cache, and so one jar
 STEP_THEN = {"step": ("step-load", "location.reload();"), "step-empty": ("step-empty", "document.open(); document.close();")}
 try:
@@ -158,13 +169,32 @@ VICTIM_SHELL = ("<!doctype html><html><head><title>Admissions</title></head><bod
 def serve(routes):
     class H(http.server.BaseHTTPRequestHandler):
         def do_HEAD(self):
-            if routes.get(self.path.split("?")[0]) in STEP_THEN:
+            if routes.get(self.path.split("?")[0]) in tuple(STEP_THEN) + WAF:
                 return self.do_GET()
             self.send_error(501)
 
         def do_GET(self):
             kind = routes.get(self.path.split("?")[0], "shell")
             cookie = self.headers.get("Cookie") or ""
+            if kind in WAF:
+                if re.search(r"(?:^|;\s*)%s=1" % kind, cookie):
+                    code, b, ctype = ((200, STEP_PDF, "application/pdf") if kind == "waf-pdf"
+                                      else (200, WAF_ARTICLE.encode(), "text/html; charset=utf-8"))
+                else:
+                    accept = self.headers.get("Accept") or ""
+                    code, ctype = 202, "text/html; charset=UTF-8"
+                    b = (WAF_PAGE % kind).encode() if accept.startswith("text/html") else b""
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                if code == 202:
+                    self.send_header("x-amzn-waf-action", "challenge")
+                self.send_header("Content-Length", str(len(b)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(b)
+                self.close_connection = True
+                return
             if kind in STEP_THEN:
                 name = STEP_THEN[kind][0]
                 b, ctype = ((STEP_PDF, "application/pdf") if re.search(r"(?:^|;\s*)%s=1" % name, cookie)
@@ -217,7 +247,8 @@ srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "
                    "/moves-late": "moves-late", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
                    "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim",
                    "/articles/instance/8387230/bin/supplement_ESM.pdf": "step",
-                   "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty"})
+                   "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty",
+                   "/eli/reg/2022/1925/oj/eng/pdf": "waf-pdf", "/eli/reg/2022/1925/oj/eng": "waf-page"})
 base = "http://127.0.0.1:%d" % port
 
 
@@ -384,6 +415,22 @@ for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pd
           and "Preparing to download" in str(step_sig.get("browser_step")),
           "%s | %s | %s | %s" % (ms.get("status"), (ms.get("chain") or {}).get("tried"), step_sig.get("browser_step"),
                                  step_text[:60]))
+
+# a challenge with no body: the browser takes it, the server is asked again with its cookies, and what it sends is read as
+# any answer is - the PDF by this machine's own engines, the page by its extractors -, with no reader asked
+for path, what in (("/eli/reg/2022/1925/oj/eng/pdf", "a PDF"), ("/eli/reg/2022/1925/oj/eng", "a page")):
+    waf_name = ("460: %s behind a challenge with no body (HTTP 202, 0 bytes, x-amzn-waf-action) is read on the first "
+                "read: the browser takes the challenge, the server answers its cookies" % what)
+    if what == "a PDF" and not STEP_PDF:
+        skip(waf_name, "pymupdf is not installed in the suite's Python")
+        continue
+    mw = read(path, env_extra={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    tw = text_of(mw)
+    tried_w = (mw.get("chain") or {}).get("tried") or []
+    check(waf_name, mw.get("status") == "ok" and ("STEP-PDF-MARKER" if what == "a PDF" else "Article 29") in tw
+          and "browser:challenge" in tried_w and not any(str(x).startswith("reader") for x in tried_w)
+          and (what != "a PDF" or str((mw.get("content") or {}).get("engine") or "").startswith("document")),
+          "%s | %s | %s | %s" % (mw.get("status"), tried_w, (mw.get("signals") or {}).get("browser_step"), tw[:60]))
 
 # --screenshots counts screens of a 1280x784 window; two are glued into one 1280x1568
 # picture when Pillow or PyMuPDF is there (READ_PAGE_SKIP=glue pretends neither is)

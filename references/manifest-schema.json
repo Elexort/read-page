@@ -318,7 +318,7 @@
         },
         "browser_step": {
           "type": "string",
-          "description": "a document's address answered with a page a browser passes before the file (PMC's \"Preparing to download ...\", a proof of work its script solves): the browser took the step, and the server sent the document to the cookie it set; what the page said"
+          "description": "a document's address answered with a page a browser passes before the file (PMC's \"Preparing to download ...\", a proof of work its script solves): the browser took the step, and the server sent the document to the cookie it set; what the page said. Or a challenge's header with no body (AWS WAF's x-amzn-waf-action: challenge, HTTP 202, 0 bytes): the browser took the challenge, and whether the server then answered this skill's request (KNOWN-ISSUES 460)"
         },
         "network": {
           "type": "string"
