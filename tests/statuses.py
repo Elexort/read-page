@@ -688,9 +688,11 @@ try:
             bool(mod_w.soft_404_marker("Page can‘t be found", "", "Home", 1)),
             bool(mod_w.wall_signal({}, "", "Verify you’re human", "", "x", 3)),
             bool(mod_w.wall_signal({}, "", "", "Making sure youʼre not a bot", "x", 3)),
-            mod_w.fold("“Ich bin’s”") == mod_w.fold("\"Ich bin's\"")]
+            mod_w.fold("“Ich bin’s”") == mod_w.fold("\"Ich bin's\""),
+            # ... and the hyphen U+2010 and its non-breaking form U+2011 are "-" (the part-5 review, D2)
+            mod_w.fold("Connectez\u2010vous, 404\u2011Fehler") == mod_w.fold("connectez-vous, 404-fehler")]
     check("a typographic apostrophe or quote is the ASCII one: a soft 404's and a wall's sentences with ’ ‘ ʼ are found, "
-          "and “ ” are \"", all(typo), str(typo))
+          "and “ ” are \"; the hyphens U+2010 and U+2011 are -", all(typo), str(typo))
 
     # ------------------------------------------------ a page whose content is still loading (KNOWN-ISSUES 259)
     r = run_read(s.public.url("/loading-stub"), env=NO_BROWSER)

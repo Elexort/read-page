@@ -674,7 +674,17 @@ try:
     tried = (m.get("chain") or {}).get("tried") or []
     check("449: ... a reader that fails is `reader:fxtwitter:failed`, and the page is read the ordinary way",
           "LOCAL-POST-TEXT" in text and tried.count("reader:fxtwitter:failed") == 1, "%s %s" % (m.get("status"), tried))
-    Api.mode = {}
+    Api.mode, Api.log[:] = {}, []
+    mod.SKIP.add("external")
+    try:
+        m, text = inproc(mod, [post, "--allow-external", "--refresh"])
+    finally:
+        mod.SKIP.discard("external")
+    check("449: ... and READ_PAGE_SKIP=external, which keeps the public readers off, keeps this one off too",
+          not [e for e in Api.log if e["service"] == "fx"] and "LOCAL-POST-TEXT" in text
+          and any(s.get("tier") == "reader:fxtwitter" and "READ_PAGE_SKIP" in str(s.get("why"))
+                  for s in (m.get("chain") or {}).get("skipped") or []),
+          "%s %s" % ([e["service"] for e in Api.log], (m.get("chain") or {}).get("skipped")))
     outside = getattr(sa, "OUTSIDE", None)
     check("449: every adapter is the site's own service or names the public service it asks: fxtwitter for X, alone",
           outside == {"x": "fxtwitter"} and set(outside) <= set(sa.ADAPTERS)

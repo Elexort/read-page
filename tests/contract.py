@@ -1569,10 +1569,13 @@ check("SKILL.md and MCP: --force-external for a URL that may carry a secret only
 # The line names no site: fxtwitter, the one service that is not its site's own, is a reader behind the flag like
 # any other (`reader:fxtwitter`, KNOWN-ISSUES 449) - as `api:x` with no flag it made "any other engine ran on this
 # machine" false, and 16 of 16 agents told a user that no third party had got an X post's address (the part-2
-# review of 0.5.4, m3). And what holds without the flag is said as it is: only the page's own site is asked
+# review of 0.5.4, m3). And what holds without the flag is said as far as the skill itself goes - no public reader
+# or archive is asked: "only the page's own site is asked" stood for one commit and was not true as written (a
+# window's pictures come from their hosts, and a page the browser draws loads its own third-party scripts, as in
+# any visit; the part-5 review of 0.5.4, m1)
 ENGINE_SAID = "`reader:NAME` or `archive copy` is a public service's copy of the page"
 ENGINE_HERE = "any other engine ran on this machine, `(browser)`"
-NO_FLAG_SAID = "Without it only the page's own site is asked; forgetting it costs a call."
+NO_FLAG_SAID = "Without it no public reader or archive is asked; forgetting it costs a call."
 check("SKILL.md and MCP's instructions: which engine of the first line is a public service's copy and which ran on this "
       "machine, what (browser) is, and that manifest.json's chain.tried names every service asked (KNOWN-ISSUES 447)",
       ENGINE_SAID in skill_flat and ENGINE_HERE in skill_flat and NO_FLAG_SAID in skill_flat
@@ -1580,7 +1583,8 @@ check("SKILL.md and MCP's instructions: which engine of the first line is a publ
       "`chain.tried`." in skill_flat
       and all(p in " ".join(str(mcp_for_flag.INSTRUCTIONS).split()) for p in (
           ENGINE_SAID, ENGINE_HERE, NO_FLAG_SAID, "Every service asked is in manifest.json, `chain.tried`."))
-      and not re.search(r"nothing leaves the machine|api:x|fxtwitter", skill_flat + str(mcp_for_flag.INSTRUCTIONS)
+      and not re.search(r"nothing leaves the machine|only the page's own site|api:x|fxtwitter",
+                        skill_flat + str(mcp_for_flag.INSTRUCTIONS)
                         + json.dumps(mcp_for_flag.TOOLS)), "")
 # A model that reads with the MCP server alone never reads SKILL.md: it has the server's instructions, which many
 # clients show and some drop, and the tools' descriptions, which every client shows (the maintainer's words, 2026-11-30:

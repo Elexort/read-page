@@ -471,7 +471,9 @@ _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
 # a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and titles and defuddle's and
 # trafilatura's texts carry ’ (html2text's too since row 434) - "We can’t find that page." was no soft 404, a title
 # "Verify you’re human" no wall (the review of 0.5.4's fourth part, m1)
-_QUOTES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"'})
+# ... and the hyphen U+2010 and its non-breaking form U+2011 the ASCII "-" of "connectez-vous" and "404-fehler"
+# (the part-5 review of 0.5.4, D2)
+_QUOTES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"', "\u2010": "-", "\u2011": "-"})
 
 
 def fold(s):
@@ -12656,8 +12658,11 @@ def read(args):
     api_hit = None if (args.alternate or shots_want or "api" in SKIP) else siteapi.which(url)
     api_name = siteapi.engine_of(api_hit[0]) if api_hit else ""
     reader_left = ""                     # the site's public reader this call's flags left out
-    if api_name.startswith("reader:") and not (external_allowed and asking(api_name)):
-        if not external_allowed:
+    if api_name.startswith("reader:") and ("external" in SKIP or not (external_allowed and asking(api_name))):
+        if "external" in SKIP:
+            # the switch that keeps every public reader off keeps this one off too (the part-5 review of 0.5.4, D1)
+            manifest["chain"]["skipped"].append({"tier": api_name, "why": "disabled by READ_PAGE_SKIP"})
+        elif not external_allowed:
             reader_left = api_name[7:]
             manifest["chain"]["skipped"].append({"tier": api_name, "why": privacy["why"]})
         api_hit = None

@@ -8,8 +8,9 @@
   third party had got such an address. One rule now, the one the flag was made for: the site's own services (its
   own API: `api:NAME`) need no flag, anything else is a public reader - `reader:fxtwitter`, with the flag alone,
   never for an address that may carry a secret, noted in `chain.tried`. Without the flag a post is read as its site
-  serves it, and the advice names the reader left out and the flag. SKILL.md and MCP name no site: "Without it
-  only the page's own site is asked".
+  serves it, and the advice names the reader left out and the flag. SKILL.md and MCP name no site: "Without it no
+  public reader or archive is asked" - what the skill itself governs (a page the browser draws still loads its
+  own third-party scripts, as in any visit).
 - **A typographic apostrophe is the ASCII one where a status is told by words** (KNOWN-ISSUES 457): the phrases
   with an apostrophe - "we can't find that page", "verify you're human", "effettua l'accesso" - never matched a
   title or a text that writes `’`, and since row 434 html2text writes one too. `fold` takes ’ ‘ ʼ for ' and
