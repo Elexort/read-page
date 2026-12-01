@@ -7,8 +7,8 @@ Measured on 2026-10-29/31. Times are warm, one page, one Windows machine.
 | `curl_cffi` (a pinned browser fingerprint, see below) | HTTP with a Chrome/Firefox/Safari TLS+HTTP2 fingerprint; decompresses gzip/br. The encoding: a BOM, then the header (latin-1 counts as unsaid), `<meta>`, UTF-8 - each kept only when the text reads like its script - then the bytes themselves (`scripts/intl.py`, below): GBK, Big5, Shift_JIS, EUC-JP, EUC-KR, KOI8-R, windows-1251, UTF-16 all read right, with or without `charset_normalizer` | 0.2-1.5 s | JavaScript pages; some sites challenge the newest `chrome` profile |
 | system `curl` | the same without the TLS fingerprint, with `--compressed`; also used for internal hosts | 0.1-0.6 s | walls that read the fingerprint (npm: 403) |
 | `urllib` (standard library) | the last HTTP channel, when neither curl_cffi nor curl is there: the same redirect checks and bounds | 0.1-0.6 s | the same walls as curl |
-| `defuddle` (Node) | main content + metadata; best coverage on framework docs. Inline elements lose their ids before it sees the page (a footnote's stays): its clutter list ("next-" among ~590 words) removed term links inside sentences, the WHATWG specs' among them. An inline SVG it passes through as markup becomes `[diagram: its labels]` | +0.9 s | JS shells, walls; an inline element whose class holds a clutter word |
-| `trafilatura` (Python) | main content, metadata, robust charset detection | +0.2 s in-process | JS shells; keeps 7-25 % of docs pages |
+| `defuddle` (Node) | main content + metadata; best coverage on framework docs. Inline elements lose their ids before it sees the page (a footnote's stays): its clutter list ("next-" among ~590 words) removed term links inside sentences, the WHATWG specs' among them. An inline SVG it passes through as markup becomes `[diagram: its labels]`. A class that hides an element under a condition alone (`md:hidden`, `max-lg:hidden`, `print:hidden`, not a pseudo-element's `md:before:hidden`) leaves the page first, and a span that holds words beside a picture goes to it as a `<font>`: it dropped the one as hidden and put the picture alone in the other's place (formula1.com's results named no driver, KNOWN-ISSUES 462) | +0.9 s | JS shells, walls; an inline element whose class holds a clutter word |
+| `trafilatura` (Python) | main content, metadata, robust charset detection. A table cell's own `<div>` of words with a link among them goes to it unwrapped: it took such a div for a menu and left the cell empty (Baidu Baike's laws, KNOWN-ISSUES 463) | +0.2 s in-process | JS shells; keeps 7-25 % of docs pages |
 | `html2text` (Python) | whole page -> markdown: the `page.md` artifact; readability's article too. Never wrapped: a wrapped line split a picture's address | +0.1 s | nothing, it is a plain superset |
 | headless Chrome/Edge/Chromium | renders JavaScript, keeps hash routes | 0.65-1.4 s | Cloudflare-managed walls (npm, SO) |
 | `yt-dlp` | subtitles for YouTube, TikTok, VK, Vimeo, RuTube, Twitch | 2-3 s | videos without captions |
@@ -97,7 +97,10 @@ at runtime against the targets this `curl_cffi` build actually has, so an old ve
 `chrome124/120` instead of crashing. macOS uses `safari184 -> chrome151_macos -> ...`.
 A `curl_cffi` older than 0.15 is passed over altogether (KNOWN-ISSUES 411): its streamed request
 could wait for itself and hold the read for good, so the HTTP step reads as with `curl` alone, and
-`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17.
+`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17. Its
+version is the metadata's beside the package the read imports - a `.dist-info`'s name, an
+`.egg-info`'s, the `Version` of one whose name has none -, the lower where two stand there; one
+whose version none of that tells is passed over too, named "(its version unknown)".
 
 Two rules taken from measurement and from the curl_cffi FAQ:
 
@@ -157,7 +160,12 @@ when it will surely be needed - a `#/` route, `--screenshots`, `--alternate` - a
 for a shell or a wall, beside the extraction. Not for every read: on an emulated Celeron a browser
 launching beside reads that never use it took them from 5.5 to 11.9 s (p50); on a fast machine it would save
 0.7 s. A 404, a 410 or a 5xx does not go to the browser (it gets the same answer), unless the answer
-is a wall's challenge. A `#/` or `#!` route always goes
+is a wall's challenge. A challenge's header with no body at all (AWS WAF's `x-amzn-waf-action: challenge`, HTTP 202,
+0 bytes, to a client that does not ask for HTML first) goes to the browser before any reader: it asks for HTML, gets
+the challenge's script and passes it; its cookies are stored, the server is asked again, and an answer that is no
+challenge is read as any answer is - EUR-Lex's PDFs by this machine's own engines, not a reader's copy
+(`signals.browser_step`, KNOWN-ISSUES 460). Where the server still challenges this skill's requests, the browser's
+page is the text to weigh; a reader is asked after that, as for any wall. A `#/` or `#!` route always goes
 to the browser (the server never sees it), and so does a page whose HTTP text is weak *and* that has
 a script, an empty mount node, or a wall: a page without any of them cannot change in a browser
 (4 of 22 browser runs in measurements were such pages). A page of under 200 words that carries 40 KB

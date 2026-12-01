@@ -170,9 +170,76 @@ def readability_text(html, url=""):
         return ""
 
 
+# trafilatura weighs every <div> for its links, and takes one of under 100 characters with three children or more and a
+# link among them for a menu: Baidu Baike writes each table cell as `<td><div><span>...</span><span><a>...</a></span>
+# ...</div></td>`, and a cell whose words held a link came empty - the law's name in its `<th rowspan>`, the 募役法's
+# content (KNOWN-ISSUES 463). A cell's own <div> of words with a link among them (no block inside it) is no menu: it
+# goes to trafilatura unwrapped, its words the cell's. One with no link stays: unwrapped, ESPN's standings cell (a
+# position, a flag, a driver's abbreviation in spans) lost all but the position. Not made a <p>, which trafilatura's
+# rule for a cell keeps (its GH #788): Baidu's page then came with 5 000 fewer characters of prose, its body chosen
+# elsewhere
+_CELL_SCAN = re.compile(r"(?is)<!--.*?-->|<(/?)(td|th|div|p|ul|ol|li|dl|table|tr|h[1-6]|pre|blockquote|section|article"
+                        r"|header|footer|nav|aside|figure|form|fieldset|details|hr|main|address|a)\b[^>]*>")
+
+
+def cell_divs_unwrapped(html):
+    if not html or "<td" not in html.lower() and "<th" not in html.lower():
+        return html
+    # an element: [tag, open tag's start, a block inside, the parent's tag, open tag's end, a link inside]. Only the
+    # innermost open div is marked, and a div that closes hands its link to the one around it: a page of end tags left
+    # out (the HTML spec's thousands of <p> and <li>) took 0.4 s when every open element was marked at every tag
+    stack, divs, swaps = [], [], []
+
+    def pop():
+        e = stack.pop()
+        if e[0] == "div" and divs and divs[-1] is e:
+            divs.pop()
+            if e[5] and divs:
+                divs[-1][5] = True
+        return e
+
+    for m in _CELL_SCAN.finditer(html):
+        tag = (m.group(2) or "").lower()
+        if not tag:
+            continue                                       # a comment
+        if tag == "a":
+            if divs and not m.group(1):
+                divs[-1][5] = True
+            continue
+        if not m.group(1):
+            if stack and stack[-1][0] == "p" or (tag in ("li", "td", "th", "tr") and stack and stack[-1][0] == tag):
+                pop()                                      # a <p> or a list item, a cell left open: closed here
+            if divs:
+                divs[-1][2] = True                         # a block inside: a div that holds it stays
+            if tag != "hr":
+                stack.append([tag, m.start(), False, stack[-1][0] if stack else "", m.end(), False])
+                if tag == "div":
+                    divs.append(stack[-1])
+            continue
+        at = next((i for i in range(len(stack) - 1, max(-1, len(stack) - 65), -1) if stack[i][0] == tag), -1)
+        if at < 0:
+            continue                                       # a closing tag with nothing open to close
+        while len(stack) > at + 1:
+            pop()                                          # what was left open inside it
+        s = pop()
+        if tag == "div" and s[3] in ("td", "th") and not s[2] and s[5]:
+            swaps.append((s[1], s[4], m.start(), m.end()))
+    if not swaps:
+        return html
+    # the closing tag a space: two such divs of one cell are two runs of words, not one
+    edits = sorted([(a, b, "") for a, b, _c, _d in swaps] + [(c, d, " ") for _a, _b, c, d in swaps])
+    out, at = [], 0
+    for a, b, new in edits:
+        out += [html[at:a], new]
+        at = b
+    out.append(html[at:])
+    return "".join(out)
+
+
 def trafilatura_text(html, url, fast=None):
     if "trafilatura" in SKIP:
         return ""
+    html = cell_divs_unwrapped(html)
     try:
         import trafilatura
         # include_images: a picture stands where the page has it

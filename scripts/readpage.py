@@ -193,21 +193,53 @@ IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
 # pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
 # which waited there for itself, for good (KNOWN-ISSUES 411). Such a curl_cffi is passed over (caps()).
 CFFI_STREAMS_FROM = (0, 15)
+CFFI_UNKNOWN = "(its version unknown)"      # what the answers name a curl_cffi by whose version nothing tells
 
 
 def dist_version(mod):
-    """The version of the package `import mod` loads, from the name of the .dist-info folder beside it; "" where
-    none says (an egg, a source tree). 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13."""
+    """The version of the package `import mod` loads, as the metadata beside it names it: a .dist-info's name, an
+    .egg-info's (a setup.py install), or the Version in the PKG-INFO or METADATA of one whose name has none (a source
+    tree's, `pip install -e`). Where two stand there, the lower: a stale one an interrupted upgrade left - a folder
+    lists them in its file system's order, NTFS sorted and ext4 by its hash, and the first one listed decided (the
+    0.5.3 candidate's review, M1). "" where none says. 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13,
+    and reads the first one listed."""
     try:
         import importlib.util as u
         site = os.path.dirname(os.path.dirname(u.find_spec(mod).origin))
-        pat = re.compile(r"(?i)^%s-([0-9][^-]*)\.dist-info$" % mod.replace("_", "[-_.]"))
+        want = re.sub(r"[-_.]+", "_", mod).lower()
+        found = []
         for n in os.listdir(site):
-            m = pat.match(n)
-            if m:
-                return m.group(1)
+            stem, _dot, kind = n.rpartition(".")
+            if kind.lower() not in ("dist-info", "egg-info"):
+                continue
+            parts = stem.split("-")
+            if re.sub(r"[-_.]+", "_", parts[0]).lower() != want:
+                continue
+            v = parts[1] if len(parts) > 1 and parts[1][:1].isdigit() else _meta_version(os.path.join(site, n))
+            if v:
+                found.append(v)
+        if found:
+            return min(found, key=lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3]))
     except Exception:                                         # noqa: BLE001
         pass
+    return ""
+
+
+def _meta_version(path):
+    """The Version a package's metadata gives: an .egg-info folder's PKG-INFO, a .dist-info's METADATA, an .egg-info
+    that is a file itself (distutils'); "" where none."""
+    for p in (os.path.join(path, "PKG-INFO"), os.path.join(path, "METADATA"), path):
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                for ln in fh:
+                    if ln.lower().startswith("version:"):
+                        return ln.split(":", 1)[1].strip()
+                    if not ln.strip():
+                        break                                 # the headers end at the first blank line
+        except OSError:
+            pass
     return ""
 
 
@@ -215,6 +247,17 @@ def older_than(version, floor):
     """`version` ("0.13.0") is older than `floor` ((0, 15)); an unknown one is not."""
     nums = tuple(int(x) for x in re.findall(r"\d+", version or "")[:3])
     return bool(nums) and nums < tuple(floor)
+
+
+def cffi_gate():
+    """(usable, what the answers name it by when it is passed over) of the curl_cffi `import curl_cffi` loads: one
+    older than CFFI_STREAMS_FROM is passed over (KNOWN-ISSUES 411), and one whose version no metadata beside it tells
+    too (CFFI_UNKNOWN) - curl_cffi's own __version__ is importlib.metadata's, so an importable one without its own is
+    no install whose version a read can vouch for (the 0.5.3 candidate's review, M1)."""
+    v = dist_version("curl_cffi")
+    if not v or older_than(v, CFFI_STREAMS_FROM):
+        return False, v or CFFI_UNKNOWN
+    return True, ""
 
 
 def curl_cffi_requests():
@@ -1242,10 +1285,10 @@ def _caps_now():
                                  "pymupdf4llm", "onnxruntime")}
     passed = {}                       # installed, and passed over: what it is and why
     if libs["curl_cffi"]:
-        v = dist_version("curl_cffi")
-        if older_than(v, CFFI_STREAMS_FROM):
+        ok, said = cffi_gate()
+        if not ok:
             libs["curl_cffi"] = False     # the HTTP step reads as without it (KNOWN-ISSUES 411)
-            passed["curl_cffi"] = v
+            passed["curl_cffi"] = said
     ocr_error = ""
     if libs["tesserocr"]:
         # tesserocr carries tesseract itself; its languages are the packs in READ_PAGE_TESSDATA
@@ -3269,6 +3312,47 @@ _NOTE_ID = re.compile(r"(?i)^[\"']?(?:fn|footnote|ref|ftnt|cite|easy-footnote|_f
 _NOTE_TAG = re.compile(r"(?i)footnote|citation|noteref|biblioref")
 
 
+# defuddle takes a <span> that holds a picture for the picture's wrapper and puts the picture in its place, and the
+# span's words go with it: formula1.com's results hold a driver as `<span><span><img></span><span>Kimi</span>
+# <span>Antonelli</span></span>` and a team as `<span><span><img></span>Mercedes</span>`, and its tables came with a
+# picture in each cell and no name (KNOWN-ISSUES 462). Such a span goes to defuddle as a <font>, an inline element
+# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper
+_SPAN_SCAN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|textarea|noscript)\b[^>]*>.*?</\1\s*>"
+                        r"|<(/?)(span|img)\b[^>]*>|<[^>]*>")
+_NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
+
+
+def image_spans_kept(html):
+    if not html or "<img" not in html.lower():
+        return html
+    stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
+    for m in _SPAN_SCAN.finditer(html):
+        if stack and m.start() > pos and _NBSP.sub(" ", html[pos:m.start()]).strip():
+            for s in stack:
+                s[3] = True
+        pos = m.end()
+        name = (m.group(3) or "").lower()
+        if name == "img":
+            for s in stack:
+                s[2] = True
+        elif name == "span" and not m.group(2):
+            if not m.group(0).endswith("/>"):
+                stack.append([m.start(), m.end(), False, False])
+        elif name == "span" and stack:
+            s = stack.pop()
+            if s[2] and s[3]:
+                swaps.append((s[0], s[1], m.start(), m.end()))
+    if not swaps:
+        return html
+    edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])
+    out, at = [], 0
+    for a, b, new in edits:
+        out += [html[at:a], new]
+        at = b
+    out.append(html[at:])
+    return "".join(out)
+
+
 def inline_ids_off(html):
     if not html or " id" not in html:
         return html
@@ -3315,38 +3399,48 @@ def read_over():
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
 
 
+_DD_LOCK = threading.Lock()               # a tier's look at the read's end and its spawn, against defuddle_close()
+
+
 def defuddle_worker(wait=True):
     """Start this read's defuddle worker once, as early as possible: it loads while the HTTP
     request is in flight. The process starts in a thread (a Windows process start is 0.1 s the HTTP
     request need not wait for). wait=True returns the worker, None when defuddle is off, missing,
-    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409)."""
-    if read_over():
-        return None
-    if _DD["spawn"] is None:
-        def spawn():
-            if "defuddle" in SKIP:
-                return
-            dist, node = ddworker.locate(which("defuddle"), which("node"))
-            if not dist:
-                return
-            popen_kw = {"start_new_session": True} if os.name != "nt" else {
-                "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-            try:
-                _DD["worker"] = ddworker.Worker(node, dist, popen_kw, on_start=_CHILDREN.add)
-            except OSError as e:
-                trace("defuddle.worker", error=str(e)[:120])
-        _DD["spawn"] = threading.Thread(target=spawn, daemon=True)
-        _DD["spawn"].start()
+    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409). The look at the read's end and
+    the spawn are one step under _DD_LOCK, which defuddle_close() takes to look at the spawn: a tier that passed
+    read_over() just before the read ended spawned after defuddle_close() had looked, and nobody closed its worker
+    (the 0.5.3 candidate's review, D1)."""
+    with _DD_LOCK:
+        if read_over():
+            return None
+        if _DD["spawn"] is None:
+            def spawn():
+                if "defuddle" in SKIP:
+                    return
+                dist, node = ddworker.locate(which("defuddle"), which("node"))
+                if not dist:
+                    return
+                popen_kw = {"start_new_session": True} if os.name != "nt" else {
+                    "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+                try:
+                    _DD["worker"] = ddworker.Worker(node, dist, popen_kw, on_start=_CHILDREN.add)
+                except OSError as e:
+                    trace("defuddle.worker", error=str(e)[:120])
+            _DD["spawn"] = threading.Thread(target=spawn, daemon=True)
+            _DD["spawn"].start()
+        t = _DD["spawn"]
     if wait:
-        _DD["spawn"].join(30)
+        t.join(30)
     return _DD["worker"]
 
 
 def defuddle_close():
-    t = _DD["spawn"]
+    with _DD_LOCK:                 # after the read's end is set: no defuddle_worker() spawns past this look (D1)
+        t = _DD["spawn"]
     if t is not None:
         t.join(30)
-    w, _DD["worker"], _DD["spawn"] = _DD["worker"], None, None
+    with _DD_LOCK:
+        w, _DD["worker"], _DD["spawn"] = _DD["worker"], None, None
     if w:
         _CHILDREN.discard(w.p)
         w.close()
@@ -3379,7 +3473,10 @@ def defuddle_start(html, workdir, url=""):
         return _Done("", "off")
     if read_over():
         return _Done("", "the read has ended")    # no CLI after it either (KNOWN-ISSUES 409)
-    page = with_base(inline_ids_off(html), url)
+    # a class that hides under a condition alone (`md:hidden`) out first, and a span of words beside a picture kept as
+    # such: defuddle drops the one as if it were hidden for good and puts the picture alone in the other's place, and
+    # formula1.com's results tables lost every driver's and team's name (KNOWN-ISSUES 462)
+    page = with_base(inline_ids_off(image_spans_kept(tabs.variants_shown(html))), url)
     w = defuddle_worker()
     if w and w.alive():
         return w.submit(page)
@@ -4582,8 +4679,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
                         out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
-                        if out.get("download") or out.get("emptied"):
-                            # the read asks the server for the file at once, with the cookie the page's step set
+                        if out.get("download") or out.get("emptied") or wall:
+                            # the read asks the server for the file at once, with the cookie the page's step set;
+                            # a challenge's page too: the server is asked again with what it set (KNOWN-ISSUES 460)
                             save_browser_cookies(ctx, url)
                         box["out"] = out
                         ready.set()                  # the read goes on; the browser closes here
@@ -9083,7 +9181,44 @@ STEP_VISIBLE = 300             # a step page's characters: "Preparing to downloa
 STEP_LEFT = 20                 # seconds a read needs left for the step and the document after it
 
 
-def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
+def empty_challenge(f):
+    """The server's answer is a challenge's header with no body at all: AWS WAF's `x-amzn-waf-action: challenge` with
+    HTTP 202 and 0 bytes to a client that did not ask for HTML first (EUR-Lex's ELI PDFs). There is no page to read and
+    nothing a reader's copy should stand in for yet: a browser asks for HTML, gets the challenge's script, passes it,
+    and the server then sends the page or the file (STRESS-FINDINGS 50, KNOWN-ISSUES 460)."""
+    if f.get("body") or f.get("path") or f.get("partial") or not f.get("status"):
+        return False
+    return bool(wall_signal(f.get("headers"), "", "", "", "", 0))
+
+
+def challenge_step(url, f, c, workdir, download=False, shots=0, early=None):
+    """A challenge with an empty body (empty_challenge): the browser takes it, its cookies go to the jar, and the server
+    is asked once more with them. The server's new answer counts when it is no challenge any more - a document or a
+    page, the HTTP tier then reads it as it reads any; else the browser's own page is the browser tier's to weigh. A
+    reader is asked only after this, as for any wall (KNOWN-ISSUES 460). Returns what browser_step returns."""
+    if budget.left() < STEP_LEFT:
+        return None, "no time left for a step a browser takes", None
+    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
+    if not r or r.get("inside"):
+        return None, "the browser did not pass the challenge (%s)" % (err or "its page reached the local network"), (
+            r, err)
+    got = r.get("download") or {}
+    there = got.get("url") or url
+    if there != url and hop_refused(url, there):
+        there = url                           # the file's address is checked as a redirect is
+    f2 = fetch_http(there, download, workdir)
+    said = "the server's challenge (%s) with no body" % ", ".join(
+        "%s: %s" % (k, v) for k, v in sorted((f.get("headers") or {}).items())
+        if k in ("cf-mitigated", "x-vercel-mitigated", "x-amzn-waf-action"))[:80]
+    if (not (f2.get("body") or f2.get("path")) or (f2.get("status") or 0) >= 400 or f2.get("partial")
+            or empty_challenge(f2) or wall_signal(f2.get("headers"), "", "", "", "", 0)):
+        # still the challenge to this skill's own requests: the browser's page is the answer to weigh
+        return None, "%s: the browser took it, the server still challenged the HTTP tier" % said, (r, err)
+    # the browser's page, when there was one, stands for the browser tier: no second launch
+    return f2, "%s: the browser took it, and the server answered" % said, None if got or r.get("emptied") else (r, err)
+
+
+def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challenge=False):
     """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
     PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
     PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
@@ -9095,6 +9230,8 @@ def browser_step(url, f, c, workdir, download=False, shots=0, early=None):
     browser tier to take instead of a second launch, or None) (KNOWN-ISSUES 424)."""
     if "browser" in SKIP or not (c.get("browsers") or []):
         return None, "", None
+    if challenge:
+        return challenge_step(url, f, c, workdir, download, shots, early)
     page = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
     if len(visible_text(page)) >= STEP_VISIBLE or not re.search(r"(?i)<script\b", page):
         return None, "", None
@@ -12338,6 +12475,31 @@ def read(args):
     if network_fail:
         manifest["signals"]["network"] = f["error"] or "no response from the host"
 
+    # ---------------------------------------------------------------- a challenge with no body
+    # AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`: no page, so no browser
+    # ran, and the header started the readers - Jina's copy of the PDF won, its words split at the line ends, while this
+    # machine's own engines read the file well once past the challenge (STRESS-FINDINGS 50). What a browser would do
+    # comes first: it takes the challenge, and the server is asked again with its cookies; a reader only if that fails
+    challenge_browser = False              # the browser's page is the answer to weigh: the server still challenges
+    if not local and not network_fail and empty_challenge(f):
+        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render,
+                                                 challenge=True)
+        if step_render is not None:
+            early_render = _Given(step_render)
+        if f2 is not None:
+            f = f2
+            manifest["chain"]["tried"] += ["browser:challenge", f["engine"] or "http"]
+            manifest["signals"]["browser_step"] = step_why
+            size = int(f.get("size") or len(f.get("body") or b""))
+            manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
+                                   etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            if f.get("partial"):
+                manifest["signals"]["partial"] = True
+        elif step_why:
+            manifest["chain"]["skipped"].append({"tier": "browser step", "why": step_why})
+            challenge_browser = step_render is not None and bool((step_render[0] or {}).get("html"))
+        trace("challenge.step", passed=f2 is not None, why=step_why[:120])
+
     # ---------------------------------------------------------------- rescue tiers, at once
     # When HTTP's answer says the page will need rescuing, the next
     # tools start together instead of one after another - readers and the archive took 20 s each
@@ -12764,9 +12926,10 @@ def read(args):
     # of browser for its error page); the archive and the readers are the rescue there - unless
     # the answer is a wall's challenge, which may pass in a browser
     dead_answer = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not wall_http
-    text_reason = bool(hash_route or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
+    text_reason = bool(hash_route or challenge_browser
+                       or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
     need_browser = not local and ((bool(shots_want) and is_page and not network_fail) or args.alternate or (
-        bool(html) and not network_fail and text_reason))
+        bool(html) and not network_fail and text_reason) or challenge_browser)
     if debuglog.enabled():
         debuglog.log("decide", what="browser needed", need=need_browser, http_chars=len(text or ""),
                      http_words=words_of(text), visible_chars=visible, weak_http=weak_http,
