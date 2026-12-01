@@ -3358,38 +3358,48 @@ def read_over():
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
 
 
+_DD_LOCK = threading.Lock()               # a tier's look at the read's end and its spawn, against defuddle_close()
+
+
 def defuddle_worker(wait=True):
     """Start this read's defuddle worker once, as early as possible: it loads while the HTTP
     request is in flight. The process starts in a thread (a Windows process start is 0.1 s the HTTP
     request need not wait for). wait=True returns the worker, None when defuddle is off, missing,
-    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409)."""
-    if read_over():
-        return None
-    if _DD["spawn"] is None:
-        def spawn():
-            if "defuddle" in SKIP:
-                return
-            dist, node = ddworker.locate(which("defuddle"), which("node"))
-            if not dist:
-                return
-            popen_kw = {"start_new_session": True} if os.name != "nt" else {
-                "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-            try:
-                _DD["worker"] = ddworker.Worker(node, dist, popen_kw, on_start=_CHILDREN.add)
-            except OSError as e:
-                trace("defuddle.worker", error=str(e)[:120])
-        _DD["spawn"] = threading.Thread(target=spawn, daemon=True)
-        _DD["spawn"].start()
+    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409). The look at the read's end and
+    the spawn are one step under _DD_LOCK, which defuddle_close() takes to look at the spawn: a tier that passed
+    read_over() just before the read ended spawned after defuddle_close() had looked, and nobody closed its worker
+    (the 0.5.3 candidate's review, D1)."""
+    with _DD_LOCK:
+        if read_over():
+            return None
+        if _DD["spawn"] is None:
+            def spawn():
+                if "defuddle" in SKIP:
+                    return
+                dist, node = ddworker.locate(which("defuddle"), which("node"))
+                if not dist:
+                    return
+                popen_kw = {"start_new_session": True} if os.name != "nt" else {
+                    "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+                try:
+                    _DD["worker"] = ddworker.Worker(node, dist, popen_kw, on_start=_CHILDREN.add)
+                except OSError as e:
+                    trace("defuddle.worker", error=str(e)[:120])
+            _DD["spawn"] = threading.Thread(target=spawn, daemon=True)
+            _DD["spawn"].start()
+        t = _DD["spawn"]
     if wait:
-        _DD["spawn"].join(30)
+        t.join(30)
     return _DD["worker"]
 
 
 def defuddle_close():
-    t = _DD["spawn"]
+    with _DD_LOCK:                 # after the read's end is set: no defuddle_worker() spawns past this look (D1)
+        t = _DD["spawn"]
     if t is not None:
         t.join(30)
-    w, _DD["worker"], _DD["spawn"] = _DD["worker"], None, None
+    with _DD_LOCK:
+        w, _DD["worker"], _DD["spawn"] = _DD["worker"], None, None
     if w:
         _CHILDREN.discard(w.p)
         w.close()

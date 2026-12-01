@@ -2069,6 +2069,47 @@ def main():
           "rc %s, %d tier(s) left at the end, a worker started after it: %s" % (rc9, len(tiers9), started9))
     rp9.defuddle_close()                           # whatever was started after the end goes now
     srv9.shutdown()
+    # ... and no worker starts in the gap between a tier's look at the read's end and its spawn: a tier that passed
+    # read_over() just before the read ended, and set the spawn after defuddle_close() had looked at it, started a
+    # worker nobody closed (the 0.5.3 candidate's review, D1: a few bytecodes wide). The read's end runs here inside
+    # that gap every time; the worker is a stand-in that says whether it was closed
+    specd = importlib.util.spec_from_file_location("rp_fix_409d_%d" % time.time_ns(), SCRIPT)
+    rpd = importlib.util.module_from_spec(specd)
+    specd.loader.exec_module(rpd)
+    made_d, ender_d = [], []
+
+    class StandInWorker:
+        def __init__(self, node, dist, popen_kw, on_start=None):
+            self.p, self.closed = object(), False
+            made_d.append(self)
+
+        def close(self):
+            self.closed = True
+    rpd.ddworker = types.SimpleNamespace(locate=lambda dist, node: ("dist", "node"), Worker=StandInWorker)
+    rpd.SKIP.discard("defuddle")
+    over_d = rpd.read_over
+
+    def racing_d():
+        on = over_d()                              # the read is on: the tier goes on to its spawn ...
+        t = threading.Thread(target=lambda: (rpd._OVER.set(), rpd.defuddle_close()), daemon=True)
+        t.start()                                  # ... and the read ends in between, as main()'s finally ends it
+        t.join(1.0)
+        ender_d.append(t)
+        return on
+    rpd.read_over = racing_d
+    rpd._OVER.clear()
+    try:
+        rpd.defuddle_worker(wait=True)
+    finally:
+        rpd.read_over = over_d
+    for t in ender_d:
+        t.join(35)
+    check("defuddle: a tier that looks at the read's end just before it ends, and spawns after defuddle_close() looked, "
+          "leaves no worker open (KNOWN-ISSUES 409, the 0.5.3 candidate's review D1)",
+          len(made_d) <= 1 and all(w.closed for w in made_d) and rpd._DD["worker"] is None and rpd._DD["spawn"] is None
+          and not any(t.is_alive() for t in ender_d),
+          "%d worker(s) made, closed: %s; left: %s" % (len(made_d), [w.closed for w in made_d], rpd._DD))
+    rpd.defuddle_close()
 
     # Worker.close()'s stdin.close() had no bound: a writer blocked on a full pipe holds the stdin, and when the pipe
     # outlives the process the kill reached - a launcher between the read and node, a shim the kill ends alone - it

@@ -35,6 +35,9 @@ The development log of the version follows.
   split two rows the model's grid holds as one took a name that wraps beside "1 234" over "(12%)", and a header that
   wraps beside "2019" over "(1)", for two rows; an anchor whose later lines are all in parentheses splits nothing
   now. IRENA's table pages and the 111 tables are laid out as before.
+- **No defuddle worker starts in the instant a read ends** (KNOWN-ISSUES 409, the same review's D1): a tier that
+  looked at the read's end just before it came, and spawned after the read had closed its worker, started one nobody
+  closed. The look and the spawn are one step under a lock the close takes too.
 - **MCP rewords the skill's own words alone** (KNOWN-ISSUES 445, the merge-5 review's M1): the CLI's flags became the
   tool's arguments wherever `--` stood before a flag's name, inside a host's name and an address too
   (`files--refresh.lan` came out `filesrefresh=true.lan`), and inside a quote of a page's words - `reason:` quotes a
