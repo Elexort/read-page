@@ -92,12 +92,11 @@ def get_json(url, deadline, headers=None):
 
 
 def md(fragment):
-    """An HTML fragment (a post, a comment) as Markdown: html2text when installed, else a strip."""
+    """An HTML fragment (a post, a comment) as Markdown: html2text when installed, as page.md's (engines.html2text_md:
+    the post's own letters, an `&oacute;` no "o" - KNOWN-ISSUES 434), else a strip."""
     try:
-        import html2text
-        h = html2text.HTML2Text()
-        h.body_width = 0
-        return h.handle(fragment or "").strip()
+        from engines import html2text_md
+        return html2text_md(fragment or "").strip()
     except Exception:                                          # noqa: BLE001
         t = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</pre>", "\n", fragment or "")
         t = re.sub(r"(?i)<li[^>]*>", "- ", t)

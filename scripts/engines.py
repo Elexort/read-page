@@ -128,6 +128,40 @@ def headings_unwrapped(html):
     return "".join(out)
 
 
+def html2text_md(text, base=""):
+    """Markdown of a page or a fragment by html2text, as every reader here writes it (page.md, readability's text, a
+    site API's post): nothing wrapped - a wrapped line could split a picture's link in two -, links whole against
+    `base`, and the page's own characters. html2text's default (unicode_snob off) wrote what a page gives as an entity
+    in ASCII: Emol's `anunci&oacute;` "anuncio", `&uuml;ber` "uber", `&mdash;` "--", `&copy;` "(C)", curly quotes
+    straight - page.md lost the page's accents, and the block rule put each paragraph back, accentless, beside the
+    extractor's (KNOWN-ISSUES 434). A `&nbsp;` stays the space html2text wrote, as every rule after takes it so (the block
+    rule's words, the tables' rules, blockrule.pre_texts), a bidi mark (`&lrm;`, `&rlm;`) the nothing it wrote, and a
+    character the page writes as it is, or by a number html2text's ASCII stood for nothing (`&#160;`), what it was.
+    Raises where html2text is not installed."""
+    import html2text
+
+    class Html2Text(html2text.HTML2Text):
+        def entityref(self, c):
+            return "" if c in ("lrm", "rlm") else super().entityref(c)
+
+        def charref(self, name):
+            ch = super().charref(name)
+            return "" if ch in ("‎", "‏") else ch
+
+        def finish(self):
+            # (html2text holds a &nbsp;'s place with a mark and writes the mark at its end: U+00A0 with unicode_snob)
+            self.unicode_snob = False
+            try:
+                return super().finish()
+            finally:
+                self.unicode_snob = True
+    h = Html2Text()
+    h.body_width = 0
+    h.unicode_snob = True
+    h.baseurl = base or ""
+    return h.handle(text)
+
+
 def html2text_full(html, vis=None, base=""):
     """page.md: html2text when it works, crude_text when the page defeats it. Pictures stay in
     (page.md is the whole page, its pictures included), and nothing is wrapped: a
@@ -138,11 +172,7 @@ def html2text_full(html, vis=None, base=""):
     if "html2text" in SKIP:
         return crude_text(html)
     try:
-        import html2text
-        h = html2text.HTML2Text()
-        h.body_width = 0
-        h.baseurl = base or ""
-        out = h.handle(headings_unwrapped(html))
+        out = html2text_md(headings_unwrapped(html), base)
         out = re.sub(r"\n{3,}", "\n\n", out)
     except Exception:                                         # noqa: BLE001
         out = ""
@@ -160,17 +190,14 @@ def readability_text(html, url=""):
         return ""
     try:
         from readability import Document
-        import html2text as _h2t
+        import html2text as _h2t                              # noqa: F401 - none: no text, so before readability's work
         with contextlib.redirect_stderr(io.StringIO()):
             # readability prints a traceback to stderr for an empty document; the caller only
             # wants "" in that case, and a traceback in the agent's log looks like a crash
             summary = Document(html).summary()
         # unwrapped, as html2text_full: the default 78 columns split a picture's alt and address
         # over lines, and the picture stayed a raw link with a broken address (Le Monde)
-        h = _h2t.HTML2Text()
-        h.body_width = 0
-        h.baseurl = page_base(html, url)
-        return h.handle(headings_unwrapped(summary)).strip()
+        return html2text_md(headings_unwrapped(summary), page_base(html, url)).strip()
     except Exception:                                         # noqa: BLE001
         return ""
 

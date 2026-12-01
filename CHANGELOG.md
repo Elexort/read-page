@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A page's accents written as entities stay its own** (KNOWN-ISSUES 434): html2text's default wrote what a page
+  gives as an entity in ASCII - Emol's `anunci&oacute;` "anuncio", `&uuml;ber` "uber", `&mdash;` "--",
+  `&copy;` "(C)", curly quotes straight -, so page.md and a site API's post lost the page's accents, and the block
+  rule put an accentless copy of each paragraph back beside the extractor's: Emol's article came with seven
+  paragraphs twice. html2text writes the page's characters now, a `&nbsp;` still a space. Of 2 250 saved pages,
+  page.md changes on 321 (accents on 91), its lines on none; in their reads the blocks put back fall from 1 172 to
+  1 061 and the paragraphs twice from 413 to 342, the extractor's pick the same on all.
 - **The slower cores are known from the model's load** (KNOWN-ISSUES 283): a read Windows keeps on a hybrid CPU's
   E-cores took those cores, and how much slower they are, only after its model had laid a page out, so a step that
   ended before its first page - a slow machine's load - planned and timed as on the fastest cores, and said

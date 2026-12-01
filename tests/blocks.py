@@ -228,6 +228,49 @@ else:
     check.skip("html2text resolves links and pictures against <base href>", "no html2text here")
 check("without <base href> the base is the page's address",
       engines.page_base("<p>x</p>", "https://example.org/a/b") == "https://example.org/a/b", "")
+# html2text's default wrote what a page gives as an entity in ASCII: Emol's `anunci&oacute;` was "anuncio" in page.md, and
+# the block rule put each accentless paragraph back beside the extractor's (KNOWN-ISSUES 434). The page's own letters,
+# dashes, quotes and signs now; a non-breaking space stays the space html2text wrote (by its name or its number), a bidi
+# mark the nothing, and a U+00A0 the page writes in a <pre> the U+00A0 it was
+ENTITIES = ("<p>anunci&oacute; &uuml;ber caf&#233; &mdash; &rsquo;q&rsquo; &ldquo;w&rdquo; &copy; 2026 &rarr; x&middot;y "
+            "a&nbsp;b z&lrm;w c&#160;d e&#8206;f</p><pre>p\xa0q</pre>")
+ENTITY_KEPT = ("anunció", "über", "café", "—", "’q’", "“w”", "© 2026", "→", "x·y", "a b", "zw", "c d", "ef", "p\xa0q")
+ACCENTS = [("ACC-1 La Reserva Federal anunci&oacute; que decidi&oacute; mantener las tasas de inter&eacute;s en el rango "
+            "actual, en l&iacute;nea con las expectativas del mercado y con la informaci&oacute;n econ&oacute;mica "
+            "m&aacute;s reciente."),
+           ("ACC-2 Seg&uacute;n el comunicado, la inflaci&oacute;n sigue por encima del objetivo, y el comit&eacute; "
+            "se&ntilde;al&oacute; que la acumulaci&oacute;n de nuevos datos ayudar&aacute; a decidir el pr&oacute;ximo "
+            "paso de la pol&iacute;tica monetaria."),
+           ("ACC-3 Diez de los doce miembros votaron a favor; dos se inclinaron por un alza de veinticinco puntos base, "
+            "seg&uacute;n el &uacute;ltimo informe del banco central &mdash; una se&ntilde;al de divisi&oacute;n en el "
+            "comit&eacute;."),
+           ("ACC-4 Los analistas consultados por este diario creen que la pr&oacute;xima reuni&oacute;n traer&aacute; un "
+            "recorte, aunque el presidente evit&oacute; dar una fecha y repiti&oacute; que la decisi&oacute;n "
+            "depender&aacute; de los datos."),
+           ("ACC-5 El d&oacute;lar cay&oacute; frente al euro tras el anuncio, y los bonos del Tesoro subieron por "
+            "tercera sesi&oacute;n consecutiva, seg&uacute;n los operadores de la bolsa de Nueva York.")]
+ACCENTS_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>La Reserva Federal mantiene las tasas - El "
+                "Diario</title></head><body><header><nav><a href='/'>Inicio</a> <a href='/eco'>Econom&iacute;a</a> "
+                "<a href='/mundo'>Mundo</a></nav></header><main><article><h1>La Reserva Federal mantiene las tasas de "
+                "inter&eacute;s</h1>" + "".join("<p>%s</p>" % p for p in ACCENTS) + "</article></main><footer>&copy; "
+                "2026 El Diario</footer></body></html>")
+if importlib.util.find_spec("html2text"):
+    md = engines.html2text_full(ENTITIES)
+    check("434: page.md keeps a page's letters, dashes, quotes and signs written as entities (anunci&oacute; is anunció, "
+          "not anuncio); a non-breaking space stays a space and a bidi mark nothing, as before",
+          all(s in md for s in ENTITY_KEPT), ascii(md))
+    import siteapi                                           # noqa: E402
+    frag = siteapi.md(ENTITIES)
+    check("434: ... and so does a site API's post, which html2text writes too", all(s in frag for s in ENTITY_KEPT),
+          ascii(frag))
+    if importlib.util.find_spec("readability"):
+        rt = engines.readability_text(ACCENTS_PAGE, "https://example.org/eco/fed")
+        check("434: ... and readability's text, which html2text writes", "anunció" in rt and "inflación" in rt
+              and "anuncio que" not in rt, ascii(rt[:160]))
+    else:
+        check.skip("434: ... and readability's text, which html2text writes", "no readability here")
+else:
+    check.skip("434: page.md keeps a page's letters, dashes, quotes and signs written as entities", "no html2text here")
 # Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44);
 # html2text writes the same lone `#` for an empty heading, whose next line is no heading's (welt.de's paragraph)
 QUESTION = ("<!doctype html><html><head><meta charset='utf-8'><title>Q</title></head><body><main><h1 class='q'>"
@@ -1247,6 +1290,7 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
            "/code": (200, {"Content-Type": "text/html; charset=utf-8"}, CODE_PAGE.encode("utf-8")),
            "/cards": (200, {"Content-Type": "text/html; charset=utf-8"}, CARDS_PAGE.encode("utf-8")),
            "/question": (200, {"Content-Type": "text/html; charset=utf-8"}, QUESTION_PAGE.encode("utf-8")),
+           "/accents": (200, {"Content-Type": "text/html; charset=utf-8"}, ACCENTS_PAGE.encode("utf-8")),
            "/headline": (200, {"Content-Type": "text/html; charset=utf-8"}, HEADLINE_PAGE.encode("utf-8")),
            "/tabs": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS.encode("utf-8"))})
 try:
@@ -1571,6 +1615,16 @@ try:
         check("a read: the header says how much stayed out of the text",
               out_kb > 0 and "outside the text" in r.text, "%s B; %s" % (
                   out_kb, [ln for ln in r.text.split("\n")[:8] if "outside" in ln]))
+    # ... and a read of a page that writes its accents as entities: page.md has them, and the block rule finds every
+    # paragraph in the extractor's text - each once, where Emol's came twice, an accentless copy beside it (KNOWN-ISSUES
+    # 434)
+    r = run_read(s.url("/accents"), env={"READ_PAGE_SKIP": "browser"})
+    body, page = r.file("content.md"), r.file("page.md")
+    twice = [k for k in range(1, len(ACCENTS) + 1) if body.count("ACC-%d " % k) != 1]
+    check("434: a read of a page that writes its accents as entities: page.md has them, and content.md each paragraph "
+          "once, with them",
+          not twice and "anunció" in page and "anunció" in body and "anuncio que" not in body,
+          "%s: not once %s | %s" % ((r.manifest.get("content") or {}).get("engine"), twice, ascii(body[:220])))
 
     # the page's headline on top of a text that says neither it nor the page's title (KNOWN-ISSUES 425): Wanderlog's
     # question, in an h1 outside the page's main part, was in no line of content.md
