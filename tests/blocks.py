@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import blockrule                                             # noqa: E402
-from harness import Checks, linear_time, run_read, serve     # noqa: E402
+from harness import LINEAR_RATIO, Checks, linear_time, run_read, serve     # noqa: E402
 
 check = Checks()
 
@@ -369,7 +369,16 @@ LINEAR_M2 = [("image_spans_kept, <!--", readpage_m.image_spans_kept, lambda n: S
              ("variants_shown, a class never closed", tabs_m.variants_shown, lambda n: "<p class='md:hidden'>x</p>"
               + "<a " * n + "<b class='y"),
              ("cell_divs_unwrapped, <!--", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<!--x " * n),
-             ("cell_divs_unwrapped, `<td ` with no `>`", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<td " * n)]
+             ("cell_divs_unwrapped, `<td ` with no `>`", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<td " * n),
+             # every open span was marked at each run of words and each picture, a stack as deep as the page's unclosed
+             # spans; a short form's text was read again for each class value before its `>` (the review of 0.5.4's
+             # third part, m1)
+             ("image_spans_kept, <span> never closed, words in each", readpage_m.image_spans_kept,
+              lambda n: "<img src='a.png'>" + "<span>x " * n),
+             ("image_spans_kept, <span><img> never closed", readpage_m.image_spans_kept,
+              lambda n: "<span><img src='a.png'>" * n),
+             ("variants_shown, tags with no `>` before one text", tabs_m.variants_shown,
+              lambda n: "<a class='md:hidden' " * n + ">" + "w " * n + "</a>")]
 LINEAR_MORE = [("the visible text, <!--", engines.visible_text, lambda n: "<p>x</p>" + "<!--x " * n),
                ("the visible text, `<a ` with no `>`", engines.visible_text, lambda n: "<p>x</p>" + "<a " * n),
                ("the crude text, `<li ` with no `>`", engines.crude_text, lambda n: "<p>x</p>" + "<li " * n),
@@ -387,6 +396,62 @@ for name, cases in (("image_spans_kept, variants_shown and cell_divs_unwrapped",
     lin = [(label, linear_time(fn, make, 1000)) for label, fn, make in cases]
     check("450: n openings never closed take linear time in %s" % name, all(ok for _, (ok, _s) in lin),
           " | ".join("%s: %s" % (label, said) for label, (ok, said) in lin if not ok) or "linear")
+# ... and counted, not timed, the same on any machine: the lines of the skill's code that run and the characters of
+# the page that a slice or a find reads, at n and 4n (the review of 0.5.4's third part, its method). A stack walked at
+# every tag and a text read again for every class value grow with the square whatever a machine's speed; a look of a
+# pattern is C's own and only the timed check sees it
+WORK, SKILL_DIR, IN_SKILL = [0], os.path.normcase(os.path.join(os.path.dirname(HERE), "scripts")) + os.sep, {}
+
+
+class Counted(str):
+    """A page that counts the characters each slice or find of it reads."""
+
+    def __getitem__(self, k):
+        if isinstance(k, slice):
+            a, b, _step = k.indices(len(self))
+            WORK[0] += max(0, b - a)
+        return str.__getitem__(self, k)
+
+    def find(self, sub, *span):
+        i = str.find(self, sub, *span)
+        a = span[0] if span and span[0] is not None else 0
+        b = span[1] if len(span) > 1 and span[1] is not None else len(self)
+        a, b = a + len(self) if a < 0 else a, b + len(self) if b < 0 else b
+        WORK[0] += max(1, (i + len(sub) if i >= 0 else b) - a)
+        return i
+
+
+def skill_lines(frame, event, _arg):
+    name = frame.f_code.co_filename
+    if name not in IN_SKILL:
+        IN_SKILL[name] = os.path.normcase(os.path.abspath(name)).startswith(SKILL_DIR)
+    if not IN_SKILL[name]:
+        return None
+    if event == "line":
+        WORK[0] += 1
+    return skill_lines
+
+
+def counted_linear(fn, make, n=250):
+    """(whether the work of fn on make(4n) is within LINEAR_RATIO of its work on make(n), what was counted)."""
+    work = []
+    for size in (n, 4 * n):
+        page, was = Counted(make(size)), sys.gettrace()
+        WORK[0] = 0
+        sys.settrace(skill_lines)
+        try:
+            fn(page)
+        finally:
+            sys.settrace(was)
+        work.append(WORK[0])
+    ratio = work[1] / max(work[0], 1)
+    return ratio <= LINEAR_RATIO, "%d: %d, %d: %d (ratio %.1f)" % (n, work[0], 4 * n, work[1], ratio)
+
+
+counted = [(label, counted_linear(fn, make)) for label, fn, make in LINEAR_M2 + LINEAR_MORE]
+check("450: ... and counted, not timed: the lines run and the characters read at n and 4n are linear in each of them",
+      all(ok for _, (ok, _s) in counted), " | ".join("%s: %s" % (label, said) for label, (ok, said) in counted
+                                                     if not ok) or "linear")
 
 # ------------------------------------------------ tabs, collapsed sections and selects (KNOWN-ISSUES 256-258)
 # a tab set's labels were dropped with the buttons that hold them, and a hidden panel came with no word of it or

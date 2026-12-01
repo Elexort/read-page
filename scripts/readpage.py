@@ -3340,15 +3340,17 @@ _NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
 def image_spans_kept(html):
     if not html or "<img" not in html.lower():
         return html
-    stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
+    # stack: [open tag's start, its end, a picture inside, words inside]. Only the innermost open span is marked, and a
+    # span that closes hands its marks to the one around it: every open span marked at each run of words and each
+    # picture took the square of a page's unclosed spans (the review of 0.5.4's third part, m1)
+    stack, swaps, pos = [], [], 0
     for start, end, name, closing in tabs.tag_scan(html, _SPAN_RAW, _SPAN_NAMES):
         if stack and start > pos and _NBSP.sub(" ", html[pos:start]).strip():
-            for s in stack:
-                s[3] = True
+            stack[-1][3] = True
         pos = end
         if name == "img":
-            for s in stack:
-                s[2] = True
+            if stack:
+                stack[-1][2] = True
         elif name == "span" and not closing:
             if not html.endswith("/>", start, end):
                 stack.append([start, end, False, False])
@@ -3356,6 +3358,9 @@ def image_spans_kept(html):
             s = stack.pop()
             if s[2] and s[3]:
                 swaps.append((s[0], s[1], start, end))
+            if stack:
+                stack[-1][2] = stack[-1][2] or s[2]
+                stack[-1][3] = stack[-1][3] or s[3]
     if not swaps:
         return html
     edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])

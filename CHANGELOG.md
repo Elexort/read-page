@@ -18,7 +18,10 @@
 - **The rewrites before the extractors read a page in one pass** (KNOWN-ISSUES 450): 16 000 openings never closed -
   `<noscript>`, `<!--`, `<a ` with no `>` - held a read 4.5 to 8 s in each, in the read's own thread. They, the
   page's first <h1> and <title>, the visible and the crude text, the chrome rule's pictures, an SVG's labels and
-  a Lake document find what their patterns found, in time linear in the page.
+  a Lake document find what their patterns found, in time linear in the page. Two kept a square of their own:
+  every open span was marked at each run of words and each picture, and a short form's text was read again for
+  each class value before its `>` - the innermost span is marked now and hands its marks on, and a `>` is
+  decided once. Their work is counted at n and 4n as well as timed, the same on any machine.
 - **The ratio check's own check counts on a clock of its own**: it was timed by `time.sleep`, and GitHub's macOS
   runners stretch a short sleep by a tenth of a second (0.04 s took 0.15), so the floor was reached at a quarter
   of the size and the quadratic stand-in passed for linear - the one red check of all four macOS jobs on dev
