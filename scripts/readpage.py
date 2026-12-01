@@ -3312,6 +3312,47 @@ _NOTE_ID = re.compile(r"(?i)^[\"']?(?:fn|footnote|ref|ftnt|cite|easy-footnote|_f
 _NOTE_TAG = re.compile(r"(?i)footnote|citation|noteref|biblioref")
 
 
+# defuddle takes a <span> that holds a picture for the picture's wrapper and puts the picture in its place, and the
+# span's words go with it: formula1.com's results hold a driver as `<span><span><img></span><span>Kimi</span>
+# <span>Antonelli</span></span>` and a team as `<span><span><img></span>Mercedes</span>`, and its tables came with a
+# picture in each cell and no name (KNOWN-ISSUES 462). Such a span goes to defuddle as a <font>, an inline element
+# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper
+_SPAN_SCAN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|textarea|noscript)\b[^>]*>.*?</\1\s*>"
+                        r"|<(/?)(span|img)\b[^>]*>|<[^>]*>")
+_NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
+
+
+def image_spans_kept(html):
+    if not html or "<img" not in html.lower():
+        return html
+    stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
+    for m in _SPAN_SCAN.finditer(html):
+        if stack and m.start() > pos and _NBSP.sub(" ", html[pos:m.start()]).strip():
+            for s in stack:
+                s[3] = True
+        pos = m.end()
+        name = (m.group(3) or "").lower()
+        if name == "img":
+            for s in stack:
+                s[2] = True
+        elif name == "span" and not m.group(2):
+            if not m.group(0).endswith("/>"):
+                stack.append([m.start(), m.end(), False, False])
+        elif name == "span" and stack:
+            s = stack.pop()
+            if s[2] and s[3]:
+                swaps.append((s[0], s[1], m.start(), m.end()))
+    if not swaps:
+        return html
+    edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])
+    out, at = [], 0
+    for a, b, new in edits:
+        out += [html[at:a], new]
+        at = b
+    out.append(html[at:])
+    return "".join(out)
+
+
 def inline_ids_off(html):
     if not html or " id" not in html:
         return html
@@ -3432,7 +3473,10 @@ def defuddle_start(html, workdir, url=""):
         return _Done("", "off")
     if read_over():
         return _Done("", "the read has ended")    # no CLI after it either (KNOWN-ISSUES 409)
-    page = with_base(inline_ids_off(html), url)
+    # a class that hides under a condition alone (`md:hidden`) out first, and a span of words beside a picture kept as
+    # such: defuddle drops the one as if it were hidden for good and puts the picture alone in the other's place, and
+    # formula1.com's results tables lost every driver's and team's name (KNOWN-ISSUES 462)
+    page = with_base(inline_ids_off(image_spans_kept(tabs.variants_shown(html))), url)
     w = defuddle_worker()
     if w and w.alive():
         return w.submit(page)

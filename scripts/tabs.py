@@ -424,15 +424,50 @@ def _tab_sets(tree, src, page, edits, info):
 
 HIDING = {"hidden", "invisible", "d-none", "is-hidden", "hide", "collapse", "collapsed", "is-collapsed"}
 
+# A class that hides an element under a condition alone - a width (Tailwind's `md:hidden`, `max-lg:hidden`), print,
+# a colour scheme, a hover, a sibling's state: `<variant>:hidden`, `<variant>:invisible`. defuddle drops every one, as
+# if it were `hidden`; such an element is shown at another width or in another state, and is the page's.
+# formula1.com's results name each driver `<span class="max-lg:hidden">Kimi</span> <span class="max-md:hidden">
+# Antonelli</span><span class="md:hidden">ANT</span>`: the table came without a name in it (KNOWN-ISSUES 462).
+# An arbitrary variant (`[&_.x]:hidden`, `group-[.open]:hidden`) defuddle already keeps
+# A pseudo-element's variant (`md:before:hidden`, `after:hidden`) hides the ::before or ::after alone, and the element
+# is shown at every width; yet the elements defuddle has always dropped so are left as they are: on NZZ's article, 14
+# such borders and a header bar given back took defuddle's text from 1 553 words to 231 (another container won)
+_VARIANT_HIDE = re.compile(r"(?i)^[^\s\[\]]+:(?:hidden|invisible)$")
+_PSEUDO = {"before", "after", "placeholder", "file", "marker", "selection", "first-line", "first-letter", "backdrop"}
+_CLASS_ATTR = re.compile(r"""(?is)(<[a-z][^\s/>]*\s(?:[^>]*?\s)?class\s*=\s*)("[^"]*"|'[^']*')""")
+
+
+def variant_hidden(token):
+    """A class token that hides an element under a condition alone (`md:hidden`, `print:hidden`,
+    `group-hover:invisible`) - not a pseudo-element's (`md:before:hidden`)."""
+    return bool(_VARIANT_HIDE.match(token)) and not any(v.lower() in _PSEUDO for v in token.split(":")[:-1])
+
+
+def variants_shown(html):
+    """The page with every conditional hiding class (variant_hidden) taken out of its class attributes - for defuddle,
+    which would drop the element. An element hidden for good (`hidden`, a style, the attribute) stays as it is."""
+    if not html or (":hidden" not in html and ":invisible" not in html):
+        return html
+
+    def one(m):
+        q = m.group(2)
+        toks = q[1:-1].split()
+        kept = [t for t in toks if not variant_hidden(t)]
+        if len(kept) == len(toks):
+            return m.group(0)
+        return m.group(1) + q[0] + " ".join(kept) + q[0]
+    return _CLASS_ATTR.sub(one, html)
+
 
 def _dropped(el):
     """Hidden the way defuddle drops an element (the hidden attribute, aria-hidden, a display:none, the class
-    `hidden`): its text was in no extractor's text before, so the engines are weighed without it."""
+    `hidden`): its text was in no extractor's text before, so the engines are weighed without it. A conditional class
+    (variant_hidden) no longer is: defuddle is given the page without it."""
     style = el.get("style").replace(" ", "").lower()
     cls = [c.lower() for c in el.get("class").split()]
     return ("hidden" in el.attrs or el.get("aria-hidden").lower() == "true" or "display:none" in style
-            or "visibility:hidden" in style or any(c in ("hidden", "invisible") or c.endswith((":hidden", ":invisible"))
-                                                    for c in cls))
+            or "visibility:hidden" in style or any(c in ("hidden", "invisible") for c in cls))
 
 
 def _unhidden(el):

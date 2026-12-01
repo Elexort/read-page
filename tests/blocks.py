@@ -884,6 +884,23 @@ PRICES = ("<!doctype html><html><head><meta charset='utf-8'><title>Prices</title
           "<main><article><h1>Types and prices</h1><p>PRICES-INTRO " + EN * 3 + "</p><h2>JAPAN RAIL PASS prices</h2>"
           "<p>Prices of Exchange Orders</p>" + JR_HTML + "<p>" + JR_NOTE + "</p><p>PRICES-END " + EN * 2 + "</p>"
           "</article></main></body></html>").encode("utf-8")
+# a results table whose names are words beside a picture, in classes that hide them at some widths alone: formula1.com's
+# `<span class="max-lg:hidden">Kimi</span> <span class="max-md:hidden">Antonelli</span><span class="md:hidden">ANT</span>`
+# beside the driver's picture, the team's name beside its logo in one span. defuddle dropped every `x:hidden` element and
+# put the picture alone in a span's place: each row kept two pictures and no name, and the block rule put page.md's copy
+# of the table beside it (STRESS-FINDINGS 51, KNOWN-ISSUES 462)
+F1_ROWS = (("Kimi", "Antonelli", "ANT", "Mercedes", "1:23:58.209"), ("George", "Russell", "RUS", "Mercedes", "+31.476s"),
+           ("Oscar", "Piastri", "PIA", "McLaren", "+33.017s"), ("Max", "Verstappen", "VER", "Red Bull Racing", "+34.254s"),
+           ("Lando", "Norris", "NOR", "McLaren", "+39.131s"), ("Lewis", "Hamilton", "HAM", "Ferrari", "+57.518s"))
+F1 = ("<!doctype html><html><head><meta charset='utf-8'><title>Race result</title></head><body>" + NAV +
+      "<main><h1>QATAR GRAND PRIX 2026 - RACE RESULT</h1><p>F1-INTRO " + EN * 2 + "</p><table><thead><tr><th>Pos.</th>"
+      "<th>Driver</th><th>Team</th><th>Time</th></tr></thead><tbody>"
+      + "".join("<tr><td>%d</td><td><span class='flex gap-px-10 after:block'><span class='photo'><img src='/d%d.webp' "
+                "alt=''></span><span><span class='max-lg:hidden'>%s</span> <span class='max-md:hidden'>%s</span>"
+                "<span class='md:hidden'>%s</span></span></span></td><td><span class='inline-flex'><span class='crest'>"
+                "<img src='/t%d.webp' alt=''></span>%s</span></td><td>%s</td></tr>" % (i + 1, i, a, b, c, i, d, e)
+                for i, (a, b, c, d, e) in enumerate(F1_ROWS))
+      + "</tbody></table><p>F1-END " + EN * 2 + "</p></main></body></html>")
 # a page's <noscript> notes that it needs JavaScript, which a browser with scripts never shows: NVIDIA's sentence was in
 # the text of a whole page (KNOWN-ISSUES 333, 418); a lazy picture's fallback in a <noscript> is the page's
 NOSCRIPT_NVIDIA = ("This site requires Javascript in order to view all its content. Please enable Javascript in order "
@@ -918,6 +935,7 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
                "</h1><noscript><p>Please enable JavaScript to view this page.</p></scr" + chr(0x131) + "pt></noscript><p>"
                "CASEFOLD-BODY " + EN * 3 + "</p><p>" + EN * 3 + "</p></body></html>").encode("utf-8")),
            "/prices": (200, {"Content-Type": "text/html; charset=utf-8"}, PRICES),
+           "/race-result": (200, {"Content-Type": "text/html; charset=utf-8"}, F1.encode("utf-8")),
            "/files": (200, {"Content-Type": "text/html; charset=utf-8"}, FILES.encode("utf-8")),
            "/tabs-long": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS_LONG),
            "/spec": (200, {"Content-Type": "text/html; charset=utf-8"}, SPEC),
@@ -997,6 +1015,19 @@ try:
           and "PRICES-NOTE" in body, "%s: %d, %d, html %s | %s" % (
               eng, body.count("70,000 YEN"), body.count("110,000 YEN"), "<table" in body,
               [ln[:60] for ln in body.split("\n") if "YEN" in ln][:4]))
+    r = run_read(s.url("/race-result"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md")
+    eng = str((r.manifest.get("content") or {}).get("engine") or "")
+    rows_named = [ln for ln in body.split("\n") if ln.startswith("| ") and "Antonelli" in ln]
+    if eng != "defuddle":
+        check.skip("462: a results table names each driver and team once", "not defuddle's text (%s)" % eng)
+    else:
+        check("462: a results table whose names hide at some widths (`max-lg:hidden`) beside a picture in one span: "
+              "each row names its driver and team, the table once",
+              len(rows_named) == 1 and "Kimi Antonelli" in rows_named[0] and "Mercedes" in rows_named[0]
+              and all("%s %s" % (a, b) in body and d in body for a, b, _c, d, _e in F1_ROWS)
+              and body.count("Pos.") == 1,
+              "%s: %d tables, %s" % (eng, body.count("Pos."), [ln[:100] for ln in body.split("\n") if "d0.webp" in ln]))
     r = run_read(s.url("/files"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
     eng = str((r.manifest.get("content") or {}).get("engine") or "")

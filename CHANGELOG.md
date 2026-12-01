@@ -16,6 +16,13 @@
   looked at the read's end just before it came, and spawned after the read had closed its worker, started one nobody
   closed. The look and the spawn are one step under a lock the close takes too.
 
+- **A name shown at another width, or beside a picture, stays in defuddle's text** (KNOWN-ISSUES 462, STRESS-FINDINGS
+  51): formula1.com's results name each driver in spans classed `max-lg:hidden`, `max-md:hidden`, `md:hidden` beside
+  the driver's picture, the team beside its logo in one span; defuddle dropped the first as hidden and put the picture
+  alone in the second's place, so each table came with pictures and no name, and page.md's copy came back beside it.
+  defuddle is now given the page without such conditional classes (a pseudo-element's `md:before:hidden` stays) and
+  with such a span as a `<font>`: the tables name every driver and team, once. On 3 100 saved pages 42 texts changed,
+  most with captions and names beside pictures; Tailwind's sidebar promotion and x.com's log-in bar come back as junk.
 - **A challenge with no body goes to the browser before a reader** (KNOWN-ISSUES 460, STRESS-FINDINGS 50): AWS WAF
   answers EUR-Lex's PDFs with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge` at times; no browser ran, for there
   was no page, and the header started the public readers - Jina's copy of the PDF won, its words split at the line
