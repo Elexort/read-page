@@ -3197,16 +3197,21 @@ def note_charset(manifest, got):
         manifest["signals"]["charset_guess"] = got.charset + (" (doubtful)" if got.doubt else "")
 
 
+def _element_words(html, name):
+    """(where, words) of the page's first <name> - its tags out, its entities read, its spaces folded - or (-1, ""): as
+    `(?is)<name[^>]*>(.*?)</name>` found it, in one look (tabs.first_element, KNOWN-ISSUES 450)."""
+    got = tabs.first_element(html or "", name)
+    if not got:
+        return -1, ""
+    return got[0], re.sub(r"\s+", " ", unescape(tabs.tags_out(html[got[1]:got[2]], ""))).strip()
+
+
 def title_of(html):
-    m = re.search(r"(?is)<title[^>]*>(.*?)</title>", html or "")
-    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip() if m else ""
+    return _element_words(html, "title")[1]
 
 
 def first_heading(html):
-    m = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", html or "")
-    if not m:
-        return ""
-    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", m.group(1)))).strip()
+    return _element_words(html, "h1")[1]
 
 
 _FRONT = re.compile(r"(?s)\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)")
@@ -3324,9 +3329,11 @@ _NOTE_TAG = re.compile(r"(?i)footnote|citation|noteref|biblioref")
 # span's words go with it: formula1.com's results hold a driver as `<span><span><img></span><span>Kimi</span>
 # <span>Antonelli</span></span>` and a team as `<span><span><img></span>Mercedes</span>`, and its tables came with a
 # picture in each cell and no name (KNOWN-ISSUES 462). Such a span goes to defuddle as a <font>, an inline element
-# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper
-_SPAN_SCAN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|textarea|noscript)\b[^>]*>.*?</\1\s*>"
-                        r"|<(/?)(span|img)\b[^>]*>|<[^>]*>")
+# its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper.
+# The page is read in one pass (tabs.tag_scan): the pattern `<!--.*?-->|<(script|...)\b[^>]*>.*?</\1\s*>|...` looked to
+# its end from every comment or raw element never closed - 16 000 unclosed <noscript> held a read 8 s (KNOWN-ISSUES 450)
+_SPAN_RAW = ("script", "style", "template", "textarea", "noscript")
+_SPAN_NAMES = re.compile(r"(?i)<(/?)(span|img)\b")
 _NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
 
 
@@ -3334,22 +3341,21 @@ def image_spans_kept(html):
     if not html or "<img" not in html.lower():
         return html
     stack, swaps, pos = [], [], 0          # stack: [open tag's start, its end, a picture inside, words inside]
-    for m in _SPAN_SCAN.finditer(html):
-        if stack and m.start() > pos and _NBSP.sub(" ", html[pos:m.start()]).strip():
+    for start, end, name, closing in tabs.tag_scan(html, _SPAN_RAW, _SPAN_NAMES):
+        if stack and start > pos and _NBSP.sub(" ", html[pos:start]).strip():
             for s in stack:
                 s[3] = True
-        pos = m.end()
-        name = (m.group(3) or "").lower()
+        pos = end
         if name == "img":
             for s in stack:
                 s[2] = True
-        elif name == "span" and not m.group(2):
-            if not m.group(0).endswith("/>"):
-                stack.append([m.start(), m.end(), False, False])
+        elif name == "span" and not closing:
+            if not html.endswith("/>", start, end):
+                stack.append([start, end, False, False])
         elif name == "span" and stack:
             s = stack.pop()
             if s[2] and s[3]:
-                swaps.append((s[0], s[1], m.start(), m.end()))
+                swaps.append((s[0], s[1], start, end))
     if not swaps:
         return html
     edits = sorted([(a, a + 5, "<font") for a, _b, _c, _d in swaps] + [(c, d, "</font>") for _a, _b, c, d in swaps])
@@ -3378,21 +3384,53 @@ def inline_ids_off(html):
 # diagrams were 13.6 KB of path data, a third of lang_with.html's text. Its labels are the
 # diagram's words, so it becomes one line of them; one without labels (an icon) goes. A code block
 # keeps its markup: there an SVG is the example.
-_SVG = re.compile(r"(?is)<svg\b.*?</svg>")
-_SVG_LABEL = re.compile(r"(?is)<text\b[^>]*>(.*?)</text>")
+# An <svg> is `<svg\b.*?</svg>` and a label `<text\b[^>]*>(.*?)</text>`, each read in one pass: the lazy groups looked to
+# the text's end from every one never closed (KNOWN-ISSUES 450)
+_SVG_HEAD, _SVG_END = re.compile(r"(?i)<svg\b"), re.compile(r"(?i)</svg>")
+_SVG_LABEL_HEAD, _SVG_LABEL_END = re.compile(r"(?i)<text\b"), re.compile(r"(?i)</text>")
 _FENCE = re.compile(r"(?m)^[ \t]*(```|~~~)")
+
+
+def _svgs_out(md, one):
+    """`md` with each <svg> given to `one`, to the first </svg> after it; after one never closed none is."""
+    ends, out, pos = tabs.NextAt(md, _SVG_END), [], 0
+    for m in _SVG_HEAD.finditer(md):
+        if m.start() < pos:
+            continue
+        e = ends(m.end())
+        if not e:
+            break
+        out += [md[pos:m.start()], one(md[m.start():e[1]])]
+        pos = e[1]
+    out.append(md[pos:])
+    return "".join(out)
+
+
+def _svg_labels(svg):
+    """What each <text> of an <svg> holds, from its tag's `>` to the first </text> after it."""
+    gts, ends, out, pos = tabs.NextAt(svg, ">"), tabs.NextAt(svg, _SVG_LABEL_END), [], 0
+    for m in _SVG_LABEL_HEAD.finditer(svg):
+        if m.start() < pos:
+            continue
+        g = gts(m.end())
+        e = ends(g[1]) if g else None
+        if not e:
+            break
+        out.append(svg[g[1]:e[0]])
+        pos = e[1]
+    return out
 
 
 def inline_svg_text(md):
     if not md or "<svg" not in md.lower():
         return md
 
-    def one(m):
-        labels = [re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", t))).strip() for t in _SVG_LABEL.findall(m.group(0))]
+    def one(svg):
+        labels = [re.sub(r"\s+", " ", unescape(tabs.tags_out(t, ""))).strip() for t in _svg_labels(svg)]
         labels = [t for t in labels if t]
         return "[diagram: %s]" % " ".join(labels)[:600] if labels else ""
     parts = re.split(r"(?ms)(^[ \t]*(?:```|~~~).*?^[ \t]*(?:```|~~~)[^\n]*$)", md)
-    return "".join(p if _FENCE.match(p or "") else _SVG.sub(one, p) for p in parts)
+    return "".join(p if _FENCE.match(p or "") else _svgs_out(p, one) for p in parts)
 
 
 _DD = {"worker": None, "spawn": None}     # this read's defuddle worker (ddworker.py)
@@ -3682,9 +3720,9 @@ def page_meta(html, url):
 
     if not html:
         return {}
-    mt = re.search(r"(?is)<title[^>]*>(.*?)</title>", html)
+    mt = tabs.first_element(html, "title")          # `<title[^>]*>(.*?)</title>`, in one look (KNOWN-ISSUES 450)
     if mt:
-        out["title"] = clean(mt.group(1), 300)
+        out["title"] = clean(html[mt[1]:mt[2]], 300)
     ml = re.search(r"(?is)<html\b[^>]*\blang\s*=\s*[\"']([^\"']+)", html)
     if ml:
         out["lang"] = clean(ml.group(1), 20)

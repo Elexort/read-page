@@ -23,6 +23,7 @@ by hand; no page lost its first paragraph, and no status or fragment decision ch
 count for the fragment line: readpage adds them). 0.01 s a page, 0.25 s at most (a 1.8 MB page), the parse of the
 HTML most of it. Standard library only.
 """
+import bisect
 import re
 
 import blockrule
@@ -42,7 +43,32 @@ WRAP = 0.3                     # a region holding this share of the text's runs 
 MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
 # a region's text as a reader sees it, a template's included (tabs._text drops what a <template> holds): its tags go
 # in one scan, tabs.strip_tags with <script> and <style> its raw elements
-_IMG_SRC = re.compile(r"""(?is)<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)""")
+_IMG_HEAD = re.compile(r"(?i)<img\b")
+_SRC_AT = re.compile(r"(?is)\ssrc\s*=\s*[\"']")
+_QUOTE = re.compile(r"[\"']")
+
+
+def img_srcs(src):
+    """(start, address) of each picture's src, as `<img\\b[^>]*?\\ssrc\\s*=\\s*["']([^"']+)` found them - in one pass:
+    its lazy group looked to the page's end from every `<img` with no `>` after it (KNOWN-ISSUES 450). A tag's first
+    ` src=` before its `>` whose value is not empty is the one, the address to the next quote of either kind."""
+    attrs = [m.span() for m in _SRC_AT.finditer(src)]
+    if not attrs:
+        return
+    starts, good = [a for a, _b in attrs], [len(attrs)] * (len(attrs) + 1)
+    for k in range(len(attrs) - 1, -1, -1):                    # the next src with a value, from each
+        b = attrs[k][1]
+        good[k] = k if b < len(src) and src[b] not in "\"'" else good[k + 1]
+    gts, pos = tabs.NextAt(src, ">"), 0
+    for m in _IMG_HEAD.finditer(src):
+        if m.start() < pos:
+            continue                                          # inside the last address
+        gt = gts(m.end())
+        k = good[bisect.bisect_left(starts, m.end())]
+        if k < len(attrs) and attrs[k][0] < (gt[0] if gt else len(src)):
+            q = _QUOTE.search(src, attrs[k][1])
+            pos = q.start() if q else len(src)
+            yield m.start(), src[attrs[k][1]:pos]
 
 
 def _regions(tree, src, text_runs):
@@ -108,9 +134,9 @@ class _Page(object):
         self.chrome_runs, self.rest_runs = set(blockrule.runs(cw)), set(blockrule.runs(rw))
         self.chrome_words, self.rest_words = " %s " % " ".join(cw), " %s " % " ".join(rw)
         self.chrome_pics, self.rest_pics = set(), set()
-        for m in _IMG_SRC.finditer(src):
-            url = pictures.resolve(tabs.unescape(m.group(1)), base)
-            (self.chrome_pics if any(a <= m.start() < b for a, b in spans) else self.rest_pics).add(url)
+        for at, address in img_srcs(src):
+            url = pictures.resolve(tabs.unescape(address), base)
+            (self.chrome_pics if any(a <= at < b for a, b in spans) else self.rest_pics).add(url)
 
 
 def _literal(b):

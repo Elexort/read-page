@@ -14,6 +14,8 @@ import re
 import urllib.parse
 from html import escape, unescape
 
+import tabs                                                   # its one-pass looks at a page (NextAt)
+
 _START = re.compile(r"""(['"`])<!doctype lake>""", re.I)
 # the element a Lake viewer draws into, still empty: an id or a class that starts with its names (lark, lake)
 _HOST = re.compile(r"""(?is)<(div|section|article)\b[^>]*?\b(?:id|class)\s*=\s*["'](?:[^"']*\s)?(?:lark|lake)[\w-]*"""
@@ -21,7 +23,10 @@ _HOST = re.compile(r"""(?is)<(div|section|article)\b[^>]*?\b(?:id|class)\s*=\s*[
 _ESCAPE = re.compile(r"\\(u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|\r\n|[\s\S])")
 _SIMPLE = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0",
            "\n": "", "\r": "", "\r\n": "", "\u2028": "", "\u2029": ""}
-_CARD = re.compile(r"(?is)<card\b([^>]*?)(?:/>|>(.*?)</card\s*>)")
+# a card: `<card\b([^>]*?)(?:/>|>(.*?)</card\s*>)`, read in one pass (_cards_out); the pattern's lazy group looked to the
+# document's end from every card never closed (KNOWN-ISSUES 450)
+_CARD_HEAD, _CARD_END = re.compile(r"(?i)<card\b"), re.compile(r"(?i)</card\s*>")
+_HOST_HEAD = re.compile(r"(?i)<(div|section|article)\b")
 LIMIT = 4 * 1024 * 1024          # characters of a script string: past it the document is not read
 _CJK = "぀-ヿ㐀-䶿一-鿿豈-﫿가-힯"
 _WORDS = re.compile(r"([%s]+)|[^\W_%s]+" % (_CJK, _CJK))
@@ -74,8 +79,50 @@ def _value(attrs):
     return got if isinstance(got, dict) else {}
 
 
-def _card(m):
-    attrs = m.group(1) or ""
+def _cards_out(lake):
+    """`lake` with each card the tag it stands for (_card). A card's tag runs to its first `>`: a `/>` there closes it,
+    else the first </card> after it does; a tag with neither is no card, and a later one may be."""
+    gts, ends, out, pos = tabs.NextAt(lake, ">"), tabs.NextAt(lake, _CARD_END), [], 0
+    for m in _CARD_HEAD.finditer(lake):
+        if m.start() < pos:
+            continue                                          # inside the card just read
+        g = gts(m.end())
+        if not g:
+            break
+        if g[0] > m.end() and lake[g[0] - 1] == "/":
+            attrs, inner, end = lake[m.end():g[0] - 1], None, g[1]
+        else:
+            e = ends(g[1])
+            if not e:
+                continue
+            attrs, inner, end = lake[m.end():g[0]], lake[g[1]:e[0]], e[1]
+        out += [lake[pos:m.start()], _card(attrs, inner)]
+        pos = end
+    out.append(lake[pos:])
+    return "".join(out)
+
+
+def _host(html):
+    """_HOST's first match, its heads tried in one pass: a head whose tag ends at the `>` of one tried before, by the
+    same name, finds nothing that one did not - the pattern looked to the page's end from every head with no `>` after
+    it (KNOWN-ISSUES 450)."""
+    gts, tried = tabs.NextAt(html, ">"), set()
+    for m in _HOST_HEAD.finditer(html):
+        g = gts(m.end())
+        if not g:
+            return None
+        key = (g[0], m.group(1).lower())
+        if key in tried:
+            continue
+        tried.add(key)
+        found = _HOST.match(html, m.start())
+        if found:
+            return found
+    return None
+
+
+def _card(attrs, inner):
+    attrs = attrs or ""
     name = (re.search(r"""\bname\s*=\s*["']([^"']*)""", attrs) or [None, ""])[1].lower()
     inline = bool(re.search(r"""\btype\s*=\s*["']inline""", attrs))
     v = _value(attrs)
@@ -96,14 +143,14 @@ def _card(m):
     if v.get("src"):
         label = v.get("name") or v.get("title") or v.get("src")
         return '<a href="%s">%s</a>' % (escape(str(v["src"]), True), escape(str(label)))
-    return m.group(2) or ""
+    return inner or ""
 
 
 def to_html(lake):
     """Lake's HTML as plain HTML: its doctype and meta tags out, each card the tag it stands for (a code block, a
     picture, a table's own HTML, a rule, a file's link); a card of another kind keeps only what it holds."""
     lake = re.sub(r"(?is)<!doctype lake>|<meta\b[^>]*>", "", lake or "")
-    return _CARD.sub(_card, lake)
+    return _cards_out(lake)
 
 
 def drawn(html, doc_from=None):
@@ -114,7 +161,7 @@ def drawn(html, doc_from=None):
     start = _START.search(src or "") if html else None
     if not start:
         return html, False
-    host = _HOST.search(html)
+    host = _host(html)
     if not host:
         return html, False
     body = to_html(document(src, start))

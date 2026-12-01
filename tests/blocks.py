@@ -259,6 +259,135 @@ check("... the unwrapping is linear and keeps a heading left open as it is",
       unwrap("<h2><div>A</div><br>B</h2>") == "<h2>A  B</h2>" and unwrap(odd) == "<h2>open<p>x</p><h3>A B</h3><p>text</p>"
       and unwrap("<h1>" * 3000 + "x") == "<h1>" * 3000 + "x", "%r" % (unwrap(odd),))
 
+# ------------------------------------------------ the rewrites before the extractors, in one pass (KNOWN-ISSUES 450)
+# A lazy group of their patterns ran to the page's end from every opening never closed, the square of such openings:
+# 16 000 unclosed <noscript> held a read 8 s before defuddle (image_spans_kept), `<a ` with no `>` 4.5 s
+# (variants_shown), <!-- 4.7 s before trafilatura (cell_divs_unwrapped) - the review of 0.5.4's first part, M2 -, and
+# so did the visible text's comments and tags (every read weighs it), the crude text's, the chrome rule's pictures, an
+# SVG's labels in a text, a Lake document's cards and its host. One pass each; each finds what its pattern found
+import random                                                # noqa: E402
+import lake                                                  # noqa: E402
+import readpage as readpage_m                                # noqa: E402
+import sitechrome as sitechrome_m                            # noqa: E402
+import tabs as tabs_m                                        # noqa: E402
+OLD_SPAN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|textarea|noscript)\b[^>]*>.*?</\1\s*>"
+                      r"|<(/?)(span|img)\b[^>]*>|<[^>]*>")
+OLD_CELL = re.compile(r"(?is)<!--.*?-->|<(/?)(td|th|div|p|ul|ol|li|dl|table|tr|h[1-6]|pre|blockquote|section|article"
+                      r"|header|footer|nav|aside|figure|form|fieldset|details|hr|main|address|a)\b[^>]*>")
+OLD_CLASS = re.compile(r"""(?is)(<[a-z][^\s/>]*\s(?:[^>]*?\s)?class\s*=\s*)("[^"]*"|'[^']*')""")
+OLD_IMG = re.compile(r"""(?is)<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)""")
+OLD_SVG, OLD_LABEL = re.compile(r"(?is)<svg\b.*?</svg>"), re.compile(r"(?is)<text\b[^>]*>(.*?)</text>")
+OLD_CARD = re.compile(r"(?is)<card\b([^>]*?)(?:/>|>(.*?)</card\s*>)")
+PIECES = ["<", ">", "/>", "<!--", "-->", "<span", "<SPAN ", "</span>", "<img src='a.png'>", "<img ", " src=", "<script>",
+          "</script >", "<noscript>", "</noscript>", "<textarea>", "<td>", "<td ", "</td>", "<div>", "</div>", "<th>",
+          "<a href='/x'>", "</a>", "<p>", "<li ", "<li>", " class=", "'md:hidden x'", "\"max-lg:hidden\"", "'", "\"",
+          "<svg ", "</svg>", "<text>", "</text>", "<card ", "</card>", "<div id='lark-x'>", "</div >", "x", " ", "\n", "y z"]
+rnd = random.Random(450)
+fuzz = ["".join(rnd.choice(PIECES) for _ in range(rnd.randint(1, 40))) for _ in range(600)]
+SCAN_SAMPLES = [
+    "<p><span><img src='a.png'> Kimi</span></p>", "<!-- c -->d<!-- e", "<!--->x-->y", "<!-->z", "<>x<a", "<a<b>c",
+    "a < b > c", "<", ">", "<<>>", "<noscript>n<span>s</span></noscript><span><img src=x>w</span>",
+    "<NOSCRIPT>k</noscript >m", "<script>a</script >b<script>c", "<textarea><img src=y></textarea>t",
+    "<template>u<template>v</template>w", "<span/><SPAN>x<IMG SRC=z></Span>", "<spanx>q</spanx><span-a>r</span-a>",
+    "<img alt='<div>'>o", "<td><div><a href='/x'>x</a></div></td>", "<TD><DIV><A HREF=y>y</A></DIV></TD><th><div>z</div></th>",
+    "<table><tr><td><div><span>a</span><span><a href='/b'>b</a></span></div></td></tr></table><!--",
+    "<div class='md:hidden x'>a</div><a class=\"max-lg:hidden\">b</a><b class='y'>c", "<a title='x>y' class='md:hidden'>t</a>",
+    "<a  class = 'md:hidden'>u</a><a\tclass='a b'>v</a>", "<div class='a\" class=\"md:hidden'>w</div>",
+    "<a class=\"x <b class='md:hidden'>c</b>", "<img src=''><img  src=\"a.png\" alt=x><img alt=y src='b.png'><IMG\nSRC=\"c.png\">",
+    "<img src='d.png", "<img class=x>t<img src='e.png'>", "<li class=a>one<li>two</li><LI>three",
+    "<svg><text>A</text><text x='1'>B<tspan>C</tspan></text></svg> <svg>x", "<SVG><TEXT>D</TEXT></svg>",
+    "<card name='hr'/><card name='codeblock'>inner</card><card>open", "<card/>a<card x/>b<card y>c</card >d",
+    "<div id='lark-content'></div>", "<section class='x lake-viewer'>  </section>", "<div class='lark'>full</div>",
+    "<div x <section class='lark'></section>", "<article id=\"lake-a b\" >\n</article>"] + fuzz
+
+
+def old_spans(h):
+    return [(m.start(), m.end(), (m.group(3) or "").lower(), bool(m.group(2))) for m in OLD_SPAN.finditer(h)]
+
+
+def new_spans(h):
+    return [(s, e, n if n in ("span", "img") else "", c if n in ("span", "img") else False)
+            for s, e, n, c in tabs_m.tag_scan(h, readpage_m._SPAN_RAW, readpage_m._SPAN_NAMES)]
+
+
+def old_cells(h):
+    return [(m.start(), m.end(), (m.group(2) or "").lower(), bool(m.group(1))) for m in OLD_CELL.finditer(h)]
+
+
+def new_cells(h):
+    return [(s, e, "" if n == "!" else n, c) for s, e, n, c in tabs_m.tag_scan(h, (), engines._CELL_NAMES, generic=False)]
+
+
+def old_svg(h):
+    return OLD_SVG.sub(lambda m: "[%s]" % "|".join(OLD_LABEL.findall(m.group(0))), h)
+
+
+def new_svg(h):
+    return readpage_m._svgs_out(h, lambda s: "[%s]" % "|".join(readpage_m._svg_labels(s)))
+
+
+def old_host(h):
+    m = lake._HOST.search(h)
+    return m.span() if m else None
+
+
+def new_host(h):
+    m = lake._host(h)
+    return m.span() if m else None
+
+
+SCANS = [("image_spans_kept's", old_spans, new_spans), ("cell_divs_unwrapped's", old_cells, new_cells),
+         ("variants_shown's", lambda h: [m.span(2) for m in OLD_CLASS.finditer(h)], lambda h: list(tabs_m.class_values(h))),
+         ("the comments'", lambda h: re.sub(r"(?s)<!--.*?-->", " ", h), lambda h: tabs_m.comments_out(h)),
+         ("the tags'", lambda h: re.sub(r"<[^>]+>", " ", h), lambda h: tabs_m.tags_out(h)),
+         ("the crude text's <li>", lambda h: re.sub(r"(?i)<li[^>]*>", "\n- ", h),
+          lambda h: tabs_m.tags_out(h, "\n- ", engines._LI_HEAD, 0)),
+         ("the chrome rule's pictures", lambda h: [(m.start(), m.group(1)) for m in OLD_IMG.finditer(h)],
+          lambda h: list(sitechrome_m.img_srcs(h))),
+         ("an SVG's", old_svg, new_svg),
+         ("a Lake document's cards", lambda h: OLD_CARD.sub(lambda m: lake._card(m.group(1), m.group(2)), h),
+          lambda h: lake._cards_out(h)),
+         ("a Lake page's host", old_host, new_host)]
+differ = []
+for label, old, new in SCANS:
+    def same(x, old=old, new=new):
+        try:
+            return old(x) == new(x)
+        except Exception:                                # noqa: BLE001  - a scan the code before it has not
+            return False
+    bad = [x for x in SCAN_SAMPLES + ["".join(SCAN_SAMPLES)] if not same(x)]
+    if bad:
+        differ.append("%s on %r" % (label, bad[0][:60]))
+check("450: the one-pass scans find what their patterns found, on 40 samples and 600 made of their pieces",
+      not differ, "; ".join(differ)[:300])
+SPAN_PAGE, CELL_PAGE = "<p><span><img src='a.png'> Kimi</span></p>", "<table><tr><td><div><a href='/x'>x</a></div></td></tr></table>"
+LINEAR_M2 = [("image_spans_kept, <!--", readpage_m.image_spans_kept, lambda n: SPAN_PAGE + "<!--x " * n),
+             ("image_spans_kept, <noscript>", readpage_m.image_spans_kept, lambda n: SPAN_PAGE + "<noscript>x " * n),
+             ("image_spans_kept, `<a ` with no `>`", readpage_m.image_spans_kept, lambda n: SPAN_PAGE + "<a " * n),
+             ("variants_shown, `<a ` with no `>`", tabs_m.variants_shown, lambda n: "<div class='md:hidden'>x</div>"
+              + "<a " * n),
+             ("variants_shown, a class never closed", tabs_m.variants_shown, lambda n: "<p class='md:hidden'>x</p>"
+              + "<a " * n + "<b class='y"),
+             ("cell_divs_unwrapped, <!--", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<!--x " * n),
+             ("cell_divs_unwrapped, `<td ` with no `>`", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<td " * n)]
+LINEAR_MORE = [("the visible text, <!--", engines.visible_text, lambda n: "<p>x</p>" + "<!--x " * n),
+               ("the visible text, `<a ` with no `>`", engines.visible_text, lambda n: "<p>x</p>" + "<a " * n),
+               ("the crude text, `<li ` with no `>`", engines.crude_text, lambda n: "<p>x</p>" + "<li " * n),
+               ("the chrome rule's pictures, `<img ` with no `>`", getattr(sitechrome_m, "img_srcs", None) and (
+                lambda h: list(sitechrome_m.img_srcs(h))) or (lambda h: [m.group(1) for m in OLD_IMG.finditer(h)]),
+                lambda n: "<img src='a.png'>" + "<img " * n),
+               ("an SVG, never closed", readpage_m.inline_svg_text, lambda n: "<svg><text>A</text></svg>" + "<svg x " * n),
+               ("an SVG's labels, never closed", readpage_m.inline_svg_text, lambda n: "<svg>" + "<text>x " * n + "</svg>"),
+               ("a Lake document's cards, never closed", lake.to_html, lambda n: "<card name='hr'/>" + "<card x>y " * n),
+               ("a Lake page's host, `<div ` with no `>`", getattr(lake, "_host", None) or lake._HOST.search,
+                lambda n: "<p>x</p>" + "<div " * n)]
+for name, cases in (("image_spans_kept, variants_shown and cell_divs_unwrapped", LINEAR_M2),
+                    ("the visible and the crude text, the chrome rule's pictures, an SVG in a text and a Lake document",
+                     LINEAR_MORE)):
+    lin = [(label, linear_time(fn, make, 1000)) for label, fn, make in cases]
+    check("450: n openings never closed take linear time in %s" % name, all(ok for _, (ok, _s) in lin),
+          " | ".join("%s: %s" % (label, said) for label, (ok, said) in lin if not ok) or "linear")
+
 # ------------------------------------------------ tabs, collapsed sections and selects (KNOWN-ISSUES 256-258)
 # a tab set's labels were dropped with the buttons that hold them, and a hidden panel came with no word of it or
 # not at all: each is a marker now, its state and its name, a hidden panel's text under its own
@@ -949,6 +1078,16 @@ F1 = ("<!doctype html><html><head><meta charset='utf-8'><title>Race result</titl
                 "<img src='/t%d.webp' alt=''></span>%s</span></td><td>%s</td></tr>" % (i + 1, i, a, b, c, i, d, e)
                 for i, (a, b, c, d, e) in enumerate(F1_ROWS))
       + "</tbody></table><p>F1-END " + EN * 2 + "</p></main></body></html>")
+# a page that writes a block twice, for a phone and for a desktop: X's top bar (`sm:hidden`, its log-in links
+# `lg:hidden`) beside the desktop's, Cumhuriyet's subtitle `lg:hidden` beside `hidden lg:block`. Taking every
+# conditional class out gave both to defuddle, and the text held them twice (the review of 0.5.4's first part, M3;
+# KNOWN-ISSUES 451): what a desktop hides stays hidden
+TWICE_BAR = "<h2>TWICE-BAR Post</h2><div class='lg:hidden'><a href='/i/login'>Log in</a> <a href='/i/signup'>Sign up</a></div>"
+TWICE = ("<!doctype html><html><head><meta charset='utf-8'><title>Jack on X</title></head><body><main>"
+         "<div class='sm:hidden flex'>" + TWICE_BAR + "</div><div class='flex'>" + TWICE_BAR + "</div><article>"
+         "<h1>Jack's first post</h1><h2 class='text-xl lg:hidden'>TWICE-SUB The subtitle a phone shows under the "
+         "picture of the street.</h2><h2 class='hidden lg:block'>TWICE-SUB The subtitle a phone shows under the picture "
+         "of the street.</h2><p>TWICE-BODY " + EN * 4 + "</p><p>" + EN * 4 + "</p></article></main></body></html>")
 # a page's <noscript> notes that it needs JavaScript, which a browser with scripts never shows: NVIDIA's sentence was in
 # the text of a whole page (KNOWN-ISSUES 333, 418); a lazy picture's fallback in a <noscript> is the page's
 NOSCRIPT_NVIDIA = ("This site requires Javascript in order to view all its content. Please enable Javascript in order "
@@ -994,6 +1133,7 @@ s = serve({"/guide": (200, {"Content-Type": "text/html; charset=utf-8"}, HTML),
                "CASEFOLD-BODY " + EN * 3 + "</p><p>" + EN * 3 + "</p></body></html>").encode("utf-8")),
            "/prices": (200, {"Content-Type": "text/html; charset=utf-8"}, PRICES),
            "/race-result": (200, {"Content-Type": "text/html; charset=utf-8"}, F1.encode("utf-8")),
+           "/twice": (200, {"Content-Type": "text/html; charset=utf-8"}, TWICE.encode("utf-8")),
            "/files": (200, {"Content-Type": "text/html; charset=utf-8"}, FILES.encode("utf-8")),
            "/tabs-long": (200, {"Content-Type": "text/html; charset=utf-8"}, TABS_LONG),
            "/spec": (200, {"Content-Type": "text/html; charset=utf-8"}, SPEC),
@@ -1088,6 +1228,31 @@ try:
               and all("%s %s" % (a, b) in body and d in body for a, b, _c, d, _e in F1_ROWS)
               and body.count("Pos.") == 1,
               "%s: %d tables, %s" % (eng, body.count("Pos."), [ln[:100] for ln in body.split("\n") if "d0.webp" in ln]))
+    # a desktop's view: a class that hides at its width stays (`sm:`, `md:`, `lg:`, `xl:`, `max-2xl:` - every condition
+    # one a desktop meets), any other goes - a phone's width, 2xl, a state, print, a colour scheme (KNOWN-ISSUES 451)
+    toks = ["sm:hidden", "md:hidden", "lg:hidden", "xl:hidden", "2xl:hidden", "max-sm:hidden", "max-md:hidden",
+            "max-lg:hidden", "max-xl:hidden", "max-2xl:hidden", "print:hidden", "dark:hidden", "group-hover:hidden",
+            "md:dark:hidden", "lg:max-xl:hidden", "sm:md:hidden", "md:before:hidden", "MD:Hidden", "lg:invisible", "flex"]
+    left = re.search(r"class='([^']*)'", tabs.variants_shown("<div class='%s'><p>x</p></div>" % " ".join(toks))
+                     ).group(1).split()
+    leaf = tabs.variants_shown("<td><span class='max-lg:hidden'>Kimi</span> <span class='md:hidden'>ANT</span></td>")
+    check("451: what a desktop hides stays hidden: `sm:`, `md:`, `lg:`, `xl:` and `max-2xl:hidden` stay in a block's "
+          "class, a phone's width, 2xl, a state, print and a colour scheme go; a name's short form of two words at most "
+          "is shown, as page.md has it",
+          left == ["sm:hidden", "md:hidden", "lg:hidden", "xl:hidden", "max-2xl:hidden", "sm:md:hidden",
+                   "md:before:hidden", "MD:Hidden", "lg:invisible", "flex"] and ":hidden" not in leaf, "%s | %s" % (
+              left, leaf))
+    r = run_read(s.url("/twice"), env={"READ_PAGE_SKIP": "browser"})
+    body = r.file("content.md") or ""
+    eng = str((r.manifest.get("content") or {}).get("engine") or "")
+    if eng != "defuddle":
+        check.skip("451: a block a page writes for a phone and for a desktop is in the text once",
+                   "not defuddle's text (%s): the others read no class" % eng)
+    else:
+        check("451: a block a page writes for a phone and for a desktop is in defuddle's text once - a top bar, a "
+              "subtitle", body.count("TWICE-SUB") == 1 and body.count("TWICE-BAR") <= 1 and body.count("Sign up") <= 1
+              and "TWICE-BODY" in body, "%s: sub %d, bar %d, sign up %d" % (
+                  eng, body.count("TWICE-SUB"), body.count("TWICE-BAR"), body.count("Sign up")))
     r = run_read(s.url("/files"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
     eng = str((r.manifest.get("content") or {}).get("engine") or "")

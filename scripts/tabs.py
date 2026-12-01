@@ -31,6 +31,7 @@ its text goes to the block rule (`links`). A table whose header cell holds two b
 own (Groq's plans). A hidden panel longer than PANEL_LIMIT stays in page.md: the text's marker says where.
 Standard library only; a page over MAX_HTML is left as it is.
 """
+import bisect
 import hashlib
 import re
 from html import unescape
@@ -191,6 +192,137 @@ def strip_tags(h, raw=("script", "style", "template")):
         out += [h[pos:p], " "]
         pos = to
     return "".join(out) + h[pos:]
+
+
+class NextAt(object):
+    """Where `what` (a string or a pattern) first stands at or after a point, for points that only grow: a look starts
+    where the last one stopped, so each place of a page is looked at once in all. The lazy groups of the patterns this
+    stands in for looked to the page's end from every opening never closed - 16 000 unclosed `<noscript>` held a read
+    8 s before defuddle (KNOWN-ISSUES 450, the fourth time after merge 1's M4, merge 3's M3 and row 356).
+    Returns (start, end), or None when there is none."""
+
+    def __init__(self, h, what):
+        self.h, self.what, self.at, self.got = h, what, None, None
+
+    def __call__(self, start):
+        if self.at is not None and start >= self.at and (self.got is None or self.got[0] >= start):
+            return self.got
+        if isinstance(self.what, str):
+            i = self.h.find(self.what, start)
+            got = (i, i + len(self.what)) if i >= 0 else None
+        else:
+            m = self.what.search(self.h, start)
+            got = m.span() if m else None
+        self.at, self.got = start, got
+        return got
+
+
+_RAW_HEADS, _RAW_CLOSINGS = {}, {}
+
+
+def tag_scan(h, raw=(), names=None, generic=True):
+    """Each comment, raw element and tag of `h`, in order, as (start, end, name, closing): what the pattern
+    `<!--.*?-->|<(RAW)\\b[^>]*>.*?</\\1\\s*>|<(/?)(NAMES)\\b[^>]*>|<[^>]*>` finds, in one pass (NextAt). `name` is "!" for
+    a comment, the element's name for a raw one taken whole, a tag's for one `names` (a pattern of `<(/?)(...)\\b`)
+    knows, "" for any other; `closing` says it is a `</`. A comment goes to the first `-->` after it, a raw element to
+    the first closing of its name; one never closed is a tag alone, to its first `>`, as the pattern had it. With
+    `generic` False another tag is no match: the scan goes on inside it, as `<!--.*?-->|<(/?)(NAMES)\\b[^>]*>` did."""
+    key = tuple(raw)
+    if raw and key not in _RAW_HEADS:
+        _RAW_HEADS[key] = re.compile(r"(?i)<(%s)\b" % "|".join(raw))
+    raw_head = _RAW_HEADS.get(key) if raw else None
+    ends, gts, closings = NextAt(h, "-->"), NextAt(h, ">"), {}
+    p = h.find("<")
+    while p >= 0:
+        got = None
+        if h.startswith("<!--", p):
+            e = ends(p + 4)
+            if e:
+                got = (p, e[1], "!", False)
+        if got is None and raw_head is not None:
+            r = raw_head.match(h, p)
+            g = gts(p + 1) if r else None
+            if g:
+                name = r.group(1).lower()
+                if name not in _RAW_CLOSINGS:
+                    _RAW_CLOSINGS[name] = re.compile(r"(?i)</%s\s*>" % re.escape(name))
+                if name not in closings:
+                    closings[name] = NextAt(h, _RAW_CLOSINGS[name])
+                c = closings[name](g[1])
+                if c:
+                    got = (p, c[1], name, False)
+        if got is None and names is not None:
+            n = names.match(h, p)
+            g = gts(p + 1) if n else None
+            if g:
+                got = (p, g[1], n.group(2).lower(), bool(n.group(1)))
+        if got is None and generic:
+            g = gts(p + 1)
+            if g:
+                got = (p, g[1], "", h.startswith("</", p))
+        if got is None:
+            p = h.find("<", p + 1)
+            continue
+        yield got
+        p = h.find("<", got[1])
+
+
+_LT = re.compile("<")
+_FIRSTS = {}
+
+
+def first_element(h, name):
+    """(start, inner start, inner end) of the first `<name[^>]*>(.*?)</name>` of `h`, as re.search found it, or None -
+    in one look. The search tried every `<name` to the page's end when no closing followed: a page of 16 000 unclosed
+    <h1> or <title> cost every wall check its square (KNOWN-ISSUES 450). The first opening decides: one with no `>`
+    after it, or no closing after that, leaves none to a later one."""
+    if name not in _FIRSTS:
+        _FIRSTS[name] = (re.compile(r"(?i)<" + re.escape(name)), re.compile(r"(?i)</%s>" % re.escape(name)))
+    head, end = _FIRSTS[name]
+    m = head.search(h or "")
+    g = h.find(">", m.end()) if m else -1
+    e = end.search(h, g + 1) if g >= 0 else None
+    return (m.start(), g + 1, e.start()) if e else None
+
+
+def tags_out(h, by=" ", head=_LT, least=1):
+    """`h` with each tag `by`, as `re.sub(head + "[^>]{least,}>", by, h)` did (`<[^>]+>` by default) - in one pass:
+    from every `<` with no `>` after it the pattern's engine went to the end of the page and back, the square of such
+    openings (KNOWN-ISSUES 450). A tag runs from its head to the first `>` after it; after a head with no `>` after it
+    no other has one."""
+    if not h or ">" not in h:
+        return h
+    out, pos = [], 0
+    for m in head.finditer(h):
+        if m.start() < pos:
+            continue                                    # inside the tag just taken out
+        g = h.find(">", m.end())
+        if g < 0:
+            break
+        if g - m.end() < least:
+            continue                                    # `<>`: no tag, the scan goes on
+        out += [h[pos:m.start()], by]
+        pos = g + 1
+    out.append(h[pos:])
+    return "".join(out)
+
+
+def comments_out(h, by=" "):
+    """`h` with each comment `by`, as `re.sub(r"(?s)<!--.*?-->", by, h)` - in one pass: the pattern looked to the end
+    for every `<!--` never closed (the visible text's and the crude text's, KNOWN-ISSUES 450). After one never closed
+    no other is: none has a `-->` after it."""
+    if "<!--" not in h:
+        return h
+    out, pos = [], 0
+    while True:
+        p = h.find("<!--", pos)
+        e = h.find("-->", p + 4) if p >= 0 else -1
+        if e < 0:
+            break
+        out += [h[pos:p], by]
+        pos = e + 3
+    out.append(h[pos:])
+    return "".join(out)
 
 
 def _text(src, el, outer=False):
@@ -435,7 +567,11 @@ HIDING = {"hidden", "invisible", "d-none", "is-hidden", "hide", "collapse", "col
 # such borders and a header bar given back took defuddle's text from 1 553 words to 231 (another container won)
 _VARIANT_HIDE = re.compile(r"(?i)^[^\s\[\]]+:(?:hidden|invisible)$")
 _PSEUDO = {"before", "after", "placeholder", "file", "marker", "selection", "first-line", "first-letter", "backdrop"}
-_CLASS_ATTR = re.compile(r"""(?is)(<[a-z][^\s/>]*\s(?:[^>]*?\s)?class\s*=\s*)("[^"]*"|'[^']*')""")
+# a tag's class attribute, as `(<[a-z][^\s/>]*\s(?:[^>]*?\s)?class\s*=\s*)("[^"]*"|'[^']*')` found it - in one pass:
+# the tag's head, where its name stops, the first ` class=` before the tag's `>`, the quote that closes its value
+_TAG_HEAD = re.compile(r"(?is)<[a-z]")
+_NAME_STOP = re.compile(r"[\s/>]")
+_CLASS_AT = re.compile(r"(?is)\sclass\s*=\s*[\"']")
 
 
 def variant_hidden(token):
@@ -444,30 +580,130 @@ def variant_hidden(token):
     return bool(_VARIANT_HIDE.match(token)) and not any(v.lower() in _PSEUDO for v in token.split(":")[:-1])
 
 
+# The width a page is shown at: the browser tier's window. A page that writes a block twice for two widths - X's top bar
+# for a phone (`sm:hidden`) and for a desktop, Cumhuriyet's subtitle `lg:hidden` beside `hidden lg:block` - gave both to
+# defuddle when every conditional class went, and the text held them twice; on two Spiegel articles the words shown so
+# tipped the pick from trafilatura to defuddle (the review of 0.5.4's first part, M3; KNOWN-ISSUES 451)
+DESKTOP_WIDTH = 1280
+_SCREENS = {"sm": 640, "md": 768, "lg": 1024, "xl": 1280, "2xl": 1536}       # Tailwind's, each a least width
+
+
+def hidden_on_desktop(token):
+    """A conditional hiding class whose every condition holds at DESKTOP_WIDTH: a least width up to it (`md:hidden`,
+    `lg:hidden`), a most width past it (`max-2xl:hidden`). A desktop's browser hides the element, so defuddle may. Any
+    other condition - a width the desktop is not (`max-lg:hidden`, `2xl:hidden`), a state (`hover`, `group-*`,
+    `peer-*`, `aria-*`), a colour scheme, print, a container's width - is taken not to hold: the element is shown. A site
+    that names its own screens (Spiegel's `sm` is a phone's) loses nothing to it: such a block is defuddle's as before."""
+    if not variant_hidden(token):
+        return False
+    for v in token.lower().split(":")[:-1]:
+        if v in _SCREENS:
+            if _SCREENS[v] > DESKTOP_WIDTH:
+                return False
+        elif v.startswith("max-") and v[4:] in _SCREENS:
+            if _SCREENS[v[4:]] <= DESKTOP_WIDTH:
+                return False
+        else:
+            return False
+    return True
+
+
 def variants_shown(html):
-    """The page with every conditional hiding class (variant_hidden) taken out of its class attributes - for defuddle,
-    which would drop the element. An element hidden for good (`hidden`, a style, the attribute) stays as it is."""
+    """The page with every conditional hiding class (variant_hidden) that a desktop shows taken out of its class
+    attributes - for defuddle, which would drop the element. One that hides it on a desktop (hidden_on_desktop) stays,
+    and so does an element hidden for good (`hidden`, a style, the attribute)."""
     if not html or (":hidden" not in html and ":invisible" not in html):
         return html
+    out, pos = [], 0
+    gts, lts = NextAt(html, ">"), NextAt(html, "<")
+    for a, b in class_values(html):
+        toks = html[a + 1:b - 1].split()
+        leaf, kept = None, []
+        for t in toks:
+            if variant_hidden(t) and hidden_on_desktop(t):
+                if leaf is None:
+                    leaf = _short_leaf(html, b, gts, lts)
+                if leaf:
+                    continue                 # a name's short form: shown, as page.md has it
+            elif variant_hidden(t):
+                continue
+            kept.append(t)
+        if len(kept) != len(toks):
+            out += [html[pos:a + 1], " ".join(kept)]
+            pos = b - 1
+    if not out:
+        return html
+    out.append(html[pos:])
+    return "".join(out)
 
-    def one(m):
-        q = m.group(2)
-        toks = q[1:-1].split()
-        kept = [t for t in toks if not variant_hidden(t)]
-        if len(kept) == len(toks):
-            return m.group(0)
-        return m.group(1) + q[0] + " ".join(kept) + q[0]
-    return _CLASS_ATTR.sub(one, html)
+
+def _short_leaf(html, at, gts, lts):
+    """Whether the element whose class value ends at `at` holds two words at most and no tag before its closing one: a
+    name's short form beside its long ones (formula1.com's "ANT" for Kimi Antonelli, `md:hidden`). A desktop hides it,
+    but page.md holds it, and a table without it read as another table to the block rule, which put page.md's copy
+    beside it; a block the page writes twice (a top bar, a subtitle) is no leaf (KNOWN-ISSUES 451)."""
+    g = gts(at)
+    n = lts(g[1]) if g else None
+    if not n or not html.startswith("</", n[0]):
+        return False
+    return 0 < len(re.findall(r"\w+", unescape(html[g[1]:n[0]]))) <= 2
+
+
+def _closed(html, attrs, closes, j):
+    """Whether the j-th ` class=`'s value closes, its closing quote looked for once (`closes`)."""
+    if j not in closes:
+        closes[j] = html.find(html[attrs[j][1] - 1], attrs[j][1])
+    return closes[j] >= 0
+
+
+def class_values(html):
+    """(start, end) of each tag's class value, its quotes included, in order: what
+    `(<[a-z][^\\s/>]*\\s(?:[^>]*?\\s)?class\\s*=\\s*)("[^"]*"|'[^']*')` matched, in one pass (NextAt). Its lazy group
+    looked to the page's end from every tag with no `>` after it: 16 000 `<a ` held variants_shown 4.5 s (KNOWN-ISSUES
+    450). A tag's name runs to a space, a `/` or a `>`; its first ` class=` before its `>` whose quote closes is the one
+    taken, the value to that quote (a `>` inside it allowed, as the pattern had it); the next tag is looked for past it.
+    The ` class=`s are listed once and looked up by bisection (a `<` inside a tag asks again behind the last look), and
+    each one's closing quote is looked for once: two values of one quote never overlap, and a value never closed is
+    the last of its quote's, so a tag tries three at most."""
+    stops, gts = NextAt(html, _NAME_STOP), NextAt(html, ">")
+    attrs = [m.span() for m in _CLASS_AT.finditer(html)]
+    starts, closes = [a for a, _b in attrs], {}
+    p = html.find("<") if attrs else -1
+    while p >= 0:
+        nxt = p + 1
+        if _TAG_HEAD.match(html, p):
+            stop = stops(p + 2)
+            if stop and html[stop[0]].isspace():
+                gt = gts(stop[0])
+                limit = gt[0] if gt else len(html)
+                # the pattern's optional group comes first: a ` class=` after another space of the tag, in order,
+                # and the one right after the name's own space last
+                k = bisect.bisect_left(starts, stop[0])
+                at_name = k if k < len(attrs) and attrs[k][0] == stop[0] else None
+                j, found = k + (at_name is not None), None
+                while j < len(attrs) and attrs[j][0] < limit:
+                    if _closed(html, attrs, closes, j):
+                        found = j
+                        break
+                    j += 1
+                if found is None and at_name is not None and _closed(html, attrs, closes, at_name):
+                    found = at_name
+                if found is not None:
+                    yield attrs[found][1] - 1, closes[found] + 1
+                    nxt = closes[found] + 1
+        p = html.find("<", nxt)
 
 
 def _dropped(el):
     """Hidden the way defuddle drops an element (the hidden attribute, aria-hidden, a display:none, the class
     `hidden`): its text was in no extractor's text before, so the engines are weighed without it. A conditional class
-    (variant_hidden) no longer is: defuddle is given the page without it."""
+    is when it stays in what defuddle is given - one that hides the element on a desktop (hidden_on_desktop), a
+    pseudo-element's (`md:before:hidden`) -; the others variants_shown takes out."""
     style = el.get("style").replace(" ", "").lower()
     cls = [c.lower() for c in el.get("class").split()]
     return ("hidden" in el.attrs or el.get("aria-hidden").lower() == "true" or "display:none" in style
-            or "visibility:hidden" in style or any(c in ("hidden", "invisible") for c in cls))
+            or "visibility:hidden" in style or any(c in ("hidden", "invisible") or bool(_VARIANT_HIDE.match(c)) and (
+                hidden_on_desktop(c) or not variant_hidden(c)) for c in cls))
 
 
 def _unhidden(el):

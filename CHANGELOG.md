@@ -7,6 +7,15 @@
   ended before its first page - a slow machine's load - planned and timed as on the fastest cores, and said
   nothing of them (a check of it went red on GitHub's macOS 26 runner). They are taken as the model's processes
   say where they run: two processes' load tells.
+- **What a desktop hides stays hidden from defuddle** (KNOWN-ISSUES 451): row 462 gave defuddle a phone's copy of a
+  block beside the desktop's - X's top bar and Cumhuriyet's subtitle came twice, and two Spiegel articles moved to
+  defuddle without their headlines. A conditional class a desktop of 1 280 px meets (`md:hidden`, `lg:hidden`) stays
+  on a block; a phone's, a state's, print's go, and so does a name's short form, so formula1.com's results stay whole.
+  On 2 158 saved pages it touches 86: no block twice (row 462 put one on 3), the pick as before row 462 on all.
+- **The rewrites before the extractors read a page in one pass** (KNOWN-ISSUES 450): 16 000 openings never closed -
+  `<noscript>`, `<!--`, `<a ` with no `>` - held a read 4.5 to 8 s in each, in the read's own thread. They, the
+  page's first <h1> and <title>, the visible and the crude text, the chrome rule's pictures, an SVG's labels and
+  a Lake document find what their patterns found, in time linear in the page.
 - **The ratio check's own check counts on a clock of its own**: it was timed by `time.sleep`, and GitHub's macOS
   runners stretch a short sleep by a tenth of a second (0.04 s took 0.15), so the floor was reached at a quarter
   of the size and the quadratic stand-in passed for linear - the one red check of all four macOS jobs on dev
