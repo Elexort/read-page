@@ -734,6 +734,17 @@ else:
           "OTHER-PANEL" in md_other and md_other.count("· shown · Other]") == 1
           and "[tab · shown · Tab 1]" not in md_other.split("OTHER-PANEL")[0].split("· shown · Other]")[-1],
           repr(md_other[:400]))
+    # ... the page's tabs are walked for that once, when the first such list asks: every list walked the whole page,
+    # the lists times its elements (the review of 0.5.4's tenth part). Each list in a section of its own, so that
+    # the search for its panels stays in it
+
+    def lone_lists(n):
+        return ("<html><body><main><h1>T</h1>" + "".join(
+            "<section><div role='tablist'><button role='tab' aria-selected='true'>A%d</button><button role='tab'>B%d"
+            "</button><div role='tabpanel'><p>words %d</p></div></div></section>" % (i, i, i) for i in range(n))
+            + "</main></body></html>")
+    ok, said = linear_time(tabs.mark, lone_lists, 200)
+    check("466: ... and a page of lists that each hold a lone panel is marked in linear time", ok, said)
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading

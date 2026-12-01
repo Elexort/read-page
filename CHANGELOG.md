@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A page of many tab lists is marked in linear time** (KNOWN-ISSUES 458; the reviewer's tenth part): the tab
+  rule asked whether a place met an edit already by looking at every edit of the page, the square of a page's
+  lists - 3 200 of them took 5.3 s. An edit is kept by the 4 KB stretches it touches: 0.4 s, and every one of
+  2 122 saved pages is marked as before.
 - **An `<h1` in a script's string is no headline** (KNOWN-ISSUES 464): the headline rule took the page's first
   `<h1` wherever its letters stood. A press release of opec.org has no h1 of its own; its search script builds one
   in strings, and the script's words went on top of the release: `# '; resultHtml += ' '; ...`. The page's h1 is

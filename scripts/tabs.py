@@ -423,14 +423,26 @@ def _token(text):
 
 
 class _Edits(object):
+    """The page's edits: (start, end, what stands there instead). `taken` says whether a stretch meets one already,
+    and looks at the edits near it alone - each is kept by the 4 KB stretches it touches. It looked at every edit:
+    a page of 3 200 tab lists asked 30 million times, 5 s of a read (the review of 0.5.4's tenth part)."""
+    STRETCH = 4096
+
     def __init__(self):
         self.rows = []
+        self.near = {}
 
     def add(self, start, end, new):
         self.rows.append((start, end, new))
+        for k in range(start // self.STRETCH, end // self.STRETCH + 1):
+            self.near.setdefault(k, []).append((start, end))
 
     def taken(self, start, end):
-        return any(not (end <= a or start >= b) for a, b, _n in self.rows)
+        for k in range(start // self.STRETCH, end // self.STRETCH + 1):
+            for a, b in self.near.get(k, ()):
+                if not (end <= a or start >= b):
+                    return True
+        return False
 
     def apply(self, src):
         out, pos = [], 0
@@ -449,6 +461,7 @@ def _p(text):
 
 def _tab_sets(tree, src, page, edits, info):
     ids = tree.ids
+    named = None                                         # id -> the tabs that name it, gathered once when asked
     for tl in [e for e in tree.els if e.get("role").lower() == "tablist"]:
         if tl.end is None or _out_of_main(tl) or edits.taken(tl.start, tl.end):
             continue
@@ -486,11 +499,21 @@ def _tab_sets(tree, src, page, edits, info):
         present = [p for p in panels if p is not None]
         held = [d for d in pool if d.end is not None and _inside(d, tl) and id(d) not in used
                 and not any(_inside(d, t) or _inside(t, d) for t in tabs)]
-        # (a panel some tab elsewhere names is another widget's that stands inside this list: kept as every held
-        # panel is, and no tab's of this list - it was marked twice, the other list's and this one's)
-        elsewhere = set(ref for e in tree.els if e.get("role").lower() == "tab" and not any(e is t for t in tabs)
-                        for ref in e.get("aria-controls").split())
-        if not present and len(pool) == 1 and held and held[0].get("id") not in elsewhere:
+        lone = not present and len(pool) == 1 and bool(held)
+        if lone:
+            # (a panel some tab elsewhere names is another widget's that stands inside this list: kept as every
+            # held panel is, and no tab's of this list - it was marked twice, the other list's and this one's.
+            # The page's tabs are walked once, when the first such list asks: for every list, the walk was the
+            # lists times the page's elements - the review of 0.5.4's tenth part)
+            if named is None:
+                named = {}
+                for e in tree.els:
+                    if e.get("role").lower() == "tab":
+                        for ref in e.get("aria-controls").split():
+                            named.setdefault(ref, []).append(e)
+            mine = set(id(t) for t in tabs)
+            lone = not any(id(e) not in mine for e in named.get(held[0].get("id"), ()))
+        if lone:
             # one panel for every tab, named by none, inside the list itself: a script fills it for the tab that is
             # selected, so what it holds is that tab's - the first's where none says. ESPN's standings: four tabs and
             # the panel with both tables in one `role="tablist"` element; the list went whole for its markers, and
