@@ -775,7 +775,22 @@ def _link_target(p):
         here = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
     except (OSError, ValueError):
         return None
-    return real if os.path.normcase(real) != os.path.normcase(here) else None
+    if os.path.normcase(real) != os.path.normcase(here):
+        return real
+    # realpath gives a link back as it is where its target cannot be opened at all - a host that does not answer, a
+    # server that is off (winerror 53; a missing share on a host that answers, 67, it follows): the link's own text then,
+    # \\?\UNC\host\share read as \\host\share (the 0.5.3 candidate's review, M3). A reparse point that is no link (a
+    # cloud file's folder) has no text: none
+    try:
+        to = os.readlink(p)
+    except (OSError, ValueError, AttributeError, NotImplementedError):
+        return None
+    if to.startswith("\\\\?\\UNC\\"):
+        to = "\\\\" + to[len("\\\\?\\UNC\\"):]
+    elif to.startswith("\\\\?\\"):
+        to = to[len("\\\\?\\"):]
+    to = os.path.normpath(os.path.join(os.path.dirname(p), to))
+    return to if os.path.normcase(to) != os.path.normcase(here) else None
 
 
 def _home_objects(d):

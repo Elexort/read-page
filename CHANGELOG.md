@@ -58,7 +58,7 @@
   moved to another drive with `mklink /J`, whose root lets every signed-in user modify what is made there - is looked
   at where it leads, the link too: Windows reads and changes a junction itself, never its folder, so that folder kept
   everyone's Modify, unsaid; it is made the user's alone now, and refused where another account owns it, and the line
-  says that folder. A home that is a link to a folder not there - a share that does not answer, a drive not plugged
+  says that folder. A home that is a link to a folder not there - a share that does not answer, a server that is off, a drive not plugged
   in - is said so, where `--setup` said only that it could not write to the link.
 - **A paid reader is named only where the text is missing or weak** (KNOWN-ISSUES 415): `improve:` named
   FIRECRAWL_API_KEY on every read whose server refused it, whole `ok` texts the browser or Jina got too. It comes on a
