@@ -718,6 +718,8 @@ try:
     body = r.file("content.md") or ""
     tried = (r.manifest.get("chain") or {}).get("tried") or []
     own = body.split("\n", 1)[-1] if "title" in tried else body         # without the line the rule put on top
+    own = re.sub(r"\]\([^)\n]*\)", "]", own)                          # ... and without a link's address: its
+    # nine "words" made twelve of the link's three, and the check passed on the defect (the part-8 review)
     check("465: a stub whose own words are three is empty whatever headline the rule puts on top of it: the status "
           "weighs the words the extractor gave",
           "HHS Vulnerability Disclosure" in body and (status(r) == "empty" or len(re.findall(r"\w+", own)) >= 5),
