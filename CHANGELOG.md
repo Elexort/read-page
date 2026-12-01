@@ -16,6 +16,12 @@
   looked at the read's end just before it came, and spawned after the read had closed its worker, started one nobody
   closed. The look and the spawn are one step under a lock the close takes too.
 
+- **trafilatura keeps a table cell whose words hold a link** (KNOWN-ISSUES 463, STRESS-FINDINGS 52): it takes a short
+  `<div>` with a link among three children, or one mostly a link, for a menu, and Baidu Baike writes every cell so - the
+  laws' names in their row-spanning cells and the contents that held a link came empty, and page.md's copy of the table
+  came back beside the one with holes. Such a cell's div now goes to trafilatura unwrapped: Baidu's tables are whole
+  and once, Wikipedia's infoboxes keep their linked values; five link-farm navboxes, rows of empty cells before, now
+  go whole.
 - **A name shown at another width, or beside a picture, stays in defuddle's text** (KNOWN-ISSUES 462, STRESS-FINDINGS
   51): formula1.com's results name each driver in spans classed `max-lg:hidden`, `max-md:hidden`, `md:hidden` beside
   the driver's picture, the team beside its logo in one span; defuddle dropped the first as hidden and put the picture

@@ -155,6 +155,51 @@ else:
           "beside the HTML)", out.count("70,000 YEN") == 1 and out.count("110,000 YEN") == 1 and "<table" not in out
           and not info.get("restored"), "%d, %d | %s" % (out.count("70,000 YEN"), out.count("110,000 YEN"), info))
 
+# ------------------------------------------------ trafilatura's cells whose words hold a link (KNOWN-ISSUES 463)
+# Baidu Baike writes each cell as `<td><div><span>..</span><span><a>..</a></span>..</div></td>`: trafilatura took a
+# short <div> with three children and a link among them for a menu, and the cell came empty - a law's name in its
+# `<th rowspan>`, the 募役法's content (STRESS-FINDINGS 52); the block rule then put page.md's table back beside it
+import engines                                               # noqa: E402
+try:
+    import trafilatura                                       # noqa: E402,F401
+except ImportError:
+    trafilatura = None
+
+
+def _baike_cell(*parts):
+    return "<div class='para MARK_MODULE' data-tag='paragraph'>%s</div>" % "".join(
+        "<span class='text'><a href='/item/%d'>%s</a></span>" % (i, p[1:]) if p.startswith("@")
+        else "<span class='text'>%s</span>" % p for i, p in enumerate(parts))
+
+
+BAIKE_LAWS = (("@青苗法",), ("@募役法", "（", "@免役法", "）"), ("方田均税法",))
+BAIKE_TABLE = ("<table><tbody>" + "".join(
+    "<tr><th rowspan='2'>%s</th><td>%s</td><td>%s</td></tr><tr><td>%s</td><td>%s</td></tr>" % (
+        _baike_cell(*law), _baike_cell("内容"),
+        _baike_cell("由官府雇人承担，按贫富等级交纳一定数量的钱，称为", "@免役钱", "。官僚地主也不例外。第%d条" % k),
+        _baike_cell("作用"), _baike_cell("增加了政府财政收入，第%d条。" % k)) for k, law in enumerate(BAIKE_LAWS))
+    + "</tbody></table>")
+BAIKE = ("<html><head><meta charset='utf-8'><title>王安石变法</title></head><body><article><h1>王安石变法</h1>"
+         + "".join("<div class='para'><span>王安石变法内容相当广泛，涉及经济、军事和科举三大领域，先后颁布过十三部变法法令。第%d段。"
+                   "</span></div>" % i for i in range(10))
+         + "<h3>富国之法</h3>" + BAIKE_TABLE + "<div class='para'><span>变法的目的在于富国强兵。</span></div></article>"
+         "</body></html>")
+if trafilatura is None:
+    check.skip("463: trafilatura keeps a table cell's words that hold a link", "trafilatura is not installed")
+else:
+    tr_text = engines.trafilatura_text(BAIKE, "https://baike.baidu.com/item/x")
+    tr_rows = [ln for ln in tr_text.split("\n") if ln.startswith("|") and "内容" in ln]
+    check("463: trafilatura's table keeps a cell whose words hold a link: each law named in its row-spanning <th>, each "
+          "内容 whole", len(tr_rows) == 3 and all("免役钱。官僚地主也不例外" in r for r in tr_rows)
+          and "| 青苗法 |" in tr_text and "| 募役法（免役法） |" in tr_text and "| 方田均税法 |" in tr_text,
+          repr(tr_rows)[:300])
+    unwrap = getattr(engines, "cell_divs_unwrapped", None)
+    nested = unwrap and unwrap("<table><tr><td><div><p>A</p></div><div>B <a href='/x'>C</a></div></td>"
+                                         "</tr></table><div><span>D</span></div>")
+    check("... a cell's div that holds a block stays, as does a div outside a cell",
+          nested == "<table><tr><td><div><p>A</p></div>B <a href='/x'>C</a> </td></tr></table><div><span>D</span></div>",
+          repr(nested))
+
 # ------------------------------------------------ what loses its id before defuddle
 import readpage                                              # noqa: E402
 CASES_IDS = [
