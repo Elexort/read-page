@@ -68,6 +68,14 @@ SPAN_GAP = 0.35        # of a word's height: two cells of a row whose words stan
 BOX_CUTS = True        # a table whose box runs through a word of the page is left as text
 CUT_LINES = True       # a line the column lines cut at a mere space, in a cell of two lines, is text
 SPLIT_ROWS = True      # two rows of the page in one row of the grid are two rows (split_rows)
+# KNOWN-ISSUES 323: a cell need not have a line beside every line of the anchor - each of its lines stands beside one
+# (IRENA's "Djibouti Egypt": Djibouti's figures in the last columns alone); a cell of words must hold two of its
+# lines, the sign that the row is two rows of names (a mean over its deviation beside one name is not). The two rules
+# on the 111 tables, no time limit (2026-11-30): none worse; GPT-3's Table H.1 three pairs of rows and the WHO
+# sitrep's "Indonesia Sri Lanka" come apart (the papers' rows with each cell its own 224 -> 230), nothing else moved
+SPLIT_ROWS_ALIGNED = True
+# ... and the first row too, where the anchor's lines are numbers alone (IRENA's years glued to World's totals)
+SPLIT_FIRST_ROW = True
 SPLIT_COLS = True      # columns of the page in one column of the grid are columns (split_cols)
 COL_EDGE = 1.0         # pt: the words of one column of the page share an edge (left, right or middle) this close
 NUMBER = re.compile(r"^[-+−–±$€£(]?\d[\d.,]*%?\)?[*†‡§]*$")
@@ -394,11 +402,17 @@ def _cell_lines(ws):
                    " ".join(x[4] for x in sorted(ln, key=lambda w: w[0]))) for ln in by.values())
 
 
-def _parallel(lines):
+def _numeric(t, grouped=False):
+    """A cell's line that is one number - with `grouped`, its thousands grouped by spaces too ("467 316", IRENA's)."""
+    return bool(NUMBER.match(t)) or grouped and bool(t.split()) and all(NUMBER.match(w) for w in t.split())
+
+
+def _parallel(lines, grouped=False):
     """Are a cell's lines items of one kind - all numbers, or all with one last word ("Correct Answer
     ->" over "Incorrect Answer ->"), or one first word of phrases - rather than one text wrapped ("WiC"
-    over "Accuracy", "Average number of" over "co-occurrences")?"""
-    if all(NUMBER.match(t) for t in lines):
+    over "Accuracy", "Average number of" over "co-occurrences")? `grouped`: a number's thousands may be
+    grouped by spaces (KNOWN-ISSUES 323)."""
+    if all(_numeric(t, grouped) for t in lines):
         return True
     words = [t.split() for t in lines]
     if any(not w for w in words):
@@ -419,15 +433,28 @@ def split_rows(put, ys):
     whole rows (headers) and made 12 rows of none, one that took short lines as items broke a form's
     prose into rows."""
     extra = []
-    for r in range(1, len(ys) - 1):
+    for r in range(0 if SPLIT_FIRST_ROW else 1, len(ys) - 1):
         cells = [_cell_lines(ws) for (rr, _c), ws in put.items() if rr == r and ws]
         if len(cells) < 2:
             continue
-        anchors = [v for v in cells if len(v) >= 2 and _parallel([t[2] for t in v])]
+        loose = SPLIT_ROWS_ALIGNED or r == 0
+        anchors = [v for v in cells if len(v) >= 2 and _parallel([t[2] for t in v], grouped=loose)]
+        if r == 0:
+            # the first row may be a header that wraps: split only where the anchor is numbers alone (years over totals)
+            anchors = [v for v in anchors if all(_numeric(t[2], True) for t in v)]
         if not anchors:
             continue
         a = max(anchors, key=len)
-        if not all(all(any(abs(t[0] - top) <= 2.0 for t in v) for top, _b, _t in a) for v in cells):
+        tops = [top for top, _b, _t in a]
+        # every cell with a line beside each line of the anchor (a cell's own text may wrap below its line)
+        beside_each = r > 0 and all(all(any(abs(t[0] - top) <= 2.0 for t in v) for top in tops) for v in cells)
+        # or, the rule of KNOWN-ISSUES 323: each line of every cell beside a line of the anchor - an empty cell no bar -
+        # and a cell of words, the row's names, holding two of them: two rows of names; a mean over its deviation
+        # beside one name is one row
+        aligned = loose and all(any(abs(t[0] - top) <= 2.0 for top in tops) for v in cells for t in v) and any(
+            not all(_numeric(t[2], True) for t in v)
+            and sum(1 for top in tops if any(abs(t[0] - top) <= 2.0 for t in v)) >= 2 for v in cells)
+        if not (beside_each or aligned):
             continue
         for i in range(1, len(a)):
             top = a[i][0]

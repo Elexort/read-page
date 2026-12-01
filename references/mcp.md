@@ -35,10 +35,13 @@ which the model never saw; the server had sent it whole). So the instructions st
 - An answer's own lines are in the tools' terms. Where the CLI's advice names a flag the server's names the argument -
   `refresh=true` for `--refresh`, `allow_external=true`, `ocr=3` for `--ocr 3`, `file="page.md"` -, and where it
   points at SKILL.md's "When nothing works" the server's points at its instructions; `readpage.py --setup`, a shell
-  command for the user, stays as it is. Only the skill's own rows are so worded (`reason:`, `advice:`, `missing:`,
-  `improve:`, `document:`, `screenshots:`, `ocr:`, `environment:`, `ignored:`), never the page's text, and only in
-  the server's answer: it words a copy of the manifest, so the folder's `manifest.json` and the CLI's answer keep the
-  CLI's words (KNOWN-ISSUES 445).
+  command for the user, stays as it is. Only the skill's own rows are so worded (`advice:`, `missing:`, `improve:`,
+  `document:`, `screenshots:`, `ocr:`, `environment:`, `ignored:`, and `reason:` where it is the advice's own copy),
+  never the page's text, and in them the skill's own words alone: a flag where it stands alone, not inside a word, a
+  host's name or an address (`files--refresh.lan`), and nothing inside a quote of a page's or a site's words, an
+  address or a path - `reason:` quotes a page's loading line, which may say "retry with --force-external", and stays
+  the page's words (the merge-5 review's M1). Only in the server's answer: it words a copy of the manifest, so the
+  folder's `manifest.json` and the CLI's answer keep the CLI's words (KNOWN-ISSUES 445).
 
 Every CLI flag that changes a read has its argument (the list under Tools). The CLI's `--dir` has none: a model's
 argument does not choose where the files are written; nor have `--json` (the folder's `manifest.json`,

@@ -95,6 +95,9 @@ every fingerprint is refused, plain `curl` gets one try: Hacker News answers 419
 handshake and the page to curl. The list is filtered
 at runtime against the targets this `curl_cffi` build actually has, so an old version degrades to
 `chrome124/120` instead of crashing. macOS uses `safari184 -> chrome151_macos -> ...`.
+A `curl_cffi` older than 0.15 is passed over altogether (KNOWN-ISSUES 411): its streamed request
+could wait for itself and hold the read for good, so the HTTP step reads as with `curl` alone, and
+`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17.
 
 Two rules taken from measurement and from the curl_cffi FAQ:
 
@@ -405,7 +408,10 @@ below runs on the standard library alone, so a machine that never ran `--setup` 
   (and the pack of the page text's script beside it); else the pack of the text's script (`chi_sim` or `chi_tra` by
   the characters only one of them has, `jpn` where kana is a real part of the text - a tenth at least - or kanji in
   Japan's own forms are there, `kor` for Hangul, `rus` for Cyrillic; `intl.script_pack`) or of its Latin-script
-  language (`intl.latin_pack`), English and the user's own packs beside it - a picture's page has text; else, on a
+  language (`intl.latin_pack`), English and the user's own packs of that script or of Latin beside it - a picture's
+  page has text; a pack of another alphabet beside English read an English picture's words in its letters, `Мах` for
+  Max (row 404), and where the page's packs leave the user's out, or the page tells no language, the picture's own
+  script as OSD tells it from 20 characters (`OCR_PICTURE_OSD_MIN`) chooses them when OSD is sure; else, on a
   scan, the script OSD sees on the page (`OCR_SCRIPT_PACKS`, from the confidence `OCR_SCRIPT_TRUST`): that script's
   pack - the user's own of it first - alone for `chi_sim`, `chi_tra` and `jpn`, with English beside it for the
   others; a Latin page with English and the user's Latin-script packs, read again with the pack of its words'
@@ -893,8 +899,11 @@ junction, a symbolic link) is looked at as the link and as the folder it leads t
 reads and changes a junction itself, never its folder, and the default home moved to another drive with `mklink /J`
 kept the Modify that drive's root gives every signed-in user. The home's folder and the links are made the user's
 alone (`icacls`, and `icacls /L` on a link); a folder an entry leads to is outside the home, and is named with its
-command (KNOWN-ISSUES 431). A home under the profile is taken for the user's alone (KNOWN-ISSUES 430), each of these by
-where it stands. The folders above the home are not looked at yet: one another account owns, or may delete what is
+command (KNOWN-ISSUES 431); the line `--setup` says names the folder the link leads to. A home that is a link to a
+folder that is not there or does not answer (a share that is down, a drive not plugged in) is said, nothing touched
+(`link_gone`; the write check had said only "cannot write to" the link). A home under the profile is taken for the
+user's alone (KNOWN-ISSUES 430), each of these by where it stands. The folders above the home are not looked at yet:
+one another account owns, or may delete what is
 in, would let it swap the home for its own (KNOWN-ISSUES 433; the profile and a drive's root let no one do that). On
 POSIX a home that
 belongs to another user is refused before anything is touched, and one that group or others may write in is made

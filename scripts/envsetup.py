@@ -202,7 +202,7 @@ def setup(script, skill_version):
     if too_long:
         print("read-page --setup: " + too_long)
         return 1
-    foreign = foreign_home(d) or others_home(d)
+    foreign = foreign_home(d) or others_home(d) or link_gone(d)
     if foreign:
         print("read-page --setup: " + foreign)
         return 1
@@ -393,6 +393,28 @@ def foreign_home(d):
         return ""
     shown = ", ".join(sorted(names)[:5]) + (", ..." if len(names) > 5 else "")
     return "%s holds other things (%s), and %s, so it takes only an empty folder or one it made. %s" % (d, shown, why, fix)
+
+
+def link_gone(d):
+    """What --setup says, and stops at, where its folder is a link - a junction, a symbolic link - to a folder that is not
+    there or does not answer: a share that is down, a drive that is not plugged in, a folder removed. It is no folder, so
+    the write check said "cannot write to" the link, with no word of where it leads (the merge-5 review's D3). '' where
+    the folder is no such link (or not there at all: --setup makes it)."""
+    try:
+        if not os.path.lexists(d) or os.path.isdir(d):
+            return ""
+        if os.name == "nt":
+            to = _link_target(d)
+        else:
+            to = os.path.realpath(d) if os.path.islink(d) else None
+    except (OSError, ValueError):
+        return ""
+    if not to:
+        return ""
+    return ("%s is a link to %s, which is not there or does not answer (a network folder or a drive that cannot be "
+            "reached now, a folder removed): --setup puts its environment where the link leads. Nothing was touched: "
+            "make the link lead to a folder that is there, or set READ_PAGE_HOME to one, and run --setup again."
+            % (d, to))
 
 
 def others_home(d, after=False):
@@ -882,8 +904,16 @@ def secure_home(d, new=False, profile=None):
         try:
             if all(subprocess.run(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   timeout=600).returncode == 0 for c in mine) and loose() is None:
+                # what was made the user's: the home, or the folder a link leads to (the default home moved to another
+                # drive is a link under the profile, its folder outside: the merge-5 review's D2), or a link alone
+                if home and os.path.normcase(home) != os.path.normcase(d):
+                    what = "%s leads to %s, which" % (d, home)
+                elif home:
+                    what = d
+                else:
+                    what = "%s, a link that leads into your profile," % d
                 return ("%s is outside your profile, and the machine's other users could write in it (it took the ACL "
-                        "of its parent): it is yours alone now (yours, SYSTEM's and the administrators')" % d)
+                        "of its parent): it is yours alone now (yours, SYSTEM's and the administrators')" % what)
         except (OSError, subprocess.SubprocessError):
             pass
     shown = []

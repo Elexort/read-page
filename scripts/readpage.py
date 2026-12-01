@@ -189,6 +189,32 @@ HTML_ACCEPT = "text/html,application/xhtml+xml,*/*;q=0.8"
 # Order matters: newest first, then older pinned fingerprints that sites have not blocked yet.
 IMPERSONATIONS = ("chrome151", "firefox135", "safari184", "chrome124")   # HTTP_ATTEMPTS cap
 IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
+# curl_cffi's streamed request before 0.15 (0.12-0.14; 0.13 is the newest for Python 3.9) hands the transfer to its
+# pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
+# which waited there for itself, for good (KNOWN-ISSUES 411). Such a curl_cffi is passed over (caps()).
+CFFI_STREAMS_FROM = (0, 15)
+
+
+def dist_version(mod):
+    """The version of the package `import mod` loads, from the name of the .dist-info folder beside it; "" where
+    none says (an egg, a source tree). 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13."""
+    try:
+        import importlib.util as u
+        site = os.path.dirname(os.path.dirname(u.find_spec(mod).origin))
+        pat = re.compile(r"(?i)^%s-([0-9][^-]*)\.dist-info$" % mod.replace("_", "[-_.]"))
+        for n in os.listdir(site):
+            m = pat.match(n)
+            if m:
+                return m.group(1)
+    except Exception:                                         # noqa: BLE001
+        pass
+    return ""
+
+
+def older_than(version, floor):
+    """`version` ("0.13.0") is older than `floor` ((0, 15)); an unknown one is not."""
+    nums = tuple(int(x) for x in re.findall(r"\d+", version or "")[:3])
+    return bool(nums) and nums < tuple(floor)
 
 
 def curl_cffi_requests():
@@ -1148,7 +1174,7 @@ def caps(fresh=False):
             with open(path, encoding="utf-8") as fh:
                 kept = json.load(fh)
             d = kept.get("caps") or {}
-            if (now() - float(kept.get("at") or 0) < CAPS_TTL and kept.get("key") == _caps_key(d)
+            if (now() - float(kept.get("at") or 0) < CAPS_TTL and kept.get("key") == _caps_key(d) and "passed" in d
                     and all(os.path.exists(b.get("path") or "") for b in d.get("browsers") or [])):
                 d["keys"] = _keys_now()            # a key exported a minute ago counts
                 return d
@@ -1214,6 +1240,12 @@ def _caps_now():
     libs = {m: have(m) for m in ("trafilatura", "html2text", "pymupdf", "curl_cffi", "patchright", "playwright",
                                  "markdownify", "readability", "youtube_transcript_api", "PIL", "tesserocr",
                                  "pymupdf4llm", "onnxruntime")}
+    passed = {}                       # installed, and passed over: what it is and why
+    if libs["curl_cffi"]:
+        v = dist_version("curl_cffi")
+        if older_than(v, CFFI_STREAMS_FROM):
+            libs["curl_cffi"] = False     # the HTTP step reads as without it (KNOWN-ISSUES 411)
+            passed["curl_cffi"] = v
     ocr_error = ""
     if libs["tesserocr"]:
         # tesserocr carries tesseract itself; its languages are the packs in READ_PAGE_TESSDATA
@@ -1229,6 +1261,7 @@ def _caps_now():
         "at": now(),
         "python": sys.version.split()[0],
         "libs": libs,
+        "passed": passed,
         "ocr_langs": langs,
         "ocr_error": ocr_error,
         "tessdata": _TESSDATA.get("dir") or "",
@@ -1272,11 +1305,14 @@ def setup_rows(c):
     else:
         bfix = ""
     extractors = bool(cli.get("defuddle") or libs.get("trafilatura") or libs.get("readability"))
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
     rows = [
         ("curl", bool(cli.get("curl")), os_install("curl"),
          "the last-resort fetch when nothing else answers"),
-        ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install curl_cffi"),
-         "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
+        ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install -U curl_cffi" if old else
+                                                       "pip install curl_cffi"),
+         ("%s is passed over: before 0.15 its request can hang a read (0.15 needs Python 3.10); " % old if old else "")
+         + "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
         ("defuddle", bool(cli.get("defuddle")), fix("defuddle", "npm install -g defuddle"),
          "best text on docs pages; keeps picture positions"),
         ("trafilatura", bool(libs.get("trafilatura")), fix("trafilatura", "pip install trafilatura"),
@@ -2548,6 +2584,7 @@ LOCAL_TYPES = {".html": "text/html", ".htm": "text/html", ".xhtml": "text/html",
                ".markdown": "text/markdown", ".txt": "text/plain", ".json": "application/json",
                ".xml": "text/xml", ".csv": "text/plain", ".pdf": "application/pdf", ".rtf": "application/rtf",
                ".odt": "application/vnd.oasis.opendocument.text"}
+LOCAL_TEXT = ("text/plain", "text/markdown", "application/json")    # a local file read as it is: no extractor
 # a file's extension a bare name is told by (file_like): the local types, the documents' and archives', pictures,
 # sound and video, a notebook's and code's - not those that name many sites (.ai .io .so .sh .pl .me .tv .ly ...)
 FILE_EXTS = frozenset(LOCAL_TYPES) | frozenset(
@@ -3267,6 +3304,14 @@ def inline_svg_text(md):
 
 
 _DD = {"worker": None, "spawn": None}     # this read's defuddle worker (ddworker.py)
+_OVER = threading.Event()                 # this read has ended (main()'s finally): read_over()
+
+
+def read_over():
+    """The read has ended: no helper process starts after it - a defuddle worker or CLI, an extractor's process, a
+    layout model process - and a rescue tier it did not wait for stops at its next step. One that ran on started a
+    defuddle worker after defuddle_close() (KNOWN-ISSUES 409)."""
+    return _OVER.is_set()
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
 
 
@@ -3274,7 +3319,9 @@ def defuddle_worker(wait=True):
     """Start this read's defuddle worker once, as early as possible: it loads while the HTTP
     request is in flight. The process starts in a thread (a Windows process start is 0.1 s the HTTP
     request need not wait for). wait=True returns the worker, None when defuddle is off, missing,
-    or not an install we recognise."""
+    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409)."""
+    if read_over():
+        return None
     if _DD["spawn"] is None:
         def spawn():
             if "defuddle" in SKIP:
@@ -3330,6 +3377,8 @@ def defuddle_start(html, workdir, url=""):
     The worker when there is one, else the CLI in a thread, so Python works on the page meanwhile."""
     if "defuddle" in SKIP:
         return _Done("", "off")
+    if read_over():
+        return _Done("", "the read has ended")    # no CLI after it either (KNOWN-ISSUES 409)
     page = with_base(inline_ids_off(html), url)
     w = defuddle_worker()
     if w and w.alive():
@@ -3372,6 +3421,8 @@ def defuddle_text(html, workdir, url=""):
 def in_child(name, html, url, seconds):
     """One engine of engines.py in a process of its own (xchild.py): (text, why). A process still
     working after `seconds` is killed, so a huge page costs the deadline, not minutes."""
+    if read_over():
+        return "", "the read has ended"                # KNOWN-ISSUES 409
     data = html.encode("utf-8", "replace")
     # -E -B as the model's process: a caller's PYTHONPATH stays out of the engines here too
     cmd = [sys.executable, "-E", "-B", "-X", "utf8",
@@ -6066,9 +6117,11 @@ def _ocr_plan(have, page_text="", script=None):
 
     The user's word first: what READ_PAGE_OCR_LANGS names, and the pack of the page text's script beside it. Else the
     page's own: the pack of its text's script (Chinese, Japanese, Korean, Russian text: intl.script_pack), English and
-    the user's own packs beside it; or the pack of the script OSD saw on a scan (`script`: its name and confidence;
-    OCR_SCRIPT_PACKS, OCR_SCRIPT_TRUST), English beside it unless the pack reads alone (OCR_ALONE); a scan OSD saw as
-    Latin, English and the user's Latin-script packs. Where neither tells, English and the user's own packs
+    the user's own packs of that script or of Latin beside it; a text in a Latin-script language (intl.latin_pack), its
+    pack when here, English and the user's Latin-script packs; or the pack of the script OSD saw on a scan (`script`:
+    its name and confidence; OCR_SCRIPT_PACKS, OCR_SCRIPT_TRUST), English beside it unless the pack reads alone
+    (OCR_ALONE); a scan OSD saw as Latin, English and the user's Latin-script packs (row 404: a pack of another alphabet
+    read English in its letters). Where neither tells, English and the user's own packs
     (intl.locale_packs, and those --setup was named). Only packs this machine has are used. A pack the user named,
     the text called for or the script needs, and that is not here, is reported; the user's own are only wishes."""
     asked = [x.strip() for x in OCR_LANGS.split("+") if x.strip()]
@@ -6084,12 +6137,16 @@ def _ocr_plan(have, page_text="", script=None):
         pick = next((x for x in own if x in packs and (not have or x in have)), "") or next(
             (x for x in packs if not have or x in have), "")
         need = [hint or (packs[0] if packs and not pick else "")]
-        # a page whose text is in a Latin-script language: its pack, when it is here (a wish, never reported)
+        # a page whose text is in a Latin-script language: its pack, when it is here (a wish, never reported), English
+        # and the user's Latin-script packs, as a scan OSD saw as Latin; a page whose text calls for a script's pack,
+        # the user's packs of that script or of Latin beside it - a pack of another alphabet beside English read the
+        # page's pictures in its letters (`Мах GDT_TS` with eng+rus, `ЛОВА` for TOBA with jpn+eng+rus: row 404)
         latin = "" if hint else intl.latin_pack(page_text)
-        if latin and latin != "eng" and (not have or latin in have):
-            hint = latin
         if hint:
-            want = [hint, "eng"] + own
+            want = [hint, "eng"] + [x for x in own if _pack_script(x) in ("Latin", _pack_script(hint))]
+        elif latin:
+            want = ([latin] if latin != "eng" and (not have or latin in have) else []) + ["eng"] + [
+                x for x in own if _pack_script(x) == "Latin"]
         elif pick:
             want = [pick] + ([] if pick in OCR_ALONE else ["eng"])
         elif trusted and name == "Latin":
@@ -6140,6 +6197,78 @@ def svg_text(path):
     return "\n".join(out)
 
 
+# A picture in the user's own alphabet on a page in another (a Russian banner on an English page): the page's plan leaves
+# the user's pack out (row 404), so the picture's own script is asked of tesseract's OSD, from this many characters -
+# its own 50 told 2 of 20 one-line Russian pictures, 20 told 12 of them at Cyrillic's trust and took none of 20 English
+# or 20 Chinese ones for another script, 10 took Chinese ones for Cyrillic (2026-11-30). On 99 pictures of English
+# pages in the stress rounds' cache it told the user's other script at its trust once, a photo with no words.
+OCR_PICTURE_OSD_MIN = 20
+
+
+def _picture_plan(have, page_text, osd):
+    """A picture's packs, (packs, lost, the script that chose them or ""): the page's (_ocr_plan), unless the page and
+    the user's own packs disagree - its language left out a pack of the user's that is here, or it told no language
+    and the user's packs of a script other than Latin stand beside English - and the picture's own script, as OSD tells
+    it (`osd()`, (name, confidence), asked only then), is told at its trust (OCR_SCRIPT_TRUST): that of one of those
+    packs, or Latin on a page that told no language. Then that script's packs, as a scan's page is read."""
+    langs, lost = _ocr_plan(have, page_text)
+    untold = not intl.script_pack(page_text) and not intl.latin_pack(page_text)
+    other = [x for x in _ocr_own_packs() if (not have or x in have)
+             and (x not in langs or (untold and _pack_script(x) != "Latin"))]
+    if not other or (have and "osd" not in have):
+        return langs, lost, ""
+    name, conf = osd()
+    if conf >= OCR_SCRIPT_TRUST.get(name, OCR_SCRIPT_TRUST_ELSE) and (
+            (untold and name == "Latin") or set(OCR_SCRIPT_PACKS.get(name, ())) & set(other)):
+        use, need = _ocr_plan(have, "", (name, conf))
+        return use, need, "%s %.1f" % (name, conf)
+    return langs, lost, ""
+
+
+def _picture_osd_lib(tesserocr, where, img):
+    """(script, confidence) of a picture by tesserocr's OSD; ("", 0.0) when it cannot tell."""
+    try:
+        api = tesserocr.PyTessBaseAPI(path=where, lang="osd", psm=tesserocr.PSM.OSD_ONLY)
+        try:
+            api.SetVariable("min_characters_to_try", str(OCR_PICTURE_OSD_MIN))
+            api.SetImage(img)
+            got = api.DetectOrientationScript() or {}
+        finally:
+            api.End()
+        return str(got.get("script_name") or ""), float(got.get("script_conf") or 0.0)
+    except Exception as e:                                     # noqa: BLE001  (no script told: the page's plan)
+        debuglog.exc("ocr: picture osd", e)
+        return "", 0.0
+
+
+def _picture_osd_cmd(exe, path, img, extra):
+    """(script, confidence) of a picture by the tesseract command's OSD (`--psm 0`): `img`, Pillow's grey copy, when
+    there is one, else the file itself; ("", 0.0) when it cannot tell."""
+    src = path
+    try:
+        if img is not None:
+            fd, src = tempfile.mkstemp(suffix=".png", dir=ascii_stage_root() or None)
+            os.close(fd)
+            img.save(src)
+        shown, _outs, narrow_done = narrow_paths([src])
+        try:
+            rc, so, _se = run_tool([exe, shown[0], "stdout", "--psm", "0", "-c",
+                                    "min_characters_to_try=%d" % OCR_PICTURE_OSD_MIN] + list(extra),
+                                   timeout=budget.cap(10.0, floor=2.0))
+        finally:
+            narrow_done()
+        return _osd_text(so.decode("utf-8", "replace")) if rc == 0 else ("", 0.0)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("ocr: picture osd", e)
+        return "", 0.0
+    finally:
+        if src != path:
+            try:
+                os.unlink(src)
+            except OSError:
+                pass
+
+
 def ocr_picture(path, page_text=""):
     """The text drawn in a picture, for a model that cannot see it (--ocr N: models that cannot
     see spent 18 to 84 calls reading one figure with tesseract by hand).
@@ -6176,7 +6305,7 @@ def ocr_picture(path, page_text=""):
     if not tessdata and exe and os.path.isdir(os.path.join(os.path.dirname(exe), "tessdata")):
         tessdata = os.path.join(os.path.dirname(exe), "tessdata")
     best = None                                          # (good words, text, pass)
-    engine, langs, broken, lost = "", [], "", []
+    engine, langs, broken, lost, told = "", [], "", [], ""
     try:
         import tesserocr
         if passes and passes[0][1] is not None:
@@ -6186,7 +6315,8 @@ def ocr_picture(path, page_text=""):
                 if tessdata and not api_dir:
                     raise OSError(ownenv.NONASCII_WHY % tessdata)
                 where, have = tesserocr.get_languages(api_dir) if tessdata else tesserocr.get_languages()
-                langs, lost = _ocr_plan(have, page_text)
+                langs, lost, told = _picture_plan(have, page_text,
+                                                  lambda: _picture_osd_lib(tesserocr, where, passes[0][1]))
                 api = tesserocr.PyTessBaseAPI(path=where, lang="+".join(langs))
             try:
                 for name, img in passes:
@@ -6207,9 +6337,10 @@ def ocr_picture(path, page_text=""):
     if best is None:
         if not exe:
             return "", {"why": broken or "no OCR engine here: tesseract, or tesserocr from pip"}
-        langs, lost = _ocr_plan(tesseract_langs(exe), page_text)
         extra = (["--tessdata-dir", _tess_dir(os.environ["READ_PAGE_TESSDATA"]) or os.environ["READ_PAGE_TESSDATA"]]
                  if os.environ.get("READ_PAGE_TESSDATA") else [])
+        langs, lost, told = _picture_plan(tesseract_langs(exe), page_text, lambda: _picture_osd_cmd(
+            exe, path, passes[0][1] if passes else None, extra))
         for name, img in passes:
             src = path
             if img is not None:
@@ -6238,6 +6369,8 @@ def ocr_picture(path, page_text=""):
         return "", {"why": "tesseract read nothing from it"}
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(ln.rstrip() for ln in (best[1] or "").splitlines())).strip()
     info = {"engine": engine, "langs": "+".join(langs), "pass": best[2], "seconds": round(now() - t0, 2)}
+    if told:
+        info["script"] = told                      # the picture's own script, which chose its packs (row 404)
     if lost:
         info["note"] = "no %s language data here: %s" % ("/".join(lost), ocr_pack_fix(lost))
     return text, info
@@ -7301,7 +7434,9 @@ def tables_get(until):
 
 
 def tables_start(threads=0):
-    """One more model process for the read; None when it cannot start."""
+    """One more model process for the read; None when it cannot start - or the read has ended (KNOWN-ISSUES 409)."""
+    if read_over():
+        return None
     try:
         w = TablesWorker(threads)
     except OSError as e:
@@ -8633,6 +8768,8 @@ def external_read(url, c, refresh=False):
     no_key = [n for n in READERS if n in KEY_NEEDED and not os.environ.get(READER_KEYS[n])]
     walled = ""                    # a paid reader that reached the page and met its wall
     for name in READERS:
+        if read_over():
+            break                  # a tier the read did not wait for: no reader, no credit after it (KNOWN-ISSUES 409)
         if name in no_key:
             continue
         if walled and name in KEY_NEEDED:
@@ -9015,6 +9152,8 @@ def wayback(url):
             rows = [l.split() for l in r.read().decode("utf-8", "replace").splitlines() if l.strip()]
         if not rows:
             return b"", "", "never archived"
+        if read_over():
+            return b"", "", "the read had ended"       # a tier the read did not wait for (KNOWN-ISSUES 409)
         ts, orig = rows[-1][0], rows[-1][1]
         snap = "%s/web/%sid_/%s" % (WAYBACK_URL, ts, intl.iri_to_uri(orig))
         req = urllib.request.Request(snap, headers={"Accept": ACCEPT, "User-Agent": UA})
@@ -9086,6 +9225,9 @@ def archived_text(url, c, workdir):
     office file goes to the document readers, only HTML is decoded and extracted.
     Returns (text, engine, page_text, html, timestamp, engine_or_reason)."""
     body, ct, aeng, ats = wayback(url)
+    if read_over():
+        # the read ended while the archive answered: nothing is extracted for it (KNOWN-ISSUES 409)
+        return "", "", "", "", "", "archive:wayback (the read had ended)"
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
         return "", "", "", "", "", ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
@@ -9900,12 +10042,20 @@ def gaps(c, ctx):
     libs, cli = c["libs"], c["cli"]
     fix = ownenv.fix                 # `readpage.py --setup` where it installs the engine here
     spec_m, spec_i, gen_m, gen_i = [], [], [], []
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
+    cffi_fix = fix("curl_cffi", "pip install -U curl_cffi" if old else "pip install curl_cffi")
+    cffi_old = "curl_cffi %s passed over (before 0.15 its request can hang a read; 0.15 needs Python 3.10): " % old \
+        if old else ""
     if not (libs.get("curl_cffi") or cli.get("curl")):
-        gen_m.append({"what": "http-client", "fix": fix("curl_cffi", "pip install curl_cffi"),
-                      "gain": "fetch at all (urllib only)"})
+        gen_m.append({"what": "http-client", "fix": cffi_fix, "gain": cffi_old + "fetch at all (urllib only)"})
+    elif old and ctx.get("blocked"):
+        # this page refused the HTTP step, which read without the curl_cffi that passes TLS walls: the free fix is
+        # this page's, ahead of a paid reader (the answer has two lines for gaps)
+        spec_i.append({"what": "http-client", "recommended": True, "fix": cffi_fix,
+                       "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
     elif not libs.get("curl_cffi"):
-        gen_i.append({"what": "http-client", "fix": fix("curl_cffi", "pip install curl_cffi"),
-                      "gain": "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+        gen_i.append({"what": "http-client", "fix": cffi_fix,
+                      "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
     if not (cli.get("defuddle") or libs.get("trafilatura") or libs.get("html2text")):
         gen_m.append({"what": "extractor", "fix": fix("defuddle", "npm install -g defuddle"),
                       "gain": "page text instead of a tag strip"})
@@ -11484,14 +11634,15 @@ def stacks_later():
     """READ_PAGE_TEST_STACKS_AFTER=<seconds>: a read still running that long after it began prints the stack of
     every thread to stderr (faulthandler.dump_traceback_later) - the test harness, which has to stop a read that did
     not end and on Windows cannot ask a process for its stacks from outside, finds there where it sat (KNOWN-ISSUES
-    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it."""
+    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it, and no value of it
+    fails a read: one faulthandler cannot hold (inf, 1e10, 49.7 days on Windows: OverflowError) arms nothing."""
     after = os.environ.get("READ_PAGE_TEST_STACKS_AFTER", "").strip()
     if not after:
         return
     try:
         import faulthandler
         faulthandler.dump_traceback_later(float(after), exit=False)
-    except (ValueError, RuntimeError, OSError):
+    except Exception:                                         # noqa: BLE001
         pass
 
 
@@ -11721,9 +11872,11 @@ def main(argv=None):
         import signal
         signal.signal(signal.SIGTERM, _on_term)   # a cancelled MCP call: curl and the rest go too
     restore = quiet_stderr()
+    _OVER.clear()
     try:
         return read(args)
     finally:
+        _OVER.set()                             # nothing of the read starts after this (KNOWN-ISSUES 409)
         defuddle_close()                        # this read's worker ends with it
         tables_close()                          # and its layout model's process
         # a browser still closing saves the site's cookies; a hung one does not hold the exit
@@ -11797,6 +11950,10 @@ def read(args):
                        "why": env.get("why") or "", "python": sys.executable}}
         if c.get("ocr_error"):
             out["ocr_error"] = c["ocr_error"]      # tesserocr is installed and does not start
+        old = (c.get("passed") or {}).get("curl_cffi")
+        if old:                                    # installed, and passed over (KNOWN-ISSUES 411)
+            out["passed"] = {"curl_cffi": "%s is passed over: before 0.15 its request can hang a read (0.15 needs "
+                                          "Python 3.10) - %s" % (old, ownenv.fix("curl_cffi", "pip install -U curl_cffi"))}
         print(json.dumps(out, ensure_ascii=False, indent=1))
         return 0
     if not args.url:
@@ -11934,9 +12091,11 @@ def read(args):
                      ocr_langs=c.get("ocr_langs") or [], versions=lib_versions())
     if not VIDEO_URL.search(url) and not siteapi.which(url) and not re.search(
             r"(?i)\.(pdf|docx?|xlsx?|pptx?|epub|odt|rtf|zip|png|jpe?g|gif|webp|mp[34]|webm)$",
-            urllib.parse.urlparse(url).path):
+            urllib.parse.urlparse(url).path) and not (
+            local and LOCAL_TYPES.get(os.path.splitext(local)[1].lower()) in LOCAL_TEXT):
         # it loads while the HTTP request is in flight; not for a video, whose subtitles usually
-        # need no extractor (on one weak core it slowed yt-dlp down); it starts later if they do
+        # need no extractor (on one weak core it slowed yt-dlp down), nor for a local file read as text
+        # (a node process for nothing, KNOWN-ISSUES 408); it starts later if they do
         defuddle_worker(wait=False)
     workdir = args.dir or page_dir(url)
     trace("dir", workdir=workdir, explicit=bool(args.dir), refresh=bool(args.refresh))
