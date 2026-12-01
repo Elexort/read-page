@@ -70,7 +70,7 @@ for name, url, needle in cases:
     dt = time.monotonic() - t0
     md, eng, raw = got or ("", "", "")
     check("adapter live: %s %s" % (name, url.split("/")[2] + "/" + url.split("/")[-1][:24]),
-          eng == "api:" + name and needle in md.lower().replace("-", "") and dt < mod.SITE_API_SECONDS,
+          eng == mod.siteapi.engine_of(name) and needle in md.lower().replace("-", "") and dt < mod.SITE_API_SECONDS,
           "%.1f s, %d chars: %r" % (dt, len(md), md[:70]))
     if name == "npm" and "react" in url:
         check("adapter live: npm's README comes from the tarball (the registry has none for react)",
@@ -97,9 +97,18 @@ m = cli("https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted
 check("adapter live: a CLI read of a Stack Overflow question is ok through the API",
       m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "api:stackexchange",
       "%s %s %.1f s" % (m.get("status"), (m.get("content") or {}).get("engine"), (m.get("elapsed_ms") or 0) / 1000))
+# fxtwitter is not X's own service: a public reader, asked with --allow-external alone (KNOWN-ISSUES 449)
+m = cli("https://x.com/jack/status/20", "--allow-external")
+check("adapter live: a CLI read of a post on X with --allow-external is ok through fxtwitter, a reader",
+      m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "reader:fxtwitter"
+      and "reader:fxtwitter" in ((m.get("chain") or {}).get("tried") or []),
+      "%s %s %s" % (m.get("status"), (m.get("content") or {}).get("engine"), (m.get("chain") or {}).get("tried")))
 m = cli("https://x.com/jack/status/20")
-check("adapter live: a CLI read of a post on X is ok through fxtwitter",
-      m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "api:x",
-      "%s %s" % (m.get("status"), (m.get("content") or {}).get("engine")))
+check("adapter live: ... and without the flag fxtwitter is not asked: the page as X serves it, the reader named as "
+      "left out",
+      (m.get("content") or {}).get("engine") != "reader:fxtwitter"
+      and not any(str(x).startswith("reader:") for x in (m.get("chain") or {}).get("tried") or [])
+      and any(s.get("tier") == "reader:fxtwitter" for s in (m.get("chain") or {}).get("skipped") or []),
+      "%s %s %s" % (m.get("status"), (m.get("content") or {}).get("engine"), (m.get("chain") or {}).get("skipped")))
 
 sys.exit(check.done())
