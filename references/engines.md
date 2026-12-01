@@ -97,7 +97,10 @@ at runtime against the targets this `curl_cffi` build actually has, so an old ve
 `chrome124/120` instead of crashing. macOS uses `safari184 -> chrome151_macos -> ...`.
 A `curl_cffi` older than 0.15 is passed over altogether (KNOWN-ISSUES 411): its streamed request
 could wait for itself and hold the read for good, so the HTTP step reads as with `curl` alone, and
-`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17.
+`--caps` and the answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17. Its
+version is the metadata's beside the package the read imports - a `.dist-info`'s name, an
+`.egg-info`'s, the `Version` of one whose name has none -, the lower where two stand there; one
+whose version none of that tells is passed over too, named "(its version unknown)".
 
 Two rules taken from measurement and from the curl_cffi FAQ:
 

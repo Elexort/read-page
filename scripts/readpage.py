@@ -193,21 +193,53 @@ IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
 # pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
 # which waited there for itself, for good (KNOWN-ISSUES 411). Such a curl_cffi is passed over (caps()).
 CFFI_STREAMS_FROM = (0, 15)
+CFFI_UNKNOWN = "(its version unknown)"      # what the answers name a curl_cffi by whose version nothing tells
 
 
 def dist_version(mod):
-    """The version of the package `import mod` loads, from the name of the .dist-info folder beside it; "" where
-    none says (an egg, a source tree). 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13."""
+    """The version of the package `import mod` loads, as the metadata beside it names it: a .dist-info's name, an
+    .egg-info's (a setup.py install), or the Version in the PKG-INFO or METADATA of one whose name has none (a source
+    tree's, `pip install -e`). Where two stand there, the lower: a stale one an interrupted upgrade left - a folder
+    lists them in its file system's order, NTFS sorted and ext4 by its hash, and the first one listed decided (the
+    0.5.3 candidate's review, M1). "" where none says. 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13,
+    and reads the first one listed."""
     try:
         import importlib.util as u
         site = os.path.dirname(os.path.dirname(u.find_spec(mod).origin))
-        pat = re.compile(r"(?i)^%s-([0-9][^-]*)\.dist-info$" % mod.replace("_", "[-_.]"))
+        want = re.sub(r"[-_.]+", "_", mod).lower()
+        found = []
         for n in os.listdir(site):
-            m = pat.match(n)
-            if m:
-                return m.group(1)
+            stem, _dot, kind = n.rpartition(".")
+            if kind.lower() not in ("dist-info", "egg-info"):
+                continue
+            parts = stem.split("-")
+            if re.sub(r"[-_.]+", "_", parts[0]).lower() != want:
+                continue
+            v = parts[1] if len(parts) > 1 and parts[1][:1].isdigit() else _meta_version(os.path.join(site, n))
+            if v:
+                found.append(v)
+        if found:
+            return min(found, key=lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3]))
     except Exception:                                         # noqa: BLE001
         pass
+    return ""
+
+
+def _meta_version(path):
+    """The Version a package's metadata gives: an .egg-info folder's PKG-INFO, a .dist-info's METADATA, an .egg-info
+    that is a file itself (distutils'); "" where none."""
+    for p in (os.path.join(path, "PKG-INFO"), os.path.join(path, "METADATA"), path):
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                for ln in fh:
+                    if ln.lower().startswith("version:"):
+                        return ln.split(":", 1)[1].strip()
+                    if not ln.strip():
+                        break                                 # the headers end at the first blank line
+        except OSError:
+            pass
     return ""
 
 
@@ -215,6 +247,17 @@ def older_than(version, floor):
     """`version` ("0.13.0") is older than `floor` ((0, 15)); an unknown one is not."""
     nums = tuple(int(x) for x in re.findall(r"\d+", version or "")[:3])
     return bool(nums) and nums < tuple(floor)
+
+
+def cffi_gate():
+    """(usable, what the answers name it by when it is passed over) of the curl_cffi `import curl_cffi` loads: one
+    older than CFFI_STREAMS_FROM is passed over (KNOWN-ISSUES 411), and one whose version no metadata beside it tells
+    too (CFFI_UNKNOWN) - curl_cffi's own __version__ is importlib.metadata's, so an importable one without its own is
+    no install whose version a read can vouch for (the 0.5.3 candidate's review, M1)."""
+    v = dist_version("curl_cffi")
+    if not v or older_than(v, CFFI_STREAMS_FROM):
+        return False, v or CFFI_UNKNOWN
+    return True, ""
 
 
 def curl_cffi_requests():
@@ -1242,10 +1285,10 @@ def _caps_now():
                                  "pymupdf4llm", "onnxruntime")}
     passed = {}                       # installed, and passed over: what it is and why
     if libs["curl_cffi"]:
-        v = dist_version("curl_cffi")
-        if older_than(v, CFFI_STREAMS_FROM):
+        ok, said = cffi_gate()
+        if not ok:
             libs["curl_cffi"] = False     # the HTTP step reads as without it (KNOWN-ISSUES 411)
-            passed["curl_cffi"] = v
+            passed["curl_cffi"] = said
     ocr_error = ""
     if libs["tesserocr"]:
         # tesserocr carries tesseract itself; its languages are the packs in READ_PAGE_TESSDATA

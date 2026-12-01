@@ -2118,6 +2118,52 @@ def main():
           "an unknown one are not (KNOWN-ISSUES 411)", gate11 is not None and floor11 == (0, 15)
           and [gate11(v, floor11) for v in ("0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.17.0", "")]
           == [True, True, True, False, False, False], str(floor11))
+    # ... the version it reads is the metadata's beside the package `import curl_cffi` loads - a .dist-info's name, an
+    # .egg-info's (a setup.py install), the Version in the PKG-INFO of one whose name has none (`pip install -e`) -, the
+    # lower of two (a stale one an interrupted upgrade left; a folder lists them in its file system's order, NTFS
+    # sorted and ext4 by its hash), whatever the order; and a curl_cffi whose version none of that tells is passed over
+    # too, saying so (the 0.5.3 candidate's review, M1: an .egg-info gave "" and was used, the first name listed decided)
+    dv11, gate_of11 = getattr(mods, "dist_version", None), getattr(mods, "cffi_gate", None)
+    two11 = {"curl_cffi-0.13.0.dist-info": None, "curl_cffi-0.15.1.dist-info": None}
+    cases11 = [("an .egg-info, 0.13.0", {"curl_cffi-0.13.0-py3.9.egg-info": None}, False, "0.13.0"),
+               ("a source tree's .egg-info, 0.14.2 in its PKG-INFO", {"curl_cffi.egg-info": "0.14.2"}, False, "0.14.2"),
+               ("0.13.0 and 0.15.1, listed in order", two11, False, "0.13.0"),
+               ("0.13.0 and 0.15.1, listed the other way", two11, True, "0.13.0"),
+               ("no metadata", {}, False, ""),
+               ("0.17.0", {"curl_cffi-0.17.0.dist-info": None}, False, "0.17.0")]
+    dists11 = {}
+    for label11, metas11, rev11, _want in cases11:
+        base11 = tempfile.mkdtemp(prefix="rp-distv-")
+        os.makedirs(os.path.join(base11, "curl_cffi"))
+        with open(os.path.join(base11, "curl_cffi", "__init__.py"), "w", encoding="utf-8") as fh:
+            fh.write('__version__ = "0.13.0"\n')
+        for meta11, inside11 in metas11.items():
+            os.makedirs(os.path.join(base11, meta11))
+            if inside11:
+                with open(os.path.join(base11, meta11, "PKG-INFO"), "w", encoding="utf-8") as fh:
+                    fh.write("Metadata-Version: 2.1\nName: curl_cffi\nVersion: %s\n" % inside11)
+        listdir11 = os.listdir
+        if rev11:
+            os.listdir = lambda p=".": sorted(listdir11(p), reverse=True)
+        sys.path.insert(0, base11)
+        saved11 = sys.modules.pop("curl_cffi", None)
+        importlib.invalidate_caches()
+        try:
+            dists11[label11] = (dv11("curl_cffi") if dv11 else None, gate_of11() if gate_of11 else None)
+        finally:
+            os.listdir = listdir11
+            sys.path.remove(base11)
+            sys.modules.pop("curl_cffi", None)
+            if saved11 is not None:
+                sys.modules["curl_cffi"] = saved11
+            importlib.invalidate_caches()
+            shutil.rmtree(base11, ignore_errors=True)
+    check("curl_cffi: its version is the metadata's beside it - an .egg-info's too, the lower of two whatever the order "
+          "they are listed in - and one whose version nothing tells is passed over, saying so (KNOWN-ISSUES 411, the "
+          "0.5.3 candidate's review M1)",
+          all(dists11[k][0] == want and dists11[k][1] is not None and dists11[k][1][0] is (want == "0.17.0")
+              for k, _m, _r, want in cases11) and "unknown" in str(dists11["no metadata"][1]),
+          "; ".join("%s: %r" % (k, dists11.get(k)) for k, _m, _r, _w in cases11))
     # a page that refused the HTTP step, read without the passed-over curl_cffi: the answer's two gap lines name it,
     # with --setup, ahead of a paid reader; with no curl_cffi passed over the paid reader stays
     c11 = json.loads(json.dumps(mods.caps()))

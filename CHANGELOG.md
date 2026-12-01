@@ -25,6 +25,12 @@ What 0.5.3 brings, for a user and for the agent that reads with it:
 
 The development log of the version follows.
 
+- **An old curl_cffi is told by any metadata beside it** (KNOWN-ISSUES 411, the 0.5.3 candidate's review M1): the
+  gate read the first `.dist-info` name beside the package, so a curl_cffi installed with an `.egg-info` gave no
+  version and was used - one older than 0.15 can hang a read -, and beside a stale newer name an old one was used
+  where the file system lists that name first (ext4 lists by its hash). Its version is now the lower of every
+  `.dist-info` and `.egg-info` beside it (a source tree's by the `Version` in its PKG-INFO), and a curl_cffi whose
+  version none of them tells is passed over too, named "(its version unknown)".
 - **A value over its share is one row of a PDF's table** (KNOWN-ISSUES 323, the same review's M2): the rules that
   split two rows the model's grid holds as one took a name that wraps beside "1 234" over "(12%)", and a header that
   wraps beside "2019" over "(1)", for two rows; an anchor whose later lines are all in parentheses splits nothing
