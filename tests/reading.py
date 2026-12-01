@@ -193,7 +193,7 @@ try:
     sub8 = getattr(mod8, "subtitles", None)
 
     def yt_video(info, available, lang="en", rc=0, err=b"", sub_langs=None, refuse_translated=False, cut="",
-                 old=False):
+                 old=False, pct=False):
         """video_text() on the stand-in: (what it returned, the yt-dlp commands it ran, its folder). With
         `refuse_translated` a machine translation (its address asks for `tlang=`) answers 429, as YouTube's now do:
         yt-dlp then stops with nothing written - no track, no info file - unless it was told --ignore-errors.
@@ -201,6 +201,9 @@ try:
         last - "early": the info it was told to print before the tracks is there, "blind": not even that. `old`: a
         yt-dlp that does not know --print-to-file."""
         folder, calls = tempfile.mkdtemp(prefix="rp-vid8-"), []
+        if pct:                                  # a folder whose own name has a `%`: yt-dlp's templates want `%%`
+            folder = os.path.join(folder, "100%done")
+            os.mkdir(folder)
         translated8 = set(k for k, v in ((info or {}).get("automatic_captions") or {}).items()
                           if any("tlang=" in str(x.get("url") or "") for x in v))
 
@@ -211,7 +214,8 @@ try:
             if old and "--print-to-file" in cmd:
                 return 2, b"", b"Usage: yt-dlp [OPTIONS] URL [URL...]\n\nyt-dlp: error: no such option: --print-to-file\n"
             if info is not None and "--print-to-file" in cmd and cut != "blind":
-                with open(cmd[cmd.index("--print-to-file") + 2], "a", encoding="utf-8") as fh:
+                # (the file's name is an output template, as -o's: `%%` is a `%`)
+                with open(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%"), "a", encoding="utf-8") as fh:
                     fh.write(json.dumps(dict(info, formats_table="x")) + "\n")
             asked8 = cmd[cmd.index("--sub-langs") + 1].split(",")
             prefs = cmd[cmd.index("--sub-format") + 1].split("/")
@@ -518,6 +522,32 @@ try:
           "claims nothing", got[2] == "subtitles en, of a kind not known" and "video's own" not in head467
           and "misheard" not in head467 and "words of a track" in got[0], "%s | %s" % (got[2], head467))
     # a yt-dlp older than the option stops at once with its usage: the call is made again without it, as before
+    # the call names the video alone (an address with its playlist's `&list=` was walked as the playlist), and a `%`
+    # of the folder's own name is `%%` in the two templates yt-dlp reads; a stopped call's early file is no word
+    # of the next one (the review of 0.5.4's ninth part)
+    got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early", pct=True)
+    args467 = calls[0]
+    with open(os.path.join(folder, "video.early.json"), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"title": "A stale line of another video", "language": "ar"}) + "\n")
+    got2, calls2, _ = yt_video(dict(multi, title="Keynote two"), dub_tracks, lang="ru", cut="blind")
+    os.environ["READ_PAGE_LANG"] = "ru"
+    real467, seen467b = mod8.run, []
+
+    def stale_run(cmd, timeout=120, **kw):                 # a call stopped before it printed anything
+        seen467b.append(os.path.isfile(os.path.join(folder, "video.early.json")))
+        return -1, b"", b""
+    mod8.run = stale_run
+    try:
+        got3 = mod8.video_text("https://example.org/v", c8, folder)
+    finally:
+        mod8.run = real467
+        os.environ.pop("READ_PAGE_LANG", None)
+    check("467: the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o and in the early "
+          "file's name, and an early file a stopped call left is gone before the next call reads one",
+          "--no-playlist" in args467 and "100%%done" in args467[args467.index("-o") + 1]
+          and "100%%done" in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
+          and "the talk itself" in got[0] and seen467b == [False] and not got3[1].startswith("A stale"),
+          "%s | %s | %s | %s" % (args467[args467.index("-o") + 1][-30:], got[1], seen467b, got3[1:]))
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", old=True)
     check("467: a yt-dlp that does not know --print-to-file is called again without it: the same answer as before",
           "the talk itself" in got[0] and got[2] == "subtitles en, automatic" and len(calls) == 2

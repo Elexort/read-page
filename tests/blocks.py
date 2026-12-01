@@ -721,6 +721,19 @@ else:
     md_two = tabs.unescape_markers(engines.html2text_full(tabs.mark(TWO)[0]))
     check("466: ... a list that holds panels no tab claims has its tabs replaced, not itself: the panels' words stay",
           "PANEL-A" in md_two and "PANEL-B" in md_two and md_two.count("[tab ·") == 3, repr(md_two[:300]))
+    # ... and a lone panel inside the list that a tab elsewhere names is the other widget's: kept, and marked once
+    # (the review of 0.5.4's ninth part: it was the other list's `shown` and this list's too)
+    OTHER = ("<html><body><main><h1>Guide</h1><div role='tablist'><button role='tab' aria-selected='true' "
+             "aria-controls='op'>Other</button><button role='tab' aria-controls='op2'>Other two</button></div>"
+             "<div role='tabpanel' id='op2' hidden><p>OTHER-TWO words.</p></div><div role='tablist'><button role='tab' "
+             "aria-selected='true'>Tab 1</button><button role='tab'>Tab 2</button><div role='tabpanel' id='op'>"
+             "<p>OTHER-PANEL the words of the other widget's panel.</p></div></div></main></body></html>")
+    md_other = tabs.unescape_markers(engines.html2text_full(tabs.mark(OTHER)[0]))
+    check("466: ... a panel inside the list that a tab elsewhere names is that widget's: its words stay, under one "
+          "marker, the other list's",
+          "OTHER-PANEL" in md_other and md_other.count("· shown · Other]") == 1
+          and "[tab · shown · Tab 1]" not in md_other.split("OTHER-PANEL")[0].split("· shown · Other]")[-1],
+          repr(md_other[:400]))
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
     # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading

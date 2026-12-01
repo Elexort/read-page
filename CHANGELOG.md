@@ -16,15 +16,18 @@
   standings wrap their four tabs and the one panel with both tables in one `role="tablist"` element; no tab named
   the panel, and the list went whole for its markers - the tables were in neither file, under `[tab · shown ·
   Standings]`. One panel inside the list, named by no tab, is the selected tab's; a list that holds panels no tab
-  claims has its tabs replaced, never itself. Of 166 saved pages with a tab list 4 change, ESPN's: 330 words to
-  2 313, none gone.
+  claims has its tabs replaced, never itself (another widget's panel there stays that widget's). Of 166 saved
+  pages with a tab list 4 change, ESPN's: 330 words to 2 313, none gone.
 - **A video's info comes before its tracks** (KNOWN-ISSUES 467; the same round): a video with a recognition for
   each of twenty dubs was still fetching them when its 20 s ran out, and yt-dlp writes its info file last - so
   the first track by name was read, an English tutorial in an Arabic dub's recognition, called "the video's own,
   not speech recognition", with no channel, date or description. yt-dlp now prints the info first (4 s in), and
   it is read where the file is not: the speaker's own track, named, `by "...", <date>`. With no info at all a
   track's kind is not claimed (`automatic, the speaker's or a dub's`, `of a kind not known`), and the advice says
-  yt-dlp was stopped. Such a read still takes its whole 20 s (every dub's track is asked: row 219's part).
+  yt-dlp was stopped. Such a read still takes its whole 20 s (every dub's track is asked: row 219's part). The
+  call names the video alone (`--no-playlist`): an address with its playlist's `&list=` was walked as the
+  playlist, its first entry's files read for the video's; a `%` of the folder's own name is `%%` in yt-dlp's
+  templates.
 - **The pointer under an answer has its own room** (KNOWN-ISSUES 468; the same round): 200 characters were kept
   for the lines around the text, a real `next:` command takes about 270, and the block's rules were undone by a
   step back line by line - a first answer ended on `### Minimal or no risk`. The room is the pointer's own length.

@@ -10126,10 +10126,20 @@ def video_text(url, c, workdir):
     # "the video's own" - and the title, the channel and the description were unknown (KNOWN-ISSUES 467). Printed
     # at the `video` stage, the same info is on disk before the first track (4 s into a read whose tracks took 9 more)
     early = os.path.join(workdir, EARLY_INFO)
-    head = [yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
+    try:
+        os.remove(early)                          # a stopped call's line: yt-dlp appends, and the last line is read
+    except OSError:
+        pass
+    # --no-playlist: an address that names a video and its playlist (`watch?v=X&list=PL...`, what sharing from a
+    # playlist gives) is the video - yt-dlp walked the playlist, and the files were its first entry's, not X's.
+    # yt-dlp reads -o and --print-to-file's file as output templates: a `%` of the folder's own name is `%%`
+    # (the review of 0.5.4's ninth part, m1 and its doubt; both older than row 467)
+    folder = workdir.replace("%", "%%")
+    head = [yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs", "--write-auto-subs",
             "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
-    tail = extra + ["-o", os.path.join(workdir, "video.%(ext)s"), url]
-    rc, so, se = run(head + ["--print-to-file", "video:%()j", early] + tail, timeout=video_secs)
+    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"), url]
+    rc, so, se = run(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
+                     timeout=video_secs)
     if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
         # a yt-dlp older than the option stops at once with its usage: the call as it was
         rc, so, se = run(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
@@ -10151,9 +10161,9 @@ def video_text(url, c, workdir):
         own = own_tracks(info, kinds, asked, track_langs(files), human_only=bool(sub) and kind in ("", "auto"))
         left = video_secs - (now() - t_yt)
         if own and left > 3:
-            rc2, so2, se2 = run([yt, "--skip-download", "--ignore-errors", "--write-subs", "--write-auto-subs",
-                                 "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
-                                + ["-o", os.path.join(workdir, "video.%(ext)s"), url], timeout=max(1.0, left))
+            rc2, so2, se2 = run([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
+                                 "--write-auto-subs", "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
+                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], timeout=max(1.0, left))
             se = (se or b"") + b"\n" + (se2 or b"")
             files = os.listdir(workdir)
             got = pick_subtitle(files, own.split(",") + asked, kinds, spoken)

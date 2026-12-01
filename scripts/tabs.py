@@ -486,7 +486,11 @@ def _tab_sets(tree, src, page, edits, info):
         present = [p for p in panels if p is not None]
         held = [d for d in pool if d.end is not None and _inside(d, tl) and id(d) not in used
                 and not any(_inside(d, t) or _inside(t, d) for t in tabs)]
-        if not present and len(pool) == 1 and held:
+        # (a panel some tab elsewhere names is another widget's that stands inside this list: kept as every held
+        # panel is, and no tab's of this list - it was marked twice, the other list's and this one's)
+        elsewhere = set(ref for e in tree.els if e.get("role").lower() == "tab" and not any(e is t for t in tabs)
+                        for ref in e.get("aria-controls").split())
+        if not present and len(pool) == 1 and held and held[0].get("id") not in elsewhere:
             # one panel for every tab, named by none, inside the list itself: a script fills it for the tab that is
             # selected, so what it holds is that tab's - the first's where none says. ESPN's standings: four tabs and
             # the panel with both tables in one `role="tablist"` element; the list went whole for its markers, and
