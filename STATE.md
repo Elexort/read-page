@@ -29,11 +29,15 @@ alone are on the remote, green (`keep/window-hybrid-base`, the shelved hybrid PD
 the overlapped `--setup`).
 
 1. The instruments that will be used again are in `tools/` with their documents (`docs/tests.md`,
-   `docs/agent-tests.md`), eight commits not yet pushed. A second agent is reviewing them for correctness and
-   architecture; its result goes to the folder's `work\2026-12-05-test-instruments\instruments-review.md`. Owed
-   after it: the mends, a full pass of the suites alone on the machine, the push of `dev`, the push's CI read.
-   Run by nobody before the review: the runner's `--setup` mode, a real archive run of `tools/wall_archive.py`,
-   an agent through `tools/agents/stress.py`, `cells.py` or `round.py`.
+   `docs/agent-tests.md`), eight commits not yet pushed. A second agent reviewed them
+   (`work\2026-12-05-test-instruments\instruments-review.md` in the folder): 16 faults, four of them heavy. The
+   suite runner ends `DONE` with exit 0 whatever the suites did. Skipped checks are not shown, so a Python
+   without the engines passes green. `tools/agents/round.py --mcp` gives no agent the MCP server, and the round
+   still reads as a clean one. The agents' sandbox lets an agent read any file of the machine. An agent mends
+   them by the lead's brief (`mends-brief.md` in that folder; its progress in `mends-progress.md`). Owed after
+   it: the reviewer runs its cases again, the lead reads the diff, a full pass of the suites alone on the
+   machine, the push of `dev`, the push's CI read. No agent test runs until the sandbox is mended. Still run by
+   nobody: a real archive run of `tools/wall_archive.py`.
 2. Owed, once the review is accepted and `dev` is pushed: the instruments' originals, the loose scripts at the
    folder's top and the marketing originals go.
 3. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
@@ -87,9 +91,13 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   read inside the suite's own process, with a switch that keeps them for a test of the readers. Today that rests
   on whoever starts the run.
 - The registry's pages as cases of the acceptance bench, so that one run gives the count of pages read right.
-  Today the bench is private and has a list of pages of its own; to be designed with the registry's new form. The
-  two counts stay apart: half of the bench's pages are held out, with no heuristic tuned on them, and the
-  registry's pages are the ones the skill was mended on.
+  Today the bench has a list of pages of its own (`tools/bench/cases.py`); to be designed with the registry's new
+  form. The two counts stay apart: half of the bench's pages are held out, with no heuristic tuned on them, and
+  the registry's pages are the ones the skill was mended on. To look at there: the bench counts a fact case right
+  when the fact is in the first block, whatever the answer's status.
+- `tests/harness.py` never removes the folders its reads make (`rp-test-*`): the development machine's temp folder
+  held 103 600 of them on 2026-12-05. The harness is to remove what it made; the old ones are swept by their age,
+  when no suite runs.
 - A dozen rows of the registry name a page without its whole address, because the register had none (Apex
   Hosting, Hetzner, gog.com, wanderlog.com, dataprotection.ie, EUR-Lex's GDPR, TripAdvisor, statistik.at, IRENA,
   WHO's statistics PDF, data.gouv.fr, Eurostat). Each address is to be found before its row is next checked.
