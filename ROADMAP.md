@@ -291,10 +291,17 @@ Debts of the suites and of the instruments in `tools/`. None changes what a user
   the 142 Haiku agents that met one (`docs/answer.md`).
 - **The skill opening a page's tab itself.** Measured: most of what a click shows is in the HTML already, and 37 of
   90 hidden tabs have no panel there; its cost, its traps and what it would take are in `docs/tabs.md`.
-- **A walled page read from the web archive**, or the archive named in its advice. First count how many
-  walled pages have a copy, how old it is, and whether the copy is the wall itself (`tools/wall_archive.py` makes
-  the count). For it: two of three models found the right answer in the archive by themselves. Against it: a copy
-  is old, reads like the live page, and adds about 20 s.
+- **A walled page read from the web archive**, or the archive named in its advice. For it: two of three models
+  found the right answer in the archive by themselves. Against it: a copy is old, reads like the live page, and
+  adds about 20 s. A first count (2026-12-06: `tools/wall_archive.py` over the 51 saved pages whose read was
+  `blocked`, each one's latest copy read through the skill) settles little. Only 15 of the 51 are articles, the
+  pages a copy could stand in for: 16 are addresses made up to see a site's 404 page, 17 are sign-in and account
+  pages, 2 are local files and one is a front page. Of the 15 the copy read as a text on 4 (the Telegraph's three
+  live pages, 5 300 to 7 400 words each, and one of Libération's three); on 6 it was a wall itself or under 50
+  words; one had no copy; and 4 reads ended in `error`, which the tool does not explain. Before the next count the
+  tool takes articles alone (the registry's walled rows among them), skips an address that is not `http(s)`, says
+  why a read ended in `error`, and tells a copy's text from the archive's own page: six copies of six sites read
+  `ok` with the same 203 words.
 - **A status of its own for a paywalled page.** Its signal today, a page's own `isAccessibleForFree: false`, fires
   on 87 of 285 publishers' pages, 4 of 165 free news pages (premium articles) and none of 520 Wikipedia pages.
 - **Tables**: how a small model reads each form a table can take; other table engines on the 111 tables with known
