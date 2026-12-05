@@ -22,10 +22,13 @@ path: `CLAUDE.local.md` has the paths.
 The maintainer's word of 2026-12-06: the work before 0.5.5 is finished now, and the version itself waits for the
 limits' reset.
 
-1. read-url's rules. The maintainer chose to walk the six rules that the old matrix lacks, and no more. A reader
-   lists where read-page stands on each (`read-url-unwalked-rules.md`, among the papers of the old plan's sorting
-   in the private folder); the lead gives each a line of `DECISIONS.md` or of `ROADMAP.md`. Then the register of
-   test findings and the old plan leave the private folder, their papers with them.
+1. The register of test findings and the old plan leave the private folder, their papers with them: the
+   maintainer chose that on 2026-12-06, once the six rules of read-url that the old matrix lacked were walked,
+   and they are (`ROADMAP.md`, ideas; `DECISIONS.md`, One read). One thing first: 68 comments in the skill's code
+   cite an entry of the register by its number alone, so the register gets a short index under git, a line an
+   entry. A reader is writing it (`register-entries.md`, among those papers); the lead reads it for anything
+   private, gives it a place in the repository and a line of the map, and mends `CLAUDE.md`'s words on such
+   comments.
 2. The pass of the suites under Python 3.9 in WSL with `tools/run_suites.sh --ci`: the first with no environment
    of the skill, so the first whose reads are under 3.9. Until 2026-12-05 the reads such a pass started went on
    under the skill's own environment (Python 3.13), and only the checks inside a suite's own process ran under
