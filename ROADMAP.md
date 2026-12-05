@@ -6,10 +6,43 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 
 ## Next: 0.5.5
 
+A narrow version, by the maintainer's cut of 2026-12-06: what the blind test showed of a cut middle, the answer's
+words that are wrong or misread, one measured rule of the extractor's pick, and two small things. The other
+defects of extraction wait for 0.5.6, below.
+
 - A harness that cuts a result's middle near 10 000 bytes and keeps the whole in a file: its form in
   `READ_PAGE_TEST_CUT` and in the contract suite, its limits in `docs/answer.md`, and what SKILL.md says of
   `--chars` and a cut, measured on agents under a cut of that shape. Antigravity shows the first and the last 4 947
   bytes and counts its own header of about 123 bytes; an answer of the default size passed whole, 34 bytes under.
+- A person's track that is the recognition. On 24 of 92 YouTube videos the track listed as a person's kept the
+  automatic track's cue times: the recognition uploaded as it was, or mended in YouTube's editor (`docs/video.md`).
+  The answer calls each `the video's own, not speech recognition`. Compare the two tracks' times where both exist
+  and say what was found, in the answer and in `references/video.md` and `references/answer.md`, which word it too.
+- The answer's words that agents misread, measured on agents as the engine's line in SKILL.md was. The engine's
+  line says that `server:` is the site's own Markdown or data, fetched by this machine, and that `main`, `document`
+  and `video:` run here; SKILL.md says that `--from "words"` searches `page.md`; `ignored:` names what was used. A
+  reader's text gets advice on what the live page did (no answer, HTTP 403), naming `--refresh` where it may pass,
+  and a file a reader read says it was not read here; a paywall's advice on a reader's copy says whose text it is;
+  after the browser's 403 a public reader's copy "may" hold what scripts draw; no cookie step where the site says
+  the page is private.
+- The extractor's pick, the one rule that was measured: a pick holding under half of defuddle's article does not
+  win while under 60 % of defuddle's words are links - better on 20 of 220 saved pages, worse on none. What it
+  leaves of the pages it was drawn from is 0.5.6's.
+- The skill's own User-Agent says `read-page/0.4` in `readpage.py` and `read-page/0.5` in `siteapi.py`: one string
+  for both.
+- On macOS `browsers()` lists Playwright's WebKit before Playwright's bundled Chromium, because a download folder's
+  names are read in reverse order: Chromium first, as on every other system.
+- To discuss with the maintainer, who put the talk off to this version: a dubbed video is read in its speaker's own
+  track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
+  lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
+  a gloss.
+
+## Then: 0.5.6
+
+The defects of extraction and of reading that the register's rounds and the blind test found. Each is measured on
+the saved pages before it is adopted. The agent that sorted the register would add one of the planned items here:
+the fragment line that sends an agent to a page's menus (the Federal Reserve's statement, the ECB's rates).
+
 - A video with many dubs still takes its whole 20 s: ask for the chosen tracks alone once the video's info is in.
 - A page's date on top or in the header. First count the pages whose first lines lack a date they carry.
 - The other scanners that may go quadratic on tags never closed: time each at n and at 4n. `page_meta`'s and
@@ -18,9 +51,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - The extractor's pick lets a text full of other things outweigh the article: `main` with the site's menus over
   defuddle's article (Cumhuriyet's "Bir bardak suyun hatırına Bartın"), `main` with 275 lines of contents over
   trafilatura's section (Britannica's Bourbon reforms), trafilatura's feed of other stories over a short article
-  (Il Fatto Quotidiano). Find why, and whether a rule costs another page. One rule was measured: a pick holding under
-  half of defuddle's article does not win while under 60 % of defuddle's words are links - better on 20 of 220 saved
-  pages, worse on none.
+  (Il Fatto Quotidiano). Find why, and whether a rule costs another page: what 0.5.5's measured rule leaves of
+  these three.
 - A desktop's copy of a responsive pair given back inside an article alone. Taking `hidden` out wherever a
   desktop width shows the element was measured and not adopted: 98 of 2 158 pages changed, two texts for the worse.
 - The status rules read the first `<h1` as a pattern finds it, one inside another tag's attribute too: make them
@@ -32,13 +64,6 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   by its words in a row.
 - After a step page's browser run that stored new cookies, ask the server once more: PMC's supplementary PDFs read
   `empty` at first and give the PDF only on the next read.
-- The answer's words that agents misread, measured on agents as the engine's line in SKILL.md was. The engine's
-  line says that `server:` is the site's own Markdown or data, fetched by this machine, and that `main`, `document`
-  and `video:` run here; SKILL.md says that `--from "words"` searches `page.md`; `ignored:` names what was used. A
-  reader's text gets advice on what the live page did (no answer, HTTP 403), naming `--refresh` where it may pass,
-  and a file a reader read says it was not read here; a paywall's advice on a reader's copy says whose text it is;
-  after the browser's 403 a public reader's copy "may" hold what scripts draw; no cookie step where the site says
-  the page is private.
 - defuddle takes a paragraph that holds a footnote's reference for the footnote, and the body comes twice (BIS's
   commentary on OTC derivatives): a definition whose words stand in the body is no footnote.
 - A workbook: a sheet no user can show (`veryHidden`) goes to `page.md` under a `[sheet · hidden]` marker, not into
@@ -75,18 +100,6 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   generator's class names: the maintainer's word first.
 - defuddle drops an inline element that holds a space alone, space and all (`needle-in-a-haystackstyle`,
   anthropic.com): before the extractors such an element becomes a plain space.
-- The skill's own User-Agent says `read-page/0.4` in `readpage.py` and `read-page/0.5` in `siteapi.py`: one string
-  for both.
-- On macOS `browsers()` lists Playwright's WebKit before Playwright's bundled Chromium, because a download folder's
-  names are read in reverse order: Chromium first, as on every other system.
-- To discuss with the maintainer, who put the talk off to this version: a dubbed video is read in its speaker's own
-  track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
-  lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
-  a gloss.
-- A person's track that is the recognition. On 24 of 92 YouTube videos the track listed as a person's kept the
-  automatic track's cue times: the recognition uploaded as it was, or mended in YouTube's editor (`docs/video.md`).
-  The answer calls each `the video's own, not speech recognition`. Compare the two tracks' times where both exist
-  and say what was found, in the answer and in `references/video.md` and `references/answer.md`, which word it too.
 
 ## Planned, each measured first
 
