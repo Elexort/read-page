@@ -24,18 +24,18 @@ private folder's `work\`.
    pointers (SKILL.md's "More", README's Docs, comments that name a section that moved); a reviewer samples each
    ledger against the old files; the suites that read these files run (contract, props, formats, mcp_smoke);
    `docs/pins.md` and `CLAUDE.md`'s map are brought in line with the new files.
-2. **The register of test findings** (private, 125 entries from seven rounds of agent tests) is being taken apart
-   by one agent (Opus) into `ROADMAP.md`, `DECISIONS.md` and a rebuilt `tests/sites.md`: the registry gets a row
-   for every page found read wrong, with what a read must give, its state and the version it was checked with. The
-   brief and the agent's ledger are in the private folder (`work\2026-12-05-register\`). Owed after it: the lead
-   reads the diff and samples the ledger; then the register goes.
+2. **The register of test findings** (private, 125 entries from seven rounds of agent tests) is taken apart: its
+   entries are lines of `ROADMAP.md` and `DECISIONS.md` and rows of the rebuilt `tests/sites.md`. The lead read the
+   diff and held a sample of the entries against the register and the old issues table. The agent's ledger, a line
+   an entry, is in the private folder (`work\2026-12-05-register\progress.md`). Owed: the register goes once the
+   maintainer has answered open point 2.
 3. **The old plan** (private) was read whole by three readers. Their lists of what it holds that the documents
    lack (decisions with their reasons, measured facts, the maintainer's words) are in the private folder
    (`work\2026-12-05-document-cleanup\old-plan-lines-*.md`). The lead's sorting of them, with each line as drafted,
-   is `old-plan-sorting.md` beside the lists. What is how the skill is built went to the three agents of item 1,
-   by message, for their `docs/` files. Owed: the lead applies the drafted lines to `DECISIONS.md` and `ROADMAP.md`
-   once the register's agent is done with those files, and sees at each part's review that its ledger accounts
-   for the plan's items; then the plan goes.
+   is `old-plan-sorting.md` beside the lists. Its lines for `DECISIONS.md` and `ROADMAP.md` are in those files.
+   What is how the skill is built went to the three agents of item 1, by message, for their `docs/` files. Owed:
+   the lead sees at each part's review that its ledger accounts for the plan's items; then the plan goes, once the
+   maintainer has answered open point 2.
 4. **The maintainer's private folder** of tools, corpora and old studies is half sorted. `CLAUDE.local.md` says
    what stays, what is still to be looked at, and what must be gathered first. It waits for open point 2.
 
@@ -55,7 +55,7 @@ under test. The evidence, the report and the register's entries for it are in th
   1. Read the items the conclusions rest on (the harness's cut, a picture's alt cut at 60 characters, arXiv's
      LaTeXML pages) and the steps of the session they cite.
   2. Confirm or change the analysis' proposals for that round: they stand in `ROADMAP.md` as proposals of
-     priority once item 2 above is done.
+     priority.
   3. Then `ROADMAP.md`'s item on a harness that cuts a result's middle: a form of that cut for `READ_PAGE_TEST_CUT`
      (the first and the last 4 947 bytes, a header of 123 bytes counted, the whole kept in a file), its limits in
      the reference and in the contract suite, the 34-byte margin measured, and SKILL.md's lines on `--chars` and a
@@ -82,6 +82,9 @@ under test. The evidence, the report and the register's entries for it are in th
   Today the bench is private and has a list of pages of its own; to be designed with the registry's new form. The
   two counts stay apart: half of the bench's pages are held out, with no heuristic tuned on them, and the
   registry's pages are the ones the skill was mended on.
+- A dozen rows of the registry name a page without its whole address, because the register had none (Apex
+  Hosting, Hetzner, gog.com, wanderlog.com, dataprotection.ie, EUR-Lex's GDPR, TripAdvisor, statistik.at, IRENA,
+  WHO's statistics PDF, data.gouv.fr, Eurostat). Each address is to be found before its row is next checked.
 - `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
   (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
   listener that never answers.
@@ -127,3 +130,15 @@ under test. The evidence, the report and the register's entries for it are in th
 10. The history before the public repository. The old plan says the 72 commits made before 2026-11-21 are kept in
     a private repository, renamed, and in a bundle file, and that deleting them waits for the maintainer's word.
     The lead finds neither: is that history gone on purpose?
+11. The list for 0.5.5. With the register taken apart, `ROADMAP.md` names 24 items for the next version, the
+    blind test's proposals among them. Its cut and its order are to be settled before work starts. The register's
+    agent would move one item up from the planned ones: the fragment line that sends an agent to a page's menus
+    (the Federal Reserve's statement, the ECB's rates).
+12. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
+    words and never removed (a design of 0.5.2, not built), and what is found to be an injection is taken out
+    whole (the idea of local classifiers). Which holds, or where the line between the two runs?
+13. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
+    names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
+    thing made for one site.
+14. The registry names the pages that the blind test's research task read. Before `dev` is pushed: is any of them
+    not to be public?
