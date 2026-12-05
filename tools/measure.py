@@ -4,7 +4,8 @@
 
 MODULE  a module of scripts/ (answer, engines, tabs, readpage, ...): the new one is this checkout's
 OLD     a git revision whose scripts/MODULE.py is the old one, or the path of an old MODULE.py. Only that module is
-        swapped: what it imports from scripts/ is this checkout's.
+        swapped: what it imports from scripts/ is this checkout's. What it finds beside its own file (framefold.txt,
+        the helpers readpage.py starts as processes) is OLD's scripts/ for a revision, this checkout's for a file.
 CALL    a Python expression of `mod` (the module, old or new), `text` (the page's file), `path` (that file's path)
         and `manifest` (the page folder's manifest.json, {} when there is none), e.g. "mod.mark(text)[0]"; its value
         is what is compared
@@ -12,18 +13,25 @@ DIR     folders walked for page folders (default: READ_PAGE_CORPUS, the folder o
         given, such as the corpus and tests/fixtures
 --file  the page folder's file that is read: raw.html (default), content.md or page.md
 
-A page is read once whatever folders hold it (by the SHA-1 of its file), and a file over --max-mb (3) is skipped. It
-prints how many pages give another value, on how many only spaces at a line's end or blank lines differ, the time of each side and its
-errors, and the first difference of some pages. It reads only. For a measurement CALL cannot say, a script of one's
-own imports this module: pages(dirs, name) gives (path, text, manifest) a page, load_old(module, old) the old module.
+A page is read once whatever folders hold it (by the SHA-1 of its file), and a file over --max-mb (3) is skipped. A
+page is measured when neither side raised on it. It prints how many pages were measured of how many and each side's
+errors; of the measured, on how many the value differs, and on how many of those only spaces at a line's end or blank
+lines differ; the time of each side; the first error of each side, and the first difference of some pages. It exits
+1 when no page was measured. It reads only. For a measurement CALL cannot say, a script of one's own imports this
+module: pages(dirs, name) gives (path, text, manifest) a page, load_old(module, old) the old module, corpus(dirs,
+tool) the folders given or READ_PAGE_CORPUS.
 """
 import argparse
+import atexit
 import hashlib
 import importlib.util
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 
@@ -66,25 +74,43 @@ def load_new(module):
     return importlib.import_module(module)
 
 
+def corpus(dirs, tool="measure"):
+    """The folders of saved pages: those given, else READ_PAGE_CORPUS; each must be a folder."""
+    dirs = list(dirs) or ([os.environ["READ_PAGE_CORPUS"]] if os.environ.get("READ_PAGE_CORPUS") else [])
+    if not dirs:
+        sys.exit("%s: name the folders of saved pages, or set READ_PAGE_CORPUS" % tool)
+    for d in dirs:
+        if not os.path.isdir(d):
+            sys.exit("%s: no folder %s" % (tool, d))
+    return dirs
+
+
 def load_old(module, old):
-    """The old module, from a file or from `git show OLD:scripts/MODULE.py`, under the name MODULE_old."""
+    """The old module under the name MODULE_old, loaded from a scripts/ folder of its own in the temp folder, so that
+    what it finds beside its file is there too: OLD's scripts/ (`git archive OLD scripts`) for a revision, a copy of
+    this checkout's with the file in MODULE.py's place for a file. Its imports come from this checkout. The folder
+    stays until the process ends: a module may read its data files late."""
     load_new(module)                          # its siblings come from this checkout
-    path = old
-    if not os.path.isfile(old):
-        p = subprocess.run(["git", "-C", ROOT, "show", "%s:scripts/%s.py" % (old, module)], stdout=subprocess.PIPE,
+    tmp = tempfile.mkdtemp(prefix="measure-old-")
+    atexit.register(shutil.rmtree, tmp, True)
+    where = os.path.join(tmp, "scripts")
+    if os.path.isfile(old):
+        shutil.copytree(SCRIPTS, where, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(old, os.path.join(where, module + ".py"))
+    else:
+        p = subprocess.run(["git", "-C", ROOT, "archive", "--format=tar", old, "scripts"], stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE)
         if p.returncode:
-            sys.exit("measure: git show %s:scripts/%s.py: %s" % (old, module, p.stderr.decode("utf-8", "replace")))
-        fd, path = tempfile.mkstemp(prefix="measure-%s-" % module, suffix=".py")
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(p.stdout)
+            sys.exit("measure: git archive %s scripts: %s" % (old, p.stderr.decode("utf-8", "replace").strip()))
+        kw = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+        with tarfile.open(fileobj=io.BytesIO(p.stdout)) as tar:
+            tar.extractall(tmp, **kw)
+    path = os.path.join(where, module + ".py")
+    if not os.path.isfile(path):
+        sys.exit("measure: %s has no scripts/%s.py" % (old, module))
     spec = importlib.util.spec_from_file_location(module + "_old", path)
     mod = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(mod)
-    finally:
-        if path != old:
-            os.unlink(path)
+    spec.loader.exec_module(mod)
     return mod
 
 
@@ -110,7 +136,7 @@ def first_difference(a, b, width=60):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("module")
     ap.add_argument("old")
     ap.add_argument("call")
@@ -121,28 +147,26 @@ def main():
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    dirs = a.dirs or ([os.environ["READ_PAGE_CORPUS"]] if os.environ.get("READ_PAGE_CORPUS") else [])
-    if not dirs:
-        sys.exit("measure: name the folders of saved pages, or set READ_PAGE_CORPUS")
-    for d in dirs:
-        if not os.path.isdir(d):
-            sys.exit("measure: no folder %s" % d)
+    dirs = corpus(a.dirs)
     new, old = load_new(a.module), load_old(a.module, a.old)
     code = compile(a.call, "<CALL>", "eval")
-    n, differ, spaces, samples = 0, [], 0, []
+    n, measured, differ, spaces, samples = 0, 0, [], 0, []
     took = {"old": 0.0, "new": 0.0}
     errors = {"old": [], "new": []}
     for path, text, manifest in pages(dirs, a.file, int(a.max_mb * (1 << 20))):
         n += 1
-        got = {}
+        got, raised = {}, False
         for side, mod in (("old", old), ("new", new)):
             t0 = time.perf_counter()
             try:
                 got[side] = eval(code, {"mod": mod, "text": text, "path": path, "manifest": manifest})
             except Exception as e:                                    # noqa: BLE001 - a page's error is counted
-                got[side] = "<%s: %s>" % (type(e).__name__, str(e)[:200])
-                errors[side].append((path, got[side]))
+                errors[side].append((path, "<%s: %s>" % (type(e).__name__, str(e)[:200])))
+                raised = True
             took[side] += time.perf_counter() - t0
+        if raised:
+            continue                          # an error on either side is no value to compare, nor a sameness
+        measured += 1
         if got["old"] == got["new"]:
             continue
         differ.append(path)
@@ -151,15 +175,21 @@ def main():
         if len(samples) < a.samples:
             samples.append((path, first_difference(got["old"], got["new"])))
     print("%d pages of their own %s in %s" % (n, a.file, ", ".join(dirs)))
-    print("%s, %s: old %s, new this checkout; the value differs on %d (on %d only by spaces at a line's end or blank "
-          "lines); old %.1f s, new %.1f s" % (a.module, a.call, a.old, len(differ), spaces, took["old"], took["new"]))
+    print("%s, %s: old %s, new this checkout; measured %d of %d, errors old %d new %d" % (
+        a.module, a.call, a.old, measured, n, len(errors["old"]), len(errors["new"])))
+    print("of the measured, the value differs on %d (on %d only by spaces at a line's end or blank lines); old %.1f s, "
+          "new %.1f s" % (len(differ), spaces, took["old"], took["new"]))
     for side in ("old", "new"):
         if errors[side]:
             print("errors of the %s side: %d, the first %s: %s" % (side, len(errors[side]), errors[side][0][0],
                                                                   errors[side][0][1]))
     for path, (x, y) in samples:
         print("  %s\n      old %s\n      new %s" % (path[-100:], x, y))
+    if not measured:
+        print("nothing was measured")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

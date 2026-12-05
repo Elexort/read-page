@@ -23,25 +23,23 @@ import sys
 import tempfile
 import time
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEYS = ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY", "READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR")
+sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the siblings imported below
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import measure  # noqa: E402
+import reader_keys  # noqa: E402
+
+KEYS = reader_keys.reader_keys() + ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR")
 
 
 def walled(dirs, statuses):
-    for top in dirs:
-        for dirpath, dirnames, filenames in os.walk(top):
-            dirnames[:] = sorted(d for d in dirnames if d not in ("img", "__pycache__", ".git"))
-            if "manifest.json" not in filenames:
-                continue
-            try:
-                with open(os.path.join(dirpath, "manifest.json"), encoding="utf-8") as fh:
-                    m = json.load(fh)
-            except (OSError, ValueError):
-                continue
-            u = m.get("url") or {}
-            url = (u.get("requested") or u.get("final")) if isinstance(u, dict) else u
-            if m.get("status") in statuses and url:
-                yield url
+    """The address of every saved page whose manifest has one of the statuses, by measure.pages()'s walk."""
+    for _path, _text, m in measure.pages(dirs, "manifest.json"):
+        u = m.get("url") or {}
+        url = (u.get("requested") or u.get("final")) if isinstance(u, dict) else u
+        if m.get("status") in statuses and url:
+            yield url
 
 
 def one(script, url):
@@ -63,7 +61,7 @@ def one(script, url):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dirs", nargs="*", help="folders of saved pages (default: READ_PAGE_CORPUS)")
     ap.add_argument("--urls", help="a file of addresses, one a line, in place of the saved pages")
     ap.add_argument("--status", default="blocked", help="the statuses that make a page walled (comma-separated)")
@@ -77,10 +75,7 @@ def main():
         with open(a.urls, encoding="utf-8") as fh:
             urls = [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
     else:
-        dirs = a.dirs or ([os.environ["READ_PAGE_CORPUS"]] if os.environ.get("READ_PAGE_CORPUS") else [])
-        if not dirs:
-            sys.exit("wall_archive: name the folders of saved pages, give --urls, or set READ_PAGE_CORPUS")
-        urls = list(walled(dirs, set(a.status.split(","))))
+        urls = list(walled(measure.corpus(a.dirs, "wall_archive"), set(a.status.split(","))))
     urls = sorted(set(urls))
     if a.list:
         for u in urls:

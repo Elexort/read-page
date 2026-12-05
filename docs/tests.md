@@ -72,15 +72,20 @@ new give on each page, and where they differ.
 
     python -X utf8 tools/measure.py MODULE OLD CALL [DIR ...] [--file raw.html|content.md|page.md]
 
-`MODULE` is a module of `scripts/`. `OLD` is a git revision, whose `scripts/MODULE.py` is loaded beside this
-checkout's, or the path of an old copy of that file. Only that module is swapped: what it imports from `scripts/` is
-this checkout's. `CALL` is an expression of `mod`, `text` (the page's file), `path` and `manifest`, such as
-`"mod.html2text_full(text)"` for `engines` or `"mod.mark(text)[0]"` for `tabs`. The tool walks the folders for page
-folders that hold the file: a saved page's folder is a cache entry, with `raw.html` and, for most, `content.md`,
-`page.md` and `manifest.json`. Each content is read once, and a file over 3 MB is skipped. It prints how many pages
-give another value and, of those, on how many only spaces at a line's end or blank lines differ; a space lost inside
-a line counts as a difference. Then the time of each side, its errors, and the first difference of ten pages, which
-are to be read. For a measurement one expression cannot make, a script imports `pages()` and `load_old()` from it.
+`MODULE` is a module of `scripts/`. `OLD` is a git revision, or the path of an old copy of `MODULE.py`. The old
+module is loaded from a `scripts/` folder of its own in the temp folder, beside this checkout's module: `git archive`
+of OLD's `scripts/` for a revision, a copy of this checkout's with the file in its place for a path. What the module
+finds beside its own file (`framefold.txt`, the helpers `readpage.py` starts as processes) is thus OLD's for a
+revision; what it imports from `scripts/` is this checkout's. `CALL` is an expression of `mod`, `text` (the page's
+file), `path` and `manifest`, such as `"mod.html2text_full(text)"` for `engines` or `"mod.mark(text)[0]"` for
+`tabs`. The tool walks the folders for page folders that hold the file: a saved page's folder is a cache entry, with
+`raw.html` and, for most, `content.md`, `page.md` and `manifest.json`. Each content is read once, and a file over
+3 MB is skipped. A page is measured when neither side raised on it: the tool prints how many were measured of how
+many, and each side's errors, the first of which is shown. Of the measured, it prints how many give another value
+and on how many of those only spaces at a line's end or blank lines differ; a space lost inside a line counts as a
+difference. Then the time of each side and the first difference of ten pages, which are to be read. It exits 1 when
+no page was measured. For a measurement one expression cannot make, a script imports `pages()`, `load_old()` and
+`corpus()` from it.
 
 The saved pages belong to their sites and stay out of git, as `tests/fixtures/` does. `READ_PAGE_CORPUS` names the
 folder that holds them, which the tool walks when it is given no folder; `tests/fixtures` can be given beside it.
@@ -124,8 +129,8 @@ so `python tools/weak/quiet.py` samples every process's CPU for ten seconds and 
 
 `python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]` makes the
 count that `ROADMAP.md`'s idea of reading a walled page from the web archive waits for. The walled pages are the
-saved pages whose manifest says `blocked` (or the statuses given), under the folders given or `READ_PAGE_CORPUS`,
-or the addresses of a file. Each one's latest archive copy (`https://web.archive.org/web/2/<address>`) is read
+saved pages whose manifest says `blocked` (or the statuses given), under the folders given or `READ_PAGE_CORPUS`
+(walked as `tools/measure.py` walks them), or the addresses of a file. Each one's latest archive copy (`https://web.archive.org/web/2/<address>`) is read
 through the skill. The tool prints its status, words, snapshot date and time, then the counts: copies that read,
 copies that are a wall themselves, no copy, and the age of the copies that read. Whether a copy that reads holds
 the page's text is for the reader to look at. `--list` prints the walled pages and asks the archive nothing.
