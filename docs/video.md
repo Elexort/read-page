@@ -111,8 +111,10 @@ gets advice that says so (`_VIDEO["kind"] = "cut"`).
 
 A person's track is not always a person's text. Of 92 YouTube videos whose human and automatic tracks were both
 fetched, 24 had a human track with the automatic track's cue times (half of them or more the same): the recognition
-uploaded as it was, or mended in YouTube's editor - Russian 11 of 23, Portuguese 4 of 9, English 1 of 16. Another
-13 had one file under both names. Such a track is named `the video's own, not speech recognition` all the same.
+uploaded as it was, or mended in YouTube's editor - Russian 11 of 23, Portuguese 4 of 9, English 1 of 16. Such
+a track is named `the video's own, not speech recognition` all the same. On another 13 the reverse held: the
+automatic name served the person's track and no recognition could be fetched, the case "Rolling captions" speaks
+of.
 
 ## Formats (`scripts/subtitles.py`)
 
@@ -239,23 +241,24 @@ for good otherwise, about one every three days.
   numbers answered alike. It would add 287-345 MB to `--setup`, 4-5 s of CPU an audio minute and so only 9-10 minutes
   of speech a read, for the one gap it closes: Chinese on YouTube (no speech recognition there), Bilibili to an
   anonymous client, RuTube videos with no track. The verdict held on the 41 clips whose human track, the measure,
-  was not made from the automatic one (9.2 against 11.2 %). Per language the automatic track got English 5.9 % of the words wrong
-  (13 clips), Portuguese 6.6 (3), French 8.4 (9), Russian 9.9 (9), German 12.9 (4), Spanish 15.9 (5), and Japanese
-  15.1 % of the characters (5); it kept 84 % of the names and 94 % of the rare words a person's track has (German
-  and Japanese aside), which is what `numbers and names may be misheard` rests on.
+  was not made from the automatic one (9.2 against 11.2 %). Per language the automatic track got English 5.9 % of
+  the words wrong (13 clips), Portuguese 6.6 (3), French 8.4 (9), Russian 9.9 (9), German 12.9 (4), Spanish 15.9
+  (5), and Japanese 15.1 % of the characters (5); it kept 84 % of the names and 94 % of the rare words a person's
+  track has (German and Japanese aside), which is what `numbers and names may be misheard` rests on.
 
   What a speech recognition would stand on, if it is taken up again (November 2026, CPU alone, int8). The 9-10
   minutes are a fast machine's, 4 performance cores of an i7-12700K at 4 threads; on 4 efficiency cores, a weak
   laptop's class, every engine was 2.3 to 3.4 times slower, and Whisper small got 2.8 minutes of English and 2.4 of
-  Chinese through in the 43 s a read can spend. For the gap's language, on 6 Chinese clips, SenseVoice-Small got
-  9.9 % of the characters wrong at 2.6 s an audio minute, Whisper small 11.7 % at 4.7 s; but SenseVoice got 38.8 % of
-  English words wrong. faster-whisper at 8 threads was 1.7 to 2.9 times slower than at 4, so a thread count taken
-  from the cores is not safe. No ffmpeg is needed: yt-dlp fetches one audio-only format with no merge, and PyAV,
-  19 to 36 MB with wheels for every platform the skill runs on, decodes it. Only the first minutes need to come: the
-  first 10 minutes of a 63-minute talk came as byte ranges of the info's format address in 1.1 s, where yt-dlp's
-  whole-audio download took 8 to 25 s; a stream address answers 403 until its `available_at`, about 6 s after the
-  info. RuTube has no audio-only stream, only HLS, about 1.9 MB a minute.
-- **No OCR of a video's frames**: a few dozen slide words a lecture, half of them noise, for the video's bytes.
+  Chinese through in 43 s, the budget that test gave an engine. For the gap's language, on 6 Chinese clips,
+  SenseVoice-Small got 9.9 % of the characters wrong at 2.6 s an audio minute, Whisper small 11.7 % at 4.7 s; but
+  SenseVoice got 38.8 % of English words wrong. faster-whisper at 8 threads was 1.7 to 2.9 times slower than at 4,
+  so a thread count taken from the cores is not safe. No ffmpeg is needed: yt-dlp fetches one audio-only format
+  with no merge, and PyAV, 19 to 36 MB with wheels for Windows, glibc and musl Linux and macOS, x64 and arm64 each,
+  decodes it. Only the first minutes need to come: the first 10 minutes of a 63-minute talk came as byte ranges of
+  the info's format address in 1.1 s, where yt-dlp's whole-audio download took 8 to 25 s (a stream address's
+  `available_at` came about 6 s after the info). RuTube has no audio-only stream, only HLS, about 1.9 MB a minute.
+- **No OCR of a video's frames**: tens to a hundred-odd slide words in a lecture's first minutes, about half of
+  those looked at being noise, for the video's bytes.
   Measured on the first 8 minutes of four talks, a key frame kept where it changed: 45 to 132 words a talk that the
   transcript lacks where it had slides, 6 on a stage; 0.3 to 5 s a minute of video on one efficiency core; at 480p
   no Chinese screen text was read. If slides are wanted, they would come as pictures (`ROADMAP.md`).

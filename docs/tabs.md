@@ -63,7 +63,7 @@ nothing.
 Nor is a page a site serves as Markdown (`server:markdown`, asked for first by `readpage.ACCEPT`): no HTML is read,
 and the Markdown holds what the site put in it. In November 2026 Next.js's installation page held its shown variant
 alone (pnpm and TypeScript, none of the npm, yarn, bun or JavaScript panels), and pip's held every panel of its
-radio tabs with no label of which tab each was.
+radio tabs, 978 words where 516 show, with no marker.
 
 ## Clicking, measured and not done
 
@@ -75,7 +75,7 @@ acceptance bench that loaded, and on 10 of the 34 under an emulated Celeron (Nov
 - What a click adds: of the phrases it brought into view, 81 % were in the HTML already on the 34 pages and 53 % on
   the bench - text the markers now give with no click (90 to 100 % on Notion's, DigitalOcean's and Slack's prices
   and kubectl's install). 37 of 90 hidden tabs of the 34 pages had no panel in the HTML (shadcn's and Next.js's
-  package-manager tabs 31, Stripe's 5, Groq's 1), and 10 of 28 on the bench and other saved pages. On the bench most
+  31, Stripe's 5, Groq's 1), and 10 of 28 on the bench and other saved pages. On the bench most
   of what a click added was menus: Steam's review filters, GitHub's "..." menus, discuss.python.org's popovers. So
   clicking would buy the panels some libraries draw only when opened (code for another package manager, a
   dashboard's other tabs) and what a few sites fetch on a click: a few pages, most of them documentation with code

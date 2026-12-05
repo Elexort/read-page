@@ -227,7 +227,8 @@ Windows machine beside the model's own load of 0.7-0.8 s.
 
 ## A PDF read window by window, and the hybrid read: both shelved
 
-Both were measured to bring a table-heavy PDF's first answer sooner; neither is in the skill (`DECISIONS.md`, a
+The first was measured to bring a table-heavy PDF's first answer sooner; the second was found feasible, and its
+gain is an estimate. Neither is in the skill (`DECISIONS.md`, a
 speed-up costs no quality; `ROADMAP.md`, Ideas). The window read's code, text in pictures with it (`docs/ocr.md`), is
 the branch `keep/window-hybrid-base`; the test of a detached helper on GitHub's runners is the branch `ci-detach`.
 
@@ -237,7 +238,8 @@ the branch `keep/window-hybrid-base`; the test of a detached helper on GitHub's 
 but after it `content.md` held 1 of GPT-3's 44 tables, lines moved as pages were laid out, and a read to the end took
 2 to 4 times as long (GPT-3 30 -> 118 s, IRENA 40 -> 134 s): each continuation started the layout model again (1.1 to
 2.7 s). Laying out 3 s ahead after an answer won much of it back on the fast machine and next to none on the Celeron,
-where the model's start took the 3 s.
+where the model's start took the 3 s; with 3 s of its own, counted from the end of the block's work, a read to the
+end was sooner there on three PDFs (WHO's 142 -> 102 s) and slower on two (IRENA's 183 -> 202 s).
 
 **The hybrid read**, the form those measurements point to: the first answer lays out its own window and prints only
 what is final - its lines and `next: line k`, no total; an outline row past the laid-out pages carries its page, not a
@@ -259,17 +261,17 @@ Measured for it on 2026-12-01:
 - **The file while it is not whole.** 44 sandboxed Haiku agents, two made PDFs of 19 pages with the asked cell on page
   17 or 18, the file held back 8 or 20 s: none left the skill, whether the first answer named the file as today, named
   no file until it was whole, or named a stub (`DECISIONS.md`). Naming no file cost a wait inside a call that does
-  work. The one failure in each arm had one cause: a sandbox refused the agent's `grep`, it took that for every
-  command refused, and never ran the one under `next:`. A first answer that names no file needs `--json` to wait too
-  (3 of 16 agents looked for the folder through it), the command under `next:` enough alone, and a line saying the
-  files come with the next answer (not tested).
+  work. The one failure in each of the two new arms had one cause: a sandbox refused the agent's `grep`, it took
+  that for every command refused, and never ran the one under `next:`. A first answer that names no file needs
+  `--json` to wait too (of 16 agents, 2 looked for the folder through it and 1 by a guessed path), the command
+  under `next:` enough alone, and a line saying the files come with the next answer (not tested).
 - **What it would not do.** Write a table later into the lines its plain text held: no page of 219 laid out in 40
   PDFs needs more lines than its plain text, but the rest of each range would be blank, 86 % of IRENA's `content.md`
   and 41 % of GPT-3's. Reserve a scan's lines ahead (`docs/ocr.md`, The engine): a scan's pages would be appended in
   order instead. Put a picture's text under its marker, which added 2 to 42 lines: a file beside the picture moves
   none.
 
-Owed before a helper is switched on in a terminal, in both channels: tests that every printed answer is wholly laid
+Owed before a helper is switched on, for the CLI and for MCP: tests that every printed answer is wholly laid
 out, that no printed line number goes stale, and that the final `content.md` is byte for byte the read of every
 page's; agent rounds on jumping from an outline row with no line number, and in a sandbox that allows the skill's
 command alone. A helper that outlives its read reverses `DECISIONS.md`'s "none of its workers outlives it". Over MCP

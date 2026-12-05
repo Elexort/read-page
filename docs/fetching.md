@@ -343,6 +343,6 @@ What an agent is told of `--screenshots [N]` is in `references/engines.md`. Insi
   sideways; a 1 024 window would cost about 20 % fewer tokens, but may cut a wide table or a dashboard.
 - **PNG**, captured once; a picture over 3.75 MB (`MAX_BYTES`) becomes JPEG q95 (`JPEG_Q`) in one pass (the worst
   case, noise, is 5.76 MB as PNG and 2.25 MB as JPEG q95). No metadata is written. A 1280x1568 picture of text is 85
-  to 120 KB as PNG and 2 to 3 times that as JPEG q85.
+  to 120 KB as PNG and 292 to 334 KB as JPEG q85.
 - A step that fails (the setup, or a screen's scroll, wait, hiding of the bars or capture) ends the loop, and
   `signals.screenshots_failed` names the step and what it said.

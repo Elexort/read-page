@@ -106,8 +106,9 @@ For a read past `OCR_MAX_PAGES` (`ROADMAP.md`), measured on 2026-12-01: pages re
 1 to 8 pages at once peaked at about 180 MB. A scanned page at 150 dpi took 0.22 s to recognise at the median with the
 English pack (1.38 s at most) on 161 pages, 1.15 s (2.22) on 47 under an emulated Celeron. Tesseract's layout analysis
 alone (`AnalyseLayout()`, no recognition, 0.09 s a page) foretold the lines the read writes on 153 of the 161 pages;
-the misses, an old dictionary's dense pages, had 1 to 32 lines more. Lines reserved ahead would still move on about one
-page in twenty, so a read on past three pages that moves no line would append a scan's pages in order.
+of the 8 misses, 7 were an old dictionary's dense pages with 1 to 32 lines more, and one page had a line fewer.
+Lines reserved ahead would still move on about one page in twenty, so a read on past three pages that moves no
+line would append a scan's pages in order.
 
 ## The packs `--setup` fetches
 
@@ -205,8 +206,8 @@ A picture's page has text, so `_picture_plan` starts from it (`_ocr_plan(have, p
   Cyrillic). When OSD is sure of a script one of those packs reads, or of Latin on a page that told no language, the
   picture is read as a scan's page of that script is. On 99 pictures of English pages it told the user's other
   script at its trust once, a photo with no words. What OSD cannot tell keeps the page's packs: of made pictures on an
-  English page, read for a Russian user, 5 of 6 Russian ones came out in Cyrillic, and a table of short words that
-  OSD named Cyrillic at 2.38, under its trust of 3.0, came out as English; for a Chinese user 2 of 3, a one-line
+  English page, read for a Russian user, 5 of 6 Russian ones came out in Cyrillic; the sixth, a table of short words
+  that OSD named Cyrillic at 2.38, under its trust of 3.0, did not. For a Chinese user 2 of 3, a one-line
   banner lost.
 
 Two passes - the picture in grey, and dark against light at `OCR_DARK_ON_LIGHT` (120) - and the one with more words
@@ -222,8 +223,8 @@ Built with the window read and never merged (the branch `keep/window-hybrid-base
 Ideas): a picture an answer prints that looks like text is read by OCR within a time budget, and its text stands under
 its marker, labelled `recognized by OCR, may be misread`. A picture looks like text by its size, a ground that covers
 30 % of it or more and 16 colours that cover 85 % or more, or three of its 3 x 3 tiles that do (4.4 ms a picture). Of
-169 pictures of saved pages labelled by hand, text stood for each of the 9 pictures of text and for none of the 125
-with no text. Measured on 2026-11-30:
+169 labelled pictures of saved pages, text stood for each of the 9 pictures of text and for none of the 125
+with no text. Measured on 2026-11-30, and the cost on the two days after:
 
 - **What a model gains.** 14 questions on pictures' words, 6 on saved pages and 8 on made ones, each asked of Haiku
   three times over each arm's answer and scored blind: 2 right of 42 without the pictures' text, 33 with it, and no
@@ -232,7 +233,7 @@ with no text. Measured on 2026-11-30:
   OPEC article from its prose, 9 times of 9. Out of reach: a route map's garbled reading, a bar chart's rows lost at
   the second pass's cut.
 - **What it costs.** 0.06 to 0.61 s more a first answer on a fast machine, up to 1.41 s on a weak laptop (a budget of
-  5 s). A library's scanned mail, its pictures read on about 100 pages, took 845 s to read to its end against 61, for
+  5 s). A library's mail, about 100 pages of letters set as pictures, took 845 s to read to its end against 61, for
   60 000 words of the pictures' text.
 - Its text added 2 to 42 lines under a picture's marker, and every line after it moved: a form that moves none puts
   the text in a file beside the picture.

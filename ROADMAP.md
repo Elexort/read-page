@@ -83,10 +83,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
   lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
   a gloss.
-- A person's track that is the recognition. On 24 of 92 YouTube videos the track listed as a person's had the
-  automatic track's cue times, and on 13 more it was the same file (`docs/video.md`); the answer calls each
-  `the video's own, not speech recognition`. Compare the two tracks where both exist and say what was found, in the
-  answer and in `references/video.md` and `references/answer.md`, which word it too.
+- A person's track that is the recognition. On 24 of 92 YouTube videos the track listed as a person's kept the
+  automatic track's cue times: the recognition uploaded as it was, or mended in YouTube's editor (`docs/video.md`).
+  The answer calls each `the video's own, not speech recognition`. Compare the two tracks' times where both exist
+  and say what was found, in the answer and in `references/video.md` and `references/answer.md`, which word it too.
 
 ## Planned, each measured first
 
@@ -121,10 +121,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - Four readers of code fences open and close one on any line that starts with three backticks or tildes:
   `answer.headings` (the outline), `loading_stub`, `reader_says_gone` and `mdtable.tables`. A four-backtick block
   that shows a three-backtick fence then puts its code's `#` lines into the outline, or hides the headings after
-  it. `blockrule.fence_after` follows CommonMark: each of them uses it.
+  it. `blockrule.fence_after` follows CommonMark: each of them would use it.
 - A video whose first yt-dlp call takes most of its 20 s leaves the second call for the speaker's own tracks no time
-  (it needs 3 s), and the automatic track is read where a person's exists: PZu6LyiZVbM on 2026-11-29, 17 s and
-  `subtitles en, automatic`, where it has a person's `en-US`.
+  (it runs only with more than 3 s left, and takes 4 to 13 s), and the automatic track is read where a person's
+  exists: PZu6LyiZVbM on 2026-11-29, 17 s and `subtitles en, automatic`, where it has a person's `en-US`.
 - A rhythm for moving `--setup`'s pins to newer versions, and a CI run on a schedule: neither is set, and CI runs on
   a push alone.
 - A line in SKILL.md on handing the reading of many pages to a subagent: an A/B on a small model first, and no
@@ -146,7 +146,7 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   rules flagged 10 blocks on 5 of 15 docs pages read live, all true, and nothing on 9 pages about AI; a weaker rule,
   mentions of agent skills, `llms.txt` or `AGENTS.md`, was false on 11 of 20 and left out. With no marker, 10 of 10
   Haiku agents did neither of neon.com's two requests (`docs/answer.md`). The design waits for the maintainer's
-  word, and an agent test comes before it is built.
+  word, and an agent test of the marker comes before it is built.
 - A PDF's text for a search: hard-wrapped lines joined, and two columns read in their order (arXiv's 0907.3432
   joins a sentence across its columns).
 - Three texts whose causes were not traced: a dataprotection.ie page opens with a footnote's definition (defuddle's
@@ -236,7 +236,7 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   third party. To be adopted it has to find more than the phrase lists do, at 99 % precision or better for any
   change of a status. Open: whether `--setup` then gets a light form without its heavy parts.
 - **A mark of its own on each answer's frame.** Postponed while injections do not get through: none got through to
-  266 Haiku agents (`docs/answer.md`).
+  the 142 Haiku agents that met one (`docs/answer.md`).
 - **The skill opening a page's tab itself.** Measured: most of what a click shows is in the HTML already, and 37 of
   90 hidden tabs have no panel there; its cost, its traps and what it would take are in `docs/tabs.md`.
 - **A walled page read from the web archive**, or the archive named in its advice. First count how many

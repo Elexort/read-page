@@ -46,8 +46,8 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **The text's lines carry no numbers.** Numbers cost 5 to 10 % on prose and get in the way of quotes; the outline,
   the pointers and `--from N` carry them.
 - **A call waits or finishes; it never answers with a stub.** No file is named while it is being prepared: agents
-  given a stub (44 Haiku agents, two PDFs of 19 pages) wasted 1.7 reads each on it, and often never saw it, for they
-  open a file at the `next:` line's offset, past a stub's end.
+  given a stub wasted reads on it, 1.7 each on the PDF where they met it (10 Haiku agents of a test of 44), and
+  often never saw it, for they open a file at the `next:` line's offset, past a stub's end.
 - **One grammar for every marker**: `[type · state · name]`. Two grammars made a model learn two rules.
 - **Each answer downloads the pictures of the lines it prints**, so the count of pictures and `content.md`'s size
   grow from one call to the next, and no line moves. Downloading every picture at the first call made a long page's
@@ -153,8 +153,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   the site's own (its servers, its API, the files its page loads: no flag) or it is a public reader (the flag
   alone). The promise is "no public reader or archive is asked without the flag", not "nothing leaves the machine":
   a page the browser draws loads its own third parties. No third kind: while X's posts were read through fxtwitter
-  without the flag, under the engine `api:x`, 16 of 16 agents told the user no third party had the address. Turned
-  down: a variable that grants the flag for unattended use. Forgetting the flag is safe and costs one call.
+  without the flag, under an engine name that the skill's words counted among those that "ran on this machine",
+  16 of 16 answers of a small model, asked whether a third party had got the address, said that none had;
+  fxtwitter is a reader behind the flag now. Turned down: a variable that grants the flag for unattended use.
+  Forgetting the flag is safe and costs one call.
 - **An address that may carry a secret goes to a public reader only by `--force-external`, on the user's yes.**
   A continuation never sends it. A long content hash in a static file's name is taken for a secret too: a hash and
   a capability token look alike, and such a file needs no reader.
