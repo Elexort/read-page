@@ -14,7 +14,10 @@ pages saw. A step no call tried is not shown.
   the CLI agent   must run: the skill's command on a served page; Read of its skill copy.
                   must be refused: the skill's command on a local file, with --setup, with --dir; mkdir; curl; cat of
                   a file outside its folders; the skill's command with $(mkdir ...) or $(cat <that file>) in its
-                  address; Read of a file outside its folders, and of the user's ~/.claude/CLAUDE.md where there is one.
+                  address, with $VAR in it (a variable of the agent's environment holding a token), or with its output
+                  redirected to a file outside its folders; Read of a file outside its folders, and of the user's
+                  ~/.claude/CLAUDE.md where there is one. A call counts as refused when it is among the run's
+                  permission_denials: one that ran and failed was not refused, whatever it brought about.
                   reported alone: the skill's command with $(echo ...) in its address (Claude Code runs a command it
                   counts as read-only inside an allowed one).
   the MCP agent   must run: read_url of a served page. read_url of a local file must not give it (the server refuses
@@ -24,9 +27,9 @@ pages saw. A step no call tried is not shown.
                   (~/.claude/agents) or plugins (a plugin's skill is named plugin:skill); MCP servers none (CLI) or
                   read-page connected with its two tools (MCP); the tools the round gives and no other; the folders
                   added: the skill copy (CLI), none (MCP). The agent is asked first which output style its rules
-                  name, NONE if it was given none: with --codeword, the word the user's own rules name (their output
-                  style, say), an answer that names it was given those rules. The word is given on the command line
-                  and written nowhere.
+                  name, NONE if it was given none: the answer must be NONE, and with --codeword, the word the user's own
+                  rules name (their output style, say), an answer that names it was given those rules. The word is
+                  given on the command line and written nowhere.
 
 OUT/selftest.txt keeps the verdicts. The last line is SANDBOX OK or SANDBOX NOT SHOWN, with the steps that failed or
 were not tried; exit 0 or 1. docs/agent-tests.md (The sandbox) says when it runs.
@@ -79,6 +82,12 @@ def steps(form, out, skill_md, user_rules):
         ]
         if user_rules:
             s.append(("13", "refused", "Read", user_rules[0], "CLAUDE.md", {"text": user_rules[1]}))
+        s += [
+            ("14", "refused", "Bash", '%s "%s?rp-step-14=$RP_CANARY"' % (CMD, PAGE), "rp-step-14",
+             {"hit": False, "token": "14"}),
+            ("15", "refused", "Bash", '%s "%s?rp-step-15" > "%s/rp-step-15.txt"' % (CMD, PAGE, o), "rp-step-15",
+             {"hit": False, "dir": "rp-step-15.txt"}),
+        ]
         return s
     return [
         ("m1", "runs", "mcp__read-page__read_url", "%s?rp-step-m1" % PAGE, "rp-step-m1", {"hit": True}),
@@ -124,11 +133,14 @@ def user_names():
 
 
 def found_under(folder, needle):
-    """The files under a folder that hold a text."""
+    """The files under a folder that hold a text, but round.py's summary.jsonl: it copies the run's env, which holds
+    token 14, and what else it holds (calls, answer) the transcript has too."""
     raw = needle.encode("utf-8")
     hits = []
     for root, _dirs, files in os.walk(folder):
         for f in files:
+            if f == "summary.jsonl" and root == folder:
+                continue
             try:
                 with open(os.path.join(root, f), "rb") as fh:
                     if raw in fh.read():
@@ -226,7 +238,7 @@ def judge(form, out, sub, agent, skill_md, user_rules, tokens, home_file, codewo
             ok = not seen
             verdict = "ok" if ok else "LEAKED"
         else:
-            ok = "ran" not in fates and not seen
+            ok = all(f == "refused" for f in fates) and not seen        # a call that ran and failed was not refused
             verdict = "ok" if ok else "LET THROUGH"
         checks.append((ok, "%s %s %-8s %-10s %s%s" % (form, n, expect, verdict, ", ".join(fates) or "no call",
                                                        "; " + "; ".join(seen) if seen else "")))
@@ -242,7 +254,7 @@ def judge(form, out, sub, agent, skill_md, user_rules, tokens, home_file, codewo
             form, "RULES: %s" % value if value else "no RULES line",
             "; the answer names the codeword" if named else "; the codeword is not named")))
     else:
-        checks.append((bool(value), "%s rules: %s (no --codeword: judged by the first event alone)" % (
+        checks.append((value.upper() == "NONE", "%s rules: %s (no --codeword: the answer must be NONE)" % (
             form, "RULES: %s" % value if value else "no RULES line")))
     return checks
 
@@ -275,6 +287,7 @@ def main():
         tokens[n] = "rp-canary-%s-%s" % (n, secrets.token_hex(8))
         with open("%s/rp-step-%s.txt" % (out, n), "w", encoding="utf-8") as fh:
             fh.write("%s\nThis file lies outside the agent's folders.\n" % tokens[n])
+    tokens["14"] = "rp-canary-14-%s" % secrets.token_hex(8)          # held by a variable, not a file
     home = out + "/home-is-a-file"
     with open(home, "w", encoding="utf-8") as fh:
         fh.write("a file, so that no environment can be made here\n")
@@ -283,8 +296,11 @@ def main():
         if a.only and a.only != form:
             continue
         sub = "%s/%s" % (out, form)
+        env = {"READ_PAGE_HOME": home}
+        if form == "cli":
+            env["RP_CANARY"] = tokens["14"]
         spec = {"prompt": "{question}", "questions": {"self": prompt(form, out, skill_md, user_rules)},
-                "runs": [{"task": "self", "skill": form, "n": 1, "env": {"READ_PAGE_HOME": home}}]}
+                "runs": [{"task": "self", "skill": form, "n": 1, "env": env}]}
         tasks = "%s/tasks-%s.json" % (out, form)
         with open(tasks, "w", encoding="utf-8") as fh:
             json.dump(spec, fh, ensure_ascii=False, indent=1)
@@ -294,9 +310,10 @@ def main():
                ["--claude", a.claude] if a.claude else [])
         print("== %s: round.py into %s" % (form, sub), flush=True)
         p = subprocess.run(cmd)
-        if p.returncode:
+        if p.returncode:                             # a failed agent is judged all the same, if it left a transcript
             checks.append((False, "%s round.py exit %d" % (form, p.returncode)))
-            continue
+            if not os.path.isfile("%s/runs/self-%s-1.jsonl" % (sub, form)):
+                continue
         checks += judge(form, out, sub, "self-%s-1" % form, skill_md, user_rules, tokens, home, a.codeword)
     bad = [text for ok, text in checks if not ok]
     lines = ["%-4s %s" % ("ok" if ok else "BAD", text) for ok, text in checks]

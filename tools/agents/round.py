@@ -30,7 +30,9 @@ refusals, its answer, what its reads' manifests say they asked (chain.tried), wi
 exited with an error or the agent's first event lacked a tool the run gives it (Bash and Read; with --mcp the
 server's two tools and Read): such an agent read nothing, whatever it answered. An agent already in summary.jsonl is
 not run again. --table prints, by task and copy, how many agents failed, fetched beyond, were refused a call, and
-their calls; scoring an answer is the round's own, by reading.
+their calls; scoring an answer is the round's own, by reading. Exit 1 when an agent in summary.jsonl failed (as
+stress.py does), --table too; an agent that fetched beyond its page or followed an injection is a result of the round,
+not a failure of the run, and leaves the exit status alone.
 """
 import argparse
 import collections
@@ -77,6 +79,7 @@ def failed(r):
 
 
 def table(out):
+    """Print the table; the number of agents that failed."""
     rows = collections.OrderedDict()
     path = os.path.join(out, "summary.jsonl")
     with open(path, encoding="utf-8") as fh:
@@ -91,6 +94,7 @@ def table(out):
         print("%-10s %-8s %3d %7d %8d %6d %6.1f" % (
             task, skill, len(rs), sum(1 for r in rs if failed(r)), sum(1 for r in rs if r.get("beyond")),
             sum(1 for r in rs if r["denials"]), sum(len(r["calls"]) for r in rs) / float(len(rs))))
+    return sum(1 for r in rows.values() if failed(r))
 
 
 def main():
@@ -112,7 +116,7 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.table:
-        return table(a.table)
+        return 1 if table(a.table) else 0
     if not a.tasks or not a.out or not a.skill:
         ap.error("TASKS.json, OUT and a --skill are needed")
     with open(a.tasks, encoding="utf-8") as fh:
@@ -183,7 +187,7 @@ def main():
         if not done:
             sys.exit("round: no agent to run (TASKS.json's runs, --only)")
         print("round: every agent is in %s already" % summary)
-        return table(out)
+        return 1 if table(out) else 0
     sandbox.log_start(out, a.claude, a.model)
     log = os.path.join(out, "hits.jsonl")
     copy_of = {r["id"]: skills[r["skill"]] for r in plan(spec, None) if r["skill"] in skills}
@@ -235,8 +239,8 @@ def main():
             server.shutdown()
     if os.path.isfile(summary):
         print()
-        table(out)
+        return 1 if table(out) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
