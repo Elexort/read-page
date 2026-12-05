@@ -123,6 +123,10 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   is about the readers: a run should not use up their limit. `tests/harness.py` drops them for the reads it
   starts, but a check that runs a read inside the suite's own process sees them, asks the readers and fails.
 - Agent tests may run on free models without asking. A page made to test an injection asks for something harmless.
+- A real page may carry a real injection. So a test agent that reads the open web runs in the sandbox alone, after
+  the sandbox's self-test has passed (`docs/agent-tests.md`). A test agent in a harness that the sandbox does not
+  hold (goose) is given the pages it reads, the rig's own or public ones picked for the test, and no task that
+  sends it to search the web.
 - Binary fixtures go in `tests/ocr/` (small 1-bit PNGs cut from public-domain scans, for the real-tesserocr checks of
   `tests/environment.py`). `tests/fixtures/` is git-ignored (the offline corpus's pages belong to their sites), so a
   worktree has none: copy it from the main checkout.

@@ -198,7 +198,11 @@ An answer under N, or a value that names no cut, is printed as it is; `--json`, 
 ## Free models, through goose
 
 Agent tests may run on free models without asking (`CLAUDE.md`, Tests). goose runs them, and their daily limits are
-small: count the calls before a run. Check in a transcript that the skill was loaded at all: some models call a
+small: count the calls before a run. The sandbox above holds Claude Code's agents alone: a goose agent has a shell
+with its user's rights, and only its task bounds it. So its task names the pages it reads, the rig's own or public
+ones picked for the test, and never sends it to search the web. What goose itself can refuse an agent (its
+permission modes, a run with the skill's MCP server as its only extension, a run inside a container or WSL) has
+not been looked at. Check in a transcript that the skill was loaded at all: some models call a
 skill's name as a tool and never read it, and a run on them measures nothing. `tools/agents/goose.py` reads goose's
 sessions, read-only: `list` (a line a session, `--calls` with their calls and results), `show` (one session whole),
 `speed` (a model's time a turn, its errors and tokens).
