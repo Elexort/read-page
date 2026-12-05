@@ -69,7 +69,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - arXiv's HTML papers (LaTeXML), one pass before the extractors: each `<math>` becomes `$alttext$`, so a paragraph
   no longer comes twice in two writings; a listing, line `<div>`s with no `<pre>`, becomes a code block from its own
   `data:` link; the block rule's test of a kept paragraph sets citation marks aside. With it, later: a note taken out
-  of the title, and `span.ltx_p` read as a paragraph.
+  of the title, and `span.ltx_p` read as a paragraph. The rules for a listing, a note and `span.ltx_p` know one
+  generator's class names: the maintainer's word first.
 - defuddle drops an inline element that holds a space alone, space and all (`needle-in-a-haystackstyle`,
   anthropic.com): before the extractors such an element becomes a plain space.
 
@@ -98,6 +99,14 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   a push alone.
 - A line in SKILL.md on handing the reading of many pages to a subagent: an A/B on a small model first, and no
   growth of the file.
+- What agents do with an answer, counted from the transcripts of agent rounds: calls with `--file page.md` and
+  with `--download`, pictures opened by where they stand, calls of `--alternate`. It decides whether printing
+  `page.md` goes on downloading its pictures, whether the header's "outside the text" line earns its place, and
+  whether `--alternate` stays in SKILL.md: on 72 pages read `ok` it gained on 4 beyond what is automatic and lost
+  on 3, and it leaves SKILL.md if no agent in 30 sessions calls it where it helps.
+- `--download` has no time limit, and nothing tells the agent to give its command more time: a harness that ends
+  a command at 2 minutes ends a large download in its middle. A wording for SKILL.md or the advice, measured on
+  agents.
 - Lists of links the text leaves out. The files a page's main content links, named in a `files:` row by address or
   link text, never from menus (WHO's publication page: its PDF; data.gouv.fr's Paris 2024 dataset: its CSV and
   XLSX); 72 of 1 250 saved `ok` reads link a file their text lacks, 16 of them the site's legal PDFs. A list right
@@ -184,7 +193,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   a time budget, and the text stands beside the marker, labelled. It was built with the window-by-window PDF read
   and never merged; `--ocr N` reads a picture on demand meanwhile.
 - **A hybrid PDF read**: lay out what the first answer prints, the rest behind it. Found feasible and shelved: only
-  the time to the first answer gains.
+  the time to the first answer gains, and whoever opens a big PDF mostly means to read it whole. What would settle
+  it: how often a long PDF's read goes past its first answer, counted from agents' logs.
 - **Local classifiers** for statuses, walls and text addressed to agents, in place of phrase lists: small models
   trained by others, a second at most on a laptop, 50 to 100 languages, an optional part of `--setup`. Settled so
   far: what is found to be an injection is taken out whole, no generative model is the judge, nothing goes to a
@@ -197,14 +207,21 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   walled pages have a copy, how old it is, and whether the copy is the wall itself. For it: two of three models
   found the right answer in the archive by themselves. Against it: a copy is old, reads like the live page, and
   adds about 20 s.
-- **A status of its own for a paywalled page**.
+- **A status of its own for a paywalled page.** Its signal today, a page's own `isAccessibleForFree: false`, fires
+  on 87 of 285 publishers' pages, 4 of 165 free news pages (premium articles) and none of 520 Wikipedia pages.
 - **Tables**: how a small model reads each form a table can take; other table engines on the 111 tables with known
   cells; a round of agent tasks on documents nobody knows by heart.
 - **OCR**: preprocessing, a neural engine.
 - **A browser for a bare Linux**: Lightpanda, or the system's Chrome.
-- **Test profiles by group of tools.**
+- **Test profiles by group of tools**: the standard library alone, pip alone, pip with the browser, pip with Node,
+  a system Chrome without Playwright, everything. The offline suites for each in CI, and a part of the bench for
+  each, to show what each group buys.
 - **A round of research tasks by other families of models**, on free models: the stress rounds so far ran on one.
-- **The rules of read-url, the skill this one replaced, walked one by one**: each carried over or turned down.
+- **The rules of read-url, the skill this one replaced, walked one by one**: each carried over or turned down. A
+  matrix of the 36 rules of its SKILL.md was drawn: 35 are carried over, and of its several browser tools only
+  those read-page has are kept. Not walked: its README, its three reference files, and six rules the matrix lacks,
+  among them the page's own order ("the first item": the main text reorders, so the whole page is taken), a figure
+  read in place of the prose beside it, and a stop after three services in a row are blocked.
 - **Video.** How to read a video better is looked at much later, when everything more important is done. Known so
   far: a video is read through its subtitles alone; local speech recognition was no better where a platform
   has a track (8.9 % of words wrong for the automatic track, 10.9 % for Whisper small, 43 clips) and adds 287 to

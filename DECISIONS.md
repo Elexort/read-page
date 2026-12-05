@@ -28,9 +28,12 @@ A decision that stops being true is rewritten or taken out by the change that en
   "nothing more to try" outright, and a continuation is a literal command, not words.
 - **A block is at most 7 900 characters**, 9 980 bytes and 495 lines, counted as the stingiest harness counts: Cline
   cuts a tool result at 8 000 characters, in its middle. It is not made smaller for a stingier harness found
-  later. `--chars` takes no less than 7 000: below that a long line could never be shown whole.
+  later. `--chars` takes no less than 7 000: below that a long line could never be shown whole. A bigger block was
+  measured and not taken: a question took 1.38 calls at 9.5 KB and 1.35 at 24 KB, for about 2.4 times the tokens.
 - **After a cut the reading goes on with the last size that came back whole**, 7 900 if none did. Turned
-  down: "about half", since half of 20 000 is still over a cut at 8 000.
+  down: "about half", since half of 20 000 is still over a cut at 8 000. Measured on a small model: "about half"
+  took 11 to 20 calls where the rule takes 10 or 11, and with a size raised to 20 000 under a cut at 28 000,
+  6 runs of 6 went on at 20 000.
 - **The line above the text names where it starts, never where it ends.** A harness that keeps the head cuts
   `next:` off, and a model took the named end for what it had seen: 27 lines skipped in 2 runs of 2.
 - **The skill does not try to see its harness's cut.** A command cannot see what its harness shows, and a table of
@@ -43,6 +46,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **Each answer downloads the pictures of the lines it prints**, so the count of pictures and `content.md`'s size
   grow from one call to the next, and no line moves. Downloading every picture at the first call made a long page's
   first answer wait for pictures nobody printed: 8.6 s against 4.5.
+- **A picture another page already has is reused only when its address is exactly the same.** A CDN puts the
+  size in the query: matched by path alone, a thumbnail would stand in for the large picture, and nothing would
+  say so.
 - **The text's share of the page is shown only where the text may be a fragment.** Shown always, "49% of the
   page" was read as "half the content", and the agent kept asking for more.
 - **An unknown flag or a bad value is left out and named on `ignored:`, and the read goes on.** A flag a model
@@ -64,10 +70,12 @@ A decision that stops being true is rewritten or taken out by the change that en
   `meteredContent`, `piano`) fired on 49 pages with no marker, three of them free news.
 - **A site's own notice stays in the text.** The kinds of chrome built for notices took a story's own lede
   three rounds running, and were removed.
-- **Nothing leaves the text for being hidden.** A collapsed section, an inactive tab, a select, an element with
-  `hidden`, one a class hides only at a width narrower than a desktop's: each is the page's, its words kept under its
-  marker where it has one. A trim that took hidden elements for chrome would have taken a hidden FAQ answer that
-  stood first; the price is that GitHub's hidden notice "You signed in with another tab or window" stays first.
+- **No rule of the skill takes a block out of the text for being hidden.** A collapsed section, an inactive tab, a
+  select, an element with `hidden`: each is the page's, its words kept under its marker where it has one. The trim
+  of a site's chrome took hidden elements at first, and would have taken a hidden FAQ answer that stood first; the
+  price is that GitHub's hidden notice "You signed in with another tab or window" stays first. An extractor may
+  still drop what a page hides. Of a block's two copies for two widths, the one a desktop hides stays hidden:
+  shown, it came twice.
 - **A bare file name that is no file is a wrong call, not a host.** `notes.md` was read as the site
   `https://notes.md`, and the file's name went to DNS.
 
@@ -104,11 +112,21 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **`--allow-external` is leave to show a page's address to anybody but the page's own site.** A service is
   the site's own (its servers, its API, the files its page loads: no flag) or it is a public reader (the flag
   alone). The promise is "no public reader or archive is asked without the flag", not "nothing leaves the machine":
-  a page the browser draws loads its own third parties.
+  a page the browser draws loads its own third parties. Turned down: a variable that grants the flag for unattended
+  use. Forgetting the flag is safe and costs one call.
 - **An address that may carry a secret goes to a public reader only by `--force-external`, on the user's yes.**
-  A continuation never sends it.
+  A continuation never sends it. A long content hash in a static file's name is taken for a secret too: a hash and
+  a capability token look alike, and such a file needs no reader.
 - **Cookies go to the browser and to yt-dlp, never to a remote reader.** A key set in the environment is the
-  consent to use that reader.
+  consent to use that reader. A reader that wants a key is never asked without one, and no account is made for the
+  user: Firecrawl's keyless mode is capped by address and was refused where it was tried.
+- **A read presents itself as a browser and goes no further against a site's protection.** curl_cffi's browser
+  TLS and a real Chrome driven by Patchright are the whole of it. Turned down: engines that spoof a fingerprint and
+  stealth frameworks, which exist to defeat protections. A wall gets an honest status and a legitimate way on: a
+  public reader, the archive, the site's own API, the user's browser.
+- **The browser has no list of ad or tracker hosts, and no read goes through a filtering DNS.** A list of 189 000
+  names refused 341 requests on 34 of 67 pages, and no read got faster: p50 7.48 s without it, 7.79 s with it. A
+  third party's DNS would see every host that is read.
 - **A single read a user asked for behaves like a browser**: `robots.txt` and `X-Robots-Tag` are not consulted.
   To be looked at again if a site complains.
 - **A certificate the machine does not trust is retried unverified**, for a public address alone, and `signals.tls`
@@ -130,8 +148,15 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **One call reads one address; there is no batch mode.** To be looked at again when three different callers
   ask.
 - **`--screenshots N` is neither capped nor scaled**: the caller owns the budget.
-- **Nothing starts after a read has ended, and no process outlives it.** A worker left behind crashed
-  the interpreter's exit on Windows.
+- **Nothing of a read starts after it has ended, and none of its workers outlives it.** A worker left behind
+  crashed the interpreter's exit on Windows. One thing is started on purpose and not waited for: the look for a
+  newer yt-dlp, by a video read, every three days, in a process of its own.
+- **Nothing is kept warm between reads**: no browser started beside every read or held by the MCP server, no
+  memory of the hosts that needed one, no worker shared by reads. A browser beside every read took the reads that
+  needed none from 5.5 to 11.9 s on a weak laptop. Kept warm, a read's processes would save 0.5 to 3.7 s of it
+  there and 0.3 to 1 s on a fast machine, most of it on browser reads, for 200 to 300 MB a browser holds idle in
+  every client, a difference between MCP and the CLI, and a process that has to survive its harness's pipes and
+  kills. The MCP server's one spare Python process, used once, is the whole of it.
 - **A library's chatter is silenced at its source, not moved to stderr**: harnesses show stderr with the
   answer.
 
@@ -139,11 +164,25 @@ A decision that stops being true is rewritten or taken out by the change that en
 
 - **What a user installs is the skill alone (`main`), and a read writes nothing into the skill's folder.** Some
   harnesses list every file of a skill's folder to the agent at each load: a development copy had 483 files, a
-  clean clone 64, `main` about 30. Compiled Python goes to the user's temp folder for the same reason.
+  clean clone 64, `main` about 30. Compiled Python goes to the user's temp folder for the same reason. The engine's
+  modules are not merged into one file for it: no agent in 44 sessions called anything but `readpage.py`, and one
+  file would save some 500 tokens of a listing. `README.md` is whole there: `main` is the repository's front page.
+- **No package is shipped inside the skill.** `--setup` fetches each from its own source under its own licence
+  (html2text is GPL-3.0+, PyMuPDF and pymupdf4llm AGPL-3.0). Shipped inside, they would make the project their
+  distributor, need a wheel for every OS, CPU and Python, about 0.5 GB in all, and wait for the project's releases
+  with their security fixes.
+- **The environment is a Python of the skill's own, and a read re-runs itself under it.** Not a venv of the
+  caller's Python: the pinned engines need 3.11 or newer, and a venv dies with its base. Not the environment's
+  packages put on `sys.path`: the caller's packages and the modules already imported would mix with them. The
+  machine's own Python 3.11+ is the fallback where the download fails.
+- **`--setup` fetches a browser of its own even where Chrome or Edge is installed**, 120 MB: the same engine on
+  every machine, and its headless shell renders a text sooner than a full Chrome (6.4 against 13.2 s on a weak
+  laptop).
 - **On Windows the environment lives in the home folder (`~\.read-page`), not under AppData.** A packaged app
   gets a private copy of AppData, which no other agent sees.
 - **Node comes from Playwright's own wheel**: 36 to 56 MB less to download. Its Node lags nodejs.org's, which
-  stays the fallback.
+  stays the fallback, and the way back if a security fix that matters to what this Node runs (defuddle on fetched
+  HTML, yt-dlp's solver) is ever months late.
 - **No source in plain http, every package by its hash, uv's own settings not read.** Without a
   hash, on purpose: yt-dlp and what it brings, and Playwright's browser.
 - **`--setup` takes a folder as its own only when it is new, empty or already marked as its own**, never a drive's

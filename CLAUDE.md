@@ -34,7 +34,9 @@ the state file and the working papers included, is for anyone to read.
 `tools/` holds what publishes the skill, what makes its locks and its fold, and what CI's jobs run.
 
 A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the `KNOWN-ISSUES.md` table, which
-`DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole.
+`DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole. One that says
+`STRESS-FINDINGS 40` names an entry of a private register of agent tests, which was taken apart into `ROADMAP.md`,
+`DECISIONS.md` and `tests/sites.md`: the page such a comment speaks of has its row in the registry.
 
 ## Rules
 - The skill serves any agent, OS and shell, weak models included. Nothing is tailored to one harness or to one
