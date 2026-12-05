@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "read-page manifest",
-  "description": "Contract of the JSON printed by scripts/readpage.py (schema 1). Documented here, enforced by tests/props.py: a manifest may not use a top-level or sub-field that is missing from this file, so this document cannot quietly drift from the code.",
+  "description": "Contract of the JSON printed by scripts/readpage.py (schema 1): manifest.json in an answer's folder, and the output of --json. A manifest uses no top-level field, and no field of an object described here, that this file does not name; the skill's tests hold every manifest to it. `video`, `archive` and the items of `candidates`, `missing`, `improve` and `chain.skipped` are objects whose fields are not listed here.",
   "type": "object",
   "required": [
     "schema",
@@ -171,7 +171,7 @@
     "signals": {
       "type": "object",
       "additionalProperties": false,
-      "description": "status_reason is set by the code for every normal answer (including a crash); it is not required here so an older entry still validates.",
+      "description": "status_reason is in every answer, a crash's included; a manifest that an older version saved may lack it.",
       "required": [],
       "properties": {
         "status_reason": {
@@ -195,7 +195,7 @@
         },
         "script_document": {
           "enum": ["lake"],
-          "description": "the page's script held its document for a viewer to draw, and the read drew it where that viewer does: `lake`, a Lake document (Yuque's format) in a script string, put into the page's empty Lake container (Aliyun's developer articles). A text that holds that document is no fragment, however much of the page is the site's"
+          "description": "the page's script held its document for a viewer to draw, and the read drew it where that viewer does: `lake`, a Lake document (Yuque's format, which Aliyun's developer articles use) in a script string. A text that holds that document is no fragment, however much of the page is the site's"
         },
         "soft_404": {
           "type": "boolean"
@@ -243,7 +243,7 @@
         "broken_pdf": {
           "type": "object",
           "additionalProperties": false,
-          "description": "the document is a PDF that does not open whole (KNOWN-ISSUES 309): cut (it ends without its %%EOF in its last 1 KB) or damaged (it ends so, and no page of it opens); the pages that opened are read, and `advice` says what gets the rest",
+          "description": "the document is a PDF that does not open whole: cut (it ends without its %%EOF in its last 1 KB) or damaged (it ends so, and no page of it opens); the pages that opened are read, and `advice` says what gets the rest",
           "properties": {
             "how": {
               "enum": ["cut", "damaged"]
@@ -257,7 +257,7 @@
         "scanned_pages": {
           "type": "object",
           "additionalProperties": false,
-          "description": "a text PDF's scanned pages (KNOWN-ISSUES 378): a page whose own text is a few characters (a stamp, a page number, a running header) over a picture of a page; the first three pages of a read that hold no text of their own are OCRed and their reading stands where the page does, under a marker that says so - page lists as ranges (\"22-24, 30\")",
+          "description": "a text PDF's scanned pages: a page whose own text is a few characters (a stamp, a page number, a running header) over a picture of a page; the first three pages of a read that hold no text of their own are OCRed and their reading stands where the page does, under a marker that says so - page lists as ranges (\"22-24, 30\")",
           "properties": {
             "pages": {"type": "string", "description": "the scanned pages"},
             "recognized": {"type": "string", "description": "those whose text is OCR's reading"},
@@ -267,7 +267,7 @@
         "broken_text": {
           "type": "object",
           "additionalProperties": false,
-          "description": "a PDF's pages whose text layer is no text (KNOWN-ISSUES 379) - a font with no map from its codes to Unicode: unmapped glyphs (U+FFFD, private use, control characters), codes in the order of use, a code page read as WinAnsi, letters at the wrong codes, glyph numbers read as letters; a code page is read again exactly where our decoding is sure of it, the others are OCRed as a scan's pages are",
+          "description": "a PDF's pages whose text layer is no text - a font with no map from its codes to Unicode: unmapped glyphs (U+FFFD, private use, control characters), codes in the order of use, a code page read as WinAnsi, letters at the wrong codes, glyph numbers read as letters; a code page is read again exactly where our decoding is sure of it, the others are OCRed as a scan's pages are",
           "properties": {
             "pages": {"type": "string", "description": "the pages, as ranges"},
             "why": {"type": "array", "items": {"type": "string"}, "description": "how their text layers break"},
@@ -282,7 +282,7 @@
         },
         "document_note": {
           "type": "string",
-          "description": "what the document's reader says of it: parts it left out or could not unpack, a table cut at its caps, pictures no browser or model shows, its time run out, its own error; printed as the answer's `document:` line (it was `missing: converter`)"
+          "description": "what the document's reader says of it: parts it left out or could not unpack, a table cut at its caps, pictures no browser or model shows, its time run out, its own error; printed as the answer's `document:` line"
         },
         "login_hint": {
           "type": "string"
@@ -292,7 +292,7 @@
         },
         "tabs": {
           "type": "object",
-          "description": "the markers of the text (tabs.py): tab sets, hidden panels extracted, tabs whose panel the page loads on click, hidden panels too long for the text (they stay in page.md), collapsed sections, selects",
+          "description": "the markers of the text: tab sets, hidden panels extracted, tabs whose panel the page loads on click, hidden panels too long for the text (they stay in page.md), collapsed sections, selects",
           "additionalProperties": false,
           "properties": {
             "tabs": {"type": "integer"},
@@ -318,7 +318,7 @@
         },
         "browser_step": {
           "type": "string",
-          "description": "a document's address answered with a page a browser passes before the file (PMC's \"Preparing to download ...\", a proof of work its script solves): the browser took the step, and the server sent the document to the cookie it set; what the page said. Or a challenge's header with no body (AWS WAF's x-amzn-waf-action: challenge, HTTP 202, 0 bytes): the browser took the challenge, and whether the server then answered this skill's request (KNOWN-ISSUES 460)"
+          "description": "a document's address answered with a page a browser passes before the file (PMC's \"Preparing to download ...\", a proof of work its script solves): the browser took the step, and the server sent the document to the cookie it set; what the page said. Or a challenge's header with no body (AWS WAF's x-amzn-waf-action: challenge, HTTP 202, 0 bytes): the browser took the challenge, and whether the server then answered this skill's request"
         },
         "network": {
           "type": "string"
@@ -380,7 +380,7 @@
         },
         "browser_inside": {
           "type": "string",
-          "description": "where a public page's browser reached into the local network through a redirect (host:port) on a machine whose own proxy keeps netguard aside; its text was not used, and the advice names the flag that reads the page another way"
+          "description": "where a public page's browser reached into the local network through a redirect (host:port) on a machine whose own proxy keeps aside the browser's guard against the local network; its text was not used, and the advice names the flag that reads the page another way"
         },
         "images_reused": {
           "type": "integer",
@@ -459,7 +459,7 @@
         "tables": {
           "type": "object",
           "additionalProperties": false,
-          "description": "a PDF's tables, laid out by the layout model, for every PDF of the read (the PDF itself, the PDFs of a ZIP, an archived copy; one time a read for them all: 10 s of the model's own work, its processes side by side - as many as the CPUs and the memory hold -, longer when other work slows them, within the read's deadline): the pages where a table stands as Markdown, how many tables, the model's seconds, the pages of the document, and `left` - pages that look like a table and were not laid out: the time a read has ran out (--download lays them all out), a page was too heavy for it (`heavy`), or the model stopped (`error`). Said also when the model was asked and kept nothing. With --alternate (`markdown`) the model lays out the document as Markdown, and `left` names the pages that stayed PyMuPDF's text",
+          "description": "a PDF's tables, laid out by the layout model, for every PDF of the read (the PDF itself, the PDFs of a ZIP, an archived copy; one time a read for them all: 10 s of the model's own work, longer when other work slows it, within the read's deadline): the pages where a table stands as Markdown, how many tables, the model's seconds, the pages of the document, and `left` - pages that look like a table and were not laid out: the time a read has ran out (--download lays them all out), a page was too heavy for it (`heavy`), or the model stopped (`error`). Said also when the model was asked and kept nothing. With --alternate (`markdown`) the model lays out the document as Markdown, and `left` names the pages that stayed PyMuPDF's text",
           "properties": {
             "pages": {
               "type": "string",
@@ -724,7 +724,7 @@
           },
           "failed_at": {
             "type": "integer",
-            "description": "when the network failed it (Unix seconds): an answer printed PICTURE_RETRY_AFTER (30 s) later asks it once more"
+            "description": "when the network failed it (Unix seconds): an answer printed 30 s or more later asks it once more"
           },
           "retried": {
             "type": "boolean",
@@ -859,7 +859,7 @@
         },
         "script": {
           "type": "string",
-          "description": "the picture's own script and the confidence tesseract's OSD told it with, when that chose its packs - a picture in the user's own alphabet on a page in another (KNOWN-ISSUES 404)"
+          "description": "the picture's own script and the confidence tesseract's OSD told it with, when that chose its packs - a picture in the user's own alphabet on a page in another"
         }
       },
       "additionalProperties": false
