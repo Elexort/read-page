@@ -101,7 +101,7 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   The sandbox's self-test comes first (`docs/agent-tests.md`), and a refusal that the earlier rounds did not meet
   is the sandbox's, not the skill's.
 - `tools/run_suites.sh --setup` ran for real once, in WSL, before the runner was mended, and since then on fakes
-  alone: read its first real run with care.
+  alone; a stop by Ctrl-C in the middle of its setup has not been tried. Read its first real run with care.
 - `CLAUDE.md` gave four subjects to `docs/` on 2026-12-05 (CI, the test rig, pinning a version, the pins of
   `--setup`). Note here whatever goes worse for it, such as an agent that missed a rule it once had before its
   eyes; the lead goes over the notes on 2026-12-12.
