@@ -29,6 +29,8 @@ the state file and the working papers included, is for anyone to read.
   - `docs/release.md`: what a pin of a version needs, and the order that has worked. Read it before a pin.
   - `docs/pins.md`: where each version `--setup` installs is pinned and how a pin moves; the frame fold's data
     file. Read it before moving a pin, and after changing the fold's rules.
+  - `docs/stress-findings.md`: what each entry of the old register of test findings was, by its number: the key to
+    a comment's `STRESS-FINDINGS 40`. Nothing is added to it.
   - How the engine is built, each read before changing what it describes:
     - `docs/fetching.md`: the HTTP channels and TLS fingerprints, redirects, the browser (which, when, its guard
       against the local network), the public readers, the site adapters, the archive, screenshots.
@@ -66,8 +68,8 @@ a developer runs by hand (`docs/tests.md` and `docs/agent-tests.md` say how each
 
 A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the `KNOWN-ISSUES.md` table, which
 `DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole. One that says
-`STRESS-FINDINGS 40` names an entry of a private register of agent tests, which was taken apart into `ROADMAP.md`,
-`DECISIONS.md` and `tests/sites.md`: the page such a comment speaks of has its row in the registry.
+`STRESS-FINDINGS 40` names an entry of the old register of test findings, which was taken apart into `ROADMAP.md`,
+`DECISIONS.md` and `tests/sites.md`: `docs/stress-findings.md` has a row for every entry.
 
 ## Rules
 - The skill serves any agent, OS and shell, weak models included. Nothing is tailored to one harness or to one
