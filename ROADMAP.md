@@ -83,6 +83,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
   lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
   a gloss.
+- A person's track that is the recognition. On 24 of 92 YouTube videos the track listed as a person's had the
+  automatic track's cue times, and on 13 more it was the same file (`docs/video.md`); the answer calls each
+  `the video's own, not speech recognition`. Compare the two tracks where both exist and say what was found, in the
+  answer and in `references/video.md` and `references/answer.md`, which word it too.
 
 ## Planned, each measured first
 
