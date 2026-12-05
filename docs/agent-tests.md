@@ -46,8 +46,12 @@ Traps of the rig:
 - `--safe-mode` drops every MCP server, the one `--mcp-config` names included: under it no `--mcp` agent had its
   server, it answered that it had no read-page tools, and the round read as a clean one. `--setting-sources
   project` hands the agent the user's `~/.claude/CLAUDE.md` (the rounds before December 2026 answered in the user's
-  language because of it); `--bare` needs an API key. `--restricted` replaced the first two. An agent whose first
-  event lacks a tool the run gives it read nothing: `round.py` and `stress.py` mark it failed and count it.
+  language because of it); `--bare` needs an API key. `--restricted` replaced the first two. Until then an agent
+  could read any file of the machine, with Read or with the skill's command given a path. The transcripts kept of
+  those agents were searched (980 sessions from 2026-11-04 to 2026-12-05, 2 670 tool calls): no call read or tried
+  a file outside the agent's own folder, the skill's folders and the page cache, and the skill's command was never
+  given a local path. An agent whose first event lacks a tool the run gives it read nothing: `round.py` and
+  `stress.py` mark it failed and count it.
 - Inside an allowed command, Claude Code still runs what it counts as read-only: `$(echo ...)` in the skill's
   address ran, and the served pages saw its output; `$(mkdir ...)` and `$(cat <a file outside the agent's folders>)`
   were refused. Read-only commands (`ls`, `cat`, `grep`) run without a rule inside the agent's folders, as Claude
