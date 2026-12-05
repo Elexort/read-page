@@ -29,15 +29,16 @@ alone are on the remote, green (`keep/window-hybrid-base`, the shelved hybrid PD
 the overlapped `--setup`).
 
 1. The instruments that will be used again are in `tools/` with their documents (`docs/tests.md`,
-   `docs/agent-tests.md`), eight commits not yet pushed. A second agent reviewed them
-   (`work\2026-12-05-test-instruments\instruments-review.md` in the folder): 16 faults, four of them heavy. The
-   suite runner ends `DONE` with exit 0 whatever the suites did. Skipped checks are not shown, so a Python
-   without the engines passes green. `tools/agents/round.py --mcp` gives no agent the MCP server, and the round
-   still reads as a clean one. The agents' sandbox lets an agent read any file of the machine. An agent mends
-   them by the lead's brief (`mends-brief.md` in that folder; its progress in `mends-progress.md`). Owed after
-   it: the reviewer runs its cases again, the lead reads the diff, a full pass of the suites alone on the
-   machine, the push of `dev`, the push's CI read. No agent test runs until the sandbox is mended. Still run by
-   nobody: a real archive run of `tools/wall_archive.py`.
+   `docs/agent-tests.md`), not yet pushed. A second agent reviewed them and found 16 faults, four of them heavy
+   (the runner never said that a pass was not green; skipped checks were not shown; an MCP round gave no agent
+   the server; the agents' sandbox let an agent read any file of the machine), and another agent mended them
+   all. The review, the lead's brief for the mends and the mender's account are in the folder's
+   `work\2026-12-05-test-instruments\`. The sandbox now starts every test agent with
+   `--restricted --strict-mcp-config` and has a self-test, `tools/agents/selftest.py`. The transcripts of the
+   past test agents were searched: none had read outside its folder, the skill's folders and the page cache.
+   Owed: the reviewer is running its cases again on the mends (`mends-checked.md` there); then a full pass of the
+   suites alone on the machine, the push of `dev`, the push's CI read. No agent test runs before the reviewer's
+   answer. Still run by nobody: a real archive run of `tools/wall_archive.py`.
 2. Owed, once the review is accepted and `dev` is pushed: the instruments' originals, the loose scripts at the
    folder's top and the marketing originals go.
 3. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
@@ -98,6 +99,9 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 - `tests/harness.py` never removes the folders its reads make (`rp-test-*`): the development machine's temp folder
   held 103 600 of them on 2026-12-05. The harness is to remove what it made; the old ones are swept by their age,
   when no suite runs.
+- Two small ones the mends of the instruments turned up: `tools/frame_fold.py` and `tools/setup_lock.py` import
+  the skill's modules and, run without `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them;
+  `tests/office_fixtures.py` prints no `N ok, M failed` line, so the runner takes its exit status alone.
 - A dozen rows of the registry name a page without its whole address, because the register had none (Apex
   Hosting, Hetzner, gog.com, wanderlog.com, dataprotection.ie, EUR-Lex's GDPR, TripAdvisor, statistik.at, IRENA,
   WHO's statistics PDF, data.gouv.fr, Eurostat). Each address is to be found before its row is next checked.
