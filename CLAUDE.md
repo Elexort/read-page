@@ -55,10 +55,11 @@ the state file and the working papers included, is for anyone to read.
   source; `ideas.md`, every idea raised and its verdict; `competitors.md`, the tools to compare with;
   `positioning.md`, audiences and channels; `learning.md`, the materials already looked at; `role.md`, the prompt
   of a marketer's session, which has not been started. Read `cases.md` before changing what README claims.
-- `work/`: the working papers of the tasks in hand, a folder a task. What draws on private material is kept in the
-  maintainer's private folder instead.
-- `CLAUDE.local.md`: one machine's paths and traps, and where its maintainer keeps private tools and corpora. It
-  is git-ignored, so a contributor may keep a file of their own under that name.
+- `work/`: the working papers of the tasks in hand, a folder a task, with nothing personal in them. A paper that
+  has to name one machine's paths, or that draws on private material, is kept outside git.
+- `CLAUDE.local.md`: one machine's paths and traps, where its maintainer keeps the corpora and the saved pages, and
+  what is private to the project. It is git-ignored, so a contributor may keep a file of their own under that
+  name.
 
 `tools/` holds what publishes the skill, what makes its locks and its fold, what CI's jobs run, and the instruments
 a developer runs by hand (`docs/tests.md` and `docs/agent-tests.md` say how each is run).
