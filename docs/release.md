@@ -26,6 +26,9 @@ the next version; `tests/contract.py` cuts every answer as each harness does in 
    range of commits, what each does, how it was measured, and the questions to break it on.
 3. The pin commit is the version strings (`CLAUDE.md`, Workflow, names them) and CHANGELOG's section alone: a few
    lines, each checked against the changes. A summary has said more than the code did.
+   `python -X utf8 tools/pin.py X.Y.Z [--date YYYY-MM-DD] [--dry]` moves the strings and turns "Unreleased" into
+   the version's section, under a new empty one; it writes nothing unless each string is found once and the
+   section holds a line.
 4. Every suite on the pin's exact tree: Windows alone on its machine (`sh tools/run_suites.sh --commit <pin> OUT`),
    and Linux under Python 3.9 with no environment of the skill, so that every read runs under 3.9
    (`--python <a Python 3.9> --venv <folder> --ci`, with `--commit` or, under WSL, `--archive`; `docs/tests.md`,
