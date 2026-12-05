@@ -37,6 +37,17 @@ not stop it: a test that sets a `READ_PAGE_SKIP` of its own (`run_read(..., env=
 replaces the run's value, and its read goes on under the environment. A test that builds an environment in a
 `READ_PAGE_HOME` of its own still does so under `--ci`.
 
+## The leak scan
+
+`python -X utf8 tools/leak_scan.py [--words-file FILE] [REPO [WORD ...]]` reads every blob of every ref, every commit
+message, author and committer of a repository (this checkout by default). It reports what should not be published:
+key and token shapes, private keys, credentials in addresses and assignments, long random strings, e-mail addresses,
+home folders with a user's name, public IP addresses, document links that carry an id, the values of this
+environment's `*API_KEY`, `*TOKEN`, `*SECRET` and `*PASSWORD` variables (never printed), and the words given. The
+words that must not be published (a name, a handle, a host) go on the command line or in a file outside the
+repository, one a line. Most hits are the tests' own fakes; the reader decides. It reads only, and takes about three
+minutes on this repository's history.
+
 ## A harness's cut, for agent tests
 
 `READ_PAGE_TEST_CUT` makes the skill cut its own answer the way a harness does, after the answer is built - the CLI's
