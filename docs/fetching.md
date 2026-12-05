@@ -336,7 +336,13 @@ What an agent is told of `--screenshots [N]` is in `references/engines.md`. Insi
 - **Bars**: a header-like bar (top at most 5 px, at least half the width, at most 160 px tall) stays on screen 1 and is
   hidden from screen 2 on; every other fixed or sticky element is hidden at once, by opacity. Hiding everything left
   a 57-280 px empty band at the top of screen 1 on 8 of 12 pages, and `visibility` leaked children (Squarespace).
+- **The window is 1280x784** (`SCREEN_W`, `SCREEN_H`); with Pillow or PyMuPDF two screens make one 1280x1568
+  picture, the long edge a vision host keeps: a taller one is scaled down, and its 16 px text came out at 7.8 px,
+  still read, from a picture 3 000 px tall, and at 4.6 px, headings alone legible, from one 5 120 px tall. On 6
+  sites the text column's median was 960, 779 and 912 px in windows 1 024, 1 280 and 1 440 wide, and none scrolled
+  sideways; a 1 024 window would cost about 20 % fewer tokens, but may cut a wide table or a dashboard.
 - **PNG**, captured once; a picture over 3.75 MB (`MAX_BYTES`) becomes JPEG q95 (`JPEG_Q`) in one pass (the worst
-  case, noise, is 5.76 MB as PNG and 2.25 MB as JPEG q95). No metadata is written.
+  case, noise, is 5.76 MB as PNG and 2.25 MB as JPEG q95). No metadata is written. A 1280x1568 picture of text is 85
+  to 120 KB as PNG and 2 to 3 times that as JPEG q85.
 - A step that fails (the setup, or a screen's scroll, wait, hiding of the bars or capture) ends the loop, and
   `signals.screenshots_failed` names the step and what it said.

@@ -158,13 +158,14 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **An address that may carry a secret goes to a public reader only by `--force-external`, on the user's yes.**
   A continuation never sends it. A long content hash in a static file's name is taken for a secret too: a hash and
   a capability token look alike, and such a file needs no reader.
-- **Cookies go to the browser and to yt-dlp, never to a remote reader.** A key set in the environment is the
-  consent to use that reader. A reader that wants a key is never asked without one, and no account is made for the
-  user: Firecrawl's keyless mode is capped by address and was refused where it was tried.
+- **Cookies go to the browser and to yt-dlp, never to a remote reader**, and none is taken from the user's own
+  browser or profile: the skill's own jar is all. A key set in the environment is the consent to use that reader.
+  A reader that wants a key is never asked without one, and no account is made for the user: Firecrawl's keyless
+  mode is capped by address and was refused where it was tried.
 - **A read presents itself as a browser and goes no further against a site's protection.** curl_cffi's browser
   TLS and a real Chrome driven by Patchright are the whole of it. Turned down: engines that spoof a fingerprint and
-  stealth frameworks, which exist to defeat protections. A wall gets an honest status and a legitimate way on: a
-  public reader, the archive, the site's own API, the user's browser.
+  stealth frameworks, which exist to defeat protections. No captcha is solved, by a model or otherwise. A wall gets
+  an honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
 - **A browser's TLS fingerprint goes with that browser's own headers, and a few real profiles are tried in turn;
   none is invented.** `firefox155` with the skill's own User-Agent got 403 on npm and Medium, and 200 with its
   own headers. Sites refuse the freshest profile first: npm answered 403 to `chrome` and 200 to `chrome124`. The
@@ -207,11 +208,15 @@ A decision that stops being true is rewritten or taken out by the change that en
   of the 6 that really differed, and right on 5 bot checks only because a check page is short. Turned down with
   it: sending more pages to the browser. Of 26 script-heavy pages read both ways the browser added half as much
   again on 4, lost text on 2 and changed nothing on 20; `--alternate` is for those.
-- **One call reads one address; there is no batch mode.** To be looked at again when three different callers
-  ask.
+- **One call reads one address; there is no batch mode.** Ten pages in one answer are 60 to 70 thousand tokens or
+  a cut; read in turn they take the sum, 26 s for ten against 3 to 5 s for ten calls side by side; and the third
+  link often settles the question. Nor is a site's section read by its sitemap: that is crawling, another product.
+  To be looked at again when three different callers ask.
 - **`--screenshots N` is neither capped nor scaled**: the caller owns the budget. The page is scrolled screen by
   screen, with no full-page clip: the clip took 10 to 49 s a tile on long pages, gave no tile on some, and caught
-  the second and third tiles blank on 9 of 12 pages, their pictures not loaded.
+  the second and third tiles blank on 9 of 12 pages, their pictures not loaded. A tile is not cropped to the text's
+  column, though it would cost 30 to 40 % fewer tokens: it would be the skill's version of the page. It is PNG or
+  JPEG, which every model's host reads; WebP lossless was 8 to 12 times smaller on a text tile.
 - **Nothing of a read starts after it has ended, and none of its workers outlives it.** A worker left behind
   crashed the interpreter's exit on Windows. One thing is started on purpose and not waited for: the look for a
   newer yt-dlp, by a video read, every three days, in a process of its own.
