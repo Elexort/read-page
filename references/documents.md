@@ -70,7 +70,7 @@ a table comes out one cell a line. `READ_PAGE_SKIP=tables` turns the step off.
   left as text. A value over its share ("1 234" over "(12%)") is one row; two numbers under one name ("27.3 (0.4)"
   under "BLEU") stay one cell.
 - **How well.** Of 94 tables in 9 arXiv papers, 74 % of the rows came out as a table row with each cell its own; of
-  17 tables printed to PDF from web pages, all of them. `pymupdf`'s text alone: none.
+  17 tables printed to PDF from web pages, every row. `pymupdf`'s text alone: none.
 - **Time.** One time a read for all its PDFs (the PDF itself, the PDFs of a ZIP, an archived copy): 10 s of the
   model's own work, longer on a machine where other work slows it, within the read's deadline. On a quiet machine a
   paper's 30 pages of tables took 8.5 s.
@@ -89,7 +89,8 @@ costs 0.2-0.5 s a page; on five PDFs it gave 9 to 145 headings where the text la
 within 4 % (a tax form's 14 % more).
 
 - The pages no call reached, and a page too heavy for a read's time, stay `pymupdf`'s text, named in
-  `signals.tables.left` and the advice (`--download` lays out every page). So they are when no page came as Markdown.
+  `signals.tables.left` and the advice (`--download` lays out every page), also when no page at all came as
+  Markdown.
 - When the model cannot run (pymupdf4llm does not import without onnxruntime), `--alternate` is `pymupdf`'s text,
   and says so.
 - The text layer is judged first: a scan goes to OCR with the flag as without it. The Markdown is taken only when it
@@ -233,8 +234,9 @@ those whole, and those not whole with why; `all_members` when every member was l
 table of contents alone: with no member in `not_whole`, it is all there); `partial`, the member read as far as it
 arrived; `lost_strings`.
 
-**Its status.** A cut or damaged archive whose whole members hold under 40 words of their own is `error`; more is
-`ok`. The skill's markers, a picture's marker and the list of pictures are not the document's words. The advice says
+**Its status.** A cut or damaged archive whose whole members hold under 40 words of their own is `error` - or
+`too_large`, when it was still arriving as its time ran out: `--download` has no time limit. More is `ok`. The
+skill's markers, a picture's marker and the list of pictures are not the document's words. The advice says
 how much was read - or that the whole members gave no text - and what gets the rest: a whole copy of a file on this
 machine; `--refresh` for a server's (the same bytes come back while the server's copy is cut); nothing when only its
 table of contents is cut or damaged. No machine's `pandoc` or `markitdown` is asked: they read an archive as
@@ -253,7 +255,7 @@ private: that is `login_required`, not a broken export.
 
 ## Scanned pages and OCR
 
-OCR is on when `tesserocr` (which `--setup` installs, tesseract 5.5.4 inside) or the `tesseract` command is there.
+OCR is on when `tesserocr` (which `--setup` installs, tesseract inside) or the `tesseract` command is there.
 It reads a scanned PDF, a text PDF's pages that hold no text of their own, and a picture when asked (`--ocr N`,
 [answer.md](answer.md)). A page is rendered at 150 dpi (about 33 ms and 18 KB a page; a page that would be over
 25 million pixels gets fewer dots an inch, an A0 drawing 127), and the rendered pages are in `files.pages`: a model
@@ -323,7 +325,9 @@ page scanned on its side or upside down is turned upright when OSD is sure of th
 columns is read again with the vertical packs; a page OSD names Fraktur is read with `frk`. A page is never read with
 every pack at once: that was slower and worse.
 
-- `READ_PAGE_OCR_LANGS` (`eng+rus`), when set, decides every page.
+- `READ_PAGE_OCR_LANGS` (`eng+rus`), when set, decides every page. One exception: a page it gives to `chi_tra`
+  alone is still read with `chi_sim` first, and with `chi_tra` while that reading is unsure - `chi_sim`'s
+  confidence tells a traditional page, and `chi_tra`'s does not tell a simplified one.
 - A picture (`--ocr N`) is read with the pack of its page text's script (Chinese, Japanese, Korean, Russian) or of
   its Latin-script language, English and the user's own packs of that script or of Latin beside it, each when the pack
   is here; the user's packs of another script only when OSD is sure the picture is in one of them (a Russian banner
@@ -342,7 +346,7 @@ two fonts, clean and as an office scan) and on real scans of old books from Wiki
 
 | Pages | CER |
 |---|---|
-| made pages in the ten languages | 1.4 % on average, Korean 6.6 % (with English alone: 46.7 %) |
+| made pages in the ten languages | 1.4 % on average (with English alone: 46.7 %); Korean 6.6 % |
 | made pages in Arabic, Greek, Hebrew, Thai | 0.5-2.9 % |
 | real scans printed horizontally | 21.6 % |
 | real scans in Fraktur | 20.7 % |

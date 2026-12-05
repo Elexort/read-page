@@ -7,7 +7,7 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 ## Next: 0.5.5
 
 - A harness that cuts a result's middle near 10 000 bytes and keeps the whole in a file: its form in
-  `READ_PAGE_TEST_CUT` and in the contract suite, its limits in `references/answer.md`, and what SKILL.md says of
+  `READ_PAGE_TEST_CUT` and in the contract suite, its limits in `docs/answer.md`, and what SKILL.md says of
   `--chars` and a cut, measured on agents under a cut of that shape. Antigravity shows the first and the last 4 947
   bytes and counts its own header of about 123 bytes; an answer of the default size passed whole, 34 bytes under.
 - A video with many dubs still takes its whole 20 s: ask for the chosen tracks alone once the video's info is in.
@@ -73,6 +73,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   generator's class names: the maintainer's word first.
 - defuddle drops an inline element that holds a space alone, space and all (`needle-in-a-haystackstyle`,
   anthropic.com): before the extractors such an element becomes a plain space.
+- The skill's own User-Agent says `read-page/0.4` in `readpage.py` and `read-page/0.5` in `siteapi.py`: one string
+  for both.
+- On macOS `browsers()` lists Playwright's WebKit before Playwright's bundled Chromium, because a download folder's
+  names are read in reverse order: Chromium first, as on every other system.
 
 ## Planned, each measured first
 
@@ -84,9 +88,13 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - A label that spans rows repeated down the rows it spans, in a PDF's table.
 - A page whose content only its scripts draw: its own notice brought forward.
 - Price cards an extractor drops whole. First count the false finds: menus with prices, offers, ads.
-- A title as a sign of a sign-in page.
-- Text with no charset declared, taken for windows-1250 when charset_normalizer is present: Czech was wrong in 3 of
-  3 lengths, and Greek, Thai and Hebrew were read as Cyrillic.
+- A title as a sign of a sign-in page, and a sign-in address in other languages: both were left out when the rules
+  were made, which read 92 of 187 saved sign-in pages `login_required`.
+- A page that names no charset, in a single-byte code page other than Cyrillic, with charset_normalizer present.
+  On made pages of a sentence, a paragraph and five paragraphs: Czech and Polish in ISO-8859-2 are taken for
+  windows-1250 or another Latin code page, Turkish for a Baltic or a Nordic one, and the longest of them with no
+  doubt said; a sentence of Czech, Hungarian or Polish may come out as Shift_JIS or Big5 (said doubtful), and two
+  words of Hebrew as Cyrillic. Greek, Thai, Arabic and longer Hebrew read right.
 - A PDF's own outline as its headings.
 - Fraktur read at 300 dpi: 27.8 % of the characters wrong falls to 16.2 %, and no other script gains.
 - A scan longer than three pages: the first three are read by OCR and the others are named. Reading on was built
@@ -222,12 +230,13 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   those read-page has are kept. Not walked: its README, its three reference files, and six rules the matrix lacks,
   among them the page's own order ("the first item": the main text reorders, so the whole page is taken), a figure
   read in place of the prose beside it, and a stop after three services in a row are blocked.
-- **Video.** How to read a video better is looked at much later, when everything more important is done. Known so
-  far: a video is read through its subtitles alone; local speech recognition was no better where a platform
-  has a track (8.9 % of words wrong for the automatic track, 10.9 % for Whisper small, 43 clips) and adds 287 to
-  345 MB.
+- **Video.** How to read a video better is looked at much later, when everything more important is done.
+  `DECISIONS.md` has what was measured and turned down. Not looked at: a video's speakers named, for interviews
+  and hearings (pyannote or WhisperX: a heavy dependency, a Hugging Face token, licence questions), and a
+  transcript translated (a paid call: a decision about the product before any code).
 - **`--setup` with its steps overlapped.** Measured at 7 to 19 % sooner on weak machines, under the 15 % set
-  beforehand, and not adopted. To be measured again after 1.0.
+  beforehand, and not adopted. To be measured again after 1.0. Its downloads side by side gained nothing where
+  they were measured (62 and 68 s against 68 and 65): the link is the limit.
 
 ## Toward a release
 

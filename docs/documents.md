@@ -143,8 +143,8 @@ other table changed.
 Under the default 10 s, the same on a quiet machine (GPT-3's 30 pages with tables took the model 8.5 s); on a busy
 one 65-70 % and 73-78 % (not every page that looks like a table fitted; the model's own cells gave 62 % and 70 %
 there). Two weak models asked for one cell of a printed table they cannot know by heart: one was right on 5 of 32 from
-PyMuPDF's text and 16 of 32 with the tables, the other on 3 of 20 and 13 of 21; on the papers, whose numbers are widely
-quoted, the first was right on 32 of 37 either way.
+PyMuPDF's text and 16 of 32 with the tables, the other, a third of whose calls were lost to a rate limit, on 3 of 20
+and 13 of 21; on the papers, whose numbers are widely quoted, the first was right on 32 of 37 either way.
 
 ### The model's time
 
@@ -280,7 +280,7 @@ it read, and is killed at the time.
 - **ODS, ODP**: the same reader, in the same process, with its caps and clock; the body decides which. A spreadsheet's
   `content.xml` is read as it unpacks, a MB at a time, and its rows are read as each one ends and then dropped, so a
   sheet costs what its rows hold, not what its XML holds (Excel writes an ODS cell in about 120 bytes). The plain
-  reader, `odf_text` (paragraphs in order), is what is left when the reader breaks.
+  reader, `docreaders.odf_plain` (paragraphs in order), is what is left when the reader breaks.
 - **RTF**: the style sheet and outline levels, `\listtext`, `\cellx` columns, `HYPERLINK` fields, the font's code page
   before `\ansicpg`, `\uN` with its fallback. Pictures: an inline `\pict`, Word's `\*\shppict`, a floating shape's
   `\sp pib`, in hex or `\binN`, are written out (`rtf-pict-NNNN.png`, `.jpg`; `rtf_images()` takes them into `img/`),
@@ -388,7 +388,7 @@ in this order:
 
 A name is cut at a NUL and has "/" for a backslash, as `zipfile` makes one (`docreaders.zip_name()`), for the
 listing, the readers, the pictures and a cut archive alike. Measured on 185 names of seven scripts under eight
-machines' code pages: 1 458 of 1 536 right (703 of 960 under five machines, before the Cyrillic and Greek rules).
+machines' code pages: 1 458 of 1 536 right (703 of 960 under five of the machines before these rules).
 
 ### An archive cut, damaged, or no ZIP
 

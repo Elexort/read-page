@@ -171,7 +171,7 @@
     "signals": {
       "type": "object",
       "additionalProperties": false,
-      "description": "status_reason is in every answer, a crash's included; a manifest that an older version saved may lack it.",
+      "description": "status_reason is in every answer whose status is not ok, a crash's included, and in an ok answer but a video's; a manifest that an older version saved may lack it.",
       "required": [],
       "properties": {
         "status_reason": {

@@ -41,8 +41,9 @@ What was weighed and is kept as it is:
   bytes. The extractors read the page as it came, but for the rewrites above.
 - **The defuddle worker.** A warm worker, its modules loaded once, parses a heavy page in 0.8-1.9 s instead of the
   CLI's 1.6-3.4 s, and a normal page in 0.03-0.25 s instead of about 0.9 s. Its warm-up (the JIT warmed on a built-in
-  page while the HTTP request is in flight) stays: dropping it was measured and not taken (66 ms against 50 ms
-  saved). A V8 snapshot of the worker is not possible: the snapshot builder cannot require user modules.
+  page while the HTTP request is in flight) stays: dropping it was measured and not taken. The record has 66 ms on
+  one side and 50 ms on the other and does not say which is which: a difference no read would feel either way. A V8
+  snapshot of the worker is not possible: the snapshot builder cannot require user modules.
 - **trafilatura's `fast` mode stays off** (`TRAFILATURA_FAST` in `scripts/engines.py`). It skips trafilatura's own
   readability and justext fallback: 25-40 % faster, and the same text on 13 of 14 pages, but on aozora (a Japanese
   novel) it kept 16 %. On 38 pages where defuddle was weak (of 202) it changed which text won on 4 and saved tens of
@@ -57,7 +58,8 @@ What was weighed and is kept as it is:
   without; Wikipedia's Moscow 1 391 against 1 344), and html2text of defuddle's HTML differs from its text (Jaccard
   0.62-1.0). It is kept.
 
-**A page over 3 MB of HTML** (`HUGE_HTML`) gets no article extractor: `page.md` is the text, from html2text and
+**A page over 3 MB of HTML** (`HUGE_HTML`, counted once more without its scripts and styles: `is_huge`) gets no
+article extractor: `page.md` is the text, from html2text and
 `crude_text` side by side in processes of their own (`signals.huge`; `--alternate` still runs them all). An article
 extractor took 155 s and 1.2 GB on the HTML spec (16 MB) and 55 s on ECMAScript (7.8 MB); `page.md` alone takes 10.5
 and 5.8 s on a fast machine, and `content.md` had come out at 95-100 % of `page.md` anyway.

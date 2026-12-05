@@ -97,13 +97,14 @@ screenshots tries them (a text-only render's order is below the table):
 | Chrome, Edge (stable) | `channel=chrome`, `channel=msedge` |
 | Brave, Vivaldi, Opera, Opera GX (Windows), Yandex; a Chromium (macOS, Linux); snap and flatpak builds (Linux) | `executable_path` |
 | Chrome and Edge beta, dev and canary (Windows' `Chrome SxS` and `Edge SxS` folders hold the canaries; macOS has Chrome's beta and canary) | `channel=chrome-beta` and the like |
-| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`) | `executable_path` |
+| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`), which stands before that Chromium: a download folder's names are read in reverse order (`ROADMAP.md` has it as a defect) | `executable_path` |
 | Playwright's `chromium-headless-shell` (`--setup` installs it) | `executable_path` |
 | Firefox, Safari | not used: no DOM dump in headless |
 
-The read uses **one** browser, the first of its order, and tries another only when the first fails to start, at most `BROWSER_TRIES` of them: a page one Chromium cannot render, another cannot either. One budget
-of **20 s** (`BROWSER_TIMEOUT_MS`) from the start of the load covers loading and settling; the browser step around it
-is bounded in `docs/deadline.md`.
+The read uses **one** browser, the first of its order, and tries another only when the first fails to start, at most
+`BROWSER_TRIES` of them: a page one Chromium cannot render, another cannot either. One budget of **20 s**
+(`BROWSER_TIMEOUT_MS`) from the start of the load covers loading and settling; the browser step around it is bounded
+in `docs/deadline.md`.
 
 A text-only render (no `--screenshots`) loads no pictures, media or fonts, and is the one that takes the headless
 shell first: on the 67 sites below the shell read the same text and met the same walls as Chrome, at p50 4.6 s against
@@ -268,10 +269,10 @@ hard pages, Firecrawl opened 11, Exa 10, Jina 8, Tavily 7, defuddle.md 4. Exa is
 its credits go to search. A reader that needs a key and has none is skipped (`READER_KEYS`, `KEY_NEEDED`), so without
 keys the chain is Jina, then defuddle.md.
 
-- The first answer with real text ends the chain. A wall (`wall_signal()` on the reader's text and title), fewer than
-  40 words, the service's own error (402, 429) or no answer in 12 s (`READER_SECONDS`) moves on. A 404 or 410 that
-  the reader saw ends it, since every reader would see it.
-- **A paid reader that reached the page and met its wall** (or saw a 401, 403, 429 or 451) **ends the paid part**: the
+- The first answer with real text ends the chain. A wall (`wall_signal()` on the reader's text and title), a text
+  under 300 characters and 40 words (`reader_text_why()`), the service's own error (402, 429) or no answer in 12 s
+  (`READER_SECONDS`) moves on. A 404 or 410 that the reader saw ends it, since every reader would see it.
+- **A paid reader that reached the page and met its wall** (or saw a 401, 403, 407, 419, 429 or 451) **ends the paid part**: the
   next paid reader would meet the same wall. In the measurement Exa and Tavily never gave text where Firecrawl and the
   free Jina did not, and a glass wall like Amazon's cost three credits. Only the free readers are asked after it. A
   paid reader that failed for its own reason (no credits, a timeout) is replaced by the next one.

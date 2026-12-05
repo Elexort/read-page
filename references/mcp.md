@@ -8,7 +8,8 @@ size, its limits and its rules are the CLI's ([answer.md](answer.md)); this file
 
 `python -X utf8 scripts/mcp_server.py`: stdio JSON-RPC, protocol `2025-06-18`, the standard library alone (no MCP SDK
 needed). After `readpage.py --setup` the server runs under the skill's own environment by itself, whatever Python the
-client starts it with, and so does every read it starts.
+client starts it with, and so does every read it starts. A client that offers an older protocol version is answered
+with this one and may disconnect; a JSON-RPC batch is answered with an error (`-32600`).
 
 ```json
 {"mcpServers": {"read-page": {

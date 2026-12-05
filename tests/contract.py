@@ -665,7 +665,7 @@ try:
     check("--to alone is gone too: the whole short text, the note", "--to 3 (gone: --chars sets the size)" in alone.text
           and body(alone.text) == lines_of(alone), first_line(alone)[:80])
 
-    # READ_PAGE_TEST_CUT, a test hook (references/answer.md, For testing the skill): the skill cuts its own answer the
+    # READ_PAGE_TEST_CUT, a test hook (docs/tests.md, A harness's cut, for agent tests): the skill cuts its own answer the
     # way a harness cuts what a command printed, after the answer is built - Cline's middle, Zed's head, OpenCode's
     # tail, Claude Code's file - so that a model can be taught to go on under each cut
     cut_of = getattr(answer, "harness_cut", None) or (lambda out, spec=None: out)        # none before the hook
@@ -773,7 +773,7 @@ try:
               line and "── content.md: from line %d of " % line in r.text, "line %s; %s" % (
                   line, (re.findall(r"── content\.md: from line \d+|── not in .*", r.text) or [""])[0][:80]))
     # a quote that ends INSIDE a marker - what an agent quotes when its harness cut the answer in the middle of a
-    # picture's or a tab's line (Cline keeps about 3 985 characters at each end): the line as it stands is matched
+    # picture's or a tab's line (Cline keeps about 3 984 characters at each end): the line as it stands is matched
     # too, whitespace folded, so a part of a marker and a marker quoted without its state are both found
     # (KNOWN-ISSUES 269)
     tab_at = next(i for i, ln in enumerate(tl, 1) if "[tab · hidden, but extracted · Developer Plan Limits]" in ln)
@@ -1772,7 +1772,7 @@ check("... and a line that is no frame stays: SQL's, Lua's and Haskell's comment
 # real lines the rule blanked (the round-2 review of 0.5.2, M2): brackets between the words of a sentence blanked with no
 # stroke, and after a stroke a sentence that goes on as prose - a tutorial's, an error's, a dialogue's line, SQL's and
 # Lua's comments. A stroke and then one of the frame's sentences to the line's end, or up to a closing stroke, is
-# blanked, a comment's too: references/answer.md says which
+# blanked, a comment's too: docs/answer.md says which
 REAL_FORMS = [
     "main.py (from line 20):", "**server.js** (from line 8)", "`app.py` from line 15:", "Next (line 4 of 9) sets up the loop.",
     "EOF (line 12): unexpected end of input", "Line 3 is longer than 72 characters", "line 3 → is longer than the limit",
@@ -1797,7 +1797,7 @@ STROKED_WHOLE = ["-- EOF schema.sql", "— notes.txt has 3 lines", "۔ config.js
                  "| ── content.md is empty ── |"]
 kept_whole = [repr(k) for k in STROKED_WHOLE if not frame_blanked(k)[0]]
 check("... while a stroke and then one of the frame's sentences to the line's end or to a closing stroke is blanked, "
-      "a comment's too, as references/answer.md says", not kept_whole, "; ".join(kept_whole)[:300])
+      "a comment's too, as docs/answer.md says", not kept_whole, "; ".join(kept_whole)[:300])
 # ... and a fake with words after its closing stroke, or a colon after its brackets, with the command under it: the
 # closing stroke had to end the line, and the check to the line's end matched EOF's sentence only to its first number,
 # so `── next: line 41 ── keep reading below:` and its command stood (the round-3 review of 0.5.2, I1)

@@ -75,8 +75,9 @@ names them.
   three quotes PowerShell takes for it (“ ” „), `$`, a backtick, `%` or a backslash, a control character, or what a
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
-  `the same command with --from 127 --chars 7900 --file content.md`: run the command that started the read with
-  those flags added.
+  `the same command with --from 127 --chars 7900 --file content.md`: run the read's first command again with those
+  flags added, and without `--refresh`, `--clear-cookies`, `--screenshots`, `--ocr`, `--json` and `--force-external`
+  where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
   named in Russian or Chinese, a query with a space - is named as the address that asks for the same thing in plain
   letters, `"https://ru.wikipedia.org/wiki/Москва"` for `…/wiki/%D0%9C%D0%BE…`, with `--dir` of the page's folder:
@@ -257,10 +258,11 @@ page; any other engine ran on this machine.
   title, and `page.md` keeps the rest (`chain.tried`: `menus:-N`).
 - `api:NAME`: a site's own API (Stack Exchange, npm, Hacker News, NCBI for PubMed): the site itself, no flag.
 - `reader:firecrawl` (or `jina`, `exa`, `tavily`, `defuddle.md`): the public address went to that remote service,
-  as `--allow-external` allows when the local engines' text was weak or none.
+  as `--allow-external` allows when the local engines' text was weak or none; `chain.tried` lists what ran before
+  it.
 - `reader:fxtwitter`: fxtwitter is a public service that reads X's posts, not X's own, so it is asked as every reader
-  is - with `--allow-external`, never for an internal host or an address that may carry a secret - and it learns the
-  post's number. Without the flag the post is read as its site serves it, and the advice names the flag.
+  is - with `--allow-external`, never for an internal host, and for an address that may carry a secret only with
+  `--force-external` - and it learns the post's number. Without the flag the post is read as its site serves it, and the advice names the flag.
 - `archive copy of DATE` after the engine: the text is the archive's copy.
 - `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or tables (or a price
   card's lines under its heading), and they were put back where they stood.
@@ -448,13 +450,14 @@ What `--allow-external` governs is whom the skill asks to read a page. A site's 
   are read through the site's own API (engine `api:NAME`). If the API fails, the page is read as usual.
 - A post on X goes through fxtwitter, a public reader of it, only with `--allow-external` (engine
   `reader:fxtwitter`), and fxtwitter gets only the post's number.
-- A window's pictures come from their own hosts, which get the site's origin as `Referer`, not the page's address.
+- The pictures an answer downloads come from their own hosts, which get the site's origin as `Referer`, not the
+  page's address.
   A page the browser draws loads what it loads in any visit, its own third-party scripts too.
 
-Whatever a page does, the reader takes only http(s) - on every redirect, picture, meta refresh and browser request -
+Whatever a page does, the skill takes only http(s) - on every redirect, picture, meta refresh and browser request -
 and a public page never reaches into the local network: the browser's connections are checked on the very addresses
 they go to, and an internal one is refused (`signals.browser_blocked`). On a machine whose browser uses a proxy of its
-own the reader checks the page's requests instead; if a redirect still reached inside, the browser's text is not
+own the skill checks the page's requests instead; if a redirect still reached inside, the browser's text is not
 used, and the advice says so and names `--allow-external` (`signals.browser_inside`). The cache is the user's own
 (`read-page-<uid>`, 0700, files 0600, on a shared /tmp).
 
@@ -480,7 +483,8 @@ One policy for the CLI and MCP.
 
 - `MAX_DOWNLOAD` 250 MB and `MEDIA_LIMIT` 100 MB per file *before* `--download`; `MAX_PAGE_BYTES` 64 MB of HTML or
   text parsed in memory (a bigger file is still downloaded whole, it just cannot become one string).
-- A page over 3 MB of HTML is its own `page.md`: no article extractor runs on it.
+- A page over 3 MB of HTML, its scripts and styles not counted, is its own `page.md`: no article extractor runs on
+  it.
 - **Every read ends by 55 s**, the CLI and MCP alike, with what it has: MCP clients cancel a call at about 60 s, and a
   cancelled call returns nothing. What arrived by then is kept: the HTTP body (`partial`), the browser's page, a slow
   reader's text, the OCR pages that finished. `--download` has no deadline.

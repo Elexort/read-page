@@ -23,7 +23,7 @@ Times are warm, for one page on one Windows machine.
 | Firecrawl (`FIRECRAWL_API_KEY`) | renders through a residential proxy; opened the most walls in a measurement (11 of 14 hard pages) | 1 credit a page | needs a key |
 | Jina Reader (no key) | renders JavaScript; asked by POST, so `#/` routes and Cyrillic addresses survive | free, rate-limited (`JINA_API_KEY` lifts it) | the same walls as everything else |
 | Exa (`EXA_API_KEY`) | its index, or a live crawl on `--refresh`; opened Quora, as Jina did, where Firecrawl met a wall | 1 credit a page, 0.3 s median | X and `#/` routes |
-| Tavily (`TAVILY_API_KEY`) | its extract, as Markdown; in that measurement it opened nothing Firecrawl did not | 1 credit a page, 1.2 s median | a failing page holds it 12 s |
+| Tavily (`TAVILY_API_KEY`) | its extract, as Markdown; in the same measurement it opened nothing Firecrawl did not | 1 credit a page, 1.2 s median | a failing page holds it 12 s |
 | defuddle.md (no key) | defuddle on their server | free | simple pages only (4 of 14); a 404 is their 502 |
 | a site's API | Stack Exchange (the question and its answers by votes), npm (the version and its README), Hacker News (the story and 30 top comments), PubMed (citation, authors, abstract by section, identifiers, MeSH terms); X's posts through fxtwitter, a public reader | free, 0.1-1.3 s | a failure, or 10 s, reads the page the ordinary way |
 | Wayback | the page as the archive saved it | free | a page never archived |
@@ -41,22 +41,25 @@ A `curl_cffi` older than 0.15 is passed over, for its request could hold the rea
 The readers form one chain: Firecrawl, Jina, Exa, Tavily, defuddle.md. A reader that needs a key and has none is
 skipped, so without keys it is Jina, then defuddle.md.
 
-- The first answer with real text ends the chain. A wall, fewer than 40 words, the service's own error (402, 429) or
-  no answer in 12 s moves on; a 404 or 410 the reader saw ends it, since every reader would see it.
-- A paid reader that reached the page and met its wall (or saw a 401, 403, 429 or 451) ends the paid part: the next
-  paid reader would meet the same wall, so only the free readers are still asked. A paid reader that failed for its
-  own reason (no credits, a timeout) is replaced by the next one.
+- The first answer with real text ends the chain. A wall, a text under 300 characters and 40 words, the service's
+  own error (402, 429) or no answer in 12 s moves on; a 404 or 410 the reader saw ends it, since every reader would
+  see it.
+- A paid reader that reached the page and met its wall (or saw a 401, 403, 407, 419, 429 or 451) ends the paid
+  part: the next paid reader would meet the same wall, so only the free readers are still asked. A paid reader
+  that failed for its own reason (no credits, a timeout) is replaced by the next one.
 - Each reader is asked once a read: a paid one charges a credit for an error too.
 - A key goes only to its own service; cookies never go to a reader.
 
 ## The browser
 
-- **Which**: Playwright's `chromium-headless-shell`, which `--setup` installs, reads a page for its text; a Chrome or
-  Edge on the machine takes the screenshots, and stands in where there is no shell. Firefox and Safari are not used.
-  One browser a read; another only when the first fails to start.
+- **Which**: Playwright's `chromium-headless-shell`, which `--setup` installs, reads a page for its text; a browser
+  on the machine takes the screenshots, and stands in where there is no shell - Chrome or Edge first, then Brave,
+  Vivaldi, Opera, Yandex or a Chromium. `READ_PAGE_CHROME`, the path of a browser's program, is tried before them.
+  Firefox and Safari are not used. One browser a read; another only when the first fails to start.
 - **When**: for a `#/` route, `--screenshots` and `--alternate`; for a page whose HTTP text is a script's shell or a
   wall, or an app page that ships its data to its scripts with only a teaser in the text. Not for a 404, a 410 or a
-  5xx, which the browser would get too. Where the browser's text is no fuller, the server's stands.
+  5xx, which the browser would get too, unless that answer is a wall's challenge. The server's text stands where the
+  browser's has no more words, or is a wall the server's was not.
 - **Nothing of the user's**: every launch is headless, in a fresh context, with no user profile. The skill never drives
   the browser the user works in, never reads its bookmarks, history or passwords, and never opens a window. The only
   state carried in is the per-site cookie jar the skill stored itself ([answer.md](answer.md#cookies)).
@@ -96,9 +99,9 @@ else the machine's own command.
 | `trafilatura`, `readability-lxml`, `html2text` | extraction in Python, and `page.md` |
 | `pymupdf`, `pymupdf4llm`, the office readers | PDF and its tables (the layout model, [documents.md](documents.md)), office documents, a plain ZIP; EPUB, ODT, ODS, ODP and RTF need nothing (the skill's own readers) |
 | `yt-dlp` | video transcripts |
-| Playwright and its `chromium-headless-shell` (or Patchright and a Chrome or Edge) | JavaScript rendering |
+| Playwright and its `chromium-headless-shell` (or Patchright and a Chrome or Edge) | JavaScript rendering; with neither package, a Chrome on the machine still renders a page for its text |
 | `pillow` | MCP `inline_images`: GIF, WebP, AVIF and BMP as PNG, pictures over 1 568 px scaled (PyMuPDF does SVG); screenshots glued two to a picture |
-| `tesserocr` (tesseract 5.5.4 inside), or the `tesseract` command | scanned PDFs, `--ocr N` |
+| `tesserocr` (tesseract inside), or the `tesseract` command | scanned PDFs, `--ocr N` |
 | `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY` | the pages nothing local can read; any one of them, asked in that order |
 
 ## `--setup`: the skill's own environment
@@ -107,7 +110,7 @@ How `--setup` runs and when to run it is in [answer.md](answer.md#flags). What i
 
 - **The folder.** `.read-page` in the home folder on Windows, `~/Library/Application Support/read-page` on macOS,
   `$XDG_DATA_HOME` or `~/.local/share/read-page` on Linux; `READ_PAGE_HOME` moves it. Every agent on the machine
-  sees it, and deleting it removes everything. `--setup` takes a folder as its own only when it is not there yet, is
+  sees it, and deleting it removes the environment. `--setup` takes a folder as its own only when it is not there yet, is
   empty, or holds its marks (`setup.json`, `setup.state`, `setup.lock`, `setup-detail.log`), and never a drive's root
   or the home folder itself; another is refused, named, before anything in it is touched, with an empty folder or the
   default proposed.
@@ -185,8 +188,9 @@ Where a machine does not reach GitHub, PyPI or nodejs.org, one variable names a 
 - **What reads right**: GBK, Big5, Shift_JIS, EUC-JP, EUC-KR, KOI8-R, windows-1251 and UTF-16, with or without
   `charset_normalizer`. The other single-byte scripts (Greek, Hebrew, Thai, Arabic, Turkish, Central European) need
   it: on 42 texts in ten languages' old code pages it read 30 right and 3 wrong with no doubt said; without it 9
-  were right and none wrong in silence. Still wrong: Hebrew with charset_normalizer (read as Cyrillic or Greek; said
-  doubtful), and ISO-8859-2 taken for windows-1250.
+  were right and none wrong in silence. Still wrong with it: Czech or Polish in ISO-8859-2 (taken for windows-1250
+  or another Latin code page), Turkish, and a few words of Hebrew (read as Cyrillic); a long text may be wrong with
+  no doubt said.
 - **Addresses.** A raw `https://例子.测试/页面?q=中文` is asked as a browser asks for it, and the address the user gave
   is what the manifest and the cache key keep. A host a browser refuses is refused.
 - **A POSIX locale that is not UTF-8** (`LC_ALL=zh_CN.GBK`): a name outside ASCII is the locale's bytes.

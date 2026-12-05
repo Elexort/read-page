@@ -4,6 +4,9 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
+  built, and what was measured, is in `docs/` on the `dev` branch.
+
 ## 0.5.4 - 2026-12-01
 
 - One rule for who is asked: a service that is not the page's own site is asked only with `--allow-external`, and

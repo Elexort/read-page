@@ -18,7 +18,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   difference between the two is decided with care, on the maintainer's direct word.
 - **A speed-up costs no quality.** No table gets worse and no line of `content.md` moves after the first answer, so
   an outline's line numbers stay true. Turned down for that: reading a PDF window by window. The first answer came
-  1.4 to 6.4 times sooner, but after it the file held 1 of a paper's 44 tables, and lines moved.
+  1.4 to 6.4 times sooner, but after it the file held 1 of a paper's 44 tables, and lines moved. Turned down the
+  same way: trafilatura's `fast` mode, which kept 16 % of a Japanese novel and changed which text won on 4 of 38
+  pages where defuddle was weak, for tens of milliseconds; and cleaning a page before defuddle reads it, which lost
+  26 % of a New York Times article for 9 % fewer bytes.
 
 ## The answer an agent gets
 
@@ -51,6 +54,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   say so.
 - **The text's share of the page is shown only where the text may be a fragment.** Shown always, "49% of the
   page" was read as "half the content", and the agent kept asking for more.
+- **A paywalled fragment's answer shows `content.md`, where another fragment's shows `page.md`**, and its first
+  line says `paywalled: the rest of the article is not in the page`. There `page.md` holds no more of the article,
+  only the site's menus and teasers, and a model led on through them could not tell a hidden article from an
+  absent one.
 - **An unknown flag or a bad value is left out and named on `ignored:`, and the read goes on.** A flag a model
   made up must not lose the call.
 - **`--from` with digits alone is a line number**; a word beside the digits makes it a quote.
@@ -64,6 +71,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 
 - **The block rule puts back what an extractor dropped**, and accepts some page furniture and repeated paragraphs
   as its price. Without it whole sections were lost: the Python tutorial lost all of 3.1, RFC 9110 kept 1.2 %.
+- **The site's chrome is trimmed only before the text's first block.** Kept out of the block rule everywhere, it
+  kept out 872 blocks on 517 pages, but 129 short articles then fell under the fragment line's 35 % and two pages
+  became login pages.
 - **Waiting for a page its scripts build is automatic; there is no selector or request parameter.** The caller
   does not know the page either.
 - **A paywall or a sign-in is not read from a class name or a title alone.** A class (`paywall`,
@@ -85,7 +95,7 @@ A decision that stops being true is rewritten or taken out by the change that en
   papers' rows and 100 % of printed ones as table rows; PyMuPDF's `find_tables()` 2 % and 65 %, pdfplumber 0 to
   17 %. Nothing lighter reads a table. `READ_PAGE_SKIP=tables` switches it off.
 - **The model gives a table's box and grid; the page gives the words.** The model's own text lost 187 words
-  and added 277.
+  and added 277, and `find_tables()` with the model switched on gave scrambled cells.
 - **Table pages go to as many model processes as 85 % of the CPUs, within 80 % of the free memory.**
   They are counted by logical CPUs, not physical cores; the pace keeps its (processes + 1) / CPUs term;
   a short PDF is no special case. Tried and not taken: an optimized model saved to disk, a stricter test before
@@ -97,6 +107,11 @@ A decision that stops being true is rewritten or taken out by the change that en
   user's foreground program keeps the fast cores.
 - **A garbled text layer is found by its characters, and the page is read by OCR.** Mending a font from its
   own cmap was not built: it would have mended neither real case, and ftfy mended none of them either.
+- **`--setup` installs neither markitdown nor pandoc; the skill's own readers read EPUB, ODT, ODS, ODP and RTF.**
+  markitdown read no EPUB better than they do and cost 16 packages and 74 MB. pandoc cost 41 MB of the download
+  and 226 MB on disk on Windows, and on 52 files it lost endnotes, chapter headings, tables and every non-Latin
+  RTF. A machine's own pandoc, then its markitdown, stay the last resort for an office file the readers give
+  nothing for.
 
 ## OCR
 
@@ -106,6 +121,21 @@ A decision that stops being true is rewritten or taken out by the change that en
   32.9 %), and an MCP picture is held to 1 568 px anyway. Fraktur alone gains at 300 (`ROADMAP.md`).
 - **Measured and left out**: one block of vertical text assumed (79.3 % against 67.4 %), every script's pack
   tried on an unsure page, the script asked for a second time.
+- **`--setup` fetches the packs of the ten languages with the most web text and of four scripts English reads
+  as nothing**, then the vertical packs, Fraktur's and those of the user's own languages. The ten are counted by
+  Common Crawl's pages, with Korean in place of Italian: English reads an Italian page with 1.3 % of the
+  characters wrong, and a Korean one not at all. The four are Arabic, Greek, Thai and Hebrew, by their share of
+  the web times what their pack saves: above every Latin-script language left out, and above Hindi.
+- **The packs are tessdata_fast's.** On 60 readings it got 0.19 % of a clean page's characters wrong, where
+  tessdata_best got 0.48 % and the standard tessdata 1.71 %; a poor scan read the same with all three. It took
+  0.21 s a picture against 0.61 and 0.45, and English with Russian is 8 MB against 31 and 43.
+
+## Video
+
+- **A video is read through its subtitles alone.** No local speech recognition: where a platform has an automatic
+  track, Whisper small was no better (8.9 % of the words wrong for the automatic track, 10.9 % for Whisper small,
+  on 43 clips), and it would add 287 to 345 MB to `--setup`. No OCR of a video's frames: a few dozen slide words a
+  lecture, half of them noise. No index of a video and no raw stream: the caller searches the transcript.
 
 ## What leaves the machine, and safety
 
@@ -124,6 +154,14 @@ A decision that stops being true is rewritten or taken out by the change that en
   TLS and a real Chrome driven by Patchright are the whole of it. Turned down: engines that spoof a fingerprint and
   stealth frameworks, which exist to defeat protections. A wall gets an honest status and a legitimate way on: a
   public reader, the archive, the site's own API, the user's browser.
+- **A browser's TLS fingerprint goes with that browser's own headers, and a few real profiles are tried in turn;
+  none is invented.** `firefox155` with the skill's own User-Agent got 403 on npm and Medium, and 200 with its
+  own headers. Sites refuse the freshest profile first: npm answered 403 to `chrome` and 200 to `chrome124`. The
+  browser is no stronger rung above this client: Cloudflare detects a headless Chrome whatever its patches, and
+  lets the TLS client through with no JavaScript.
+- **A paid reader that met the page's wall ends the paid part, and no reader is asked twice in a read.** The next
+  paid reader meets the same wall: Exa and Tavily never gave text where Firecrawl and the free Jina did not, and
+  Amazon's wall cost three credits. An error costs a credit too.
 - **The browser has no list of ad or tracker hosts, and no read goes through a filtering DNS.** A list of 189 000
   names refused 341 requests on 34 of 67 pages, and no read got faster: p50 7.48 s without it, 7.79 s with it. A
   third party's DNS would see every host that is read.
@@ -136,6 +174,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **A program is started by its argument list, never through a shell, and an address never reaches a command line.**
 - **Only the browser's connections are pinned to the addresses that were checked.** The HTTP steps check, then
   connect: pinning them takes a connection class of our own, for a narrow window.
+- **`references/` names no switch that takes a guard down.** Of `READ_PAGE_SKIP`'s values a user's file names
+  `env`, `update` and `tables`. `netguard`, `playwright` and an engine's name are for the tests and for finding a
+  fault, and stand in `docs/` alone: what a file read by agents names, an agent at a wall may try.
 - **A reader's, an archive's or the browser's text is cached under the address asked alone.** A reader's copy
   once served another page for 15 minutes.
 - **A curl_cffi older than 0.15 is passed over**: its streamed request could hang for ever. A Python 3.9
@@ -144,10 +185,20 @@ A decision that stops being true is rewritten or taken out by the change that en
 ## One read
 
 - **One deadline of 55 s bounds a whole read.** The figure comes from the real harnesses' timeouts, as the block's
-  7 900 characters come from their cuts. Each step is bounded inside it, and what arrived is kept.
+  7 900 characters come from their cuts. Each step is bounded inside it, and what arrived is kept. A step's bound
+  is a fuse against a stuck tool, sized for a weak laptop's p99 (a weak laptop taken at 4 times an i7-12700K), so
+  that a fuse fires about as often for every kind of step. Turned down: bounds planned for p90, which cut the long
+  steps (the browser, extraction) and gave the network too much.
+- **The browser's text replaces the HTTP text only when the HTTP text was why the browser ran; length decides
+  nothing else.** Of 39 pages that read well over HTTP and were rendered again, "the longer wins" chose wrong on 3
+  of the 6 that really differed, and right on 5 bot checks only because a check page is short. Turned down with
+  it: sending more pages to the browser. Of 26 script-heavy pages read both ways the browser added half as much
+  again on 4, lost text on 2 and changed nothing on 20; `--alternate` is for those.
 - **One call reads one address; there is no batch mode.** To be looked at again when three different callers
   ask.
-- **`--screenshots N` is neither capped nor scaled**: the caller owns the budget.
+- **`--screenshots N` is neither capped nor scaled**: the caller owns the budget. The page is scrolled screen by
+  screen, with no full-page clip: the clip took 10 to 49 s a tile on long pages, gave no tile on some, and caught
+  the second and third tiles blank on 9 of 12 pages, their pictures not loaded.
 - **Nothing of a read starts after it has ended, and none of its workers outlives it.** A worker left behind
   crashed the interpreter's exit on Windows. One thing is started on purpose and not waited for: the look for a
   newer yt-dlp, by a video read, every three days, in a process of its own.
@@ -180,18 +231,28 @@ A decision that stops being true is rewritten or taken out by the change that en
   laptop).
 - **On Windows the environment lives in the home folder (`~\.read-page`), not under AppData.** A packaged app
   gets a private copy of AppData, which no other agent sees.
-- **Node comes from Playwright's own wheel**: 36 to 56 MB less to download. Its Node lags nodejs.org's, which
+- **Node comes from Playwright's own wheel**: 33 to 53 MB less to download. Its Node lags nodejs.org's, which
   stays the fallback, and the way back if a security fix that matters to what this Node runs (defuddle on fetched
   HTML, yt-dlp's solver) is ever months late.
-- **No source in plain http, every package by its hash, uv's own settings not read.** Without a
-  hash, on purpose: yt-dlp and what it brings, and Playwright's browser.
+- **No source in plain http, every package by a hash the skill carries, uv's own settings not read.** Two things
+  are not pinned, on purpose. yt-dlp with what it brings: sites change under it from week to week, so `--setup`,
+  and a video read every three days, take the newest release that has been out three days, each file held to the
+  hash pypi.org publishes. And Playwright's browser, held by TLS and its size.
 - **`--setup` takes a folder as its own only when it is new, empty or already marked as its own**, never a drive's
   root or the home folder; a folder owned by another account is refused. It once deleted a user's
   folders.
-- **A Windows home longer than 120 characters is refused; no 8.3 short name is used.**
+- **A Windows home longer than 120 characters is refused; no 8.3 short name stands in for it.**
 
 ## MCP
 
 - **An MCP result is text blocks alone, with no machine-readable copy beside them** (`structuredContent`). The
   copy was the manifest as JSON. Cline counted it against its 8 000 characters and cut the answer's middle, and
   Codex gave the model the copy alone, with none of the text. The manifest is read on request instead.
+- **Each MCP call reads in a child process of its own, never in a thread of the server**, four calls at a time.
+  `redirect_stdout` holds for a whole process: two reads in one process caught each other's manifest.
+- **Two tools, `read_url` and `read`, and no third.** `search`, `screenshot` and `click` belong to a tool that
+  drives a browser, not to a reader, and the privacy rules here do not cover them.
+- **Pictures go as `image` blocks; audio, video and other files as text with a path.** An `image` block is the
+  one media type most clients show: `audio` is rarely shown, a `resource` blob is seldom decoded, a
+  `resource_link` is not rendered, and video has no block type. `READ_PAGE_MCP_MEDIA=audio` sends audio as a
+  block.

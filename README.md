@@ -537,7 +537,8 @@ one that counts bytes fewest. Over MCP, `read_url(url="probe", probe_units=N)`.
 `READ_PAGE_TEST_CUT` makes the skill cut its own answer the way a harness does, after the answer is built - `middle:8000`
 (Cline: about half kept at each end, `...[truncated N chars]...` between), `head:16384` (Zed), `tail:51200` (OpenCode),
 `file:30000` (Claude Code: the answer in a file, a note with its first 2 000 characters) -, the CLI's answer and the MCP
-result's text alike, so that a model can be taught to go on under each cut ([answer.md](references/answer.md#for-testing-the-skill)).
+result's text alike, so that a model can be taught to go on under each cut
+([docs/tests.md](https://github.com/Elexort/read-page/blob/dev/docs/tests.md#a-harnesss-cut-for-agent-tests), on the `dev` branch).
 
 ## When it cannot read a page
 
@@ -560,8 +561,9 @@ an advice that the address redirected to the site's home page.
 
 `SKILL.md` (the procedure for an agent, about 1 700 tokens) · `references/answer.md` (the answer,
 its files, statuses, flags, privacy, limits, cookies, pictures, video) · `references/engines.md`
-(every tier, timeout and failure mode) · `references/documents.md` · `references/endpoints.md` ·
-`references/mcp.md` · `references/video.md` · `references/manifest-schema.json` ·
+(each engine, the public readers, the browser, `--setup`, languages and encodings) · `references/documents.md` ·
+`references/endpoints.md` · `references/mcp.md` · `references/video.md` · `references/manifest-schema.json` ·
+[`docs/`](https://github.com/Elexort/read-page/tree/dev/docs) (how the skill is built, and the measurements behind it) ·
 [`DECISIONS.md`](https://github.com/Elexort/read-page/blob/dev/DECISIONS.md) (what was decided or turned down, and why) ·
 [`ROADMAP.md`](https://github.com/Elexort/read-page/blob/dev/ROADMAP.md) (what is put off) ·
 [`CHANGELOG.md`](https://github.com/Elexort/read-page/blob/dev/CHANGELOG.md) - on the `dev` branch, with the tests

@@ -13,17 +13,38 @@ the state file and the working papers included, is for anyone to read.
 - `CHANGELOG.md`: what each version brought, a few lines a user reads in seconds; its "Unreleased" section gathers
   what a user will notice in the next one.
 - What a user installs: `SKILL.md`, the procedure for an agent that uses the skill; `references/`, the details that
-  agent may need; `README.md`, the skill for people; `scripts/`, the engine (`readpage.py` with its modules, and the
-  MCP server `mcp_server.py`); `LICENSE`.
+  agent may need, and no more than a user of the skill needs; `README.md`, the skill for people; `scripts/`, the
+  engine (`readpage.py` with its modules, and the MCP server `mcp_server.py`); `LICENSE`.
 - `SECURITY.md`: how a vulnerability is reported and what is in scope. README links to it.
-- `docs/`: how the project is built, a subject a file.
+- `docs/`: how the project is built and the measurements behind it, a subject a file. It is not installed, so
+  nothing in `references/` links to it.
   - `docs/ci.md`: what each workflow runs and how a run is read. Read it when a run is red, and before changing a
     workflow or a `tools/ci_*` script.
   - `docs/tests.md`: the parts of the test rig a suite's name does not show - a harness's cut for agent tests, the
-    stacks of a read that does not end, a Python under another code page, what a packaged Windows app sees.
+    probes, the stacks of a read that does not end, a Python under another code page, what a packaged Windows app
+    sees.
   - `docs/release.md`: what a pin of a version needs, and the order that has worked. Read it before a pin.
   - `docs/pins.md`: where each version `--setup` installs is pinned and how a pin moves; the frame fold's data
     file. Read it before moving a pin, and after changing the fold's rules.
+  - How the engine is built, each read before changing what it describes:
+    - `docs/fetching.md`: the HTTP channels and TLS fingerprints, redirects, the browser (which, when, its guard
+      against the local network), the public readers, the site adapters, the archive, screenshots.
+    - `docs/extraction.md`: the extractors, the block rule, and the rules that shape the text after them.
+    - `docs/answer.md`: the answer's size and where a block ends, the outline, the lines around the text and
+      `next:`, the blanking of a page's line that imitates them, redirects, the saved copy.
+    - `docs/tabs.md`: what is marked as a tab, a section or a select, and which tab is shown.
+    - `docs/documents.md`: how a document is recognised and converted - a PDF's tables and their processes, the
+      office readers and the skill's own, archives, a document's pictures, why no markitdown or pandoc.
+    - `docs/ocr.md`: where OCR runs, a text PDF's scanned and garbled pages, how a page's packs are chosen, the
+      packs `--setup` fetches, the measurements.
+    - `docs/video.md`: the yt-dlp call, which subtitle track is read, the formats, yt-dlp's own update, what is
+      not done for video.
+    - `docs/languages.md`: a page's encoding, addresses outside ASCII, locales, programs with narrow arguments.
+    - `docs/deadline.md`: the 55 s deadline, every step's bound and how it is sized, the debug log, the weak-laptop
+      emulation. Read it too when a read ran out of time.
+    - `docs/setup.md`: how `--setup` builds and checks the environment, its folder and rights, mirrors, and how a
+      read enters the environment.
+    - `docs/mcp.md`: how the MCP server is built, and how each client counts a result.
 - `tests/sites.md`: the registry of sites where the skill broke, where it works and where it does not yet. How many
   of them are read right is the measure of improvement.
 - `work/`: the working papers of the tasks in hand, a folder a task. What draws on private material is kept in the
@@ -47,8 +68,10 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - The skill installs nothing without the user's consent. Keys are the user's own.
 - Measure before adopting a change, and read some of what was measured: a score that strips punctuation and spaces
   is blind to scrambled numbers and glued words. Fix a defect with a failing test first.
-- A change carries its documents in the same commit: the test counts in `README.md`; what `references/*` and
-  `references/manifest-schema.json` say of the thing changed; a line of `CHANGELOG.md` (Unreleased) when a user will
+- A change carries its documents in the same commit: the test counts in `README.md`; what `references/*`,
+  `references/manifest-schema.json` and the subject's file in `docs/` say of the thing changed (a measurement and
+  how a thing is built go to `docs/`, what a user of the skill acts on to `references/`); a line of `CHANGELOG.md`
+  (Unreleased) when a user will
   notice the change; a line of `DECISIONS.md` when it decides or turns down something a later change might undo; a
   line of `ROADMAP.md` when it puts something off; a row of `tests/sites.md` when a site that broke is read right.
 
