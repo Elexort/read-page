@@ -70,8 +70,6 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Owed
 
-- The CI runs of the push of 2026-12-05 (`d3c0215`) are to be read once they have finished (`docs/ci.md`). No
-  push to `dev` while its `install.yml` run goes.
 - A pass of the suites under another Python, on a machine where `--setup` has run, does not test the reads under
   that Python: a read a suite starts goes on under the environment's own. The instruments' agent saw it in WSL,
   where the pass named for Python 3.9 read under 3.13. `READ_PAGE_SKIP=env` set for the whole run does not mend
