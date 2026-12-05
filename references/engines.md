@@ -15,7 +15,7 @@ Times are warm, for one page on one Windows machine.
 | `curl_cffi` | HTTP with a real browser's TLS and HTTP/2 fingerprint (Chrome, Firefox, Safari); decompresses gzip and br | 0.2-1.5 s | JavaScript pages; some sites refuse the newest Chrome fingerprint, so a few pinned ones are tried |
 | the system's `curl` | the same without the fingerprint; every internal host goes this way | 0.1-0.6 s | walls that read the fingerprint (npm: 403) |
 | `urllib` (standard library) | the last HTTP channel, when neither curl_cffi nor curl is there: the same redirect checks and bounds | 0.1-0.6 s | the same walls as curl |
-| `defuddle` (Node) | main content and metadata; best coverage on framework docs | +0.9 s | JavaScript shells, walls; an inline element whose class holds a clutter word |
+| `defuddle` (Node) | main content and metadata; best coverage on framework docs | +0.9 s | JavaScript shells, walls; a link or a word inside a sentence whose class name holds one of its clutter words (`next-` is one) |
 | `trafilatura` | main content, metadata, robust charset detection. Its text has no links: a page's links are in `page.md` | +0.2 s | JavaScript shells; keeps 7-25 % of docs pages |
 | `html2text` | the whole page as Markdown: `page.md`; readability's article too | +0.1 s | nothing, it is a plain superset |
 | a headless browser (Chrome, Edge, Chromium) | renders JavaScript, keeps hash routes | 0.65-1.4 s | Cloudflare-managed walls (npm, Stack Overflow) |

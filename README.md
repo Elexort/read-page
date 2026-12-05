@@ -414,7 +414,7 @@ is what the reader sends in the user's name: `Accept-Language` on every HTTP cha
 subtitle tracks yt-dlp is asked for (`READ_PAGE_SUB_LANGS` still wins; a human track before YouTube's machine
 translation) and the OCR language pack. A page, a text file or a CSV that names no encoding is read by what its
 characters are - GBK, Big5, Shift_JIS, EUC-KR, windows-1251, KOI8-R and KOI8-U with or without `charset_normalizer`,
-Greek, Hebrew, Thai, Arabic and Central European with it - and such a reading is named a guess in the manifest and
+Greek, Hebrew, Thai, Arabic and windows-1250 with it - and such a reading is named a guess in the manifest and
 the answer's first line (`charset gb18030 (guessed)`), a doubtful one too. A raw address with Chinese in it
 (`https://例子.测试/页面`) goes out as UTF-8 through every channel, its host as a browser names it (`faß.de` is
 `xn--fa-hia.de`), and the MCP server's standard input is UTF-8 whatever the code page is. Under a POSIX locale that is not UTF-8
