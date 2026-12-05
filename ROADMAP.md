@@ -84,6 +84,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   extractor drops.
 - A scan's pack chosen by its language, not by its script alone: Ukrainian, Belarusian, Serbian, Bulgarian, Persian,
   Urdu. Turkish and Vietnamese in the choice of a Latin pack.
+- A Han scan is read with `chi_sim` first even for a user who named `chi_tra`, and with `chi_tra` only while that
+  reading's confidence is under 90: whether the named pack first is as right, and sooner.
 - A table's caption known in more than five languages.
 - A label that spans rows repeated down the rows it spans, in a PDF's table.
 - A page whose content only its scripts draw: its own notice brought forward.
