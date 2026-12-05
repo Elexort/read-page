@@ -77,6 +77,21 @@ with the environment's keys as they are, so unset the paid readers' keys for a r
 that stopped goes on where it stopped (`OUT/results.jsonl`), and a case named again is read again. A case for a
 Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`.
 
+## The weak-laptop emulation
+
+The "weak laptop" figures of `docs/deadline.md` come from `tools/weak/weakjob.py`, on a Windows machine whose CPU has
+efficiency cores. It runs a command, and every process the command starts, in a Windows job object. The job is held
+to some E-cores (a profile), and may be given a cap on the commit of all its processes and an I/O rate on a volume:
+
+    python tools/weak/weakjob.py e2c --mem 4 --iops 2000 --mbps 150 -- python -X utf8 scripts/readpage.py URL
+
+What each profile stands for, and what the emulation cannot show, is in `docs/deadline.md`, A weak laptop. A line
+`WEAKJOB {...}` on stderr (and `--json FILE`) gives the command's exit code, its wall and CPU seconds, the job's I/O
+and the peaks of its commit and working sets. `--cpus` lists the CPU sets and times one thread on each kind of core;
+on a CPU of one kind of core the profiles take its first cores. Timings swing between runs on a machine that is busy,
+so `python tools/weak/quiet.py` samples every process's CPU for ten seconds and exits 0 when the machine is quiet.
+`--wait LOG` waits for three quiet samples in a row. Both need psutil.
+
 ## Walled pages and the web archive
 
 `python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]` makes the
