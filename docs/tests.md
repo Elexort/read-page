@@ -40,10 +40,10 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   that is not there, so `--caps` says "not set up". It is looked for after `--caps` and after each suite: a suite that
   made it is named in `NOT GREEN` with what it made, and the folder is removed, so that the next suite is judged
   alone. Every folder of `PATH` that holds a `defuddle` is dropped, and under WSL so is every folder of Windows
-  (`/mnt/...`). With no suites named, it runs the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no
-  Python, the venv is made from `--python`'s interpreter, and a venv that cannot import each of CI's engines is
-  given them by `pip install`. That is the run under CI's oldest Python: `--python <a Python 3.9> --venv <folder>
-  --ci`.
+  (`/mnt/...`). With no suites named, it runs the offline ones. Joined with `--venv DIR`, the run uses that venv's
+  Python. If DIR holds no Python, the venv is made from `--python`'s interpreter, and a venv that cannot import each
+  of CI's engines is given them by `pip install`. That is the run under CI's oldest Python:
+  `--python <a Python 3.9> --venv <folder> --ci`.
 - What `--ci` leaves as this machine has it, which the head's `--caps` line lists: a program a read finds off `PATH`
   (`_which()` in `scripts/readpage.py`: on Windows in `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, the
   user's Python `Scripts` folder and the Tesseract-OCR folders, which no `PATH` edit reaches; on Linux in
