@@ -40,6 +40,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **A call waits or finishes; it never answers with a stub.** No file is named while it is being prepared: agents
   given a stub wasted 1.7 reads each on it.
 - **One grammar for every marker**: `[type · state · name]`. Two grammars made a model learn two rules.
+- **Each answer downloads the pictures of the lines it prints**, so the count of pictures and `content.md`'s size
+  grow from one call to the next, and no line moves. Downloading every picture at the first call made a long page's
+  first answer wait for pictures nobody printed: 8.6 s against 4.5.
 - **The text's share of the page is shown only where the text may be a fragment.** Shown always, "49% of the
   page" was read as "half the content", and the agent kept asking for more.
 - **An unknown flag or a bad value is left out and named on `ignored:`, and the read goes on.** A flag a model
@@ -61,6 +64,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   `meteredContent`, `piano`) fired on 49 pages with no marker, three of them free news.
 - **A site's own notice stays in the text.** The kinds of chrome built for notices took a story's own lede
   three rounds running, and were removed.
+- **Nothing leaves the text for being hidden.** A collapsed section, an inactive tab, a select, an element with
+  `hidden`, one a class hides only at a width narrower than a desktop's: each is the page's, its words kept under its
+  marker where it has one. A trim that took hidden elements for chrome would have taken a hidden FAQ answer that
+  stood first; the price is that GitHub's hidden notice "You signed in with another tab or window" stays first.
 - **A bare file name that is no file is a wrong call, not a host.** `notes.md` was read as the site
   `https://notes.md`, and the file's name went to DNS.
 

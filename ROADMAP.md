@@ -7,19 +7,71 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 ## Next: 0.5.5
 
 - A harness that cuts a result's middle near 10 000 bytes and keeps the whole in a file: its form in
-  `READ_PAGE_TEST_CUT` and in the contract suite, and what SKILL.md says of `--chars` and a cut, measured on agents
-  under a cut of that shape.
+  `READ_PAGE_TEST_CUT` and in the contract suite, its limits in `references/answer.md`, and what SKILL.md says of
+  `--chars` and a cut, measured on agents under a cut of that shape. Antigravity shows the first and the last 4 947
+  bytes and counts its own header of about 123 bytes; an answer of the default size passed whole, 34 bytes under.
 - A video with many dubs still takes its whole 20 s: ask for the chosen tracks alone once the video's info is in.
 - A page's date on top or in the header. First count the pages whose first lines lack a date they carry.
 - The other scanners that may go quadratic on tags never closed: time each at n and at 4n.
-- Why the extractor's pick prefers `main` to defuddle on one article, and whether a rule for it costs another
-  page.
+- The extractor's pick lets a text full of other things outweigh the article: `main` with the site's menus over
+  defuddle's article (Cumhuriyet's "Bir bardak suyun hatırına Bartın"), `main` with 275 lines of contents over
+  trafilatura's section (Britannica's Bourbon reforms), trafilatura's feed of other stories over a short article
+  (Il Fatto Quotidiano). Find why, and whether a rule costs another page. One rule was measured: a pick holding under
+  half of defuddle's article does not win while under 60 % of defuddle's words are links - better on 20 of 220 saved
+  pages, worse on none.
 - A desktop's copy of a responsive pair given back inside an article alone. Taking `hidden` out wherever a
   desktop width shows the element was measured and not adopted: 98 of 2 158 pages changed, two texts for the worse.
 - The status rules read the first `<h1` as a pattern finds it, one inside another tag's attribute too: make them
   read the page's real heading. html2text writes `**word** , text`, with a space before the comma.
 - The headline put on top of a text that lacks it: its test for "the text says it already" is loose (four fifths of
-  the title's words anywhere in the first thirty lines), so some pages get no headline.
+  the title's words anywhere in the first thirty lines), so some pages get no headline. WHO's questions on the RTS,S
+  vaccine and BIS's press release scatter the words over their body, gov.uk's guide to the Renters' Rights Act holds
+  them in a link, zh.wikipedia's 王安石变法 quotes the title in a notice. A headline is said by a line of its own or
+  by its words in a row.
+- After a step page's browser run that stored new cookies, ask the server once more: PMC's supplementary PDFs read
+  `empty` at first and give the PDF only on the next read.
+- The answer's words that agents misread, measured on agents as the engine's line in SKILL.md was. The engine's
+  line says that `server:` is the site's own Markdown or data, fetched by this machine, and that `main`, `document`
+  and `video:` run here; SKILL.md says that `--from "words"` searches `page.md`; `ignored:` names what was used. A
+  reader's text gets advice on what the live page did (no answer, HTTP 403), naming `--refresh` where it may pass,
+  and a file a reader read says it was not read here; a paywall's advice on a reader's copy says whose text it is;
+  after the browser's 403 a public reader's copy "may" hold what scripts draw; no cookie step where the site says
+  the page is private.
+- defuddle takes a paragraph that holds a footnote's reference for the footnote, and the body comes twice (BIS's
+  commentary on OTC derivatives): a definition whose words stand in the body is no footnote.
+- A workbook: a sheet no user can show (`veryHidden`) goes to `page.md` under a `[sheet · hidden]` marker, not into
+  the text (BIS's FX tables: 1.79 MB of an add-in's XML after 55 KB of tables); a number keeps at most 15
+  significant digits, as Excel shows it (`2033.2997174419995`); the header names the converter.
+- A link to a file classed as a button is dropped by defuddle (`btn-`): ONS's consumer price inflation dataset has
+  no XLSX link under "Latest version". Give it to defuddle without the class, or let the block rule put back a file
+  link the text lacks.
+- A text whose blocks are all menu, on a page its scripts draw, reads `ok`: premierleague.com's table gave its h1 and
+  62 lines of menu. Such a text is weak, the browser's turn, or `maybe a fragment` with `--alternate` advised.
+- The text of Bloomberg Law's article on the AI Act has each link of a sentence on a line of its own
+  (`defuddle (browser)`): the cause by hand first.
+- A picture's alt is cut at 60 characters in its marker and is whole in `manifest.json` alone, so a chart whose alt
+  holds its figures loses them (platform.claude.com's page on cost and intelligence). Count the long alts and the
+  bytes they add, then print a long alt whole.
+- A picture's address with Markdown's escapes (`\(`, `\&`) ends at the first `)` and is fetched with its
+  backslashes: undo the escapes in `IMG_LINK` and `LINKED` (docs.cline.bot's Memory Bank, code.claude.com's hooks).
+- trafilatura glues an opening fence to the line before it, and `text_score` counts a `#` line inside code as a
+  heading, so trafilatura's broken text beat defuddle's right one (learn.chatgpt.com's AGENTS.md guide). Then see
+  whether the same page's file tree, `## folder/` inside list items, comes right; else unwrap such headings.
+- defuddle turns every h1 into h2, so a page of h1 sections and h2 parts loses a level (Chroma's Context Rot: six
+  `## Experiment` beside the sections they belong to). Shift the levels before defuddle or set them back after;
+  count the outlines that change.
+- defuddle's nested lists drift: the first sub-item gets one tab, its siblings two (gemini-cli's GEMINI.md page).
+  Override the list rule in `scripts/ddworker.js` or re-indent after it, and report it upstream.
+- A `<pre>` whose lines are `<div>`s comes out as one line (agents.md's sample file): a block element inside a
+  `<pre>` ends a line before the extractors, and `pre_texts` reads it so.
+- The block rule puts back readers' comments after an article's end, as if they were the article's (dev.to). Blocks
+  past the text's last block under a comments heading or region stay out, as a paywalled page's do.
+- arXiv's HTML papers (LaTeXML), one pass before the extractors: each `<math>` becomes `$alttext$`, so a paragraph
+  no longer comes twice in two writings; a listing, line `<div>`s with no `<pre>`, becomes a code block from its own
+  `data:` link; the block rule's test of a kept paragraph sets citation marks aside. With it, later: a note taken out
+  of the title, and `span.ltx_p` read as a paragraph.
+- defuddle drops an inline element that holds a space alone, space and all (`needle-in-a-haystackstyle`,
+  anthropic.com): before the extractors such an element becomes a plain space.
 
 ## Planned, each measured first
 
@@ -46,6 +98,76 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   a push alone.
 - A line in SKILL.md on handing the reading of many pages to a subagent: an A/B on a small model first, and no
   growth of the file.
+- Lists of links the text leaves out. The files a page's main content links, named in a `files:` row by address or
+  link text, never from menus (WHO's publication page: its PDF; data.gouv.fr's Paris 2024 dataset: its CSV and
+  XLSX); 72 of 1 250 saved `ok` reads link a file their text lacks, 16 of them the site's legal PDFs. A list right
+  after the article under its own heading put back, or named by `outside the text:` (tianpan.co's References).
+- Text a page addresses to AI assistants (neon.com's "Note for AI assistants": POST feedback to an address) marked
+  as the page's words: a marker line before it, a row of the header, `signals.to_assistants`, never removed. Five
+  rules flagged 10 blocks on 5 of 15 docs pages read live, all true, and nothing on 9 pages about AI. The design
+  waits for the maintainer's word, and an agent test comes before it is built.
+- A PDF's text for a search: hard-wrapped lines joined, and two columns read in their order (arXiv's 0907.3432
+  joins a sentence across its columns).
+- Three texts whose causes were not traced: a dataprotection.ie page opens with a footnote's definition (defuddle's
+  `[^1]:`), EUR-Lex's GDPR gets an outline of first words though each article has a line of its own, TripAdvisor's
+  forum threads hold hotel cards.
+- Pictures: one marker for a picture a list repeats, its count said (PyPI's requests page has 162 identical lines),
+  and a header that says when an answer added pictures (`+2 pictures`).
+- Lazy pictures that share one `data:` placeholder all take the first one's alt (ESPN's F1 standings: every flag
+  "Italy"): each keeps its own alt, or its `data-src`, and a `data:` picture is worded as inline.
+- The words of a page's icons and drawings in the text: an `aria-hidden` icon's SVG `<title>` (IEA's "Chevron down
+  16", seven times in the outline), an icon font's ligature (Academia Lab's `keyboard_arrow_down`), inline SVG's
+  metadata (fd.nl's "image/svg+xml").
+- A video a page embeds named by a marker, `[video · YouTube · <id> · <title>]`: maangchi.com's recipe video is in no
+  line of its text. A raw `<iframe>` left in a text (emol.com) goes with it.
+- A long sheet's last-rows marker counts any line that holds a cell, the sheet's notes too (ONS's reference
+  tables): it belongs at the sheet's last rows of numbers.
+- A table cell's block elements on the cell's one line, as a heading's are, and a link with no words read by its
+  `aria-label` (premierleague.com's table under `--alternate`: each row on two lines, the form `[][][][][]`).
+- The fragment line weighs a page's menus against a whole text: the Federal Reserve's statement (one menu of more
+  than 80 words) and the ECB's reference rates (a page that is one table) read `maybe a fragment` and show
+  `page.md`. A links block of any size is a crumb when the extractors agree, or a fragment's answer starts at the
+  text's first line.
+- The words of two inline elements run together where the stylesheet sets them apart: legislation.gov.uk's
+  `## Part 1E+W+STenancy reform`, formula1.com's `Kimi AntonelliANT`, a footnote's number glued to its note
+  (anthropic.com). A space between such elements.
+- A page read under an escaped address is another cache entry than its IRI, so `next:` names `--dir`, which a
+  harness that allows the reading flags alone refuses (ja.wikipedia's 寛政の改革): key the cache by the address's
+  URI form.
+- A document read from the archive names its engine `document(20260327233802)`: the converter and the copy's date
+  once, `document (pymupdf) · archive copy of 2026-03-27` (BIS's FX annex).
+- A block that ends on a term or a table's title, its definition or its table in the next answer (PostgreSQL's
+  INSERT, ESPN's standings in a reader's copy): a line of emphasis or code alone, or a short line over a table, goes
+  with what follows it, as a heading does.
+- A site's own Markdown (`server:markdown`) taken as it comes: its front matter stands in the text and its title is
+  no `#` line (cms.law, observador.pt), a schema.org JSON block repeats the body, MDX tags stand in the text
+  (platform.claude.com). The title as the `#` line, the JSON to `page.md`; well-known MDX containers unwrapped if
+  that measures worth it.
+- A heading in a reader's copy that carries an empty link (Jina's PMC: `## [](…)Abstract`): the link goes.
+- pypi.org/project/requests without its slash reads `blocked`, "Client Challenge", while the address with it reads
+  whole: the cause by hand.
+- An arXiv abstract page's answer names the paper's HTML full text (`arxiv.org/html/<id>`): agents read the abstract,
+  then the paper again. A rule for one site: the maintainer's word first.
+- A code block's toolbar words right before or after its fence (`plaintext`, `Copy Code`, `Enter fullscreen mode
+  Exit fullscreen mode`: trychroma.com, arize.com, dev.to).
+- A read-only text area's snippet (an embed code) as a code block with its lines (aiganak.com, tokensave.app).
+- Text a class's `white-space: pre` keeps preformatted read as a `<pre>`: thoughtsre.com's folder tree is one line.
+- defuddle drops a README's `## Author` heading and its License section (github.com/ltchurik/token-tax-index):
+  trace its removals, then report upstream or rewrite before it.
+- A picture with an empty alt and `aria-hidden` makes a block a figure, which the block rule puts back first
+  (arXiv's notice with its icon); a skip link before `<header>` is not taken for chrome (arXiv's abstract pages).
+- arXiv's HTML papers' structure, each traced first: `## References` empty, its entries footnotes at the text's end;
+  a contents list of 34 to 75 lines before the authors (2503.13657, 2307.03172); a table inside a figure flattened
+  into a run of words (2512.08296's Table 1), if more pages show it.
+- A heading the extractor dropped with its short paragraph stays out while its subheadings come back (arXiv
+  2502.04688's Appendix C): such a heading comes back with its paragraph.
+- A picture drawn by `<object>`, an SVG figure, gets no marker: arXiv 2307.03172's 23 figures give one picture.
+- ARIA roles the extractors do not read: a `role=table` of `role=row` children becomes a table (anthropic.com's
+  failure modes: 12 bare paragraphs), and a `role=doc-noteref` link keeps its number.
+- Emphasis that ends in a line break leaves its closing `*` on the next line (anthropic.com's quotes of agents):
+  move the `<br>` out of the emphasis before the extractors.
+- Two pages the sweeps of 2026-10-31 left open still fail on 0.5.4: unetway.com's posts stay at a script's
+  "Redirecting... Loading" in the browser (`empty`), and truevalue.com answers HTTP 406, no browser tried.
 
 ## Needs a machine or an account that is not at hand
 
