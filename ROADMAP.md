@@ -243,6 +243,11 @@ Debts of the suites and of the instruments in `tools/`. None changes what a user
 - Two small ones in `tools/`: `frame_fold.py` and `setup_lock.py` import the skill's modules and, run without
   `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them; `measure.py` exits 0 when the new code raised on
   pages where the old did not (its first line counts them).
+- `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one) failed once on
+  CI's macos-15-x64 runner, on 2026-12-05, after a push that changed no code: in 5.1 s no page had been asked, and
+  the step's note did not say that its seconds were stretched. The check before it lost its seconds to that
+  runner's load once, on 2026-11-26. To find out: whether the seconds are stretched only once the model has
+  loaded; if so, the fault is the engine's on a slow machine, and not the test's.
 
 ## Needs a machine or an account that is not at hand
 
