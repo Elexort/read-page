@@ -82,14 +82,14 @@ Before a pin (`docs/release.md`), several Haiku agents each do a research task w
 questionnaire on how it served them. It finds weak spots at random.
 
 1. The tasks, about eight, are made up fresh for the round and never reused, so that the skill is not tuned to a
-   fixed set. Each is a research question that needs two to five sources found by web search. Across the round
-   they cover: a long text that has to be read on; a PDF (a paper, a report with tables); a site drawn by
-   JavaScript; a page in another language (Russian, Chinese, Japanese, Arabic); a news site with a paywall or a
-   wall; documentation; a forum or a Q&A thread; a page with tabs or tables; a spreadsheet or a document file; a
-   video's subtitles. Their fields vary: science, history, law, money, sport, food, software, travel, health,
-   games, government data.
-2. They go in a file as a numbered list: `1. **Title.** The question`, a line that runs on is indented by three
-   spaces. Publish the candidate, then:
+   fixed set: `tools/agents/tasks/` has every round's list, a file a round. Each is a research question that needs
+   two to five sources found by web search. Across the round they cover: a long text that has to be read on; a PDF
+   (a paper, a report with tables); a site drawn by JavaScript; a page in another language (Russian, Chinese,
+   Japanese, Arabic); a news site with a paywall or a wall; documentation; a forum or a Q&A thread; a page with tabs
+   or tables; a spreadsheet or a document file; a video's subtitles. Their fields vary: science, history, law,
+   money, sport, food, software, travel, health, games, government data.
+2. They go in a file there, named for the version (`0.5.4b.md` is the second round of 0.5.4), as a numbered list:
+   `1. **Title.** The question`, a line that runs on is indented by three spaces. Publish the candidate, then:
 
        python -X utf8 tools/agents/stress.py TASKS.md OUT --skill <the installed copy> [--parallel 4] [--dry]
 
