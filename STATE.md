@@ -27,24 +27,29 @@ their place is `CLAUDE.local.md`. The plan and its progress are in the folder's
    where). Their old copies go with the studies' folders.
 2. The notes of the old studies were read by five readers against the documents: what a note holds that the
    documents lack. Their results lie beside the progress file, a file a pack (`<pack>-missing-from-documents.md`:
-   `ocr-pdf`, `extraction`, `agents`, `video`, `tabs-odf`). Owed: whoever leads judges each item and writes the
-   lines worth keeping, and does the same for ten leftovers of an older folder of probes that the progress file
-   lists. Then the studies' folders, the loose scripts and that older folder go.
+   `ocr-pdf`, `extraction`, `agents`, `video`, `tabs-odf`). An agent, started on 2026-12-05, judges each item by
+   the documents' measure and writes the lines worth keeping, a commit a pack; it does the same for ten leftovers
+   of an older folder of probes that the progress file lists. Its brief, its progress and its verdicts are in the
+   folder's `work\2026-12-05-notes-into-documents\`. Owed after it: the lead reads its commits against the notes.
+   Then the studies' folders, the loose scripts and that older folder go.
 3. The instruments that will be used again (the suite runners, the leak scan, the acceptance bench, the stress
    round, the rigs for testing a wording, the weak-laptop emulation, old code against new over saved pages) come
    into `tools/` with their documents. An agent does it: its brief and its progress are in the folder's
    `work\2026-12-05-test-instruments\`. It stopped on 2026-12-05 for the plan's usage limit, having read half of
-   the instruments and designed their new form: nothing is built or committed yet. It is to be messaged to go on,
-   with the lead's answers to its three questions (they are in the lead's progress file). Owed after it: a review
-   by a second agent, a full pass of the suites, the push.
+   the instruments and designed their new form, and was messaged to go on after the limit's reset, with the
+   lead's answers to its three questions (they are in the lead's progress file). The two agents write different
+   files of the one checkout; that agent alone runs suites while it works. Owed after it: a review by a second
+   agent, a full pass of the suites, the push.
 4. Owed: marketing (its notes, its cases, the prompt of a marketer's session) moves into the repository, on the
    maintainer's word of 2026-12-05: it is part of the work as any other. That word replaces the earlier one, which
-   kept marketing out of the public roadmap. First the lead reads it through: machine paths and what is not for
-   others' eyes go, stale sources are mended, the files get lower-case names and a line in the map, and
-   `DECISIONS.md` gets the decision.
-5. Owed: the two branches that are local alone, the shelved hybrid PDF read and the overlapped `--setup`, are
-   pushed as they are, on the maintainer's word of 2026-12-05, after a leak scan of their history. The lead's
-   reading, said to the maintainer: each as a branch of its own, not merged into `dev`.
+   kept marketing out of the public roadmap. The lead has read it through: nothing in it is unfit for others'
+   eyes but the machine's paths and the sources that name private or deleted reports. An agent makes the public
+   copies in `marketing/` (lower-case names, those paths out, each case's source one the repository can show);
+   the lead reads them and commits. Owed with it, once the other writers have finished: the map's line, a line of
+   `CLAUDE.md`'s rule on what a change carries (a case that plainly sells), and the decision in `DECISIONS.md`.
+5. Done on 2026-12-05: the two branches that were local alone are on the remote, each as a branch of its own
+   (`keep/window-hybrid-base`, the shelved hybrid PDF read; `weak-laptop-overlap`, the overlapped `--setup`). Owed:
+   the `tests.yml` run of each is read; a red run of a shelved branch calls for no mend.
 6. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
    read-url's rules is answered.
 7. Last: the lines of `CLAUDE.md`'s map on `work/` and on the private folder, and `CLAUDE.local.md`, are brought
