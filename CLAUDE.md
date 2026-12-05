@@ -126,7 +126,9 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   `python tools/publish.py --push --install <skills folder>/read-page` copies SKILL.md, README.md,
   scripts/, references/, LICENSE and .gitattributes there, from dev's committed HEAD. Run it in a
   dev working copy with a clean tree. Dev is pushed and main published after every change, without asking, the
-  suites green first.
+  suites green first. The one hold: once the maintainer says that they are about to test the skill in other
+  harnesses, nothing is pushed or published until they say the tests are over, so that the copy under test does
+  not change.
 - Each change is a commit of its own. The version strings (SKILL.md's metadata and date, `readpage.VERSION`,
   `mcp_server.SERVER_VERSION`, README) move only when a version is pinned (`docs/release.md`); until then
   CHANGELOG's "Unreleased" section gathers what users will notice.
