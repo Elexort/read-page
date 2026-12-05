@@ -339,7 +339,7 @@ def serve(port, log, form="cli", skill_of=lambda agent: "", cache_of=lambda agen
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("port", type=int)
     ap.add_argument("log", help="a JSON line a request is added to it")
     ap.add_argument("--form", choices=("cli", "mcp"), default="cli", help="the fakes' calls: the CLI's or MCP's")

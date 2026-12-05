@@ -55,7 +55,7 @@ def calls(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("transcripts", nargs="+")
     ap.add_argument("--width", type=int, default=150, help="a call's characters shown (0: all)")
     a = ap.parse_args()

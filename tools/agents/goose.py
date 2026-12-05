@@ -166,7 +166,7 @@ def speed(con, a):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what")
     li = sub.add_parser("list", help="a line a session")
     li.add_argument("--since", help="a local time, e.g. 2026-12-01T18:00")

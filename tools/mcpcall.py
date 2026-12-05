@@ -15,11 +15,14 @@ import os
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the sibling imported below
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import reader_keys  # noqa: E402
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("skill", nargs="?", default=os.path.dirname(HERE), help="a skill's folder (default: this checkout)")
     ap.add_argument("calls", nargs="?", default="[]", help='a JSON list of [tool, arguments]')
     ap.add_argument("--init", action="store_true", help="print the instructions and the tools' descriptions")
@@ -33,8 +36,7 @@ def main():
     if not os.path.isfile(server):
         sys.exit("mcpcall: no scripts/mcp_server.py in %s" % a.skill)
     env = dict(os.environ)
-    for k in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR", "FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY",
-              "JINA_API_KEY"):
+    for k in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR") + reader_keys.reader_keys():
         env.pop(k, None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     for kv in a.env:
