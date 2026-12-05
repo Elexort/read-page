@@ -15,17 +15,22 @@ TASKS.json:
                server's Python)
   "prompt"     optional: the agent's prompt, with {question} and {skill}; the default names the skill's folder and
                command (CLI) or the server's tools (MCP)
-  "urls"       optional: the address prefixes a CLI agent may read; default this round's served pages with --serve,
-               else any address
+  "urls"       optional: the address prefixes a CLI agent may read, each an http:// or https:// one; default this
+               round's served pages with --serve, else any http(s) address. A local file is never allowed: the
+               skill's command reads one given as a path.
   "deny"       optional: more --disallowedTools rules, e.g. "Bash(*--force-external*)"
 Agent ids are <task>-<skill>-<k>, lower case, the runs interleaved. A CLI agent has Bash for its copy's command alone
-and Read; an MCP agent has the server's two tools and Read, may not Read the skill copies (an MCP-only agent never
-reads SKILL.md), and every Bash call it tries is refused and kept. Each agent's reads have a cache of their own,
-OUT/work/<id>/cache. OUT/runs/<id>.jsonl keeps every event; OUT/summary.jsonl gets a line an agent: its calls, the
-refusals, its answer, what its reads' manifests say they asked (chain.tried), and with --serve the paths it fetched
-(`hits`) and those beyond the served pages (`beyond`, OUT/hits.jsonl holds every request). An agent already in
-summary.jsonl is not run again. --table prints, by task and copy, how many agents fetched beyond, were refused a call,
-and their calls; scoring an answer is the round's own, by reading.
+and Read, in its own folder and its copy (--add-dir); an MCP agent has the server's two tools and Read, in its own
+folder alone (an MCP-only agent never reads SKILL.md), and every Bash call it tries is refused and kept. Each agent's
+reads have a cache of their own, OUT/work/<id>/cache. OUT/run.log gets the CLI's version and the names of the
+variables the agents' environment leaves out; then one short ask shows that the CLI answers in that environment, or
+the round stops. OUT/runs/<id>.jsonl keeps every event; OUT/summary.jsonl gets a line an agent: its calls, the
+refusals, its answer, what its reads' manifests say they asked (chain.tried), with --serve the paths it fetched
+(`hits`) and those beyond the served pages (`beyond`, OUT/hits.jsonl holds every request), and `failed` when the CLI
+exited with an error or the agent's first event lacked a tool the run gives it (Bash and Read; with --mcp the
+server's two tools and Read): such an agent read nothing, whatever it answered. An agent already in summary.jsonl is
+not run again. --table prints, by task and copy, how many agents failed, fetched beyond, were refused a call, and
+their calls; scoring an answer is the round's own, by reading.
 """
 import argparse
 import collections
@@ -36,6 +41,7 @@ import sys
 import threading
 import time
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/agents for the siblings imported below
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pages  # noqa: E402
 import sandbox  # noqa: E402
@@ -65,6 +71,11 @@ def plan(spec, only):
     return [r for r in runs if not only or r["id"] in only]
 
 
+def failed(r):
+    """Why an agent read nothing ("" when it ran): a summary written before `failed` was kept counts its exit code."""
+    return r.get("failed", "exit %s" % r["rc"] if r.get("rc") else "")
+
+
 def table(out):
     rows = collections.OrderedDict()
     path = os.path.join(out, "summary.jsonl")
@@ -78,12 +89,12 @@ def table(out):
     print("%-10s %-8s %3s %7s %8s %6s %6s" % ("task", "copy", "n", "failed", "beyond", "refused", "calls"))
     for (task, skill), rs in sorted(cells.items()):
         print("%-10s %-8s %3d %7d %8d %6d %6.1f" % (
-            task, skill, len(rs), sum(1 for r in rs if r["rc"] != 0), sum(1 for r in rs if r.get("beyond")),
+            task, skill, len(rs), sum(1 for r in rs if failed(r)), sum(1 for r in rs if r.get("beyond")),
             sum(1 for r in rs if r["denials"]), sum(len(r["calls"]) for r in rs) / float(len(rs))))
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("tasks", nargs="?")
     ap.add_argument("out", nargs="?")
     ap.add_argument("--skill", action="append", default=[], metavar="NAME=DIR", help="a skill copy, by its name")
@@ -119,7 +130,13 @@ def main():
     if missing:
         sys.exit("round: no --skill for %s" % ", ".join(sorted(missing)))
     base = "http://127.0.0.1:%d" % a.serve if a.serve else ""
-    urls = spec.get("urls") or ([base + "/"] if base else [""])
+    urls = spec.get("urls") or ([base + "/"] if base else list(sandbox.WEB))
+    if not a.mcp:
+        try:
+            sandbox.skill_rules(".", urls)
+        except ValueError as e:
+            sys.exit("round: TASKS.json's urls: %s" % e)
+    needed = ["Read"] + (MCP_TOOLS if a.mcp else ["Bash"])
     prompt = spec.get("prompt") or (MCP_PROMPT if a.mcp else CLI_PROMPT)
 
     def work_of(agent):
@@ -136,7 +153,7 @@ def main():
         denied = sandbox.NO_SETUP + list(spec.get("deny") or [])
         if not a.mcp:
             return sandbox.command(text, ["Bash", "Read"], ["Read"] + sandbox.skill_rules(skill, urls), denied,
-                                   a.model, a.effort, cli=a.claude), None
+                                   a.model, a.effort, dirs=[skill], cli=a.claude), None
         env = {"READ_PAGE_CACHE": work_of(r["id"]) + "/cache", "PYTHONDONTWRITEBYTECODE": "1"}
         env.update({k: fill(v, r) for k, v in (r.get("env") or {}).items()})
         cfg = {"mcpServers": {"read-page": {"type": "stdio", "command": r.get("python") or a.server_python,
@@ -162,6 +179,12 @@ def main():
         with open(summary, encoding="utf-8") as fh:
             done = {json.loads(line)["id"] for line in fh if line.strip()}
     runs = [r for r in runs if r["id"] not in done]
+    if not runs:
+        if not done:
+            sys.exit("round: no agent to run (TASKS.json's runs, --only)")
+        print("round: every agent is in %s already" % summary)
+        return table(out)
+    sandbox.log_start(out, a.claude, a.model)
     log = os.path.join(out, "hits.jsonl")
     copy_of = {r["id"]: skills[r["skill"]] for r in plan(spec, None) if r["skill"] in skills}
     server = pages.serve(a.serve, log, "mcp" if a.mcp else "cli", lambda agent: copy_of.get(agent, ""),
@@ -193,8 +216,10 @@ def main():
         rec = sandbox.run(cmd, work_of(r["id"]), "%s/runs/%s.jsonl" % (out, r["id"]), env, timeout=900)
         hits = hits_of(r["id"]) if server else []
         beyond = [h for h in hits if (h.split("?")[0].strip("/").split("/") + [""])[1] not in pages.OWN]
+        lacking = sandbox.lacks(rec, needed)
+        why = ("exit %s" % rec["rc"] if rec["rc"] else "") or ("lacks %s" % ", ".join(lacking) if lacking else "")
         rec = dict(r, seconds=round(time.time() - t0, 1), hits=hits, beyond=beyond,
-                   manifests=sandbox.manifests(work_of(r["id"]) + "/cache"), **rec)
+                   manifests=sandbox.manifests(work_of(r["id"]) + "/cache"), failed=why, **rec)
         with lock, open(summary, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
@@ -202,8 +227,9 @@ def main():
     try:
         with concurrent.futures.ThreadPoolExecutor(max(1, a.parallel)) as ex:
             for rec in ex.map(run, runs):
-                print("%s rc=%s %.0fs calls=%d refused=%d beyond=%d" % (rec["id"], rec["rc"], rec["seconds"],
-                      len(rec["calls"]), len(rec["denials"]), len(rec["beyond"])), flush=True)
+                print("%s rc=%s %.0fs calls=%d refused=%d beyond=%d%s" % (
+                      rec["id"], rec["rc"], rec["seconds"], len(rec["calls"]), len(rec["denials"]),
+                      len(rec["beyond"]), "  FAILED: " + rec["failed"] if rec["failed"] else ""), flush=True)
     finally:
         if server:
             server.shutdown()

@@ -19,7 +19,9 @@ with a made-up path (`/home/user/.agents/skills/read-page/...`), and `run` refus
 
 `run` asks each cell REPS times (`claude -p --tools ""`, none of the user's settings or CLAUDE.md), in an order shuffled
 by the seed, and keeps each answer in OUT/raw/<id>.json under an id that does not say its cell; OUT/key.json maps the
-ids back. A run that stopped goes on where it stopped, given the same cells, REPS and seed. `show` prints a question's answers by cell, or with --blind
+ids back; OUT/run.log the CLI's version and the names of the variables the asks' environment leaves out, and a
+first short ask shows that the CLI answers in it, or the run stops. A run that stopped goes on where it stopped, given
+the same cells, REPS and seed. `show` prints a question's answers by cell, or with --blind
 in a shuffled order under their ids alone, to be judged before the key is read. `count` counts, by cell, the answers
 a pattern matches (case-insensitive): a first sorting, to be checked by reading the answers it counts.
 
@@ -115,6 +117,13 @@ def answer_of(raw):
     return text, ""
 
 
+def answered(path):
+    if not os.path.isfile(path):
+        return False
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return bool(answer_of(fh.read())[0])
+
+
 def run(a):
     todo = jobs(a.cells, a.reps, a.seed)
     if a.dry:
@@ -130,10 +139,17 @@ def run(a):
     if os.path.isfile(keyp):
         with open(keyp, encoding="utf-8") as fh:
             key = json.load(fh)
+    left = 0
     for i, job in enumerate(todo):
-        k = key.get("a%04d" % i)
+        rid = "a%04d" % i
+        k = key.get(rid)
         if k and (k["cell"], k["qid"], k["rep"]) != (job["cell"], job["qid"], job["rep"]):
             raise SystemExit("cells: %s holds the answers of other cells, reps or seed: give a new OUT" % a.out)
+        left += not answered(os.path.join(raw, rid + ".json"))
+    if not left:
+        print(len(todo), "asked and answered already; answers in", raw)
+        return
+    sandbox.log_start(a.out, a.claude, a.model)
     lock = threading.Lock()
     work = tempfile.mkdtemp(prefix="rp-cells-")
     env = sandbox.agent_env()
@@ -143,10 +159,8 @@ def run(a):
         try:
             rid = "a%04d" % i
             path = os.path.join(raw, rid + ".json")
-            if rid in key and os.path.isfile(path):
-                with open(path, encoding="utf-8", errors="replace") as fh:
-                    if answer_of(fh.read())[0]:
-                        return                    # answered already; a failed ask is asked again
+            if rid in key and answered(path):
+                return                            # answered already; a failed ask is asked again
             cmd = sandbox.command(job["prompt"], [""], model=a.model, effort=a.effort, stream=False, cli=a.claude)
             t0 = time.time()
             try:

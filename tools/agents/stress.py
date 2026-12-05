@@ -4,14 +4,19 @@
                                           [--claude PATH] [--dry]
 
 TASKS.md is a numbered list, a task an item: `1. **Title.** The question, which may run on over lines indented by
-three spaces.` Each task runs as a headless Claude Code session in the sandbox of sandbox.py: web search, Read, and
-Bash for the skill's own command alone (any address; never --setup or --dir). The skill is the copy in DIR, as users
-install it (publish the candidate first). Then the questionnaire is a second turn of the same session (--resume).
+three spaces.` Each task runs as a headless Claude Code session in the sandbox of sandbox.py: web search, Read in its
+own folder, the skill copy and the round's cache (--add-dir), and Bash for the skill's own command on an http(s)
+address alone (never a local file, never --setup or --dir). The skill is the copy in DIR, as users install it
+(publish the candidate first). Then the questionnaire is a second turn of the same session (--resume).
 
-OUT gets, a task: t<N>-answer.jsonl and t<N>-review.jsonl (every event, every tool call run or refused) and t<N>.json
-(the question, the answer, the calls, the refusals, the review). The round's reads share one cache, OUT/cache, so
-that every manifest of the round can be read afterwards. --dry prints the tasks and the first agent's command and
-starts nothing. docs/agent-tests.md has the procedure: how tasks are made up, and what the report holds.
+OUT/run.log gets the CLI's version and the names of the variables the agents' environment leaves out; then one short
+ask shows that the CLI answers in that environment, or the round stops. OUT gets, a task: t<N>-answer.jsonl and
+t<N>-review.jsonl (every event, every tool call run or refused) and t<N>.json (the question, the answer, the calls,
+the refusals, the review, and `failed` when the CLI exited with an error or the agent's first event lacked Bash, Read
+or WebSearch: such a task read nothing and has no review). The last line counts the failed tasks. The round's reads
+share one cache, OUT/cache, so that every manifest of the round can be read afterwards. --dry prints the tasks and the
+first agent's command and starts nothing. docs/agent-tests.md has the procedure: how tasks are made up, and what the
+report holds.
 """
 import argparse
 import concurrent.futures
@@ -21,15 +26,17 @@ import re
 import sys
 import time
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/agents for the sibling imported below
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 
+TOOLS = ["Bash", "Read", "WebSearch"]
 PROMPT = """You have a skill for reading web pages and documents, read-page, installed at {skill}.
 Read its SKILL.md first and use it as it says; its command here is: python -X utf8 "{skill}/scripts/readpage.py" URL
 (with the flags SKILL.md names). Find sources with web search; read every page and document ONLY with the skill (no
 other reader). No paid service may be used (their keys are not set here). In this session Bash runs the skill's
-command alone - any other command is refused, which says nothing of the skill's: read files, SKILL.md and the skill's
-saved pages included, with the Read tool.
+command on a web address alone - any other command is refused, which says nothing of the skill's: read files,
+SKILL.md and the skill's saved pages included, with the Read tool.
 
 Task: {task}
 
@@ -64,7 +71,7 @@ def tasks(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("tasks")
     ap.add_argument("out")
     ap.add_argument("--skill", required=True, help="the skill's folder, as users install it")
@@ -85,11 +92,12 @@ def main():
     if not todo:
         sys.exit("stress: no task in %s (a task is `N. **Title.** question`)" % a.tasks)
     out = os.path.abspath(a.out)
+    cache = os.path.join(out, "cache")
     allowed = ["Read", "WebSearch"] + sandbox.skill_rules(skill)
 
     def cmd(prompt, resume=None):
-        return sandbox.command(prompt, ["Bash", "Read", "WebSearch"], allowed, sandbox.NO_SETUP, a.model, a.effort,
-                               resume=resume, cli=a.claude)
+        return sandbox.command(prompt, TOOLS, allowed, sandbox.NO_SETUP, a.model, a.effort, resume=resume,
+                               dirs=[skill, cache], cli=a.claude)
 
     if a.dry:
         for n, title, q in todo:
@@ -98,7 +106,9 @@ def main():
         print("\nthe first agent, in %s:" % os.path.join(out, "work", "t%d" % todo[0][0]))
         print(json.dumps(first, ensure_ascii=False, indent=1))
         return
-    env = sandbox.agent_env(READ_PAGE_CACHE=os.path.join(out, "cache"))
+    os.makedirs(cache, exist_ok=True)
+    sandbox.log_start(out, a.claude, a.model)
+    env = sandbox.agent_env(READ_PAGE_CACHE=cache)
 
     def run(task):
         n, title, question = task
@@ -106,22 +116,31 @@ def main():
         t0 = time.time()
         ans = sandbox.run(cmd(PROMPT.format(skill=skill, task=question)), work,
                           os.path.join(out, "t%d-answer.jsonl" % n), env)
-        rev = sandbox.run(cmd(QUESTIONNAIRE, resume=ans["session"]), work, os.path.join(out, "t%d-review.jsonl" % n),
-                          env) if ans["session"] else {"rc": -2, "result": "", "denials": []}
-        rec = {"n": n, "title": title, "question": question, "seconds": round(time.time() - t0), "answer": ans,
-               "review": {k: rev.get(k) for k in ("rc", "result", "denials")}}
+        lacking = sandbox.lacks(ans, TOOLS)
+        why = ("exit %s" % ans["rc"] if ans["rc"] else "") or ("lacks %s" % ", ".join(lacking) if lacking else "")
+        if why or not ans["session"]:
+            rev = {"rc": -2, "result": "", "denials": []}
+        else:
+            rev = sandbox.run(cmd(QUESTIONNAIRE, resume=ans["session"]), work,
+                              os.path.join(out, "t%d-review.jsonl" % n), env)
+        rec = {"n": n, "title": title, "question": question, "seconds": round(time.time() - t0), "failed": why,
+               "answer": ans, "review": {k: rev.get(k) for k in ("rc", "result", "denials")}}
         with open(os.path.join(out, "t%d.json" % n), "w", encoding="utf-8") as fh:
             json.dump(rec, fh, ensure_ascii=False, indent=1)
         return rec
 
-    os.makedirs(out, exist_ok=True)
+    bad = []
     with concurrent.futures.ThreadPoolExecutor(max(1, a.parallel)) as ex:
         for rec in ex.map(run, todo):
             ans = rec["answer"]
-            print("t%d %s: %ds, answer rc=%s calls=%d refused=%d, review rc=%s" % (
+            print("t%d %s: %ds, answer rc=%s calls=%d refused=%d, review rc=%s%s" % (
                 rec["n"], rec["title"], rec["seconds"], ans["rc"], len(ans["calls"]), len(ans["denials"]),
-                rec["review"]["rc"]), flush=True)
+                rec["review"]["rc"], "  FAILED: " + rec["failed"] if rec["failed"] else ""), flush=True)
+            if rec["failed"]:
+                bad.append("t%d" % rec["n"])
+    print("%d tasks, %d failed%s" % (len(todo), len(bad), " (%s)" % ", ".join(bad) if bad else ""))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
