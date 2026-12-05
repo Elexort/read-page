@@ -26,7 +26,10 @@ the next version; `tests/contract.py` cuts every answer as each harness does in 
    range of commits, what each does, how it was measured, and the questions to break it on.
 3. The pin commit is the version strings (`CLAUDE.md`, Workflow, names them) and CHANGELOG's section alone: a few
    lines, each checked against the changes. A summary has said more than the code did.
-4. Every suite on the pin's exact tree: Windows alone on its machine, and Linux under Python 3.9.
+4. Every suite on the pin's exact tree: Windows alone on its machine (`sh tools/run_suites.sh --commit <pin> OUT`),
+   and Linux under Python 3.9 with no environment of the skill, so that every read runs under 3.9
+   (`--python <a Python 3.9> --venv <folder> --ci`, with `--commit` or, under WSL, `--archive`; `docs/tests.md`,
+   Running the suites).
 5. Push dev, publish, CI on the pin, then the tag. No push to dev while the pin's `install.yml` run goes: a new
    push cancels it. A job that was cancelled with no steps is in `docs/ci.md`, Reading a run.
 

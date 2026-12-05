@@ -1,8 +1,41 @@
 # The test rig: what the suites' names do not say
 
-Read this before an agent test under a harness's cut, before measuring what a harness shows of an answer, when a read
-hangs in a suite, before a run under another code page, and when a file written by one program is not seen by
-another. How the suites are run, and what a check must be, is in `CLAUDE.md`; what CI runs is in `docs/ci.md`.
+Read this before a pass of the suites, before an agent test under a harness's cut, before measuring what a harness
+shows of an answer, when a read hangs in a suite, before a run under another code page, and when a file written by
+one program is not seen by another. What a check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`.
+
+## Running the suites
+
+`tools/run_suites.sh` (POSIX `sh`; Git Bash on Windows) runs suites one after another, each into `OUT/<suite>.log`,
+and writes a line a suite, `<suite> rc=<code> <seconds>s | <the log's last line>`, into `OUT/summary.txt` and on
+the screen, then `DONE`. Every suite runs whatever the one before it did. Like CI, it runs with no debug log, with
+none of the paid readers' keys and with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its
+options.
+
+- `sh tools/run_suites.sh OUT`: every suite, the live ones last, under `python3` (else `python`) from the checkout.
+  `--python PY` names another Python, and suites named after `OUT` run alone (`offline` stands for CI's offline
+  list). The failed checks of a run: `grep -h '^FAIL' OUT/*.log`.
+- `--commit REV` runs the suites on REV's exact tree, a `git archive` unpacked into a temp folder; `--archive TAR`
+  does the same from a tar made by `git archive`. Under WSL, a tree on WSL's own disk is the one to test, not one
+  under `/mnt/c`, so a tar made on Windows is handed over: `git archive -o X.tar REV`, then
+  `wsl.exe sh /mnt/c/<checkout>/tools/run_suites.sh --archive /mnt/c/<path>/X.tar ...` (with `MSYS_NO_PATHCONV=1`
+  from Git Bash).
+- `--ci` runs in the shape of CI's offline job. The skill's environment is left out: `READ_PAGE_HOME` names a folder
+  that is not there, so `--caps` says "not set up", and the summary's head says so. Every folder of `PATH` that holds
+  a `defuddle` is dropped, and under WSL so is every folder of Windows (`/mnt/...`). With no suites named, it runs
+  the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no Python, the venv is
+  made from `--python`'s interpreter with the engines CI's offline job installs. That is the run under CI's oldest
+  Python: `--python <a Python 3.9> --venv <folder> --ci`.
+- `--setup` first runs `readpage.py --setup` into a new `READ_PAGE_HOME` in the temp folder, and the suites then run
+  with that environment. Its output, time and size go to `OUT/setup.txt`, its `--caps` to `OUT/caps.json`; the
+  folder is removed at the end (`--keep` keeps it).
+
+Why `--ci` leaves the environment out: on a machine where `--setup` has run, a read that a suite starts as a process
+goes on under the environment's Python, whatever Python started the suite. A pass under Python 3.9 would then read
+every page under the environment's Python and check only its in-process checks under 3.9. `READ_PAGE_SKIP=env` does
+not stop it: a test that sets a `READ_PAGE_SKIP` of its own (`run_read(..., env={"READ_PAGE_SKIP": "browser"})`)
+replaces the run's value, and its read goes on under the environment. A test that builds an environment in a
+`READ_PAGE_HOME` of its own still does so under `--ci`.
 
 ## A harness's cut, for agent tests
 

@@ -20,9 +20,9 @@ the state file and the working papers included, is for anyone to read.
   nothing in `references/` links to it.
   - `docs/ci.md`: what each workflow runs and how a run is read. Read it when a run is red, and before changing a
     workflow or a `tools/ci_*` script.
-  - `docs/tests.md`: the parts of the test rig a suite's name does not show - a harness's cut for agent tests, the
-    probes, the stacks of a read that does not end, a Python under another code page, what a packaged Windows app
-    sees.
+  - `docs/tests.md`: the parts of the test rig a suite's name does not show - running the suites, a harness's cut
+    for agent tests, the probes, the stacks of a read that does not end, a Python under another code page, what a
+    packaged Windows app sees. Read it before a pass of the suites.
   - `docs/release.md`: what a pin of a version needs, and the order that has worked. Read it before a pin.
   - `docs/pins.md`: where each version `--setup` installs is pinned and how a pin moves; the frame fold's data
     file. Read it before moving a pin, and after changing the fold's rules.
@@ -52,7 +52,8 @@ the state file and the working papers included, is for anyone to read.
 - `CLAUDE.local.md`: one machine's paths and traps, and where its maintainer keeps private tools and corpora. It
   is git-ignored, so a contributor may keep a file of their own under that name.
 
-`tools/` holds what publishes the skill, what makes its locks and its fold, and what CI's jobs run.
+`tools/` holds what publishes the skill, what makes its locks and its fold, what CI's jobs run, and the instruments
+a developer runs by hand (`docs/tests.md` says how each is run).
 
 A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the `KNOWN-ISSUES.md` table, which
 `DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole. One that says
@@ -79,7 +80,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - Each suite: `python -X utf8 tests/<suite>.py` from the repo root; it ends with `N ok, M failed`. Run them with
   `PYTHONDONTWRITEBYTECODE=1` (Claude Code sets it; a plain terminal does not): the suites import the skill's
   modules, and a `__pycache__` beside them is listed to agents. `python -m py_compile` writes one whatever the
-  variable says: check syntax with ruff.
+  variable says: check syntax with ruff. `sh tools/run_suites.sh OUT` runs them in a row, the paid readers' keys
+  unset (`docs/tests.md`, Running the suites).
 - Offline: reading sources blocks images speed mcp_parallel timeouts deadline formats statuses security contract
   props fixes channel office_fixtures docreaders mcp_smoke setup_audit environment cjk. Live: browser_live,
   sources_live. CI's offline jobs install no Playwright (their browser is Chrome's `--dump-dom`: no download
@@ -100,7 +102,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
     is about an ASCII path makes one (`ascii_base()` in `tests/environment.py`).
 - On a machine where `readpage.py --setup` has run, every suite that starts `readpage.py` or the MCP server as a
   process tests the environment's engines (they go under its Python by themselves); in-process checks use the
-  Python the suite runs in. `READ_PAGE_SKIP=env` runs a suite without it; CI has none.
+  Python the suite runs in. `READ_PAGE_SKIP=env` keeps the environment out only of the reads of a test that sets no
+  `READ_PAGE_SKIP` of its own; `tools/run_suites.sh --ci` keeps it out of all of them, as on CI, which has none.
 - The skill's own environment is changed through `readpage.py --setup` alone. A `--setup` made for a test goes into
   an empty `READ_PAGE_HOME`, removed afterwards. Never `uv python uninstall`: it has dropped another Python's
   registry key.
