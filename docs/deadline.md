@@ -169,7 +169,8 @@ arrived whole (`docs/documents.md`, An archive cut, damaged, or no ZIP).
 ## A weak laptop
 
 "A weak laptop" and "an emulated Celeron" in the figures of these documents are an emulation on the development
-machine's efficiency cores (Gracemont, the core of the Intel N100), each profile a Windows job:
+machine's efficiency cores (Gracemont, the core of the Intel N100), each profile a Windows job that
+`tools/weak/weakjob.py` makes (`docs/tests.md` has the command):
 
 - **`e4`**: four E-cores, about an N100 laptop; one thread about 1.9 times slower than a P-core.
 - **`e2c`** (also written `e2cap`): two E-cores under the job's hard cap of 1.03 CPUs, a Celeron N4020's total. The one

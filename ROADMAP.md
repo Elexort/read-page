@@ -240,9 +240,9 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - **The skill opening a page's tab itself.** Measured: most of what a click shows is in the HTML already, and 37 of
   90 hidden tabs have no panel there; its cost, its traps and what it would take are in `docs/tabs.md`.
 - **A walled page read from the web archive**, or the archive named in its advice. First count how many
-  walled pages have a copy, how old it is, and whether the copy is the wall itself. For it: two of three models
-  found the right answer in the archive by themselves. Against it: a copy is old, reads like the live page, and
-  adds about 20 s.
+  walled pages have a copy, how old it is, and whether the copy is the wall itself (`tools/wall_archive.py` makes
+  the count). For it: two of three models found the right answer in the archive by themselves. Against it: a copy
+  is old, reads like the live page, and adds about 20 s.
 - **A status of its own for a paywalled page.** Its signal today, a page's own `isAccessibleForFree: false`, fires
   on 87 of 285 publishers' pages, 4 of 165 free news pages (premium articles) and none of 520 Wikipedia pages.
 - **Tables**: how a small model reads each form a table can take; other table engines on the 111 tables with known
