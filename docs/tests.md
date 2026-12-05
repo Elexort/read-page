@@ -138,13 +138,16 @@ the page's text is for the reader to look at. `--list` prints the walled pages a
 ## The leak scan
 
 `python -X utf8 tools/leak_scan.py [--words-file FILE] [REPO [WORD ...]]` reads every blob of every ref, every commit
-message, author and committer of a repository (this checkout by default). It reports what should not be published:
-key and token shapes, private keys, credentials in addresses and assignments, long random strings, e-mail addresses,
-home folders with a user's name, public IP addresses, document links that carry an id, the values of this
-environment's `*API_KEY`, `*TOKEN`, `*SECRET` and `*PASSWORD` variables (never printed), and the words given. The
-words that must not be published (a name, a handle, a host) go on the command line or in a file outside the
-repository, one a line. Most hits are the tests' own fakes; the reader decides. It reads only, and takes about three
-minutes on this repository's history.
+message, author and committer, and every annotated tag's tagger and message, of a repository (this checkout by
+default). It reports what should not be published: key and token shapes, private keys, credentials in addresses and
+assignments, long random strings, e-mail addresses, home folders with a user's name, public IP addresses, document
+links that carry an id, the values of this environment's `*API_KEY`, `*TOKEN`, `*SECRET` and `*PASSWORD` variables
+(never printed), and the words given. A binary blob is searched in its bytes (the words in UTF-8 and UTF-16LE), and
+a ZIP file's members (an office document's metadata among them) as text; a stream compressed inside a PDF or a PNG
+is not unpacked. The words that must not be published (a name, a handle, a host) go on the command line or in a file
+outside the repository, one a line. The report's first lines say how many words were searched and which environment
+values were compared, and its last line each word's hits: an empty or wrong words file shows there. Most hits are
+the tests' own fakes; the reader decides. It reads only, and takes about three minutes on this repository's history.
 
 ## `next:` in every shell
 
