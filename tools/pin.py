@@ -25,15 +25,19 @@ def read(rel):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("version", help="the new version, X.Y.Z")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--dry", action="store_true", help="print what would change, write nothing")
     a = ap.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", a.version):
         sys.exit("pin: a version is X.Y.Z, not %r" % a.version)
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.date):
-        sys.exit("pin: a date is YYYY-MM-DD, not %r" % a.date)
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.date):
+            raise ValueError
+        datetime.date.fromisoformat(a.date)
+    except ValueError:
+        sys.exit("pin: a date is a day YYYY-MM-DD, not %r" % a.date)
     m = re.search(r'(?m)^VERSION = "([^"]+)"$', read("scripts/readpage.py"))
     if not m:
         sys.exit("pin: no VERSION in scripts/readpage.py")

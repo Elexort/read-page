@@ -16,6 +16,7 @@ import time
 
 import psutil
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the sibling imported below
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from weakjob import cpu_sets  # noqa: E402
 

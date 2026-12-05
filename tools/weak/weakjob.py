@@ -1,7 +1,8 @@
 """A weak laptop, emulated on a Windows machine with efficiency cores: its CPU (E-cores), its memory (a job's commit
 cap) and its disk (the job's I/O rate control), for one command and every process it starts.
 
-    python tools/weak/weakjob.py PROFILE [--mem GB] [--iops N] [--mbps M] [--vol C:] [--json OUT] -- COMMAND ...
+    python tools/weak/weakjob.py PROFILE [--mem GB] [--iops N] [--mbps M] [--base BYTES] [--vol C:] [--json OUT]
+                                 -- COMMAND ...
     python tools/weak/weakjob.py --cpus        the machine's CPU sets, and one thread's speed on each kind of core
 
 CPU profiles (what each stands for, and what the emulation cannot show: docs/deadline.md, A weak laptop):
@@ -12,7 +13,9 @@ CPU profiles (what each stands for, and what the emulation cannot show: docs/dea
   p    no CPU limit (this machine), for the same harness overhead
 Memory: --mem GB sets JOB_OBJECT_LIMIT_JOB_MEMORY, the commit of all the job's processes together (Chromium, node and
 every child inherit the job; nested jobs - a venv launcher's - count in it).
-Disk: --iops N --mbps M set the job's I/O rate control on the volume of --vol (default C:).
+Disk: --iops N --mbps M set the job's I/O rate control on the volume of --vol (default C:); --base BYTES is the I/O
+size an operation counts as (BaseIoSize, default 1 MB). An option it does not know, or one without its value, is
+refused (exit 2).
 
 The command is started suspended, put in the job, then resumed: nothing of it runs outside. The job has no breakaway:
 a child asking to leave stays (or its start fails and it is started in). What the command leaves running in the job
@@ -378,24 +381,29 @@ def main(argv):
         return 2
     cmd = argv[argv.index("--") + 1:]
     opts = argv[1:argv.index("--")]
+    if not cmd:
+        print("weakjob: no command after --", file=sys.stderr)
+        return 2
+    known = {"--mem": ("mem_gb", float), "--iops": ("iops", int), "--mbps": ("mbps", float), "--base": ("base_io", int),
+             "--vol": ("vol", str), "--json": ("json", str)}
     kw = {}
-    out = None
     i = 0
     while i < len(opts):
-        k, v = opts[i], opts[i + 1]
-        if k == "--mem":
-            kw["mem_gb"] = float(v)
-        elif k == "--iops":
-            kw["iops"] = int(v)
-        elif k == "--mbps":
-            kw["mbps"] = float(v)
-        elif k == "--base":
-            kw["base_io"] = int(v)
-        elif k == "--vol":
-            kw["vol"] = v
-        elif k == "--json":
-            out = v
+        k = opts[i]
+        if k not in known:
+            print("weakjob: no option %r before -- (%s)" % (k, ", ".join(known)), file=sys.stderr)
+            return 2
+        if i + 1 >= len(opts):
+            print("weakjob: %s needs a value" % k, file=sys.stderr)
+            return 2
+        name, kind = known[k]
+        try:
+            kw[name] = kind(opts[i + 1])
+        except ValueError:
+            print("weakjob: %s takes a number, not %r" % (k, opts[i + 1]), file=sys.stderr)
+            return 2
         i += 2
+    out = kw.pop("json", None)
     res = run(prof, cmd, **kw)
     s = json.dumps(res)
     if out:
