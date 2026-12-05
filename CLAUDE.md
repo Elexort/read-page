@@ -51,6 +51,10 @@ the state file and the working papers included, is for anyone to read.
     - `docs/mcp.md`: how the MCP server is built, and how each client counts a result.
 - `tests/sites.md`: the registry of sites where the skill broke, where it works and where it does not yet. How many
   of them are read right is the measure of improvement.
+- `marketing/`: how the skill is shown to people. `cases.md`, the cases that sell, each with its evidence and its
+  source; `ideas.md`, every idea raised and its verdict; `competitors.md`, the tools to compare with;
+  `positioning.md`, audiences and channels; `learning.md`, the materials already looked at; `role.md`, the prompt
+  of a marketer's session, which has not been started. Read `cases.md` before changing what README claims.
 - `work/`: the working papers of the tasks in hand, a folder a task. What draws on private material is kept in the
   maintainer's private folder instead.
 - `CLAUDE.local.md`: one machine's paths and traps, and where its maintainer keeps private tools and corpora. It
@@ -79,7 +83,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   how a thing is built go to `docs/`, what a user of the skill acts on to `references/`); a line of `CHANGELOG.md`
   (Unreleased) when a user will notice the change; a line of `DECISIONS.md` when it decides or turns down something
   a later change might undo; a line of `ROADMAP.md` when it puts something off; a row of `tests/sites.md` when a
-  site that broke is read right.
+  site that broke is read right; a case of `marketing/cases.md`, one line with its source, when the change
+  plainly sells.
 
 ## Tests
 - Each suite: `python -X utf8 tests/<suite>.py` from the repo root; it ends with `N ok, M failed`. Run them with
