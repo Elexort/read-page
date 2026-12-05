@@ -216,6 +216,34 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   their addresses is tested (`tests/props.py`): neither has been read live in a test. To add: a public spreadsheet
   and a public presentation among the live cases.
 
+## The test rig
+
+Debts of the suites and of the instruments in `tools/`. None changes what a user of the skill sees.
+
+- The registry's pages as cases of the acceptance bench, so that one run gives the count of pages read right, and
+  a pin reads them again, as an earlier rule had the register's pages read at every pin. Today the bench has a
+  list of pages of its own (`tools/bench/cases.py`); to be designed with the registry's form. The two counts stay
+  apart: half of the bench's pages are held out, with no heuristic tuned on them, and the registry's pages are the
+  ones the skill was mended on. To look at there: the bench counts a fact case right when the fact is in the first
+  block, whatever the answer's status.
+- A suite started by hand and the acceptance bench see the paid readers' keys the environment has.
+  `tools/run_suites.sh` drops them for a pass, and `tests/harness.py`, by a list of its own, for the reads it
+  starts; a check that runs a read inside the suite's own process still sees them. The suites and the bench are to
+  drop them by themselves, by the skill's `READER_KEY_NAMES`, with a switch that keeps them for a test of the
+  readers.
+- `tests/office_fixtures.py` counts nothing and never exits with an error: a read that gives no manifest, or a
+  probe that fails, is printed and passes, in CI too. It is to print `N ok, M failed`, exit 1 on a failed probe and
+  leave `ci_install.NO_COUNT`.
+- `tests/harness.py` never removes the folders its reads make (`rp-test-*`): a development machine's temp folder
+  held 103 600 of them on 2026-12-05. The harness is to remove what it made; the old ones are swept by their age,
+  when no suite runs.
+- `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
+  (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
+  listener that never answers.
+- Two small ones in `tools/`: `frame_fold.py` and `setup_lock.py` import the skill's modules and, run without
+  `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them; `measure.py` exits 0 when the new code raised on
+  pages where the old did not (its first line counts them).
+
 ## Needs a machine or an account that is not at hand
 
 - The rights of a home folder under the user's profile, and of every folder above a home: another Windows
