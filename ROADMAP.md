@@ -209,6 +209,12 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   move the `<br>` out of the emphasis before the extractors.
 - Two pages the sweeps of 2026-10-31 left open still fail on 0.5.4: unetway.com's posts stay at a script's
   "Redirecting... Loading" in the browser (`empty`), and truevalue.com answers HTTP 406, no browser tried.
+- Two reads of one address at once write one page folder, and the MCP server runs four reads side by side. No test
+  runs two reads of one address together, and what the folder holds afterwards has not been looked at. If the
+  files of two reads can mix there, a lock on the folder is the mend.
+- Google Sheets and Slides are read by the export that reads Docs (`docs/documents.md`), and only the rewriting of
+  their addresses is tested (`tests/props.py`): neither has been read live in a test. To add: a public spreadsheet
+  and a public presentation among the live cases.
 
 ## Needs a machine or an account that is not at hand
 

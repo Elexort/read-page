@@ -161,9 +161,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   A continuation never sends it. A long content hash in a static file's name is taken for a secret too: a hash and
   a capability token look alike, and such a file needs no reader.
 - **Cookies go to the browser and to yt-dlp, never to a remote reader**, and none is taken from the user's own
-  browser or profile: the skill's own jar is all. A key set in the environment is the consent to use that reader.
-  A reader that wants a key is never asked without one, and no account is made for the user: Firecrawl's keyless
-  mode is capped by address and was refused where it was tried.
+  browser or profile: the skill's own jar is all. A key set in the environment is the consent to use that reader,
+  and no count of its credits is kept: README has each reader's price. A reader that wants a key is never asked
+  without one, and no account is made for the user: Firecrawl's keyless mode is capped by address and was refused
+  where it was tried.
 - **A read presents itself as a browser and goes no further against a site's protection.** curl_cffi's browser
   TLS and a real Chrome driven by Patchright are the whole of it. Turned down: engines that spoof a fingerprint and
   stealth frameworks, which exist to defeat protections. No captcha is solved, by a model or otherwise. A wall gets
@@ -205,6 +206,8 @@ A decision that stops being true is rewritten or taken out by the change that en
   is a fuse against a stuck tool, sized for a weak laptop's p99 (a weak laptop taken at 4 times an i7-12700K), so
   that a fuse fires about as often for every kind of step. Turned down: bounds planned for p90, which cut the long
   steps (the browser, extraction) and gave the network too much.
+- **`--download` lifts the limits of size and time** (`references/answer.md` has them): the caller has said what
+  to fetch, and what an agent chooses to pull is not the skill's to cap.
 - **The browser's text replaces the HTTP text only when the HTTP text was why the browser ran; length decides
   nothing else.** Of 39 pages that read well over HTTP and were rendered again, "the longer wins" chose wrong on 3
   of the 6 that really differed, and right on 5 bot checks only because a check page is short. Turned down with
@@ -214,9 +217,10 @@ A decision that stops being true is rewritten or taken out by the change that en
   a cut; read in turn they take the sum, 26 s for ten against 3 to 5 s for ten calls side by side; and the third
   link often settles the question. Nor is a site's section read by its sitemap: that is crawling, another product.
   To be looked at again when three different callers ask.
-- **`--screenshots N` is neither capped nor scaled**: the caller owns the budget. The page is scrolled screen by
-  screen, with no full-page clip: the clip took 10 to 49 s a tile on long pages, gave no tile on some, and caught
-  the second and third tiles blank on 9 of 12 pages, their pictures not loaded. A tile is not cropped to the text's
+- **`--screenshots N` is neither capped nor scaled**: the caller owns the budget, and no screenshot is taken
+  unless the caller asks for one. The page is scrolled screen by screen, with no full-page clip: the clip took 10
+  to 49 s a tile on long pages, gave no tile on some, and caught the second and third tiles blank on 9 of 12
+  pages, their pictures not loaded. A tile is not cropped to the text's
   column, though it would cost 30 to 40 % fewer tokens: it would be the skill's version of the page. It is PNG or
   JPEG, which every model's host reads; WebP lossless was 8 to 12 times smaller on a text tile.
 - **Nothing of a read starts after it has ended, and none of its workers outlives it.** A worker left behind
