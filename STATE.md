@@ -31,8 +31,11 @@ private folder's `work\`.
    reads the diff and samples the ledger; then the register goes.
 3. **The old plan** (private) was read whole by three readers. Their lists of what it holds that the documents
    lack (decisions with their reasons, measured facts, the maintainer's words) are in the private folder
-   (`work\2026-12-05-document-cleanup\old-plan-lines-*.md`). Owed: the lead sorts each item into `DECISIONS.md`,
-   `ROADMAP.md` or `CLAUDE.local.md`, once the register's agent is done with those files; then the plan goes.
+   (`work\2026-12-05-document-cleanup\old-plan-lines-*.md`). The lead's sorting of them, with each line as drafted,
+   is `old-plan-sorting.md` beside the lists. What is how the skill is built went to the three agents of item 1,
+   by message, for their `docs/` files. Owed: the lead applies the drafted lines to `DECISIONS.md` and `ROADMAP.md`
+   once the register's agent is done with those files, and sees at each part's review that its ledger accounts
+   for the plan's items; then the plan goes.
 4. **The maintainer's private folder** of tools, corpora and old studies is half sorted. `CLAUDE.local.md` says
    what stays, what is still to be looked at, and what must be gathered first. It waits for open point 2.
 
@@ -76,7 +79,12 @@ under test. The evidence, the report and the register's entries for it are in th
   read inside the suite's own process, with a switch that keeps them for a test of the readers. Today that rests
   on whoever starts the run.
 - The registry's pages as cases of the acceptance bench, so that one run gives the count of pages read right.
-  Today the bench is private and has a list of pages of its own; to be designed with the registry's new form.
+  Today the bench is private and has a list of pages of its own; to be designed with the registry's new form. The
+  two counts stay apart: half of the bench's pages are held out, with no heuristic tuned on them, and the
+  registry's pages are the ones the skill was mended on.
+- `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
+  (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
+  listener that never answers.
 - 0.5.5 pinned by the order in `docs/release.md`, once `ROADMAP.md`'s list for it is done.
 
 ## Watch
@@ -116,3 +124,6 @@ under test. The evidence, the report and the register's entries for it are in th
    of them, 35 marked as carried over.
 9. The test counts in `README.md`: every change of a test edits README, and so `main`. Proposed: README names the
    suites and CI, and the counts go.
+10. The history before the public repository. The old plan says the 72 commits made before 2026-11-21 are kept in
+    a private repository, renamed, and in a bundle file, and that deleting them waits for the maintainer's word.
+    The lead finds neither: is that history gone on purpose?
