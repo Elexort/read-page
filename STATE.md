@@ -27,11 +27,12 @@ their place is `CLAUDE.local.md`. The plan and its progress are in the folder's
    where). Their old copies go with the studies' folders.
 2. The notes of the old studies were read by five readers against the documents: what a note holds that the
    documents lack. Their results lie beside the progress file, a file a pack (`<pack>-missing-from-documents.md`:
-   `ocr-pdf`, `extraction`, `agents`, `video`, `tabs-odf`). An agent, started on 2026-12-05, judges each item by
-   the documents' measure and writes the lines worth keeping, a commit a pack; it does the same for ten leftovers
-   of an older folder of probes that the progress file lists. Its brief, its progress and its verdicts are in the
-   folder's `work\2026-12-05-notes-into-documents\`. Owed after it: the lead reads its commits against the notes.
-   Then the studies' folders, the loose scripts and that older folder go.
+   `ocr-pdf`, `extraction`, `agents`, `video`, `tabs-odf`). An agent judged each item by the documents' measure
+   and wrote the lines worth keeping (seven commits of 2026-12-05), with ten leftovers of an older folder of
+   probes; its verdicts, item by item, are in the folder's `work\2026-12-05-notes-into-documents\`. The lead read
+   what it wrote into `DECISIONS.md` and `ROADMAP.md`; two readers are checking every new line against its note
+   and against the code, and their results go beside the verdicts (`lines-checked-a.md`, `lines-checked-b.md`).
+   Owed: the lead mends what they find. Then the studies' folders, the loose scripts and that older folder go.
 3. The instruments that will be used again (the suite runners, the leak scan, the acceptance bench, the stress
    round, the rigs for testing a wording, the weak-laptop emulation, old code against new over saved pages) come
    into `tools/` with their documents. An agent does it: its brief and its progress are in the folder's
@@ -42,11 +43,10 @@ their place is `CLAUDE.local.md`. The plan and its progress are in the folder's
    agent, a full pass of the suites, the push.
 4. Owed: marketing (its notes, its cases, the prompt of a marketer's session) moves into the repository, on the
    maintainer's word of 2026-12-05: it is part of the work as any other. That word replaces the earlier one, which
-   kept marketing out of the public roadmap. The lead has read it through: nothing in it is unfit for others'
-   eyes but the machine's paths and the sources that name private or deleted reports. An agent makes the public
-   copies in `marketing/` (lower-case names, those paths out, each case's source one the repository can show);
-   the lead reads them and commits. Owed with it, once the other writers have finished: the map's line, a line of
-   `CLAUDE.md`'s rule on what a change carries (a case that plainly sells), and the decision in `DECISIONS.md`.
+   kept marketing out of the public roadmap. Done: the notes are in `marketing/`, six files, each case's source
+   one the repository can show; eight cases whose evidence was a private report that was not kept now say "to
+   verify". Owed, once the other writers have finished: the map's line, a clause in `CLAUDE.md`'s rule on what
+   a change carries (a case that plainly sells), the decision in `DECISIONS.md`; then the private originals go.
 5. Done on 2026-12-05: the two branches that were local alone are on the remote, each as a branch of its own
    (`keep/window-hybrid-base`, the shelved hybrid PDF read; `weak-laptop-overlap`, the overlapped `--setup`). Owed:
    the `tests.yml` run of each is read; a red run of a shelved branch calls for no mend.
@@ -75,7 +75,9 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
      it.
 - **To weigh there.** Two measurements bear on "else to about 20 000": the calls a question took at a block of
   9.5 KB and of 24 KB (`docs/answer.md`, What the size and the outline rest on), and what agents did once a raised
-  size was cut (`DECISIONS.md`, The answer an agent gets).
+  size was cut (`DECISIONS.md`, The answer an agent gets). A third bears on the reading of `content.md`: asked for
+  a fact near a long text's end, 9 of 10 agents of a small model opened the file with their own tool at the
+  outline's line, and none ran the command under `next:` (`docs/answer.md`, A page's line that imitates the frame).
 - **The maintainer's reading, confirmed on 2026-12-05.** No new rule is wanted. By the rule as it stands the agent
   could raise the size once and, on seeing the cut, had to go back to the default: SKILL.md explains this badly,
   and its wording is to be mended, measured on agents. An agent that reads `content.md` with its own tool makes
@@ -106,6 +108,11 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 - A dozen rows of the registry name a page without its whole address, because the register had none (Apex
   Hosting, Hetzner, gog.com, wanderlog.com, dataprotection.ie, EUR-Lex's GDPR, TripAdvisor, statistik.at, IRENA,
   WHO's statistics PDF, data.gouv.fr, Eurostat). Each address is to be found before its row is next checked.
+- Four points the old notes raise that only a live read settles: whether Groq's console limits page, a sign-in
+  form, reads `login_required` and not `empty`; cms.law's row of the registry (107 lines today; older code gave
+  399); whether `ROADMAP.md`'s item on PMC's supplementary PDFs and its line on the title of a site's own Markdown
+  still hold; and the Japanese figure of the rolling-captions table in `docs/video.md`, which may count words by
+  spaces.
 - `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
   (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
   listener that never answers.
@@ -134,9 +141,10 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
    visitor see more than the lede?) and x.com/federalreserve, signed out.
 3. read-url's rules walked one by one (`ROADMAP.md`, ideas): is the walk wanted? The old plan's matrix of 36 of
    them, 35 marked as carried over, is kept in the private folder until the answer.
-4. The list for 0.5.5. `ROADMAP.md` names 27 items for the next version: the blind test's proposals, what the
-   register's rounds found, two small defects met in the cleanup, and a talk the maintainer put off to that
-   version (a dubbed video's track, the `[page · N]` marker). Its cut and its order are to be settled before work
+4. The list for 0.5.5. `ROADMAP.md`'s list for the next version holds the blind test's proposals, what the
+   register's rounds found, two small defects met in the cleanup, a talk the maintainer put off to that version
+   (a dubbed video's track, the `[page · N]` marker), and a claim of the answer that a measurement contradicts
+   (a person's video track that is the recognition). Its cut and its order are to be settled before work
    starts. The register's agent would move one item up from the planned ones: the fragment line that sends an
    agent to a page's menus (the Federal Reserve's statement, the ECB's rates).
 5. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
