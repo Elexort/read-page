@@ -2,7 +2,9 @@
 
 What read-page decided or turned down, and why, a line each. A line stands here when someone changing the code
 could not see it from the code and would otherwise propose the opposite. A defect that was fixed is not here: the
-code, its test and git hold it. What is put off is in `ROADMAP.md`.
+code, its test and git hold it. Nor is a value that is tuned where it stands (a timing, a threshold), unless it
+comes from a limit outside the project, as the block's size and the read's deadline come from the harnesses. What is
+put off is in `ROADMAP.md`.
 
 A decision that stops being true is rewritten or taken out by the change that ends it.
 
@@ -11,7 +13,8 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **General, not for one site.** Whatever the skill does, it does by a rule that holds for any site. A thing made
   for one site (an adapter for its API, a rule for its banner) is discussed with the maintainer first.
 - **MCP and the CLI differ as little as can be.** An agent that has only MCP never reads SKILL.md, so the server's
-  instructions carry the same procedure in tool terms, within the 4 096 characters Claude Code keeps. Any
+  instructions carry the same procedure in tool terms, within the 4 096 characters Claude Code keeps. A test holds
+  them under 4 096 bytes, and nearly all of those are used, so an addition has to make room. Any
   difference between the two is decided with care, on the maintainer's direct word.
 - **A speed-up costs no quality.** No table gets worse and no line of `content.md` moves after the first answer, so
   an outline's line numbers stay true. Turned down for that: reading a PDF window by window. The first answer came
@@ -78,14 +81,14 @@ A decision that stops being true is rewritten or taken out by the change that en
   for more tables: 44 against 17 on one paper. It does not opt out of the system's throttling, because the
   user's foreground program keeps the fast cores.
 - **A garbled text layer is found by its characters, and the page is read by OCR.** Mending a font from its
-  own cmap was not built: it would have mended neither real case.
+  own cmap was not built: it would have mended neither real case, and ftfy mended none of them either.
 
 ## OCR
 
 - **A scan is read with the pack of its script, not with every pack at once.** All ten at once got 5.6 % of
   the characters wrong at 5.2 s a page, English alone 46.7 %, the script's own pack 1.4 % at 2.15 s.
 - **Pages are rendered at 150 dpi, for OCR and for a model that looks.** At 300 dpi OCR was worse (35.7 % against
-  32.9 %), and an MCP picture is held to 1 568 px anyway.
+  32.9 %), and an MCP picture is held to 1 568 px anyway. Fraktur alone gains at 300 (`ROADMAP.md`).
 - **Measured and left out**: one block of vertical text assumed (79.3 % against 67.4 %), every script's pack
   tried on an unsure page, the script asked for a second time.
 
@@ -99,7 +102,8 @@ A decision that stops being true is rewritten or taken out by the change that en
   A continuation never sends it.
 - **Cookies go to the browser and to yt-dlp, never to a remote reader.** A key set in the environment is the
   consent to use that reader.
-- **A single read a user asked for behaves like a browser**: `robots.txt` and `X-Robots-Tag` are not consulted. To be looked at again if a site complains.
+- **A single read a user asked for behaves like a browser**: `robots.txt` and `X-Robots-Tag` are not consulted.
+  To be looked at again if a site complains.
 - **A certificate the machine does not trust is retried unverified**, for a public address alone, and `signals.tls`
   says so.
 - **The MCP `read` tool opens only the skill's own page folders.** A model under a page's influence must not
@@ -126,6 +130,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 
 ## Setup
 
+- **What a user installs is the skill alone (`main`), and a read writes nothing into the skill's folder.** Some
+  harnesses list every file of a skill's folder to the agent at each load: a development copy had 483 files, a
+  clean clone 64, `main` about 30. Compiled Python goes to the user's temp folder for the same reason.
 - **On Windows the environment lives in the home folder (`~\.read-page`), not under AppData.** A packaged app
   gets a private copy of AppData, which no other agent sees.
 - **Node comes from Playwright's own wheel**: 36 to 56 MB less to download. Its Node lags nodejs.org's, which

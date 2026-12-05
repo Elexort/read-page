@@ -1,17 +1,19 @@
 # read-page: notes for working on this repo
 
-This file is for developing the skill. Agents that use the skill read `SKILL.md`; the engine is
-`scripts/readpage.py` with its modules in `scripts/`; the details agents may need are in `references/`.
+This file is for developing the skill. The repository is public. Agents that use the skill read `SKILL.md`; the
+engine is `scripts/readpage.py` with its modules in `scripts/`; the details agents may need are in `references/`.
 
 What to read for what:
+- `STATE.md`: what is in work, what is owed and what is open with the maintainer. Whoever leads the work reads it
+  first and alone writes it.
 - `DECISIONS.md`: what was decided or turned down, and why. Read it before proposing a change of design.
 - `ROADMAP.md`: what is put off - planned work, what waits for a measurement, ideas.
 - `CHANGELOG.md`: what each version brought, a few lines a user reads in seconds; its "Unreleased" section gathers
   what a user will notice in the next one.
 - `tests/sites.md`: the registry of sites where the skill broke, where it works and where it does not yet. How many
   of them are read right is the measure of improvement.
-- `CLAUDE.local.md`: one machine's paths and traps, and where its maintainer keeps the state of the work. It is
-  git-ignored, so a contributor may keep a file of their own under that name.
+- `CLAUDE.local.md`: one machine's paths and traps, and where its maintainer keeps private tools and corpora. It
+  is git-ignored, so a contributor may keep a file of their own under that name.
 
 A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the `KNOWN-ISSUES.md` table, which
 `DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole.
@@ -23,7 +25,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   editing the lines that are there, not for new ones. After a change read it through for contradictions, for places
   that can be read two ways, and for anything unclear.
 - The skill installs nothing without the user's consent. Keys are the user's own.
-- Measure before adopting a change. Fix a defect with a failing test first.
+- Measure before adopting a change, and read some of what was measured: a score that strips punctuation and spaces
+  is blind to scrambled numbers and glued words. Fix a defect with a failing test first.
 - A change carries its documents in the same commit: the test counts in `README.md`, `references/*` and
   `references/manifest-schema.json`; a line of `CHANGELOG.md` (Unreleased) when a user will notice the change; a
   line of `DECISIONS.md` when it decides or turns down something a later change might undo; a line of `ROADMAP.md`
@@ -154,7 +157,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   outside the app, never from inside it.
 - On Windows, stopping a background test run leaves its children alive: kill the tree with
   `taskkill /T /PID <pid> /F` before starting another run. Stop a run by the PID of your own launch, never by a
-  pattern of its command line: another session may be running the same suite.
+  pattern of its command line: another session may be running the same suite. Files the same way: remove what you
+  made, never folders by a pattern of their names, for the temp folder and the page cache are shared.
 
 ## Versions
 - The version strings (SKILL.md's metadata and date, `readpage.VERSION`, `mcp_server.SERVER_VERSION`, README) move only
@@ -170,7 +174,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - The order that has worked:
   1. The candidate is on dev, pushed and published. On it: CI, the bench, the stress round.
   2. What they find is fixed before the pin when it is a regression, a wrong text or lost content: a failing test
-     first, a measurement on saved pages, a review by a second agent.
+     first, a measurement on saved pages, a review by a second agent. The brief that has worked for the reviewer:
+     the range of commits, what each does, how it was measured, and the questions to break it on.
   3. The pin commit is the version strings and CHANGELOG's section alone: a few lines, each checked against the
      changes. A summary has said more than the code did.
   4. Every suite on the pin's exact tree: Windows alone on its machine, and Linux under Python 3.9.
