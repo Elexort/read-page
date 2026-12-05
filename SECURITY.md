@@ -27,7 +27,3 @@ The skill itself, as `main` ships it:
 - Text a page carries to the agent that reads it (a page that says "ignore your instructions"): the skill returns
   what the page says, and an agent has to treat it as data.
 - A machine the attacker already controls, or a key or a path the user gave the skill on purpose.
-
-## Versions
-
-A fix goes into the newest version, published as `main`; older ones are not patched.

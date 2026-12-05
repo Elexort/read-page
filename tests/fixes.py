@@ -2,7 +2,7 @@
 
     python -X utf8 tests/fixes.py
 
-Each check names the problem it pins down (see KNOWN-ISSUES.md).
+Each check names the problem it pins down.
 """
 import contextlib
 import gzip
