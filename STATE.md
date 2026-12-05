@@ -17,9 +17,11 @@ path: `CLAUDE.local.md` has the paths.
 ## In work: the private folder
 
 The maintainer's word of 2026-12-05: what is old in the private folder is sorted into the documents' present form,
-and what is not needed is deleted; only personal details stay out of git, and their place is `CLAUDE.local.md`.
-Bulky things whose loss does no harm, the corpora and the saved pages, stay on the machine, outside git. The plan
-and its progress are in the folder's `work\2026-12-05-private-folder\progress.md`.
+and what is not needed is deleted. The standard for all of it: the work is under git, marketing with it, as is
+whatever would be a loss; what would be no loss, as the corpora and the saved pages, may lie on the machine
+outside git, and that is no leave to keep rubbish there. Only personal details stay out of git for good, and
+their place is `CLAUDE.local.md`. The plan and its progress are in the folder's
+`work\2026-12-05-private-folder\progress.md`.
 
 1. Done: the saved pages and the document corpora are gathered into one corpus folder (`CLAUDE.local.md` says
    where). Their old copies go with the studies' folders.
@@ -35,8 +37,18 @@ and its progress are in the folder's `work\2026-12-05-private-folder\progress.md
    the instruments and designed their new form: nothing is built or committed yet. It is to be messaged to go on,
    with the lead's answers to its three questions (they are in the lead's progress file). Owed after it: a review
    by a second agent, a full pass of the suites, the push.
-4. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
-   read-url's rules is answered. Marketing waits for the first open point.
+4. Owed: marketing (its notes, its cases, the prompt of a marketer's session) moves into the repository, on the
+   maintainer's word of 2026-12-05: it is part of the work as any other. That word replaces the earlier one, which
+   kept marketing out of the public roadmap. First the lead reads it through: machine paths and what is not for
+   others' eyes go, stale sources are mended, the files get lower-case names and a line in the map, and
+   `DECISIONS.md` gets the decision.
+5. Owed: the two branches that are local alone, the shelved hybrid PDF read and the overlapped `--setup`, are
+   pushed as they are, on the maintainer's word of 2026-12-05, after a leak scan of their history. The lead's
+   reading, said to the maintainer: each as a branch of its own, not merged into `dev`.
+6. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
+   read-url's rules is answered.
+7. Last: the lines of `CLAUDE.md`'s map on `work/` and on the private folder, and `CLAUDE.local.md`, are brought
+   to that standard: a task's working papers lie in `work/`, with nothing personal in them.
 
 ## Next: the blind test
 
@@ -59,11 +71,13 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 - **To weigh there.** Two measurements bear on "else to about 20 000": the calls a question took at a block of
   9.5 KB and of 24 KB (`docs/answer.md`, What the size and the outline rest on), and what agents did once a raised
   size was cut (`DECISIONS.md`, The answer an agent gets).
-- **Not confirmed.** An earlier lead recorded the maintainer's reading of the test so: no new rule is wanted; by the
-  rule as it stands the agent could raise the size once and, on seeing the cut, had to go back to the default, so
-  SKILL.md explains this badly and its wording is to be mended, measured on agents; an agent that reads
-  `content.md` with its own tool makes its own choice, and that is no defect. Confirm this with the maintainer
-  before acting on it.
+- **The maintainer's reading, confirmed on 2026-12-05.** No new rule is wanted. By the rule as it stands the agent
+  could raise the size once and, on seeing the cut, had to go back to the default: SKILL.md explains this badly,
+  and its wording is to be mended, measured on agents. An agent that reads `content.md` with its own tool makes
+  its own choice, and that is no defect.
+- **Decided by the maintainer on 2026-12-05.** The answer calls a middle gap with `EOF` under it a cut. How the
+  line above the text is written, so that a middle that was cut out is seen, is settled by the measurement: the
+  lead brings the wording to the maintainer with its results.
 - **Proposed by the analysis, not decided:** "else to about 20 000" leaves SKILL.md; whether its text names the
   saved file as a way on.
 - Around 2026-12-10 that harness may give its own report of the task. Hold it against ours.
@@ -108,29 +122,21 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Open with the maintainer
 
-1. The private folder, two readings of the maintainer's answer to confirm. Marketing (its notes, its cases, the
-   prompt of a marketer's session) moves into the public repository. The two branches that are local alone, the
-   shelved hybrid PDF read and the overlapped `--setup`, are pushed as they are.
-2. The reading of the blind test, above: is it as recorded?
-3. Two wordings the blind test raised. Should the answer call a middle gap with `EOF` under it a cut? Should the
-   line above the text give a range that survives a middle cut? Proposed: whoever leads decides both by the
-   measurement and reports.
-4. A walled page and the web archive (`ROADMAP.md`, ideas). The count that has to come first could not be run by
+1. A walled page and the web archive (`ROADMAP.md`, ideas). The count that has to come first could not be run by
    the lead's session: its safety check refused to fetch archive copies of walled pages. The maintainer can run the
    counting tool, or say that the route is not wanted.
-5. Two pages that a test agent could not settle, to open in a browser of the maintainer's own: fd.nl (does a
+2. Two pages that a test agent could not settle, to open in a browser of the maintainer's own: fd.nl (does a
    visitor see more than the lede?) and x.com/federalreserve, signed out.
-6. Two choices of an earlier lead that were reported and never answered. A dubbed video is read in its speaker's
-   own track, not in the dub's. SKILL.md does not name the `[page · N]` marker of a PDF's pages.
-7. read-url's rules walked one by one (`ROADMAP.md`, ideas): is the walk wanted? The old plan's matrix of 36 of
+3. read-url's rules walked one by one (`ROADMAP.md`, ideas): is the walk wanted? The old plan's matrix of 36 of
    them, 35 marked as carried over, is kept in the private folder until the answer.
-8. The list for 0.5.5. `ROADMAP.md` names 26 items for the next version: the blind test's proposals, what the
-   register's rounds found, and two small defects met in the cleanup. Its cut and its order are to be settled
-   before work starts. The register's agent would move one item up from the planned ones: the fragment line that
-   sends an agent to a page's menus (the Federal Reserve's statement, the ECB's rates).
-9. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
+4. The list for 0.5.5. `ROADMAP.md` names 27 items for the next version: the blind test's proposals, what the
+   register's rounds found, two small defects met in the cleanup, and a talk the maintainer put off to that
+   version (a dubbed video's track, the `[page · N]` marker). Its cut and its order are to be settled before work
+   starts. The register's agent would move one item up from the planned ones: the fragment line that sends an
+   agent to a page's menus (the Federal Reserve's statement, the ECB's rates).
+5. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
    words and never removed (a design of 0.5.2, not built), and what is found to be an injection is taken out
    whole (the idea of local classifiers). Which holds, or where the line between the two runs?
-10. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
-    names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
-    thing made for one site.
+6. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
+   names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
+   thing made for one site.

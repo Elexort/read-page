@@ -77,6 +77,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   for both.
 - On macOS `browsers()` lists Playwright's WebKit before Playwright's bundled Chromium, because a download folder's
   names are read in reverse order: Chromium first, as on every other system.
+- To discuss with the maintainer, who put the talk off to this version: a dubbed video is read in its speaker's own
+  track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
+  lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
+  a gloss.
 
 ## Planned, each measured first
 
