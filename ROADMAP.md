@@ -91,7 +91,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - A Han scan is read with `chi_sim` first even for a user who named `chi_tra`, and with `chi_tra` only while that
   reading's confidence is under 90: whether the named pack first is as right, and sooner.
 - A table's caption known in more than five languages.
-- A label that spans rows repeated down the rows it spans, in a PDF's table.
+- A label that spans rows repeated down the rows it spans, in a PDF's table. In JR East's fare table the model's
+  grid holds the class labels and the durations in one column, which has to be split first.
 - A page whose content only its scripts draw: its own notice brought forward.
 - Price cards an extractor drops whole. First count the false finds: menus with prices, offers, ads.
 - A title as a sign of a sign-in page, and a sign-in address in other languages: both were left out when the rules
@@ -104,9 +105,10 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - A PDF's own outline as its headings.
 - Fraktur read at 300 dpi: 27.8 % of the characters wrong falls to 16.2 %, and no other script gains.
 - A scan longer than three pages: the first three are read by OCR and the others are named. Reading on was built
-  window by window and shelved, because it moved lines: it wants a way that moves none.
-- A bar chart read by `--ocr N` lost its rows when the second pass turned its coloured bars black. Check first that
-  it still does.
+  window by window and shelved, because it moved lines: it wants a way that moves none (`docs/ocr.md`, The engine).
+- A bar chart read by `--ocr N` lost its rows when the second pass turned its coloured bars black at its cut of 120.
+  At 100 a made chart read all four rows, and on 33 pictures of text the cut at 100 gained 4 words and lost 1 in the
+  same time. Check first that it still does.
 - Two doubts of a review, neither measured: a sentence in brackets that starts with `next` and holds a colon may
   blank the code line under it; defuddle may drop hidden prose that is no tab.
 - A rhythm for moving `--setup`'s pins to newer versions, and a CI run on a schedule: neither is set, and CI runs on
@@ -205,10 +207,13 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 
 - **Text in pictures, the middle way.** The pictures of a printed window that look like text are read by OCR within
   a time budget, and the text stands beside the marker, labelled. It was built with the window-by-window PDF read
-  and never merged; `--ocr N` reads a picture on demand meanwhile.
+  and never merged (the branch `keep/window-hybrid-base`; what it gained and cost: `docs/ocr.md`); `--ocr N` reads a
+  picture on demand meanwhile.
 - **A hybrid PDF read**: lay out what the first answer prints, the rest behind it. Found feasible and shelved: only
   the time to the first answer gains, and whoever opens a big PDF mostly means to read it whole. What would settle
-  it: how often a long PDF's read goes past its first answer, counted from agents' logs.
+  it: how often a long PDF's read goes past its first answer, counted from agents' logs. Its measurements, its form
+  and what is owed before it are in `docs/documents.md`; in a terminal its helper would outlive the read, which
+  `DECISIONS.md` forbids today.
 - **Local classifiers** for statuses, walls and text addressed to agents, in place of phrase lists: small models
   trained by others, a second at most on a laptop, 50 to 100 languages, an optional part of `--setup`. Settled so
   far: what is found to be an injection is taken out whole, no generative model is the judge, nothing goes to a

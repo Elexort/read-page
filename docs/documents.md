@@ -225,6 +225,56 @@ Windows machine beside the model's own load of 0.7-0.8 s.
 
 `DECISIONS.md` has why processes are counted by logical CPUs, and what was tried and not taken.
 
+## A PDF read window by window, and the hybrid read: both shelved
+
+Both were measured to bring a table-heavy PDF's first answer sooner; neither is in the skill (`DECISIONS.md`, a
+speed-up costs no quality; `ROADMAP.md`, Ideas). The window read's code, text in pictures with it (`docs/ocr.md`), is
+the branch `keep/window-hybrid-base`; the test of a detached helper on GitHub's runners is the branch `ci-detach`.
+
+**The window read** laid out only the pages an answer printed, the others as later answers reached them. Measured on
+2026-12-01 against the read of every page, on six text PDFs, a fast machine, `e4` and an emulated Celeron
+(`docs/deadline.md`): the first answer came 1.4 to 6.4 times sooner (IRENA's statistics on the Celeron 16.9 -> 3.6 s),
+but after it `content.md` held 1 of GPT-3's 44 tables, lines moved as pages were laid out, and a read to the end took
+2 to 4 times as long (GPT-3 30 -> 118 s, IRENA 40 -> 134 s): each continuation started the layout model again (1.1 to
+2.7 s). Laying out 3 s ahead after an answer won much of it back on the fast machine and next to none on the Celeron,
+where the model's start took the 3 s.
+
+**The hybrid read**, the form those measurements point to: the first answer lays out its own window and prints only
+what is final - its lines and `next: line k`, no total; an outline row past the laid-out pages carries its page, not a
+line (`p.18  ## 13. Yield by variety`), with a line saying how to jump (`--from "13. Yield by variety"`) - while a
+helper lays out the rest as the read of every page does and publishes `content.md` once, whole, the same bytes.
+Measured for it on 2026-12-01:
+
+- **A helper outlives its command.** Started with no inherited handles, in a process group or session of its own, it
+  lived on while the command returned at once, in Git Bash, PowerShell, cmd, WSL's bash and a headless Claude Code
+  agent's shell (past the agent's own end), and on GitHub's Linux, macOS and Windows runners, 3 of 3 each. Not tried:
+  goose, Cline, Codex's sandbox, Cursor, a container; where a harness kills a command's children, the next call does
+  the work itself. A read that stays on after its answer cannot work: a shell tool waits for the command's output to
+  close.
+- **How long a helper has.** After an answer, a Haiku agent's next tool call came 1.8 to 2.2 s later at the median
+  (100 calls of 270 sandboxed runs), its own read of `content.md` 3.2 to 3.5 s later, over MCP 1.4 to 1.6 s. The
+  rest of GPT-3's tables takes 4.5 s more on a fast machine and 10 s or more on the Celeron: an agent that asks the
+  skill again can be made to wait, one that opens the file early itself is the one hole, and an agent with MCP alone
+  has none.
+- **The file while it is not whole.** 44 sandboxed Haiku agents, two made PDFs of 19 pages with the asked cell on page
+  17 or 18, the file held back 8 or 20 s: none left the skill, whether the first answer named the file as today, named
+  no file until it was whole, or named a stub (`DECISIONS.md`). Naming no file cost a wait inside a call that does
+  work. The one failure in each arm had one cause: a sandbox refused the agent's `grep`, it took that for every
+  command refused, and never ran the one under `next:`. A first answer that names no file needs `--json` to wait too
+  (3 of 16 agents looked for the folder through it), the command under `next:` enough alone, and a line saying the
+  files come with the next answer (not tested).
+- **What it would not do.** Write a table later into the lines its plain text held: no page of 219 laid out in 40
+  PDFs needs more lines than its plain text, but the rest of each range would be blank, 86 % of IRENA's `content.md`
+  and 41 % of GPT-3's. Reserve a scan's lines ahead (`docs/ocr.md`, The engine): a scan's pages would be appended in
+  order instead. Put a picture's text under its marker, which added 2 to 42 lines: a file beside the picture moves
+  none.
+
+Owed before a helper is switched on in a terminal, in both channels: tests that every printed answer is wholly laid
+out, that no printed line number goes stale, and that the final `content.md` is byte for byte the read of every
+page's; agent rounds on jumping from an outline row with no line number, and in a sandbox that allows the skill's
+command alone. A helper that outlives its read reverses `DECISIONS.md`'s "none of its workers outlives it". Over MCP
+the server would keep the read's child until its piece is done, the child dying with the server.
+
 ## `--alternate` on a PDF
 
 `pdf_markdown()`: pymupdf4llm's Markdown of the document - headings, its tables in its own way - in the model's

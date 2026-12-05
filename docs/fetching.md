@@ -61,7 +61,10 @@ Two rules, from the measurement and from the curl_cffi FAQ:
   plain-curl path and on picture requests.
 
 **An old `curl_cffi`.** One older than 0.15 (`CFFI_STREAMS_FROM`) is passed over altogether: its streamed request could
-wait for itself and hold the read for good. The HTTP step then reads as with `curl` alone, and `--caps` and the
+wait for itself and hold the read for good. In 0.12 to 0.14 a streamed request whose transfer has already ended runs
+its clean-up at once in the caller's thread, and the clean-up waits for the headers, which only that thread marks
+afterwards (one hang in 45 runs of `tests/sources.py` under 0.13, and CI's job on Python 3.9, whose newest is 0.13).
+`DECISIONS.md` has why no other mend was taken. The HTTP step then reads as with `curl` alone, and `--caps` and the
 answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17. The version is the metadata's beside the
 package the read imports (`dist_version`): a `.dist-info`'s name, an `.egg-info`'s, the `Version` of one whose name
 has none, the lower where two stand there. One whose version none of that tells is passed over too, named "(its

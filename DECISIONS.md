@@ -18,7 +18,8 @@ A decision that stops being true is rewritten or taken out by the change that en
   difference between the two is decided with care, on the maintainer's direct word.
 - **A speed-up costs no quality.** No table gets worse and no line of `content.md` moves after the first answer, so
   an outline's line numbers stay true. Turned down for that: reading a PDF window by window. The first answer came
-  1.4 to 6.4 times sooner, but after it the file held 1 of a paper's 44 tables, and lines moved. Turned down the
+  1.4 to 6.4 times sooner, but after it the file held 1 of a paper's 44 tables, lines moved, and a read to the end
+  took 2 to 4 times as long, each continuation starting the layout model again (`docs/documents.md`). Turned down the
   same way: trafilatura's `fast` mode, which kept 16 % of a Japanese novel and changed which text won on 4 of 38
   pages where defuddle was weak, for tens of milliseconds; and cleaning a page before defuddle reads it, which lost
   26 % of a New York Times article for 9 % fewer bytes.
@@ -44,7 +45,8 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **The text's lines carry no numbers.** Numbers cost 5 to 10 % on prose and get in the way of quotes; the outline,
   the pointers and `--from N` carry them.
 - **A call waits or finishes; it never answers with a stub.** No file is named while it is being prepared: agents
-  given a stub wasted 1.7 reads each on it.
+  given a stub (44 Haiku agents, two PDFs of 19 pages) wasted 1.7 reads each on it, and often never saw it, for they
+  open a file at the `next:` line's offset, past a stub's end.
 - **One grammar for every marker**: `[type · state · name]`. Two grammars made a model learn two rules.
 - **Each answer downloads the pictures of the lines it prints**, so the count of pictures and `content.md`'s size
   grow from one call to the next, and no line moves. Downloading every picture at the first call made a long page's
@@ -180,7 +182,9 @@ A decision that stops being true is rewritten or taken out by the change that en
 - **A reader's, an archive's or the browser's text is cached under the address asked alone.** A reader's copy
   once served another page for 15 minutes.
 - **A curl_cffi older than 0.15 is passed over**: its streamed request could hang for ever. A Python 3.9
-  without `--setup` loses browser-like TLS for it.
+  without `--setup` loses browser-like TLS for it. Turned down: a request without streaming, which keeps nothing of
+  a slow or broken transfer, holds up to 250 MB and cannot `--download`; and an executor of the skill's own, which
+  the library takes only through a private attribute.
 
 ## One read
 
