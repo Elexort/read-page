@@ -36,8 +36,9 @@ A decision that stops being true is rewritten or taken out by the change that en
   measured and not taken: a question took 1.38 calls at 9.5 KB and 1.35 at 24 KB, for about 2.4 times the tokens.
 - **After a cut the reading goes on with the last size that came back whole**, 7 900 if none did. Turned
   down: "about half", since half of 20 000 is still over a cut at 8 000. Measured on a small model: "about half"
-  took 11 to 20 calls where the rule takes 10 or 11, and with a size raised to 20 000 under a cut at 28 000,
-  6 runs of 6 went on at 20 000.
+  took 11 to 20 calls where the rule takes 10 or 11; told to read on at 20 000 and to try 28 000 once under a cut
+  at 24 000 characters, 6 runs of 6 read a page of 1 786 lines whole, 5 of them going on at 20 000 after the cut
+  and the sixth after filling the gap at 7 900.
 - **The line above the text names where it starts, never where it ends.** A harness that keeps the head cuts
   `next:` off, and a model took the named end for what it had seen: 27 lines skipped in 2 runs of 2.
 - **The skill does not try to see its harness's cut.** A command cannot see what its harness shows, and a table of
