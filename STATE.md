@@ -13,35 +13,21 @@ path: `CLAUDE.local.md` has the paths.
   `git show 5d4b131:references/<file>` has each reference as it stood before it was slimmed, and
   `git show 2a40a7b:work/2026-12-05-document-cleanup/<paper>` the papers of that work: what each old line became
   (`ledger-N.md`) and what three reviewers found (`part-N-checked.md`).
-- The order the maintainer set: the documents first, then the questions of design, the blind test among them.
-  0.5.5 is cut (`ROADMAP.md`, Next: a narrow version, the other defects of extraction being 0.5.6's) and starts
-  once the weekly limits have reset, on 2026-12-10.
+- The order the maintainer set: the documents first, then the questions of design, the blind test among them. The
+  move to the documents' new form is finished (2026-12-06), and the maintainer's private folder is sorted with it.
+- 0.5.5 is cut (`ROADMAP.md`, Next: a narrow version, the other defects of extraction being 0.5.6's). It starts at
+  the maintainer's word, once the weekly limits have reset on 2026-12-10. By their word of 2026-12-06 whatever is
+  about the project itself, and not about its documents, waits for that work.
 
-## In work: what is left before 0.5.5
+## In work
 
-The maintainer's word of 2026-12-06: the work before 0.5.5 is finished now, and the version itself waits for the
-limits' reset.
-
-1. The register of test findings and the old plan leave the private folder, their papers with them: the
-   maintainer chose that on 2026-12-06, once the six rules of read-url that the old matrix lacked were walked,
-   and they are (`ROADMAP.md`, ideas; `DECISIONS.md`, One read). One thing first: 68 comments in the skill's code
-   cite an entry of the register by its number alone, so the register gets a short index under git, a line an
-   entry. A reader is writing it (`register-entries.md`, among those papers); the lead reads it for anything
-   private, gives it a place in the repository and a line of the map, and mends `CLAUDE.md`'s words on such
-   comments.
-2. The pass of the suites under Python 3.9 in WSL with `tools/run_suites.sh --ci`: the first with no environment
-   of the skill, so the first whose reads are under 3.9. Until 2026-12-05 the reads such a pass started went on
-   under the skill's own environment (Python 3.13), and only the checks inside a suite's own process ran under
-   3.9; CI's 3.9 jobs have no environment and were not touched. What it shows is read now, not at the pin.
-3. The private folder then holds the blind test's evidence, until the blind test's item of 0.5.5 is done, and the
-   lead's progress file (`work\2026-12-05-private-folder\progress.md` there), which goes with it; `CLAUDE.local.md`
-   then loses its lines on the folder.
+Nothing. The first work of 0.5.5 is the blind test's item, below.
 
 ## Next: the blind test, 0.5.5's first item
 
 An agent in another harness, Antigravity, did a research task with the skill and did not know that the skill was
-under test. The evidence, the report and the register's entries for it are in the private folder. What that
-harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
+under test. The evidence, the report and the round's entries of the old register are in the private folder. What
+that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 - **What the agent did.** It asked `--chars 20000` on 57 of 58 reads: it took SKILL.md's "to your tool's output
   limit if you know it, else to about 20 000" for the size of every first read. 40 answers lost their middle, 39 %
@@ -72,9 +58,13 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Owed
 
-- The debts of the suites and the instruments are in `ROADMAP.md` (The test rig): none is in work. Two of them a
-  reader of a green pass should know: `tests/office_fixtures.py` cannot fail, and a suite started by hand sees
-  the paid readers' keys.
+- The debts of the suites and the instruments are in `ROADMAP.md` (The test rig): none is in work. Three of them
+  a reader of a pass or of a CI run should know: `tests/office_fixtures.py` cannot fail; a suite started by hand
+  sees the paid readers' keys; and the macos-15-x64 job of CI's `install` went red on a timing check in both of
+  its runs of 2026-12-05, a different check each time, so a red `install` is held against that first.
+- The maintainer's private folder holds the blind test's evidence and the lead's account of the folder's sorting.
+  Both go once the blind test's item is done and 0.5.6 has taken the round's other proposals, whose evidence is
+  there too; `CLAUDE.local.md` then loses its lines on the folder.
 - Eight cases of `marketing/cases.md` say "to verify": their evidence was a private report that was not kept.
   Whoever leans on one shows it anew first.
 - A dozen rows of the registry name a page without its whole address, because the register had none (Apex
@@ -108,26 +98,16 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Open with the maintainer
 
-1. A walled page and the web archive (`ROADMAP.md`, ideas). The count comes first, and the lead's session cannot
-   make it: its safety check refused to fetch archive copies of walled pages. The maintainer runs the counting
-   tool (their word of 2026-12-06; `tools/wall_archive.py`, and `docs/tests.md` has the command); the lead reads
-   what it prints.
-2. One page to open in a browser of the maintainer's own: the article of fd.nl's row in the registry (does a
-   visitor see more than the lede?). The maintainer's look of 2026-12-06 was at the site's front page.
-3. What holds a test agent of another harness. By the maintainer's choice of 2026-12-06 `CLAUDE.md` (Tests) says
-   that such an agent is given the pages it reads. The maintainer asked what makes that hold for goose: only the
-   task does, for a goose agent has a shell with its user's rights. The lead's proposal: before a goose test that
-   needs more than the rig's own pages, look at what goose can refuse an agent (its permission modes, a run with
-   the skill's MCP server as its only extension, a run inside WSL) and write the outcome into
-   `docs/agent-tests.md`. The rule binds the tests this project starts; an agent that someone runs with the skill
-   in a harness of their own is that harness's to bound.
-4. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
+By the maintainer's word of 2026-12-06 these wait for the work on 0.5.5 and are raised there, with the talk that
+`ROADMAP.md` lists for the version.
+
+1. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
    words and never removed (a design of 0.5.2, not built), and what is found to be an injection is taken out
    whole (the idea of local classifiers). Which holds, or where the line between the two runs?
-5. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
+2. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
    names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
    thing made for one site.
-6. Patchright. `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks, "which exist
+3. Patchright. `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks, "which exist
    to defeat protections", and in the same line names "a real Chrome driven by Patchright" as part of what a read
    does; Patchright presents itself as a Playwright patched against bot detection. In the code `--setup` installs
    Playwright; Patchright takes its place where the user's own Python has it, and the advice for a machine with a
