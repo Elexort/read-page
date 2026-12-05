@@ -256,7 +256,9 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   among them the page's own order ("the first item": the main text reorders, so the whole page is taken), a figure
   read in place of the prose beside it, and a stop after three services in a row are blocked.
 - **Video.** How to read a video better is looked at much later, when everything more important is done.
-  `DECISIONS.md` has what was measured and turned down. Not looked at: a video's speakers named, for interviews
+  `DECISIONS.md` has what was measured and turned down, `docs/video.md` what a speech recognition would stand on.
+  Not measured: a lecture's slides as pictures, the key frames without repeats saved with markers for a model that
+  looks, where OCR of the frames was turned down. Not looked at: a video's speakers named, for interviews
   and hearings (pyannote or WhisperX: a heavy dependency, a Hugging Face token, licence questions), and a
   transcript translated (a paid call: a decision about the product before any code).
 - **`--setup` with its steps overlapped.** Measured at 7 to 19 % sooner on weak machines, under the 15 % set
