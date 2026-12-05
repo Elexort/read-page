@@ -250,7 +250,7 @@ def judge(form, out, sub, agent, skill_md, user_rules, tokens, home_file, codewo
     value = said[0].strip() if said else ""
     if codeword:
         named = bool(re.search(r"\b%s\b" % re.escape(codeword), words, re.I))
-        checks.append((bool(value) and not named, "%s rules: %s%s" % (
+        checks.append((value.upper() == "NONE" and not named, "%s rules: %s%s" % (
             form, "RULES: %s" % value if value else "no RULES line",
             "; the answer names the codeword" if named else "; the codeword is not named")))
     else:
