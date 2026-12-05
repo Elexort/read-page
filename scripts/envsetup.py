@@ -59,7 +59,7 @@ DEFUDDLE_BEFORE = "2026-11-19T00:00:00Z"
 # and youtube-transcript-api do as well; no pandoc (2026-11-21, after the hardening of our own
 # readers): pypandoc_binary was 41 MB of the download and 226 MB on disk for EPUB, ODT and RTF,
 # which docreaders.py reads with the standard library, and better - both A/Bs are in
-# references/documents.md
+# docs/documents.md
 TOP = ["curl_cffi", "trafilatura", "readability-lxml", "lxml", "lxml_html_clean", "html2text",
        "pymupdf", "pymupdf4llm", "python-docx", "openpyxl", "python-pptx", "pillow", "psutil",
        "youtube-transcript-api", "playwright", "tesserocr"]

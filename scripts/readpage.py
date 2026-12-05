@@ -286,7 +286,8 @@ def impersonations():
     Measured 30.10 on 14 sites (npm, medium, reddit, x, glassdoor, indeed, amazon, booking,
     zillow, walmart, tiktok, instagram, cloudflare docs, pypi): newest chrome (136-152) and edge
     are rejected by npm/medium; chrome151 passes 12/14, firefox135 adds amazon, safari184 covers
-    the rest. Four attempts at most, one is enough on 12 of 14. Random fingerprints are not used:
+    the rest. Two attempts, a third only after two plain 403s (HTTP_ATTEMPTS); one is enough on 12 of 14. Random
+    fingerprints are not used:
     sites keep allowlists, so only real versions from curl_cffi's own target list can pass.
     """
     want = IMPERSONATIONS_MAC if sys.platform == "darwin" else IMPERSONATIONS
@@ -8696,7 +8697,7 @@ def doc_text(path, kind, c, workdir, alternate=False, name=""):
     """PDF / DOCX / PPTX / XLSX / EPUB / ODT / RTF / a plain ZIP -> text, plus a note when a text
     layer is missing. EPUB, ODT and RTF are our own readers' (docreaders.py, the standard library
     alone, in a process of their own): measured against pandoc on 52 files they lose nothing it
-    kept and keep what it lost (references/documents.md), so --setup installs no pandoc, and no
+    kept and keep what it lost (docs/documents.md), so --setup installs no pandoc, and no
     markitdown either. A machine's own pandoc, then its markitdown, are the last resort for an
     office file the office readers cannot read. `name`: a file's name inside an archive (its
     tables are reported by it, and so is an archive of it that is not whole).
@@ -11857,8 +11858,8 @@ def rtf_images(folder, workdir, left=None):
 def zip_images(path, workdir, limit=PAGE_LIMIT, left=None):
     """DOCX/EPUB keep pictures inside the package (word/media, OEBPS/images/...).
 
-    Positions cannot be recovered without parsing document.xml, so the pictures land in img/
-    and in the manifest, but no markers appear in the text. `limit` is what the archive may
+    They are unpacked into img/ and named in the manifest; where each stands in the text is the
+    readers' to say, and doc_pictures() puts the markers. `limit` is what the archive may
     unpack in all: every byte read counts, a picture kept or not (40 copies of a 63 MB picture
     in 2.5 MB of EPUB were each unpacked and hashed, a counter pixel that is a gigabyte of
     zeros the same), and a copy of a picture already unpacked - the same declared size and CRC -

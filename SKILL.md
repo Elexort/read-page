@@ -127,6 +127,7 @@ In PowerShell write `curl.exe`, not `curl`.
 
 MCP: `read_url(url, allow_external, chars, …)` answers as the CLI does, `read(dir, file, from, chars, ocr)` goes on -
 [mcp.md](references/mcp.md). Files, statuses, markers, cookies, privacy, limits, the manifest:
-[answer.md](references/answer.md). Engines, measured: [engines.md](references/engines.md);
-documents: [documents.md](references/documents.md); video: [video.md](references/video.md);
-a page's machine-readable versions: [endpoints.md](references/endpoints.md).
+[answer.md](references/answer.md). Engines, the browser, `--setup`, encodings:
+[engines.md](references/engines.md); documents, OCR: [documents.md](references/documents.md);
+video: [video.md](references/video.md); a page's machine-readable versions:
+[endpoints.md](references/endpoints.md).

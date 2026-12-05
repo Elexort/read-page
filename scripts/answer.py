@@ -3,7 +3,7 @@ any harness enforces.
 
 The harnesses' own code, read 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code windows on
 that bundle) cuts every tool result, MCP too, at 8 000 characters - UTF-16 units, as JavaScript
-counts - keeping about 3 985 at each end; Codex with a model outside its OpenAI catalogue passes
+counts - keeping about 3 984 at each end; Codex with a model outside its OpenAI catalogue passes
 10 000 bytes of stdout and stderr together, Roo Code 10 240; Cline's VS Code extension shows 500
 lines. Past that every harness cuts in its own way (the head, the tail, the middle, or just a path
 to a file). So one answer is at most BUDGET_CHARS characters, BUDGET_BYTES bytes and BUDGET_LINES
@@ -173,7 +173,7 @@ def _u16_slice(s, start, end=None):
 
 
 def harness_cut(out, spec=None, folder=None):
-    """READ_PAGE_TEST_CUT, a hook for testing the skill (references/answer.md, For testing the skill): an answer cut
+    """READ_PAGE_TEST_CUT, a hook for testing the skill (docs/tests.md, A harness's cut, for agent tests): an answer cut
     after it is built the way a harness cuts what a command printed, so that a model can be taught to go on under each
     cut. `middle:N` Cline's SDK runtime: over N UTF-16 units, about half of N kept at each end and
     `...[truncated K chars]...` between (its truncateMiddleByChars); `head:N` Zed: over N bytes, "Command output too
@@ -903,7 +903,8 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`, one that goes on as prose after a
 # frame's words: `-- users.email is empty for guest accounts`), a tree (`|-- README.md`), a rule, a list item
 # (`- next: buy`) and a Japanese dash (`──そう`) stay; `-- EOF schema.sql`, a stroke and a frame sentence to the line's
-# end, does not (references/answer.md says which). The sentences are the ones this skill writes:
+# end, does not (docs/answer.md, A page's line that imitates the frame, says which). The sentences are the ones this
+# skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
 # it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours

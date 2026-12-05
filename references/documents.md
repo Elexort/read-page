@@ -1,197 +1,372 @@
-# Documents: PDF, office, e-books, video
+# Documents: PDF, office files, e-books, archives
 
-The HTTP tier downloads the bytes; the converter depends on what they are. Detection is by magic
-bytes first (`%PDF`, `PK`, `{\rtf`), then `Content-Type`, then the URL extension — never by trust in
-the extension alone. An archive says what it is in its own `mimetype` file: `application/epub+zip`
-is an EPUB, `...opendocument.text` an ODT (an archive used to be an EPUB whatever its `mimetype`, and an ODT came
-out `empty`).
+What the skill reads of each kind of document, what the answer says about it, and what gets the rest when part of a
+document is missing. A video is in [video.md](video.md); the answer's files, statuses and markers in general are in
+[answer.md](answer.md).
 
-A document's address may answer with a page a browser passes before the file: PMC's supplementary PDFs answer
-"Preparing to download ...", a proof of work the page's script solves before it sets a cookie and loads the PDF. Such
-a page - a document's address, an HTML answer of a few words with a script - is taken by the browser first; once the
-page goes on to a download, the browser's cookies are stored and the server is asked again, and its answer is read
-when it is the document (`signals.browser_step` says what the page said; KNOWN-ISSUES 424). A step that needs a
-person - a challenge to solve, a click, a form - is no such page: it stays what it is.
+## How a document is recognised
 
-A file on this machine goes through the same converters: the CLI takes a path or
-a `file://` URL, and nothing goes to the network - no reader, archive, browser or picture download.
-The file is copied, never moved. Over MCP only a file inside read-page's own folders is read (a
-page folder of its cache, or a folder with its manifest), checked after links are resolved.
+The bytes decide first (`%PDF`, `PK`, `{\rtf`), then `Content-Type`, then the address's extension: the extension
+alone is never trusted. An archive names its own kind in its `mimetype` member: `application/epub+zip` is an EPUB,
+`application/vnd.oasis.opendocument.text` an ODT.
 
-| Kind | Converter | Notes |
+**A file on this machine** goes through the same readers. The CLI takes a path or a `file://` URL, and nothing goes
+to the network: no reader, archive, browser or picture download. The file is copied, never moved. Over MCP only a
+file inside read-page's own folders is read (a page folder of its cache, or a folder with its manifest), checked
+after links are resolved.
+
+**A document behind a browser step.** Some document addresses answer first with a page that a browser passes before
+the file: PMC's supplementary PDFs answer "Preparing to download ...", a proof of work the page's script solves
+before it sets a cookie and loads the PDF. The skill's browser takes such a page, the server is asked again with the
+cookies it set, and the document is read; `signals.browser_step` says what the page said. A step that needs a
+person - a challenge to solve, a click, a form - is not such a page: it stays what it is.
+
+## What is read of each kind
+
+| Kind | Read by | What the text holds |
 |---|---|---|
-| PDF, text layer | `pymupdf` (0.02 s for a page) or `pdftotext -enc UTF-8`; a PDF that ends without its `%%EOF` in its last 1 KB is cut, one that ends so and has no page that opens is damaged (`signals.broken_pdf`: how, and the pages that opened): the pages that open are read and the answer says the rest is missing, and one with none is `error` - it was `empty`, "no text in it", or a scan with no page to render; pages that opened with no picture and no drawing on them, which an older MuPDF (1.26) makes of a cut file's page tree, are no scan's (KNOWN-ISSUES 309). Each page's start is marked where it starts, `[page · 12]` - `[page · printed iv · 4]` where the page's own number (its label) is another, none in a PDF of one page - in the grammar of the text's markers, so a page the advice names can be found and a figure's page cited (KNOWN-ISSUES 325), and the header names what made the text: `document (pymupdf)`, `(pymupdf4llm)` for `--alternate`, `(pdftotext)`, `+ OCR` where some pages are OCR's (`content.converter`). A long PDF's outline with no headings names each block by its page and its first words past its running header - a line three pages or more start or end with (KNOWN-ISSUES 380) | the text layer is an approximation: ligatures and hyphenation break exact quotes; a page whose text layer is no text is said so (below) |
-| PDF, its tables | `pymupdf4llm`'s layout model when installed (`--setup` installs it), in processes of its own (`scripts/pdftables.py`; as many as the CPUs and the memory hold, below), on the pages that look like they hold a table: a caption line (Table 3, TABLE IV, Таблица 2), twelve lines that are one number (its thousands grouped by a space, a no-break or a thin one too: "452 939", KNOWN-ISSUES 322), or eight rulings. The model gives a table's box and its grid of cells; each cell gets `pymupdf`'s whole words of the text blocks the table stands for (a block is the table's when half its words' centres are inside the box; a caption's lines never are), each word in the cell that holds its centre or else the nearest; a line of prose or a note that the grid's column lines cut at a mere space, where a cell holds two lines or more, stays text before or after the table; cells one header spans are joined by the gap between their words (a word on its side by its line's direction); two rows of the page that the grid holds as one are two rows again, where one cell's lines are items of one kind (numbers, or one last or first word: "Correct Answer →" over "Incorrect Answer →") and the other cells' lines start beside them - or each line of every cell stands beside one of its lines, an empty cell no bar, and a cell of words holds two of them (IRENA's "Djibouti Egypt", Djibouti's figures in the last columns alone) -, in the header row only where its anchor is numbers alone (IRENA's years over World's totals), and never by an anchor whose later lines are all in parentheses beside a name or a header that wraps - a value over its share, "1 234" over "(12%)", a year over its note's number, "2019" over "(1)", are one row (`split_rows`; measured 2026-11-21 with no time limit: 876 -> 892 of the corpus's 1 051 truth rows start a table row with their first three cells, nothing else moved; its two rules of KNOWN-ISSUES 323, 2026-11-30: none of the 111 tables worse, GPT-3's Table H.1 three pairs of rows and the WHO sitrep's two countries apart); columns of the page that the grid holds as one are columns again, where a row names each part with a word that is no number, the rows under it are numbers alone and each part's words share an edge (`split_cols`; 2026-11-26, no time limit: the papers' rows with each cell its own 654 -> 726 of 889 - GPT-3's Table H.1, its 30 columns in the model's 14, 1 -> 59 of 65 -, no other table changed; a cell of two numbers under one name, "27.3 (0.4)" under "BLEU", stays one). The table stands as Markdown where those blocks stood, and only when its cells hold exactly their words - a check against a word lost or put in twice, not against one in the wrong cell; the rest of the page is `pymupdf`'s text | `pymupdf`'s text has a table one cell a line. Measured 2026-11-19 on 94 tables of 9 arXiv papers whose cells are known (their HTML on ar5iv, 889 rows) and 17 tables printed from HTML (250 rows), counting the rows that come out as a table row with each cell its own: `pymupdf`'s text 0 % and 0 %; its line-based `find_tables()` 2 % and 65 % (9 % with `refine`), with tables made of figures; pdfplumber 0-17 % and 48-65 %, with thousands of rows that are no table; `pymupdf4llm` without the model 2 % and 64 %; with the model 68 % and 99 %, with no time limit. Its own cells, though, take a character where more than half of it is inside: a grid line cut a word ("1 Intr \| oduction"), a row line scattered a header's letters ("Cbid CN dl"), points and commas went ("5121" for "5.1.2.1", "$32200"), captions inside its box were lost - 187 words of `pymupdf`'s text missing and 277 added on 29 PDFs, 137 caption lines of 142. With the page's words (2026-11-20/21, the same scorer, no time limit): 74 % and 100 % as table rows, 89 % and 100 % of the rows whole on one line, no word lost or added, 142 caption lines of 142, no line of prose cut into cells (52 such cuts in 6 tables before the lines were kept out). Under the default 10 s a read the same on a quiet machine (GPT-3's 30 pages with tables took the model 8.5 s), and on a busy one 65-70 % and 73-78 % (its pages that look like a table did not all fit; the model's own cells gave 62 % and 70 % there). A table whose box runs through a word of the page is left as text (7 rows more would be whole without that test, from tables that took prose into cells); a word on its side is no word of a phrase (ViT's "Caltech101" and "CIFAR-100" are two headers). Two weak models asked for one cell of a table they cannot know by heart (the printed ones): one was right on 5 of 32 from `pymupdf`'s text and 16 of 32 with the tables, the other on 3 of 20 and 13 of 21 (a third of its calls were lost to a rate limit); on the papers, whose numbers are widely quoted, the first was right on 32 of 37 either way. The model has 10 s a read, all the read's PDFs together (a ZIP's, an archived copy), of its own work - the step's seconds, its processes side by side: two processes in them do twice the pages -: each process says its pace every half second - its seconds at work over its CPU seconds, a CPU second counted once however many threads spent it - the read takes theirs together (their seconds at work over their CPU seconds, summed), less the crowding they make among themselves on few CPUs ((processes + 1) over the CPUs: two model processes on two E-cores wait 35-40 % of the time by each other alone, which kept the step 15-17 s for the tables one process laid out in 10; KNOWN-ISSUES 288), and processes that other work slows for the CPU, by a tenth or more, get as many times 10 s, within the read's deadline less one and a half tails (four reads at once on an emulated Celeron laid out none of a paper's four pages of tables in a fixed 10 s, its model's load alone 11-14 s at a fifth of a CPU; now all four, the step 18.8-23.2 s, the slowest of the four reads 29.0-31.9 -> 30.2-34.9 s; a read with a CPU to itself keeps 10 s); on a hybrid CPU's slower cores, where Windows keeps a read that is not in the foreground (below), the 10 s are a fastest core's: as many times as those cores take, measured once a read - the fastest short loop of Python on every physical core of the fastest class (eight at most), timed by its thread's own cycles, the thread's power throttling off, against the fastest of five on the slower CPU of the processes' class they were on least (an i7-12700K's E-core 2.0-2.5 times a P-core's time; a run that shares its core with other work, which the pace counts already, does not move it, nor other work on half the P-cores; with every P-core thread busy it reads about 1.1) - within the same deadline (KNOWN-ISSUES 283). The pages go to as many model processes as the CPUs and the memory hold, a page each from one queue, the tables in page order (KNOWN-ISSUES 242): 85 % of the CPUs the read may use, rounded half up (1-3 all of them, from 4 one stays free for the system) - on a hybrid CPU whose fastest cores Windows keeps the read off (a read that is not in the foreground runs as background, EcoQoS, its threads on the E-cores, which no affinity shows), of the cores its processes really get: each says the logical CPUs its working thread ran on, and where nine in ten of every running process's last places are below the fastest class (EcoQoS puts a thread on a P-core now and then) those classes' CPUs are the CPUs (KNOWN-ISSUES 283) -, never more than the pages, each process with onnxruntime's threads the CPUs over the processes the read plans (one alone: all of them); together at most 80 % of the free physical memory by what a process really uses (its peak working set) and, on Windows, 80 % of the commit left by what it reserves (its private commit) - the commit limit, past which every program's allocations fail, is the danger, so the pagefile is counted as it is now, never as it might grow -, within a job's or a cgroup's room (`scripts/hostmem.py`, the standard library alone; Windows answers for the read's own job, not for one around it, and a job that holds each process to less than one model process takes starts none - KNOWN-ISSUES 317); the processes of every read on the machine are counted together through a note in the cache (`tables-procs.json`: each process by its pid and its start - Windows soon gives a pid to another process, KNOWN-ISSUES 316 - with what it takes, under a lock, those that ended dropped). A process counts as what one takes with the onnxruntime and the model `--setup` installs (0.5 GB of each - on Linux 640 MB of commit, which the kernel charges by a process's private writable mappings, touched or not: 554 MB of VmData at GPT-3's last table page with 8 onnxruntime threads, KNOWN-ISSUES 314 -, measured with the versions the lock pins: `tests/environment.py` fails when a pin moves alone), or as its own figure where that is larger; one that has laid a page out has the rest still to take, as it grows over its pages (in the run of eight processes over GPT-3's pages each had 232-261 MB after its first page and 300-371 at its last; one process alone over all 33 reached 450); a cgroup's room is counted by what is resident, a Windows job's by the larger of that and the commit, which a job charges. Two start at once when two fit; more once the first say what they take after a page, as many as fit then - the room for each taken in the note under its lock, so two reads deciding together do not both count it free -, only while the pages left outlast a new process's load spread over those running, at most twice those that have laid a page out (a crowding shows before the next start) and none while they wait for the CPU already (their pace over 1.5: more would only share it). One that runs out of memory gives its page back, and no more start. A page a process ended at goes to another once, and is named when it ends that one too (row 272); numpy's OpenBLAS runs on one thread in each (row 270: its threads' untouched buffers were 612 of a process's 731 MB of commit on 20 CPUs). Measured 2026-11-27 against one process (two runs each): GPT-3's 33 table pages read here (20 CPUs) in 10.8-11.0 -> 7.0-7.3 s with 8 processes, on 4 big cores 10.9-11.1 -> 7.6-7.7 s, on an emulated N100's four slow cores 12.6-12.8 -> 14.7-15.4 s with 43 tables on 29 pages instead of 17 on 16, on two slow cores as before (12.8-12.9 s, 15 tables), on a Celeron's budget 12.7-15.2 -> 15.7-16.4 s (16 tables instead of 13-14); a PDF of two table pages as before everywhere; four reads at once at 4 GB - a browser page, a paper with four table pages, a scan, a video - the same on the four slow cores, and on the Celeron's budget the paper's read 27.9-35.8 s against 29.6-29.9 (the machine's spread), all their tables laid out; the job's commit 1.0-1.6 GB of 4. Before, 0.14-1.0 s a page measured on 20 cores (about twice that on a busy evening), the model's load 0.7-0.8 s and its process 0.15-0.22 s more (onnxruntime held to four threads, none spinning - left alone it took 1.8 s, at most 2.5, a page on two cores; the four came from the CPUs the process may use on Linux, while on Windows `os.process_cpu_count()` ignored the affinity mask - row 271: the mask is asked now): a paper of 15 pages reads in 2.4 s instead of 0.6, one of 75 in 10.7 s (its 10 s used up), NIST 800-63B (80 pages) in 7.2 s, a paper with no table in 2.0 s (two pages asked for nothing); on four slow cores 5.2, 11.6, 11.5 and 4.4 s. A page over 8 000 vector paths or 2 000 words in one block is not asked in a read's time (20 010 strokes of a scatter plot held the model 20-27 s, 6 000 words in a block 9.6 s; no page of the corpus has over 4 975 paths or 976 words in a block): `signals.tables.heavy`. The counts do not catch every slow page, so the model's process is killed when the time is up and the read keeps its deadline (a page of 5 010 strokes, 20 s in the model: 2.2 s at a deadline of 2 s, 10.8 s at 55). Pages not laid out are named in `signals.tables.left` (by file for the PDFs of a ZIP) and in `advice`, with `--download`, which has no time limit and lays them all out; `signals.tables.error` says why the model did not work (pymupdf4llm 1.28.2 does not import without onnxruntime), and the pages after it stopped are named too; the page lists are ranges ("28-600"); `READ_PAGE_SKIP=tables` turns the step off. `find_tables()` with the model switched on is not used: its cells came out scrambled (610.01 as "61001 .", PyMuPDF 1.28.2) |
-| PDF with `--alternate` | `pymupdf4llm`'s Markdown of the document when installed: headings, and the tables in its own way, in the model's process within the read's time - a warm-up call of two pages gives the model's rate here, then calls of ten pages at most that fit what is left, so the time's end costs one small call (`--download`: one call), their headings levelled by the heading sizes of every call so far - as one call over the whole document on Attention, GPT-3, BERT and the W-4, NIST 800-63B's first page two headings a level higher (its largest heading is on page 3; the old calls of 57 and 23 pages had 90 heading lines of their own); a page too heavy for a read's time and the pages no call reached stay `pymupdf`'s text, named in `signals.tables.left` and the advice (`--download` lays out every page) - also when no page came as Markdown, and when the model cannot run (pymupdf4llm 1.28.2 does not import without onnxruntime: then `--alternate` is `pymupdf`'s text, and says so). The text layer is judged first (a scan goes to OCR with the flag as without it), and its Markdown is taken only when it kept half of the document's words | 0.2-0.5 s a page. Measured 2026-11-19 on five PDFs (three papers, a tax form, a NIST standard): headings 9-145 against none, the same words within 4 % (the form +14 %). A paper's Markdown is the same as at one go (Attention, 2026-11-20: no line differs); 600 pages of tables: 111 laid out in a 49.7 s read, the rest named - it took 114-262 s at one go; four reads of GPT-3 at once on two slow cores (0.9 s a page and more) laid out none in 51 s with one long call, 26-27 of 75 each in 50 s with calls of ten |
-| RTF | our reader (`docreaders.py`, the standard library alone, in a process of its own) | headings (by style sheet and outline level, a numbered one with its number), nested lists from `\listtext`, tables on their `\cellx` columns, footnotes, `HYPERLINK` fields, the font's code page before `\ansicpg` (Greek, Hebrew, Chinese, Russian), `\uN` with its fallback; hidden text and headers out; pictures: a PNG or a JPEG (an inline `\pict`, Word's `\*\shppict`, a floating shape's `\sp pib`; hex or `\binN`) is written out and stands as its marker where it stood, in `img/`, its alt text Word's `wzDescription` (a floating shape's, a property of the shape beside its picture's, too) - Word's `\nonshppict` is the same picture as WMF and is passed over, and a WMF, EMF or PICT, which no browser or model shows, is named in its place ("[a picture in WMF, not shown]"); 1 000 pictures, 32 MB each, 128 MB in all; a member of an archive keeps its pictures passed over; random bytes after `{\rtf1` are "not text"; a reader that breaks gives the plain text (`docreaders.rtf_plain`) |
-| ODT | our reader (`docreaders.py`, as RTF) | `content.xml` with `styles.xml`: headings, lists numbered as their style says, tables with covered cells and repeats, notes at the end, pictures with their `svg:title`, a text box's paragraphs after its frame, a formula's StarMath source; tracked deletions and comments out |
-| ODS, ODP | the same reader, in the same process of its own, with its caps and clock: the body decides (a text's, a spreadsheet's, a presentation's). content.xml is read as it unpacks, a MB at a time; a spreadsheet's rows are read as each one ends and then dropped, so a sheet costs what its rows hold, not what its XML holds (Excel writes an ODS cell in about 120 bytes): its content.xml up to 512 MB, a text's or a presentation's built whole up to 32 MB. A sheet is `## its name`, its shapes - a text box's paragraphs and lists, a shape's text, a picture's marker, whether on its page or anchored to a cell - then its table, rows and cells repeated as the sheet says, then each cell comment as a note of its cell (`1997 [^1]` in the cell, `[^1]: its text` after the table, its author and date out). A sheet holds 2 000 000 cells of what it stores and a workbook 4 000 000; what repeats copy is held to 250 000 cells a sheet and 1 000 000 a workbook (not to the 64 an ODT's table is), and 32 MB of text a table, 128 MB a document, a repeated cell's text counted as often as it is repeated (one 64 KB cell repeated in 1 024 columns and 1 000 rows, 1 KB of file, was 16 GB). Empty rows and empty sheets are out, and so is an external link's cache: the hidden copy of another file's sheet that LibreOffice and Excel keep for a formula (`table:table-source`), which no one opening the workbook sees; a linked sheet that is shown, and a hidden sheet of the workbook's own, are read. A slide is `## Slide N`, then its frames' text, lists, tables and pictures in order, a shape's and a group's text, then `notes: ` and its speaker notes | measured 2026-11-21 against the plain reader they had in the read's own process (`odf_text`: paragraphs in order) on LibreOffice-shaped files: a workbook of 3 sheets of 200 rows kept 678 table rows (0 before) and the rows a sheet stores once as repeated (+423 words), in 0.045 s; a deck of 12 slides kept 12 slide headings, 10 table rows, 3 pictures and its 12 slides' notes as notes (none before), in 0.003 s; a sheet of rows repeated a million times and cells 100 000 times gives 4 MB in 0.14 s and says it is cut. Measured 2026-11-26 on real files - 34 workbooks (17 from data.gov.uk, data.london.gov.uk, OpenDataNI and data.gouv.fr, 15 of them written by Excel; 17 of LibreOffice's own tests) and 16 decks (9 talks from Zenodo, 7 of LibreOffice's tests) - against each file's content.xml read apart (its text nodes, by sheet and slide, notes, comments and shapes apart): every deck's words, slides and notes kept (100 %); the workbooks' cells all kept and in their order, but for what was lost before: a workbook of 2.7 MB whose content.xml is 142 MB read whole (it was cut at 32 MB, 21 % of its words) in 7.1 s and 57 MB, one of 41 MB in 2.3 s and 67 MB (231 MB), three government workbooks' text boxes as paragraphs (an introduction, notes of 1 328 words, a colour key: they were glued into one cell), a comment of 45 words on why a sheet's figures are missing; the other workbooks read the same as before. Charts are left out (their titles; their data are the cells). The plain reader is what is left when the reader breaks |
-| PDF, scanned | render the page to PNG and OCR it: `tesserocr` in-process (`--setup` installs it), else the `tesseract` command; a text PDF's scanned pages, and its pages whose text layer is no text, the same way (below) | 150 dpi ≈ 33 ms, ~18 KB per page; a page over 25 million pixels at that is rendered at fewer dots an inch (an A0 drawing at 127; a page of 200 × 200 in, which PDF allows, was 2.7 GB - KNOWN-ISSUES 311). `missing: no text layer` is reported so the caller knows why |
-| DOCX / PPTX / XLSX | `python-docx` / `openpyxl` / `python-pptx` first (0.17–0.4 s): a DOCX in its own order with its content controls and text boxes, its formulas (OMML, which python-docx's text leaves out) each one line in backticks where it stands - `(a+b)/(c−d)`, `e^(−x^2)`, `C_(ij)`, `√(x+1)`, `root(3, x)`, `∑_(i=1)^n x_i`, `[a, b; c, d]`, `x̂`, `lim_(n→∞) a_n`, a group of more than one character in parentheses, as an ODT's MathML is read (`docreaders.omml_text`; on 136 formulas all present, every construct and character kept, 42 % of pandoc's TeX of them), and the text and formulas of a hyperlink, a tracked insertion, a smart tag, a field or a content control inside a paragraph (python-docx's text reads a paragraph's own runs and its links' alone; a deletion stays out); a PPTX with its groups and tables; an XLSX's sheets without the size they state (openpyxl pads every row to a sheet's `<dimension ref>` and stops at it: one that said `A1:XFD1048576` held a read for minutes, one that said `A1` gave one cell - KNOWN-ISSUES 304), a row's own cells - none padded past them -, those past 1 024 columns joined to its last, as the ODS reader joins them (`document_note` counts the rows), within the converter's 10 s, the clock looked at every 256 rows (where it runs out the note names the sheet and the row); a `.docm`, `.dotx`, `.ppsx`, `.potx` or Strict OOXML package is given the plain content type and namespaces in memory first (`office_plain`); a machine's own `pandoc`, then `markitdown`, when they give nothing (`--setup` installs neither) | tables survive; layout does not |
-| EPUB | our reader (`docreaders.py`, as RTF): the spine in order through the OPF, the navigation document and a `<nav>` table of contents left out; each part through a tolerant tree builder; headings, nested lists, tables with merged cells, emphasis, outside links, code with its language, pictures `![alt](path in the archive)` so they become markers where they stand (SVG `<image>` too), MathML's `alttext`, ruby; a noteref's note as `[^n]: text` where the book keeps it | measured against pandoc and markitdown below. Our readers' bounds: a part 32 MB unpacked (a spreadsheet's content.xml 512 MB, read as it unpacks and never held: its tree holds 100 000 elements at most past its styles, an open row 1 024 cells - the text of the rest kept apart -, so a row of 800 000 cells that took 365 MB takes 30, KNOWN-ISSUES 312), an archive 128 MB, an RTF 128 MB; a table's grid 250 000 cells (spans and repeats included), a document's tables 1 000 000 (a sheet: 2 000 000 cells it stores, a workbook 4 000 000, of what repeats copy 250 000 and 1 000 000; a text's table 20 000 rows), a row 1 024 columns, a table's text 32 MB and a document's tables' 128 MB (a repeated cell counted as often as it repeats); a tag 8 KB; nesting 100 deep, deeper as text; the converter's 10 s for all the read's EPUB, ODT, ODS, ODP and RTF documents (none with `--download`), and 2 GB of memory where the OS can hold a process to it: RLIMIT_AS on Linux, a Job Object's process memory limit on Windows (the process puts itself in one; measured 2026-11-21, its start 143 -> 154 ms median of 20 under the environment's Python, ctypes' import most of it; a limit the OS refuses is in the read's trace, `memory=not held`, and a reader out of memory says "it ran out of memory" and gives the plain text), none on macOS (its kernel does not hold to RLIMIT_AS, a process reserves far more address space than it uses, and none can put itself in a job or a cgroup: the kill at the read's time is all there is); a part or an element that breaks is named and the rest is read; the document's own text escaped for Markdown |
-| a plain ZIP | `zip_text()`: the files listed, then the text of up to 30 of them - text files as they are, documents through the converters above, one level deep, under names of our own | 20 MB a member, 60 MB in all; a member that does not unpack says so under its name |
-| a member's name | the UTF-8 flag says UTF-8; a name with none is CP437 to `zipfile`, but Windows' own zipper writes the machine's code page - its OEM one (CP437, CP850, CP866 on a Russian machine, CP737 on a Greek one) or its CJK one - and so do many Chinese tools. The archive's names are read in the code page whose reading reads as names, in this order: UTF-8, when every name decodes into letters of one script (macOS and Linux zippers; GBK's 目录 decodes too, to "Ŀ¼"); Shift-JIS, when its reading is kana and kanji alone, no character glued to a Latin letter - with kana, or on a machine of no other CJK code page (a Shift-JIS name is CP437's Latin letters to a rule about them: データ.csv was "âfü[â^.csv"); the reading that is plainly the common characters of its script (as a page's encoding is guessed); the machine's CJK code page (Windows' ANSI one, else the locale's); its OEM code page (Windows' GetOEMCP, else the locale's language); CP437's Latin letters; CP866's Cyrillic or CP737's Greek words (each lower case, Capitalised or UPPER, with its vowels; a Greek one with one accent and its final sigma at its end); then kana for Shift-JIS, GB2312's characters for GBK, Big5, Hangul. A name is cut at a NUL and has "/" for a backslash, as `zipfile` makes one (`docreaders.fix_zip_names`, `zip_name`: the listing, our readers, the pictures, a cut archive) | ASCII and a CP437 name of accented letters (Größe) stay. Measured 2026-11-22 on 185 names of seven scripts under eight machines' code pages: 1 458 of 1 536 right (703 of 960 under the five machines before). What the bytes cannot tell: without its code page on the machine a Korean name of Hangul alone reads as GBK, a Shift-JIS name of kanji alone whose CP437 reading is Latin letters stays CP437 (仕様書), and on a CJK machine a Latin name whose accented letter and the letter after it make one character of the machine's code page is read in it (Öl.txt) |
-| an archive cut, damaged or no ZIP | `zip_whole()`: an archive `zipfile` cannot open (its table of contents, at its end, is cut off or damaged) is read member by member from the members' own headers, and the whole ones - stored or deflated, their CRC right - go into an archive of their own that the readers above take as any. An office package is made to hold together from the parts it has: its relationships to parts it lacks are taken out (python-docx gives up on them), and so are the sheets and slides of the workbook's or the presentation's list whose relationship went, and a workbook's external links and pivot caches whose part or own relationships went (openpyxl stopped at one); what it lacks of its index - `[Content_Types].xml` by its parts' names, its root relationships, a workbook's list of sheets - is written from its parts (openpyxl writes all three last), and an override of `[Content_Types].xml` for a part it lacks is taken out (openpyxl read the shared strings it named, and a workbook cut in its first sheet read nothing). The member the archive was cut in is read as far as it arrived where a reader can take one in part: an OpenDocument file's content.xml (its sheets, rows, paragraphs up to the cut), a workbook's sheet (up to its last whole row) and its shared strings (up to the last whole entry). A workbook's text is in its shared strings, which Excel writes after its sheets: a cell whose string did not arrive reads `[lost]`, its number beside it stands, and the advice and `signals.broken_archive.lost_strings` say how many cells (openpyxl stopped at the first such cell, and the workbook read nothing). What the cut took is said where it took it, in the grammar of every marker: a sheet cut short ends with `[rows · lost in the cut · 54-78954 · Third]` after its last row that arrived - the total from its extent, `<dimension ref="A1:G78954"/>`, which Excel and openpyxl write at its top, `54-?` without one -, and a sheet the cut took whole stands where it would, `[sheet · lost in the cut · Fourth]`, its name from workbook.xml and its relationships (Excel writes both at the top; without them no lost sheet is named). An ODS cut in its content.xml ends the sheet it was cut in with `[rows · lost in the cut · 54-? · Third]` (content.xml names no sheet's size) and names the sheets after it from settings.xml when that arrived - LibreOffice writes it before content.xml, and lists the sheets by name, not in the workbook's order, so these markers stand after the last sheet that arrived, come in settings.xml's order, and claim no order among themselves: when more than one sheet is lost each says so, `[sheet · lost in the cut · order unknown · Apple]` (one alone needs no word: it is the one after the last sheet that arrived) -, or counts them from meta.xml (`the sheet 4 of 7`, which are the places after the sheets that arrived; a count past 10 000, LibreOffice's own limit, is not believed); 50 are named at most, then `[sheet · lost in the cut · N more]` (a meta.xml that said 999 999 sheets made a marker of each, KNOWN-ISSUES 313); an Excel ODS writes neither before its content.xml, so its lost sheets go unnamed. The markers are the skill's words, not the document's (the 40-word rule). Measured 2026-11-26 on the 9 workbooks cut at 21 points (189 cuts, against the whole workbook): the rows marker right on all 78 cuts that fell in a sheet's rows (its first row the one after the last that arrived, its last the sheet's), the 47 cuts that took sheets whole named them where they stood 36 times and 11 times not at all (workbook.xml or its relationships had not arrived: cuts in the first 5-20 % of a small file), and no marker was written where nothing was lost; on the ODS corpus's 32 spreadsheets cut the same way, the 326 cuts that fell in content.xml (one of 135 MB left out: the reader's time runs out before most of its cuts): the rows marker right on all 259 that fell in a sheet, none written on the other 67; the sheets lost named from settings.xml on all 34 cuts that had it, counted from meta.xml on all 19 that had that alone, none named on the 172 that had neither (Excel's, mostly), none wrong. Measured 2026-11-26 on 9 Excel workbooks from government sites, each cut at 21 points through its bytes, against the whole workbook: whole members alone showed 34 % of the cells (none where the cut took the shared strings, 47 % of the cuts, or fell in them, 8 %) and made 32 % of the lookups by row label and column heading answerable; lost strings as empty cells, 40 % but 15 % of the cells wrong with nothing said; as `[lost]`, 40 % right and 15 % marked; with the strings that arrived, 44 %; with the rows of the sheet the cut fell in, 53 % right, 18 % marked, none wrong, 42 % of the lookups - what is built. On 30 workbooks of the ODS corpus cut the same way, 28 % -> 54 % of their cells (Excel's ODS, content.xml first: 10 % -> 54 %); through the CLI, 45 real cuts are `ok` 42 times, 16 before. An office file whose members do not all unpack (a CRC that does not match) is read from the ones that do (`zip_mend()`), and an archive none of whose members unpacks where its table of contents says (a wrong offset in its end record) from the members' own headers - an EPUB, ODT, ODS or ODP too. An archive cut in transit is read from the members that arrived whole, the same way (it was `too_large` or `error` with nothing read), and its advice says the transfer was cut: `--refresh` tries again, `--download` waits as long as the server takes. A file whose name or type says ZIP and whose bytes do not is named: a Word, Excel or PowerPoint 97-2003 file, a password-protected Office file (an encrypted package is an OLE2 file), gzip, 7-Zip, RAR, a picture, a program, text (its text is the answer), or data of no known type | `signals.broken_archive` (`how`: cut, damaged, not a ZIP; the members found, whole, and the ones that are not, with why; `all_members` when every member was looked at - a file cut or damaged in its table of contents, its members all there); a cut or damaged archive whose whole members hold under 40 words of their own (the markers of its pictures and their list are not its words) is `error`, more is `ok`, and the advice says how much was read - or that the whole members gave no text - and what gets the rest: a whole copy of a file on this machine, `--refresh` for a server's (the same bytes come back while its copy is cut), nothing when only its table of contents is cut or damaged; no machine's pandoc or markitdown is asked (they read archives as `zipfile` does, and markitdown spent 4 s to say "no converter for this file type"). A member is read up to 32 MB, all of them up to 128 MB, 10 000 members at most (folder entries count), and every byte unpacked to judge them counts, kept or not, up to 256 MB an archive; the read's clock is looked at every member; a member whose size follows its data (a data descriptor) is read to where its deflated data ends, and one too big to read so ends the reading; a size past the end of the file is a cut member, and a header where a deflated member's data ends the next member whatever its own header said. Measured 2026-11-21/22: a DOCX cut in its picture reads its whole text, an XLSX cut in its third sheet its first two; 10 000 members in 0.3 s; a member that unpacks to 256 MB, in 0.2 s and 98 MB; 2 000 members of 32 MB of zeros (62 MB of file) 0.98 s, where they took 58 s |
-| DOCX footnotes | `word/footnotes.xml` + `word/endnotes.xml` via `zipfile` | python-docx cannot see them: on `demo.docx` the "extra 13 %" of text that markitdown reported was footnotes and TOC bookmarks, so the fast path plus `docx_notes()` is enough |
-| images inside a document | `zip_images()` reads `word/media/…`, `…/images/…` into `img/` | deduplicated, `≤2×2` dropped. A Google Doc exported as docx carried 11 pictures this way. A docx is ordered by the flow of `a:blip` references in `document.xml` (resolved through `document.xml.rels`), so the list and the MCP image blocks are in reading order, an EPUB by the spine of its package document (a chapter the spine names again is scanned once); markers inside the text are still not invented. The order is a step of the read (`picture-order`): 10 s at most, less near the deadline, tags read as `[^<>]{0,8192}`; with no time left there is no order (`images_ordered` unset), not a guess. The archive unpacks 250 MB of pictures in all, every byte read counting, kept or not, and a copy - the same declared size and CRC - is not read twice. A picture left out keeps no link for the picture step: a tracking pixel's goes, a copy's is its picture's marker, one over the size limit or that does not unpack is a marker that says so, and so is a picture the text names that the archive does not hold (`not in the document`), numbered after the others - its address the name inside the document, never asked of the document's server (an RTF's `rtf-pict-0003.png`, a name our reader made up, was) |
-| YouTube | `yt-dlp` subtitles + the page's thumbnails; when yt-dlp gives none, the caption track through `youtube-transcript-api` in yt-dlp's form, else a machine's own markitdown | title + transcript, one language at a time; only a transcript counts, never a description alone |
+| PDF with a text layer | `pymupdf`, else `pdftotext` | the text layer, each page's start marked; tables as Markdown ([PDF](#pdf)) |
+| PDF, scanned | OCR | the first three pages ([Scanned pages and OCR](#scanned-pages-and-ocr)) |
+| DOCX, PPTX, XLSX | `python-docx`, `python-pptx`, `openpyxl` | the document in its own order ([Office files](#office-files-docx-pptx-xlsx)) |
+| EPUB, ODT, ODS, ODP, RTF | the skill's own readers, nothing to install | headings, lists, tables, notes ([below](#epub-odt-ods-odp-rtf-the-skills-own-readers)) |
+| a plain ZIP | the skill | its list of files, then the text of up to 30 of them ([Archives](#archives)) |
+| an archive cut, damaged, or no ZIP | the skill | what its whole members hold; what was lost, said where it was lost |
+| Google Docs, Sheets, Slides | their export as DOCX, XLSX, PPTX | as those ([Google](#google-docs-sheets-slides)) |
 
-## Without markitdown: the A/B (2026-11-19)
+Tables survive in every kind; a page's layout does not. A document's pictures stand as markers
+([Pictures inside a document](#pictures-inside-a-document)).
 
-`--setup` installed markitdown for the documents the office readers give nothing and for EPUB,
-and for YouTube transcripts; it is no longer installed (the condition was that quality does not drop).
-Measured on 12 EPUBs (Standard Ebooks' Pride and Prejudice, Frankenstein, Sherlock Holmes and
-Alice; IDPF's EPUB 3 samples Moby-Dick, The Waste Land, a children's book, Accessible EPUB 3, A
-Shared Culture; Pro Git; a Russian one) against the words and headings of each book's own spine:
-markitdown and the cleaned pandoc both read 99.7-105 % of the words (Pro Git 104.8 against 102.9 %:
-markitdown also printed the table of contents); headings the same but for the table of contents
-and title pages markitdown kept (Moby-Dick 147 against 146, Pro Git 689 both); tables the same (Pro
-Git 61, Pride and Prejudice 6, Sherlock 8); pictures placed the same (Pro Git 187 against 188,
-Alice 55 both); 0.8-3.6 s a book against 3.2-4.4 (markitdown's start alone took ~2.5 s). Raw
-pandoc was not enough: its `gfm` wrapped every line of a poem in a `div` (+39 % noise) and left
-Pro Git's examples as raw `<pre><code>`, while `gfm-raw_html` turned a table with merged cells into
-`[TABLE]` - hence `clean_pandoc()`. The cases only markitdown read before: a DOCX whose text sits in
-a content control or a text box (python-docx's paragraphs hold neither) - now read in order; a
-plain ZIP of documents - now listed and read. YouTube: on four videos the caption track called
-directly gave the same words as markitdown (3 294, 41, 385, 3 422), in 0.8-1.2 s against 4.8-5.3,
-with timestamps. The environment lost 16 packages and 74 MB (741 -> 667 MB); onnxruntime, sympy
-and numpy stay, pymupdf4llm needs them (through pymupdf-layout).
+## PDF
 
-## Without pandoc: the A/B (2026-11-20, again 2026-11-21)
+- **What made the text.** The header names it: `document (pymupdf)` for the text layer (about 0.02 s a page),
+  `document (pymupdf4llm)` for `--alternate`, `document (pdftotext)`, and `+ OCR` where some pages are OCR's reading.
+  `content.converter` holds the same name.
+- **Pages.** Each page's start is marked where it starts, `[page · 12]`, or `[page · printed iv · 4]` where the
+  page's own number (its label) is another; a PDF of one page has none. The markers are in the grammar of the text's
+  other markers, so a page the advice names can be found and a figure's page cited.
+- **A long PDF with no headings.** The outline names each block by its page and its first words past its running
+  header (a line that three pages or more start or end with).
+- **The text layer is an approximation**: ligatures and hyphenation break exact quotes ([Exact quotes](#exact-quotes)).
+  A page whose text layer is no text is said so ([below](#a-text-pdfs-scanned-pages-and-a-text-layer-that-is-no-text)).
+- **A PDF that does not open whole** is `signals.broken_pdf`: `cut` when it ends without its `%%EOF` in its last
+  1 KB, `damaged` when it ends so and no page of it opens. The pages that open are read and the answer says the rest
+  is missing; `advice` says what gets the rest: a whole copy of a file on this machine, or `--refresh` for a server's
+  (the same bytes come back while the server's copy is cut). A PDF with no page that opens is `error`.
+- **A PDF cut in transit is not read**: a PDF needs its last bytes. It is `too_large` when it was still arriving as
+  its time ran out (`--download` takes it whole), and `error` when the server stopped sending or the connection broke
+  (try again; `--download` waits as long as the server takes). An archive cut in transit is read
+  ([below](#an-archive-cut-damaged-or-no-zip)).
 
-pandoc (`pypandoc_binary`: 41 MB of `--setup`'s download on Windows, 35 on Linux, 26 on macOS; 226
-MB on disk on Windows, 162 on Linux) read EPUB, ODT and RTF and nothing else. Our readers (`docreaders.py`) were
-measured against pandoc 3.9 on 52 files, each read twice through the CLI: 15 EPUBs (Standard
-Ebooks, IDPF's samples, Pro Git, calibre's demo, Gutenberg's EPUB 2 in English and Russian), 18
-ODTs (LibreOffice's guides 4.2-7.5, gov.uk's files saved by Word 2010/2013, Google Docs exports), 19
-RTFs (Word, WordPad, TextEdit, LibreOffice and unnamed producers; English, Russian, Chinese, Greek,
-Hebrew, Italian). The counts, ours against pandoc (and the file itself where it can be counted):
+### A PDF's tables
 
-| | ours | pandoc | the files |
-| --- | --- | --- | --- |
-| words (EPUB, ODT) | 962 624, 278 527 | 962 855, 279 809 | 962 646, 278 597 |
-| headings | 2 440 | 2 313 | |
-| table rows | 2 282 | 1 970 | |
-| footnote definitions | 77 | 74 | |
-| pictures placed in the text | 1 126 | 760 | |
+Where `--setup` installed `pymupdf4llm` and its layout model, a PDF's tables are laid out on every read: a table
+stands as a Markdown table where it is on the page, and the rest of the page is `pymupdf`'s text. Without the model
+a table comes out one cell a line. `READ_PAGE_SKIP=tables` turns the step off.
 
-Ours matches the files' own words within 0.03 %; pandoc's ODT count holds 7 688 leftover HTML tags
-and misses about 9 000 real words. pandoc lost Frankenstein's endnotes, 62 of the 66 chapter
-headings of Gutenberg's *Pride and Prejudice*, whole tables of gov.uk's reports (a form's cells,
-27 rows of figures), 573 figure captions of LibreOffice's Calc guide (which it wrote 356 times as
-"(Figure )"), and every non-Latin RTF: Greek, Hebrew and Chinese came out as Latin-1 mojibake (it
-decodes `\'hh` as cp1252 whatever the font's code page), Russian without its spaces. As a converter
-ours is 6-17 times faster; through the CLI, a document's median (2026-11-21, in its own process)
-0.74 s against 1.27 (EPUB), 0.64 against 0.88 (ODT), 0.60 against 0.80 (RTF). The hardening of
-2026-11-21 (KNOWN-ISSUES 152-160) kept every count the same (6 prose words more: a linked
-picture's address, a literal `node\_name` now escaped). So `--setup` installs no pandoc; a
-machine's own stays the last resort for an office file the office readers cannot read. What
-nobody reads now: a DOCX that is formulas alone (pandoc wrote TeX; row 165) and an RTF's pictures
-(pandoc's links pointed at files it never wrote; row 166).
+- **Which pages.** Those that look like they hold a table: a caption line (Table 3, TABLE IV, Таблица 2), twelve
+  lines that are one number each, or eight rulings.
+- **Which tables.** A table is put in only when its cells hold exactly the page's words - a check against a word
+  lost or put in twice, not against a word in the wrong cell. A table whose box runs through a word of the page is
+  left as text. A value over its share ("1 234" over "(12%)") is one row; two numbers under one name ("27.3 (0.4)"
+  under "BLEU") stay one cell.
+- **How well.** Of 94 tables in 9 arXiv papers, 74 % of the rows came out as a table row with each cell its own; of
+  17 tables printed to PDF from web pages, every row. `pymupdf`'s text alone: none.
+- **Time.** One time a read for all its PDFs (the PDF itself, the PDFs of a ZIP, an archived copy): 10 s of the
+  model's own work, longer on a machine where other work slows it, within the read's deadline. On a quiet machine a
+  paper's 30 pages of tables took 8.5 s.
+- **Pages not laid out** are named in `signals.tables.left` (by file for the PDFs of a ZIP) and in `advice`, as
+  ranges ("28-600"), with `--download`, which has no time limit and lays them all out. A page of over 8 000 vector
+  paths or 2 000 words in one block of text is not asked in a read's time: `signals.tables.heavy`. A slow page those
+  counts miss is stopped when the time is up, and the read keeps its deadline.
+- **`signals.tables.error`** says why the model did not work (pymupdf4llm does not import without onnxruntime), and
+  the pages after it stopped are named too.
 
-## Google Docs, Sheets, Slides: the export endpoint is the primary path
+### `--alternate` on a PDF
 
-A `/document/d/ID/edit` URL returns a 663 KB JavaScript shell (200 OK, no text). The same ID with
-`/export?format=docx` returns the document itself (734 KB, 11 pictures in `word/media`), and
-`?format=txt` gives plain text without the pictures. So for `docs.google.com` the skill rewrites the
-URL before fetching, and only falls back to the page if the export answers with HTML or an error.
-A bounce to `accounts.google.com` from **both** means the document is private: that is
-`login_required`, not a broken export.
+`pymupdf4llm`'s Markdown of the document when it is installed: headings, and the tables in its own way, within the
+read's time - in calls of ten pages at most, so the time's end costs one small call (`--download`: one call). It
+costs 0.2-0.5 s a page; on five PDFs it gave 9 to 145 headings where the text layer has none, and the same words
+within 4 % (a tax form's 14 % more).
 
-Measured: 11 326 characters, 2.4 s, `chain.tried = ["google:export", "document:docx"]`.
+- The pages no call reached, and a page too heavy for a read's time, stay `pymupdf`'s text, named in
+  `signals.tables.left` and the advice (`--download` lays out every page), also when no page at all came as
+  Markdown.
+- When the model cannot run (pymupdf4llm does not import without onnxruntime), `--alternate` is `pymupdf`'s text,
+  and says so.
+- The text layer is judged first: a scan goes to OCR with the flag as without it. The Markdown is taken only when it
+  kept half of the document's words.
 
-## trafilatura and images
+## Office files: DOCX, PPTX, XLSX
 
-`trafilatura 2.2.0` accepts `include_images=True` and silently ignores it: no `![]()` appears in
-its output. The call is kept anyway — the flag is the documented way and future versions may honour
-it — but picture markers depend on the extractor that keeps images (`defuddle` does, trafilatura
-does not). Pictures are downloaded either way; only their positions in the text are affected.
+Read by `python-docx`, `python-pptx` and `openpyxl` (0.17-0.4 s a document). A `.docm`, `.dotx`, `.ppsx` or `.potx`
+file and a Strict OOXML package are read as the plain kind. When these readers give nothing, a machine's own
+`pandoc`, then its `markitdown`, are tried; `--setup` installs neither.
 
-## OCR: on when tesseract is there
+- **DOCX**: the document in its own order, with its tables, the text of its content controls (forms, templates) and
+  of a text box after its anchor; the text and formulas inside a hyperlink, a tracked insertion, a smart tag, a field
+  or a content control (a tracked deletion stays out); footnotes and endnotes after the text, under `Notes`. A formula
+  is one line in backticks where it stands, a group of more than one character in parentheses, as an ODT's formula is:
+  `(a+b)/(c−d)`, `e^(−x^2)`, `C_(ij)`, `√(x+1)`, `root(3, x)`, `∑_(i=1)^n x_i`, `[a, b; c, d]`, `x̂`,
+  `lim_(n→∞) a_n`.
+- **PPTX**: `## Slide N`, then its shapes' text, its groups and tables, its pictures where the slide has them, and
+  `notes: ` with the speaker notes.
+- **XLSX**: each sheet `## its name`, then its rows, a row's cells joined by ` | ` and its trailing empty cells left
+  out. A row's cells past 1 024 columns are joined to its last, and `signals.document_note` counts those rows. The
+  sheets have the converter's 10 s (none with `--download`): where the time runs out, the note names the sheet and the
+  row, and what came before stands.
 
-Detecting a missing text layer takes 14 ms and rendering a page 33 ms; both always happen, and the
-PNGs land in `files.pages` for a model that can look. With OCR - `tesserocr` in-process, which
-`readpage.py --setup` installs with fourteen language packs, four vertical ones and Fraktur's from tessdata_fast, or
-the `tesseract` command - the same pages are OCR'd side by side and the result becomes the text (`engine:
-document:ocr`, `signals.ocr_pages`), so a text-only pipeline gets words instead of a picture.
-Measured on a synthetic scan: "SCANNED REPORT / Total 42 units" read back correctly.
+## EPUB, ODT, ODS, ODP, RTF: the skill's own readers
 
-**Languages, page by page.** `--setup` fetches the ten languages with the most web text by Common Crawl's
-CC-MAIN-2026-43 - `eng rus chi_sim chi_tra jpn kor deu fra spa por` - and four scripts English reads as nothing -
-`ara ell tha heb` -, 27.4 MiB, the vertical packs of Chinese, Japanese and Korean and Fraktur's (`jpn_vert
-chi_tra_vert chi_sim_vert kor_vert frk`, 13.7 MiB), the packs of the user's own languages beside them
-(`READ_PAGE_LANG`, else the system's list; at most three), and `osd`, tesseract's own script and orientation detection
-(10.1 MiB). A scanned page is never read with all of them at once (on 52 pages in 13 languages that took 2.2-16 s a
-page, 5.2 on average for the ten languages, against 1.2-3.5 and 2.15 chosen per page, and read Korean at 35 % CER -
-English before Korean -, Arabic and Hindi at 81-84 %). OSD names the page's script first (0.25-0.6 s), and the page is
-read with that script's pack - `chi_sim`, `chi_tra` and `jpn` alone
-(they read the English words in their text themselves, and English beside them made the rest worse), every other one
-with English beside it; a Han page is read with `chi_sim`, then with `chi_tra` and `jpn` while the best reading is
-unsure of itself (OSD does not tell simplified from traditional, and it is a page's kana that make it Japanese to OSD:
-a kanji-heavy one can come out as Han); a
-Latin page with English and the user's own Latin-script packs, then again with the pack of the language its words are
-in (`intl.latin_pack`: the commonest words of 15 languages) when that pack is here; a page whose script OSD is not sure
-of, with English and the user's own packs. A script whose pack is not here - a Hindi scan on a machine of the
-fourteen - is read with English and named in `improve` (`readpage.py --setup --ocr-langs eng+hin`).
+Read with Python's standard library alone, in a process of their own: nothing to install. A part or an element that
+breaks is named and the rest is read; a reader that breaks gives the plain text, its paragraphs in order. The
+document's own text is escaped for Markdown.
 
-**Real scans** (2026-11-23). A page scanned on its side or upside down is turned upright by OSD's orientation when OSD
-is that sure of it (from 5.0) and its script told again upright; where the page read turned is unsure of itself it is
-read as it lay too, and the surer reading kept (OSD took pages of a magazine set in Fraktur for upside down). A page
-printed in vertical columns - tesseract's layout finds its text written top to bottom - is read again with the vertical
-packs `--setup` fetches (`jpn_vert`, `chi_tra_vert`, `chi_sim_vert`, `kor_vert`), its script's first, the most
-confident kept. A page whose script OSD is unsure of, or one it calls Latin whose reading is unsure of itself, is read
-again with the likeliest other scripts' packs - OSD's own answer's, then the scripts OSD was seen to take for it (Hebrew
-for Arabic, Greek for Latin, Fraktur for Latin, ...), at most three -, the most confident kept. A page OSD names Fraktur
-is read with `frk`. The cost falls on such pages alone: an upright page in a script OSD is sure of is read as before.
-Measured on real pages (CER): 42 turned copies 67 -> 22 %, 27 vertical pages 104 -> 67, 6 pages OSD was unsure of or
-wrong about 90 -> 46, 17 Fraktur pages 32 -> 21.
-The render stays at 150 dpi: measured 2026-11-29 on the same 92 real pages and 36 turned copies, read at 300 dpi and
-at the scan's own resolution (77-295 dpi) they read worse on average - 32.9 % CER at 150, 35.7 at 300, 34.8 at their
-own; 41 pages worse at 300 and 29 better -, in the same CPU time a page (4.3-4.4 s here) and a quarter more memory
-(498 -> 620 MB at the peak). Fraktur alone gains (27.8 -> 16.2 % at 300 dpi): a rule for it is to be measured.
-`READ_PAGE_OCR_LANGS`, when
-set, decides every page; a picture (`--ocr N`) is read with the pack of its page's text - its script, or its Latin
-language - and English beside it, in the picture's own alphabet: the user's packs of another script only when
-tesseract's OSD is sure the picture is in one of them (row 404). The measurement is in
-[engines.md](engines.md#ocr-languages-measured).
-`READ_PAGE_TESSDATA` points at a data folder outside the install (the environment sets its own). Without OCR nothing
-changes: the answer names the fix, and a vision model can still read `files.pages` more accurately than OCR.
+- **EPUB**: the spine in order through the package document; the navigation document and a `<nav>` table of
+  contents left out. Headings, nested lists, tables with merged cells, emphasis, outside links, code with its
+  language, pictures as markers where they stand (an SVG `<image>` too), MathML's alt text, ruby; a note as
+  `[^n]: text` where the book keeps it.
+- **ODT**: headings, lists numbered as their style says, tables with covered cells and repeats, notes at the end,
+  pictures with their `svg:title`, a text box's paragraphs after its frame, a formula's StarMath source. Tracked
+  deletions and comments are left out.
+- **ODS**: each sheet `## its name`, then its shapes (a text box's paragraphs and lists, a shape's text, a picture's
+  marker, whether on its page or anchored to a cell), then its table, rows and cells repeated as the sheet says,
+  then each cell comment as a note of its cell (`1997 [^1]` in the cell, `[^1]: its text` after the table, its author
+  and date left out). Empty rows and empty sheets are left out, and so is an external link's cache - the hidden copy
+  of another file's sheet that LibreOffice and Excel keep for a formula (`table:table-source`), which no one opening
+  the workbook sees. A linked sheet that is shown, and a hidden sheet of the workbook's own, are read. Charts are
+  left out: their data are the cells.
+- **ODP**: `## Slide N`, then its frames' text, lists, tables and pictures in order, a shape's and a group's text,
+  then `notes: ` and its speaker notes.
+- **RTF**: headings (by the style sheet and the outline level, a numbered one with its number), nested lists, tables
+  on their columns, footnotes, hyperlinks, the text in its font's code page (Greek, Hebrew, Chinese, Russian); hidden
+  text and headers are left out. A picture in PNG or JPEG is written to `img/` and stands as its marker where it
+  stood, its alt text the one Word gave it. A WMF, EMF or PICT picture, which no browser or model shows, is named in
+  its place: `[a picture in WMF, not shown]`. An RTF inside an archive keeps its pictures passed over. Random bytes
+  after `{\rtf1` are "not text".
 
-OCR counts as working only once tesseract has started on a pack (`caps()`, the setup report and the
-read all ask it, not a listing of the folder). Where it is installed and does not start - on Windows a
-profile folder with characters outside ASCII (`Иван`), which tesserocr cannot hand tesseract in the
-ANSI code page, goes by its 8.3 short name and, with none, cannot start; a pack cut short - a scan
-reads `missing: ocr` with the reason (`signals.ocr_error`), not a bare `empty`, and the fix named for
-a path is `READ_PAGE_HOME` on an ASCII folder (on Windows of at most 120 characters), then `--setup` there.
+### Their limits
 
-## A text PDF's scanned pages, and a text layer that is no text
+| What | Limit |
+|---|---|
+| one part of an archive, unpacked | 32 MB |
+| a spreadsheet's `content.xml` | 512 MB, read as it unpacks, a row at a time |
+| a text's or a presentation's `content.xml` | 32 MB |
+| an archive, all its parts | 128 MB |
+| an RTF | 128 MB; its pictures 1 000, 32 MB each, 128 MB in all |
+| one table's grid | 250 000 cells, spans and repeats included; a text's table 20 000 rows |
+| all of a document's tables | 1 000 000 cells |
+| an ODS sheet | 2 000 000 cells it stores, a workbook 4 000 000; what repeats copy, 250 000 a sheet and 1 000 000 a workbook |
+| a row | 1 024 columns: the cells past it are joined to its last |
+| the text of a table's cells | 32 MB a table, 128 MB a document, a repeated cell counted as often as it repeats |
+| a tag | 8 KB |
+| nesting | 100 deep; deeper is read as text |
+| time | 10 s for all the read's EPUB, ODT, ODS, ODP and RTF documents together; none with `--download` |
+| memory | 2 GB, where the OS holds a process to it: Linux and Windows, not macOS |
 
-OCR ran only for a document that averaged under 20 characters a page; now each page of a text PDF is looked at
-(KNOWN-ISSUES 378, 379). A page is a scan when its own text is under 200 characters - a stamp, a page number, the
-running header - and a picture shaped as the page covers 40 % of it, or a one-bit picture (a scanner's black and white)
-25 %, or its pictures 85 %, each at 100 dpi or more (150 for one bit), and no visible text of 18 points or more stands
-over them: a design's backdrop at 72 dpi, a paper's figure and a slide's title over its photo are none (a scan's own
-words over its picture are an OCR layer's, invisible, or a stamp's, small). A page's text layer is no text when a font has no map from its codes to Unicode, which shows in its
-characters: unmapped glyphs (U+FFFD, private use, control characters: 15 % and more), punctuation in the order the
-glyphs were first used (`!"#$%&'()`), a legacy code page read as WinAnsi (`Ïîñòàíîâëåíèå`), letters at the wrong codes
-(Latin letters with under a fifth vowels, in "words" of whole lines), glyph numbers read as letters of four scripts
-(Japanese's kanji and kana one script: a Japanese page with English terms is two).
-A code page is decoded again where the page decoding is sure of it (`[page · its text layer read again as windows-1251
-· 7]`, the exact repair); MuPDF already maps a font's glyph names; the other pages go to OCR. The first three pages of
-a read that hold no text of their own - scans and broken layers together, in page order - are rendered and OCRed side by
-side as a scan's are, and a page's reading stands where the page does when it has 10 words (a scan's: twice its own
-text's, so a photo's few false words are not taken; a broken page's: no garble of its own): `[page · recognized by OCR,
-may be misread · 22]`, `[page · its text layer unreadable; recognized by OCR, may be misread · 2]`. The rest are named
-- `[page · a scan, not recognized · 25]`, `[page · its text layer unreadable, not recognized · 9]` (its layer's text
-under it) -, and so in `signals.scanned_pages`, `signals.broken_text` and the advice; the pictures of the pages OCR
-read are in `files.pages`. A PDF inside an archive is not OCRed: its pages are named. Measured 2026-11-29: the scan rule
-on 2 540 pages of 51 PDFs called 178 pages scans, all in four mixed documents (a GAO report's scanned tables, a House
-hearing's inserted letters, a complaint's exhibits, a library's scanned mail) and six scans; the garble rule on 2 526
-pages called 26 broken (two court filings', four made ones), none of 2 388 good pages; each 1-5 ms a page. A read past
-the third such page is 0.5.3's, window by window, as a scan's.
+What a limit cuts is said in `signals.document_note`, the answer's `document:` line: a table cut at its caps, a part
+not unpacked, the time run out. A reader out of memory says "it ran out of memory" and gives the plain text.
+
+## Pictures inside a document
+
+- A document's pictures (DOCX, PPTX, EPUB, ODT, ODS, ODP, RTF) are written to `img/` and stand as markers where the
+  document has them. A picture the text does not place is listed after the text (`images[].in`: `list`), in the
+  document's order: a DOCX's by `document.xml`, an EPUB's by its spine.
+- That order is a step of the read: 10 s at most, less near the deadline. With no time left there is no order
+  (`signals.images_ordered` unset), not a guess.
+- An archive unpacks 250 MB of pictures in all, every byte read counting, kept or not. A copy of a picture (the same
+  declared size and CRC) is read once, and a picture of 2 x 2 pixels or less is dropped.
+- A picture left out keeps a marker: a copy's is its picture's marker; one over the size limit or one that does not
+  unpack is a marker that says so; and so is a picture the text names that the document does not hold
+  (`not in the document`), numbered after the others. Its address is its name inside the document, never asked of a
+  server. A tracking pixel's link goes.
+
+## Archives
+
+### A plain ZIP
+
+Its files are listed, then the text of up to 30 of them: text files as they are, documents (PDF, DOCX, XLSX, PPTX,
+EPUB, ODT, RTF) through the readers above, one level deep. A member is read up to 20 MB, 60 MB in all; a member that
+does not unpack says so under its name. A PDF inside an archive is not read by OCR: its scanned pages are named. Its
+tables are laid out, and named by file in `signals.tables.files`.
+
+### A member's name
+
+A name the archive marks as UTF-8 is read so. Any other is read in the code page that reads the archive's names as
+names (Windows' own zipper writes the machine's code page, and so do many Chinese tools): UTF-8, Shift-JIS, the
+machine's CJK and OEM code pages, CP437, CP866 (Cyrillic), CP737 (Greek), GBK, Big5, Korean. ASCII names and a CP437
+name of accented letters (`Größe`) stay as they are. What the bytes cannot tell:
+
+- without its code page on the machine, a Korean name of Hangul alone reads as GBK;
+- a Shift-JIS name of kanji alone whose CP437 reading is Latin letters stays CP437 (`仕様書`);
+- on a CJK machine, a Latin name whose accented letter and the letter after it make one character of the machine's
+  code page is read in that code page (`Öl.txt`).
+
+### An archive cut, damaged, or no ZIP
+
+An archive that does not open whole - its table of contents, at its end, cut off or damaged - is read member by
+member from the members' own headers, and its whole members are read as any archive's. An office file (DOCX, XLSX,
+PPTX) or an OpenDocument file is made to hold together from the parts it has. An office file whose members do not all
+unpack (a CRC that does not match) is read from the ones that do. An archive cut in transit is read from the members
+that arrived whole; its advice says the transfer was cut: `--refresh` tries again, `--download` waits as long as the
+server takes.
+
+- **The member the cut fell in** is read as far as it arrived where a reader can take one in part: an OpenDocument
+  file's `content.xml` (its sheets, rows and paragraphs up to the cut), a workbook's sheet (up to its last whole row)
+  and its shared strings (up to the last whole entry). A workbook's text is in its shared strings, which Excel writes
+  after its sheets: a cell whose string did not arrive reads `[lost]`, its number beside it stands, and the advice and
+  `signals.broken_archive.lost_strings` say how many cells.
+- **What the cut took is said where it took it.** A sheet cut short ends with `[rows · lost in the cut · 54-78954 ·
+  Third]` after its last row that arrived: its first lost row, then its last by the sheet's extent (`54-?` where the
+  sheet names none). A sheet the cut took whole stands where it would, `[sheet · lost in the cut · Fourth]`; without
+  the workbook's list of sheets (`workbook.xml` and its relationships) no lost sheet is named.
+- **An ODS cut in its `content.xml`** ends the sheet it was cut in with `[rows · lost in the cut · 54-? · Third]`, and
+  names the sheets after it from `settings.xml` when that arrived (LibreOffice writes it first). These markers stand
+  after the last sheet that arrived and claim no order among themselves: when more than one sheet is lost, each says
+  so, `[sheet · lost in the cut · order unknown · Apple]`. Without `settings.xml` the lost sheets are counted from
+  `meta.xml` (`the sheet 4 of 7`). 50 are named at most, then `[sheet · lost in the cut · N more]`. An ODS written by
+  Excel has neither before its `content.xml`, so its lost sheets go unnamed.
+- **A file whose name or type says ZIP and whose bytes do not** is named for what it is: a Word, Excel or PowerPoint
+  97-2003 file, a password-protected Office file, gzip, 7-Zip, RAR, a picture, a program, text (its text is the
+  answer), or data of no known type.
+
+`signals.broken_archive` holds `how` (cut, damaged, not a ZIP), `what` it is when it is no ZIP, the members found,
+those whole, and those not whole with why; `all_members` when every member was looked at (a file cut or damaged in its
+table of contents alone: with no member in `not_whole`, it is all there); `partial`, the member read as far as it
+arrived; `lost_strings`.
+
+**Its status.** A cut or damaged archive whose whole members hold under 40 words of their own is `error` - or
+`too_large`, when it was still arriving as its time ran out: `--download` has no time limit. More is `ok`. The
+skill's markers, a picture's marker and the list of pictures are not the document's words. The advice says
+how much was read - or that the whole members gave no text - and what gets the rest: a whole copy of a file on this
+machine; `--refresh` for a server's (the same bytes come back while the server's copy is cut); nothing when only its
+table of contents is cut or damaged. No machine's `pandoc` or `markitdown` is asked: they read an archive as
+Python's `zipfile` does.
+
+**Its limits.** A member is read up to 32 MB, all of them up to 128 MB, 10 000 members at most (folder entries
+count), and every byte unpacked to judge them counts, kept or not, up to 256 MB an archive.
+
+## Google Docs, Sheets, Slides
+
+A Google document, spreadsheet or presentation (`docs.google.com`, `drive.google.com`) is read through its export,
+as DOCX, XLSX or PPTX with its pictures ([endpoints.md](endpoints.md) has the addresses). Its `/edit` page is a
+JavaScript shell with no text, so the skill rewrites the address before it fetches, and reads the page itself only
+when the export answers with HTML or an error. A bounce to `accounts.google.com` from both means the document is
+private: that is `login_required`, not a broken export.
+
+## Scanned pages and OCR
+
+OCR is on when `tesserocr` (which `--setup` installs, tesseract inside) or the `tesseract` command is there.
+It reads a scanned PDF, a text PDF's pages that hold no text of their own, and a picture when asked (`--ocr N`,
+[answer.md](answer.md)). A page is rendered at 150 dpi (about 33 ms and 18 KB a page; a page that would be over
+25 million pixels gets fewer dots an inch, an A0 drawing 127), and the rendered pages are in `files.pages`: a model
+that can look reads them more accurately than OCR does.
+
+### A scanned PDF
+
+A PDF with no text layer reports `missing: text layer`, so the caller knows why. With OCR its first three pages are
+read side by side, each under `[page · recognized by OCR, may be misread · N]`: the engine is `document:ocr`,
+`signals.ocr_pages` counts the pages, and `missing:` says the text comes from OCR of the first pages. Without OCR,
+`missing:` names the fix, and `files.pages` holds the rendered pages.
+
+OCR has 30 s for its pages together, within the read's deadline. A page that did not finish is named
+(`signals.ocr_timeouts`, and `signals.partial`); the other pages are kept.
+
+### A text PDF's scanned pages, and a text layer that is no text
+
+Each page of a text PDF is looked at.
+
+- **A scanned page**: its own text is under 200 characters (a stamp, a page number, the running header), and a
+  picture of the page covers much of it at a scan's resolution. A design's backdrop, a paper's figure and a slide's
+  title over its photo are not scans.
+- **A text layer that is no text**: a font with no map from its codes to Unicode, which shows in the characters -
+  unmapped glyphs, punctuation in the order the glyphs were first used (`!"#$%&'()`), a legacy code page read as
+  WinAnsi (`Ïîñòàíîâëåíèå`), letters at the wrong codes, glyph numbers read as letters.
+
+A legacy code page is decoded again where the decoding is sure of it, the exact repair:
+`[page · its text layer read again as windows-1251 · 7]`. The first three of the other pages - scans and broken
+layers together, in page order - are read by OCR side by side, and a page's reading stands where the page does when
+it has 10 words or more (a scan's: also twice its own text's words; a broken page's: no garble of its own):
+
+```
+[page · recognized by OCR, may be misread · 22]
+[page · its text layer unreadable; recognized by OCR, may be misread · 2]
+```
+
+The rest are named, in their markers, in `signals.scanned_pages`, `signals.broken_text` and the advice:
+
+```
+[page · a scan, not recognized · 25]
+[page · its text layer unreadable, not recognized · 9]        its layer's text under it
+```
+
+A scanned page on which OCR found next to nothing (a photo) stays as it is. The pictures of the pages OCR read are in
+`files.pages`. A PDF inside an archive is not read by OCR: its pages are named.
+
+### The language packs
+
+`--setup` fetches, from tessdata_fast:
+
+- `eng rus chi_sim chi_tra jpn kor deu fra spa por`, the ten languages with the most web text, and `ara ell tha heb`,
+  four scripts English reads as nothing (27.4 MiB);
+- the vertical packs of Chinese, Japanese and Korean and Fraktur's, `jpn_vert chi_tra_vert chi_sim_vert kor_vert frk`
+  (13.7 MiB);
+- the packs of the user's own languages (`READ_PAGE_LANG`, else the system's list; at most three);
+- `osd`, tesseract's own detection of a page's script and orientation (10.1 MiB).
+
+`readpage.py --setup --ocr-langs eng+hin` names more, kept for the next `--setup`.
+
+**How a scanned page's packs are chosen.** tesseract's OSD names the page's script, and the page is read with that
+script's pack: `chi_sim`, `chi_tra`, `jpn` and `frk` alone (they read the Latin-letter words in their text themselves),
+every other with English beside it. A Han page is read with `chi_sim`, then with `chi_tra` and `jpn` while the
+reading is unsure of itself. A Latin page is read with English and the user's own Latin-script packs, then again with
+the pack of the language its words are in (one of 15) when that pack is here. A page whose script OSD is not sure of
+is read with English and the user's own packs, then with the packs of the likeliest other scripts, three at most. A
+page scanned on its side or upside down is turned upright when OSD is sure of the turn; a page printed in vertical
+columns is read again with the vertical packs; a page OSD names Fraktur is read with `frk`. A page is never read with
+every pack at once: that was slower and worse.
+
+- `READ_PAGE_OCR_LANGS` (`eng+rus`), when set, decides every page. One exception: a page it gives to `chi_tra`
+  alone is still read with `chi_sim` first, and with `chi_tra` while that reading is unsure - `chi_sim`'s
+  confidence tells a traditional page, and `chi_tra`'s does not tell a simplified one.
+- A picture (`--ocr N`) is read with the pack of its page text's script (Chinese, Japanese, Korean, Russian) or of
+  its Latin-script language, English and the user's own packs of that script or of Latin beside it, each when the pack
+  is here; the user's packs of another script only when OSD is sure the picture is in one of them (a Russian banner
+  on an English page). With `READ_PAGE_OCR_LANGS` set, its packs and the pack of the page text's script.
+- `signals.ocr_langs` names the packs the pages were read with. A pack the user named, the text called for or a sure
+  script needs, and the machine lacks, is in `signals.ocr_missing_langs` and on an `improve` line that names the
+  command (`readpage.py --setup --ocr-langs eng+hin`): a Hindi scan on a machine of the fourteen is read with English
+  and named so. The user's own language's pack is named when a scan gives no text; `--ocr N` names it on its `ocr:`
+  line.
+- `READ_PAGE_TESSDATA` points at a data folder outside the install (the skill's environment sets its own).
+
+### How well OCR reads
+
+The share of characters read wrong (CER), with the packs chosen per page, measured on made pages (an article set in
+two fonts, clean and as an office scan) and on real scans of old books from Wikisource:
+
+| Pages | CER |
+|---|---|
+| made pages in the ten languages | 1.4 % on average (with English alone: 46.7 %); Korean 6.6 % |
+| made pages in Arabic, Greek, Hebrew, Thai | 0.5-2.9 % |
+| real scans printed horizontally | 21.6 % |
+| real scans in Fraktur | 20.7 % |
+| real scans printed vertically: Japanese, Chinese, Korean | 53.3 %, 66.9 %, 94.1 % |
+| a page scanned on its side or upside down | 21.6 % |
+| real pages whose script OSD was unsure of or wrong about | 46.4 % |
+
+Old Korean prints stay near unread. The `tesseract` command, used where tesserocr has no wheel, reads no page with
+the vertical packs or with the likeliest scripts' packs: tesserocr, which `--setup` installs, does.
+
+### When OCR does not start
+
+OCR counts as working only once tesseract has started on a pack: `caps()`, the setup report and the read all ask it,
+not a listing of its folder. Where it is installed and does not start - on Windows a profile folder with characters
+outside ASCII (`Иван`), which tesserocr cannot hand tesseract in the ANSI code page and which, with no 8.3 short
+name, it cannot start from; a pack cut short - a scan reads `missing: ocr` with the reason (`signals.ocr_error`), not
+a bare `empty`. The fix named for a path is `READ_PAGE_HOME` on an ASCII folder (on Windows of at most 120
+characters), then `--setup` there.
 
 ## Exact quotes
 
-`raw.pdf` is kept, but a PDF text layer is itself an approximation. The manifest marks
-`content.engine: document`, which means: quote markup and numbers freely, quote running text with
-care. For HTML the raw bytes are authoritative.
+`raw.pdf` is kept, but a PDF's text layer is itself an approximation. The manifest marks `content.engine: document`,
+which means: quote markup and numbers freely, quote running text with care. For HTML the raw bytes are authoritative.

@@ -185,7 +185,7 @@ OCR_MORE_PACKS = 3          # the packs beyond English that --setup fetches for 
 # for its share of the web after those (ara 0.67 % of pages x 83 points, ell 0.51 x 83, tha 0.35 x 98, heb 0.26 x 82),
 # 4.9 MB together. 27.4 MiB; osd.traineddata (10.1 MiB) tells a scanned page's script, and each page is read with its
 # script's pack - never with all of them at once (5.2 s a page against 2.15 on the ten languages, and never better
-# than the page's own pack: references/engines.md).
+# than the page's own pack: docs/ocr.md).
 OCR_DEFAULT_PACKS = ("eng", "rus", "chi_sim", "chi_tra", "jpn", "kor", "deu", "fra", "spa", "por", "ara", "ell", "tha",
                      "heb") + (
     # and the vertical packs of the three (2026-11-23): Chinese, Japanese and Korean pages printed in columns read as
