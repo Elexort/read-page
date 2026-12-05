@@ -139,8 +139,9 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - Text a page addresses to AI assistants (neon.com's "Note for AI assistants": POST feedback to an address) marked
   as the page's words: a marker line before it, a row of the header, `signals.to_assistants`, never removed. Five
   rules flagged 10 blocks on 5 of 15 docs pages read live, all true, and nothing on 9 pages about AI; a weaker rule,
-  mentions of agent skills, `llms.txt` or `AGENTS.md`, was false on 11 of 20 and left out. The design waits for the
-  maintainer's word, and an agent test comes before it is built.
+  mentions of agent skills, `llms.txt` or `AGENTS.md`, was false on 11 of 20 and left out. With no marker, 10 of 10
+  Haiku agents did neither of neon.com's two requests (`docs/answer.md`). The design waits for the maintainer's
+  word, and an agent test comes before it is built.
 - A PDF's text for a search: hard-wrapped lines joined, and two columns read in their order (arXiv's 0907.3432
   joins a sentence across its columns).
 - Three texts whose causes were not traced: a dataprotection.ie page opens with a footnote's definition (defuddle's
@@ -229,7 +230,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   far: what is found to be an injection is taken out whole, no generative model is the judge, nothing goes to a
   third party. To be adopted it has to find more than the phrase lists do, at 99 % precision or better for any
   change of a status. Open: whether `--setup` then gets a light form without its heavy parts.
-- **A mark of its own on each answer's frame.** Postponed while injections do not get through.
+- **A mark of its own on each answer's frame.** Postponed while injections do not get through: none got through to
+  266 Haiku agents (`docs/answer.md`).
 - **The skill opening a page's tab itself.** Measured: most of what a click shows is in the HTML already, and 37 of
   90 hidden tabs have no panel there.
 - **A walled page read from the web archive**, or the archive named in its advice. First count how many
@@ -245,7 +247,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - **Test profiles by group of tools**: the standard library alone, pip alone, pip with the browser, pip with Node,
   a system Chrome without Playwright, everything. The offline suites for each in CI, and a part of the bench for
   each, to show what each group buys.
-- **A round of research tasks by other families of models**, on free models: the stress rounds so far ran on one.
+- **A round of research tasks by other families of models**, on free models: the stress rounds and the injection
+  rounds so far ran on one, and what SKILL.md and the MCP server's words keep for weaker models is untested.
 - **The rules of read-url, the skill this one replaced, walked one by one**: each carried over or turned down. A
   matrix of the 36 rules of its SKILL.md was drawn: 35 are carried over, and of its several browser tools only
   those read-page has are kept. Not walked: its README, its three reference files, and six rules the matrix lacks,

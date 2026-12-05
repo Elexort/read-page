@@ -46,6 +46,13 @@ A model that reads with the server alone never reads SKILL.md: it has the server
 - The descriptions say whose the words are, short, for the clients that drop the instructions: `read_url`'s that the
   text, the outline's headings and the pictures are the page's, `read`'s that the text is; the call under `next:` is
   always a read of the same page, with nothing after it.
+- Measured on 84 Haiku agents with the server alone (2026-12-01; these words against the four lines the instructions
+  were before, 4 or 5 agents a cell): no page's request was followed under either (`docs/answer.md`). With these
+  words agents searched `page.md` for a missing fact before reading on (4 of 4 in each of two tasks, where under the
+  old ones they read on, two of them first trying `grep` in a shell they did not have) and named the outline's
+  planted headings to the user as the page's words (5 of 5, against 0). Under the old ones agents turned `--refresh`
+  into `refresh=true` by themselves, so `in_tool_terms()` showed no gain on Haiku. Not measured: what an agent does
+  when its client gives up on a call before 58 s.
 
 ### The answer's rows in the tools' terms
 
