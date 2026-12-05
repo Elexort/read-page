@@ -87,7 +87,8 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 ## Planned, each measured first
 
 - Tabs made of radio inputs and CSS alone, button groups outside a table's header, the short panels of a tab box an
-  extractor drops.
+  extractor drops. Radio tabs were on 3 of the 34 pages of `docs/tabs.md`: pip's and Stripe's docs, which answered
+  in Markdown, where no rule on HTML reaches, and PyCharm's prices.
 - A scan's pack chosen by its language, not by its script alone: Ukrainian, Belarusian, Serbian, Bulgarian, Persian,
   Urdu. Turkish and Vietnamese in the choice of a Latin pack.
 - A Han scan is read with `chi_sim` first even for a user who named `chi_tra`, and with `chi_tra` only while that
@@ -233,7 +234,7 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
 - **A mark of its own on each answer's frame.** Postponed while injections do not get through: none got through to
   266 Haiku agents (`docs/answer.md`).
 - **The skill opening a page's tab itself.** Measured: most of what a click shows is in the HTML already, and 37 of
-  90 hidden tabs have no panel there.
+  90 hidden tabs have no panel there; its cost, its traps and what it would take are in `docs/tabs.md`.
 - **A walled page read from the web archive**, or the archive named in its advice. First count how many
   walled pages have a copy, how old it is, and whether the copy is the wall itself. For it: two of three models
   found the right answer in the archive by themselves. Against it: a copy is old, reads like the live page, and
