@@ -1,8 +1,8 @@
 # The test rig: what the suites' names do not say
 
-Read this before a pass of the suites, before an agent test under a harness's cut, before measuring what a harness
-shows of an answer, when a read hangs in a suite, before a run under another code page, and when a file written by
-one program is not seen by another. What a check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`.
+Read this before a pass of the suites, before measuring what a harness shows of an answer, when a read hangs in a
+suite, before a run under another code page, and when a file written by one program is not seen by another. What a
+check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`; tests with agents are in `docs/agent-tests.md`.
 
 ## Running the suites
 
@@ -25,7 +25,11 @@ options.
   a `defuddle` is dropped, and under WSL so is every folder of Windows (`/mnt/...`). With no suites named, it runs
   the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no Python, the venv is
   made from `--python`'s interpreter with the engines CI's offline job installs. That is the run under CI's oldest
-  Python: `--python <a Python 3.9> --venv <folder> --ci`.
+  Python: `--python <a Python 3.9> --venv <folder> --ci`. `--ci` does not hide a program that a read finds off
+  `PATH` (`_which()` in `scripts/readpage.py`): on Windows in `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`,
+  the user's Python `Scripts` folder and the Tesseract-OCR folders, which no `PATH` edit reaches; on Linux in
+  `~/.local/bin`, `/usr/local/bin` and a few more. The summary's head says whether a `defuddle` was still found. A
+  pass in CI's shape is one where it was not: on Windows with npm's `defuddle`, the pass under WSL.
 - `--setup` first runs `readpage.py --setup` into a new `READ_PAGE_HOME` in the temp folder, and the suites then run
   with that environment. Its output, time and size go to `OUT/setup.txt`, its `--caps` to `OUT/caps.json`; the
   folder is removed at the end (`--keep` keeps it).
@@ -113,25 +117,11 @@ words that must not be published (a name, a handle, a host) go on the command li
 repository, one a line. Most hits are the tests' own fakes; the reader decides. It reads only, and takes about three
 minutes on this repository's history.
 
-## A harness's cut, for agent tests
-
-`READ_PAGE_TEST_CUT` makes the skill cut its own answer the way a harness does, after the answer is built - the CLI's
-printed answer and the MCP result's text alike (its text blocks joined into one, its image blocks left out) -, so
-that a model can be taught to go on under each cut. `answer.harness_cut()` does it; the MCP server's `test_cut()`
-hands it the result's text.
-
-| Value | Harness | What is printed |
-|---|---|---|
-| `middle:8000` | Cline's SDK runtime | over N UTF-16 units, about half of N kept at each end, `...[truncated K chars]...` between (Cline's `truncateMiddleByChars`) |
-| `head:16384` | Zed | over N bytes, `Command output too long. The first K bytes:` and those K bytes (K <= N), cut at a line's end |
-| `tail:51200` | OpenCode | over N bytes, a `...output truncated...` line and the last N bytes, from a line's start |
-| `file:30000` | Claude Code | over N bytes, the whole answer in a file of the page's folder (the cache's prune takes it; the temp folder where there is none), and `Output too large (37.6KB). Full output saved to: <path>` with its first 2 000 characters |
-
-An answer under N, or a value that names no cut, is printed as it is; `--json`, `--probe`, `--probe-units` and MCP's
-`probe` and `probe_units` are never cut. The skill does not try to see its harness's cut itself (`DECISIONS.md`).
+## `next:` in every shell
 
 The contract suite runs an answer's `next:` command in every shell the machine has (cmd, bash or sh, PowerShell 5.1
-and 7): one check a shell.
+and 7): one check a shell. How the suite cuts an answer as each harness does is in `docs/agent-tests.md`, A
+harness's cut.
 
 ## The probes: what a harness shows, and what it counts
 
@@ -158,6 +148,13 @@ them.
   start takes 35 and each line's `\n` one more, so the last line seen before the gap says that many characters fewer
   than 3 984 stand before it.
 
+## The MCP server by hand
+
+`python -X utf8 tools/mcpcall.py [SKILL_DIR] '[["read_url", {"url": "..."}]]' [--init] [--python PY] [--env K=V]`
+starts a skill copy's server (this checkout's by default), initializes it, makes the calls and prints each result's
+text as a client hands it to a model, an image block as `[image]`. `--init` prints the instructions and each tool's
+description and arguments, with their lengths. It runs with no debug log and none of the paid readers' keys.
+
 ## A read that does not end
 
 A read that does not end in `tests/harness.py`'s `run_read` time is stopped with the stacks of its threads in the
@@ -170,6 +167,20 @@ waited for.
 thread to stderr (`faulthandler.dump_traceback_later`; while a page is read, stderr is the cache's `stderr.log`). The
 test harness sets it on Windows, where it cannot ask another process for its stacks, so that a read it has to stop
 says where it sat.
+
+## What a test can miss
+
+- A read started in the suite's own process has no `READ_PAGE_TESSDATA`, which `ownenv` sets for a read that goes
+  through the environment. Its OCR takes the system tesseract's packs, which may lack the one a check needs (Chinese,
+  on the machines tried), so a check of a Chinese picture passes or fails for the wrong reason.
+- `tests/sources.py` reads in its own process (`inproc()`), so the stacks `run_read()` reports are never taken there.
+  A hang's SIGABRT dump goes to fd 2, which the read has turned to its cache's `stderr.log`: under WSL in a `/tmp`
+  that is emptied when WSL stops.
+- A crash at a read's exit can hide from the debug log. The access violation of `KNOWN-ISSUES 405`, after the whole
+  answer was printed, came 18 to 19 times in 20 under Python 3.13.2 on one slow core, with no debug log and the cache
+  kept as a user has it. It never came with `READ_PAGE_DEBUG_DIR` set, which moves the read's end, nor under
+  3.13.18 (the cause is in `ddworker.Worker.close()`'s docstring). Such a fault is reproduced on one CPU, with no
+  debug log, under the Python the user has.
 
 ## Chinese, Japanese, Korean and Russian
 

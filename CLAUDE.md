@@ -20,9 +20,12 @@ the state file and the working papers included, is for anyone to read.
   nothing in `references/` links to it.
   - `docs/ci.md`: what each workflow runs and how a run is read. Read it when a run is red, and before changing a
     workflow or a `tools/ci_*` script.
-  - `docs/tests.md`: the parts of the test rig a suite's name does not show - running the suites, a harness's cut
-    for agent tests, the probes, the stacks of a read that does not end, a Python under another code page, what a
-    packaged Windows app sees. Read it before a pass of the suites.
+  - `docs/tests.md`: the parts of the test rig a suite's name does not show - running the suites, old code against
+    new on saved pages, the acceptance bench, the weak-laptop emulation and the other instruments of `tools/`, the
+    probes, the stacks of a read that does not end, what a test can miss, a Python under another code page, what a
+    packaged Windows app sees. Read it before a pass of the suites and before a measurement.
+  - `docs/agent-tests.md`: tests with small-model agents - the sandbox they run in, the stress round, a test of a
+    wording, an injection test, a harness's cut, free models through goose. Read it before any of them.
   - `docs/release.md`: what a pin of a version needs, and the order that has worked. Read it before a pin.
   - `docs/pins.md`: where each version `--setup` installs is pinned and how a pin moves; the frame fold's data
     file. Read it before moving a pin, and after changing the fold's rules.
@@ -34,9 +37,10 @@ the state file and the working papers included, is for anyone to read.
       `next:`, the blanking of a page's line that imitates them, redirects, the saved copy.
     - `docs/tabs.md`: what is marked as a tab, a section or a select, and which tab is shown.
     - `docs/documents.md`: how a document is recognised and converted - a PDF's tables and their processes, the
-      office readers and the skill's own, archives, a document's pictures, why no markitdown or pandoc.
+      shelved window and hybrid PDF reads, the office readers and the skill's own, archives, a document's pictures,
+      why no markitdown or pandoc.
     - `docs/ocr.md`: where OCR runs, a text PDF's scanned and garbled pages, how a page's packs are chosen, the
-      packs `--setup` fetches, the measurements.
+      packs `--setup` fetches, text in pictures (built, not merged), the measurements.
     - `docs/video.md`: the yt-dlp call, which subtitle track is read, the formats, yt-dlp's own update, what is
       not done for video.
     - `docs/languages.md`: a page's encoding, addresses outside ASCII, locales, programs with narrow arguments.
@@ -53,7 +57,7 @@ the state file and the working papers included, is for anyone to read.
   is git-ignored, so a contributor may keep a file of their own under that name.
 
 `tools/` holds what publishes the skill, what makes its locks and its fold, what CI's jobs run, and the instruments
-a developer runs by hand (`docs/tests.md` says how each is run).
+a developer runs by hand (`docs/tests.md` and `docs/agent-tests.md` say how each is run).
 
 A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the `KNOWN-ISSUES.md` table, which
 `DECISIONS.md` and `ROADMAP.md` replaced: `git show e4e3192:KNOWN-ISSUES.md` has every row whole. One that says

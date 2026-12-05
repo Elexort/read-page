@@ -10,7 +10,7 @@ A version is pinned once:
 - a stress round of a small model has run: several agents (Haiku), each on a different research question made up
   for that round, finding sources by web search and reading them only with the skill, each then answering a
   questionnaire on how the skill served it (what was missing, where it erred, whether a text looked whole or cut,
-  which advice it followed, what else would help). The round's questions and procedure live outside the repository.
+  which advice it followed, what else would help). `docs/agent-tests.md`, The stress round, says how it is run.
 
 Each finding is sorted at once: fixed now, a line of `ROADMAP.md`, or a line of `DECISIONS.md` when it is turned
 down.

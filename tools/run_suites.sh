@@ -10,8 +10,8 @@
 #   --venv DIR      run under the venv DIR; a DIR that holds no Python is made from --python's, with the engines CI's
 #                   offline job installs (.github/workflows/tests.yml). A leading ~/ is the home folder.
 #   --ci            as CI's offline job: no environment of the skill (READ_PAGE_HOME names a folder that is not
-#                   there), no defuddle (each folder of PATH that holds one leaves it), and `offline` when no suite is
-#                   named
+#                   there), each folder of PATH that holds a defuddle left out (a read may find one off PATH too,
+#                   as on Windows from npm: the summary's head says so), and `offline` when no suite is named
 #   --tree DIR      the tree whose suites run (default: the checkout this script lies in)
 #   --commit REV    run on REV's exact tree: `git archive REV` of the checkout, unpacked into a new temp folder
 #   --archive TAR   the same from a tar that `git archive` made (WSL, from a tar made on Windows)
@@ -133,9 +133,13 @@ if [ -n "$ci" ]; then
   [ "$nwin" = 0 ] || dropped="$dropped ($nwin folders of Windows, /mnt/...)"
   note "# as CI: READ_PAGE_HOME=$READ_PAGE_HOME (not there); off PATH:${dropped:- nothing}"
   "$py" -X utf8 scripts/readpage.py --caps > "$out/caps.json" 2>&1
+  # a read also looks for a program in folders off PATH (readpage._which: on Windows %APPDATA%\npm and others, on
+  # Linux ~/.local/bin, /usr/local/bin...), which no PATH edit reaches: say so when it finds defuddle, which CI has not
   note "# --caps: $("$py" -c 'import json, sys
-e = (json.load(open(sys.argv[1], encoding="utf-8")).get("env") or {})
-print("the environment used, " + str(e.get("python")) if e.get("used") else "no environment (" + str(e.get("why")) + ")")' \
+c = json.load(open(sys.argv[1], encoding="utf-8"))
+e, d = c.get("env") or {}, (c.get("cli") or {}).get("defuddle")
+print(("the environment used, " + str(e.get("python")) if e.get("used") else "no environment (" + str(e.get("why")) + ")")
+      + ("; defuddle still found at %s, off PATH: CI has none" % d if d else "; no defuddle"))' \
     "$(native "$out/caps.json")" 2>&1 | tail -n 1)"
 fi
 
