@@ -37,6 +37,28 @@ not stop it: a test that sets a `READ_PAGE_SKIP` of its own (`run_read(..., env=
 replaces the run's value, and its read goes on under the environment. A test that builds an environment in a
 `READ_PAGE_HOME` of its own still does so under `--ci`.
 
+## Old code against new, on saved pages
+
+A change to extraction or to the answer is measured on saved pages before it is adopted: what the old code and the
+new give on each page, and where they differ.
+
+    python -X utf8 tools/measure.py MODULE OLD CALL [DIR ...] [--file raw.html|content.md|page.md]
+
+`MODULE` is a module of `scripts/`. `OLD` is a git revision, whose `scripts/MODULE.py` is loaded beside this
+checkout's, or the path of an old copy of that file. Only that module is swapped: what it imports from `scripts/` is
+this checkout's. `CALL` is an expression of `mod`, `text` (the page's file), `path` and `manifest`, such as
+`"mod.html2text_full(text)"` for `engines` or `"mod.mark(text)[0]"` for `tabs`. The tool walks the folders for page
+folders that hold the file: a saved page's folder is a cache entry, with `raw.html` and, for most, `content.md`,
+`page.md` and `manifest.json`. Each content is read once, and a file over 3 MB is skipped. It prints how many pages
+give another value and, of those, on how many only spaces at a line's end or blank lines differ; a space lost inside
+a line counts as a difference. Then the time of each side, its errors, and the first difference of ten pages, which
+are to be read. For a measurement one expression cannot make, a script imports `pages()` and `load_old()` from it.
+
+The saved pages belong to their sites and stay out of git, as `tests/fixtures/` does. `READ_PAGE_CORPUS` names the
+folder that holds them, which the tool walks when it is given no folder; `tests/fixtures` can be given beside it.
+A read's own cache folder (`READ_PAGE_CACHE`, the folder `files:` names) has the same layout, so pages read for a
+study can be measured the same way.
+
 ## The acceptance bench
 
 `tools/bench/accept.py` reads the cases of `tools/bench/cases.py` the way SKILL.md tells an agent to. Each case is a

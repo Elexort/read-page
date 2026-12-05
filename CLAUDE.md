@@ -68,7 +68,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   that can be read two ways, and for anything unclear.
 - The skill installs nothing without the user's consent. Keys are the user's own.
 - Measure before adopting a change, and read some of what was measured: a score that strips punctuation and spaces
-  is blind to scrambled numbers and glued words. Fix a defect with a failing test first.
+  is blind to scrambled numbers and glued words (`tools/measure.py` runs old code against new over saved pages).
+  Fix a defect with a failing test first.
 - A change carries its documents in the same commit: what `README.md`, `references/*`,
   `references/manifest-schema.json` and the subject's file in `docs/` say of the thing changed (a measurement and
   how a thing is built go to `docs/`, what a user of the skill acts on to `references/`); a line of `CHANGELOG.md`
