@@ -98,10 +98,6 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   399); whether `ROADMAP.md`'s item on PMC's supplementary PDFs and its line on the title of a site's own Markdown
   still hold; and the Japanese figure of the rolling-captions table in `docs/video.md`, which may count words by
   spaces.
-- `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks and names Patchright as the
-  browser's driver, and Patchright presents itself as a Playwright patched against detection. A reader of the
-  documents took the two for a contradiction. Owed: see what the code takes from Patchright, then word the line so
-  that the two agree, or bring the question to the maintainer.
 - `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
   (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
   listener that never answers.
@@ -142,3 +138,11 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 6. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
    names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
    thing made for one site.
+7. Patchright. `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks, "which exist
+   to defeat protections", and in the same line names "a real Chrome driven by Patchright" as part of what a read
+   does; Patchright presents itself as a Playwright patched against bot detection. In the code `--setup` installs
+   Playwright; Patchright takes its place where the user's own Python has it, and the advice for a machine with a
+   Chrome and no driver says `pip install patchright`. No document says what Patchright gains. The lead's
+   proposal: measure on the walled pages of the registry whether it reads what Playwright does not; if it does
+   not, the code and the advice name Playwright alone; if it does, the line says what is taken from it and where
+   the border with a stealth framework runs.
