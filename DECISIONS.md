@@ -218,6 +218,8 @@ A decision that stops being true is rewritten or taken out by the change that en
   clean clone 64, `main` about 30. Compiled Python goes to the user's temp folder for the same reason. The engine's
   modules are not merged into one file for it: no agent in 44 sessions called anything but `readpage.py`, and one
   file would save some 500 tokens of a listing. `README.md` is whole there: `main` is the repository's front page.
+  It names the suites and carries no counts of their checks: each change of a test changed README with them, and
+  so `main`.
 - **No package is shipped inside the skill.** `--setup` fetches each from its own source under its own licence
   (html2text is GPL-3.0+, PyMuPDF and pymupdf4llm AGPL-3.0). Shipped inside, they would make the project their
   distributor, need a wheel for every OS, CPU and Python, about 0.5 GB in all, and wait for the project's releases

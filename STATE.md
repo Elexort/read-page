@@ -28,12 +28,6 @@ That file says what the folder holds, what stays and what must be gathered first
 3. Owed: the tools that stay (the suite runners, the acceptance bench, the stress rig, the rigs for testing a
    wording, the weak-laptop emulation, the measuring scripts) brought under git without this machine's paths.
 
-## In work: README without test counts
-
-The maintainer's word of 2026-12-05: the counts of the suites' checks leave `README.md`, which names the suites and
-CI. Each change of a test edited README, and so `main`. `CLAUDE.md`'s rule on a change's documents loses the
-counts with it.
-
 ## Next: the blind test
 
 An agent in another harness, Antigravity, did a research task with the skill and did not know that the skill was

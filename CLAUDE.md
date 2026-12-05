@@ -68,12 +68,12 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - The skill installs nothing without the user's consent. Keys are the user's own.
 - Measure before adopting a change, and read some of what was measured: a score that strips punctuation and spaces
   is blind to scrambled numbers and glued words. Fix a defect with a failing test first.
-- A change carries its documents in the same commit: the test counts in `README.md`; what `references/*`,
+- A change carries its documents in the same commit: what `README.md`, `references/*`,
   `references/manifest-schema.json` and the subject's file in `docs/` say of the thing changed (a measurement and
   how a thing is built go to `docs/`, what a user of the skill acts on to `references/`); a line of `CHANGELOG.md`
-  (Unreleased) when a user will
-  notice the change; a line of `DECISIONS.md` when it decides or turns down something a later change might undo; a
-  line of `ROADMAP.md` when it puts something off; a row of `tests/sites.md` when a site that broke is read right.
+  (Unreleased) when a user will notice the change; a line of `DECISIONS.md` when it decides or turns down something
+  a later change might undo; a line of `ROADMAP.md` when it puts something off; a row of `tests/sites.md` when a
+  site that broke is read right.
 
 ## Tests
 - Each suite: `python -X utf8 tests/<suite>.py` from the repo root; it ends with `N ok, M failed`. Run them with
