@@ -2,9 +2,11 @@
 check, or the honest status of a page that walls, charges or is gone.
 
     dict(id=..., url=..., any=[the fact's words, any of them], verdict=[statuses that are right])
+    dict(id=..., url=..., min_chars=N)
 
 `any` holds words as a browser shows them (a link's text, no Markdown). `verdict` marks a case whose right answer is
-a status; reaching the fact through some tier is right too.
+a status; reaching the fact through some tier is right too. `min_chars` marks a case whose page is not known to the
+bench, only its kind: it is right when the status is ok and the text holds that many characters at least.
 
 BENCH: the pages the skill was built and tuned on. HOLDOUT: pages no heuristic was tuned on, picked on 2026-11-07
 (news and forum threads the third item of their feed; each fact taken from what a real Chrome showed, from the second
@@ -13,8 +15,11 @@ half of the text where there is one; the documents' facts checked with pymupdf, 
 import os
 
 # A Google Doc shared by link: its address stays out of the repository (a document id in a public file is a public
-# document). Unset, the case is left out.
+# document). Unset, the case is left out. Its text is whatever the document holds: the case checks that it was read
+# as a document, not a sign-in page or a stub, by its status and a floor of characters (the maintainer's holds about
+# 11 900).
 GDOC = os.environ.get("READ_PAGE_TEST_GDOC", "")
+GDOC_MIN_CHARS = 2000
 
 BENCH = [
     dict(id="docsify_hash", url="https://docsify.js.org/#/quickstart", any=["docsify init ./docs"]),
@@ -53,7 +58,7 @@ BENCH = [
     dict(id="v_slow", url="https://httpbin.org/delay/30", verdict=["error", "empty"], any=[]),
 ]
 if GDOC:
-    BENCH.append(dict(id="google_doc", url=GDOC, any=["a", "e"]))     # any text at all
+    BENCH.append(dict(id="google_doc", url=GDOC, min_chars=GDOC_MIN_CHARS))
 
 HOLDOUT = [
     dict(id="h_sqlite_with", url="https://www.sqlite.org/lang_with.html", any=["iter<28"]),

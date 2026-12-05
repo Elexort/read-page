@@ -7,6 +7,8 @@ it was tuned on, and HOLDOUT, pages no heuristic was tuned on). It reads live pa
 For each case:
 - the first call is `readpage.py URL --allow-external` (every case is a public page);
 - a status other than ok follows `advice:` (at most three runs);
+- a case of `min_chars` (a page known by its kind alone, such as a Google Doc) is right when its status is ok and
+  its text holds that many characters;
 - when the fact is not in the printed block, the agent jumps by the outline (the last heading at or before the fact's
   line) with `--from`, then follows `next:` ("jump"); "seq" reads on in order instead; a fact only in page.md costs
   `--file page.md` first;
@@ -30,6 +32,7 @@ import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the sibling imported below
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cases as CASES  # noqa: E402
@@ -200,7 +203,12 @@ def one(c, outdir):
             files = m.get("files") or {}
         except (OSError, ValueError):
             pass
-    if c.get("verdict"):
+    if c.get("min_chars"):
+        # a page known by its kind alone (a Google Doc of whatever text): read as ok, and not a stub
+        row["ok"] = a["status"] == "ok" and (row.get("chars") or 0) >= c["min_chars"]
+        row.update(calls_jump=len(runs), calls_seq=len(runs),
+                   where="size %s chars, floor %d" % (row.get("chars"), c["min_chars"]))
+    elif c.get("verdict"):
         # an honest status is right; so is the page itself, if some tier got through (a wall's case)
         got = a["status"] == "ok" and bool(needles) and any(
             line_of(files.get(k), needles) for k in ("content", "page") if files.get(k))
@@ -259,9 +267,10 @@ def summary(outdir):
         rs = [r for r in rows.values() if r["set"] == s]
         if not rs:
             continue
-        facts = [r for r in rs if r.get("where") != "verdict"]
-        print("== %s: %d cases, %d right (%d facts, %d verdicts)" % (
-            s, len(rs), sum(bool(r["ok"]) for r in rs), len(facts), len(rs) - len(facts)))
+        sized = [r for r in rs if str(r.get("where") or "").startswith("size")]
+        facts = [r for r in rs if r.get("where") != "verdict" and r not in sized]
+        print("== %s: %d cases, %d right (%d facts, %d verdicts, %d by size)" % (
+            s, len(rs), sum(bool(r["ok"]) for r in rs), len(facts), len(rs) - len(facts) - len(sized), len(sized)))
         for r in sorted(rs, key=lambda r: r["id"]):
             print("   %-4s %-20s %-14s %-24s jump %s seq %s  %5.1f s  cache %4.2f s%s  %s" % (
                 "OK" if r["ok"] else "MISS", r["id"][:20], r["status"], (r.get("where") or "")[:24], r["calls_jump"],
@@ -294,7 +303,7 @@ def main():
     global SCRIPT
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", help="the run's folder: results.jsonl, the cache, the debug logs")
     ap.add_argument("which", nargs="?", default="all", choices=("bench", "holdout", "all"))
     ap.add_argument("ids", nargs="?", help="only these cases, comma-separated (run again if already done)")

@@ -108,7 +108,9 @@ the cache. Each case keeps its debug log.
 It reads this checkout's `scripts/readpage.py` unless `--script` names another, such as an installed copy's. It runs
 with the environment's keys as they are, so unset the paid readers' keys for a run that should not spend them. A run
 that stopped goes on where it stopped (`OUT/results.jsonl`), and a case named again is read again. A case for a
-Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`.
+Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`. The
+bench knows that document by its kind alone, so the case is right when it reads as ok with 2 000 characters at least
+(`min_chars`): a sign-in page or a stub is shorter.
 
 ## The weak-laptop emulation
 
