@@ -6,7 +6,7 @@ Read this before pinning a version. How `main` is published after an ordinary ch
 
 A version is pinned once:
 - every suite and CI's whole matrix are green on the candidate;
-- the acceptance bench has run;
+- the acceptance bench has run (`docs/tests.md`, The acceptance bench);
 - a stress round of a small model has run: several agents (Haiku), each on a different research question made up
   for that round, finding sources by web search and reading them only with the skill, each then answering a
   questionnaire on how the skill served it (what was missing, where it erred, whether a text looked whole or cut,

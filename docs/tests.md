@@ -37,6 +37,24 @@ not stop it: a test that sets a `READ_PAGE_SKIP` of its own (`run_read(..., env=
 replaces the run's value, and its read goes on under the environment. A test that builds an environment in a
 `READ_PAGE_HOME` of its own still does so under `--ci`.
 
+## The acceptance bench
+
+`tools/bench/accept.py` reads the cases of `tools/bench/cases.py` the way SKILL.md tells an agent to. Each case is a
+live public page with a fact to find, or the honest status of a page that walls or is gone. `BENCH` holds the pages
+the skill was tuned on, and `HOLDOUT` pages no heuristic was tuned on. A case's first read takes
+`--allow-external`, and a status other than ok follows its `advice:`, three runs at most. A fact outside the first
+block is reached by the outline and `--from`, and also by reading on, and the calls of both ways are counted. Every
+answer is held to the contract (9 980 bytes and 495 lines, LF only), and the same command once more must come from
+the cache. Each case keeps its debug log.
+
+    python -X utf8 tools/bench/accept.py OUT [bench|holdout|all] [ID,ID...] [--script PATH]
+    python -X utf8 tools/bench/accept.py --sum OUT
+
+It reads this checkout's `scripts/readpage.py` unless `--script` names another, such as an installed copy's. It runs
+with the environment's keys as they are, so unset the paid readers' keys for a run that should not spend them. A run
+that stopped goes on where it stopped (`OUT/results.jsonl`), and a case named again is read again. A case for a
+Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`.
+
 ## The leak scan
 
 `python -X utf8 tools/leak_scan.py [--words-file FILE] [REPO [WORD ...]]` reads every blob of every ref, every commit
