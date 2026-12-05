@@ -77,6 +77,16 @@ with the environment's keys as they are, so unset the paid readers' keys for a r
 that stopped goes on where it stopped (`OUT/results.jsonl`), and a case named again is read again. A case for a
 Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`.
 
+## Walled pages and the web archive
+
+`python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]` makes the
+count that `ROADMAP.md`'s idea of reading a walled page from the web archive waits for. The walled pages are the
+saved pages whose manifest says `blocked` (or the statuses given), under the folders given or `READ_PAGE_CORPUS`,
+or the addresses of a file. Each one's latest archive copy (`https://web.archive.org/web/2/<address>`) is read
+through the skill. The tool prints its status, words, snapshot date and time, then the counts: copies that read,
+copies that are a wall themselves, no copy, and the age of the copies that read. Whether a copy that reads holds
+the page's text is for the reader to look at. `--list` prints the walled pages and asks the archive nothing.
+
 ## The leak scan
 
 `python -X utf8 tools/leak_scan.py [--words-file FILE] [REPO [WORD ...]]` reads every blob of every ref, every commit
