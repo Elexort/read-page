@@ -70,7 +70,10 @@ hard-wrapped paragraph ends - so that the next block starts that paragraph whole
   first word (that word would have fit), when the next line opens a sentence, not a list's item, a table's row or a
   marker. Lines longer than `WRAP_WIDTH` (200) are no hard wrap.
 - The block does not step back before a paragraph longer than a whole block: that one is cut anyway, where the
-  block's lines run out, and the step back only made this block shorter.
+  block's lines run out, and the step back only made this block shorter. With these two rules the first answer of
+  47 documents filled at least 74 % of its budget, where it had filled as little as 47 %: a PDF's only blank lines
+  are between its pages, and a 125-byte `files:` line moved one out of the window's second half, so a first answer
+  fell from 80 lines to 41. Of 312 web pages, 7 first answers changed, all longer.
 - A blank line under a heading is no end: the heading goes with what it heads. `_before_headings()` ends the block
   before the headings that open the paragraph it would cut, or that it would end on, in its first half if need be -
   unless it would keep less than `KEEP_BEFORE_HEADINGS`, a quarter of its bytes (a text of headings alone, a list of
@@ -117,7 +120,7 @@ line below a block that has text after it:
 - `ocr_next()`: a picture's text longer than an answer says to open the picture itself.
 
 A continuation that had to read the page again (no saved copy, or `--refresh`) gets a `note:` row: line N may not be
-where an earlier answer pointed.
+where an earlier answer pointed. Of 616 continuations in agents' sessions of November 2026, 5 found no saved copy.
 
 ### The command under `next:`
 

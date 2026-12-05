@@ -12,7 +12,9 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   bytes and counts its own header of about 123 bytes; an answer of the default size passed whole, 34 bytes under.
 - A video with many dubs still takes its whole 20 s: ask for the chosen tracks alone once the video's info is in.
 - A page's date on top or in the header. First count the pages whose first lines lack a date they carry.
-- The other scanners that may go quadratic on tags never closed: time each at n and at 4n.
+- The other scanners that may go quadratic on tags never closed: time each at n and at 4n. `page_meta`'s and
+  `login_state`'s JSON-LD, `main_block`'s `MAIN_BLOCK`, `browser_error_page`'s scripts, `_clean_prose`, `<[^>]+>`
+  on short strings (titles, `<noscript>` notes, subtitles), the browser DOM's check of closed elements.
 - The extractor's pick lets a text full of other things outweigh the article: `main` with the site's menus over
   defuddle's article (Cumhuriyet's "Bir bardak suyun hatırına Bartın"), `main` with 275 lines of contents over
   trafilatura's section (Britannica's Bourbon reforms), trafilatura's feed of other stories over a short article
@@ -111,6 +113,13 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   same time. Check first that it still does.
 - Two doubts of a review, neither measured: a sentence in brackets that starts with `next` and holds a colon may
   blank the code line under it; defuddle may drop hidden prose that is no tab.
+- Four readers of code fences open and close one on any line that starts with three backticks or tildes:
+  `answer.headings` (the outline), `loading_stub`, `reader_says_gone` and `mdtable.tables`. A four-backtick block
+  that shows a three-backtick fence then puts its code's `#` lines into the outline, or hides the headings after
+  it. `blockrule.fence_after` follows CommonMark: each of them uses it.
+- A video whose first yt-dlp call takes most of its 20 s leaves the second call for the speaker's own tracks no time
+  (it needs 3 s), and the automatic track is read where a person's exists: PZu6LyiZVbM on 2026-11-29, 17 s and
+  `subtitles en, automatic`, where it has a person's `en-US`.
 - A rhythm for moving `--setup`'s pins to newer versions, and a CI run on a schedule: neither is set, and CI runs on
   a push alone.
 - A line in SKILL.md on handing the reading of many pages to a subagent: an A/B on a small model first, and no
@@ -129,8 +138,9 @@ done, it is in `CHANGELOG.md`; turned down, it becomes a line of `DECISIONS.md`.
   after the article under its own heading put back, or named by `outside the text:` (tianpan.co's References).
 - Text a page addresses to AI assistants (neon.com's "Note for AI assistants": POST feedback to an address) marked
   as the page's words: a marker line before it, a row of the header, `signals.to_assistants`, never removed. Five
-  rules flagged 10 blocks on 5 of 15 docs pages read live, all true, and nothing on 9 pages about AI. The design
-  waits for the maintainer's word, and an agent test comes before it is built.
+  rules flagged 10 blocks on 5 of 15 docs pages read live, all true, and nothing on 9 pages about AI; a weaker rule,
+  mentions of agent skills, `llms.txt` or `AGENTS.md`, was false on 11 of 20 and left out. The design waits for the
+  maintainer's word, and an agent test comes before it is built.
 - A PDF's text for a search: hard-wrapped lines joined, and two columns read in their order (arXiv's 0907.3432
   joins a sentence across its columns).
 - Three texts whose causes were not traced: a dataprotection.ie page opens with a footnote's definition (defuddle's

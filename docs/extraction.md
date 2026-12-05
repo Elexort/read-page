@@ -16,7 +16,9 @@ run in the order they are listed, after the extractors and before `content.md` i
   - a class that hides an element under a condition a desktop (1 280 px) does not meet (`max-lg:hidden`,
     `2xl:hidden`, `print:hidden`, a state's `group-hover:hidden`, not a pseudo-element's `md:before:hidden`) leaves
     the page first; one it meets (`sm:`, `md:`, `lg:`, `xl:hidden`) stays on a block, so a block a page writes for a
-    phone and for a desktop comes once, and a leaf of two words at most (a name's short form) is shown;
+    phone and for a desktop comes once, and a leaf of two words at most (a name's short form) is shown. The widths
+    are Tailwind's default screens (`tabs._SCREENS`): a site that names its own is judged by them all the same
+    (Spiegel's `sm` is a phone's, and its `sm:hidden` desktop blocks stay hidden);
   - a span that holds words beside a picture goes to it as a `<font>`: defuddle dropped the one as hidden and put the
     picture alone in the other's place (formula1.com's results named no driver).
 
