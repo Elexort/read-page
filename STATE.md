@@ -60,8 +60,9 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 - The debts of the suites and the instruments are in `ROADMAP.md` (The test rig): none is in work. Three of them
   a reader of a pass or of a CI run should know: `tests/office_fixtures.py` cannot fail; a suite started by hand
-  sees the paid readers' keys; and the macos-15-x64 job of CI's `install` went red on a timing check in both of
-  its runs of 2026-12-05, a different check each time, so a red `install` is held against that first.
+  sees the paid readers' keys; and the macos-15-x64 job of CI's `install` went red on a timing check in two runs
+  in a row on 2026-12-05, a different check each time, and green again on the same code, so a red `install` is
+  held against that first.
 - The maintainer's private folder holds the blind test's evidence and the lead's account of the folder's sorting.
   Both go once the blind test's item is done and 0.5.6 has taken the round's other proposals, whose evidence is
   there too; `CLAUDE.local.md` then loses its lines on the folder.

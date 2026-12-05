@@ -258,8 +258,9 @@ Debts of the suites and of the instruments in `tools/`. None changes what a user
 - Two small ones in `tools/`: `frame_fold.py` and `setup_lock.py` import the skill's modules and, run without
   `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them; `measure.py` exits 0 when the new code raised on
   pages where the old did not (its first line counts them).
-- CI's macos-15-x64 job of `install` went red on a timing check in both of its runs of 2026-12-05, a different
-  check each time, after pushes that changed nothing in `scripts/` or `tests/`.
+- CI's macos-15-x64 job of `install` went red on a timing check in two runs in a row on 2026-12-05, a different
+  check each time, and was green in the runs before and after them, `scripts/` and `tests/` being the same in
+  all: that runner's load, most likely. What each of the two checks owes:
   - `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one): in 5.1 s no
     page had been asked, and the step's note did not say that its seconds were stretched. The check before it lost
     its seconds to that runner's load once, on 2026-11-26. To find out: whether the seconds are stretched only once
