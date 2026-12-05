@@ -7,37 +7,39 @@ path: `CLAUDE.local.md` has the paths.
 ## Where things stand
 
 - 0.5.4 is pinned, published and tagged. Since the pin only documents have changed.
-- The documents were rebuilt on 2026-12-04: `DECISIONS.md` and `ROADMAP.md` replaced the issues table, and the
-  changelog was cut to a few lines a version.
+- Nothing is pushed or published until the maintainer answers open point 1: `dev` is ahead of `origin/dev` by the
+  commits made since 2026-12-05.
+- `CLAUDE.md` is the guide and the map; how the project is built is in `docs/`.
 - The order the maintainer set: the documents first, then the questions of design, the blind test among them.
-- Nobody else is at work: no session and no agent is running.
 
-## In work: the rest of the documents
+## In work: the documents
 
-1. **The register of test findings** (private; 125 entries from seven rounds of agent tests) is to be taken apart
-   and removed. Each entry goes one way: fixed now; a line of `ROADMAP.md`; a line of `DECISIONS.md` when it is
-   turned down; nowhere, when it is done. Its pages, each with what a new read must give, become rows of
-   `tests/sites.md` and cases of the acceptance bench.
-   - Every entry has a decision cell. Those of the last round (#94-125, the blind test) are an analyst agent's
-     proposals: none is confirmed. The analysis left #79 to the lead, and both of its checkers want #69 in the next
-     version.
-   - Marked there for the next version: #60-63; #70 with #78, #82 and #87 (one package of wordings: the engine's
-     line, `server:`, `ignored:`, the advice on a reader's copy); #77, #79-81, #85, #86, #88, #90-93; #54 and #69
-     (the headline's loose test); of the last round #96, #97, #100, #103, #104, #109, #110, #112, #113, #122.
-2. **The site registry** `tests/sites.md` dates from 2026-10-31. Bring it up to date from the register and the
-   bench: the pages that agent tests found broken, what each must give when read again, and a count of how many are
-   read right. That count is the project's measure of improvement.
-3. **The maintainer's private folder** of tools, corpora and old studies is half sorted. `CLAUDE.local.md` says
-   what stays, what is still to be looked at, and what must be gathered first. The rule for a study: its
-   conclusions stay; its data and scripts go, unless the method will be used again.
-4. **An old plan** (private, 242 KB) was read only in part. Before it goes, have it read whole for anything open or
-   decided that these documents lack.
-5. `references/` (seven files, 280 KB) was not looked at when the documents were rebuilt.
+The working papers are in `work/2026-12-05-document-cleanup/`; those that draw on private material are in the
+private folder's `work\`.
+
+1. **`references/` keeps what a user of the skill needs; how the skill is built moves to `docs/`.** Three agents
+   (Opus), a part each, work by `references-brief.md` in the working folder; each leaves there a ledger (where
+   every stretch of the old file went) and a file of proposed lines. Three inventories of the old files lie beside
+   them. Owed after the agents: the lead adds the proposed lines to `DECISIONS.md` and `ROADMAP.md` and mends the
+   pointers (SKILL.md's "More", README's Docs, comments that name a section that moved); a reviewer samples each
+   ledger against the old files; the suites that read these files run (contract, props, formats, mcp_smoke);
+   `docs/pins.md` and `CLAUDE.md`'s map are brought in line with the new files.
+2. **The register of test findings** (private, 125 entries from seven rounds of agent tests) is being taken apart
+   by one agent (Opus) into `ROADMAP.md`, `DECISIONS.md` and a rebuilt `tests/sites.md`: the registry gets a row
+   for every page found read wrong, with what a read must give, its state and the version it was checked with. The
+   brief and the agent's ledger are in the private folder (`work\2026-12-05-register\`). Owed after it: the lead
+   reads the diff and samples the ledger; then the register goes.
+3. **The old plan** (private) was read whole by three readers. Their lists of what it holds that the documents
+   lack (decisions with their reasons, measured facts, the maintainer's words) are in the private folder
+   (`work\2026-12-05-document-cleanup\old-plan-lines-*.md`). Owed: the lead sorts each item into `DECISIONS.md`,
+   `ROADMAP.md` or `CLAUDE.local.md`, once the register's agent is done with those files; then the plan goes.
+4. **The maintainer's private folder** of tools, corpora and old studies is half sorted. `CLAUDE.local.md` says
+   what stays, what is still to be looked at, and what must be gathered first. It waits for open point 2.
 
 ## Next: the blind test
 
 An agent in another harness, Antigravity, did a research task with the skill and did not know that the skill was
-under test. The evidence, the report and the register's entries #94-125 are in the private folder.
+under test. The evidence, the report and the register's entries for it are in the private folder.
 
 - **What was measured.** That harness passes a tool's result whole up to about 10 KB, its own header of about 123
   bytes included. Past that it shows the first and the last 4 947 bytes and saves the whole to a file. An answer at
@@ -47,13 +49,18 @@ under test. The evidence, the report and the register's entries #94-125 are in t
   of the printed bytes. It never ran the command under `next:`; it read `content.md` with its own file tool. Of 8
   claims of its report that were checked 7 hold, and the one that fails rests on lines it did not see.
 - **Owed.**
-  1. Read the items the conclusions rest on: #94, #96, #112 and the steps of the session they cite.
-  2. Confirm or change each decision cell of #94-125.
+  1. Read the items the conclusions rest on (the harness's cut, a picture's alt cut at 60 characters, arXiv's
+     LaTeXML pages) and the steps of the session they cite.
+  2. Confirm or change the analysis' proposals for that round: they stand in `ROADMAP.md` as proposals of
+     priority once item 2 above is done.
   3. Then `ROADMAP.md`'s item on a harness that cuts a result's middle: a form of that cut for `READ_PAGE_TEST_CUT`
      (the first and the last 4 947 bytes, a header of 123 bytes counted, the whole kept in a file), its limits in
-     `references/answer.md` and in the contract suite, the 34-byte margin measured, and SKILL.md's lines on
-     `--chars` and a cut reworded. Method: a small model under that cut and under Cline's, the same task before and
-     after; count what reaches the model and the calls it takes. SKILL.md must not grow for it.
+     the reference and in the contract suite, the 34-byte margin measured, and SKILL.md's lines on `--chars` and a
+     cut reworded. Method: a small model under that cut and under Cline's, the same task before and after; count
+     what reaches the model and the calls it takes. SKILL.md must not grow for it.
+- **To weigh there.** The old plan holds two measurements that bear on "else to about 20 000": the calls a question
+  took at a block of 9.5 KB and of 24 KB, and what agents did once a raised size was cut. They are among item 3's
+  lists.
 - **Not confirmed.** An earlier lead recorded the maintainer's reading of the test so: no new rule is wanted; by the
   rule as it stands the agent could raise the size once and, on seeing the cut, had to go back to the default, so
   SKILL.md explains this badly and its wording is to be mended, measured on agents; an agent that reads
@@ -68,27 +75,44 @@ under test. The evidence, the report and the register's entries #94-125 are in t
 - The acceptance bench and the suites drop the public readers' keys by themselves, also for a check that runs a
   read inside the suite's own process, with a switch that keeps them for a test of the readers. Today that rests
   on whoever starts the run.
-- 0.5.5 pinned by the order in `CLAUDE.md`, once `ROADMAP.md`'s list for it is done.
+- The registry's pages as cases of the acceptance bench, so that one run gives the count of pages read right.
+  Today the bench is private and has a list of pages of its own; to be designed with the registry's new form.
+- 0.5.5 pinned by the order in `docs/release.md`, once `ROADMAP.md`'s list for it is done.
 
-## Watch at the next round of agent tests
+## Watch
 
-Changes of 0.5.4 whose cost has not yet been seen in agents' hands:
-- The room kept for the pointer under a text: 77 of 568 long texts got a shorter first answer. If agents start to
-  read more blocks, look here first.
-- yt-dlp is asked to print a video's info to a file, with a second call for a yt-dlp that does not know the option.
-- The tab rule finds what it changed by stretches of 4 KB.
+- At the next round of agent tests, the changes of 0.5.4 whose cost has not yet been seen in agents' hands:
+  - The room kept for the pointer under a text: 77 of 568 long texts got a shorter first answer. If agents start
+    to read more blocks, look here first.
+  - yt-dlp is asked to print a video's info to a file, with a second call for a yt-dlp that does not know the
+    option.
+  - The tab rule finds what it changed by stretches of 4 KB.
+- At that round too: whether an agent that opens a file of `references/` after its cleanup finds what it came for.
+- `CLAUDE.md` gave four subjects to `docs/` on 2026-12-05 (CI, the test rig, pinning a version, the pins of
+  `--setup`). Note here whatever goes worse for it, such as an agent that missed a rule it once had before its
+  eyes; the lead goes over the notes on 2026-12-12.
 
 ## Open with the maintainer
 
-1. The reading of the blind test, above: is it as recorded?
-2. Two wordings the blind test raised. Should the answer call a middle gap with `EOF` under it a cut? Should the
+1. Pushing and publishing. The old plan records that after the 0.5.4 pin nothing was to be pushed or published
+   while the maintainer tested the pinned version in other harnesses; documents were pushed all the same on
+   2026-12-04 and 12-05. Does the hold stand, for `dev`, for `main` and the installed copy, or for neither? And
+   does "main is published after every change, without asking" (`CLAUDE.md`, Workflow) still hold once it is
+   lifted?
+2. The private folder: is everything that `CLAUDE.local.md` lists as "to look at, then delete" free to go once
+   its conclusions are in the documents? Nothing there is under git, so the lead deletes nothing before the answer.
+3. The reading of the blind test, above: is it as recorded?
+4. Two wordings the blind test raised. Should the answer call a middle gap with `EOF` under it a cut? Should the
    line above the text give a range that survives a middle cut? Proposed: whoever leads decides both by the
    measurement and reports.
-3. A walled page and the web archive (`ROADMAP.md`, ideas). The count that has to come first could not be run by
+5. A walled page and the web archive (`ROADMAP.md`, ideas). The count that has to come first could not be run by
    the lead's session: its safety check refused to fetch archive copies of walled pages. The maintainer can run the
    counting tool, or say that the route is not wanted.
-4. Two pages that a test agent could not settle, to open in a browser of the maintainer's own: fd.nl (does a
-   visitor see more than the lede? register #56) and x.com/federalreserve, signed out (#67).
-5. Two choices of an earlier lead that were reported and never answered. A dubbed video is read in its speaker's
+6. Two pages that a test agent could not settle, to open in a browser of the maintainer's own: fd.nl (does a
+   visitor see more than the lede?) and x.com/federalreserve, signed out.
+7. Two choices of an earlier lead that were reported and never answered. A dubbed video is read in its speaker's
    own track, not in the dub's. SKILL.md does not name the `[page · N]` marker of a PDF's pages.
-6. read-url's rules walked one by one (`ROADMAP.md`, ideas): is the walk wanted?
+8. read-url's rules walked one by one (`ROADMAP.md`, ideas): is the walk wanted? The old plan has a matrix of 36
+   of them, 35 marked as carried over.
+9. The test counts in `README.md`: every change of a test edits README, and so `main`. Proposed: README names the
+   suites and CI, and the counts go.
