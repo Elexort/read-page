@@ -1,0 +1,36 @@
+# Versions: how one is pinned
+
+Read this before pinning a version. How `main` is published after an ordinary change is in `CLAUDE.md` (Workflow).
+
+## What a pin needs
+
+A version is pinned once:
+- every suite and CI's whole matrix are green on the candidate;
+- the acceptance bench has run;
+- a stress round of a small model has run: several agents (Haiku), each on a different research question made up
+  for that round, finding sources by web search and reading them only with the skill, each then answering a
+  questionnaire on how the skill served it (what was missing, where it erred, whether a text looked whole or cut,
+  which advice it followed, what else would help). The round's questions and procedure live outside the repository.
+
+Each finding is sorted at once: fixed now, a line of `ROADMAP.md`, or a line of `DECISIONS.md` when it is turned
+down.
+
+The maintainer tests the harnesses when it suits. A pin does not wait for those tests, and what they find goes into
+the next version; `tests/contract.py` cuts every answer as each harness does in the meantime.
+
+## The order that has worked
+
+1. The candidate is on dev, pushed and published. On it: CI, the bench, the stress round.
+2. What they find is fixed before the pin when it is a regression, a wrong text or lost content: a failing test
+   first, a measurement on saved pages, a review by a second agent. The brief that has worked for the reviewer: the
+   range of commits, what each does, how it was measured, and the questions to break it on.
+3. The pin commit is the version strings (`CLAUDE.md`, Workflow, names them) and CHANGELOG's section alone: a few
+   lines, each checked against the changes. A summary has said more than the code did.
+4. Every suite on the pin's exact tree: Windows alone on its machine, and Linux under Python 3.9.
+5. Push dev, publish, CI on the pin, then the tag. No push to dev while the pin's `install.yml` run goes: a new
+   push cancels it. A job that was cancelled with no steps is in `docs/ci.md`, Reading a run.
+
+## The tag and the release
+
+- A pinned version gets an annotated tag on main's commit; tags are set as whoever leads the work sees fit.
+- A GitHub Release and an announcement only on the maintainer's word.
