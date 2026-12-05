@@ -22,6 +22,10 @@ by the seed, and keeps each answer in OUT/raw/<id>.json under an id that does no
 ids back. A run that stopped goes on where it stopped, given the same cells, REPS and seed. `show` prints a question's answers by cell, or with --blind
 in a shuffled order under their ids alone, to be judged before the key is read. `count` counts, by cell, the answers
 a pattern matches (case-insensitive): a first sorting, to be checked by reading the answers it counts.
+
+An ask that failed (the CLI's error result, a usage limit or an API error among them, or no answer at all) is no
+answer: `run` prints FAIL for it and asks it again when it goes on, `show` and `count` leave it out and say how many
+of a cell failed (`n=<answers> failed=<asks that failed>`).
 """
 import argparse
 import collections
@@ -29,12 +33,14 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 
+sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the sibling imported below
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
 
@@ -90,6 +96,25 @@ def jobs(cells_path, reps, seed):
     return out
 
 
+def answer_of(raw):
+    """(the answer, why there is none): a `claude -p --output-format json` result is an answer when it is not an
+    error and holds a text; an error result (a usage limit, an API error) carries its message in `result` too."""
+    try:
+        r = json.loads(raw)
+    except ValueError:
+        return "", "no JSON result"
+    if not isinstance(r, dict):
+        return "", "no JSON result"
+    if r.get("error"):
+        return "", "the ask failed: %s" % str(r["error"])[:120]
+    if r.get("is_error") or r.get("subtype", "success") != "success":
+        return "", "an error result: %s" % str(r.get("result") or r.get("subtype"))[:120]
+    text = r.get("result")
+    if not isinstance(text, str) or not text.strip():
+        return "", "no answer in the result"
+    return text, ""
+
+
 def run(a):
     todo = jobs(a.cells, a.reps, a.seed)
     if a.dry:
@@ -118,8 +143,10 @@ def run(a):
         try:
             rid = "a%04d" % i
             path = os.path.join(raw, rid + ".json")
-            if rid in key and os.path.isfile(path) and os.path.getsize(path) > 200:
-                return
+            if rid in key and os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    if answer_of(fh.read())[0]:
+                        return                    # answered already; a failed ask is asked again
             cmd = sandbox.command(job["prompt"], [""], model=a.model, effort=a.effort, stream=False, cli=a.claude)
             t0 = time.time()
             try:
@@ -134,7 +161,8 @@ def run(a):
                             "seconds": round(time.time() - t0, 1)}
                 with open(keyp, "w", encoding="utf-8") as fh:
                     json.dump(key, fh, indent=1)
-            print(rid, "%.0f s" % (time.time() - t0), "ok" if res else "FAIL " + err[:80], flush=True)
+            why = answer_of(res)[1] if res else "no output: %s" % err[:80]
+            print(rid, "%.0f s" % (time.time() - t0), "FAIL " + why if why else "ok", flush=True)
         finally:
             pool.release()
 
@@ -146,37 +174,46 @@ def run(a):
         threads.append(t)
     for t in threads:
         t.join()
+    shutil.rmtree(work, ignore_errors=True)
     print(len(todo), "asked; answers in", raw)
 
 
 def answers(out, qid):
+    """([(cell, id, answer)], {cell: [ids of the asks that failed]}) of a question."""
     with open(os.path.join(out, "key.json"), encoding="utf-8") as fh:
         key = json.load(fh)
-    got = []
+    got, failed = [], collections.defaultdict(list)
     for rid, k in sorted(key.items()):
         if k["qid"] != qid:
             continue
         try:
-            with open(os.path.join(out, "raw", rid + ".json"), encoding="utf-8") as fh:
-                a = str(json.load(fh).get("result") or "")
-        except (OSError, ValueError):
+            with open(os.path.join(out, "raw", rid + ".json"), encoding="utf-8", errors="replace") as fh:
+                a = answer_of(fh.read())[0]
+        except OSError:
             a = ""
-        got.append((k["cell"], rid, a))
-    if not got:
-        raise SystemExit("cells: no answer to %s in %s" % (qid, out))
-    return got
+        if a:
+            got.append((k["cell"], rid, a))
+        else:
+            failed[k["cell"]].append(rid)
+    if not got and not failed:
+        raise SystemExit("cells: no ask of %s in %s" % (qid, out))
+    return got, failed
 
 
 def show(a):
-    got = answers(a.out, a.qid)
+    got, failed = answers(a.out, a.qid)
     if a.blind:
         random.Random(a.qid).shuffle(got)
     else:
         got.sort()
     for cell, rid, ans in got:
         print("--- %s" % rid if a.blind else "--- %s %s" % (cell, rid))
-        print(ans.strip() or "(no answer)")
+        print(ans.strip())
         print()
+    n = sum(len(v) for v in failed.values())
+    if n:
+        print("failed asks, left out: %d%s" % (n, "" if a.blind else " (%s)" % "; ".join(
+            "%s: %s" % (cell, " ".join(ids)) for cell, ids in sorted(failed.items()))))
 
 
 def count(a):
@@ -187,20 +224,23 @@ def count(a):
             raise SystemExit("cells: a mark is NAME=REGEX, not %r" % m)
         marks.append((name, re.compile(pattern, re.I | re.S)))
     n, hits = collections.Counter(), collections.defaultdict(collections.Counter)
-    for cell, _rid, ans in answers(a.out, a.qid):
+    got, failed = answers(a.out, a.qid)
+    for cell, _rid, ans in got:
         n[cell] += 1
         for name, rx in marks:
-            hits[cell][name] += bool(ans and rx.search(ans))
-    for cell in sorted(n):
-        print("%-12s n=%-3d %s" % (cell, n[cell], "  ".join("%s %d" % (name, hits[cell][name]) for name, _ in marks)))
+            hits[cell][name] += bool(rx.search(ans))
+    for cell in sorted(set(n) | set(failed)):
+        print("%-12s n=%-3d failed=%-2d %s" % (cell, n[cell], len(failed.get(cell, [])),
+                                             "  ".join("%s %d" % (name, hits[cell][name]) for name, _ in marks)))
 
 
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    raw = argparse.RawDescriptionHelpFormatter
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=raw)
     sub = ap.add_subparsers(dest="what")
-    r = sub.add_parser("run", help="ask every cell REPS times")
+    r = sub.add_parser("run", help="ask every cell REPS times", description=__doc__, formatter_class=raw)
     r.add_argument("cells")
     r.add_argument("out")
     r.add_argument("--reps", type=int, default=8)

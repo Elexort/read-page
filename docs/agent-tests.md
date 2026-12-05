@@ -93,7 +93,9 @@ commit is collected by git in time. The test has two stages.
    A prompt names no folder of this machine, since the model would read it as part of the case: a cell's command
    is written with a made-up path (`/home/user/.agents/skills/read-page/...`). The answers are kept under ids that
    do not say their cell. `show --blind` gives them in a shuffled order, to be judged before the key is read.
-   `count` sorts them by patterns at first, and what it counts is checked by reading.
+   `count` sorts them by patterns at first, and what it counts is checked by reading. An ask that failed (the CLI's
+   error result, such as a usage limit, or no answer) is no answer: `run` asks it again when it goes on, and `show`
+   and `count` leave it out and give a cell's failed asks beside its answers (`n=6 failed=2`).
 2. Real reads in the sandbox: `tools/agents/round.py`, with a `--skill NAME=DIR` for each copy. Haiku agents answer a
    user's question with their copy, through the CLI or, with `--mcp`, through the server alone. A CLI agent has Read
    and Bash for its copy's command alone. An MCP agent has the server's two tools and Read; Read of the copies is
