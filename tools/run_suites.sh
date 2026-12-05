@@ -29,7 +29,9 @@
 # when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (one that prints no count, as
 # office_fixtures, by ci_install.NO_COUNT: when it exits 0). The last line is `GREEN: ...` or `NOT GREEN: <each suite
 # that was not, and why>`, each with the run's skipped checks; a skip alone does not make a run not green.
-# Exit: 0 green, 1 not green, 2 the runner's own error (`RUNNER ERROR: ...` in the summary when it has one).
+# Under --ci a suite that makes the no-environment folder is named in `NOT GREEN` and the folder is removed.
+# OUT/summary.txt is emptied as soon as OUT is known. Exit: 0 green, 1 not green, 2 the runner's own error
+# (`RUNNER ERROR: ...` in the summary when it has one).
 # A full pass gates a push only when it runs alone on its machine (CLAUDE.md, Tests).
 
 die() {
@@ -72,6 +74,11 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || die "usage: sh tools/run_suites.sh [options] OUT [suite ...] (--help)"
 out=$1; shift
+# OUT's summary is begun at once, so that a run that dies from here on never leaves an earlier run's verdict in it
+mkdir -p "$out" || exit 2
+out=$(cd "$out" && pwd) || exit 2
+summary=$out/summary.txt
+: > "$summary" || exit 2
 [ -z "$ci" ] || [ -z "$setup" ] || die "--ci runs with no environment, --setup builds one: not both"
 n=0; for x in "$tree" "$commit" "$archive"; do [ -n "$x" ] && n=$((n + 1)); done
 [ "$n" -le 1 ] || die "one of --tree, --commit, --archive"
@@ -85,9 +92,6 @@ case "$venv" in "~/"*) venv=$HOME/${venv#\~/} ;; esac
 suites="$*"
 [ -n "$suites" ] || { if [ -n "$ci" ]; then suites=offline; else suites="$OFFLINE $LIVE"; fi; }
 [ "$suites" != offline ] || suites=$OFFLINE
-
-mkdir -p "$out" || exit 2
-out=$(cd "$out" && pwd) || exit 2
 
 # a native Windows program reads C:/... paths, not Git Bash's /c/...
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
@@ -189,8 +193,6 @@ if [ -n "$ci" ]; then
 fi
 export PATH
 
-summary=$out/summary.txt
-: > "$summary"
 note() { printf '%s\n' "$*" >> "$summary"; printf '%s\n' "$*"; }
 note "# tree: $what"
 # shellcheck disable=SC2086
@@ -274,9 +276,14 @@ print(("the environment, Python %s (%s)" % (c.get("python"), e.get("python")) if
       + "; programs, which the offline job installs none of: " + (" ".join(progs) or "none"))' \
   "$(native "$out/caps.json")" $PIP $MODS 2>&1 | tail -n 1)"
 
+bad=
+if [ -n "$nohome" ] && [ -e "$nohome" ]; then        # before any suite: the runner's own --caps made it
+  bad="--caps made READ_PAGE_HOME, so the pass was not without an environment"
+  rm -rf "$nohome"
+fi
 bound=
 if [ "$tmo" != 0 ] && timeout --version >/dev/null 2>&1; then bound=$tmo; fi
-bad= skipped=0 ran=0
+skipped=0 ran=0
 for s in $suites; do
   ran=$((ran + 1))
   t0=$(date +%s)
@@ -310,12 +317,15 @@ for s in $suites; do
   elif [ "$okn" = 0 ]; then
     why="nothing checked (0 ok)"
   fi
+  if [ -n "$nohome" ] && [ -e "$nohome" ]; then
+    # this suite made the folder that --ci keeps out: say which, and take it away so that the next one is judged alone
+    made=$(ls -A "$nohome" 2>/dev/null | head -n 5 | tr '\n' ' ')
+    why="${why:+$why; }made READ_PAGE_HOME${made:+ ($made)}, so it was not without an environment"
+    rm -rf "$nohome"
+  fi
   [ -z "$why" ] || bad="${bad:+$bad, }$s ($why)"
   note "$s rc=$rc $(( $(date +%s) - t0 ))s skipped=$k | $last"
 done
-if [ -n "$nohome" ] && [ -e "$nohome" ]; then
-  bad="${bad:+$bad, }READ_PAGE_HOME was made during the run, so the pass was not without an environment throughout"
-fi
 if [ -z "$bad" ]; then
   note "GREEN: $ran suites; skipped checks: $skipped"
   exit 0

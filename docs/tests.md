@@ -23,7 +23,9 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out, its failed checks, no
   count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
   checks skip by design (CI's offline jobs have no Playwright). The exit code is 0 for green, 1 for not green, 2 for
-  the runner's own error, which a summary already begun ends with `RUNNER ERROR: ...`. The failed checks of a run:
+  the runner's own error, which ends the summary with `RUNNER ERROR: ...`: `OUT/summary.txt` is emptied as soon as OUT
+  is known, so that a run that dies early leaves no earlier run's verdict in it (the old suites' logs stay until a
+  suite of the new run writes its own). The failed checks of a run:
   `grep -h '^FAIL' OUT/*.log`; the skipped ones: `grep -h '^SKIP' OUT/*.log`.
 - `sh tools/run_suites.sh --python PY OUT`: every suite, the live ones last, under PY, a Python with CI's engines
   (without `--python`, `python3`, else `python`, whatever it has). Suites named after `OUT` run alone (`offline`
@@ -35,9 +37,10 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   `wsl.exe sh /mnt/c/<checkout>/tools/run_suites.sh --archive /mnt/c/<path>/X.tar ...` (with `MSYS_NO_PATHCONV=1`
   from Git Bash).
 - `--ci` runs in the shape of CI's offline job. The skill's environment is left out: `READ_PAGE_HOME` names a folder
-  that is not there, so `--caps` says "not set up"; a run in which that folder came to be is not green. Every folder
-  of `PATH` that holds a `defuddle` is dropped, and under WSL so is every folder of Windows (`/mnt/...`). With no
-  suites named, it runs the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no
+  that is not there, so `--caps` says "not set up". It is looked for after `--caps` and after each suite: a suite that
+  made it is named in `NOT GREEN` with what it made, and the folder is removed, so that the next suite is judged
+  alone. Every folder of `PATH` that holds a `defuddle` is dropped, and under WSL so is every folder of Windows
+  (`/mnt/...`). With no suites named, it runs the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no
   Python, the venv is made from `--python`'s interpreter, and a venv that cannot import each of CI's engines is
   given them by `pip install`. That is the run under CI's oldest Python: `--python <a Python 3.9> --venv <folder>
   --ci`.
