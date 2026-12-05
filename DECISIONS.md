@@ -234,6 +234,11 @@ A decision that stops being true is rewritten or taken out by the change that en
   kills. The MCP server's one spare Python process, used once, is the whole of it.
 - **A library's chatter is silenced at its source, not moved to stderr**: harnesses show stderr with the
   answer.
+- **Two rules of read-url, the skill this one replaced, are not carried, on purpose.** "Three services in a row
+  blocked: stop" belonged to an agent that walked the services itself: one command walks them now, and its status
+  says when to stop, so the agent counts nothing. "First a fetch tool you already have" is turned round: the
+  skill is used whenever the answer depends on a page not yet read, for a harness's own fetch gives no proof of
+  what it obtained.
 
 ## Setup
 
