@@ -34,15 +34,11 @@ the overlapped `--setup`).
    after it: the mends, a full pass of the suites alone on the machine, the push of `dev`, the push's CI read.
    Run by nobody before the review: the runner's `--setup` mode, a real archive run of `tools/wall_archive.py`,
    an agent through `tools/agents/stress.py`, `cells.py` or `round.py`.
-2. The oldest folder of probes: a reader is holding its plan and state of October and November against
-   `DECISIONS.md` and `ROADMAP.md`. Owed: the lead judges what it lists, writes the lines worth one, and the
-   folder goes.
-3. Owed, once the review is accepted and `dev` is pushed: the instruments' originals, the loose scripts at the
+2. Owed, once the review is accepted and `dev` is pushed: the instruments' originals, the loose scripts at the
    folder's top and the marketing originals go.
-4. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
+3. Owed: the register of test findings and the old plan go, their papers with them, once the open point on
    read-url's rules is answered.
-5. Last: the lines of `CLAUDE.md`'s map on `work/` and on `CLAUDE.local.md`, and `CLAUDE.local.md` itself, are
-   brought to that standard: a task's working papers lie in `work/`, with nothing personal in them.
+4. Last: `CLAUDE.local.md` loses the lines on what has gone, and the lead's papers of this work are cut.
 
 Eight cases of `marketing/cases.md` say "to verify": their evidence was a private report that was not kept.
 
@@ -102,6 +98,10 @@ harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   399); whether `ROADMAP.md`'s item on PMC's supplementary PDFs and its line on the title of a site's own Markdown
   still hold; and the Japanese figure of the rolling-captions table in `docs/video.md`, which may count words by
   spaces.
+- `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks and names Patchright as the
+  browser's driver, and Patchright presents itself as a Playwright patched against detection. A reader of the
+  documents took the two for a contradiction. Owed: see what the code takes from Patchright, then word the line so
+  that the two agree, or bring the question to the maintainer.
 - `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
   (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
   listener that never answers.
