@@ -7,32 +7,56 @@ check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`; tests with age
 ## Running the suites
 
 `tools/run_suites.sh` (POSIX `sh`; Git Bash on Windows) runs suites one after another, each into `OUT/<suite>.log`,
-and writes a line a suite, `<suite> rc=<code> <seconds>s | <the log's last line>`, into `OUT/summary.txt` and on
-the screen, then `DONE`. Every suite runs whatever the one before it did. Like CI, it runs with no debug log, with
-none of the paid readers' keys and with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its
-options.
+and writes a line a suite, `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`, into
+`OUT/summary.txt` and on the screen. Every suite runs whatever the one before it did. Like CI, it runs with no debug
+log, with none of the paid readers' keys (the skill's `READER_KEY_NAMES`, which `tools/reader_keys.py` reads) and
+with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its options.
 
-- `sh tools/run_suites.sh OUT`: every suite, the live ones last, under `python3` (else `python`) from the checkout.
-  `--python PY` names another Python, and suites named after `OUT` run alone (`offline` stands for CI's offline
-  list). The failed checks of a run: `grep -h '^FAIL' OUT/*.log`.
+- The head says what was tested: the commit, the archive and its commit, or the checkout's `HEAD` and whether
+  `git status` shows changes. Then the Python that runs the suites, its version, and which of the engines CI's
+  offline job installs it imports, with a `WARNING` line of its own when it imports none: the checks inside a
+  suite's process that need an engine then skip, and the suite still ends `0 failed`. Then what `--caps` says of
+  the reads a suite starts as a process: the skill's environment or none, their Python, and the libs and programs
+  found beyond CI's engines.
+- A suite is green when it exits 0 and its last count says `N ok, 0 failed` with N above 0; `office_fixtures`,
+  which prints no count (`NO_COUNT` in `tools/ci_install.py`), when it exits 0. The last line is `GREEN: ...` or
+  `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out, its failed checks, no
+  count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
+  checks skip by design (CI's offline jobs have no Playwright). The exit code is 0 for green, 1 for not green, 2 for
+  the runner's own error, which a summary already begun ends with `RUNNER ERROR: ...`. The failed checks of a run:
+  `grep -h '^FAIL' OUT/*.log`; the skipped ones: `grep -h '^SKIP' OUT/*.log`.
+- `sh tools/run_suites.sh --python PY OUT`: every suite, the live ones last, under PY, a Python with CI's engines
+  (without `--python`, `python3`, else `python`, whatever it has). Suites named after `OUT` run alone (`offline`
+  stands for CI's offline list). A relative path given to `--python`, `--venv`, `--tree` or `--archive` is the
+  caller's.
 - `--commit REV` runs the suites on REV's exact tree, a `git archive` unpacked into a temp folder; `--archive TAR`
   does the same from a tar made by `git archive`. Under WSL, a tree on WSL's own disk is the one to test, not one
   under `/mnt/c`, so a tar made on Windows is handed over: `git archive -o X.tar REV`, then
   `wsl.exe sh /mnt/c/<checkout>/tools/run_suites.sh --archive /mnt/c/<path>/X.tar ...` (with `MSYS_NO_PATHCONV=1`
   from Git Bash).
 - `--ci` runs in the shape of CI's offline job. The skill's environment is left out: `READ_PAGE_HOME` names a folder
-  that is not there, so `--caps` says "not set up", and the summary's head says so. Every folder of `PATH` that holds
-  a `defuddle` is dropped, and under WSL so is every folder of Windows (`/mnt/...`). With no suites named, it runs
-  the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no Python, the venv is
-  made from `--python`'s interpreter with the engines CI's offline job installs. That is the run under CI's oldest
-  Python: `--python <a Python 3.9> --venv <folder> --ci`. `--ci` does not hide a program that a read finds off
-  `PATH` (`_which()` in `scripts/readpage.py`): on Windows in `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`,
-  the user's Python `Scripts` folder and the Tesseract-OCR folders, which no `PATH` edit reaches; on Linux in
-  `~/.local/bin`, `/usr/local/bin` and a few more. The summary's head says whether a `defuddle` was still found. A
-  pass in CI's shape is one where it was not: on Windows with npm's `defuddle`, the pass under WSL.
-- `--setup` first runs `readpage.py --setup` into a new `READ_PAGE_HOME` in the temp folder, and the suites then run
-  with that environment. Its output, time and size go to `OUT/setup.txt`, its `--caps` to `OUT/caps.json`; the
-  folder is removed at the end (`--keep` keeps it).
+  that is not there, so `--caps` says "not set up"; a run in which that folder came to be is not green. Every folder
+  of `PATH` that holds a `defuddle` is dropped, and under WSL so is every folder of Windows (`/mnt/...`). With no
+  suites named, it runs the offline ones. Joined with `--venv DIR`, the run uses that venv's Python. If DIR holds no
+  Python, the venv is made from `--python`'s interpreter, and a venv that cannot import each of CI's engines is
+  given them by `pip install`. That is the run under CI's oldest Python: `--python <a Python 3.9> --venv <folder>
+  --ci`.
+- What `--ci` leaves as this machine has it, which the head's `--caps` line lists: a program a read finds off `PATH`
+  (`_which()` in `scripts/readpage.py`: on Windows in `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, the
+  user's Python `Scripts` folder and the Tesseract-OCR folders, which no `PATH` edit reaches; on Linux in
+  `~/.local/bin`, `/usr/local/bin` and a few more), the programs of the system's own folders (WSL's Debian has
+  `pandoc`, `pdftotext`, `lynx` and `w3m` in `/usr/bin`), and the libs the Python has beyond CI's engines (Playwright,
+  onnxruntime and others on a developer's Python). CI's offline job installs nine libs and no program. Nor does the
+  runner take CI's other steps: the CLI's `--version`, `--caps` and setup-report step, the fake snap and flatpak
+  browser wrappers made on Linux before `setup_audit`, `PROPS_TRACE=1` for `props`. The pass nearest CI's is under
+  WSL: on Windows npm's `defuddle` stays.
+- `--setup` first runs `readpage.py --setup` into a new `READ_PAGE_HOME` in the temp folder, as on a user's machine
+  after `--setup`: the reads the suites start then go into that environment by themselves. Each suite, and the checks
+  inside its process, still run under `--python`, so give one with CI's engines. Its output, time and size go to
+  `OUT/setup.txt`. The setup's work runs detached, and the command follows it for `READ_PAGE_SETUP_WAIT` seconds
+  (3600 unless the variable is set): a setup that fails, or is not done by then, is stopped with every process it
+  started, no suite runs, and the run ends as the runner's error. The folder is removed at the end (`--keep` keeps
+  it).
 
 Why `--ci` leaves the environment out: on a machine where `--setup` has run, a read that a suite starts as a process
 goes on under the environment's Python, whatever Python started the suite. A pass under Python 3.9 would then read

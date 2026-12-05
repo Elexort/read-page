@@ -91,8 +91,9 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - Each suite: `python -X utf8 tests/<suite>.py` from the repo root; it ends with `N ok, M failed`. Run them with
   `PYTHONDONTWRITEBYTECODE=1` (Claude Code sets it; a plain terminal does not): the suites import the skill's
   modules, and a `__pycache__` beside them is listed to agents. `python -m py_compile` writes one whatever the
-  variable says: check syntax with ruff. `sh tools/run_suites.sh OUT` runs them in a row, the paid readers' keys
-  unset (`docs/tests.md`, Running the suites).
+  variable says: check syntax with ruff. `sh tools/run_suites.sh --python <a Python with CI's engines> OUT` runs them
+  in a row, the paid readers' keys unset, and its last line says `GREEN` or `NOT GREEN` (`docs/tests.md`, Running
+  the suites).
 - Offline: reading sources blocks images speed mcp_parallel timeouts deadline formats statuses security contract
   props fixes channel office_fixtures docreaders mcp_smoke setup_audit environment cjk. Live: browser_live,
   sources_live. CI's offline jobs install no Playwright (their browser is Chrome's `--dump-dom`: no download

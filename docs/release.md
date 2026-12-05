@@ -29,7 +29,8 @@ the next version; `tests/contract.py` cuts every answer as each harness does in 
    `python -X utf8 tools/pin.py X.Y.Z [--date YYYY-MM-DD] [--dry]` moves the strings and turns "Unreleased" into
    the version's section, under a new empty one; it writes nothing unless each string is found once and the
    section holds a line.
-4. Every suite on the pin's exact tree: Windows alone on its machine (`sh tools/run_suites.sh --commit <pin> OUT`),
+4. Every suite on the pin's exact tree, each run's summary ending `GREEN` and its head naming the pin's commit:
+   Windows alone on its machine (`sh tools/run_suites.sh --python <a Python with CI's engines> --commit <pin> OUT`),
    and Linux under Python 3.9 with no environment of the skill, so that every read runs under 3.9
    (`--python <a Python 3.9> --venv <folder> --ci`, with `--commit` or, under WSL, `--archive`; `docs/tests.md`,
    Running the suites).
