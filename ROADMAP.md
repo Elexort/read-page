@@ -36,6 +36,8 @@ defects of extraction wait for 0.5.6, below.
   track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
   lead chose them. The lead would leave both: the speaker's track is the original, and the marker reads without
   a gloss.
+- Beside the version's own items: what goose can refuse a test agent (The test rig, below). The maintainer put it
+  into this stretch of work on 2026-12-06, with whatever else is about the project and not about its documents.
 
 ## Then: 0.5.6
 
@@ -256,11 +258,22 @@ Debts of the suites and of the instruments in `tools/`. None changes what a user
 - Two small ones in `tools/`: `frame_fold.py` and `setup_lock.py` import the skill's modules and, run without
   `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them; `measure.py` exits 0 when the new code raised on
   pages where the old did not (its first line counts them).
-- `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one) failed once on
-  CI's macos-15-x64 runner, on 2026-12-05, after a push that changed no code: in 5.1 s no page had been asked, and
-  the step's note did not say that its seconds were stretched. The check before it lost its seconds to that
-  runner's load once, on 2026-11-26. To find out: whether the seconds are stretched only once the model has
-  loaded; if so, the fault is the engine's on a slow machine, and not the test's.
+- CI's macos-15-x64 job of `install` went red on a timing check in both of its runs of 2026-12-05, a different
+  check each time, after pushes that changed nothing in `scripts/` or `tests/`.
+  - `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one): in 5.1 s no
+    page had been asked, and the step's note did not say that its seconds were stretched. The check before it lost
+    its seconds to that runner's load once, on 2026-11-26. To find out: whether the seconds are stretched only once
+    the model has loaded; if so, the fault is the engine's on a slow machine, and not the test's.
+  - `tests/blocks.py`'s check that a hidden tab of 80 000 items is marked in time that grows as its size does:
+    0.7 s for 20 000 items and 5.93 s for 80 000, 8.5 times where the check allows 8 (a closed `<details>` took
+    3.9 times in the same run). The check measures each size once, by the clock, and compares nothing when the
+    larger took under 2 s, so a fast machine never tests the growth. It is to be what `CLAUDE.md` asks of a timing
+    check, best of three with no bound in seconds; then the slow runner shows whether marking a tab is linear.
+- What goose can refuse a test agent. The sandbox holds Claude Code's agents alone: a goose agent has a shell with
+  its user's rights, and only its task keeps it to the pages it was given (`docs/agent-tests.md`, Free models,
+  through goose). To look at, in the work on 0.5.5 and before any goose test that needs more than the rig's own
+  pages: goose's permission modes, a run with the skill's MCP server as its only extension, a run inside WSL. The
+  outcome goes to `docs/agent-tests.md`.
 
 ## Needs a machine or an account that is not at hand
 
