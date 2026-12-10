@@ -3528,7 +3528,7 @@ else:
 
 # ci_install.py's suites line: a suite that printed its count and exited 1 read "no result line, exit 1" - CI's GBK job
 # had 137 ok, 2 failed in its log and the runner said it had no count. The words say the count, and the exit code when it
-# is not 0; "no result line" only when there is none; a suite that prints no count (NO_COUNT) that fails, its exit code.
+# is not 0; "no result line" only when there is none.
 import ci_install                                        # noqa: E402
 import inspect                                           # noqa: E402
 
@@ -3544,9 +3544,7 @@ for label_, args_, want_ in (
         ("one whose count is all ok and that still exits 2: the count and the exit code", (True, 10, 0, 2),
          "10 ok, 0 failed, exit 2"),
         ("one with no count at all: no result line, and the exit code", (False, 0, -1, 1), "no result line, exit 1"),
-        ("one with no count that exits 0: still no result line", (False, 0, -1, 0), "no result line, exit 0"),
-        ("a suite in NO_COUNT that ends green: nothing was counted", (False, 0, 0, 0, True), "0 ok, 0 failed"),
-        ("a suite in NO_COUNT that fails: its exit code, not \"no result line\"", (False, 0, -1, 1, True), "exit 1")):
+        ("one with no count that exits 0: still no result line", (False, 0, -1, 0), "no result line, exit 0")):
     attempt("ci_install.suite_words, %s" % label_, lambda a_=args_, w_=want_: (words_of(*a_) == w_, repr(words_of(*a_))))
 attempt("ci_install's `suites` prints those words (not its own condition on the exit code)",
         lambda: ("suite_words(" in inspect.getsource(ci_install.cmd_suites)

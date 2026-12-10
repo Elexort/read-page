@@ -26,8 +26,9 @@
 #                   READ_PAGE_SETUP_WAIT seconds (default 3600), is stopped and no suite runs.
 #   --timeout S     a suite's bound in seconds, where GNU `timeout` is on PATH (default 1800; 0: none)
 # A suite's line: `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`. A suite is green
-# when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (one that prints no count, by
-# ci_install.NO_COUNT, which is empty now: when it exits 0). The last line is `GREEN: ...` or `NOT GREEN: <each suite
+# when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (a tree older than 276f2c8, run
+# with --commit or --archive, has office_fixtures print no count: its ci_install.NO_COUNT says so, and it is green when it
+# exits 0). The last line is `GREEN: ...` or `NOT GREEN: <each suite
 # that was not, and why>`, each with the run's skipped checks; a skip alone does not make a run not green.
 # Under --ci a suite that makes the no-environment folder is named in `NOT GREEN` and the folder is removed.
 # OUT/summary.txt is emptied as soon as OUT is known. Exit: 0 green, 1 not green, 2 the runner's own error
@@ -164,7 +165,8 @@ keys=$(pyout "$(native "$here/reader_keys.py")" "$(native "$tree/scripts/readpag
 # shellcheck disable=SC2086
 unset READ_PAGE_DEBUG READ_PAGE_DEBUG_DIR $keys
 for k in $keys; do eval "[ -z \"\${$k+set}\" ]" || die "$k is still set"; done
-# the suites that print no count, whose exit code alone is their verdict (CI's list)
+# the suites that print no count, whose exit code alone is their verdict: the tree's ci_install.NO_COUNT, which only
+# a tree older than 276f2c8 has (office_fixtures); this checkout has none, and the lookup then finds nothing
 NO_COUNT=
 for d in "$tree/tools" "$here"; do
   NO_COUNT=$(pyout -c 'import sys; sys.path.insert(0, sys.argv[1]); import ci_install; print(" ".join(ci_install.NO_COUNT))' \

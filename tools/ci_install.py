@@ -46,7 +46,6 @@ OFFLINE = ["reading", "sources", "blocks", "images", "speed", "mcp_parallel", "t
            "setup_audit", "environment"]
 # the one suite that needs the installed browser, not a third party: the setup's own Chromium, on every system
 BROWSER_SUITE = "browser_live"
-NO_COUNT = ()      # suites that print no "N ok, M failed" and end by their exit code: none now (office_fixtures was one)
 # the status line's `ok` is what the contract promises; the page the CI reads is the IANA example
 PUBLIC_URL = "https://example.com"
 PUBLIC_WORDS = "documentation examples"          # in the page's text, whichever extractor kept its title or not
@@ -548,15 +547,12 @@ def cjk_reads(a, work, res):
 
 
 # ---------------------------------------------------------------- suites
-def suite_words(counted, ok, failed, rc, no_count=False):
+def suite_words(counted, ok, failed, rc):
     """What the suites' list says of one suite's end: its count, and the exit code when that is not 0 - a suite that
     printed `137 ok, 2 failed` and exited 1 was `no result line, exit 1`, as if it had printed nothing. "No result
-    line" only when there is none; a suite that prints no count (NO_COUNT) is `0 ok, 0 failed` when it ends green and
-    its exit code when it fails."""
+    line" only when there is none."""
     if counted:
         return "%d ok, %d failed%s" % (ok, failed, "" if rc == 0 else ", exit %s" % rc)
-    if no_count:
-        return "%d ok, %d failed" % (ok, failed) if rc == 0 else "exit %s" % rc
     return "no result line, exit %s" % rc
 
 
@@ -603,19 +599,16 @@ def cmd_suites(a):
             m = RESULT_LINE.search(ln)
             if m:
                 break
-        if m is None and rc == 0 and n in NO_COUNT:
-            m_ok, m_failed = 0, 0                     # prints a line a file, no count: its exit code is its verdict
-        else:
-            m_ok, m_failed = (int(m.group(1)), int(m.group(2))) if m else (0, -1)
-        good = (m is not None or n in NO_COUNT) and m_failed == 0 and rc == 0
+        m_ok, m_failed = (int(m.group(1)), int(m.group(2))) if m else (0, -1)
+        good = m is not None and m_failed == 0 and rc == 0
         skips = [ln for ln in out.splitlines() if ln.startswith("SKIP")]
         res[n] = {"ok": m_ok, "failed": m_failed, "rc": rc, "seconds": round(time.time() - t0), "skipped": len(skips)}
         print("%-5s %-16s %s  (%d s)%s" % ("ok" if good else "FAIL", n,
-                                           suite_words(m is not None, m_ok, m_failed, rc, n in NO_COUNT),
+                                           suite_words(m is not None, m_ok, m_failed, rc),
                                            time.time() - t0, ("  %d skipped" % len(skips)) if skips else ""))
         for ln in skips[:6]:
             print("      " + ln[:200])
-        if m_ok == 0 and good and n not in NO_COUNT:
+        if m_ok == 0 and good:
             print("      (nothing was checked: %s)" % out.strip().splitlines()[-2:])
         if not good:
             bad.append(n)
