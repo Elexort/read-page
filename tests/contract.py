@@ -19,6 +19,8 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -722,6 +724,86 @@ try:
     js = run_read(srv.url("/plainlong"), "--json", env={"READ_PAGE_TEST_CUT": "middle:2000"})
     check("... --json is never cut", js.text.lstrip().startswith("{") and "...[truncated" not in js.text, js.text[:40])
 
+    # ends:10137 (Antigravity): the harness's result is its own header of 123 bytes and the answer; over the limit that
+    # whole result goes to a file and its first and last 4 947 bytes are printed, the header inside the first, with the
+    # middle named; the default answer must pass it whole
+    ends_head = "Command exited with code 0.\n\nCommand output:\n"
+
+    def ends_parts(printed):
+        """(the file's path, the first part, K, T, the last part, the two times) of an ends: note, or None."""
+        mm = re.match(r"Created At: (\S+)\nCompleted At: (\S+)\nThe tool's output was truncated due to being too long\. "
+                      r"You can find the full output in a file at (file:///\S+)\.\n"
+                      r"Here is a preview with the middle of the output truncated:\n", printed)
+        if not mm:
+            return None
+        rest = printed[mm.end():]
+        mk = re.search(r"\n<truncated (\d+) of (\d+) bytes from the middle of the output>\n", rest)
+        if not mk:
+            return None
+        return (urllib.request.url2pathname(urllib.parse.urlparse(mm.group(3)).path), rest[:mk.start()],
+                int(mk.group(1)), int(mk.group(2)), rest[mk.end():], (mm.group(1), mm.group(2)))
+
+    def ends_saved(parts):
+        """The whole result the note's file holds (the harness's header and the answer), and the file removed."""
+        if not parts or not os.path.isfile(parts[0]):
+            return None
+        with open(parts[0], encoding="utf-8", newline="") as fh_:
+            got = fh_.read()
+        os.unlink(parts[0])
+        return got
+
+    def ends_header_of(whole, parts):
+        """The harness's header at the start of a saved result, the two times as the note prints them; "" if it is not."""
+        head = "Created At: %s\nCompleted At: %s\n%s" % (parts[5] + (ends_head,))
+        return head if whole.startswith(head) else ""
+
+    def ends_right(parts, whole, answer_text):
+        """The result is the header and the answer, T its bytes, K = T - 9 894, the parts its first and last 4 947 bytes."""
+        head = ends_header_of(whole, parts) if parts and whole is not None else ""
+        data_ = (whole or "").encode("utf-8")
+        return (bool(head) and len(head.encode("utf-8")) == 123 and whole[len(head):] == answer_text
+                and parts[3] == len(data_) and parts[2] == len(data_) - 9894
+                and parts[1] == data_[:4947].decode("utf-8", "ignore") and parts[4] == data_[-4947:].decode("utf-8", "ignore"))
+
+    e_parts = ends_parts(cut_of(big_text, "ends:10137"))
+    e_whole = ends_saved(e_parts)
+    check("READ_PAGE_TEST_CUT=ends:10137 (Antigravity): the file holds the harness's header of 123 bytes and the whole "
+          "answer; T is that, K = T - 9 894, the first and last 4 947 bytes are printed, the file named",
+          ends_right(e_parts, e_whole, big_text), str(e_parts)[:80])
+    check("... the first part holds the header, so 4 824 bytes of the answer's head are shown",
+          bool(e_parts) and e_parts[1].startswith("Created At: %s\nCompleted At: %s\n%s" % (e_parts[5] + (ends_head,)))
+          and e_parts[1].endswith(big_text[:4824]) and not e_parts[1].endswith(big_text[:4825]), "")
+    ru_text = "".join("строка %04d %s\n" % (i, "я" * 86) for i in range(1, 501))     # both cuts fall inside a letter
+    ru_cut = cut_of(ru_text, "ends:10137")
+    r_parts = ends_parts(ru_cut)
+    r_whole = ends_saved(r_parts)
+    check("... a cut inside a character drops the broken bytes, as head: and tail: do",
+          bool(r_parts) and "�" not in ru_cut and ends_right(r_parts, r_whole, ru_text)
+          and len(r_parts[1].encode("utf-8")) == 4946 and len(r_parts[4].encode("utf-8")) == 4946, ru_cut[:80])
+    edge = "x" * (10137 - 123 - 1) + "\n"            # an answer of 10 014 bytes: with the header 10 137, whole
+    over = edge + "y"
+    o_parts = ends_parts(cut_of(over, "ends:10137"))
+    check("... the header's 123 bytes counted: 10 137 passes as the answer is, with no header, one byte more is cut",
+          cut_of(edge, "ends:10137") == edge and ends_right(o_parts, ends_saved(o_parts), over), "")
+    default_run = run_read(srv.url("/plainlong"), env={"READ_PAGE_TEST_CUT": "ends:10137"})
+    check("... the skill's default answer on a long page passes whole, the header counted: %d bytes of %d"
+          % (len(default_run.out), 10137 - 123),
+          default_run.rc == 0 and answer.BUDGET_BYTES + 123 <= 10137 and len(default_run.out) + 123 <= 10137
+          and ends_parts(default_run.text) is None and default_run.text.startswith("read-page · ok")
+          and last_rows(default_run.text, 1)[0].endswith("--file content.md"), "%d bytes" % len(default_run.out))
+    ends_cli = run_read(srv.url("/plainlong"), "--chars", "20000", env={"READ_PAGE_TEST_CUT": "ends:10137"})
+    c_parts = ends_parts(ends_cli.text)
+    c_whole = ends_saved(c_parts)
+    c_saved = c_whole[c_whole.find(ends_head) + len(ends_head):] if c_whole else ""
+    check("... the CLI: an answer built at 20 000 characters, both ends and the note printed, the whole result in the "
+          "file, which lies in the page's folder",
+          ends_cli.rc == 0 and bool(c_parts) and ends_right(c_parts, c_whole, c_saved) and c_saved.startswith("read-page · ok")
+          and c_saved.endswith(c_parts[4]) and last_rows(c_saved, 1)[0].endswith("--chars 20000 --file content.md"),
+          ends_cli.text[:80])
+    check("... the file is in the page's folder, which the cache's prune takes",
+          bool(c_parts) and os.path.normcase(os.path.dirname(os.path.abspath(c_parts[0])))
+          == os.path.normcase(os.path.abspath(ends_cli.dir)), c_parts[0][-80:] if c_parts else "")
+
     # --from "text": the answer starts at the first line holding it - whitespace folded, then without case -,
     # the first at or after where the last answer started when several do; a marker by its type and name, a
     # picture by its number; not found, the outline (KNOWN-ISSUES 265)
@@ -1168,6 +1250,23 @@ try:
           len(cut_r.get("content") or []) == 1 and u16(mcp_said(cut_r)) <= 8000 and "...[truncated " in mcp_said(cut_r)
           and mcp_said(cut_r).startswith("read-page · ok") and mcp_said(probe_r) == answer.probe(9000),
           "%d characters" % u16(mcp_said(cut_r)))
+    os.environ["READ_PAGE_TEST_CUT"] = "ends:10137"
+    try:
+        ends_r = (mcp_server.handle({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {
+            "name": "read_url", "arguments": {"url": srv.url("/plainlong"), "chars": 20000}}}) or {}).get("result") or {}
+        ends_d = (mcp_server.handle({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {
+            "name": "read_url", "arguments": {"url": srv.url("/plainlong")}}}) or {}).get("result") or {}
+    finally:
+        os.environ.pop("READ_PAGE_TEST_CUT", None)
+    m_parts = ends_parts(mcp_said(ends_r))
+    m_whole = ends_saved(m_parts)
+    m_saved = m_whole[m_whole.find(ends_head) + len(ends_head):] if m_whole else ""
+    check("MCP under READ_PAGE_TEST_CUT=ends:10137: both ends and the note in one block, the whole result in the file; the "
+          "default answer passes whole",
+          len(ends_r.get("content") or []) == 1 and bool(m_parts) and ends_right(m_parts, m_whole, m_saved)
+          and m_saved.startswith("read-page · ok")
+          and len(mcp_said(ends_d).encode("utf-8")) + 123 <= 10137 and ends_parts(mcp_said(ends_d)) is None,
+          mcp_said(ends_r)[:80])
     at = next(i for i, ln in enumerate(long_lines, 1) if "Sentence 20.4 explains" in ln)
     rq = mcp({"url": srv.url("/long"), "from": "sentence 20.4 EXPLAINS"})
     said_q = mcp_said(rq)

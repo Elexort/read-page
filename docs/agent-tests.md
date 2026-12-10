@@ -191,6 +191,12 @@ hands it the result's text.
 | `head:16384` | Zed | over N bytes, `Command output too long. The first K bytes:` and those K bytes (K <= N), cut at a line's end |
 | `tail:51200` | OpenCode | over N bytes, a `...output truncated...` line and the last N bytes, from a line's start |
 | `file:30000` | Claude Code | over N bytes, the whole answer in a file of the page's folder (the cache's prune takes it; the temp folder where there is none), and `Output too large (37.6KB). Full output saved to: <path>` with its first 2 000 characters |
+| `ends:10137` | Antigravity | the harness's result is its own header of 123 bytes (two times, `Command exited with code 0.`, `Command output:`) and the answer; over N bytes of it the whole result goes to a file (the page's folder, as `file:N`), and in its place the two time lines, `The tool's output was truncated due to being too long. You can find the full output in a file at file:///<path>.`, `Here is a preview with the middle of the output truncated:`, the file's first 4 947 bytes (the header inside them, so 4 824 of the answer), `<truncated K of T bytes from the middle of the output>` (T the result's bytes, K = T - 9 894), the file's last 4 947 bytes; a cut inside a character drops the broken bytes; a result under N is the answer as it is, with no header |
+
+Antigravity's limit was measured on a blind test's 58 results: one of 10 137 bytes came through whole, one of 10 463
+was cut, and where between them the limit lies is not known. `ends:10137` is the lower of the two, so the hook is at
+least as hard on an answer as the harness was; the default answer (9 980 bytes at most, 123 more with the header)
+passes it whole, 34 bytes under. Its file tool reads 46 080 bytes a call; that is the harness's, not the hook's.
 
 An answer under N, or a value that names no cut, is printed as it is; `--json`, `--probe`, `--probe-units` and MCP's
 `probe` and `probe_units` are never cut. The skill does not try to see its harness's cut itself (`DECISIONS.md`).

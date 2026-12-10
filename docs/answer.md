@@ -18,6 +18,9 @@ come from what the harnesses pass on whole, as their code had it when the budget
   line of its own.
 - Codex passes 10 000 bytes of stdout and stderr together to a model outside its OpenAI catalogue; Roo Code 10 240.
 - Cline's VS Code extension shows 500 lines.
+- Antigravity cuts a command's result that passes about 10.3 KB, its own header of 123 bytes counted (a result of
+  10 137 bytes came whole, one of 10 463 was cut): it keeps the first and the last 4 947 bytes and saves the whole to
+  a file. The 9 980 bytes and the header make 10 103, 34 under the limit that was seen to pass.
 
 Past that each harness cuts in its own way (the head, the tail, the middle, or a path to a file), so nothing may be
 cut between the script and the agent (`DECISIONS.md`: a block is at most 7 900 characters). English text meets the

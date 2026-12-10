@@ -536,9 +536,10 @@ one that counts bytes fewest. Over MCP, `read_url(url="probe", probe_units=N)`.
 
 `READ_PAGE_TEST_CUT` makes the skill cut its own answer the way a harness does, after the answer is built - `middle:8000`
 (Cline: about half kept at each end, `...[truncated N chars]...` between), `head:16384` (Zed), `tail:51200` (OpenCode),
-`file:30000` (Claude Code: the answer in a file, a note with its first 2 000 characters) -, the CLI's answer and the MCP
+`file:30000` (Claude Code: the answer in a file, a note with its first 2 000 characters), `ends:10137` (Antigravity: the
+result in a file, its first and last 4 947 bytes printed) -, the CLI's answer and the MCP
 result's text alike, so that a model can be taught to go on under each cut
-([docs/tests.md](https://github.com/Elexort/read-page/blob/dev/docs/tests.md#a-harnesss-cut-for-agent-tests), on the `dev` branch).
+([docs/agent-tests.md](https://github.com/Elexort/read-page/blob/dev/docs/agent-tests.md#a-harnesss-cut-for-agent-tests), on the `dev` branch).
 
 ## When it cannot read a page
 
