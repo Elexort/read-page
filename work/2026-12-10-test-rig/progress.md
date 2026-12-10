@@ -53,3 +53,4 @@ ci_install.py; run_suites.sh keeps reading the TREE's ci_install.NO_COUNT becaus
 than 276f2c8 (a pin before this work) still has office_fixtures print no count. Another agent works in the tree
 (answer.py, contract.py, docs, README): stage by name; the last pass runs on --commit of my last commit.
 FINAL PASS started Thu Dec 10 18:44:17 CST 2026, on --commit fd92cbe (after this progress commit see git log); machine otherwise idle.
+Last full pass: GREEN, 21 suites, 8 skipped checks, on commit 1edff80 (the committed tree, alone on the machine, no timing failure). No rp-run-* left in the temp folder afterwards. Follow-up items 1-4 done.
