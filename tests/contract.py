@@ -667,7 +667,7 @@ try:
     check("--to alone is gone too: the whole short text, the note", "--to 3 (gone: --chars sets the size)" in alone.text
           and body(alone.text) == lines_of(alone), first_line(alone)[:80])
 
-    # READ_PAGE_TEST_CUT, a test hook (docs/tests.md, A harness's cut, for agent tests): the skill cuts its own answer the
+    # READ_PAGE_TEST_CUT, a test hook (docs/agent-tests.md, A harness's cut): the skill cuts its own answer the
     # way a harness cuts what a command printed, after the answer is built - Cline's middle, Zed's head, OpenCode's
     # tail, Claude Code's file - so that a model can be taught to go on under each cut
     cut_of = getattr(answer, "harness_cut", None) or (lambda out, spec=None: out)        # none before the hook

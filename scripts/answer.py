@@ -49,8 +49,7 @@ OUTSIDE_SHOWN = 1024   # less than this outside the text (a footer line) is not 
 VIDEO_BY_CHARS = 40    # a video's channel on the first line; the longest of 26 measured was 36
 PROBE_LINE = 100       # characters a probe line takes, its "\n" too
 PROBE_MAX = 10000000   # characters a probe prints at most
-ENDS_HEADER = 123      # READ_PAGE_TEST_CUT=ends:N: the bytes of the harness's own header, counted in its limit
-ENDS_KEEP = 4947       # ... and the bytes it keeps at each end of a result it cuts
+ENDS_KEEP = 4947       # READ_PAGE_TEST_CUT=ends:N: the bytes the harness keeps at each end of a result it cuts
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
 _SPACE = re.compile(r"\s")
@@ -177,7 +176,7 @@ def _u16_slice(s, start, end=None):
 
 
 def harness_cut(out, spec=None, folder=None):
-    """READ_PAGE_TEST_CUT, a hook for testing the skill (docs/tests.md, A harness's cut, for agent tests): an answer cut
+    """READ_PAGE_TEST_CUT, a hook for testing the skill (docs/agent-tests.md, A harness's cut): an answer cut
     after it is built the way a harness cuts what a command printed, so that a model can be taught to go on under each
     cut. `middle:N` Cline's SDK runtime: over N UTF-16 units, about half of N kept at each end and
     `...[truncated K chars]...` between (its truncateMiddleByChars); `head:N` Zed: over N bytes, "Command output too
@@ -185,11 +184,11 @@ def harness_cut(out, spec=None, folder=None):
     `...output truncated...` line and the last N bytes from a line's start; `file:N` Claude Code: over N bytes the
     whole answer in a file - in the page's `folder`, which the cache's prune takes with it (one in the temp folder for
     each cut was left there: KNOWN-ISSUES 300), else in the temp folder - and a note naming it with its first 2 000
-    characters; `ends:N` Antigravity: the harness's result is its own header (ENDS_HEADER bytes) and the answer; over N
-    bytes of it the whole result goes to a file (as `file:N`) and in its place a note naming the file, the first and the
-    last ENDS_KEEP bytes of the result (the header is inside the first) and `<truncated K of T bytes from the middle of
-    the output>` between (T the result's bytes, K = T - 2 ENDS_KEEP). An answer whose result is under N, or a value that names no cut, is returned as it is. `spec` None: the
-    environment's."""
+    characters; `ends:N` Antigravity: the harness's result is its own header (123 bytes) and the answer; over N bytes
+    of it the whole result goes to a file (as `file:N`) and in its place a note naming the file, the first and the last
+    ENDS_KEEP bytes of the result (the header is inside the first) and `<truncated K of T bytes from the middle of the
+    output>` between (T the result's bytes, K = T - 2 ENDS_KEEP). An answer whose result is under N, or a value that
+    names no cut, is returned as it is. `spec` None: the environment's."""
     spec = os.environ.get("READ_PAGE_TEST_CUT", "") if spec is None else spec
     m = re.match(r"\s*(middle|head|tail|file|ends)\s*:\s*(\d+)\s*$", spec or "")
     if not m or not out:
@@ -197,9 +196,9 @@ def harness_cut(out, spec=None, folder=None):
     kind, n = m.group(1), int(m.group(2))
     data = out.encode("utf-8")
     if kind == "ends":
-        # the harness's result is its own header (two times, the exit code, `Command output:`: ENDS_HEADER bytes) and the
-        # answer; the file holds all of it, and the preview is that file's first and last ENDS_KEEP bytes, the header
-        # inside the first
+        # the harness's result is its own header (two times, the exit code, `Command output:`: 123 bytes, the times
+        # being ISO with seconds and the offset) and the answer; the file holds all of it, and the preview is that
+        # file's first and last ENDS_KEEP bytes, the header inside the first
         stamp = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
         header = ("Created At: %s\nCompleted At: %s\nCommand exited with code 0.\n\nCommand output:\n"
                   % (stamp, stamp)).encode("utf-8")
