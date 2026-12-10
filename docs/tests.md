@@ -70,7 +70,8 @@ The folders a suite makes are removed when its process ends. Every one goes thro
 the path it made and removes that path, never a folder found by its name. A folder made with no `dir` lies in a folder
 of the run's own (`rp-run-*` in the temp folder), so a suite that failed (a check called `harness.note_failure()`,
 which `Checks` and the own check functions of the suites do) keeps that one folder and ends with a line that names it:
-what the failed checks left is evidence, and is removed by hand. A killed or crashed run leaves its `rp-run-*`. A
+what the failed checks left is evidence, and is removed by hand. What a run still holds open when it ends (a document an engine keeps, which Windows will not delete) is handed, by
+its path, to a helper that outlives the suite by seconds and removes it. A killed or crashed run leaves its `rp-run-*`. A
 `tempfile.mkdtemp` call that a check needs as it is (its place chosen by `TMP`, say) stays one and is removed by that
 check. To tell whether a run left folders behind, list the temp folder before and after it.
 

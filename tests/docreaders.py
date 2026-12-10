@@ -689,6 +689,7 @@ buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     for i in src.infolist():
         z.writestr(i, src.read(i))
+src.close()                                                 # Windows keeps the folder of a file left open
 raw = bytearray(buf.getvalue())
 k = raw.find(b"OEBPS/c2.xhtml") + 30
 raw[k:k + 40] = bytes(b ^ 0x5A for b in raw[k:k + 40])
