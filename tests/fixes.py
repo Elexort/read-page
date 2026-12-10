@@ -21,7 +21,7 @@ import time
 import http.server
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -42,6 +42,7 @@ def check(name, good, detail=""):
         print("OK   %-58s %s" % (name, detail))
     else:
         failed += 1
+        note_failure()
         print("FAIL %-58s %s" % (name, detail))
 
 
@@ -187,7 +188,7 @@ def tiny_png(color):
 
 def main():
     global tmp
-    tmp = tempfile.mkdtemp(prefix="read-page-fixes-")
+    tmp = mkdtemp(prefix="read-page-fixes-")
     os.environ["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")
     os.environ["READ_PAGE_SKIP"] = "browser"
 
@@ -1832,7 +1833,7 @@ def main():
 
     def shots_of(page, **kw):
         """screens.capture on the fake page: (entries, needed, taken, why) - why None where the old code gave no fourth."""
-        wd = tempfile.mkdtemp(prefix="shots-", dir=tmp)
+        wd = mkdtemp(prefix="shots-", dir=tmp)
         try:
             got = mods.screens.capture(page, wd, kw.pop("want", 2), **kw)
         except Exception as e:                                     # noqa: BLE001
@@ -1861,7 +1862,7 @@ def main():
               len(e4) == 1 and t4 == 1 and why4 == "", repr((len(e4), why4)))
 
         # the answer carries it: the signal in the manifest, the row in the header, the budget's word
-        wd5 = tempfile.mkdtemp(prefix="shots-", dir=tmp)
+        wd5 = mkdtemp(prefix="shots-", dir=tmp)
 
         def applied(entries, needed, why):
             """A manifest after apply_shots, and its answer's header (the old apply_shots took no reason)."""
@@ -1903,7 +1904,7 @@ def main():
     # pipe, and woke - as the killed process's end closed it - into the interpreter's finalization. On Windows that
     # was an access violation after the whole answer (Python 3.13.2, a local text file's read with the cache kept and
     # no debug log: 18 or 19 in 20 on one CPU). The worker is a Python child here (ddworker.JS patched): no node needed.
-    wdir = tempfile.mkdtemp(prefix="worker-", dir=tmp)
+    wdir = mkdtemp(prefix="worker-", dir=tmp)
     fake = os.path.join(wdir, "fake_worker.py")
     with open(fake, "w", encoding="utf-8") as f:
         f.write("import sys, time\nsys.stdout.write('{\"ready\": true}\\n')\nsys.stdout.flush()\ntime.sleep(60)\n")
@@ -2295,7 +2296,7 @@ def main():
                ("0.17.0", {"curl_cffi-0.17.0.dist-info": None}, False, "0.17.0")]
     dists11 = {}
     for label11, metas11, rev11, _want in cases11:
-        base11 = tempfile.mkdtemp(prefix="rp-distv-")
+        base11 = mkdtemp(prefix="rp-distv-")
         os.makedirs(os.path.join(base11, "curl_cffi"))
         with open(os.path.join(base11, "curl_cffi", "__init__.py"), "w", encoding="utf-8") as fh:
             fh.write('__version__ = "0.13.0"\n')

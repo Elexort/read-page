@@ -13,7 +13,6 @@ import io
 import json
 import os
 import sys
-import tempfile
 import threading
 import time
 
@@ -21,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PUBLIC, SCRIPT, Checks, run_read         # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, run_read, mkdtemp         # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -43,7 +42,7 @@ EN = ("Reading pages reliably is harder than it looks, because servers lie about
 
 def module():
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-read-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-read-")
     spec = importlib.util.spec_from_file_location("rp_read_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -54,7 +53,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", tempfile.mkdtemp(prefix="rp-read-out-")])
+        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-read-out-")])
     finally:
         sys.stdout = old
     try:
@@ -200,7 +199,7 @@ try:
         `cut`: the call is stopped at its time (rc -1) after its tracks and before its info file, which yt-dlp writes
         last - "early": the info it was told to print before the tracks is there, "blind": not even that. `old`: a
         yt-dlp that does not know --print-to-file."""
-        folder, calls = tempfile.mkdtemp(prefix="rp-vid8-"), []
+        folder, calls = mkdtemp(prefix="rp-vid8-"), []
         if pct:                                  # a folder whose own name has a `%`: yt-dlp's templates want `%%`
             folder = os.path.join(folder, "100%done")
             os.mkdir(folder)

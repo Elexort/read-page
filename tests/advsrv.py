@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 
-from harness import PRIVATE, PUBLIC, can_bind, serve
+from harness import PRIVATE, PUBLIC, can_bind, remove_at_exit, serve
 
 RU = ("Съешь же ещё этих мягких французских булок, да выпей чаю. Широкая электрификация южных "
       "губерний даст мощный толчок подъёму сельского хозяйства. ") * 12
@@ -200,7 +200,7 @@ def _sample_file():
     fd, path = tempfile.mkstemp(prefix="rp-local-", suffix=".txt")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("LOCAL-FILE-MARKER this file is on the reader's own disk\n")
-    return path
+    return remove_at_exit(path)
 
 
 def start(file_target=None):

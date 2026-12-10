@@ -30,7 +30,7 @@ import zipfile
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR", "READ_PAGE_ENV_CHILD", "READ_PAGE_ENV",
               "READ_PAGE_SKIP", "READ_PAGE_TESSDATA"):
     os.environ.pop(_name, None)
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPTS = os.path.join(SKILL, "scripts")
@@ -61,6 +61,7 @@ def check(name, good, detail=""):
         print("OK   %-66s %s" % (name, detail))
     else:
         failed += 1
+        note_failure()
         print("FAIL %-66s %s" % (name, detail))
 
 
@@ -78,7 +79,7 @@ def caps(env):
         return {"error": (out + err)[-300:]}
 
 
-home = tempfile.mkdtemp(prefix="rp-env-")
+home = mkdtemp(prefix="rp-env-")
 venv = os.path.join(home, "envs", "fake")
 subprocess.run([sys.executable, "-m", "venv", "--without-pip", venv], check=True, timeout=300)
 bindir = os.path.join(venv, "Scripts" if os.name == "nt" else "bin")
@@ -149,7 +150,7 @@ check("READ_PAGE_SKIP=env keeps the run in its own Python", (c.get("env") or {})
 c = caps(dict(base, READ_PAGE_ENV_CHILD="1", READ_PAGE_SKIP=""))
 check("a run already sent once is not sent again (no loop)", (c.get("env") or {}).get("used") is False
       and "child" in ((c.get("env") or {}).get("why") or ""), str(c.get("env")))
-broken = tempfile.mkdtemp(prefix="rp-env-broken-")
+broken = mkdtemp(prefix="rp-env-broken-")
 with open(os.path.join(broken, "setup.json"), "w", encoding="utf-8") as fh:
     json.dump(dict(info, python="envs/gone/python.exe", env="envs/gone"), fh)
 c = caps(dict(base, READ_PAGE_HOME=broken))
@@ -158,7 +159,7 @@ check("a broken environment leaves the run where it was, and says why",
       str(c.get("env")))
 rc, out, err = run([doc], dict(base, READ_PAGE_HOME=broken))
 check("... and the read still works there", rc == 0 and "Проверка" in out, "rc=%s" % rc)
-empty = tempfile.mkdtemp(prefix="rp-env-none-")
+empty = mkdtemp(prefix="rp-env-none-")
 rc, out, err = run([], dict(base, READ_PAGE_HOME=empty))
 check("no environment: the report says --setup installs the engines, and where",
       "environment: none yet - readpage.py --setup installs" in out and empty in out,
@@ -194,8 +195,8 @@ finally:
 check("... and ends when its client closes stdin", p.returncode is not None, "rc=%s" % p.returncode)
 
 # ---------------------------------------------------------------- --setup with no network
-off = tempfile.mkdtemp(prefix="rp-env-offline-")
-off_tmp = tempfile.mkdtemp(prefix="rp-env-offtmp-", dir=ascii_base())       # a temp folder of this run alone
+off = mkdtemp(prefix="rp-env-offline-")
+off_tmp = mkdtemp(prefix="rp-env-offtmp-", dir=ascii_base())       # a temp folder of this run alone
 dead = dict(base, READ_PAGE_HOME=off, READ_PAGE_SETUP_WAIT="90", HTTPS_PROXY="http://127.0.0.1:9",
             HTTP_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9", http_proxy="http://127.0.0.1:9",
             NO_PROXY="", no_proxy="", TEMP=off_tmp, TMP=off_tmp, TMPDIR=off_tmp)
@@ -216,7 +217,7 @@ check("--setup's first line names the download and the disk it takes, before any
       out.splitlines()[0][:140] if out else "")
 
 # ---------------------------------------------------------------- a second --setup follows the first
-busy = tempfile.mkdtemp(prefix="rp-env-busy-")
+busy = mkdtemp(prefix="rp-env-busy-")
 held = envsetup._try_lock(os.path.join(busy, "setup.lock"))
 with open(os.path.join(busy, "setup.state"), "w", encoding="utf-8") as fh:
     json.dump({"run": "earlier", "pid": os.getpid(), "started": time.time() - 30, "updated": time.time(), "step": 4,
@@ -384,18 +385,14 @@ check("the folder is one every agent of the user sees (Windows: the home folder,
 # named in another alphabet (`Иван`) failed to start - silently: --setup's check said 4 of 5, the setup
 # report said nothing is missing, and a scan read as `empty`. The 8.3 short path opens; where it does not
 # (or the pack is broken), OCR is not counted as working, and the read says `missing: ocr` with the reason.
-junk = [home, broken, empty, off, busy]
 
 
 def scratch(prefix):
     """A temp folder the suite removes at its end."""
-    d_ = tempfile.mkdtemp(prefix=prefix)
-    junk.append(d_)
-    return d_
+    return mkdtemp(prefix=prefix)
 
 
-cyr = tempfile.mkdtemp(prefix="rp-Иван-", dir=ascii_base())
-junk.append(cyr)
+cyr = mkdtemp(prefix="rp-Иван-", dir=ascii_base())
 cyr_td = os.path.join(cyr, "tessdata")
 os.makedirs(cyr_td)
 with open(os.path.join(cyr_td, "eng.traineddata"), "wb") as fh:
@@ -696,8 +693,7 @@ else:
 # It used to ask for `yt-dlp[default]` with no floor, under the skill's current lock and a global three-day
 # cutoff: a pin of the lock younger than that sent uv back to yt-dlp 2022.3.8.2, which has no `default` extra and
 # needs none of them - exit 0, "success", the stamp written, every video read failing on --js-runtimes.
-ud = tempfile.mkdtemp(prefix="rp-env-upd-")
-junk.append(ud)
+ud = mkdtemp(prefix="rp-env-upd-")
 versions, calls = [], []
 
 
@@ -758,8 +754,7 @@ check("the updater is constrained by the lock the environment was built from: it
       and envsetup.env_lock(ud, {}) is None, "")
 
 # the worker: a lock of its own, no sleep after the last try, no update beside a --setup
-wd = tempfile.mkdtemp(prefix="rp-env-wk-")
-junk.append(wd)
+wd = mkdtemp(prefix="rp-env-wk-")
 os.makedirs(os.path.join(wd, "envs", "x"))
 os.makedirs(os.path.join(wd, "uv", "uv-" + envsetup.UV_VERSION))
 for rel in (os.path.join("uv", "uv-" + envsetup.UV_VERSION, "uv.exe" if os.name == "nt" else "uv"),
@@ -797,8 +792,7 @@ finally:
 started = []
 real_bg, real_status = envsetup.ytdlp_background, dict(ownenv._STATUS)
 envsetup.ytdlp_background = lambda d: started.append(d) or True
-yhome = tempfile.mkdtemp(prefix="rp-env-yt-")
-junk.append(yhome)
+yhome = mkdtemp(prefix="rp-env-yt-")
 stamp, failmark = os.path.join(yhome, "ytdlp.stamp"), os.path.join(yhome, "ytdlp.failed")
 old = time.time() - 4 * 86400
 try:
@@ -837,8 +831,7 @@ check("... not while one is at work, nor within an hour of a look that failed, n
       str((e2, f2, g2, h2, i2)))
 
 # ---------------------------------------------------------------- --setup follows only a run that is at work
-fd = tempfile.mkdtemp(prefix="rp-env-fol-")
-junk.append(fd)
+fd = mkdtemp(prefix="rp-env-fol-")
 launched = []
 real_launch = envsetup._launch
 envsetup._launch = lambda d_, run_, ver_: (launched.append(run_) or ("", False))
@@ -1145,8 +1138,7 @@ if os.name == "nt" and ownenv.load(lh_home).get("env"):
 else:
     print("SKIP the deepest DLL of a real environment (%s)" % ("no environment here" if os.name == "nt" else
                                                                 "a DLL's path is bound on Windows alone"))
-ro = tempfile.mkdtemp(prefix="rp-env-ro-")
-junk.append(ro)
+ro = mkdtemp(prefix="rp-env-ro-")
 real_open = open
 
 
@@ -1170,8 +1162,7 @@ check("--setup in a folder it cannot write to says so at once, and exits 1",
       rc_ro == 1 and "cannot write to" in buf.getvalue(), buf.getvalue().replace("\n", " | ")[:140])
 
 # --setup while a yt-dlp update holds ytdlp.lock: it runs its own work after the update, never someone else's log
-bd = tempfile.mkdtemp(prefix="rp-env-wait-")
-junk.append(bd)
+bd = mkdtemp(prefix="rp-env-wait-")
 upd = envsetup._try_lock(os.path.join(bd, "ytdlp.lock"))
 with open(os.path.join(bd, "setup.state"), "w", encoding="utf-8") as fh:        # an old run's, finished
     json.dump({"run": "old", "pid": 1, "started": 1, "done": True, "ok": True}, fh)
@@ -1200,8 +1191,7 @@ check("a --setup started while the yt-dlp update works waits for it, then does i
 # ---------------------------------------------------------------- a certificate store is not "no internet"
 import ssl                                               # noqa: E402
 import urllib.error                                      # noqa: E402
-cd = tempfile.mkdtemp(prefix="rp-env-cert-")
-junk.append(cd)
+cd = mkdtemp(prefix="rp-env-cert-")
 real_fj = envsetup.fetch_json
 
 
@@ -1255,8 +1245,7 @@ class Cut(http.server.BaseHTTPRequestHandler):
 
 srv = http.server.HTTPServer(("127.0.0.1", 0), Cut)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-fdir = tempfile.mkdtemp(prefix="rp-env-fetch-")
-junk.append(fdir)
+fdir = mkdtemp(prefix="rp-env-fetch-")
 try:
     envsetup.fetch("http://127.0.0.1:%d/cut" % srv.server_address[1], os.path.join(fdir, "deu.traineddata"))
     cut = False
@@ -1267,8 +1256,7 @@ srv.shutdown()
 check("a body that ends before its Content-Length is refused, and nothing is kept (no hash needed)",
       cut and not os.path.exists(os.path.join(fdir, "deu.traineddata"))
       and not os.path.exists(os.path.join(fdir, "deu.traineddata.part")) and os.path.getsize(whole) == 100000, str(os.listdir(fdir)))
-od = tempfile.mkdtemp(prefix="rp-env-ocr-")
-junk.append(od)
+od = mkdtemp(prefix="rp-env-ocr-")
 asked = []
 
 
@@ -1295,8 +1283,7 @@ check("... and a name that is no pack's of tessdata_fast 4.1.0 is said, not drop
 
 # ---------------------------------------------------------------- tar on a Python without filters
 import tarfile as _tar                                   # noqa: E402
-td8 = tempfile.mkdtemp(prefix="rp-env-tar-")
-junk.append(td8)
+td8 = mkdtemp(prefix="rp-env-tar-")
 chain = os.path.join(td8, "chain.tar.gz")
 with _tar.open(chain, "w:gz") as t:
     for name, target in (("l1", "."), ("l2", "l1/..")):
@@ -1487,8 +1474,7 @@ os.environ.update(saved)
 
 # ---------------------------------------------------------------- defuddle without cmd.exe, and a .cmd with cmd's own syntax
 rp10 = load_rp("l10")
-dd = tempfile.mkdtemp(prefix="rp-env-dd-")
-junk.append(dd)
+dd = mkdtemp(prefix="rp-env-dd-")
 dist = os.path.join(dd, "npm", "node_modules", "defuddle", "dist")
 os.makedirs(os.path.join(dist, "utils"))
 for rel in ("node.js", "cli.js", os.path.join("utils", "linkedom-compat.js")):
@@ -1510,8 +1496,7 @@ check("... and an argument cmd.exe would expand or end (%, a quote, a line break
       rp10.cmd_line(["t.cmd", "%PATH%"]) is None and rp10.cmd_line(["t.cmd", 'a"b']) is None
       and rp10.cmd_line(["t.cmd", "a\nb"]) is None, "")
 if os.name == "nt":
-    amp = os.path.join(tempfile.mkdtemp(prefix="rp-env-amp-", dir=ascii_base()), "Tom & Jerry")   # cmd's echo is OEM-coded
-    junk.append(os.path.dirname(amp))
+    amp = os.path.join(mkdtemp(prefix="rp-env-amp-", dir=ascii_base()), "Tom & Jerry")   # cmd's echo is OEM-coded
     os.makedirs(amp)
     echo = os.path.join(amp, "echo.cmd")
     with open(echo, "w", encoding="utf-8") as fh:
@@ -1528,8 +1513,7 @@ else:
 # A harness that runs each command in a Windows job that kills on close and lets nothing leave it ends what a
 # command started with the command: --setup's worker (the "goes on in the background" printed after 100 s was
 # false) and the yt-dlp updater (killed seconds in, after its stamp had said "looked").
-dj = tempfile.mkdtemp(prefix="rp-env-job-")
-junk.append(dj)
+dj = mkdtemp(prefix="rp-env-job-")
 marker = os.path.join(dj, "ran.txt")
 how1 = envsetup._detached([sys.executable, "-c", "open(%r, 'w').write('x')" % marker], dj, os.path.join(dj, "d.log"))
 how2 = envsetup._detached([sys.executable, "-c", "pass"], dj, os.path.join(dj, "d.log"), attached_ok=False)
@@ -1723,8 +1707,7 @@ if pypi:
                                             [k for k, v in envsetup.NODE_SHA256.items() if live_node.get(k) != v][:2]))
 
 # the download is checked against what is pinned here, not against what the server says
-mdir = tempfile.mkdtemp(prefix="rp-env-pin-")
-junk.append(mdir)
+mdir = mkdtemp(prefix="rp-env-pin-")
 wd_ = envsetup.Work(mdir, "r9", "test")
 wd_.sh = lambda *a, **k: (1, "no pip here")
 mine_uv = envsetup.pick_wheel([{"filename": n_} for n_ in envsetup.UV_WHEEL_SHA256])
@@ -1798,8 +1781,7 @@ check("a step that fails on a certificate says what is going on - once, however 
       log_cert.strip()[:200])
 
 # ---------------------------------------------------------------- an environment whose Python starts and fails
-bh = tempfile.mkdtemp(prefix="rp-env-bad-")
-junk.append(bh)
+bh = mkdtemp(prefix="rp-env-bad-")
 bad_bin = os.path.join(bh, "envs", "bad", "Scripts" if os.name == "nt" else "bin")
 os.makedirs(bad_bin)
 bad_py = os.path.join(bad_bin, "python.exe" if os.name == "nt" else "python")
@@ -1819,8 +1801,7 @@ with open(bad_note, "w", encoding="utf-8") as fh_:
     fh_.write("Проверка: текст по-русски и « кавычки », 東京.\n" * 3)
 # a temp folder of these two runs alone: the start-up files of reads that other processes of the machine run at
 # the same time (another suite, an agent) are in the shared one
-start_tmp = tempfile.mkdtemp(prefix="rp-env-starttmp-", dir=ascii_base())
-junk.append(start_tmp)
+start_tmp = mkdtemp(prefix="rp-env-starttmp-", dir=ascii_base())
 own_tmp = {"TEMP": start_tmp, "TMP": start_tmp, "TMPDIR": start_tmp}
 rc, out, err = run([bad_note], dict(base, READ_PAGE_HOME=bh, **own_tmp))
 check("an environment Python that starts and fails: the read goes on in the machine's Python, and says why",
@@ -1856,14 +1837,12 @@ def attempt(name, fn):
 
 
 def work_in(prefix):
-    d_ = tempfile.mkdtemp(prefix=prefix)
-    junk.append(d_)
+    d_ = mkdtemp(prefix=prefix)
     return d_, envsetup.Work(d_, "rx", "test")
 
 
 # 142: sources redirected by the environment or by configuration
-user142 = tempfile.mkdtemp(prefix="rp-env-user-")
-junk.append(user142)
+user142 = mkdtemp(prefix="rp-env-user-")
 folder142 = os.path.join(user142, "projects", "read-page-home")
 os.makedirs(folder142)
 os.makedirs(os.path.join(user142, ".config", "uv"))
@@ -1982,8 +1961,7 @@ log142 = open(os.path.join(d142, "setup.log"), encoding="utf-8").read()
 attempt("with a mirror set, the log names it before any step, and the state keeps the lines for the report",
         lambda: ("sources set here" in log142 and "UV_DEFAULT_INDEX=https://corp.example - " in log142
                  and "s3cret" not in log142 and any("corp.example" in x for x in w142.info.get("sources") or []), log142[:160]))
-rep_home = tempfile.mkdtemp(prefix="rp-env-rep-")
-junk.append(rep_home)
+rep_home = mkdtemp(prefix="rp-env-rep-")
 with open(os.path.join(rep_home, "setup.json"), "w", encoding="utf-8") as fh_:
     json.dump(dict(info, problems=[], sources=["UV_DEFAULT_INDEX=https://corp.example/simple - the Python packages come "
                                               "from it, not from pypi.org"],
@@ -2033,8 +2011,7 @@ attempt("a step that did not work is marked FAILED on its own line, one that did
                  log143))
 
 # 144: an environment in use is seen on POSIX too
-proc_root = tempfile.mkdtemp(prefix="rp-env-proc-")
-junk.append(proc_root)
+proc_root = mkdtemp(prefix="rp-env-proc-")
 env_a = os.path.join(proc_root, "home dir", "envs", "py3.13.18-aaaaaaaaaa")
 env_b = os.path.join(proc_root, "home dir", "envs", "py3.13.18-aaaaaaaaaabb")
 for pid_, args_ in (("101", [os.path.join(env_a, "bin", "python"), "-E", "-X", "utf8", "/skill/scripts/mcp_server.py"]),
@@ -2075,8 +2052,7 @@ attempt("a line of `ps` (macOS) is judged the same way: the whole line, a space 
                  and not envsetup.uses_folder(env_a, ["/usr/bin/python3 /skill/scripts/readpage.py --setup"])
                  and not envsetup.uses_folder(env_a, ["%s/bin/python -c pass" % (env_a + "x")]), ""))
 if os.name != "nt":
-    live_env = os.path.join(tempfile.mkdtemp(prefix="rp-env-live-"), "envs", "py-live")
-    junk.append(os.path.dirname(os.path.dirname(live_env)))
+    live_env = os.path.join(mkdtemp(prefix="rp-env-live-"), "envs", "py-live")
     os.makedirs(os.path.join(live_env, "bin"))
     sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", os.path.join(live_env, "bin", "python")])
     try:
@@ -2091,8 +2067,7 @@ if os.name != "nt":
 else:
     print("SKIP the real process of an environment in use (Windows decides by a program that cannot be opened for writing: "
           "_running, tested where it is told)")
-d144 = tempfile.mkdtemp(prefix="rp-env-tidy-")
-junk.append(d144)
+d144 = mkdtemp(prefix="rp-env-tidy-")
 for n_ in ("py3.13.18-old0000001", "py3.13.18-old0000002", "py3.13.18-prev000003", "py3.13.18-cur0000004"):
     os.makedirs(os.path.join(d144, "envs", n_))
 w144 = envsetup.Work(d144, "r44", "test")
@@ -2188,8 +2163,7 @@ attempt("on macOS uv links instead of cloning, so the cache costs what it does e
                  and "UV_LINK_MODE" not in e_linux,
                  str((e_mac.get("UV_LINK_MODE"), e_mac_user.get("UV_LINK_MODE"), e_mac_link.get("UV_LINK_MODE"),
                       e_linux_link.get("UV_LINK_MODE")))))
-cache_dir = tempfile.mkdtemp(prefix="rp-env-cachesz-")
-junk.append(cache_dir)
+cache_dir = mkdtemp(prefix="rp-env-cachesz-")
 for n_, size_ in (("only.whl", 3000), ("shared.whl", 5000)):
     with open(os.path.join(cache_dir, n_), "wb") as fh_:
         fh_.write(b"x" * size_)
@@ -2224,8 +2198,7 @@ attempt("npm's compiled modules go to a folder of ours (node-compile-cache was l
         lambda: (w145.env.get("NODE_COMPILE_CACHE") == os.path.join(d145, "cache", "node-compile"), str(w145.env.get("NODE_COMPILE_CACHE"))))
 rp151 = load_rp("pycache")
 saved_status = dict(ownenv._STATUS)
-py_home = tempfile.mkdtemp(prefix="rp-env-pyc-")
-junk.append(py_home)
+py_home = mkdtemp(prefix="rp-env-pyc-")
 try:
     ownenv._STATUS.update(used=False, home=py_home)
     outside = rp151._pycache_home()
@@ -2239,8 +2212,7 @@ attempt("in the environment Python's bytecode goes to its folder (cache/pycache)
                  and outside and not outside.startswith(py_home) and outside.startswith(tempfile.gettempdir()),
                  "%s | %s" % (inside, outside)))
 if os.name == "posix":
-    loose = tempfile.mkdtemp(prefix="rp-env-loose-")
-    junk.append(loose)
+    loose = mkdtemp(prefix="rp-env-loose-")
     os.makedirs(os.path.join(loose, "cache", "pycache"))
     os.chmod(os.path.join(loose, "cache"), 0o777)            # a mount with no Unix modes shows every folder so
     try:
@@ -2274,8 +2246,7 @@ else:
             ctypes.windll.kernel32.LocalFree(psd)
     # a folder under C:\ (C:\read-page) inherits Authenticated Users' Modify: every signed-in user could replace the
     # environment's python.exe, its site-packages, the bytecode a read runs
-    acl_dir, acl_other = tempfile.mkdtemp(prefix="rp-env-acl-"), tempfile.mkdtemp(prefix="rp-env-acl2-")
-    junk += [acl_dir, acl_other]
+    acl_dir, acl_other = mkdtemp(prefix="rp-env-acl-"), mkdtemp(prefix="rp-env-acl2-")
     for d_ in (acl_dir, acl_other):
         own_acl(d_)
     acl_before = envsetup.others_write(acl_dir)
@@ -2295,8 +2266,7 @@ else:
                      "%s %s | %s | %s" % (acl_before, acl_opened, acl_said[:60], acl_warn[:60])))
     # a home that names the profile by its 8.3 name (C:\Users\RUNNER~1\..., as GitHub's runners give TEMP) is under
     # it all the same: it was taken for a folder outside the profile, its ACL changed or warned about
-    long_profile = tempfile.mkdtemp(prefix="rp-env-longprofile-name-")
-    junk.append(long_profile)
+    long_profile = mkdtemp(prefix="rp-env-longprofile-name-")
     long_home = os.path.join(long_profile, "home")
     os.makedirs(long_home)
     subprocess.run(["icacls", long_profile, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
@@ -2308,8 +2278,7 @@ else:
                      "no 8.3 names on this volume" if short_said is None else "%s | %r" % (short_home, short_said[:80])))
     # KNOWN-ISSUES 355: others_write counted four groups alone (Everyone, Authenticated Users, Users, Interactive): a
     # domain group, another local group or another user that may write was not seen. Guests stands for them here
-    guests = tempfile.mkdtemp(prefix="rp-env-acl355g-")
-    junk.append(guests)
+    guests = mkdtemp(prefix="rp-env-acl355g-")
     own_acl(guests)
     subprocess.run(["icacls", guests, "/grant", "*S-1-5-32-546:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
     open(os.path.join(guests, "setup.json"), "w").close()
@@ -2323,8 +2292,7 @@ else:
     # ... a volume that keeps no permissions (FAT, exFAT: a USB stick) is said, with no icacls command - none works there
     vol = getattr(envsetup, "volume_acls", None)
     real_vol = vol(acl_other) if vol else (None, "")
-    fat = tempfile.mkdtemp(prefix="rp-env-acl355f-")
-    junk.append(fat)
+    fat = mkdtemp(prefix="rp-env-acl355f-")
     subprocess.run(["icacls", fat, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
     try:
         envsetup.volume_acls = lambda p: (False, "exFAT")
@@ -2341,8 +2309,7 @@ else:
     # ... and an icacls cut off while it carried the folder's new rights down leaves entries with their old ones: the
     # top folder's rights alone said nothing more was to do. Its DACL set alone (SetFileSecurityW carries nothing down)
     # stands for the cut: the top is the user's, its entries still others'
-    cut = tempfile.mkdtemp(prefix="rp-env-acl355c-")
-    junk.append(cut)
+    cut = mkdtemp(prefix="rp-env-acl355c-")
     os.makedirs(os.path.join(cut, "envs", "py"))
     open(os.path.join(cut, "setup.json"), "w").close()
     subprocess.run(["icacls", cut, "/grant", "*S-1-5-11:(OI)(CI)M", "/Q"], capture_output=True, timeout=60)
@@ -2355,8 +2322,7 @@ else:
                      and envsetup.others_write(os.path.join(cut, "envs")) is False
                      and envsetup.others_write(os.path.join(cut, "envs", "py")) is False,
                      "%s %s | %s" % (top_alone, cut_before, cut_said[:70])))
-yt_home = tempfile.mkdtemp(prefix="rp-env-ytc-")
-junk.append(yt_home)
+yt_home = mkdtemp(prefix="rp-env-ytc-")
 rp151b = load_rp("ytcache")
 seen_cmds = []
 rp151b.run = lambda cmd, timeout=120, **kw: (seen_cmds.append(list(cmd)) or (1, b"", b""))
@@ -2420,8 +2386,7 @@ if reg:
             lambda: (reg.get("integrity") == envsetup.NPM_INTEGRITY
                      and reg.get("tarball") == "https://registry.npmjs.org/npm/-/npm-%s.tgz" % envsetup.NPM_VERSION,
                      "%s %s" % (reg.get("integrity", "")[:30], reg.get("tarball"))))
-d2 = tempfile.mkdtemp(prefix="rp-env-npm-")
-junk.append(d2)
+d2 = mkdtemp(prefix="rp-env-npm-")
 blob = os.path.join(d2, "blob.bin")
 with open(blob, "wb") as fh_:
     fh_.write(b"the bytes of a tarball")
@@ -2610,8 +2575,7 @@ attempt("... and it is named in the log and the report: used when https, not use
         lambda: (any(x.startswith("READ_PAGE_TESSDATA_URL=https://m.example - the OCR language data comes from it") for x in over3)
                  and any(x.startswith("READ_PAGE_TESSDATA_URL=http://m.example - not used") for x in over3)
                  and not any("pw@" in x for x in over3), str(over3)[:200]))
-pipdir = tempfile.mkdtemp(prefix="rp-env-pipcfg-")
-junk.append(pipdir)
+pipdir = mkdtemp(prefix="rp-env-pipcfg-")
 pip_ini = os.path.join(pipdir, "pip.ini")
 with open(pip_ini, "w", encoding="utf-8") as fh_:
     fh_.write("[global]\nindex-url = https://pipuser:pipsecret@mirrors.example/pypi/simple\ntrusted-host = mirrors.example\n")
@@ -2639,8 +2603,7 @@ attempt("pip's own configuration names the index when no variable does (uv reads
                  and not any("pipsecret" in x for x in over_pip)
                  and e_explicit.get("UV_DEFAULT_INDEX") == "https://explicit.example/simple"
                  and "UV_DEFAULT_INDEX" not in e_noidx, str(over_pip)[:240]))
-po = tempfile.mkdtemp(prefix="rp-env-piporder-")
-junk.append(po)
+po = mkdtemp(prefix="rp-env-piporder-")
 po_sys, po_app, po_home = (os.path.join(po, n_) for n_ in ("system", "user-new", "home"))
 po_files = {"sys": os.path.join(po_sys, "pip", "pip.conf" if os.name != "nt" else "pip.ini"),
             "new": os.path.join(po_app, "pip", "pip.conf" if os.name != "nt" else "pip.ini"),
@@ -2779,8 +2742,7 @@ attempt("... READ_PAGE_OCR_LANGS adds to them, and the step says which it took, 
                  and "--setup --ocr-langs eng+hin names others" in results3["zh+hin"][2], results3["zh+hin"][2]))
 attempt("... from the mirror when one is named",
         lambda: (mirror_asked == ["https://m.example/fast/%s.traineddata" % p for p in ocr_set("chi_sim")], str(mirror_asked)))
-tools_home = tempfile.mkdtemp(prefix="rp-env-ocrtools-")
-junk.append(tools_home)
+tools_home = mkdtemp(prefix="rp-env-ocrtools-")
 saved_ocr = os.environ.pop("READ_PAGE_OCR_LANGS", None)
 saved_path3 = os.environ.get("PATH"), os.environ.get("PLAYWRIGHT_BROWSERS_PATH"), os.environ.get("READ_PAGE_ENV"), os.environ.get("READ_PAGE_TESSDATA")
 try:
@@ -2809,8 +2771,7 @@ attempt("a read in the environment is not given the packs --setup fetched as REA
 # An http index, registry or download host was used as it was - for the very parts no hash protects (yt-dlp and what
 # floats with it, the browser, uv's list of Pythons with their hashes) - while only Node's mirror and the OCR data's,
 # pinned by hash anyway, had to be https. One check a source.
-h_user = tempfile.mkdtemp(prefix="rp-env-http-")
-junk.append(h_user)
+h_user = mkdtemp(prefix="rp-env-http-")
 h_npmrc = os.path.join(h_user, ".npmrc")
 SOURCE_PREFIXES = ("UV_", "PIP_", "NPM_CONFIG_", "NPM_PACKAGE_CONFIG_", "PLAYWRIGHT_")
 SOURCE_NAMES = ("NODEJS_ORG_MIRROR", "READ_PAGE_TESSDATA_URL", "READ_PAGE_ALLOW_HTTP")
@@ -3034,8 +2995,7 @@ uvx = uv_here()
 if uvx:
     # an index that serves the lock's own wheel (its hash matches) with a metadata file (PEP 658) naming one more
     # package: the lock's install took that one too, with no hash at all
-    pidx = tempfile.mkdtemp(prefix="rp-env-index-")
-    junk.append(pidx)
+    pidx = mkdtemp(prefix="rp-env-index-")
     a_name, a_bytes, a_meta = probe_wheel(pidx, "rp-probe-a", requires=("rp-probe-b",))
     b_name, b_bytes, _b_meta = probe_wheel(pidx, "rp-probe-b")
     sha_a, sha_m = hashlib.sha256(a_bytes).hexdigest(), hashlib.sha256(a_meta).hexdigest()
@@ -3122,8 +3082,7 @@ attempt("UV_LINK_MODE=symlink, or a UV_CONFIG_FILE's link-mode = \"symlink\", is
         "default), and the log says why; copy stays",
         lambda: (got(e15, "UV_LINK_MODE") == "hardlink" and got(e16, "UV_LINK_MODE") == "hardlink"
                  and got(e17, "UV_LINK_MODE") == "copy" and said(l15, "UV_LINK_MODE=symlink - not passed on"), str(l15)[:200]))
-d_ln = tempfile.mkdtemp(prefix="rp-env-linked-")
-junk.append(d_ln)
+d_ln = mkdtemp(prefix="rp-env-linked-")
 rel_ln = envsetup.env_id("3.13.18")
 env_ln = ownenv.at(d_ln, rel_ln)
 site_ln = os.path.join(env_ln, "Lib", "site-packages") if os.name == "nt" else os.path.join(env_ln, "lib", "python3.13",
@@ -3212,8 +3171,7 @@ if tree_:
     listed = dict((x["path"][:-len(".traineddata")], x["size"]) for x in tree_.get("tree") or []
                   if x.get("path", "").endswith(".traineddata"))
     small = min(pins_t, key=lambda k: pins_t[k][1])
-    small_dir = tempfile.mkdtemp(prefix="rp-env-pack-")
-    junk.append(small_dir)
+    small_dir = mkdtemp(prefix="rp-env-pack-")
     try:
         envsetup.fetch(envsetup.TESSDATA_URL % small, os.path.join(small_dir, small + ".traineddata"), pins_t[small][0])
         small_ok = True
@@ -3223,8 +3181,7 @@ if tree_:
             "as pinned",
             lambda: (listed == dict((k, v[1]) for k, v in pins_t.items()) and small_ok is True,
                      "%s; %s" % (sorted(set(listed) ^ set(pins_t))[:4], small_ok)))
-od2 = tempfile.mkdtemp(prefix="rp-env-ocrpin-")
-junk.append(od2)
+od2 = mkdtemp(prefix="rp-env-ocrpin-")
 asked_pin = []
 
 
@@ -3340,8 +3297,7 @@ attempt("defuddle's tree is the lock's, held to it after `npm ci`: an optional p
         lambda: (not ok_dd and "linkedom" in note_dd and any(p["part"] == "defuddle" for p in w_dd.problems)
                  and ok_dd2 and "npm ci" in note_dd2 and w_dd2.info.get("npm_bin", "").endswith("node_modules/.bin")
                  and ok_dd3 and not ran_again, "%s | %s" % (note_dd, note_dd2)))
-dd_home = tempfile.mkdtemp(prefix="rp-env-ddbin-")
-junk.append(dd_home)
+dd_home = mkdtemp(prefix="rp-env-ddbin-")
 dd_dist = os.path.join(dd_home, "npm", "node_modules", "defuddle", "dist")
 os.makedirs(os.path.join(dd_dist, "utils"))
 for n_ in ("node.js", os.path.join("utils", "linkedom-compat.js"), "cli.js"):
@@ -3355,8 +3311,7 @@ attempt("a read finds defuddle's files from npm ci's node_modules/.bin, as it di
         lambda: (ddworker.locate(os.path.join(dd_bin, "defuddle.cmd"), "NODE") == (os.path.normpath(dd_dist), "NODE"), ""))
 
 # ---------------------------------------------------------------- OCR packs named once stay named (KNOWN-ISSUES 215)
-od3 = tempfile.mkdtemp(prefix="rp-env-named-")
-junk.append(od3)
+od3 = mkdtemp(prefix="rp-env-named-")
 os.makedirs(os.path.join(od3, "tessdata"))
 for n_ in ("hin", "ben", "chi_sim", "rus"):
     open(os.path.join(od3, "tessdata", n_ + ".traineddata"), "w").close()
@@ -3484,8 +3439,7 @@ attempt("off a CI runner the CI tools refuse what changes the machine - the prox
                  and all(r_[0] == 2 and "REFUSED" in r_[2] and not r_[1] for r_ in (ac_python, ac_env, ac_profile))
                  and ac_env_told[0] == 2 and "READ_PAGE_HOME" in ac_env_told[2] and not ac_env_told[1],
                  str([(r_[0], r_[1][:2], r_[2][:60]) for r_ in (px_start, px_stop, ac_python, ac_env, ac_env_told, ac_profile)])[:400]))
-pem_dir = tempfile.mkdtemp(prefix="rp-env-proxy-")
-junk.append(pem_dir)
+pem_dir = mkdtemp(prefix="rp-env-proxy-")
 pem = os.path.join(pem_dir, "conf", "mitmproxy-ca-cert.pem")
 os.makedirs(os.path.dirname(pem))
 with open(pem, "w", encoding="ascii") as fh_:
@@ -3563,8 +3517,7 @@ attempt("ci_container.sh's apt retries a fetch the mirror dropped (Ubuntu 20.04'
                  and (p_syn is None or p_syn.returncode == 0), "%s %s" % ([ln_.strip()[:90] for ln_ in apt_lines],
                                                                           p_syn.stderr[-120:] if p_syn else "no sh to check the syntax")))
 if sh_ and not os.path.exists("/.dockerenv") and not os.path.exists("/run/.containerenv") and not os.environ.get("container"):
-    no_path = tempfile.mkdtemp(prefix="rp-env-nopath-")       # nothing it could run is on PATH
-    junk.append(no_path)
+    no_path = mkdtemp(prefix="rp-env-nopath-")       # nothing it could run is on PATH
     p_ct = subprocess.run([sh_, os.path.join(SKILL, "tools", "ci_container.sh"), "none:0", "0"], capture_output=True,
                           timeout=60, env=dict(PATH=no_path, **({"SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
                                                                  if os.name == "nt" else {})))
@@ -3713,8 +3666,7 @@ def made_wheel(folder, name, version, requires=(), extras=(), main=""):
 
 if uvx:
     # an index as an HTML mirror serves it - Aliyun's, a company's Nexus: the files and their hashes, no upload dates
-    ydir = tempfile.mkdtemp(prefix="rp-env-ytidx-")
-    junk.append(ydir)
+    ydir = mkdtemp(prefix="rp-env-ytidx-")
     yt_files, yt_shas = {}, {}
     for name_, version_, req_ in (("yt-dlp", "2099.1.1", ['newdep; extra == "default"']),
                                   ("yt-dlp", "2099.1.3", ['newdep; extra == "default"']),
@@ -4556,7 +4508,5 @@ attempt("the hop's start-up file is a name of its own, made new: not the pid's a
 import gc                                                # noqa: E402
 for w_ in [o_ for o_ in gc.get_objects() if isinstance(o_, envsetup.Work)]:
     w_.detail.close()                                    # (Windows deletes no folder with a file open in it)
-for d in junk:
-    shutil.rmtree(d, ignore_errors=True)
 print("\n%d ok, %d failed" % (ok, failed))
 sys.exit(0 if failed == 0 else 1)

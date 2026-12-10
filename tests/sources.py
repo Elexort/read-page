@@ -20,7 +20,6 @@ import os
 import re
 import socketserver
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
@@ -28,7 +27,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, serve           # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, serve, mkdtemp           # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -284,7 +283,7 @@ def start_api():
 
 def module(base):
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-src-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-src-")
     spec = importlib.util.spec_from_file_location("rp_src_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -323,7 +322,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", tempfile.mkdtemp(prefix="rp-src-out-")])
+        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-src-out-")])
     finally:
         sys.stdout = old
     try:
@@ -941,7 +940,7 @@ try:
         except ValueError:
             return {}
     Api.mode, Api.log[:] = dict(ALL_WALL), []
-    gone_dir = tempfile.mkdtemp(prefix="rp-src-gone-")
+    gone_dir = mkdtemp(prefix="rp-src-gone-")
     m = at_dir([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
     adv = m.get("advice") or ""
     check("442: a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
@@ -951,7 +950,7 @@ try:
           "%s | readers %s | %s | %s" % (m.get("status"), [e["service"] for e in Api.log], adv[:120],
                                          m.get("ignored")))
     # --file page.md on a read that has no page.md went to a fresh read as well: its own text goes on instead
-    kept_dir = tempfile.mkdtemp(prefix="rp-src-kept-")
+    kept_dir = mkdtemp(prefix="rp-src-kept-")
     first = at_dir([site.url("/item"), "--refresh"], kept_dir)
     for gone_file in ("page.md",):
         try:

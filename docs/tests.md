@@ -65,6 +65,15 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   started, no suite runs, and the run ends as the runner's error. The folder is removed at the end (`--keep` keeps
   it).
 
+The folders a suite makes are removed when its process ends. Every one goes through `harness.mkdtemp` (what
+`tempfile.mkdtemp` was called for; `harness.remove_at_exit` takes a file or a folder made by other means), which keeps
+the path it made and removes that path, never a folder found by its name. A folder made with no `dir` lies in a folder
+of the run's own (`rp-run-*` in the temp folder), so a suite that failed (a check called `harness.note_failure()`,
+which `Checks` and the own check functions of the suites do) keeps that one folder and ends with a line that names it:
+what the failed checks left is evidence, and is removed by hand. A killed or crashed run leaves its `rp-run-*`. A
+`tempfile.mkdtemp` call that a check needs as it is (its place chosen by `TMP`, say) stays one and is removed by that
+check. To tell whether a run left folders behind, list the temp folder before and after it.
+
 Why `--ci` leaves the environment out: on a machine where `--setup` has run, a read that a suite starts as a process
 goes on under the environment's Python, whatever Python started the suite. A pass under Python 3.9 would then read
 every page under the environment's Python and check only its in-process checks under 3.9. `READ_PAGE_SKIP=env` does

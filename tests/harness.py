@@ -10,9 +10,11 @@ READ_PAGE_TEST_PUBLIC_HOST makes exactly one address public, so the main HTTP ch
 (curl_cffi) runs against a local server. Every other loopback address stays private: 127.0.0.2
 is the target of the "must not reach" tests.
 """
+import atexit
 import http.server
 import json
 import os
+import shutil
 import signal
 import socketserver
 import subprocess
@@ -51,6 +53,78 @@ reader_keys = _reader_keys()
 # The paid readers' keys are not seen by a suite, nor by a read it starts, nor by a read inside its own process: a suite
 # started by hand spends none of the user's credits. READ_PAGE_TEST_KEEP_KEYS=1 keeps them for a test of the readers.
 reader_keys.drop()
+
+
+# The folders a suite makes. Every one goes through mkdtemp() below, which keeps the path it made and removes that path
+# when the suite's process ends, never a folder found by its name. A folder made with no `dir` lies in a folder of this
+# run's own, so that a run which failed (a check called note_failure(), as Checks does) keeps one folder, whose path
+# it prints: the folders of a failed run are evidence. A folder that a check needs made by tempfile.mkdtemp as it is
+# (its place chosen by TMP or by tempfile.tempdir, say) stays a call of tempfile's own and is left to that check.
+_PID = os.getpid()                 # a forked child that ends must not remove the parent's folders
+_parents = {}                      # the temp folder -> the folder of this run made in it
+_own = []                          # a folder made with a `dir` of its own, by path
+_failed = False
+
+
+def mkdtemp(suffix=None, prefix=None, dir=None):
+    """tempfile.mkdtemp, with the folder removed when the process ends (kept, and its place printed, when a check
+    failed)."""
+    if dir is not None:
+        d = tempfile.mkdtemp(suffix, prefix, dir)
+        _own.append(d)
+        return d
+    base = tempfile.gettempdir()
+    if base not in _parents:
+        _parents[base] = tempfile.mkdtemp(prefix="rp-run-", dir=base)
+    return tempfile.mkdtemp(suffix, prefix, _parents[base])
+
+
+def remove_at_exit(path):
+    """A file or a folder that a check made by other means (tempfile.mkstemp, say): removed with the folders."""
+    _own.append(path)
+    return path
+
+
+def note_failure():
+    """A check failed: the folders of this run are kept at its end."""
+    global _failed
+    _failed = True
+
+
+def _rmtree(path):
+    for pause in (0, 0.5, 1.0, 2.0):          # a program that was killed may hold a file for a moment (Windows)
+        time.sleep(pause)
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        if not os.path.exists(path):
+            return True
+    return False
+
+
+def _remove_folders():
+    if os.getpid() != _PID:
+        return
+    paths = list(_parents.values()) + _own
+    if not paths:
+        return
+    try:
+        sys.stdout.flush()
+        if _failed:
+            print("\nkept, a check failed: %s" % "; ".join(paths[:10]) + (" ..." if len(paths) > 10 else ""))
+            return
+        left = [p for p in paths if os.path.exists(p) and not _rmtree(p)]
+        if left:
+            print("\nnot removed (in use): %s" % "; ".join(left[:10]))
+    except (OSError, ValueError):
+        pass
+
+
+atexit.register(_remove_folders)
 
 
 def mcp_said(res):
@@ -220,7 +294,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
     raised: on POSIX faulthandler (PYTHONFAULTHANDLER) prints them on the SIGABRT sent then; on Windows,
     where no other process can ask, the read prints them itself STACKS_MARGIN s earlier
     (READ_PAGE_TEST_STACKS_AFTER, readpage.stacks_later). `script`: another script in the read's place."""
-    tmp = reuse.root if reuse is not None else tempfile.mkdtemp(prefix="rp-test-")
+    tmp = reuse.root if reuse is not None else mkdtemp(prefix="rp-test-")
     out = os.path.join(tmp, "out")
     e = dict(os.environ)
     e["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")
@@ -338,6 +412,7 @@ class Checks:
             print("OK   %-58s %s" % (name, detail))
         else:
             self.failed += 1
+            note_failure()
             print("FAIL %-58s %s" % (name, detail))
 
     def skip(self, name, why):

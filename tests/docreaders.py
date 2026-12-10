@@ -17,7 +17,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 import tracemalloc
 import zipfile
@@ -27,12 +26,12 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, HERE)
 sys.path.insert(0, SCRIPTS)
 
-from harness import Checks, run_read     # noqa: E402
+from harness import Checks, run_read, mkdtemp     # noqa: E402
 import docreaders                        # noqa: E402
 import pictures                          # noqa: E402
 
 check = Checks()
-TMP = tempfile.mkdtemp(prefix="rp-docreaders-")
+TMP = mkdtemp(prefix="rp-docreaders-")
 
 
 def path(name):

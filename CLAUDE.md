@@ -112,6 +112,8 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
   - A defence's test includes fakes that got past the defence as it stood.
   - A timing check compares n with 4n, best of three, never against a bound in seconds, and counts the work where
     it can. A scan made linear is also shown to give what the old one gave on random input.
+  - It leaves no folder behind: a folder it makes comes from `harness.mkdtemp`, which removes it by the path it made
+    when the suite ends (and keeps it, saying where, when a check failed; `docs/tests.md`).
   - It never assumes an ASCII temp folder or a UTF-8 console: `text=True` always has an `encoding`, and a check that
     is about an ASCII path makes one (`ascii_base()` in `tests/environment.py`).
 - On a machine where `readpage.py --setup` has run, every suite that starts `readpage.py` or the MCP server as a

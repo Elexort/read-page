@@ -17,17 +17,16 @@ import io
 import json
 import os
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPT = os.path.join(SKILL, "scripts", "readpage.py")
 ok = failed = 0
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 # the report's contract on a machine with no --setup environment: this machine's own one (its
 # setup.json names what it could not do) must not leak into the synthetic machines below
-os.environ["READ_PAGE_HOME"] = tempfile.mkdtemp(prefix="audit-home-")
+os.environ["READ_PAGE_HOME"] = mkdtemp(prefix="audit-home-")
 for _name in ("READ_PAGE_ENV", "READ_PAGE_ENV_CHILD", "READ_PAGE_TESSDATA"):
     os.environ.pop(_name, None)
 
@@ -39,6 +38,7 @@ def check(name, good, detail=""):
         print("OK   %-62s %s" % (name, detail))
     else:
         failed += 1
+        note_failure()
         print("FAIL %-62s %s" % (name, detail))
 
 
@@ -129,7 +129,7 @@ check("empty machine + an EPUB or ODT (our readers'): no document reader is aske
 m, i, text = gaps_for(mod, empty, {"office_lib": "python-docx"})
 check("empty machine + a DOCX whose library is not here: that library is named, not pymupdf",
       "documents" in m and "python-docx" in text and "pymupdf" not in text, text[:120])
-d = tempfile.mkdtemp(prefix="audit-doc-")
+d = mkdtemp(prefix="audit-doc-")
 import zipfile  # noqa: E402
 with zipfile.ZipFile(os.path.join(d, "book.epub"), "w") as z:
     z.writestr("mimetype", "application/epub+zip")
@@ -178,7 +178,7 @@ check("the setup report has a line for the tables' model",
 # a page still reads with every extractor gone (the crude path is the floor)
 html = ("<!doctype html><html><head><title>Bare</title></head><body><h1>Bare page</h1><p>"
         + ("a sentence of real text. " * 40) + "</p></body></html>")
-d = tempfile.mkdtemp(prefix="audit-")
+d = mkdtemp(prefix="audit-")
 with open(os.path.join(d, "bare.html"), "w", encoding="utf-8") as fh:
     fh.write(html)
 

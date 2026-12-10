@@ -47,12 +47,12 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, SCRIPTS)
 MCP = os.path.join(SCRIPTS, "mcp_server.py")
 
-from harness import PUBLIC, SCRIPT, Checks, reader_keys, serve                 # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, reader_keys, serve, mkdtemp                 # noqa: E402
 
 check = Checks()
 for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
     os.environ.pop(_name, None)            # a suite sees only what it sets
-ROOT = tempfile.mkdtemp(prefix="rp-cjk-")
+ROOT = mkdtemp(prefix="rp-cjk-")
 # The folders below are named in Chinese under every locale: under a POSIX locale that is not UTF-8
 # (LC_ALL=zh_CN.GBK, CI's GBK job) their names are GBK bytes, which the skill's children, in Python's UTF-8 mode, see
 # as lone surrogates (KNOWN-ISSUES 175; they were ASCII there before it was fixed). Section 9b makes such names on
@@ -113,7 +113,7 @@ LONG = [("simplified Chinese in GBK", ZH_S, "gbk"), ("simplified Chinese in GB18
 
 def module():
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-cjk-cache-", dir=ROOT)   # removed with ROOT
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-cjk-cache-", dir=ROOT)   # removed with ROOT
     spec = importlib.util.spec_from_file_location("rp_cjk_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -257,7 +257,7 @@ def html(body, title="测试", extra=""):
 
 def cli(url, *flags, env=None, root=None, timeout=240):
     """One CLI read into a folder of its own; (rc, stdout bytes, manifest dict, folder)."""
-    root = root or tempfile.mkdtemp(prefix="rp-cjk-run-", dir=ROOT)
+    root = root or mkdtemp(prefix="rp-cjk-run-", dir=ROOT)
     out = os.path.join(root, "out")
     e = dict(os.environ)
     e["READ_PAGE_CACHE"] = os.path.join(root, "cache")
@@ -819,7 +819,7 @@ class FakeTess(object):
 
 
 mod3 = module()
-tess_home = tempfile.mkdtemp(prefix="rp-tess-", dir=ROOT)
+tess_home = mkdtemp(prefix="rp-tess-", dir=ROOT)
 mod3._tesserocr = lambda: (types.SimpleNamespace(PyTessBaseAPI=FakeTess), tess_home, ["eng"])
 seen_ocr = {}
 os.environ["READ_PAGE_LANG"] = "en"
@@ -1594,7 +1594,7 @@ else:
     c1["cli"]["yt-dlp"] = "yt-dlp"
     os.environ["READ_PAGE_LANG"] = "zh-CN"
     try:
-        mod.video_text("https://example.org/v", c1, tempfile.mkdtemp(prefix="rp-vid-", dir=ROOT))
+        mod.video_text("https://example.org/v", c1, mkdtemp(prefix="rp-vid-", dir=ROOT))
     finally:
         mod.run = real_run
         os.environ.pop("READ_PAGE_LANG", None)
@@ -1602,7 +1602,7 @@ else:
     check("yt-dlp is asked for the user's subtitle tracks first, then the track the video speaks in",
           "--sub-langs" in cmd and cmd[cmd.index("--sub-langs") + 1] == "zh-Hans,zh-CN,zh,en,.*-orig",
           str(cmd[cmd.index("--sub-langs"):][:2] if "--sub-langs" in cmd else cmd))
-vid = tempfile.mkdtemp(prefix="rp-vid2-", dir=ROOT)
+vid = mkdtemp(prefix="rp-vid2-", dir=ROOT)
 calls = []
 
 
@@ -1639,7 +1639,7 @@ TIMEDTEXT = "https://www.youtube.com/api/timedtext?v=x&lang=en&fmt=vtt"
 
 def tracks_video(info, written):
     """video_text on a stand-in yt-dlp that writes `info` and the vtt files `written` ({lang: words})."""
-    folder = tempfile.mkdtemp(prefix="rp-vid3-", dir=ROOT)
+    folder = mkdtemp(prefix="rp-vid3-", dir=ROOT)
 
     def yt(cmd, timeout=120, **kw):
         with open(os.path.join(folder, "video.info.json"), "w", encoding="utf-8") as f:
@@ -1905,7 +1905,7 @@ psrv = serve({"/plans": (200, {"Content-Type": "text/html; charset=utf-8"}, PLAN
               "/%E4%B8%AD%E6%96%87": (200, {"Content-Type": "text/html; charset=utf-8"}, PLANS)})   # /中文, as a browser asks
 try:
     m9 = module()
-    folder = tempfile.mkdtemp(prefix="rp-9c-", dir=ROOT)
+    folder = mkdtemp(prefix="rp-9c-", dir=ROOT)
 
     def run_main(*flags):
         buf = io.StringIO()
@@ -1950,7 +1950,7 @@ try:
         ownenv._CODESET[:] = [name]
         try:
             with contextlib.redirect_stdout(buf9):
-                m9.main([arg_, "--dir", tempfile.mkdtemp(prefix="rp-9c-url-", dir=ROOT), "--refresh"])
+                m9.main([arg_, "--dir", mkdtemp(prefix="rp-9c-url-", dir=ROOT), "--refresh"])
         except Exception as e:                                    # noqa: BLE001
             buf9.write("EXCEPTION %s: %s" % (type(e).__name__, e))
         finally:

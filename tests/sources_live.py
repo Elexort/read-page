@@ -11,19 +11,18 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 os.environ.setdefault("READ_PAGE_TEST_KEEP_KEYS", "1")    # a test of the readers themselves: the harness keeps the keys
 
-from harness import SCRIPT, Checks                           # noqa: E402
+from harness import SCRIPT, Checks, mkdtemp                           # noqa: E402
 
 check = Checks()
 spec = importlib.util.spec_from_file_location("rp_live", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
-os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-live-")
+os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-live-")
 spec.loader.exec_module(mod)
 PAGE = "https://en.wikipedia.org/wiki/Web_scraping"
 QUERY = "https://en.wikipedia.org/w/index.php?title=Web_scraping&action=view"
@@ -83,7 +82,7 @@ for name, url, needle in cases:
 
 # ------------------------------------------------ a read through the CLI, the way an agent calls it
 def cli(url, *flags):
-    tmp = tempfile.mkdtemp(prefix="rp-live-cli-")
+    tmp = mkdtemp(prefix="rp-live-cli-")
     p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url, "--json", "--dir", os.path.join(tmp, "out")]
                        + list(flags), capture_output=True, timeout=240,
                        env=dict(os.environ, READ_PAGE_CACHE=os.path.join(tmp, "cache")))

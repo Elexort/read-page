@@ -14,7 +14,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.parse
 
@@ -22,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PUBLIC, SCRIPT, Checks, run_read         # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, run_read, mkdtemp         # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -1011,7 +1010,7 @@ try:
     spec = importlib.util.spec_from_file_location("rp_status_a8", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-status-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-status-")
     spec.loader.exec_module(mod)
     try:
         import pymupdf
@@ -1035,7 +1034,7 @@ try:
         out = io.StringIO()
         old, sys.stdout = sys.stdout, out
         try:
-            mod.main([s.public.url("/404"), "--allow-external", "--json", "--dir", tempfile.mkdtemp(prefix="rp-a8-")])
+            mod.main([s.public.url("/404"), "--allow-external", "--json", "--dir", mkdtemp(prefix="rp-a8-")])
         finally:
             sys.stdout = old
         m = json.loads(out.getvalue() or "{}")
@@ -1081,7 +1080,7 @@ try:
     try:
         mod_gz.WAYBACK_URL = arch.url("")
         mod_gz.budget.start(mod_gz.budget.SECONDS)
-        got = {k: mod_gz.archived_text("https://example.com/" + k, mod_gz.caps(), tempfile.mkdtemp(prefix="rp-gz-"))
+        got = {k: mod_gz.archived_text("https://example.com/" + k, mod_gz.caps(), mkdtemp(prefix="rp-gz-"))
                for k in ("gz-header", "gz-bare", "br")}
         ok_gz = all("ARCHIVE-GZ-MARKER" in (got[k][0] or "") and "Эту страницу хранит" in got[k][0]
                     for k in ("gz-header", "gz-bare"))
@@ -1097,7 +1096,7 @@ try:
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main([s.public.url("/gallery"), "--json", "--refresh", "--dir", tempfile.mkdtemp(prefix="rp-a9-")])
+        mod.main([s.public.url("/gallery"), "--json", "--refresh", "--dir", mkdtemp(prefix="rp-a9-")])
     finally:
         sys.stdout = old
     m = json.loads(out.getvalue() or "{}")
@@ -1135,7 +1134,7 @@ try:
     # Once in CI a read of /decision-menu?token=... with --alternate did not end in the harness's 240 s, and the log
     # said nothing of where it sat (KNOWN-ISSUES 410). A stub read that never ends, its stderr in the read's
     # stderr.log as while a page is read: both its threads must be in the report
-    stub = os.path.join(tempfile.mkdtemp(prefix="rp-stub-"), "stuck_read.py")
+    stub = os.path.join(mkdtemp(prefix="rp-stub-"), "stuck_read.py")
     with open(stub, "w", encoding="utf-8") as f:
         f.write("import sys, threading\nsys.path.insert(0, %r)\nimport readpage\n"
                 "readpage.stacks_later()            # what main() does first\n"

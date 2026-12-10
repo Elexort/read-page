@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, mkdtemp   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -252,7 +252,7 @@ try:
     def reads(mod, argv):
         sent = []
         mod.external_read = lambda url, c, refresh=False: (sent.append(url), ("", "rec", None, ""))[1]
-        out = tempfile.mkdtemp(prefix="rp-sec-")
+        out = mkdtemp(prefix="rp-sec-")
         old = sys.stdout
         try:
             import io
@@ -267,7 +267,7 @@ try:
             return sent, {}
 
     if s.private:
-        os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-sec-cache-")
+        os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-cache-")
         sent, m = reads(module(), [s.private.url("/wall"), "--force-external"])
         pv = m.get("privacy") or {}
         check("--force-external never sends an internal host out", not sent, "sent=%r" % sent)
@@ -314,12 +314,12 @@ try:
           str(seen.get("dir"))[:70])
 
     # ------------------------------------------------ a server's file name replaces nothing
-    d = tempfile.mkdtemp(prefix="rp-sec-dir-")
+    d = mkdtemp(prefix="rp-sec-dir-")
     with open(os.path.join(d, "victim.txt"), "w", encoding="utf-8") as fh:
         fh.write("USER-FILE")
     run_read(s.public.url("/poster"), env={}, own_dir=True)                     # warm the harness
     import subprocess
-    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-sec-c-"))
+    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-c-"))
     subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster"), "--dir", d, "--json"],
                    capture_output=True, env=env, timeout=120)
     with open(os.path.join(d, "victim.txt"), encoding="utf-8", errors="replace") as fh:
@@ -328,7 +328,7 @@ try:
           repr(kept[:30]))
     check("the download is kept under another name",
           any(n.startswith("victim-") for n in os.listdir(d)), str(sorted(os.listdir(d)))[:80])
-    d2 = tempfile.mkdtemp(prefix="rp-sec-dir-")
+    d2 = mkdtemp(prefix="rp-sec-dir-")
     subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster2"), "--dir", d2, "--json"],
                    capture_output=True, env=env, timeout=120)
     try:
@@ -345,7 +345,7 @@ try:
           and devices["console"] == "console" and devices["COM10"] == "COM10", str(devices))
     s.public.routes["/con"] = (200, {"Content-Type": "image/png", "Content-Disposition": 'attachment; filename="CON.png"'},
                                advsrv.PNG1)
-    d3 = tempfile.mkdtemp(prefix="rp-sec-dir-")
+    d3 = mkdtemp(prefix="rp-sec-dir-")
     subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/con"), "--dir", d3, "--json"],
                    capture_output=True, env=env, timeout=120)
     check("... and the download is kept under another name", "file-CON.png" in os.listdir(d3),
@@ -353,7 +353,7 @@ try:
 
     # ------------------------------------------------ the cache belongs to this user only
     if os.name == "posix":
-        tmp = tempfile.mkdtemp(prefix="rp-sec-tmp-")
+        tmp = mkdtemp(prefix="rp-sec-tmp-")
         env = dict(os.environ, TMPDIR=tmp, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC)
         env.pop("READ_PAGE_CACHE", None)
         subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/ok"), "--json"],
@@ -439,7 +439,7 @@ def socks(gport, host, dport, path=""):
 
 # a measurement switch (READ_PAGE_TEST_BLOCKLIST): a listed name and its subdomains are refused
 # before any lookup, an @@ exception passes; an ad-block DNS filter's syntax and a hosts file's
-lst = os.path.join(tempfile.mkdtemp(prefix="rp-list-"), "list.txt")
+lst = os.path.join(mkdtemp(prefix="rp-list-"), "list.txt")
 with open(lst, "w", encoding="utf-8") as fh:
     fh.write("! a comment\n||ads.example^\n@@||ok.ads.example^\n0.0.0.0 tracker.example\n||x.example/path^\n")
 saved_hosts = os.environ["READ_PAGE_TEST_HOSTS"]

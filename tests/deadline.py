@@ -22,14 +22,13 @@ import queue
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, reader_keys, run_read, serve     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -57,7 +56,7 @@ def article(marker, n=8, title="A page"):
 
 def module(cache=None):
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = cache or tempfile.mkdtemp(prefix="rp-dl-")
+    os.environ["READ_PAGE_CACHE"] = cache or mkdtemp(prefix="rp-dl-")
     spec = importlib.util.spec_from_file_location("rp_deadline_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -154,7 +153,7 @@ try:
     check("debug: no secret in the log - a key is named, a credential in the query is masked",
           "FIRECRAWL_API_KEY" in raw and "sk-test-secret-123" not in raw and "abc123secretvalue" not in raw
           and "token=***" in raw, "")
-    central = tempfile.mkdtemp(prefix="rp-debug-dir-")
+    central = mkdtemp(prefix="rp-debug-dir-")
     r = run_read(s.url("/page"), env=dict(fast, READ_PAGE_DEBUG_DIR=central))
     check("debug: READ_PAGE_DEBUG_DIR gathers a session's logs in one folder, none in the page's",
           len(glob.glob(os.path.join(central, "*.jsonl"))) == 1 and not os.path.isdir(os.path.join(r.dir, "debug"))
@@ -179,7 +178,7 @@ try:
 
     # ------------------------------------------------ a stuck defuddle costs the deadline; page.md answers
     if shutil.which("node"):
-        root = tempfile.mkdtemp(prefix="rp-fakedd-")
+        root = mkdtemp(prefix="rp-fakedd-")
         fake_defuddle(root)
         # the fake on PATH is the defuddle found only outside the skill's own environment (--setup),
         # whose programs come before PATH's: env is skipped
@@ -200,7 +199,7 @@ try:
     mod = module()
     cli = mod.which("defuddle")
     if cli and mod.ddworker.locate(cli, mod.which("node"))[0]:
-        work = tempfile.mkdtemp(prefix="rp-dd-")
+        work = mkdtemp(prefix="rp-dd-")
         same, n = 0, 0
         pages = [article("WORKER", 12, "Worker test"),
                  (b"<!doctype html><html><head><title>Table</title></head><body><main><h1>Table</h1><p>"
@@ -267,7 +266,7 @@ try:
         mod.which("no-such-tool-rp")
         mod.which("no-such-tool-rp")
         once = len(calls)
-        os.environ["PATH"] = tempfile.mkdtemp(prefix="rp-p-") + os.pathsep + os.environ["PATH"]
+        os.environ["PATH"] = mkdtemp(prefix="rp-p-") + os.pathsep + os.environ["PATH"]
         mod.which("no-such-tool-rp")
     finally:
         shutil.which = real
@@ -287,7 +286,7 @@ try:
           (lines[1:2] or [p.stderr[-200:]])[0])
 
     # ------------------------------------------------ Playwright's current Chromium folders
-    pw = tempfile.mkdtemp(prefix="rp-pw-")
+    pw = mkdtemp(prefix="rp-pw-")
     if os.name == "nt":
         exe = ("chromium-1243", "chrome-win64", "chrome.exe")
         shell = ("chromium_headless_shell-1243", "chrome-headless-shell-win64", "chrome-headless-shell.exe")
@@ -335,7 +334,7 @@ try:
     except ImportError:
         psutil = None
     env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_SKIP="browser",
-               READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-mcp-spare-"))
+               READ_PAGE_CACHE=mkdtemp(prefix="rp-mcp-spare-"))
     reader_keys.drop(env)
     proc = subprocess.Popen([sys.executable, "-X", "utf8", SERVER], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)

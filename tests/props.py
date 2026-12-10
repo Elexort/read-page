@@ -18,7 +18,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
@@ -26,7 +25,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "readpage.py")
@@ -47,6 +46,7 @@ def check(name, cond, detail=""):
         print("OK   %-52s %s" % (name, detail))
     else:
         failed += 1
+        note_failure()
         print("FAIL %-52s %s" % (name, detail))
 
 
@@ -296,7 +296,7 @@ def validate(node, schema, path="$"):
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix="read-page-props-")
+    tmp = mkdtemp(prefix="read-page-props-")
     site = os.path.join(tmp, "site")
     os.makedirs(site)
     page = os.path.join(site, "тест с пробелами.html")

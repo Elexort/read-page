@@ -14,13 +14,12 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, run_read, serve     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -72,7 +71,7 @@ s = serve({"/fast": (200, {"Content-Type": "text/html; charset=utf-8"}, PAGE), "
            "/part": (200, {"Content-Type": "text/html; charset=utf-8"}, PAGE)})
 try:
     # ------------------------------------------------ a cached answer does not look at the machine
-    mod = module(tempfile.mkdtemp(prefix="rp-speed-"))
+    mod = module(mkdtemp(prefix="rp-speed-"))
     first = inproc(mod, [s.url("/fast")])
 
     def boom(*a, **k):
@@ -102,7 +101,7 @@ try:
     calls.clear()
     mod.caps()
     check("a second caps() asks nothing again", not calls, "%d which() calls" % len(calls))
-    extra = tempfile.mkdtemp(prefix="rp-path-")
+    extra = mkdtemp(prefix="rp-path-")
     os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
     mod.caps()
     check("a new folder on PATH is looked at", bool(calls), "%d which() calls" % len(calls))
@@ -118,7 +117,7 @@ try:
     mod.which = real_which
 
     # ------------------------------------------------ one host's cookies, many writers, none lost
-    cache = tempfile.mkdtemp(prefix="rp-jar-")
+    cache = mkdtemp(prefix="rp-jar-")
     code = ("import sys, os; sys.path.insert(0, %r); os.environ['READ_PAGE_CACHE'] = %r\n"
             "import readpage\n"
             "w = int(sys.argv[1])\n"
@@ -134,7 +133,7 @@ try:
           "%d of 120" % len(names))
 
     # ------------------------------------------------ a killed run's .part files are gone
-    work = tempfile.mkdtemp(prefix="rp-part-")
+    work = mkdtemp(prefix="rp-part-")
     os.makedirs(os.path.join(work, "img"))
     for p in ("raw.html.part", os.path.join("img", "03-chart.png.part")):
         with open(os.path.join(work, p), "wb") as fh:
@@ -147,10 +146,10 @@ try:
           not left and os.path.isfile(os.path.join(work, "notes.txt")), str(left))
 
     # ------------------------------------------------ a download stops on a full disk
-    mod_d = module(tempfile.mkdtemp(prefix="rp-disk-"))
+    mod_d = module(mkdtemp(prefix="rp-disk-"))
     mod_d.SPOOL_INMEM = 1024                              # the body goes to disk at once
     mod_d.free_bytes = lambda path: 500 * 1024 * 1024     # 500 MB free: under the 1 GB floor
-    out = tempfile.mkdtemp(prefix="rp-disk-out-")
+    out = mkdtemp(prefix="rp-disk-out-")
     md = inproc(mod_d, [s.url("/blob"), "--download", "--dir", out])
     why = str((md.get("signals") or {}).get("status_reason") or "") + " " + str(md.get("advice") or "")
     parts = [n for n in os.listdir(out) if n.endswith(".part")]

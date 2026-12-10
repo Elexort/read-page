@@ -21,15 +21,13 @@ import re
 import socketserver
 import subprocess
 import sys
-import tempfile
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPT = os.path.join(SKILL, "scripts", "readpage.py")
-# the user's debug log switches stay out (harness does the same; this suite imports it later)
-for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):
-    os.environ.pop(_name, None)
+sys.path.insert(0, HERE)
+from harness import mkdtemp, note_failure  # noqa: E402 - the harness drops the user's debug log switches, the paid readers' keys
 ok = failed = skipped = 0
 
 
@@ -40,6 +38,7 @@ def check(name, good, detail=""):
         print("OK   %-58s %s" % (name, detail))
     else:
         failed += 1
+        note_failure()
         print("FAIL %-58s %s" % (name, detail))
 
 
@@ -244,7 +243,7 @@ def serve(routes):
     return srv, srv.server_address[1]
 
 
-cache = os.path.join(tempfile.mkdtemp(prefix="browser-live-"), "cache")
+cache = os.path.join(mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
                    "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
                    "/moves-late": "moves-late", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
@@ -554,7 +553,6 @@ proc.terminate()
 # the browser of a public page stays out of the local network. 127.0.0.1 is public
 # in test mode, 127.0.0.2 is the internal service; it answers any origin (CORS *), so only the
 # reader's own guard stands between a page script and its text.
-sys.path.insert(0, HERE)
 from harness import PRIVATE, PUBLIC, can_bind, serve as hserve      # noqa: E402
 
 if can_bind(PRIVATE):

@@ -21,7 +21,6 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import zlib
@@ -29,7 +28,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, Checks, cline_form, mcp_dir, mcp_said, mcp_status, reader_keys, serve     # noqa: E402
+from harness import PUBLIC, Checks, cline_form, mcp_dir, mcp_said, mcp_status, reader_keys, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 SERVER = os.path.join(os.path.dirname(HERE), "scripts", "mcp_server.py")
@@ -164,7 +163,7 @@ routes.update({"/trickle": trickle, "/pics": (200, H, pics_page()), "/many": (20
 routes.update({"/m/%d.png" % i: (200, PNG_H, png(1400, 1400, (i * 20, 60, 90))) for i in range(12)})
 s = serve(routes)
 env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_SKIP="browser",
-           READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-mcp-par-"))
+           READ_PAGE_CACHE=mkdtemp(prefix="rp-mcp-par-"))
 reader_keys.drop(env)
 proc = subprocess.Popen([sys.executable, "-X", "utf8", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                         stderr=subprocess.DEVNULL, env=env)
@@ -248,7 +247,7 @@ finally:
 
 # ------------------------------------------------ which pictures become image blocks
 os.environ.update({"READ_PAGE_TEST_PUBLIC_HOST": PUBLIC, "READ_PAGE_SKIP": "browser",
-                   "READ_PAGE_CACHE": tempfile.mkdtemp(prefix="rp-mcp-inl-")})
+                   "READ_PAGE_CACHE": mkdtemp(prefix="rp-mcp-inl-")})
 spec = importlib.util.spec_from_file_location("mcp_par", SERVER)
 mcp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mcp)
@@ -334,7 +333,7 @@ try:
     # ... with a child only where a picture can come: not for one the server refused for good (KNOWN-ISSUES 296)
     spawned = []
     for why in ("404", "not printed yet"):
-        lone = tempfile.mkdtemp(prefix="rp-mcp-why-")
+        lone = mkdtemp(prefix="rp-mcp-why-")
         with open(os.path.join(lone, "content.md"), "w", encoding="utf-8") as fh_:
             fh_.write("A line.\n[img #1 · not downloaded: %s · a] a.png\n" % why)
         with open(os.path.join(lone, "manifest.json"), "w", encoding="utf-8") as fh_:
@@ -415,7 +414,7 @@ finally:
 spec = importlib.util.spec_from_file_location("rp_mcp_hard", SERVER)
 srv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(srv)
-fake = tempfile.mkdtemp(prefix="rp-mcp-hard-")
+fake = mkdtemp(prefix="rp-mcp-hard-")
 with open(os.path.join(fake, "readpage.py"), "w", encoding="utf-8") as fh:
     fh.write("import sys, time\n"
              "if '--say' in sys.argv:\n"

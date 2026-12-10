@@ -20,7 +20,6 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import zipfile
@@ -29,7 +28,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import SCRIPT, Checks, reader_keys, run_read, serve     # noqa: E402
+from harness import SCRIPT, Checks, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 SERVER = os.path.join(os.path.dirname(SCRIPT), "mcp_server.py")
@@ -339,14 +338,14 @@ def row_whole(text, cells):
 
 
 def module():
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-fmt-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-fmt-")
     spec = importlib.util.spec_from_file_location("rp_fmt_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-tmp = tempfile.mkdtemp(prefix="rp-formats-")
+tmp = mkdtemp(prefix="rp-formats-")
 odt_path = os.path.join(tmp, "report.odt")
 odt(odt_path)
 with open(odt_path, "rb") as fh:
@@ -771,7 +770,7 @@ try:
               str(pt.mend(put, rows, {(0, 0): (1.0, 0.0)})))
 
         # the model's process: a failed page does not stop the others, and an error is said
-        stubdir = tempfile.mkdtemp(prefix="rp-stub-")
+        stubdir = mkdtemp(prefix="rp-stub-")
         with open(os.path.join(stubdir, "pymupdf4llm.py"), "w", encoding="utf-8") as fh:
             fh.write(STUB)
         many = os.path.join(tmp, "tables3.pdf")
@@ -1413,7 +1412,7 @@ try:
                   info.get("pages") == [1, 2, 3] and not info.get("left"), str(info))
             # a caller's PYTHONPATH does not reach the model's process: a folder of another Python's
             # build there cost every PDF its tables (2026-11-21)
-            fake = tempfile.mkdtemp(prefix="rp-fake-")
+            fake = mkdtemp(prefix="rp-fake-")
             with open(os.path.join(fake, "pymupdf4llm.py"), "w", encoding="utf-8") as fh:
                 fh.write("raise ImportError('RP-FAKE: a build for another Python')\n")
             keep_path = os.environ.get("PYTHONPATH")
@@ -1443,7 +1442,7 @@ try:
             mod3.tables_reset()
             t0 = time.time()
             mod3.doc_text(zp10, "zip", {"libs": {"pymupdf": True, "pymupdf4llm": True}, "cli": {}},
-                          tempfile.mkdtemp(prefix="rp-zip3-"))
+                          mkdtemp(prefix="rp-zip3-"))
             took, said = time.time() - t0, dict(mod3._PDF)    # the read's own lists, not the ranges
             files = said.get("files") or []
             check("a PDF's tables: one clock a read - three PDFs of an archive share its seconds, and the "
@@ -1570,7 +1569,7 @@ try:
             check.skip("the model's process ends with a read killed mid-page", "no psutil or no model in the suite's Python")
         else:
             e = dict(os.environ, READ_PAGE_SKIP="browser,env", READ_PAGE_TEST_MODEL_PATH=stubdir, RP_STUB_SLEEP="30",
-                     READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-kill-"))
+                     READ_PAGE_CACHE=mkdtemp(prefix="rp-kill-"))
             reader_keys.drop(e)
             rd = subprocess.Popen([sys.executable, "-X", "utf8", SCRIPT, many, "--json"], env=e,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1681,7 +1680,7 @@ try:
             raise ValueError("no transcripts at all")
     sys.modules["youtube_transcript_api"] = types.SimpleNamespace(YouTubeTranscriptApi=FakeApi)
     try:
-        tmp14 = tempfile.mkdtemp(prefix="rp-r14-")
+        tmp14 = mkdtemp(prefix="rp-r14-")
         text, why = mod2.transcript_video("https://www.youtube.com/watch?v=abcdefghijk&t=10", tmp14)
         check("the caption track comes in yt-dlp's form, timestamps and all, transcript.vtt beside it",
               "[0:01] hello from the caption track second cue" in text and "[1:05] a minute later" in text
@@ -1722,7 +1721,7 @@ try:
     try:
         import docx
         from docx.oxml import parse_xml
-        tmpo = tempfile.mkdtemp(prefix="rp-office-")
+        tmpo = mkdtemp(prefix="rp-office-")
         W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
         d = docx.Document()
         d.add_paragraph("FIRST paragraph.")
@@ -1787,7 +1786,7 @@ try:
     try:
         import docx
         from docx.oxml import parse_xml
-        tmpm = tempfile.mkdtemp(prefix="rp-math-")
+        tmpm = mkdtemp(prefix="rp-math-")
         d = docx.Document()
         for k, (omml, _want) in enumerate(WORD_FORMULAS):
             d.add_paragraph("FORMULA-%02d: " % k)
@@ -1858,7 +1857,7 @@ try:
         grp.shapes.add_textbox(Inches(1), Inches(1), Inches(2), Inches(1)).text_frame.text = "GROUPED-FACT"
         tb = sl.shapes.add_table(2, 2, Inches(1), Inches(3), Inches(4), Inches(1)).table
         tb.cell(0, 0).text, tb.cell(1, 1).text = "TABLE-HEAD", "TABLE-42"
-        pp = os.path.join(tmpo if "tmpo" in dir() else tempfile.mkdtemp(), "edge.pptx")
+        pp = os.path.join(tmpo if "tmpo" in dir() else mkdtemp(), "edge.pptx")
         pr.save(pp)
         got = mod2.office_fast(pp, "pptx")
         check("pptx: a group's text and a table's cells", "GROUPED-FACT" in got and "TABLE-HEAD" in got
@@ -1867,7 +1866,7 @@ try:
         check.skip("pptx: groups and tables", "python-pptx is not installed here")
 
     # ------------------------------------------------ a plain archive: its files and their text
-    tmpz = tempfile.mkdtemp(prefix="rp-zip-")
+    tmpz = mkdtemp(prefix="rp-zip-")
     zp = os.path.join(tmpz, "bundle.zip")
     with zipfile.ZipFile(zp, "w") as z:
         z.writestr("notes/readme.txt", "ZIP-README-FACT this bundle holds a note and a page.\n")
@@ -1961,7 +1960,7 @@ try:
     def no_converter(r):
         return "no converter" in json.dumps(r.manifest)
 
-    tmpc = tempfile.mkdtemp(prefix="rp-cut-")
+    tmpc = mkdtemp(prefix="rp-cut-")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for k in range(3):

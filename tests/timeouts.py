@@ -13,7 +13,6 @@ import os
 import socket
 import socketserver
 import sys
-import tempfile
 import threading
 import time
 
@@ -21,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, can_bind, run_read, serve   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, can_bind, run_read, serve, mkdtemp   # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -152,7 +151,7 @@ def cut_media(ctype, head, mode):
 
 def module():
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-time-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-time-")
     spec = importlib.util.spec_from_file_location("rp_time_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -304,12 +303,12 @@ try:
     check("a reader that sent part of its text and stalled: the part is kept, marked cut",
           dt < 14 and "READER-PART" in (text or "") and note.startswith("cut:"), "%.1f s %s" % (dt, note[:60]))
     mod.WAYBACK_URL = slow_url
-    out, dt = timed(mod.archived_text, "https://example.com/a", mod.caps(), tempfile.mkdtemp(prefix="rp-arch-"))
+    out, dt = timed(mod.archived_text, "https://example.com/a", mod.caps(), mkdtemp(prefix="rp-arch-"))
     # 20 s is the step's own bound; the rest is a machine's overhead (a macOS Intel runner took 22.7 s for the
     # second, 2026-11-21): the check is that the step is bounded, not that the machine is fast
     check("an archive that stalls costs at most ~20 s", dt < 26 and not out[0], "%.1f s" % dt)
     mod.WAYBACK_URL = slow_arch_url
-    out, dt = timed(mod.archived_text, "https://example.com/a", mod.caps(), tempfile.mkdtemp(prefix="rp-arch-"))
+    out, dt = timed(mod.archived_text, "https://example.com/a", mod.caps(), mkdtemp(prefix="rp-arch-"))
     check("a snapshot that stalled after half a page: the half is read, marked partial",
           dt < 26 and "ARCHIVE-PART" in (out[0] or "") and out[5].endswith(":partial"),
           "%.1f s %s" % (dt, out[5]))

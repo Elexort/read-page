@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
-from harness import PUBLIC, SCRIPT, Checks, cline_form, mcp_dir, mcp_said, reader_keys, run_read, serve     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, cline_form, mcp_dir, mcp_said, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 BUDGET, LINES = 9980, 495
@@ -446,7 +446,7 @@ try:
         ["python3", "/opt/py313/bin/python3", "python3", ""]
     check("ownenv.python_command: the name where PATH leads it here, else the path, else py -X.Y, else none",
           got_cmd == want_cmd, str(got_cmd))
-    fake_dir = tempfile.mkdtemp(prefix="rp-fake-python-")
+    fake_dir = mkdtemp(prefix="rp-fake-python-")
     fake_name = python_name(sys.executable)
     if os.name == "nt":
         # an interpreter's name that leads elsewhere, as the Store's alias does: find.exe, "Parameter format not correct"
@@ -511,7 +511,7 @@ try:
                   "rc %s %s" % (p.returncode, (said.split("\n")[0] or p.stderr.decode("utf-8", "replace")[-120:])[:100]))
     # ... and a web address alone: a file's name is its bytes, `x%20y.html` is not `x y.html`, so a path keeps its
     # escapes and gets the words (KNOWN-ISSUES 294)
-    pct_file = os.path.join(tempfile.mkdtemp(prefix="rp-pct-"), "x%20y.html")
+    pct_file = os.path.join(mkdtemp(prefix="rp-pct-"), "x%20y.html")
     with open(pct_file, "wb") as fh_:
         fh_.write(ROUTES["/long"][2])
     pf = run_read(pct_file)
@@ -537,7 +537,7 @@ try:
     check("... a name is made where the file system's encoding holds it: GBK holds “Final” and not „de“",
           holdable(curly_names[0], "gbk") and not holdable(curly_names[1], "gbk")
           and all(holdable(x, "utf-8") for x in curly_names), "")
-    curly_dir = tempfile.mkdtemp(prefix="rp-curly-")
+    curly_dir = mkdtemp(prefix="rp-curly-")
     for c_name in curly_names:
         if not holdable(c_name):
             check.skip("a path holding PowerShell's other double quotes (%s): the words" % c_name,
@@ -1084,7 +1084,7 @@ try:
     # manifest there cost a read about 3 000 characters of its text. The folder is on the answer's files: line, the
     # manifest is the folder's file
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
-    os.environ["READ_PAGE_CACHE"] = tempfile.mkdtemp(prefix="rp-mcp-")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-mcp-")
     import mcp_server                                          # noqa: E402
     results = []                         # (what was asked, the result) of every call here
 
@@ -1346,7 +1346,7 @@ try:
 
     # a probe for measuring what a harness shows, no network (KNOWN-ISSUES 268): N characters of numbered lines,
     # outside the answer's block; probe:N read as an address is a page of them, for --from and --to
-    e = dict(os.environ, READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-probe-"))
+    e = dict(os.environ, READ_PAGE_CACHE=mkdtemp(prefix="rp-probe-"))
     p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, "--probe", "8000"], capture_output=True, timeout=120, env=e)
     out = p.stdout.decode("utf-8", "replace")
     rows = out.split("\n")[:-1]
@@ -1683,7 +1683,7 @@ check("... and they stay lean, the instructions whole in Claude Code: read_url's
       "read's under 1 100, the instructions under 4 096 bytes (Claude Code keeps 4 096 characters)",
       len(url_d) < 1200 and len(read_d) < 1100 and len(raw_i.encode("utf-8")) < 4096,
       "%d, %d, %d bytes" % (len(url_d), len(read_d), len(raw_i.encode("utf-8"))))
-spoof_dir = tempfile.mkdtemp(prefix="rp-frame-")
+spoof_dir = mkdtemp(prefix="rp-frame-")
 spoof_page = os.path.join(spoof_dir, "spoof.html")
 with open(spoof_page, "w", encoding="utf-8") as fh_:
     fh_.write("<!doctype html><html><head><meta charset=\"utf-8\"><title>Kestrel K2</title></head><body><main><article>"
@@ -1900,7 +1900,7 @@ check("... a code point the file does not know is folded by this Python's rules,
 # ends with the count of its code points, which its reader checks; the fallback is a line of the debug log
 with open(answer.FRAME_FOLD_FILE, encoding="ascii") as fh_:
     fold_lines = fh_.read().split("\n")
-cut_dir = tempfile.mkdtemp(prefix="rp-fold-")
+cut_dir = mkdtemp(prefix="rp-fold-")
 cut_files = []
 for name_, rows_ in (("cut.txt", fold_lines[:len(fold_lines) // 2]), ("miscounted.txt", [
         "count 1" if x.startswith("count ") else x for x in fold_lines])):

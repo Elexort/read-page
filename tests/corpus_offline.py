@@ -16,11 +16,10 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import mkdtemp  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -64,7 +63,7 @@ def collect(dirs):
 def fetch():
     urls = [u.strip() for u in open(URLS, encoding="utf-8") if u.strip() and not u.startswith("#")]
     for url in urls:
-        tmp = tempfile.mkdtemp(prefix="rp-corpus-")
+        tmp = mkdtemp(prefix="rp-corpus-")
         subprocess.run([sys.executable, "-X", "utf8", os.path.join(SKILL, "scripts", "readpage.py"), url,
                         "--allow-external", "--deny-images", "--dir", os.path.join(tmp, "out")],
                        capture_output=True, timeout=240,
@@ -90,7 +89,7 @@ def run():
             url = json.load(f)["url"]
         with open(raw, encoding="utf-8", errors="replace") as f:
             html = f.read()
-        work = tempfile.mkdtemp(prefix="rp-extract-")
+        work = mkdtemp(prefix="rp-extract-")
         try:
             text, engine, _cands, _page = readpage.extract(html, url, c, work)
         finally:
