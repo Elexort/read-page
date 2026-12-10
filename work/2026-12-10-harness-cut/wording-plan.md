@@ -1,0 +1,46 @@
+# The wording of a cut answer: the lead's plan of the measurement
+
+Kept by the lead. What 0.5.5's first item changes in `SKILL.md`, and how each change is measured before the lead
+brings it to the maintainer (their word of 2026-12-05: a middle gap with `EOF` under it is called a cut; how the line
+above the text shows a cut-out middle is settled by the measurement).
+
+## What the blind test showed
+
+The agent put `--chars 20000` on 57 of 58 reads, first reads included: it took "For more at once raise `--chars` in
+it (...): to your tool's output limit if you know it, else to about 20 000" for the size of every read. Its harness
+kept 9 894 bytes of a result over about 10.3 KB, so 40 answers lost their middle; it never went back to the default
+and never used `--from`. The default answer (`BUDGET_BYTES` 9 980) passed whole.
+
+## The changes to measure, one at a time against the text as it stands
+
+1. **The size.** "else to about 20 000" goes, and the raise is bound to the command under `next:`: its
+   `--chars 7900` fits every tool, and is raised there only to an output limit the agent knows its tool has.
+2. **After a cut.** A gap is a cut even with `EOF` under it; the way on is `--from "<words>"` at the default size,
+   kept for the rest (in place of "the last `--chars` that came back whole").
+3. **The line above the text** (a change to the answer, `scripts/answer.py`): `── content.md: from line 1 of 389 ──`
+   against a form that names the lines the block holds, as `lines 1-193 of 389`, so that a missing middle shows
+   against it. Measured last, and only if 1 and 2 leave agents blind to the cut.
+
+`SKILL.md` must not grow: each change takes the place of the words it mends.
+
+## Stage 1: comprehension, no tools (`tools/agents/cells.py`, Haiku, 8 asks a cell)
+
+- Before any read: the command an agent runs first for a fact in a long page. Counted: `--chars` given, its value.
+- A whole first answer with `next:`, the fact not in it: the next command. Counted: `--chars` raised, to what.
+- A first answer cut as the harness cuts it (head, marker, tail with `EOF`), the fact in the lost middle: the next
+  command. Counted: `--from` with words of the last line before the gap, the size, a read of the whole file,
+  nothing.
+
+Each against the old wording and the new; the third also against the line above the text in both forms.
+
+## Stage 2: real reads in the sandbox (`tools/agents/round.py`, Haiku)
+
+The sandbox's self-test first. Two or three questions whose fact lies in the middle of a long page; each read under
+the new kind of `READ_PAGE_TEST_CUT` (this folder's brief) and under Cline's `middle:8000`; old and new copies of the
+skill, five agents a cell. Counted: the first read's `--chars`, the answers that came back cut, whether the fact was
+found and right, the calls and the tokens.
+
+## What goes to the maintainer
+
+The wording that measured best, beside the old one, with the counts of both stages; the line above the text only if
+it was measured.

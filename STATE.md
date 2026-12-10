@@ -26,8 +26,11 @@ path: `CLAUDE.local.md` has the paths.
   brief and progress in `work/2026-12-10-test-rig/`. It ends with a full pass of the suites, which runs alone on the
   machine. Then the lead reviews and pushes, takes the paid debts out of `ROADMAP.md`, and sweeps the folders that
   earlier runs left in the temp folder (104 048 `rp-test-*` on 2026-12-10, and some 20 000 of the suites' own), by
-  their age.
-- Next, the blind test's item, below.
+  their age. Sent back once: the helper that removed files still open when a suite ended was a workaround, so the
+  agent looks for the cause (a PDF the skill opens and does not close), with leave to change `scripts/` for it.
+- The blind test's item, below: `work/2026-12-10-harness-cut/`. An agent on Sonnet at `high` builds the harness's
+  cut into `READ_PAGE_TEST_CUT` (`brief.md`); it runs no suite until the full pass above has ended. The lead's plan
+  of the measurement is `wording-plan.md` there.
 
 ## Next: the blind test, 0.5.5's first item
 
