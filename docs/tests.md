@@ -14,18 +14,20 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
 
 - Run by hand, a suite drops the paid readers' keys too: `tests/harness.py` takes them out of the suite's own
   environment when it is imported (every suite that starts a read imports it), so that neither a read the suite
-  starts nor one it runs in its own process sees them. `READ_PAGE_TEST_KEEP_KEYS=1` keeps them, for a test of the readers
-  (`tests/sources_live.py` sets it itself). `tools/run_suites.sh` unsets them as well, before the suites start.
+  starts nor one it runs in its own process sees them. `READ_PAGE_TEST_KEEP_KEYS=1` keeps them, for a test of the
+  readers (`tests/sources_live.py` sets it itself). `tools/run_suites.sh` unsets them as well, before the suites
+  start.
 - The head says what was tested: the commit, the archive and its commit, or the checkout's `HEAD` and whether
   `git status` shows changes. Then the Python that runs the suites, its version, and which of the engines CI's
   offline job installs it imports, with a `WARNING` line of its own when it imports none: the checks inside a
   suite's process that need an engine then skip, and the suite still ends `0 failed`. Then what `--caps` says of
   the reads a suite starts as a process: the skill's environment or none, their Python, and the libs and programs
   found beyond CI's engines.
-- A suite is green when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (`NO_COUNT` in
-  `tools/ci_install.py` names the suites that print no count and are green when they exit 0: none now). The last
-  line is `GREEN: ...` or `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out,
-  its failed checks, no count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
+- A suite is green when it exits 0 and its last count says `N ok, 0 failed` with N above 0. (A tree older than
+  276f2c8, run with `--commit` or `--archive`, has `office_fixtures` print no count: its `ci_install.NO_COUNT` says
+  so, and the runner takes that suite as green when it exits 0.) The last line is `GREEN: ...` or
+  `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out, its failed checks, no
+  count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
   checks skip by design (CI's offline jobs have no Playwright). The exit code is 0 for green, 1 for not green, 2 for
   the runner's own error, which ends the summary with `RUNNER ERROR: ...`: `OUT/summary.txt` is emptied as soon as OUT
   is known, so that a run that dies early leaves no earlier run's verdict in it (the old suites' logs stay until a
@@ -70,10 +72,12 @@ The folders a suite makes are removed when its process ends. Every one goes thro
 the path it made and removes that path, never a folder found by its name. A folder made with no `dir` lies in a folder
 of the run's own (`rp-run-*` in the temp folder), so a suite that failed (a check called `harness.note_failure()`,
 which `Checks` and the own check functions of the suites do) keeps that one folder and ends with a line that names it:
-what the failed checks left is evidence, and is removed by hand. What a run still holds open when it ends (a document an engine keeps, which Windows will not delete) is handed, by
-its path, to a helper that outlives the suite by seconds and removes it. A killed or crashed run leaves its `rp-run-*`. A
+what the failed checks left is evidence, and is removed by hand. A killed or crashed run leaves its `rp-run-*`. A
 `tempfile.mkdtemp` call that a check needs as it is (its place chosen by `TMP`, say) stays one and is removed by that
-check. To tell whether a run left folders behind, list the temp folder before and after it.
+check. A folder that cannot be removed at the end is named in a line (`not removed (in use)`): on Windows a file
+that a check opened and did not close keeps its folder, so a check closes what it opens (`open_pdf` in
+`tests/formats.py` closes the PDFs it opens when the suite ends). To tell whether a run left folders behind, list the
+temp folder before and after it.
 
 Why `--ci` leaves the environment out: on a machine where `--setup` has run, a read that a suite starts as a process
 goes on under the environment's Python, whatever Python started the suite. A pass under Python 3.9 would then read
