@@ -18,19 +18,21 @@ path: `CLAUDE.local.md` has the paths.
 - 0.5.5 is cut (`ROADMAP.md`, Next: a narrow version, the other defects of extraction being 0.5.6's). On
   2026-12-10, the weekly limits reset, the maintainer said to go on with the work; the lead began with the test
   rig's debts, which the version's checks lean on, and raised the open points below with its recommendations.
+- **On hold.** Later on 2026-12-10 the maintainer asked the lead to hold 0.5.5's work until they have answered the
+  open questions below; they are not working on this project for now. Nothing of 0.5.5 goes on until they answer.
 
 ## In work
 
-- The test rig's debts are paid and accepted (2026-12-10): the suites and the bench drop the paid readers' keys,
-  `office_fixtures` counts, the suites remove the folders they make, props has a silent listener of its own, two
-  small ones of `tools/`, the blocks timing check. The files a suite left open were its own (`tests/formats.py`),
-  not the skill's. A full pass was green on 1edff80; a Python 3.9 pass in WSL comes before the push, then the CI
-  run is read. Then the lead sweeps, by their age and when no suite runs, the folders earlier runs left in the temp
-  folder (104 048 `rp-test-*` on 2026-12-10, and some 20 000 of the suites' own).
-- The blind test's item, below: `work/2026-12-10-harness-cut/`. An agent on Sonnet at `high` builds Antigravity's
-  cut into `READ_PAGE_TEST_CUT` as `ends:N` (`brief.md`). The harness's saved outputs show that its own header, 123
-  bytes, is part of what it keeps and counts, and the hook does the same. Then a full pass, the push, and `main`
-  published (the hook is in `scripts/`). The lead's plan of the measurement is `wording-plan.md` there.
+- The test rig's debts are paid, accepted and pushed (dev at 73ce0a5): the suites and the bench drop the paid
+  readers' keys, `office_fixtures` counts, the suites remove the folders they make, props has a silent listener of
+  its own, two small ones of `tools/`, the blocks timing check. A full pass was green on afa2952, and the Python 3.9
+  pass in WSL on the same code. The CI run of the push is still to be read. The folders earlier runs left in the
+  temp folder were swept by their age on 2026-12-10.
+- The blind test's item (paused): `work/2026-12-10-harness-cut/`. The hook is built, `READ_PAGE_TEST_CUT=ends:10137`
+  (Antigravity's cut, its own header of 123 bytes counted as the harness counts it); `tests/contract.py` is green on
+  it. It is committed with the first comprehension cells and not pushed: a full pass comes first, then the push and
+  `main` published (the hook is in `scripts/`). The first counts and the plan are in `wording-plan.md` there; the
+  Haiku run of the cells was stopped partway and goes on with the same cells, repeats and seed.
 
 ## Next: the blind test, 0.5.5's first item
 
@@ -114,7 +116,17 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 ## Open with the maintainer
 
 Raised on 2026-12-10, each with the lead's recommendation, together with the talk that `ROADMAP.md` lists for
-0.5.5 (a dubbed video's track, the `[page · N]` marker: the lead would leave both).
+0.5.5 (a dubbed video's track, the `[page · N]` marker: the lead would leave both). Asked again together with the
+three below when the maintainer put 0.5.5 on hold; 0.5.5 waits for the answers.
+
+- The model the wording is measured on. The blind test's fault (`--chars 20000` on every read) does not show on
+  Haiku, which keeps the default under the old wording too; it shows on Sonnet (`wording-plan.md`). An earlier
+  lead recorded, never confirmed, the maintainer's word of 2026-11-30 that a wording is proved on Haiku. The lead
+  recommends the main measurement on Sonnet and on Haiku only that nothing gets worse.
+- A check where it broke: the same kind of research task in Antigravity with the new wording, once it is published.
+  Only the maintainer can run it; the lead recommends it if they have the time.
+- While on hold: whether the full pass (33 minutes, the machine to itself) and the push of the hook's commits may run
+  now, or wait for the maintainer's word that the machine is free.
 
 1. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
    words and never removed (a design of 0.5.2, not built), and what is found to be an injection is taken out

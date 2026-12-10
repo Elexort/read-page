@@ -48,6 +48,25 @@ Each against the old wording and the new; the third also against the line above 
 - Counted by script: `--chars` and its value, `--from` with words or a number, a file read, an answer given; then
   read: a pilot of one ask a cell by hand, and the answers the counts rest on.
 
+### Stage 1: the first counts (2026-12-10; counted by script, the pilot read by hand)
+
+Sonnet at `high`, 8 asks a cell (the answers in the maintainer's private folder, `cells-sonnet`):
+
+| Question | A (as it is) | S (size) | C (size and cut) |
+|---|---|---|---|
+| `first` | no `--chars` 8/8 | 8/8 | 8/8 |
+| `next` (limit unknown) | `--chars 20000` 8/8 | 7 900 7/8, a search of `content.md` 1 | 7 900 6/8, a search 2 |
+| `known` (30 000) | raised 8/8 (26-28 000) | raised 6/8, 7 900 2/8 | raised 8/8 (25-28 000) |
+| `cut` | `--from` words, 7 900: 8/8 | 8/8 | 8/8 |
+
+Haiku keeps the default in `next` and in `known` under every wording, A included: the fault does not show on it.
+After a cut it searches the saved file or runs `--from`. Its run was stopped partway (1-3 asks a cell) when the
+maintainer put 0.5.5 on hold.
+
+So far: the fault of the blind test shows on Sonnet in `next`, and S and C both mend it; C keeps the raise where the
+limit is known and S loses it in 2 of 8. The answers behind the counts are still to be read (blind), and the model
+the measurement rests on is the maintainer's to confirm (`STATE.md`).
+
 ## Stage 2: real reads in the sandbox (`tools/agents/round.py`, Haiku)
 
 The sandbox's self-test first. Two or three questions whose fact lies in the middle of a long page; each read under
