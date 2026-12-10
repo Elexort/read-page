@@ -241,35 +241,12 @@ Debts of the suites and of the instruments in `tools/`. None changes what a user
   apart: half of the bench's pages are held out, with no heuristic tuned on them, and the registry's pages are the
   ones the skill was mended on. To look at there: the bench counts a fact case right when the fact is in the first
   block, whatever the answer's status.
-- A suite started by hand and the acceptance bench see the paid readers' keys the environment has.
-  `tools/run_suites.sh` drops them for a pass, and `tests/harness.py`, by a list of its own, for the reads it
-  starts; a check that runs a read inside the suite's own process still sees them. The suites and the bench are to
-  drop them by themselves, by the skill's `READER_KEY_NAMES`, with a switch that keeps them for a test of the
-  readers.
-- `tests/office_fixtures.py` counts nothing and never exits with an error: a read that gives no manifest, or a
-  probe that fails, is printed and passes, in CI too. It is to print `N ok, M failed`, exit 1 on a failed probe and
-  leave `ci_install.NO_COUNT`.
-- `tests/harness.py` never removes the folders its reads make (`rp-test-*`): a development machine's temp folder
-  held 103 600 of them on 2026-12-05. The harness is to remove what it made; the old ones are swept by their age,
-  when no suite runs.
-- `tests/props.py`'s check "deadline is reported, not hidden" needs an outside address that stays silent
-  (`10.255.255.1`). On a network that refuses it at once the check fails: seen once in WSL. To be given a local
-  listener that never answers.
-- Two small ones in `tools/`: `frame_fold.py` and `setup_lock.py` import the skill's modules and, run without
-  `PYTHONDONTWRITEBYTECODE`, write a `__pycache__` beside them; `measure.py` exits 0 when the new code raised on
-  pages where the old did not (its first line counts them).
-- CI's macos-15-x64 job of `install` went red on a timing check in two runs in a row on 2026-12-05, a different
-  check each time, and was green in the runs before and after them, `scripts/` and `tests/` being the same in
-  all: that runner's load, most likely. What each of the two checks owes:
-  - `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one): in 5.1 s no
-    page had been asked, and the step's note did not say that its seconds were stretched. The check before it lost
-    its seconds to that runner's load once, on 2026-11-26. To find out: whether the seconds are stretched only once
-    the model has loaded; if so, the fault is the engine's on a slow machine, and not the test's.
-  - `tests/blocks.py`'s check that a hidden tab of 80 000 items is marked in time that grows as its size does:
-    0.7 s for 20 000 items and 5.93 s for 80 000, 8.5 times where the check allows 8 (a closed `<details>` took
-    3.9 times in the same run). The check measures each size once, by the clock, and compares nothing when the
-    larger took under 2 s, so a fast machine never tests the growth. It is to be what `CLAUDE.md` asks of a timing
-    check, best of three with no bound in seconds; then the slow runner shows whether marking a tab is linear.
+- `tests/formats.py`'s check 283 (a PDF's tables on cores four times slower are laid out every one) went red once
+  in CI's macos-15-x64 job of `install`, on 2026-12-05, and was green in the runs before and after it on the same
+  code, most likely for that runner's load: in 5.1 s no page had been asked, and the step's note did not say that
+  its seconds were stretched. The check before it lost its seconds to that runner's load once, on 2026-11-26. To
+  find out: whether the seconds are stretched only once the model has loaded; if so, the fault is the engine's on a
+  slow machine, and not the test's.
 - What goose can refuse a test agent. The sandbox holds Claude Code's agents alone: a goose agent has a shell with
   its user's rights, and only its task keeps it to the pages it was given (`docs/agent-tests.md`, Free models,
   through goose). To look at, in the work on 0.5.5 and before any goose test that needs more than the rig's own

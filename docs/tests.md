@@ -155,9 +155,10 @@ so `python tools/weak/quiet.py` samples every process's CPU for ten seconds and 
 `python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]` makes the
 count that `ROADMAP.md`'s idea of reading a walled page from the web archive waits for. The walled pages are the
 saved pages whose manifest says `blocked` (or the statuses given), under the folders given or `READ_PAGE_CORPUS`
-(walked as `tools/measure.py` walks them), or the addresses of a file. Each one's latest archive copy (`https://web.archive.org/web/2/<address>`) is read
-through the skill. The tool prints its status, words, snapshot date and time, then the counts: copies that read,
-copies that are a wall themselves, no copy, and the age of the copies that read. Whether a copy that reads holds
+(walked as `tools/measure.py` walks them), or the addresses of a file. Each one's latest archive copy
+(`https://web.archive.org/web/2/<address>`) is read through the skill. The tool prints its status, words, snapshot
+date and time, then the counts: copies that read, copies that are a wall themselves, no copy, and the age of the
+copies that read. Whether a copy that reads holds
 the page's text is for the reader to look at. `--list` prints the walled pages and asks the archive nothing.
 
 ## The leak scan

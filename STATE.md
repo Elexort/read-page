@@ -21,16 +21,16 @@ path: `CLAUDE.local.md` has the paths.
 
 ## In work
 
-- The test rig's debts (`ROADMAP.md`, The test rig: the paid readers' keys, `office_fixtures`, the suites' temp
-  folders, the silent listener, two small ones of `tools/`, the blocks timing check): an agent on Sonnet at `high`,
-  brief and progress in `work/2026-12-10-test-rig/`. It ends with a full pass of the suites, which runs alone on the
-  machine. Then the lead reviews and pushes, takes the paid debts out of `ROADMAP.md`, and sweeps the folders that
-  earlier runs left in the temp folder (104 048 `rp-test-*` on 2026-12-10, and some 20 000 of the suites' own), by
-  their age. Sent back once: the helper that removed files still open when a suite ended was a workaround, so the
-  agent looks for the cause (a PDF the skill opens and does not close), with leave to change `scripts/` for it.
-- The blind test's item, below: `work/2026-12-10-harness-cut/`. An agent on Sonnet at `high` builds the harness's
-  cut into `READ_PAGE_TEST_CUT` (`brief.md`); it runs no suite until the full pass above has ended. The lead's plan
-  of the measurement is `wording-plan.md` there.
+- The test rig's debts are paid and accepted (2026-12-10): the suites and the bench drop the paid readers' keys,
+  `office_fixtures` counts, the suites remove the folders they make, props has a silent listener of its own, two
+  small ones of `tools/`, the blocks timing check. The files a suite left open were its own (`tests/formats.py`),
+  not the skill's. A full pass was green on 1edff80; a Python 3.9 pass in WSL comes before the push, then the CI
+  run is read. Then the lead sweeps, by their age and when no suite runs, the folders earlier runs left in the temp
+  folder (104 048 `rp-test-*` on 2026-12-10, and some 20 000 of the suites' own).
+- The blind test's item, below: `work/2026-12-10-harness-cut/`. An agent on Sonnet at `high` builds Antigravity's
+  cut into `READ_PAGE_TEST_CUT` as `ends:N` (`brief.md`). The harness's saved outputs show that its own header, 123
+  bytes, is part of what it keeps and counts, and the hook does the same. Then a full pass, the push, and `main`
+  published (the hook is in `scripts/`). The lead's plan of the measurement is `wording-plan.md` there.
 
 ## Next: the blind test, 0.5.5's first item
 
@@ -66,11 +66,9 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Owed
 
-- The debts of the suites and the instruments that are not in work are in `ROADMAP.md` (The test rig): the
-  registry's pages as bench cases, `tests/formats.py`'s check 283 on the slow macOS runner (the lead's), what goose
-  can refuse a test agent. Until the work above lands, a red `install` on macos-15-x64 is held against that
-  runner's load first: it went red on a timing check in two runs in a row on 2026-12-05, and green again on the
-  same code.
+- The debts of the suites and the instruments that are left are in `ROADMAP.md` (The test rig): the registry's
+  pages as bench cases, `tests/formats.py`'s check 283 on the slow macOS runner (the lead's), what goose can refuse
+  a test agent. A red `install` on macos-15-x64 at check 283 is held against that runner's load first.
 - The maintainer's private folder holds the blind test's evidence and the lead's account of the folder's sorting.
   Both go once the blind test's item is done and 0.5.6 has taken the round's other proposals, whose evidence is
   there too; `CLAUDE.local.md` then loses its lines on the folder.
@@ -101,6 +99,14 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   is the sandbox's, not the skill's.
 - `tools/run_suites.sh --setup` ran for real once, in WSL, before the runner was mended, and since then on fakes
   alone; a stop by Ctrl-C in the middle of its setup has not been tried. Read its first real run with care.
+- Three checks, each seen once on 2026-12-10:
+  - `tests/formats.py`'s check 242 (two processes on two CPUs) failed in a full pass while heavy programs of the
+    maintainer's ran, and passed alone straight after. If it fails on an idle machine or on CI, it joins the timing
+    debts of `ROADMAP.md`.
+  - `tests/props.py` failed once during the work on the test rig, and its output was not kept. A failed run now
+    keeps its folders and says where: a second failure is read there.
+  - `tests/blocks.py`'s tab check is now a timing check as `CLAUDE.md` asks: a red on CI's slow macOS runner says
+    that marking a tab is not linear, and is no longer put down to the runner's load.
 - `CLAUDE.md` gave four subjects to `docs/` on 2026-12-05 (CI, the test rig, pinning a version, the pins of
   `--setup`). Note here whatever goes worse for it, such as an agent that missed a rule it once had before its
   eyes; the lead goes over the notes on 2026-12-12.
