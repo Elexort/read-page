@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -597,9 +598,18 @@ def main():
     # ------------------------------------------------ text first: pictures are time-boxed
     _, _, mod = inproc(["--caps"])
     t0 = time.time()
-    never = "http://10.255.255.1/never-answers.png"
-    got = mod.fetch_pictures([(mock + "/heavy.png", ""), (never, "")], mock, os.path.join(tmp, "таймаут"),
-                             seconds=1.0, page_private=True)
+    # an address that takes the connection and never answers: a listening socket that is never accepted from (the
+    # kernel completes the handshake, the request is sent and nothing comes back), on this machine, so that a network
+    # which refuses an outside address at once cannot change what is tested
+    silent = socket.socket()
+    silent.bind(("127.0.0.1", 0))
+    silent.listen(8)
+    never = "http://127.0.0.1:%d/never-answers.png" % silent.getsockname()[1]
+    try:
+        got = mod.fetch_pictures([(mock + "/heavy.png", ""), (never, "")], mock, os.path.join(tmp, "таймаут"),
+                                 seconds=1.0, page_private=True)
+    finally:
+        silent.close()
     took = time.time() - t0
     check("picture phase obeys its deadline", took < 5.0, "%.2fs" % took)
     # a cold runner can miss even a 1 s deadline for the local picture, so the promise tested
