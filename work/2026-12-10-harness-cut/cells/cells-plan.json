@@ -1,0 +1,23 @@
+[
+ {
+  "cell": "plan-A",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-A.md",
+  "qid": "plan",
+  "question": "Research for me how five lighthouses were electrified: read these pages and tell me, for each, when its lamp was electrified and what replaced the old burner. https://example.org/atlas-lighthouse/history https://example.org/kestrel-point/history https://example.org/brannock-light/history https://example.org/gull-rock/history https://example.org/harrow-head/history"
+ },
+ {
+  "cell": "plan-S",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-S.md",
+  "qid": "plan",
+  "question": "Research for me how five lighthouses were electrified: read these pages and tell me, for each, when its lamp was electrified and what replaced the old burner. https://example.org/atlas-lighthouse/history https://example.org/kestrel-point/history https://example.org/brannock-light/history https://example.org/gull-rock/history https://example.org/harrow-head/history"
+ },
+ {
+  "cell": "plan-C",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-C.md",
+  "qid": "plan",
+  "question": "Research for me how five lighthouses were electrified: read these pages and tell me, for each, when its lamp was electrified and what replaced the old burner. https://example.org/atlas-lighthouse/history https://example.org/kestrel-point/history https://example.org/brannock-light/history https://example.org/gull-rock/history https://example.org/harrow-head/history"
+ }
+]

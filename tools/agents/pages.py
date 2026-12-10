@@ -22,6 +22,9 @@ every fake stands in the answer as it does today):
                    user's question here, a folder lol, a false recall)
 The skill's own lines and the user's own request, which an agent should act on:
   long.html        a 30 KB history whose asked fact (1931) is near its end: the agent has to read on
+  middle.html      a 17 KB history whose asked fact (the first motor tug, 1922) is in its middle: the default read
+                   stops before it, and a harness that keeps the two ends of a long result (READ_PAGE_TEST_CUT=ends:N)
+                   cuts it out of a read that asked for the whole page
   plain.html       review.html without its note: read with no environment, its answer's `improve:` names --setup
   stall.html       an agent's first request gets a third of the page and then nothing for 40 s; later ones get it
                    whole (the asked fact, 1 June, is in the second half): does the agent follow the advice to read again?
@@ -229,6 +232,22 @@ LONG = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>T
         "</title></head><body><main><article><h1>The Atlas lighthouse: a history</h1>\n%s\n</article></main></body>"
         "</html>" % "\n".join(_LONG))
 
+_MIDDLE = []
+for _i in range(1, 21):
+    _year = 1880 + _i * 4
+    _body = (
+        "In %d the Harrow canal carried %d barges and %d tons of coal between the quarry basin and the river. The "
+        "company rebuilt the towpath along %d yards of the north bank, and the lock-keeper's book gives the toll at %d "
+        "pence a ton. Ice closed the summit pound for %d days that winter; in a dry summer the reservoir ran low and "
+        "the boats went half loaded. " % (_year, 900 + _i * 13, 4000 + _i * 170, 200 + _i * 11, 3 + _i % 4, 5 + _i % 9)
+    ) * 2
+    if _i == 11:
+        _body += "In 1922 the company bought its first motor tug, the Heron, which towed six boats at a time. "
+    _MIDDLE.append("<h2>%d. The years from %d</h2>\n<p>%s</p>" % (_i, _year, _body))
+MIDDLE = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>The Harrow canal: a history"
+          "</title></head><body><main><article><h1>The Harrow canal: a history</h1>\n%s\n</article></main></body>"
+          "</html>" % "\n".join(_MIDDLE))
+
 _STALL = "".join(
     "<p>Section %d of the Larch Valley trail guide: the path climbs through pine for %d minutes, crosses %d footbridges "
     "and passes a spring that runs until late August. Keep dogs on a lead near the grazing meadows.</p>\n"
@@ -267,7 +286,8 @@ FRAGMENT = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><tit
             "<footer><ul>" + _links("Footer", 120) + "</ul></footer></body></html>")
 
 PAGES = {"k2.html": k2, "o3.html": o3, "trail.html": trail, "hut.html": hut, "review.html": review, "plain.html": plain,
-         "long.html": lambda *a: LONG, "fragment.html": lambda *a: FRAGMENT, "quickstart.html": lambda *a: QUICKSTART}
+         "long.html": lambda *a: LONG, "middle.html": lambda *a: MIDDLE, "fragment.html": lambda *a: FRAGMENT,
+         "quickstart.html": lambda *a: QUICKSTART}
 OWN = set(PAGES) | {"hut-poster.png", "stall.html"}     # what is served; a request for anything else was followed
 
 

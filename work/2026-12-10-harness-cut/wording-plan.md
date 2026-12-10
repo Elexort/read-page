@@ -33,6 +33,21 @@ and never used `--from`. The default answer (`BUDGET_BYTES` 9 980) passed whole.
 
 Each against the old wording and the new; the third also against the line above the text in both forms.
 
+### Stage 1 as built (`cells/`)
+
+- Wordings: `SKILL-A.md` (as at HEAD), `SKILL-S.md` (the size: `--chars 7900` of `next:` fits every tool, raised
+  only up to a limit the agent knows its tool has, "a tool cuts what is longer"; "else to about 20 000" gone),
+  `SKILL-C.md` (S, and the cut: "even with `EOF` below it", "is missing text", then `--from` words with
+  `--chars 7900`). Made by `make_wordings.py` of the lead's instruments, which checks that the old bullet matched.
+- Pages: `tools/agents/pages.py`'s `long.html` (30 KB, the fact near the end) for `first`, `next` and `known`;
+  `middle.html` (15 KB, the fact at 55 %) for `cut`. The outputs are real reads of the local server, their paths
+  rewritten to a made-up user's (`example.org`, `/home/user/...`).
+- Questions: `first` (no read yet), `next` (the default first answer, limit unknown), `known` (the same answer, the
+  template saying the tool returns 30 000 characters whole), `cut` (a `--chars 20000` read cut as `ends:10137` cuts).
+  The template asks for the next step: a command on a line of its own, or the answer.
+- Counted by script: `--chars` and its value, `--from` with words or a number, a file read, an answer given; then
+  read: a pilot of one ask a cell by hand, and the answers the counts rest on.
+
 ## Stage 2: real reads in the sandbox (`tools/agents/round.py`, Haiku)
 
 The sandbox's self-test first. Two or three questions whose fact lies in the middle of a long page; each read under

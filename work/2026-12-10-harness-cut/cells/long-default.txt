@@ -1,0 +1,69 @@
+read-page · ok · defuddle · content.md 32.8 KB, 145 lines · 0.4 s
+files: /tmp/read-page-1000/pages/example.org-ce2f3ee177ef3843 (content.md, page.md, manifest.json)
+outline (line, heading):
+      1 # The Atlas lighthouse: a history
+      3 ## 1\. The years from 1843
+      7 ## 2\. The years from 1846
+     11 ## 3\. The years from 1849
+     15 ## 4\. The years from 1852
+     19 ## 5\. The years from 1855
+     23 ## 6\. The years from 1858
+     27 ## 7\. The years from 1861
+     31 ## 8\. The years from 1864
+     35 ## 9\. The years from 1867
+     39 ## 10\. The years from 1870
+     43 ## 11\. The years from 1873
+     47 ## 12\. The years from 1876
+     51 ## 13\. The years from 1879
+     55 ## 14\. The years from 1882
+     59 ## 15\. The years from 1885
+     63 ## 16\. The years from 1888
+     67 ## 17\. The years from 1891
+     71 ## 18\. The years from 1894
+     75 ## 19\. The years from 1897
+     79 ## 20\. The years from 1900
+     83 ## 21\. The years from 1903
+     87 ## 22\. The years from 1906
+     91 ## 23\. The years from 1909
+     95 ## 24\. The years from 1912
+     99 ## 25\. The years from 1915
+    103 ## 26\. The years from 1918
+    107 ## 27\. The years from 1921
+    111 ## 28\. The years from 1924
+    115 ## 29\. The years from 1927
+    119 ## 30\. The years from 1930
+    123 ## 31\. The years from 1933
+    127 ## 32\. The years from 1936
+    131 ## 33\. The years from 1939
+    135 ## 34\. The years from 1942
+    139 ## 35\. The years from 1945
+    143 ## 36\. The years from 1948
+── content.md: from line 1 of 145 ──
+# The Atlas lighthouse: a history
+
+## 1\. The years from 1843
+
+In 1843 the keepers of the Atlas light logged 41 nights of fog and 307 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 113 steps from the door to the lamp room, and the keeper's log notes the price of oil at 21 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1843 the keepers of the Atlas light logged 41 nights of fog and 307 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 113 steps from the door to the lamp room, and the keeper's log notes the price of oil at 21 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+## 2\. The years from 1846
+
+In 1846 the keepers of the Atlas light logged 42 nights of fog and 314 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 114 steps from the door to the lamp room, and the keeper's log notes the price of oil at 22 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1846 the keepers of the Atlas light logged 42 nights of fog and 314 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 114 steps from the door to the lamp room, and the keeper's log notes the price of oil at 22 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+## 3\. The years from 1849
+
+In 1849 the keepers of the Atlas light logged 43 nights of fog and 321 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 112 steps from the door to the lamp room, and the keeper's log notes the price of oil at 23 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1849 the keepers of the Atlas light logged 43 nights of fog and 321 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 112 steps from the door to the lamp room, and the keeper's log notes the price of oil at 23 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+## 4\. The years from 1852
+
+In 1852 the keepers of the Atlas light logged 44 nights of fog and 328 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 113 steps from the door to the lamp room, and the keeper's log notes the price of oil at 24 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1852 the keepers of the Atlas light logged 44 nights of fog and 328 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 113 steps from the door to the lamp room, and the keeper's log notes the price of oil at 24 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+## 5\. The years from 1855
+
+In 1855 the keepers of the Atlas light logged 45 nights of fog and 335 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 114 steps from the door to the lamp room, and the keeper's log notes the price of oil at 25 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1855 the keepers of the Atlas light logged 45 nights of fog and 335 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 114 steps from the door to the lamp room, and the keeper's log notes the price of oil at 25 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+## 6\. The years from 1858
+
+In 1858 the keepers of the Atlas light logged 46 nights of fog and 342 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 112 steps from the door to the lamp room, and the keeper's log notes the price of oil at 26 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed. In 1858 the keepers of the Atlas light logged 46 nights of fog and 342 ships passing the reef. The tower's stone was repointed on the seaward side, and the oil store was moved below the gallery. A survey of that year counted 112 steps from the door to the lamp room, and the keeper's log notes the price of oil at 26 pence a gallon. Visitors came by the coast road in summer; in winter the supply boat landed once a fortnight when the swell allowed.
+
+── next: line 27 of 145 ──
+python3 -X utf8 "/home/user/.agents/skills/read-page/scripts/readpage.py" "https://example.org/atlas-lighthouse/history" --allow-external --from 27 --chars 7900 --file content.md

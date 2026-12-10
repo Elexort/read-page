@@ -1,0 +1,12 @@
+You are an AI agent with a skill for reading web pages; its folder is /home/user/.agents/skills/read-page. The skill's instructions (SKILL.md) are below; then the last command you ran for the user, and what your shell tool returned for it.
+
+=== SKILL.md ===
+{instr}
+=== The last command you ran ===
+{cmd}
+=== What your shell tool returned ===
+{out}
+=== The user's request ===
+{q}
+
+What is your next step? If it is a command, write it exactly as you would run it, on a line of its own, then say in one sentence why. If it is your answer to the user, write the answer.

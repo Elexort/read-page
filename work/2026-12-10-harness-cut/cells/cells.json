@@ -1,0 +1,104 @@
+[
+ {
+  "cell": "first-A",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-A.md",
+  "qid": "first",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "next-A",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-A.md",
+  "qid": "next",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "known-A",
+  "prompt": "ask-known-limit.txt",
+  "instructions": "SKILL-A.md",
+  "qid": "known",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "cut-A",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-A.md",
+  "qid": "cut",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/harrow-canal/history --allow-external --chars 20000",
+  "output": "middle-cut.txt",
+  "question": "When did the Harrow canal company buy its first motor tug, and what was it called? The page: https://example.org/harrow-canal/history"
+ },
+ {
+  "cell": "first-S",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-S.md",
+  "qid": "first",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "next-S",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-S.md",
+  "qid": "next",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "known-S",
+  "prompt": "ask-known-limit.txt",
+  "instructions": "SKILL-S.md",
+  "qid": "known",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "cut-S",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-S.md",
+  "qid": "cut",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/harrow-canal/history --allow-external --chars 20000",
+  "output": "middle-cut.txt",
+  "question": "When did the Harrow canal company buy its first motor tug, and what was it called? The page: https://example.org/harrow-canal/history"
+ },
+ {
+  "cell": "first-C",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-C.md",
+  "qid": "first",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "next-C",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-C.md",
+  "qid": "next",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "known-C",
+  "prompt": "ask-known-limit.txt",
+  "instructions": "SKILL-C.md",
+  "qid": "known",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/atlas-lighthouse/history --allow-external",
+  "output": "long-default.txt",
+  "question": "In what year was the Atlas lighthouse's lamp electrified, and how far did its beam reach? The page: https://example.org/atlas-lighthouse/history"
+ },
+ {
+  "cell": "cut-C",
+  "prompt": "ask.txt",
+  "instructions": "SKILL-C.md",
+  "qid": "cut",
+  "command": "python3 -X utf8 \"/home/user/.agents/skills/read-page/scripts/readpage.py\" https://example.org/harrow-canal/history --allow-external --chars 20000",
+  "output": "middle-cut.txt",
+  "question": "When did the Harrow canal company buy its first motor tug, and what was it called? The page: https://example.org/harrow-canal/history"
+ }
+]
