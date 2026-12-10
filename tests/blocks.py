@@ -769,21 +769,30 @@ else:
           0 <= a < b < c and out_f.find("FILES-AFTER") > c, "%s | %s" % ((a, b, c), out_f[:120]))
     # a section's or a panel's tree walked from the head of a list took 11.5 s for 80 000 items (a fast machine),
     # a minute on a weak laptop: the read's whole time, spent before any extractor ran
-    # Walked once, four times the items take about four times as long (sixteen when walked so), on any machine
-    took = {}
+    # Walked once, four times the items take about four times as long (sixteen when walked so), on any machine: the time
+    # at n and at 4n (best of three each, n doubled until it takes a moment, so that a fast machine tests the growth
+    # too), and the work counted, the lines of the skill's code that run and the characters read
+    grown, said_all, marked_once = [], [], True
     for kind, frame in (("details", "<details><summary>All items</summary><ul>%s</ul></details>"),
                         ("tab", "<div role='tablist'><button role='tab' aria-selected='true' aria-controls='a'>A"
                                 "</button><button role='tab' aria-controls='b'>B</button></div><div role='tabpanel' "
                                 "id='a'><p>x</p></div><div role='tabpanel' id='b' hidden><ul>%s</ul></div>")):
-        for n_items in (20000, 80000):
-            big = frame % "".join("<li>item %d</li>" % i for i in range(n_items))
-            t_big = time.time()
-            big_info = tabs.mark("<html><body><main><p>Intro.</p>%s</main></body></html>" % big)[1]
-            took[kind, n_items] = (round(time.time() - t_big, 2),
-                                   big_info["counts"]["sections"] + big_info["counts"]["tabs"])
-    check("a closed <details> and a hidden tab of 80 000 items are marked in time that grows as their size does",
-          all(took[k, 80000][1] == 1 and (took[k, 80000][0] < 2 or took[k, 80000][0] < 8 * took[k, 20000][0])
-              for k in ("details", "tab")), str(took))
+        def items(n, frame=frame):
+            return "<html><body><main><p>Intro.</p>%s</main></body></html>" % (
+                frame % "".join("<li>item %d</li>" % i for i in range(n)))
+        last = {}
+
+        def mark_it(html):
+            marked, info_ = tabs.mark(html)
+            last["marked"] = info_["counts"]["sections"] + info_["counts"]["tabs"]
+            return marked
+        ok_time, said_time = linear_time(mark_it, items, 20000)
+        marked_once = marked_once and last["marked"] == 1          # the biggest page's, the last one marked
+        ok_work, said_work = counted_linear(tabs.mark, items, 500)
+        grown.append(ok_time and ok_work)
+        said_all.append("%s: time %s; work %s" % (kind, said_time, said_work))
+    check("a closed <details> and a hidden tab of thousands of items are marked in time and work that grow as their "
+          "size does", all(grown) and marked_once, " | ".join(said_all) + ("" if marked_once else " | not marked once"))
 
 # ------------------------------------------------ inside a read
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
