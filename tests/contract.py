@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
-from harness import PUBLIC, SCRIPT, Checks, cline_form, mcp_dir, mcp_said, run_read, serve     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, cline_form, mcp_dir, mcp_said, reader_keys, run_read, serve     # noqa: E402
 
 check = Checks()
 BUDGET, LINES = 9980, 495
@@ -399,8 +399,8 @@ try:
               str(argv[3:])[:160])
     e_sh = dict(os.environ, READ_PAGE_CACHE=os.path.join(first.root, "cache"), READ_PAGE_TEST_PUBLIC_HOST=PUBLIC,
                 PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
-    for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY", "READ_PAGE_PYTHON_NAME"):
-        e_sh.pop(k, None)
+    reader_keys.drop(e_sh)
+    e_sh.pop("READ_PAGE_PYTHON_NAME", None)
     ran = []
     for name, run in shells():
         p = run(line, e_sh)

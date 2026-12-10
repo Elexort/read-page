@@ -29,7 +29,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, Checks, cline_form, mcp_dir, mcp_said, mcp_status, serve     # noqa: E402
+from harness import PUBLIC, Checks, cline_form, mcp_dir, mcp_said, mcp_status, reader_keys, serve     # noqa: E402
 
 check = Checks()
 SERVER = os.path.join(os.path.dirname(HERE), "scripts", "mcp_server.py")
@@ -165,8 +165,7 @@ routes.update({"/m/%d.png" % i: (200, PNG_H, png(1400, 1400, (i * 20, 60, 90))) 
 s = serve(routes)
 env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_SKIP="browser",
            READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-mcp-par-"))
-for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY"):
-    env.pop(k, None)
+reader_keys.drop(env)
 proc = subprocess.Popen([sys.executable, "-X", "utf8", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                         stderr=subprocess.DEVNULL, env=env)
 lines = queue.Queue()

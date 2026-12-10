@@ -16,6 +16,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+os.environ.setdefault("READ_PAGE_TEST_KEEP_KEYS", "1")    # a test of the readers themselves: the harness keeps the keys
 
 from harness import SCRIPT, Checks                           # noqa: E402
 

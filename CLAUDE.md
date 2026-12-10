@@ -121,9 +121,9 @@ A comment or a test that says `KNOWN-ISSUES 405` or `row 405` names a row of the
 - The skill's own environment is changed through `readpage.py --setup` alone. A `--setup` made for a test goes into
   an empty `READ_PAGE_HOME`, removed afterwards. Never `uv python uninstall`: it has dropped another Python's
   registry key.
-- Where the paid readers' keys are set in the environment, a suite is better run with them unset, unless the test
-  is about the readers: a run should not use up their limit. `tests/harness.py` drops them for the reads it
-  starts, but a check that runs a read inside the suite's own process sees them, asks the readers and fails.
+- A suite and the acceptance bench drop the paid readers' keys by themselves (`tests/harness.py`, from the skill's
+  `READER_KEY_NAMES`), so that a run does not use up their limit, and a read inside the suite's own process does not
+  ask the readers. `READ_PAGE_TEST_KEEP_KEYS=1` keeps them for a test of the readers (`tests/sources_live.py` sets it).
 - Agent tests may run on free models without asking. A page made to test an injection asks for something harmless.
 - A real page may carry a real injection. So a test agent that reads the open web runs in the sandbox alone, after
   the sandbox's self-test has passed (`docs/agent-tests.md`). A test agent in a harness that the sandbox does not

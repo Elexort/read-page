@@ -4,6 +4,10 @@ user's credits; the suite runner asks this script for them.
 
     python tools/reader_keys.py [READPAGE_PY ...]     the names, one a line
 
+In a Python, `drop(environ)` takes the names out of an environment (this process's by default), unless the switch
+READ_PAGE_TEST_KEEP_KEYS=1 is set in this process's environment: the switch of a test of the readers themselves.
+The suites (through tests/harness.py) and the acceptance bench call it; a shell unsets the names this script prints.
+
 The first of the files given that assigns READER_KEY_NAMES gives the names (an old tree's readpage.py may not), else
 this checkout's. The file is read, not imported: an import of readpage.py costs its start.
 """
@@ -35,6 +39,18 @@ def reader_keys(*paths):
         if got:
             return got
     raise SystemExit("reader_keys: no READER_KEY_NAMES in %s" % ", ".join(list(paths) + [OWN]))
+
+
+KEEP_SWITCH = "READ_PAGE_TEST_KEEP_KEYS"
+
+
+def drop(environ=None, *paths):
+    """Remove the paid readers' keys from `environ` (default: os.environ) and return the names that were set.
+    Nothing is removed when KEEP_SWITCH is "1" in the process's own environment."""
+    if os.environ.get(KEEP_SWITCH) == "1":
+        return []
+    env = os.environ if environ is None else environ
+    return [k for k in reader_keys(*paths) if env.pop(k, None) is not None]
 
 
 if __name__ == "__main__":

@@ -12,6 +12,10 @@ and writes a line a suite, `<suite> rc=<code> <seconds>s skipped=<its SKIP lines
 log, with none of the paid readers' keys (the skill's `READER_KEY_NAMES`, which `tools/reader_keys.py` reads) and
 with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its options.
 
+- Run by hand, a suite drops the paid readers' keys too: `tests/harness.py` takes them out of the suite's own
+  environment when it is imported (every suite that starts a read imports it), so that neither a read the suite
+  starts nor one it runs in its own process sees them. `READ_PAGE_TEST_KEEP_KEYS=1` keeps them, for a test of the readers
+  (`tests/sources_live.py` sets it itself). `tools/run_suites.sh` unsets them as well, before the suites start.
 - The head says what was tested: the commit, the archive and its commit, or the checkout's `HEAD` and whether
   `git status` shows changes. Then the Python that runs the suites, its version, and which of the engines CI's
   offline job installs it imports, with a `WARNING` line of its own when it imports none: the checks inside a
@@ -108,8 +112,9 @@ the cache. Each case keeps its debug log.
     python -X utf8 tools/bench/accept.py OUT [bench|holdout|all] [ID,ID...] [--script PATH]
     python -X utf8 tools/bench/accept.py --sum OUT
 
-It reads this checkout's `scripts/readpage.py` unless `--script` names another, such as an installed copy's. It runs
-with the environment's keys as they are, so unset the paid readers' keys for a run that should not spend them. A run
+It reads this checkout's `scripts/readpage.py` unless `--script` names another, such as an installed copy's. It drops
+the paid readers' keys from the environment of every read (the names of the script it reads), unless
+`READ_PAGE_TEST_KEEP_KEYS=1` is set, for a run that is to try the readers. A run
 that stopped goes on where it stopped (`OUT/results.jsonl`), and a case named again is read again. A case for a
 Google Doc shared by link joins `BENCH` when `READ_PAGE_TEST_GDOC` holds its address, as in `tests/cases.py`. The
 bench knows that document by its kind alone, so the case is right when it reads as ok with 2 000 characters at least

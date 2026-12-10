@@ -34,6 +34,25 @@ PUBLIC = "127.0.0.1"
 PRIVATE = "127.0.0.2"
 
 
+def _reader_keys():
+    """tools/reader_keys.py, loaded by its path (nothing of tools/ goes on sys.path, no bytecode is written beside it)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rp_reader_keys", os.path.join(SKILL, "tools", "reader_keys.py"))
+    mod = importlib.util.module_from_spec(spec)
+    old, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = old
+    return mod
+
+
+reader_keys = _reader_keys()
+# The paid readers' keys are not seen by a suite, nor by a read it starts, nor by a read inside its own process: a suite
+# started by hand spends none of the user's credits. READ_PAGE_TEST_KEEP_KEYS=1 keeps them for a test of the readers.
+reader_keys.drop()
+
+
 def mcp_said(res):
     """The text of an MCP result's text blocks, one string: what its answer says."""
     return "".join(b.get("text") or "" for b in (res or {}).get("content") or [] if b.get("type") == "text")
@@ -206,8 +225,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
     e = dict(os.environ)
     e["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")
     e.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
-    for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY"):
-        e.pop(k, None)                     # a test never spends the user's credits; `env` may set a fake one
+    reader_keys.drop(e)                    # a test never spends the user's credits; `env` may set a fake one
     e.pop("READ_PAGE_PYTHON_NAME", None)   # the interpreter's name the next: line gives is this run's (KNOWN-ISSUES 276)
     if public:
         e["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC

@@ -17,8 +17,8 @@ For each case:
 - READ_PAGE_DEBUG=1 with a log folder a case (OUT/debug/ID), for a later look at its steps.
 
 The reads run under this Python, from --script (default: the checkout's scripts/readpage.py; an installed copy's
-scripts/readpage.py to bench what users have). The paid readers' keys are taken from the environment as they are:
-unset them for a run that should not spend their credits. OUT/results.jsonl gets a line a case, and a case already
+scripts/readpage.py to bench what users have). The paid readers' keys are dropped from the environment of every read, by the skill's
+READER_KEY_NAMES (tools/reader_keys.py); READ_PAGE_TEST_KEEP_KEYS=1 keeps them for a run that is to try the readers. OUT/results.jsonl gets a line a case, and a case already
 there is skipped, so a run that stopped goes on; a case named on the command line runs again (its first read's time
 and debug log stay the first run's).
 """
@@ -35,7 +35,9 @@ import time
 sys.dont_write_bytecode = True               # no __pycache__ in tools/ for the sibling imported below
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(1, os.path.dirname(HERE))
 import cases as CASES  # noqa: E402
+import reader_keys  # noqa: E402
 
 BUDGET_B, BUDGET_L = 9980, 495
 MAX_WALK = 15
@@ -166,6 +168,7 @@ def follow(advice, status, tried):
 def one(c, outdir):
     env = dict(os.environ, READ_PAGE_CACHE=os.path.join(outdir, "cache"), READ_PAGE_DEBUG="1",
                READ_PAGE_DEBUG_DIR=os.path.join(outdir, "debug", c["id"]), PYTHONDONTWRITEBYTECODE="1")
+    reader_keys.drop(env, SCRIPT)              # the bench spends none of the user's credits (the names of the script it reads)
     url, needles = c["url"], c.get("any") or []
     flags, runs = ["--allow-external"], []
     r = call(url, flags, env)

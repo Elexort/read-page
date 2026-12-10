@@ -11,6 +11,7 @@ import subprocess
 import sys
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
+import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)

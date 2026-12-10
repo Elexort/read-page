@@ -30,6 +30,7 @@ import zipfile
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR", "READ_PAGE_ENV_CHILD", "READ_PAGE_ENV",
               "READ_PAGE_SKIP", "READ_PAGE_TESSDATA"):
     os.environ.pop(_name, None)
+import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPTS = os.path.join(SKILL, "scripts")

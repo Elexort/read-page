@@ -29,7 +29,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import SCRIPT, Checks, run_read, serve     # noqa: E402
+from harness import SCRIPT, Checks, reader_keys, run_read, serve     # noqa: E402
 
 check = Checks()
 SERVER = os.path.join(os.path.dirname(SCRIPT), "mcp_server.py")
@@ -1571,8 +1571,7 @@ try:
         else:
             e = dict(os.environ, READ_PAGE_SKIP="browser,env", READ_PAGE_TEST_MODEL_PATH=stubdir, RP_STUB_SLEEP="30",
                      READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-kill-"))
-            for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY"):
-                e.pop(k, None)
+            reader_keys.drop(e)
             rd = subprocess.Popen([sys.executable, "-X", "utf8", SCRIPT, many, "--json"], env=e,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             child, t_end = None, time.time() + 20

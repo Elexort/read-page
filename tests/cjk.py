@@ -47,7 +47,7 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, SCRIPTS)
 MCP = os.path.join(SCRIPTS, "mcp_server.py")
 
-from harness import PUBLIC, SCRIPT, Checks, serve                 # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, reader_keys, serve                 # noqa: E402
 
 check = Checks()
 for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
@@ -263,8 +263,7 @@ def cli(url, *flags, env=None, root=None, timeout=240):
     e["READ_PAGE_CACHE"] = os.path.join(root, "cache")
     e["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
     e["READ_PAGE_SKIP"] = ",".join(x for x in (e.get("READ_PAGE_SKIP", "").split(",") + ["env"]) if x)
-    for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY"):
-        e.pop(k, None)
+    reader_keys.drop(e)
     e.update(env or {})
     p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url, "--dir", out] + list(flags),
                        capture_output=True, timeout=timeout, env=e)

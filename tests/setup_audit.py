@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 SCRIPT = os.path.join(SKILL, "scripts", "readpage.py")
 ok = failed = 0
+import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
 # the report's contract on a machine with no --setup environment: this machine's own one (its
 # setup.json names what it could not do) must not leak into the synthetic machines below
 os.environ["READ_PAGE_HOME"] = tempfile.mkdtemp(prefix="audit-home-")

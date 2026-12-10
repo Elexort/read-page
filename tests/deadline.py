@@ -29,7 +29,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, run_read, serve     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, reader_keys, run_read, serve     # noqa: E402
 
 check = Checks()
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -336,8 +336,7 @@ try:
         psutil = None
     env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_SKIP="browser",
                READ_PAGE_CACHE=tempfile.mkdtemp(prefix="rp-mcp-spare-"))
-    for k in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY", "JINA_API_KEY"):
-        env.pop(k, None)
+    reader_keys.drop(env)
     proc = subprocess.Popen([sys.executable, "-X", "utf8", SERVER], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
     lines_q = queue.Queue()
