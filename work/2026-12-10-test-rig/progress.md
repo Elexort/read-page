@@ -39,3 +39,17 @@ Second pass: NOT GREEN, formats check 242 alone (two processes on 2 CPUs: ratios
 wanted) while Warframe and Unity ran on the machine; every other suite green; formats alone straight after: 188 ok, 0
 failed (the same check 1.0/1.5/2.0). Third pass started after, see the end of this file.
 Third pass: GREEN (21 suites, 8 skips) on 2aca1cf. Task complete; report sent.
+
+## Follow-up from the coordinator (4 items)
+1. find the cause of files open at a suite's end (formats PDFs), instead of the helper; 2. remove NO_COUNT mechanism;
+3. rewrap docs/tests.md lines over 120; 4. suites touched, lint, last full pass alone.
+Started: instrumenting pymupdf.open in tests/formats.py to see which documents stay open.
+Cause found: the suites' own open documents, not the skill. formats.py kept 13 PDFs open in module-level variables
+(pymupdf.open(path) never closed), docreaders.py one ZipFile (fixed earlier). A skill read leaves no file open: doc_text
+on a whole, a cut and a scan PDF, with and without --alternate, leaves psutil's open_files empty (CPython closes the
+unreferenced Document; the code relies on that, no close on any path, but it is not the cause). pdftables' worker is
+another process. Fix: tests/formats.py open_pdf closes at exit; the helper in harness.py goes. NO_COUNT: removed from
+ci_install.py; run_suites.sh keeps reading the TREE's ci_install.NO_COUNT because --commit/--archive of a tree older
+than 276f2c8 (a pin before this work) still has office_fixtures print no count. Another agent works in the tree
+(answer.py, contract.py, docs, README): stage by name; the last pass runs on --commit of my last commit.
+FINAL PASS started Thu Dec 10 18:44:17 CST 2026, on --commit fd92cbe (after this progress commit see git log); machine otherwise idle.
