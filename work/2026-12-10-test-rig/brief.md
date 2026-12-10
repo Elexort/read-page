@@ -20,9 +20,9 @@ of each what is wrong and what it is to be: read it first.
 2. **`tests/office_fixtures.py`** prints `N ok, M failed` and exits 1 when a probe fails or a read gives no
    manifest; `tools/ci_install.py` then no longer needs it in `NO_COUNT` (`docs/ci.md` says how a run is read).
 3. **The suites remove the folders they make.** `tests/harness.py` makes one for every read it starts
-   (`tempfile.mkdtemp(prefix="rp-test-")`): 87 000 of the 104 000 left in this machine's temp folder. The suites'
-   own `mkdtemp` calls (some 130 in 22 files of `tests/` and `tools/`) left most of the rest (`rp-read-out-`,
-   `rp-src-out-`, `rp-vid-`, `rp-fmt-` and others). One helper, not a mend in each file: what is made through it is
+   (`tempfile.mkdtemp(prefix="rp-test-")`): 104 048 of them in this machine's temp folder on 2026-12-10. The
+   suites' own `mkdtemp` calls (some 130 in 22 files of `tests/` and `tools/`) left some 20 000 more
+   (`rp-read-out-`, `rp-src-out-`, `rp-vid-`, `rp-fmt-` and others). One helper, not a mend in each file: what is made through it is
    removed by the path it holds, never by a pattern of names. A folder of a check that failed is evidence: a run
    that fails may keep its folders and print where they are.
 4. **`tests/props.py`'s check "deadline is reported, not hidden"** gets a local listener that never answers, in place
