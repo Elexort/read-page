@@ -26,6 +26,7 @@ import sys
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True               # no __pycache__ beside the skill's scripts: it is listed to agents
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import answer  # noqa: E402
 

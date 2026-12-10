@@ -17,8 +17,9 @@ A page is read once whatever folders hold it (by the SHA-1 of its file), and a f
 page is measured when neither side raised on it. It prints how many pages were measured of how many and each side's
 errors; of the measured, on how many the value differs, and on how many of those only spaces at a line's end or blank
 lines differ; the time of each side; the first error of each side, and the first difference of some pages. It exits
-1 when no page was measured. It reads only. For a measurement CALL cannot say, a script of one's own imports this
-module: pages(dirs, name) gives (path, text, manifest) a page, load_old(module, old) the old module, corpus(dirs,
+1 when no page was measured, and when the new code raised on a page where the old did not (the line "the new code
+raised where the old did not" says on how many). It reads only. For a measurement CALL cannot say, a script of one's
+own imports this module: pages(dirs, name) gives (path, text, manifest) a page, load_old(module, old) the old module, corpus(dirs,
 tool) the folders given or READ_PAGE_CORPUS.
 """
 import argparse
@@ -153,9 +154,10 @@ def main():
     n, measured, differ, spaces, samples = 0, 0, [], 0, []
     took = {"old": 0.0, "new": 0.0}
     errors = {"old": [], "new": []}
+    regressions = []                                                  # pages the new code raised on and the old did not
     for path, text, manifest in pages(dirs, a.file, int(a.max_mb * (1 << 20))):
         n += 1
-        got, raised = {}, False
+        got, raised, failed = {}, False, set()
         for side, mod in (("old", old), ("new", new)):
             t0 = time.perf_counter()
             try:
@@ -163,7 +165,10 @@ def main():
             except Exception as e:                                    # noqa: BLE001 - a page's error is counted
                 errors[side].append((path, "<%s: %s>" % (type(e).__name__, str(e)[:200])))
                 raised = True
+                failed.add(side)
             took[side] += time.perf_counter() - t0
+        if failed == {"new"}:
+            regressions.append(path)
         if raised:
             continue                          # an error on either side is no value to compare, nor a sameness
         measured += 1
@@ -183,12 +188,14 @@ def main():
         if errors[side]:
             print("errors of the %s side: %d, the first %s: %s" % (side, len(errors[side]), errors[side][0][0],
                                                                   errors[side][0][1]))
+    if regressions:
+        print("the new code raised where the old did not: %d pages, the first %s" % (len(regressions), regressions[0]))
     for path, (x, y) in samples:
         print("  %s\n      old %s\n      new %s" % (path[-100:], x, y))
     if not measured:
         print("nothing was measured")
         return 1
-    return 0
+    return 1 if regressions else 0
 
 
 if __name__ == "__main__":

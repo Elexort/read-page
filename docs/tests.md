@@ -100,7 +100,8 @@ file), `path` and `manifest`, such as `"mod.html2text_full(text)"` for `engines`
 many, and each side's errors, the first of which is shown. Of the measured, it prints how many give another value
 and on how many of those only spaces at a line's end or blank lines differ; a space lost inside a line counts as a
 difference. Then the time of each side and the first difference of ten pages, which are to be read. It exits 1 when
-no page was measured. For a measurement one expression cannot make, a script imports `pages()`, `load_old()` and
+no page was measured, and when the new code raised on a page where the old did not (a line says on how many pages and
+which was the first). For a measurement one expression cannot make, a script imports `pages()`, `load_old()` and
 `corpus()` from it.
 
 The saved pages belong to their sites and stay out of git, as `tests/fixtures/` does. `READ_PAGE_CORPUS` names the
