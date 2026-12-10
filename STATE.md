@@ -15,13 +15,19 @@ path: `CLAUDE.local.md` has the paths.
   (`ledger-N.md`) and what three reviewers found (`part-N-checked.md`).
 - The order the maintainer set: the documents first, then the questions of design, the blind test among them. The
   move to the documents' new form is finished (2026-12-06), and the maintainer's private folder is sorted with it.
-- 0.5.5 is cut (`ROADMAP.md`, Next: a narrow version, the other defects of extraction being 0.5.6's). It starts at
-  the maintainer's word, once the weekly limits have reset on 2026-12-10. By their word of 2026-12-06 whatever is
-  about the project itself, and not about its documents, waits for that work.
+- 0.5.5 is cut (`ROADMAP.md`, Next: a narrow version, the other defects of extraction being 0.5.6's). On
+  2026-12-10, the weekly limits reset, the maintainer said to go on with the work; the lead began with the test
+  rig's debts, which the version's checks lean on, and raised the open points below with its recommendations.
 
 ## In work
 
-Nothing. The first work of 0.5.5 is the blind test's item, below.
+- The test rig's debts (`ROADMAP.md`, The test rig: the paid readers' keys, `office_fixtures`, the suites' temp
+  folders, the silent listener, two small ones of `tools/`, the blocks timing check): an agent on Sonnet at `high`,
+  brief and progress in `work/2026-12-10-test-rig/`. It ends with a full pass of the suites, which runs alone on the
+  machine. Then the lead reviews and pushes, takes the paid debts out of `ROADMAP.md`, and sweeps the folders that
+  earlier runs left in the temp folder (104 048 `rp-test-*` on 2026-12-10, and some 20 000 of the suites' own), by
+  their age.
+- Next, the blind test's item, below.
 
 ## Next: the blind test, 0.5.5's first item
 
@@ -54,15 +60,14 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
   lead brings the wording to the maintainer with its results.
 - **Proposed by the analysis, not decided:** "else to about 20 000" leaves SKILL.md; whether its text names the
   saved file as a way on.
-- Around 2026-12-10 that harness may give its own report of the task. Hold it against ours.
 
 ## Owed
 
-- The debts of the suites and the instruments are in `ROADMAP.md` (The test rig): none is in work. Three of them
-  a reader of a pass or of a CI run should know: `tests/office_fixtures.py` cannot fail; a suite started by hand
-  sees the paid readers' keys; and the macos-15-x64 job of CI's `install` went red on a timing check in two runs
-  in a row on 2026-12-05, a different check each time, and green again on the same code, so a red `install` is
-  held against that first.
+- The debts of the suites and the instruments that are not in work are in `ROADMAP.md` (The test rig): the
+  registry's pages as bench cases, `tests/formats.py`'s check 283 on the slow macOS runner (the lead's), what goose
+  can refuse a test agent. Until the work above lands, a red `install` on macos-15-x64 is held against that
+  runner's load first: it went red on a timing check in two runs in a row on 2026-12-05, and green again on the
+  same code.
 - The maintainer's private folder holds the blind test's evidence and the lead's account of the folder's sorting.
   Both go once the blind test's item is done and 0.5.6 has taken the round's other proposals, whose evidence is
   there too; `CLAUDE.local.md` then loses its lines on the folder.
@@ -99,20 +104,21 @@ that harness does to a long result is in `ROADMAP.md`, the first item for 0.5.5.
 
 ## Open with the maintainer
 
-By the maintainer's word of 2026-12-06 these wait for the work on 0.5.5 and are raised there, with the talk that
-`ROADMAP.md` lists for the version.
+Raised on 2026-12-10, each with the lead's recommendation, together with the talk that `ROADMAP.md` lists for
+0.5.5 (a dubbed video's track, the `[page · N]` marker: the lead would leave both).
 
 1. Text a page addresses to AI assistants. `ROADMAP.md` holds two answers: such text is marked as the page's
    words and never removed (a design of 0.5.2, not built), and what is found to be an injection is taken out
-   whole (the idea of local classifiers). Which holds, or where the line between the two runs?
+   whole (the idea of local classifiers). The lead recommends the first: a cut that misfires takes the page's real
+   text and the proof with it; a classifier may later decide where the mark goes, not what is cut.
 2. Rules that know one generator's or one site's pages: the pass for arXiv's HTML papers (LaTeXML's class
    names) and a line of advice on arXiv's abstract pages. `DECISIONS.md` asks for the maintainer's word before a
-   thing made for one site.
+   thing made for one site. The lead recommends yes for arXiv, much read in research tasks, in a module of its own
+   and measured: 0.5.6's work.
 3. Patchright. `DECISIONS.md` (What leaves the machine, and safety) turns down stealth frameworks, "which exist
    to defeat protections", and in the same line names "a real Chrome driven by Patchright" as part of what a read
    does; Patchright presents itself as a Playwright patched against bot detection. In the code `--setup` installs
    Playwright; Patchright takes its place where the user's own Python has it, and the advice for a machine with a
-   Chrome and no driver says `pip install patchright`. No document says what Patchright gains. The lead's
-   proposal: measure on the walled pages of the registry whether it reads what Playwright does not; if it does
-   not, the code and the advice name Playwright alone; if it does, the line says what is taken from it and where
-   the border with a stealth framework runs.
+   Chrome and no driver says `pip install patchright`. The lead's recommendation (2026-12-10): Playwright alone,
+   in the code and the advice, as the decision says. An earlier proposal was to measure first whether Patchright
+   reads walled pages that Playwright does not; measuring that is itself work on getting past a protection.
