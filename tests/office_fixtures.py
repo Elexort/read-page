@@ -1,4 +1,5 @@
-"""Generate office fixtures and read them through readpage over a local HTTP server."""
+"""Generate office fixtures and read them through readpage over a local HTTP server. A file that gives no manifest, and
+a probe its text lacks, are failed checks: it ends `N ok, M failed` and exits 1 when one failed."""
 import json
 import os
 import subprocess
@@ -9,7 +10,9 @@ import socketserver
 import threading
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-import harness  # noqa: E402,F401 - this process sees none of the paid readers' keys
+from harness import Checks  # noqa: E402 - this process sees none of the paid readers' keys
+
+check = Checks()
 
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 os.makedirs(D, exist_ok=True)
@@ -58,12 +61,15 @@ for name, probe in (("report.docx", ["Quarterly report", "4.2M"]),
                        capture_output=True, timeout=180)
     try:
         m = json.loads(p.stdout.decode("utf-8", "replace"))
+        text = open(m["files"]["content"], encoding="utf-8", errors="replace").read()
     except Exception:
-        print(name, "no manifest:", p.stderr.decode("utf-8", "replace")[-200:])
+        check("%s: the read gives a manifest and a text" % name, False,
+              "rc %s: %s" % (p.returncode, p.stderr.decode("utf-8", "replace")[-200:].strip()))
         continue
-    text = open(m["files"]["content"], encoding="utf-8", errors="replace").read()
-    print("%-12s %-4s %-22s %6d ch  %5d ms  probes: %s" % (
-        name, m["status"], m["content"]["engine"], m["content"]["chars"], m["elapsed_ms"],
-        {k: (k in text) for k in probe}))
+    check("%s: the read gives a manifest and a text" % name, True,
+          "%s, %s, %d ch, %d ms" % (m["status"], m["content"]["engine"], m["content"]["chars"], m["elapsed_ms"]))
+    for k in probe:
+        check("%s: the text holds %r" % (name, k), k in text)
 
 httpd.shutdown()
+sys.exit(check.done())

@@ -22,10 +22,10 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   suite's process that need an engine then skip, and the suite still ends `0 failed`. Then what `--caps` says of
   the reads a suite starts as a process: the skill's environment or none, their Python, and the libs and programs
   found beyond CI's engines.
-- A suite is green when it exits 0 and its last count says `N ok, 0 failed` with N above 0; `office_fixtures`,
-  which prints no count (`NO_COUNT` in `tools/ci_install.py`), when it exits 0. The last line is `GREEN: ...` or
-  `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out, its failed checks, no
-  count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
+- A suite is green when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (`NO_COUNT` in
+  `tools/ci_install.py` names the suites that print no count and are green when they exit 0: none now). The last
+  line is `GREEN: ...` or `NOT GREEN: ...`, which names each suite that was not and why (its exit code, a time-out,
+  its failed checks, no count, nothing checked, no such suite), and both give the run's skipped checks. Skips are shown, not failed: some
   checks skip by design (CI's offline jobs have no Playwright). The exit code is 0 for green, 1 for not green, 2 for
   the runner's own error, which ends the summary with `RUNNER ERROR: ...`: `OUT/summary.txt` is emptied as soon as OUT
   is known, so that a run that dies early leaves no earlier run's verdict in it (the old suites' logs stay until a

@@ -26,8 +26,8 @@
 #                   READ_PAGE_SETUP_WAIT seconds (default 3600), is stopped and no suite runs.
 #   --timeout S     a suite's bound in seconds, where GNU `timeout` is on PATH (default 1800; 0: none)
 # A suite's line: `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`. A suite is green
-# when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (one that prints no count, as
-# office_fixtures, by ci_install.NO_COUNT: when it exits 0). The last line is `GREEN: ...` or `NOT GREEN: <each suite
+# when it exits 0 and its last count says `N ok, 0 failed` with N above 0 (one that prints no count, by
+# ci_install.NO_COUNT, which is empty now: when it exits 0). The last line is `GREEN: ...` or `NOT GREEN: <each suite
 # that was not, and why>`, each with the run's skipped checks; a skip alone does not make a run not green.
 # Under --ci a suite that makes the no-environment folder is named in `NOT GREEN` and the folder is removed.
 # OUT/summary.txt is emptied as soon as OUT is known. Exit: 0 green, 1 not green, 2 the runner's own error

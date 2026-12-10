@@ -46,7 +46,7 @@ OFFLINE = ["reading", "sources", "blocks", "images", "speed", "mcp_parallel", "t
            "setup_audit", "environment"]
 # the one suite that needs the installed browser, not a third party: the setup's own Chromium, on every system
 BROWSER_SUITE = "browser_live"
-NO_COUNT = ("office_fixtures",)       # it prints a line a file and ends by its exit code: no "N ok, M failed"
+NO_COUNT = ()      # suites that print no "N ok, M failed" and end by their exit code: none now (office_fixtures was one)
 # the status line's `ok` is what the contract promises; the page the CI reads is the IANA example
 PUBLIC_URL = "https://example.com"
 PUBLIC_WORDS = "documentation examples"          # in the page's text, whichever extractor kept its title or not
