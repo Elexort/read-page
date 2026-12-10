@@ -11,6 +11,7 @@ else a machine's own markitdown. Also a machine's own pandoc's Markdown cleaned
 with code untouched, a DOCX's content controls and text boxes, a PPTX's groups and tables, a plain
 ZIP's files and their text.
 """
+import atexit
 import importlib.util
 import io
 import json
@@ -31,6 +32,17 @@ sys.path.insert(0, HERE)
 from harness import SCRIPT, Checks, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
+_PDFS = []
+
+
+def open_pdf(path):
+    """A PDF this suite opens by its path, closed when the suite ends (Windows keeps the folder of a file left open)."""
+    import pymupdf
+    _PDFS.append(pymupdf.open(path))
+    return _PDFS[-1]
+
+
+atexit.register(lambda: [d.close() for d in _PDFS if not d.is_closed])    # before the harness's, which removes the folders
 SERVER = os.path.join(os.path.dirname(SCRIPT), "mcp_server.py")
 EN = "The quarterly report shows steady growth across every region we measured this year. "
 RTF = (b"{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Times New Roman;}}{\\*\\generator Test;}\\f0\\fs24 "
@@ -532,7 +544,7 @@ try:
               and not [i for i in r.manifest.get("improve") or [] if i.get("what") == "tables"],
               str((r.manifest.get("signals") or {}).get("tables")))
         mod3 = module()
-        dp = pymupdf.open(prose)
+        dp = open_pdf(prose)
         got = mod3.pdf_tables(prose, dp, [p.get_text() for p in dp])
         check("... and the model is not asked: its process is not even started",
               got == {} and not mod3._TABLES.get("pool") and mod3._TABLES.get("worker") is None, str(got))
@@ -579,7 +591,7 @@ try:
         real4llm = sys.modules.get("pymupdf4llm")
         sys.modules["pymupdf4llm"] = stub
         try:
-            dc = pymupdf.open(cut)
+            dc = open_pdf(cut)
             plain_cut = dc[0].get_text()
             out, n, _notes = pt.page_tables(dc, 0)
         finally:
@@ -638,7 +650,7 @@ try:
         os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(NOTES_GRID))
         sys.modules["pymupdf4llm"] = stub
         try:
-            dn = pymupdf.open(nts)
+            dn = open_pdf(nts)
             plain_notes = dn[0].get_text()
             out_n, n_n, _notes = pt.page_tables(dn, 0)
         finally:
@@ -660,7 +672,7 @@ try:
         os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(PAIRED_GRID))
         sys.modules["pymupdf4llm"] = stub
         try:
-            dp_ = pymupdf.open(prd)
+            dp_ = open_pdf(prd)
             plain_p = dp_[0].get_text()
             out_p, n_p, _notes = pt.page_tables(dp_, 0)
         finally:
@@ -684,7 +696,7 @@ try:
         os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(SPAN_GRID))
         sys.modules["pymupdf4llm"] = stub
         try:
-            ds_ = pymupdf.open(spd)
+            ds_ = open_pdf(spd)
             plain_s = ds_[0].get_text()
             out_s, n_s, _notes = pt.page_tables(ds_, 0)
         finally:
@@ -709,7 +721,7 @@ try:
         os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(ONE_GRID))
         sys.modules["pymupdf4llm"] = stub
         try:
-            do_ = pymupdf.open(opd)
+            do_ = open_pdf(opd)
             plain_o = do_[0].get_text()
             out_o, n_o, _notes = pt.page_tables(do_, 0)
         finally:
@@ -737,7 +749,7 @@ try:
             os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(grid_c))
             sys.modules["pymupdf4llm"] = stub
             try:
-                dcol = pymupdf.open(cpdf)
+                dcol = open_pdf(cpdf)
                 out_c, n_c, _notes = pt.page_tables(dcol, 0)
                 cols[key] = (out_c or "", n_c, dcol[0].get_text())
             finally:
@@ -779,7 +791,7 @@ try:
         try:
             os.environ["RP_STUB_FAIL"] = "0"
             mod3.tables_reset()
-            d3 = pymupdf.open(many)
+            d3 = open_pdf(many)
             info = mod3.pdf_tables(many, d3, [p.get_text() for p in d3])
             check("a PDF's tables: a page the model fails on is said, and the next pages are still asked",
                   info.get("asked") == 3 and "page 1" in (info.get("error") or "") and "RP-STUB" in info["error"],
@@ -819,7 +831,7 @@ try:
                   info.get("asked") == 2 and info.get("left") == [2] and info.get("secs", 99) < 8, str(info))
             six_p = os.path.join(tmp, "tables6-pool.pdf")
             table_pdf(six_p, pages=6)
-            d6p = pymupdf.open(six_p)
+            d6p = open_pdf(six_p)
             # pages slow enough that more processes pay for their load; their pace as on CPUs of their own (a
             # sleeping stand-in reads as starved, READ_PAGE_TEST_PACE stands in for its measure)
             os.environ.update(RP_STUB_SLEEP="1.5", READ_PAGE_TEST_PACE="1")
@@ -896,7 +908,7 @@ try:
             # same read on the P-cores for the 20 (READ_PAGE_TEST_CPU_CLASSES and READ_PAGE_TEST_WHERE stand in)
             twelve = os.path.join(tmp, "tables12.pdf")
             table_pdf(twelve, pages=12)
-            d12 = pymupdf.open(twelve)
+            d12 = open_pdf(twelve)
             texts12 = [p.get_text() for p in d12]
             got283, notes283 = [], []
             for where in ("16,17,18,19", "0,2,4,6"):
@@ -1328,7 +1340,7 @@ try:
             clock, keep_secs = dict(mod3.budget._state), mod3.PDF_TABLES_SECONDS
             six = os.path.join(tmp, "tables6.pdf")
             table_pdf(six, pages=6)
-            d6 = pymupdf.open(six)
+            d6 = open_pdf(six)
             try:
                 os.environ["READ_PAGE_TEST_CPUS"] = "1"        # one process: its own seconds, as a CPU of its own
                 w0 = mod3.TablesWorker()
@@ -1405,8 +1417,8 @@ try:
             mod3.tables_reset()
             clock = dict(mod3.budget._state)
             mod3.budget.start(None)                          # --download: no deadline, so no cap of its own
-            pages3 = [p.get_text() for p in pymupdf.open(many)]
-            info = mod3.pdf_tables(many, pymupdf.open(many), pages3)
+            pages3 = [p.get_text() for p in open_pdf(many)]
+            info = mod3.pdf_tables(many, open_pdf(many), pages3)
             mod3.budget._state.update(clock)
             check("a PDF's tables: a read with no deadline (--download) lays out every page",
                   info.get("pages") == [1, 2, 3] and not info.get("left"), str(info))

@@ -11,7 +11,6 @@ READ_PAGE_TEST_PUBLIC_HOST makes exactly one address public, so the main HTTP ch
 is the target of the "must not reach" tests.
 """
 import atexit
-import gc
 import http.server
 import json
 import os
@@ -115,47 +114,14 @@ def _remove_folders():
         return
     try:
         sys.stdout.flush()
-        gc.collect()                          # a file a check left open and dropped is closed (Windows keeps its folder)
         if _failed:
             print("\nkept, a check failed: %s" % "; ".join(paths[:10]) + (" ..." if len(paths) > 10 else ""))
             return
         left = [p for p in paths if os.path.exists(p) and not _rmtree(p)]
         if left:
-            _remove_after_exit(left)
+            print("\nnot removed (in use): %s" % "; ".join(left[:10]))
     except (OSError, ValueError):
         pass
-
-
-# What still holds a file when the process ends (a document a check opened and an engine of the skill keeps, as a
-# PDF's) is released by the process's end alone, and on Windows a file in use cannot be removed before. The paths
-# held are handed to a helper that outlives the suite by a few seconds: it removes each by its path, as soon as it can,
-# and stops after two minutes.
-_HELPER = r"""
-import os, shutil, sys, time
-left = sys.argv[1:]
-for _ in range(120):
-    for p in left:
-        if os.path.isdir(p):
-            shutil.rmtree(p, ignore_errors=True)
-        elif os.path.exists(p):
-            try:
-                os.remove(p)
-            except OSError:
-                pass
-    left = [p for p in left if os.path.exists(p)]
-    if not left:
-        break
-    time.sleep(1)
-"""
-
-
-def _remove_after_exit(paths):
-    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
-    if os.name == "nt":
-        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000      # DETACHED_PROCESS, NEW_PROCESS_GROUP, NO_WINDOW
-    else:
-        kw["start_new_session"] = True
-    subprocess.Popen([sys.executable, "-B", "-S", "-c", _HELPER] + list(paths), **kw)
 
 
 atexit.register(_remove_folders)
