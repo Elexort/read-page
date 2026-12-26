@@ -1,21 +1,22 @@
 # Selling cases
 
-Each case: what a reader would see, the evidence with its date, the source, verified or to verify. Only verified
-cases go public, and each claim needs its evidence first.
+Each case: what a reader would see, the evidence with its date, the source, verified or to verify. Only verified cases
+go public, and each claim needs its evidence first. In the files of this folder "the user" is a user of the skill, and
+"the maintainer" the project's.
 
 Harvested through: not yet. The lead seeded this file on 2026-11-28 from the rows of `KNOWN-ISSUES.md` and README's
 numbers, and adds cases as the work goes: one line and its source when a change clearly sells. The marketer's first
 task is a full harvest of the history, after which this line names the commit it reached.
 
-A source such as "KNOWN-ISSUES 256" names a row of the old `KNOWN-ISSUES.md` table, which `DECISIONS.md`,
-`ROADMAP.md` and `tests/sites.md` replaced; every row is whole at `git show e4e3192:KNOWN-ISSUES.md`.
+A source such as "KNOWN-ISSUES 256" names a row of the old `KNOWN-ISSUES.md` table; every row is whole at
+`git show e4e3192:KNOWN-ISSUES.md`.
 
 ## How to add an entry
 
 One bullet in the category that fits, newest last:
 
 - **The case in a few words.** What a reader would see: the page or document, what the usual tool does, what
-  this skill does. Evidence: numbers, the date measured. Source: KNOWN-ISSUES row, report, commit. Status:
+  this skill does. Evidence: numbers, the date measured. Source: a file of `docs/`, a test, a commit. Status:
   verified, or to verify.
 
 ## 1. Reads what other tools get wrong
@@ -54,14 +55,14 @@ One bullet in the category that fits, newest last:
 - **A paywalled news article says how much of it is open.** Bloomberg's article of 2026-11-16 on the euro read as
   `paywalled`, the advice saying the text is 22 % of the page's words and the rest of the article is not in the page
   - the model answered from the open part and said so. Source: a private report of the Haiku stress round for 0.5.1
-  (task 7, 2026-11-29), not kept; what the rule does is in KNOWN-ISSUES 261, 336 and 368, and `tests/sites.md` has
-  Bloomberg's article of 2026-11-19. Status: to verify on the day. The round's other Bloomberg article, read
-  through a reader, said nothing of its paywall; KNOWN-ISSUES 368 mended that.
+  (task 7, 2026-11-29), not kept; what the rule does is in KNOWN-ISSUES 261, 336 and 368, and `docs/sites.md` has
+  Bloomberg's article of 2026-11-19. Status: to verify on the day. The round's other Bloomberg article, read through
+  a reader, said nothing of its paywall; KNOWN-ISSUES 368 mended that.
 - **The register of what random tests found.** Every problem a weak model's random research finds goes into a register
-  with its cause found by hand and a decision (the fixed ones become KNOWN-ISSUES rows, which are public); 39 so far over two rounds, the walls a weak model met (Steam's
-  content gate, a bot check, a removed page) among them. A sign of honesty, once the walls read right. Source: a
-  private register of agent tests, taken apart into `ROADMAP.md`, `DECISIONS.md` and `tests/sites.md`. Status: to
-  verify (the register is outside the repository; publish a summary, not it).
+  with its cause found by hand and a decision (the fixed ones become KNOWN-ISSUES rows, which are public); 39 so far
+  over two rounds, the walls a weak model met (Steam's content gate, a bot check, a removed page) among them. A sign
+  of honesty, once the walls read right. Source: a register of agent tests that is gone: a line for each of its
+  entries is in `git show 9834f31:docs/stress-findings.md`. Status: to verify (publish a summary, not the register).
 
 ## 3. Works in every agent, harness, OS and shell
 
@@ -95,8 +96,8 @@ One bullet in the category that fits, newest last:
 
 - **PDF tables come as tables.** Before the change, not one row of 889 in 94 tables of 9 papers, nor of 250 in 17
   printed tables, came out as a row. Now 74 % of the papers' rows and 100 % of the printed tables' rows do. A weak
-  model asked for one cell of a printed table: 5 right of 32 before, 16 of 32 after. Source: KNOWN-ISSUES 106.
-  Status: verified. (Still to win: the weak model's other 16, see 0.6.)
+  model asked for one cell of a printed table: 5 right of 32 before, 16 of 32 after. Source: KNOWN-ISSUES 106. Status:
+  verified. (Still to win: the weak model's other 16.)
 - **Long PDFs' tables fast on big machines, more of them on weak ones.** Several layout model processes, sized by
   the free cores and memory. GPT-3's read here went from 10.8-11.0 s to 7.0-7.3 s with all 44 tables. On an
   emulated N100 it lays out 43 tables in the read's time instead of 17. The commit limit is never overrun. Source:
@@ -116,9 +117,9 @@ One bullet in the category that fits, newest last:
   reads its 13 025 words up to the cut and names what is missing; Python's zipfile will not open such a file at
   all. Source: a private report of 2026-11-28, not kept (how a cut archive is read: `docs/documents.md`, "An archive
   cut, damaged, or no ZIP"). Status: to verify.
-- **The tables step at speed.** GPT-3: 44 tables on 31 pages in 5.2 s with 8 processes; 200 grid pages in 8.4 s
-  with 17. Source: a private report of 2026-11-28, not kept (the tables step as measured today: `docs/documents.md`,
-  "How many processes"). Status: to verify.
+- **The tables step at speed.** GPT-3: 44 tables on 31 pages in 5.2 s with 8 processes; 200 grid pages in 8.4 s with
+  17. Source: a private report of 2026-11-28, not kept (the tables step as measured today: `docs/documents.md`, "How
+  many processes"). Status: to verify.
 
 ## 5. Languages and locales
 
@@ -134,14 +135,15 @@ One bullet in the category that fits, newest last:
 
 ## 7. Safety, privacy, supply chain
 
-- **Installs nothing without the user's consent; keys are the user's own; no paid API by default.** Source: CLAUDE.md
-  rules, SKILL.md. Status: verified.
-- **Every download of `--setup` is pinned by its hash, yt-dlp's apart, and none is fetched in plain http.** yt-dlp
-  has to follow the sites it reads, so it is not pinned: each of its files is held to the SHA256 that pypi.org
-  publishes. Source: `docs/pins.md`, `docs/setup.md`. Status: verified.
+- **Installs nothing without the user's consent; keys are the user's own; no paid API by default.** Source: README.md,
+  What it promises; SKILL.md. Status: verified.
+- **Every download of `--setup` is held to a hash the skill carries, but two, and none is fetched in plain http.** The
+  two: yt-dlp with what it brings (pypi.org's hashes), for it has to follow the sites it reads, and Playwright's browser
+  (TLS and its size). Source: `docs/pins.md`, `docs/setup.md`. Status: verified.
 - **A picture on a public page that points at 127.0.0.1 or a cloud metadata endpoint is never requested.** The
   browser connects only to the addresses netguard checked, which closes DNS rebinding there. Source:
-  `scripts/readpage.py` (`signals.images_private_skipped`), `scripts/netguard.py`, KNOWN-ISSUES 51. Status: verified.
+  `scripts/readpage.py` (`signals.images_private_skipped`), `scripts/netguard.py`, KNOWN-ISSUES 51. Status: to verify,
+  after the item `browser-guard`.
 
 ## 8. Numbers and benchmarks
 
@@ -149,8 +151,8 @@ One bullet in the category that fits, newest last:
   automated clients. Source: private reports of 2026-11-20, 2026-11-22 and 2026-11-29, not kept (a comment in
   `tests/sources.py` has the bench of 2026-11-30 at 69 of 71, before KNOWN-ISSUES 372). Status: to verify; re-run
   for 0.5.0 (70 of 71) and the 0.5.1 candidate (70 of 71, 2026-11-29).
-- **A suite for every subject, every suite run on every push in CI.** Source: README "Proof", which names the
-  suites; `docs/ci.md`. Status: to verify (the suites and their checks are counted on the day).
+- **A suite for every subject, every suite but the one that asks live services run on every push in CI.** Source: README
+  "Proof", which names the suites; `docs/ci.md`. Status: to verify (the suites and their checks are counted on the day).
 - **Against the skill it replaced, fewer calls, less time and less cost.** On five tasks, subagents with read-page
   took 29 % fewer calls, 35 % less time and 33 % less cost than with read-url on Haiku, and 37 %, 27 % and 17 % on
   Opus. On the acceptance pages read-url's ladder of tools took 2.30 calls a fact where read-page took 1.47.

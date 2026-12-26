@@ -8,14 +8,15 @@ a capability. How many of the first are read right is the project's measure of i
 - **A row is checked by hand** with the paid readers' keys unset: `python -X utf8 scripts/readpage.py URL
   --allow-external`, then the answer and the page's folder (`content.md`, `page.md`) held against "A read must give".
   Pages change: a figure in a row is the one of the day it was checked.
-- **State**: `read right`; `not yet` (`ROADMAP.md` has the item); `by design` (the row says what a read gives, and
-  why it stays); `not ours` (the site's own doing, or a page that is gone). A page with one part still open is
-  `not yet`. **Checked with** is the version that last read the page; `0.5.4` covers the candidate it was pinned
-  from, and the fixes made between the two were checked on the pages they mend.
+- **State**: `read right`; `not yet` (the skill's own fault, still open; where the mend is planned, `ROADMAP.md` has
+  it); `by design` (the row says what a read gives, and why it stays); `not ours` (the site's own doing, or a page
+  that is gone). A page with one part still open is `not yet`. **Checked with** is the version that last read the
+  page; `0.5.4` covers the candidate it was pinned from, and the fixes made between the two were checked on the pages
+  they mend.
 - **The rows of each state are counted** from the repository's root:
 
   ```
-  python -X utf8 -c "import collections; print(collections.Counter(l.rsplit('|', 3)[1].strip() for l in open('tests/sites.md', encoding='utf-8') if l.startswith('| ') and l.count('|') > 5 and not l.startswith('| Page')))"
+  python -X utf8 -c "import collections; print(collections.Counter(l.rsplit('|', 3)[1].strip() for l in open('docs/sites.md', encoding='utf-8') if l.startswith('| ') and l.count('|') > 5 and not l.startswith('| Page')))"
   ```
 
 ## Statuses, walls and redirects

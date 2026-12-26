@@ -1,0 +1,43 @@
+# Debts of the test rig
+
+None changes what a user sees. The registry's pages as bench cases are `site-registry`, the suites' own structure
+`tests-architecture`, what goose can refuse an agent `goose-limits`.
+
+## Checks that went red with the cause unknown
+
+- **`tests/formats.py`, "the slower cores' four times a fast core's time"** (every table is laid out) went red once
+  in CI's macos-15-x64 job of `install`, on 2026-12-05, and was green in the runs before and after it on the same
+  code, most likely for that runner's load: in 5.1 s no page had been asked, and the step's note did not say that its
+  seconds were stretched. The check before it lost its seconds to that runner's load once, on 2026-11-26. To find out:
+  whether the seconds are stretched only once the model has loaded; if so, the fault is the engine's on a slow
+  machine, and not the test's. Until then a red `install` on macos-15-x64 at this check is held against that runner's
+  load first.
+- **`tests/formats.py`, "two processes and the read on 2 CPUs crowd each other"**, failed on 2026-12-10 in a full pass
+  while heavy programs ran on the machine, and passed alone straight after. If it fails on an idle machine or on CI,
+  it is a timing debt to be mended here.
+- **`tests/props.py`** failed once on 2026-12-10, and its output was not kept. A failed run now keeps its folders and
+  says where: a second failure is read there.
+- **`tests/blocks.py`'s tab check** is now a timing check that compares n with 4n: a red on CI's slow macOS runner
+  says that marking a tab is not linear, and is no longer put down to the runner's load.
+
+## Not tried, not covered
+
+- **`tools/run_suites.sh --setup`** ran for real once, in WSL, before the runner was mended, and since then on fakes
+  alone; a stop by Ctrl-C in the middle of its setup has not been tried. Read its first real run with care.
+- **Google Sheets and Slides** are read by the export that reads Docs (`docs/documents.md`), and only the rewriting of
+  their addresses is tested (`tests/props.py`): neither has been read live in a test. To add: a public spreadsheet and
+  a public presentation among the live cases.
+
+## Upkeep
+
+- **A rhythm for moving `--setup`'s pins to newer versions**, and a CI run on a schedule: neither is set, and CI runs
+  on a push alone. curl_cffi 0.17.1 showed the price: CI takes a library's newest release, and a red came with no
+  change of ours.
+
+- **The frame fold's data is made anew after an edit of a comment** in `answer._fold_rule` or `_frame_fold`:
+  `rules_digest()` of `tools/frame_fold.py` hashes their source, docstrings included.
+
+## Idea: test profiles by group of tools
+
+The standard library alone, pip alone, pip with the browser, pip with Node, a system Chrome without Playwright,
+everything. The offline suites for each in CI, and a part of the bench for each, to show what each group buys.

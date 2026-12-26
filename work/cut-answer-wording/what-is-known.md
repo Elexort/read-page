@@ -1,0 +1,48 @@
+# What else bears on the wording of a cut answer
+
+Beside `wording-plan.md`, which has the plan and the first counts. The evidence of the blind test (its report, the
+session's transcript and the pages) is in the maintainer's `local/blind-test-2026-12-03.zip`: read the harness's cut
+and the steps of the session that show it before starting. The same archive holds the evidence of `arxiv-html-pass`
+and of the cut alt in `lost-links-and-figures`; it may be deleted after the last of the three.
+
+## The blind test
+
+An agent in Antigravity did a research task with the skill and did not know that the skill was under test.
+
+- It asked `--chars 20000` on 57 of 58 reads: it took SKILL.md's "to your tool's output limit if you know it, else to
+  about 20 000" for the size of every first read. 40 answers lost their middle, 39 % of the printed bytes. It never
+  ran the command under `next:`; it read `content.md` with its own file tool. Of 8 claims of its report that were
+  checked 7 hold, and the one that fails rests on lines it did not see.
+- The harness shows the first and the last 4 947 bytes and counts its own header of about 123 bytes; an answer of the
+  default size passed whole, 34 bytes under (`docs/agent-tests.md`, A harness's cut, for agent tests).
+
+## The method
+
+A model (which: below) under that harness's cut (`READ_PAGE_TEST_CUT=ends:10137`) and under Cline's (`middle:8000`),
+the same task before and after; count what reaches the model and the calls it takes. SKILL.md must not grow for it.
+
+## Measurements to weigh
+
+- On "else to about 20 000": the calls a question took at a block of 9.5 KB and of 24 KB (`docs/answer.md`, What the
+  size and the outline rest on), and what agents did once a raised size was cut (`docs/answer.md`, After a cut).
+- On the reading of `content.md`: asked for a fact near a long text's end, 9 of 10 agents of a small model opened the
+  file with their own tool at the outline's line, and none ran the command under `next:` (`docs/answer.md`, A page's
+  line that imitates the frame).
+
+## What the maintainer said
+
+- Confirmed on 2026-12-05: no new rule is wanted. By the rule as it stands the agent could raise the size once and, on
+  seeing the cut, had to go back to the default: SKILL.md explains this badly, and its wording is to be mended,
+  measured on agents. An agent that reads `content.md` with its own tool makes its own choice, and that is no defect.
+- Decided on 2026-12-05: the answer calls a middle gap with `EOF` under it a cut. How the line above the text is
+  written, so that a middle that was cut out is seen, is settled by the measurement: the lead brings the wording to
+  the maintainer with its results.
+- Answered on 2026-12-26: on which model a wording is measured is decided case by case, with no rule. The lead's
+  proposal for this one, not the maintainer's word: the fault does not show on Haiku, which keeps the default under
+  the old wording too; it shows on Sonnet, so the main measurement is on Sonnet, and Haiku is asked only that nothing
+  gets worse.
+
+## Proposed by the analysis, not decided
+
+- "else to about 20 000" leaves SKILL.md.
+- Whether SKILL.md's text names the saved file as a way on.

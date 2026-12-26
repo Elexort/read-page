@@ -10,14 +10,15 @@ scans, office files) read by agents.
 
 ## The one-liner and the key messages (to write)
 
-Each message needs its proof from `marketing/cases.md`.
+Each message needs its proof from `docs/marketing/cases.md`.
 
 ## Where read-page lags (honest, to verify)
 
-These are candidates the lead noted. Check each one: they shape what is claimed, and they are fed back to the
-roadmap.
+These are candidates the lead noted. Check each one: they shape what is claimed, and they are fed back to
+`ROADMAP.md`.
 
-- The full install with `--setup` is about 1.2 GB and takes a minute or two; the core works without it.
+- The full install with `--setup` takes 0.85 to 1.0 GB of disk (`references/engines.md`) and a minute or two; the core
+  works without it.
 - It does not click or fill in pages for an agent. A tab that loads only on a click is named, not read.
 - It runs on the user's machine: there is no hosted API.
 - A heavy page through the browser takes seconds, and a long PDF's tables take more on a weak laptop.

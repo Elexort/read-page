@@ -1,7 +1,8 @@
 __pycache__/
 *.pyc
-# a maintainer's own notes for this checkout, and Claude Code's local state (worktrees, settings)
+# a maintainer's own notes and data for this checkout, and Claude Code's local state (worktrees, settings)
 CLAUDE.local.md
+local/
 .claude/
 tests/corpus_results.json
 tests/fixtures/
