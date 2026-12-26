@@ -22,14 +22,12 @@ maintainer. What is planned is in `ROADMAP.md`.
   `git show 74c2bb9:docs/stress-findings.md`.
 - **Checked**: a separate agent held the new documents against the old ones (`git show 74c2bb9:<file>`), another
   answered 30 questions from the new documents alone; what both found is mended.
+- **Pushed** on 2026-12-26 (b360eaf) after a green full pass (23 suites, Windows, Python 3.13). CI on it is red from the
+  causes in `work/slow-server-cut/causes.md` alone, none of which comes from the move. The commits since are documents.
 - **Left**, in this order:
-  1. CI on b360eaf, pushed on 2026-12-26 after a green full pass (23 suites, Windows, Python 3.13), is red from the
-     causes in `work/slow-server-cut/causes.md` alone, a new release of PyMuPDF now among them. Two macOS jobs got no
-     runner and were started again: `offline (macos)` (run 51978305890) and `setup (macos-26-arm64)` (run
-     51978305982). To read them, then push the commits since: a push before that would cancel the second.
-  2. The maintainer looks through everything: the rules, the order of the roadmap, the promises, the list of
+  1. The maintainer looks through everything: the rules, the order of the roadmap, the promises, the list of
      differences between the MCP server and the command line (`docs/mcp.md`).
-  3. `main`: one publication outside a release was agreed on 2026-12-26, for its README links to the log of decisions,
+  2. `main`: one publication outside a release was agreed on 2026-12-26, for its README links to the log of decisions,
      which is gone. The lead advises against it since: it would carry what `dev` has changed in `scripts/` and
      `references/` under the number 0.5.4, and `safe-reads` should be done before README's promises are published. It
      waits for the maintainer's answer; until then `main` stays as it is.

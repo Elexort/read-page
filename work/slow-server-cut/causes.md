@@ -37,7 +37,7 @@ cannot happen), and keep the other checks.
 
 - The checks: `tests/formats.py`, "the MCP server makes an SVG with a broken picture a PNG ..." and "the MCP server
   empties MuPDF's warnings store after each render ...". Red since 2026-12-26 in every offline job on Python 3.12
-  (Linux, Windows, the GBK Linux); Python 3.9 gets an older PyMuPDF and is green.
+  (Linux, Windows, macOS, the GBK Linux); Python 3.9 gets an older PyMuPDF and is green.
 - PyMuPDF 2.3 came out on PyPI on 2026-12-18, for Python 3.11 and later. Up to 2.2 an SVG that holds a JPEG or a PNG cut
   short was opened, the broken picture left out and MuPDF's words kept in its store. 2.3 raises `FileDataError: cannot
   open broken document` for the whole SVG and keeps no word. A sound SVG renders in both, and so does one with a picture
@@ -64,4 +64,5 @@ cannot happen), and keep the other checks.
 ## 5. Jobs that got no runner
 
 On 2026-12-10 `setup (macos-15-arm64)` and `user install (macos, main)`: both green on 2026-12-26. On 2026-12-26
-`offline (macos)` and `setup (macos-26-arm64)`: started again the same evening, the outcome is in `STATE.md`.
+`offline (macos)` and `setup (macos-26-arm64)`: started again, the first is red from the causes 1 to 3 alone, the second
+green.

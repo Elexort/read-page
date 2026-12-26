@@ -10,7 +10,8 @@ branch that has the file, though the default branch has no workflow.
 
 - **`tests.yml`**, on every push: Ubuntu with Python 3.9 and 3.12, Windows, a browser job, lint. What its offline
   jobs lack is in `docs/tests.md` (What a check must be).
-- **`macos.yml`**, on every push to dev, or by hand from the Actions tab: macOS 15, arm64.
+- **`macos.yml`**, on every push to dev, or by hand from the Actions tab: macOS 15, arm64, the suites of `tests.yml` but
+  `tests/environment.py`, which only `install.yml` runs on a Mac.
 - **`install.yml`**, on pushes to dev and ci-install, and by hand: the real install, on every free runner (Linux,
   Windows, macOS; x64 and arm64). It runs `--setup` into a folder with a space and Cyrillic in its path and the
   suites under the environment's Python; then a user's clone-and-read (and README's ZIP), a bare Python, containers

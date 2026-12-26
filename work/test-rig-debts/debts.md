@@ -27,6 +27,8 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
 - **Google Sheets and Slides** are read by the export that reads Docs (`docs/documents.md`), and only the rewriting of
   their addresses is tested (`tests/props.py`): neither has been read live in a test. To add: a public spreadsheet and
   a public presentation among the live cases.
+- **`tests/environment.py` on a Mac with no environment of the skill**: `macos.yml` does not run it, and `install.yml`
+  runs it under the environment alone. Either the step was forgotten or its reason was not written down.
 
 ## Upkeep
 
@@ -35,7 +37,6 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
   came with no change of ours, seen only at the next push.
 - **CI's logs do not say which versions it installed** (`pip install --quiet`): a red that a new release brought is
   recognised only by the dates on PyPI. A `pip list` after the install would say it.
-
 - **The frame fold's data is made anew after an edit of a comment** in `answer._fold_rule` or `_frame_fold`:
   `rules_digest()` of `tools/frame_fold.py` hashes their source, docstrings included.
 
