@@ -24,8 +24,9 @@ The project's documents in the set that the common rules of 2026-12-26 ask for. 
 closed when the maintainer says that the move is over. Left:
 - **The rules of `CLAUDE.md`**: their final wording is agreed with the maintainer in Russian, then translated. What
   concerns publication or tests alone goes into `docs/release.md`, `docs/ci.md`, `docs/tests.md`, `docs/agent-tests.md`.
-- **Decisions in `docs/`**: what was decided and is not done goes to its item here; what is done and plain, history, and
-  what was turned down with no check leave the documents.
+- **Decisions in `docs/`**: what was decided and is not done has gone to its item, and plain history has left; still to
+  do so in `docs/mcp.md`, `docs/tests.md` and `docs/agent-tests.md`. A second pass, against repeats of the code's
+  comments, is proposed to the maintainer.
 - **The sizes** of `CLAUDE.md`, `ARCHITECTURE.md` and the other documents: the maintainer sees them and agrees.
 - **The differences between the MCP server and the command line**: each is settled with the maintainer, `docs/mcp.md`
   says what was agreed, and what the code still has to change stands in `mcp-faults`.
