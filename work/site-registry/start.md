@@ -25,5 +25,3 @@ data.gouv.fr, Eurostat.
 - cms.law's row: 107 lines today; older code gave 399.
 - Whether PMC's supplementary PDFs still read `empty` at first (`slow-and-repeat-reads`), and whether the title of a
   site's own Markdown is still no `#` line (`answer-and-continuation`).
-- The Japanese figure of the rolling-captions table in `docs/video.md`, which may count words by spaces
-  (`check-hypotheses`, 1).

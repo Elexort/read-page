@@ -16,8 +16,7 @@ in the document named.
 - **What settles it**: `tools/measure.py` over the saved Chinese and Japanese pages, each changed pick read. Not one
   may get worse. The published `words` changes a number that others may read: the lead would change it too and say so
   in the changelog; the maintainer's word on it is asked with the result.
-- About 15 places. The reason goes to `docs/extraction.md`. The Japanese figure of the rolling-captions table in
-  `docs/video.md` may count words by spaces too: look at it here.
+- About 15 places. The reason goes to `docs/extraction.md`.
 
 ## 2. A second read of a page that is being read waits within the 55 s, then says so
 
