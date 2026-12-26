@@ -1,6 +1,7 @@
 """The paid readers' key names, from the one place the skill keeps them: READER_KEY_NAMES in scripts/readpage.py. The
-tools drop them from the environment of the reads, servers and agents they start, so that a run spends none of the
-user's credits; the suite runner asks this script for them.
+suites, the acceptance bench, mcpcall.py, the agents' sandbox and wall_archive.py drop them from the environment of
+the reads, servers and agents they start, so that a run spends none of the user's credits (ci_install.py does not: CI
+is given no keys); the suite runner asks this script for them.
 
     python tools/reader_keys.py [READPAGE_PY ...]     the names, one a line
 

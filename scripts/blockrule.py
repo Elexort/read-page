@@ -66,7 +66,7 @@ def fence_after(s, fence):
     """The fence open after a line - "" none - by CommonMark's rule: `s` is the line stripped, `fence` the fence open
     before it. Three backticks or tildes or more open one (a backtick fence's info string holds no backtick: "```x```"
     is inline code); a line of the same character, at least as many and nothing else, closes it. A four-backtick block
-    that shows a ``` fence (a docs page about Markdown) is one block, its ``` lines code (the critical review)."""
+    that shows a ``` fence (a docs page about Markdown) is one block, its ``` lines code."""
     if fence:
         closes = len(s) >= len(fence) and s.startswith(fence) and not s.strip(fence[0])
         return "" if closes else fence
@@ -103,8 +103,8 @@ def blocks(md):
 def fences_apart(md):
     """The text with a blank line after each closing fence that a line of text follows at once. trafilatura 2.2 -
     CI's extractor where no defuddle is installed - writes the next paragraph on the line after a closing fence: the
-    code and that paragraph were then one block here (spans), so the code check took no such block (KNOWN-ISSUES
-    417). A fence opens and closes as spans() reads it (fence_after); nothing inside a code block changes."""
+    code and that paragraph were then one block here (spans), so the code check took no such block.
+    A fence opens and closes as spans() reads it (fence_after); nothing inside a code block changes."""
     if "```" not in (md or "") and "~~~" not in (md or ""):
         return md
     lines = md.split("\n")
@@ -164,8 +164,8 @@ def kind(b, ws=None):
 def crumbs_outside(content, page):
     """True when every block of page.md the text lacks is a crumb - under PROSE_WORDS words, a banner, a heading, a
     marker or a picture: the page holds nothing more of the text's kind, however few its words beside its menus. The
-    Bank of Russia's decision is 70 words, page.md's other 390 a search box, phone numbers, tabs and links (STRESS-
-    FINDINGS 28). Measured on the 183 `ok` reads saved with `maybe a fragment`: it clears 27 that are not paywalled -
+    Bank of Russia's decision is 70 words, page.md's other 390 a search box, phone numbers, tabs and links.
+    Measured on the 183 `ok` reads saved with `maybe a fragment`: it clears 27 that are not paywalled -
     Wikipedia's and Wiktionary's short entries, a GitHub issue, two of the bank's decisions -, each whole by hand, and
     none whose page holds more (a forum thread whose replies page.md has is one block of 1 076 words)."""
     if not (content or "").strip() or not (page or "").strip() or len(page) > MAX_PAGE:
@@ -194,7 +194,7 @@ _BR = re.compile(r"(?i)<br\s*/?>")
 
 def _untagged(h):
     """`h` with its comments and tags out, as `(?s)<!--.*?-->|<[^>]+>` took them, in one scan: the pattern's lazy group
-    ran to the end for every `<!--` never closed (the merge review 3 of 0.5.3; tabs.strip_tags does the same with its
+    ran to the end for every `<!--` never closed (tabs.strip_tags does the same with its
     raw elements). A comment goes to the first `-->` after it; one never closed is a tag alone, to its first `>`, as
     the pattern had it. The `-->`s and the `>`s are listed once, and a pointer into each only moves on."""
     if "<" not in h:
@@ -226,7 +226,7 @@ def _untagged(h):
 def _pres(html):
     """Each <pre>'s inside: from its tag to the first </pre> after it, the next one looked for past that - the openings
     and the closings found in one pass each and paired. A pattern of the two looked for a </pre> to the page's end from
-    every <pre> never closed: 2 000 such in 94 KB took 0.65 s, MAX_HTML's 3 MB minutes (the review of 0.5.2, M5)."""
+    every <pre> never closed: 2 000 such in 94 KB took 0.65 s, MAX_HTML's 3 MB minutes."""
     closes = [(m.start(), m.end()) for m in _PRE_CLOSE.finditer(html)]
     k, at = 0, 0
     for m in _PRE_OPEN.finditer(html):
@@ -265,8 +265,8 @@ def code_lines(content, html):
     """The text's code as the page's <pre> has it, where the page holds the block whole. trafilatura 2.0 - the newest a
     Python 3.9 installs - takes every code line's leading spaces away and folds the spaces inside it ("#   VendorName"
     came as "# VendorName"), trafilatura makes a <pre> with no <code> one line of prose (2.0 on any page, 2.2 on runoob's),
-    and defuddle takes the first line's indent away (git's ASCII diagrams) and writes a tab as four spaces (Go, bash)
-    (KNOWN-ISSUES 356). A fenced block whose lines are a <pre>'s, whitespace aside, takes the <pre>'s lines; a paragraph
+    and defuddle takes the first line's indent away (git's ASCII diagrams) and writes a tab as four spaces (Go, bash).
+    A fenced block whose lines are a <pre>'s, whitespace aside, takes the <pre>'s lines; a paragraph
     whose words, in their order and with nothing else, are those of a <pre> of two lines or more becomes that <pre>,
     fenced. Two blocks of the page that differ in their whitespace alone (PEP 8's two ways to close a list) leave
     nothing to choose by: such a block stays as the extractor wrote it. Returns (text, blocks changed)."""
@@ -392,7 +392,7 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
     # page.md that hold a figure ("1GB RAM", "$3.99$1.59/Monthly", "AMD64") - on a page with two such headings or more,
     # a grid of cards; one alone was a teaser's or a widget's ("Chiedilo al Sole": "generate da 24Ore AI"). Each card
     # keeps its own copy of a line they share. On 1 611 saved pages: Shockbyte's plans, HashiCorp's downloads and a
-    # W3C example form, nothing of a menu or a footer (KNOWN-ISSUES 335)
+    # W3C example form, nothing of a menu or a footer
     def figure(j):
         return kept[j] is False and kinds[j] == "short" and any(c.isdigit() for w in pw[j] for c in w)
 
@@ -422,7 +422,7 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
             if own < len(pb) and kinds[own] != "marker" and stays(own):
                 # the marker of a text that stays in page.md (a hidden panel too long for the text) stays with it:
                 # the text's own marker says where it is, and this one came back beside a neighbour's text with
-                # nothing under it (KNOWN-ISSUES 299)
+                # nothing under it
                 continue
             near = []
             for step in (1, -1):
@@ -469,7 +469,7 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
     if ends:
         # a page that says it is paywalled: past the last block the text holds, page.md is the site's - the paywall's
         # prompt, other articles' teasers, the imprint - and none of it goes back; the open part's own standfirst,
-        # captions and embeds before or inside the text do (91 paywalled pages, KNOWN-ISSUES 336)
+        # captions and embeds before or inside the text do (91 paywalled pages)
         last = max([i for i, ws in enumerate(pw) if kept[i] and len(ws) >= K] or [len(pb)])
         for i in range(last + 1, len(pb)):
             back[i] = False

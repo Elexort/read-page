@@ -1,5 +1,5 @@
 """Walled pages and the web archive: does the Wayback Machine's latest copy of a page read where the page itself did
-not? The count ROADMAP.md's idea of reading a walled page from the archive waits for.
+not? The count the idea of reading a walled page from the archive waits for (ROADMAP.md, statuses-and-walls).
 
     python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]
 

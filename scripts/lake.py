@@ -1,4 +1,4 @@
-"""A document a page holds in a script for its viewer to draw: Lake, the format of Yuque's editor (KNOWN-ISSUES 334).
+"""A document a page holds in a script for its viewer to draw: Lake, the format of Yuque's editor.
 
 Aliyun's developer articles (developer.aliyun.com/article/N) keep the article as a Lake document in a JavaScript
 string, `GLOBAL_CONFIG.larkContent = '<!doctype lake>...'`, beside an empty `<div id="lark-content">` that the site's
@@ -24,7 +24,7 @@ _ESCAPE = re.compile(r"\\(u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|
 _SIMPLE = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0",
            "\n": "", "\r": "", "\r\n": "", "\u2028": "", "\u2029": ""}
 # a card: `<card\b([^>]*?)(?:/>|>(.*?)</card\s*>)`, read in one pass (_cards_out); the pattern's lazy group looked to the
-# document's end from every card never closed (KNOWN-ISSUES 450)
+# document's end from every card never closed
 _CARD_HEAD, _CARD_END = re.compile(r"(?i)<card\b"), re.compile(r"(?i)</card\s*>")
 _HOST_HEAD = re.compile(r"(?i)<(div|section|article)\b")
 LIMIT = 4 * 1024 * 1024          # characters of a script string: past it the document is not read
@@ -105,7 +105,7 @@ def _cards_out(lake):
 def _host(html):
     """_HOST's first match, its heads tried in one pass: a head whose tag ends at the `>` of one tried before, by the
     same name, finds nothing that one did not - the pattern looked to the page's end from every head with no `>` after
-    it (KNOWN-ISSUES 450)."""
+    it."""
     gts, tried = tabs.NextAt(html, ">"), set()
     for m in _HOST_HEAD.finditer(html):
         g = gts(m.end())

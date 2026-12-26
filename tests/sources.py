@@ -8,7 +8,7 @@ service. The first reader with real text ends the chain, so no credit is spent a
 too little text, the service's own error or a slow reader moves on to the next one; a 404 the
 reader saw ends the chain. A site with its own API (Stack Exchange, npm, Hacker News, PubMed) is
 read through it without a flag; a post on X is read by fxtwitter, which is not X's own service: a
-public reader, asked with --allow-external alone (KNOWN-ISSUES 449). When either fails, the
+public reader, asked with --allow-external alone. When either fails, the
 ordinary path reads the page.
 """
 import gzip
@@ -141,14 +141,13 @@ class Api(http.server.BaseHTTPRequestHandler):
                                "# Rate Hike Would Send Clear Signal\n\nJINA-OPEN-PART %s\n\nBest offer of the year\n\n"
                                "Cyber Sale: Save over 60%% on unlimited access\n\nAuto-renews for $399/year after 1 year"
                                % (url, SITE_MENU, EN[:600]),
-                    # a real article whose prose says "not found", or holds a 404 in a phone number (the review of
-                    # 0.5.2, I2), and a copy that is the server's own stub
+                    # a real article whose prose says "not found", or holds a 404 in a phone number,
+                    # and a copy that is the server's own stub
                     "nf-prose": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s"
                                 % (url, NF_ARTICLE),
                     "404-prose": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n%s"
                                  % (url, NF_ARTICLE.replace("was not found until", "turned up in")),
-                    # ... whose section heading is the stub's notice, or a command's output in a code block (the
-                    # review of the 0.5.2 fixes, M1)
+                    # ... whose section heading is the stub's notice, or a command's output in a code block
                     "404-heading": "Title: Spring update\n\nURL Source: %s\n\nMarkdown Content:\n# Spring update\n\n"
                                    "%s\n\n## 404\n\nA page a client asks for that is not there gets the scheduler's "
                                    "own page now.\n\n%s" % (url, NF_HEAD, NF_TAIL),
@@ -311,7 +310,7 @@ def ask(mod, mode, url="https://example.org/doc", refresh=False):
     Api.mode = dict(mode)
     Api.log.clear()
     # the reader chain asked as a read of its own: an inproc() before it ended its read, and nothing of a read
-    # that has ended goes on (KNOWN-ISSUES 409), nor is anybody asked once its manifest is written (KNOWN-ISSUES 448)
+    # that has ended goes on, nor is anybody asked once its manifest is written
     mod.read_begins()
     t0 = time.monotonic()
     out = mod.external_read(url, mod.caps(), refresh=refresh)
@@ -338,7 +337,7 @@ def inproc(mod, argv):
 api, base = start_api()
 PAGE = ("<!doctype html><html><head><title>Local</title></head><body><article><h1>Local</h1><p>"
         "LOCAL-PAGE-TEXT " + EN + "</p></article></body></html>").encode("utf-8")
-# a post's page as its site serves it to a visitor who is not signed in (KNOWN-ISSUES 449)
+# a post's page as its site serves it to a visitor who is not signed in
 POST = ("<!doctype html><html><head><title>jack on Local</title></head><body><article><h1>Post</h1><p>"
         "LOCAL-POST-TEXT " + EN + "</p></article></body></html>").encode("utf-8")
 REMOVED_MD = ("---\ntitle: Mod unavailable\ndescription: This mod is not currently available\n---\n\n### Removed by "
@@ -352,7 +351,7 @@ ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></
 # an app's empty shell, as a share link's server sends it: its words come from its scripts
 SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div id='root'></div>"
          "<script src='/app.js'></script></body></html>").encode("utf-8")
-# a page that refuses every client, reached by a redirect from another address (the review of 0.5.2's C1)
+# a page that refuses every client, reached by a redirect from another address
 WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wait.</p></body></html>".encode("utf-8")
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, POST),
@@ -635,7 +634,7 @@ try:
           not any(e["service"] == "hn" for e in Api.log) and "LOCAL-PAGE-TEXT" in text,
           str((m.get("chain") or {}).get("tried")))
 
-    # ------------------------------------------------ a service that is not the site's own is a reader (KNOWN-ISSUES 449)
+    # ------------------------------------------------ a service that is not the site's own is a reader
     # fxtwitter is not X's: it reads X's posts for whoever asks. It ran as a "site API", with no flag, while SKILL.md
     # promised that without --allow-external nothing leaves the machine: 16 of 16 agents told a user that no third
     # party had got a post's address. One rule for every address: the site's own services need no flag (api:NAME);
@@ -647,7 +646,7 @@ try:
     Api.mode, Api.log[:] = {}, []
     m, text = inproc(mod, [post, "--refresh"])
     fx = [e["path"] for e in Api.log if e["service"] == "fx"]
-    check("449: without --allow-external a post is read from its own site - fxtwitter is not asked -, the chain names "
+    check("without --allow-external a post is read from its own site - fxtwitter is not asked -, the chain names "
           "the reader left out and the advice the flag that asks it",
           not fx and m.get("status") == "ok" and "LOCAL-POST-TEXT" in text
           and any(s.get("tier") == "reader:fxtwitter" for s in (m.get("chain") or {}).get("skipped") or [])
@@ -658,7 +657,7 @@ try:
     m, text = inproc(mod, [post, "--allow-external", "--refresh"])
     fx = [e["path"] for e in Api.log if e["service"] == "fx"]
     tried = (m.get("chain") or {}).get("tried") or []
-    check("449: ... with it fxtwitter reads the post: the engine is reader:fxtwitter, chain.tried names it once, and it "
+    check("... with it fxtwitter reads the post: the engine is reader:fxtwitter, chain.tried names it once, and it "
           "learns the post's number alone",
           fx == ["/fx/status/20"] and (m.get("content") or {}).get("engine") == "reader:fxtwitter"
           and tried.count("reader:fxtwitter") == 1 and "FX-TWEET-TEXT" in text and not m.get("advice"),
@@ -666,14 +665,14 @@ try:
     Api.log[:] = []
     m, text = inproc(mod, [post + "?token=0123456789abcdef0123456789abcdef", "--allow-external", "--refresh"])
     fx = [e["path"] for e in Api.log if e["service"] == "fx"]
-    check("449: ... an address that may carry a secret asks no public service, with the flag too, and its advice names "
+    check("... an address that may carry a secret asks no public service, with the flag too, and its advice names "
           "no flag for it",
           not fx and "LOCAL-POST-TEXT" in text and "--allow-external" not in (m.get("advice") or ""),
           "asked %s, advice %r" % (fx, m.get("advice")))
     Api.mode, Api.log[:] = {"fx": "500"}, []
     m, text = inproc(mod, [post, "--allow-external", "--refresh"])
     tried = (m.get("chain") or {}).get("tried") or []
-    check("449: ... a reader that fails is `reader:fxtwitter:failed`, and the page is read the ordinary way",
+    check("... a reader that fails is `reader:fxtwitter:failed`, and the page is read the ordinary way",
           "LOCAL-POST-TEXT" in text and tried.count("reader:fxtwitter:failed") == 1, "%s %s" % (m.get("status"), tried))
     Api.mode, Api.log[:] = {}, []
     mod.SKIP.add("external")
@@ -681,18 +680,18 @@ try:
         m, text = inproc(mod, [post, "--allow-external", "--refresh"])
     finally:
         mod.SKIP.discard("external")
-    check("449: ... and READ_PAGE_SKIP=external, which keeps the public readers off, keeps this one off too",
+    check("... and READ_PAGE_SKIP=external, which keeps the public readers off, keeps this one off too",
           not [e for e in Api.log if e["service"] == "fx"] and "LOCAL-POST-TEXT" in text
           and any(s.get("tier") == "reader:fxtwitter" and "READ_PAGE_SKIP" in str(s.get("why"))
                   for s in (m.get("chain") or {}).get("skipped") or []),
           "%s %s" % ([e["service"] for e in Api.log], (m.get("chain") or {}).get("skipped")))
     outside = getattr(sa, "OUTSIDE", None)
-    check("449: every adapter is the site's own service or names the public service it asks: fxtwitter for X, alone",
+    check("every adapter is the site's own service or names the public service it asks: fxtwitter for X, alone",
           outside == {"x": "fxtwitter"} and set(outside) <= set(sa.ADAPTERS)
           and (sa.read("https://x.com/jack/status/20", 10) or ("", ""))[1] == "reader:fxtwitter"
           and (sa.read("https://news.ycombinator.com/item?id=8863", 10) or ("", ""))[1] == "api:hn", str(outside))
 
-    # ------------------------------------------------ Jina's envelope is not the text (STRESS-FINDINGS 38)
+    # ------------------------------------------------ Jina's envelope is not the text
     keys(False)
     (text, eng, st, note), order, _ = ask(mod, dict(ALL_WALL, jina="ok"))
     check("Jina's text has no envelope (Title:, URL Source:, Published Time:, Markdown Content:), its title on top",
@@ -701,7 +700,7 @@ try:
 
     # the title heads a reader's text unless the text's first heading already says it: lib.ru's has a section heading
     # 2 925 characters in, "## ПРОЗА, ПОЭЗИЯ", and its title "Lib.Ru: Библиотека Максима Мошкова" was lost with the
-    # envelope that held it (the bench of 2026-11-30, 69 of 71; KNOWN-ISSUES 372)
+    # envelope that held it (the bench of 2026-11-30, 69 of 71)
     lib = ("[Проза](http://lib.ru/PROZA/) [Поэзия](http://lib.ru/POEZIQ/)\n\n" + "Новинки и разделы.\n\n" * 140
            + "## ПРОЗА, ПОЭЗИЯ\n\nТексты.\n")
     assert 2500 < lib.index("## ПРОЗА") < 3000, lib.index("## ПРОЗА")          # where lib.ru has it: 2 925
@@ -710,17 +709,16 @@ try:
               mod._titled("## Article name\n\nThe body.\n", "Article name"),
               mod._titled("The body, no heading.\n", "A title")]
     check("a reader's text gets its title on top when its first heading is another (a section's), and no second one "
-          "when its heading is the title, with or without the site's name (KNOWN-ISSUES 372)",
+          "when its heading is the title, with or without the site's name",
           titled[0].startswith("# Lib.Ru: Библиотека Максима Мошкова\n") and titled[1].startswith("# Article name\n")
           and titled[1].count("# ") == 1 and titled[2].startswith("## Article name") and "# Article name\n\n##" not in titled[2]
           and titled[3].startswith("# A title\n"), repr([t[:40] for t in titled]))
     # the heading was compared as a substring of the title: "Home", "News", a glossary's "A" kept the title off the top
-    # (the review of 0.5.2, M3)
     titled = [mod._titled("# Home\n\nThe body.\n", "Home improvement for beginners | Site"),
               mod._titled("## A\n\nAbacus: a frame of beads.\n", "Glossary of terms: A"),
               mod._titled("# How we cut our cloud bill by 40%\n\nThe body.\n", "How we cut our cloud bill by 40% - Blog")]
-    # its heading was found with `^#{1,6}\s+(.+?)\s*#*\s*$`, which split a run of spaces every way (the review of 0.5.3's
-    # wave B, I1: ~30 s for 3 000 characters)
+    # its heading was found with `^#{1,6}\s+(.+?)\s*#*\s*$`, which split a run of spaces every way
+    # (~30 s for 3 000 characters)
     t_titled = time.perf_counter()
     spaced = mod._titled("# a" + " " * 2900 + "x\n\nThe body.\n", "A title")
     t_titled = time.perf_counter() - t_titled
@@ -732,7 +730,7 @@ try:
           and titled[1].startswith("# Glossary of terms: A\n\n## A\n") and titled[2].count("# ") == 1,
           repr([t[:50] for t in titled]))
 
-    # ------------------------------------------------ the server says the page is not there, the reader's copy too (24)
+    # ------------------------------------------------ the server says the page is not there, the reader's copy too
     mod.WAYBACK_URL = base + "/wayback"        # the archive has no copy here
     Api.mode = dict(ALL_WALL, jina="removed")
     m, text = inproc(mod, [site.url("/mod-removed"), "--allow-external", "--refresh"])
@@ -746,7 +744,7 @@ try:
     check("... a reader's copy that does not say it is the text (the reader's own older copy)",
           m.get("status") == "ok" and "JINA-TEXT" in text, "%s %r" % (m.get("status"), text[:60]))
     # the server's short "not found" stub, and a reader's copy that is a real article whose prose says "not found" or
-    # holds a 404 in a phone number: the copy was dropped for the marker anywhere in it (the review of 0.5.2, I2)
+    # holds a 404 in a phone number: the copy was dropped for the marker anywhere in it
     for path, mode, what in (("/soft-nf", "nf-prose", 'says "not found" in its prose'),
                              ("/soft-404", "404-prose", "gives (404) 555-0199"),
                              ("/soft-404", "404-heading", 'has a section "## 404"'),
@@ -764,7 +762,7 @@ try:
           m.get("status") == "not_found" and "its copy says it too" in str((m.get("signals") or {}).get("external")),
           "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("external"))[:80]))
 
-    # ------------------------------------------------ a reader's text after a blocked server shows a paywall (25)
+    # ------------------------------------------------ a reader's text after a blocked server shows a paywall
     Api.mode = dict(ALL_WALL, jina="paywall")
     m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])
     sig = m.get("signals") or {}
@@ -777,7 +775,7 @@ try:
     check("... a reader's text with no paywall's words says no paywall",
           m.get("status") == "ok" and not (m.get("signals") or {}).get("paywall"),
           "%s | %s" % (m.get("status"), (m.get("signals") or {}).get("paywall")))
-    # the paid key came on every read whose server refused it, a free reader's whole `ok` too (STRESS-FINDINGS 45)
+    # the paid key came on every read whose server refused it, a free reader's whole `ok` too
     paid = [i for i in m.get("improve") or [] if i.get("what") == "blocked-pages"]
     check("the server refused and a free reader's text is whole: improve: names no paid reader",
           m.get("status") == "ok" and not paid, "%s | %s" % (m.get("status"), paid))
@@ -788,7 +786,7 @@ try:
           m.get("status") == "blocked" and paid and "paid service" in paid[0].get("fix", ""),
           "%s | %s" % (m.get("status"), paid))
 
-    # ------------------------------------------------ a few words whose browser and reader were refused (23)
+    # ------------------------------------------------ a few words whose browser and reader were refused
     keep_render = mod.render
     forbidden = "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>"
     mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
@@ -805,7 +803,7 @@ try:
         check("... the browser alone refused (no reader asked) leaves the server's text ok",
               m.get("status") == "ok", "%s | %s" % (m.get("status"), str((m.get("signals") or {}).get("status_reason"))))
         # McDonald's nutrition pages: the table script-drawn, the browser refused (403); the first line said "browser's
-        # text no better" and the advice that no flag gets more, while --force-external got the table (STRESS-FINDINGS 40)
+        # text no better" and the advice that no flag gets more, while --force-external got the table
         m, text = inproc(mod, [site.url("/item"), "--alternate", "--refresh"])
         first = (mod.answer.header(m, "content.md", 1, len(text.encode("utf-8"))) or [""])[0]
         advice = m.get("advice") or ""
@@ -826,11 +824,11 @@ try:
         check("... an internal host never: no reader named",
               refused is not None and refused(403, False, "a private address", "") == "", "")
         secret = refused(403, False, "", "a token= parameter") if refused else ""
-        check("... an address that may carry a secret: no reader's flag, and why (the review of the 0.5.2 fixes, I3)",
+        check("... an address that may carry a secret: no reader's flag, and why",
               "HTTP 403" in secret and "--force-external" not in secret and "may carry a secret" in secret, secret)
         # a share link whose server sends an app's empty shell and whose CDN refuses the headless browser with an empty
         # page. No text is had, as at a wall: the advice names --force-external, with the one warning every status
-        # without a text says beside it - the choice is the user's (the merge review 2 of 0.5.3, M3; an empty text had
+        # without a text says beside it - the choice is the user's (an empty text had
         # named no flag while a wall named it, a line no agent could see)
         warn = ("(the URL may carry a secret: a token= parameter - this flag sends it to public readers and the archive; "
                 "ask the user first)")
@@ -860,10 +858,10 @@ try:
     finally:
         mod.render = keep_render
 
-    # ------------------------------------------------ a redirect's final address keeps no other tier's text (367)
+    # ------------------------------------------------ a redirect's final address keeps no other tier's text
     # an address that redirects this skill's own request to a page that refuses everyone: the text a reader got for the
     # address asked, or the browser's page of it, was saved under the final address too, and for 15 minutes every read
-    # of that address was it, `from cache` (the review of 0.5.2, C1: a page could plant its text under another site's)
+    # of that address was it, `from cache` (a page could plant its text under another site's)
     def url_line(m):
         return next((x for x in mod.answer.header(m, "content.md", 3, 100) if x.startswith("url: ")), "")
 
@@ -900,8 +898,7 @@ try:
               str(m.get("cache")))
         # a browser's text is kept under the address asked alone: where its document came from agreed with the server's
         # redirects, and both were the page's to set - a meta refresh only the HTTP tier followed, and the page's
-        # history.replaceState - so one page planted its text under its site's other page (the round-2 review of
-        # 0.5.2, C1)
+        # history.replaceState - so one page planted its text under its site's other page
         landed[site.url("/to-rates-c")] = site.url("/rates-c")
         m, text = inproc(mod, [site.url("/to-rates-c"), "--refresh"])
         again, _ = inproc(mod, [site.url("/rates-c")])
@@ -912,7 +909,7 @@ try:
               "%s | %s" % (url_line(m)[:100], again.get("cache")))
         # where the browser's page is, its script says: history.replaceState names any address of its site, a
         # navigation once the DOM was taken any address at all. The text is named by its document's response, and the
-        # name the page gave itself finds no copy (the review of the 0.5.2 fixes, C1; the round-2 review, D3)
+        # name the page gave itself finds no copy
         named[site.url("/rates-d")] = site.url("/own-d")
         m, text = inproc(mod, [site.url("/rates-d"), "--refresh"])
         again, _ = inproc(mod, [site.url("/own-d")])
@@ -924,7 +921,7 @@ try:
     finally:
         mod.render = keep_render
 
-    # ------------------------------------------------ a continuation whose saved copy is gone (442)
+    # ------------------------------------------------ a continuation whose saved copy is gone
     # a continuation (--from) whose saved copy or view was gone fell through to a fresh read with every flag the
     # command carried: a fake next: of the same page with --force-external put in it would send the address, a token
     # in it included, to the public readers. Of 616 continuations of public pages in the agents' logs, 5 fell through
@@ -943,7 +940,7 @@ try:
     gone_dir = mkdtemp(prefix="rp-src-gone-")
     m = at_dir([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
     adv = m.get("advice") or ""
-    check("442: a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
+    check("a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
           "it is read again here, from line 1, and the answer says so",
           not Api.log and m.get("status") == "ok" and "is gone" in adv and "line 1" in adv
           and any("--force-external" in str(x) for x in m.get("ignored") or []),

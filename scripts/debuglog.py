@@ -163,8 +163,8 @@ _WIN_SERVER = ((10, 1, 0, "post2025Server"), (10, 0, 26100, "2025Server"), (10, 
 
 def system_names():
     """(platform.platform(), platform.machine()), on Windows without platform's own way there: four WMI queries under
-    Python 3.12 and newer - about 47 ms a read, and a COM thread that stays to the exit - or a `cmd /c ver` before
-    (KNOWN-ISSUES 407). The version is the one Windows reports to Python (sys.getwindowsversion: 10.0.26200 on 25H2,
+    Python 3.12 and newer - about 47 ms a read, and a COM thread that stays to the exit - or a `cmd /c ver` before.
+    The version is the one Windows reports to Python (sys.getwindowsversion: 10.0.26200 on 25H2,
     as WMI says; its platform_version is kernel32.dll's, 26100 there), the machine Windows's name for this process's
     architecture."""
     if os.name != "nt":

@@ -175,13 +175,13 @@ def notes_pdf(path):
     doc.close()
 
 
-# Rows of the page two of which the model's grid holds as one (KNOWN-ISSUES 127): its second and third
+# Rows of the page two of which the model's grid holds as one: its second and third
 # rows share a grid row, and its last a label over two lines beside one value
 PAIRED = [("Task", "Metric", "Score"), ("LAMBADA", "acc", "68.0"), ("LAMBADA", "ppl", "8.63"), ("ARC", "acc", "78.5")]
 PAIRED_GRID = {"xs": [70, 190, 300, 420], "ys": [140, 158, 194, 212, 246]}
 
 
-# KNOWN-ISSUES 323: two rows of the page in one row of the model's grid where the upper has empty cells (IRENA's wind
+# Two rows of the page in one row of the model's grid where the upper has empty cells (IRENA's wind
 # table: Djibouti's figures in its last columns alone, Egypt's in all), and the first row holding the header's years
 # over the first row's totals (IRENA's "CAP (MW) World | 2016 467 316"); a mean over its deviation in one cell is one
 # row. Rows of (x, text) at their own heights; the grid's rows hold Djibouti and Egypt as one, and the header and
@@ -195,7 +195,7 @@ SPAN_ROWS = [(151, [(72, "CAP (MW)"), (200, "2016"), (260, "2017"), (320, "2018"
              (241, [(200, "(0.4)"), (260, "(0.3)"), (320, "(0.5)")]),
              (259, [(72, "Eritrea"), (200, "1"), (260, "1"), (320, "1")])]
 SPAN_GRID = {"xs": [70, 190, 250, 310, 420], "ys": [140, 170, 188, 218, 248, 266]}
-# ... and two shapes those rules took for two rows, each one row of the page (the 0.5.3 candidate's review, M2): a
+# ... and two shapes those rules took for two rows, each one row of the page: a
 # first row whose header wraps beside a year over its note's number ("Country name | 2019 (1)"), and a name that wraps
 # beside a value over its share ("Total, all regions | 1 234 (12%)"), one line in the other cells
 ONE_ROWS = [(151, [(72, "Country"), (200, "2019"), (260, "2020"), (320, "2021")]),
@@ -235,7 +235,7 @@ def paired_pdf(path):
     doc.close()
 
 
-# Columns of the page two of which the model's grid holds as one (KNOWN-ISSUES 209, GPT-3's Table H.1: its 30
+# Columns of the page two of which the model's grid holds as one (GPT-3's Table H.1: its 30
 # columns in the model's 14, "43.6 51.0" under "Med Large"); a row is its cells, (x, text). A column whose cells
 # hold two numbers under one name ("27.3 (0.4)" under "BLEU") is one column of the page, and so is one whose
 # second numbers stand in no column of their own
@@ -435,7 +435,7 @@ try:
     check("a path that is no file is a wrong call (exit 2), not a URL guess",
           r.rc == 2 and b"no such file" in r.err.lower() or r.rc == 2, "rc=%s %s" % (r.rc, r.err[-80:]))
     # a bare file's name with no file of it in this folder was read as a host - `https://README.md`, a delegated
-    # TLD's site answered as the file, or a DNS request naming it (KNOWN-ISSUES 298)
+    # TLD's site answered as the file, or a DNS request naming it
     r = run_read("rp-no-such-notes.md", env={})
     check("a bare name with a file's extension and no such file here: a wrong call (exit 2), never a host",
           r.rc == 2 and b"no such file: rp-no-such-notes.md" in r.err and not r.manifest,
@@ -550,7 +550,7 @@ try:
               got == {} and not mod3._TABLES.get("pool") and mod3._TABLES.get("worker") is None, str(got))
         # a table whose numbers group their thousands by a space ("452 939", "1 291 368"; a no-break or a thin space
         # too) and that has no caption and no rulings: its page was not asked, and stayed one cell a line - IRENA's
-        # onshore wind and eight more of its 69 pages, each a table the model lays out (KNOWN-ISSUES 322). Years
+        # onshore wind and eight more of its 69 pages, each a table the model lays out. Years
         # glued to a number ("2016 467 316") and two years ("2016 2017") are no such number
         gdoc = pymupdf.open()
         gpg = gdoc.new_page()
@@ -666,7 +666,7 @@ try:
               n_n == 1 and all(out_n.splitlines().count(note) == 1 for note in NOTES)
               and out_n.index(NOTES[0]) > out_n.index("| Model") and "| GPipe | 556M | 84.3 |" in out_n
               and wordbag(out_n) == wordbag(plain_notes), repr(out_n[:500]))
-        # KNOWN-ISSUES 127: two rows of the page in one row of the model's grid keep their pairing
+        # two rows of the page in one row of the model's grid keep their pairing
         prd = os.path.join(tmp, "paired.pdf")
         paired_pdf(prd)
         os.environ.update(RP_STUB_TABLE="1", RP_STUB_GRID=json.dumps(PAIRED_GRID))
@@ -683,13 +683,13 @@ try:
             else:
                 sys.modules.pop("pymupdf4llm", None)
         out_p = out_p or ""
-        check("127: two rows of the page in one row of the model's grid are two rows (GPT-3's \"LAMBADA LAMBADA | "
+        check("two rows of the page in one row of the model's grid are two rows (GPT-3's \"LAMBADA LAMBADA | "
               "acc ppl\")", n_p == 1 and "| LAMBADA | acc | 68.0 |" in out_p and "| LAMBADA | ppl | 8.63 |" in out_p
               and wordbag(out_p) == wordbag(plain_p), repr(out_p[:400]))
         check("... and a label of two lines beside one value stays one row (its lines are no items of one kind)",
               any("Average number of" in ln and "co-occurrences" in ln and "17.5" in ln
                   for ln in out_p.splitlines() if ln.startswith("|")), repr(out_p[-200:]))
-        # KNOWN-ISSUES 323: two rows of the page in one row of the grid whose upper has empty cells, and the header's
+        # two rows of the page in one row of the grid whose upper has empty cells, and the header's
         # years over the first row's totals
         spd = os.path.join(tmp, "span-rows.pdf")
         span_rows_pdf(spd)
@@ -707,7 +707,7 @@ try:
             else:
                 sys.modules.pop("pymupdf4llm", None)
         out_s = out_s or ""
-        check("323: two rows of the page in one row of the grid are two where the upper's figures stand in its last "
+        check("two rows of the page in one row of the grid are two where the upper's figures stand in its last "
               "columns alone (IRENA's \"Djibouti Egypt\"), and the header's years are a row of their own over the first "
               "row's totals (\"CAP (MW) World | 2016 467 316\")",
               n_s == 1 and "| Djibouti |  |  | 20 |" in out_s and "| Egypt | 755 | 1 130 | 1 640 |" in out_s
@@ -732,15 +732,14 @@ try:
             else:
                 sys.modules.pop("pymupdf4llm", None)
         rows_o = [ln for ln in (out_o or "").splitlines() if ln.startswith("|")]
-        check("323: a first row whose header wraps beside a year over its note's number (\"Country name | 2019 (1)\") "
-              "stays one row (the 0.5.3 candidate's review, M2)",
+        check("a first row whose header wraps beside a year over its note's number (\"Country name | 2019 (1)\") "
+              "stays one row",
               n_o == 1 and any(all(w in ln for w in ("Country", "name", "2019", "(1)", "2020")) for ln in rows_o)
               and wordbag(out_o or "") == wordbag(plain_o), repr(rows_o))
-        check("323: a name that wraps beside a value over its share (\"Total, all regions | 1 234 (12%)\") stays one row "
-              "(the same review, M2)",
+        check("a name that wraps beside a value over its share (\"Total, all regions | 1 234 (12%)\") stays one row",
               any(all(w in ln for w in ("Total,", "regions", "1 234", "(12%)", "5 678")) for ln in rows_o)
               and len(rows_o) == 4, repr(rows_o))
-        # KNOWN-ISSUES 209: two columns of the page in one column of the model's grid are two again
+        # two columns of the page in one column of the model's grid are two again
         cols = {}
         for key, rows_c, grid_c in (("merged", MERGED, MERGED_GRID), ("one", ONE_NAME, TWO_GRID),
                                     ("askew", ASKEW, TWO_GRID)):
@@ -760,7 +759,7 @@ try:
                 else:
                     sys.modules.pop("pymupdf4llm", None)
         out_c, n_c, plain_c = cols["merged"]
-        check("209: two columns of the page in one column of the model's grid are two, each name over its numbers "
+        check("two columns of the page in one column of the model's grid are two, each name over its numbers "
               "(GPT-3's \"Med Large | 43.6 51.0\")",
               n_c == 1 and "| Task | Small | Med | Large |" in out_c and "| HellaSwag | 33.7 | 43.6 | 51.0 |" in out_c
               and "| NQs | 0.64 | 1.75 | 2.71 |" in out_c and wordbag(out_c) == wordbag(plain_c), repr(out_c[:400]))
@@ -808,14 +807,14 @@ try:
                   and "pages 2-3 are still one cell a line (the layout model did not work" in mod3.tables_advice(info),
                   "%s | %s" % (info, mod3.tables_advice(info)))
             mod3.tables_close(kill=True)
-            # KNOWN-ISSUES 242: as many model processes as the CPUs and the memory hold, a page each from one queue
+            # as many model processes as the CPUs and the memory hold, a page each from one queue
             # (READ_PAGE_TEST_CPUS and READ_PAGE_TEST_MEMORY stand in for the machine: the suites never squeeze its
             # memory). A process that dies at a page, or hangs, loses that page alone; the others are laid out
             big = json.dumps({"phys": 64 << 30, "commit": 64 << 30})
             os.environ.update(READ_PAGE_TEST_CPUS="4", READ_PAGE_TEST_MEMORY=big)
             mod3.tables_reset()
             info = mod3.pdf_tables(many, d3, [p.get_text() for p in d3])
-            check("242: a process that dies at a page loses that page alone, which is named; the others laid out",
+            check("a process that dies at a page loses that page alone, which is named; the others laid out",
                   info.get("asked") == 2 and info.get("left") == [2] and info.get("stopped") == [2]
                   and (info.get("procs") or 0) >= 2 and "process ended" in (info.get("error") or ""), str(info))
             os.environ.pop("RP_STUB_CRASH", None)
@@ -844,7 +843,7 @@ try:
                 return [a[a.index("--threads") + 1] if "--threads" in a else "-"
                         for a in (list(w.p.args) for w in mod3._TABLES.get("pool") or [])]
             got_threads = threads_of()
-            check("242: on 4 CPUs three processes (85 %) lay out the pages, every one asked, each with a thread",
+            check("on 4 CPUs three processes (85 %) lay out the pages, every one asked, each with a thread",
                   info.get("procs") == 3 and info.get("asked") == 6 and not info.get("left")
                   and got_threads == ["1"] * 3, "%s %s" % (info, got_threads))
             mod3.tables_close(kill=True)
@@ -859,7 +858,7 @@ try:
                 os.environ.pop(k, None)
             own_page = [("TABLE-INTRO %d." % (k + 1)) in t and "TABLE-INTRO %d." % (k + 2) not in t
                         and row_whole(t, T_ROWS[0]) and "\n|" in t for k, t in enumerate(texts_t)]
-            check("242: the tables of several processes land on their own pages, in page order, a slow first page "
+            check("the tables of several processes land on their own pages, in page order, a slow first page "
                   "and all", info.get("pages") == [1, 2, 3, 4, 5, 6] and info.get("tables") == 6
                   and (info.get("procs") or 0) >= 2 and all(own_page), "%s %s" % (info, own_page))
             # one that runs out of memory at a page gives it back: another lays it out, and none more starts
@@ -888,7 +887,7 @@ try:
             check("... and where the free memory holds one process alone (80 % of 600 MB), one does it all, with the "
                   "four CPUs for its onnxruntime", info.get("procs") == 1 and info.get("asked") == 6
                   and not info.get("left") and got_threads == ["4"], "%s %s" % (info, got_threads))
-            # KNOWN-ISSUES 281: a lone process's onnxruntime threads are capped - 20 threads took GPT-3's pages no faster
+            # a lone process's onnxruntime threads are capped - 20 threads took GPT-3's pages no faster
             # than 8 for 25 % more CPU - and pdftables' own default (no share from the read: --alternate) is the same
             os.environ["READ_PAGE_TEST_CPUS"] = "20"
             mod3.tables_reset()
@@ -897,11 +896,11 @@ try:
             mod3.tables_close(kill=True)
             os.environ["READ_PAGE_TEST_CPUS"] = "4"
             own = getattr(pt, "threads_for", None)
-            check("281: ... on 20 CPUs that one process gets 8 threads, not 20; pdftables' own default is 8 at most",
+            check("... on 20 CPUs that one process gets 8 threads, not 20; pdftables' own default is 8 at most",
                   info.get("procs") == 1 and info.get("asked") == 6 and got_threads == ["8"] and own is not None
                   and own(0) == min(8, pt.cpus()) and own(20) == 8 and own(3) == 3,
                   "%s %s %s" % (info, got_threads, [own(0), own(20), own(3)] if own else "no threads_for"))
-            # KNOWN-ISSUES 283: on a hybrid CPU Windows keeps a read that is not in the foreground on the E-cores
+            # on a hybrid CPU Windows keeps a read that is not in the foreground on the E-cores
             # (EcoQoS), which no affinity shows - GPT-3's read planned for 20 CPUs ran 8 processes on 4 E-cores. The
             # model processes say where their working thread ran: where every last place is below the CPU's fastest
             # class, the read plans for those cores - three processes on 4 E-cores of 20 CPUs, as on 4 CPUs -, and the
@@ -921,7 +920,7 @@ try:
                 notes283.append(([st.get("note") or "" for st in mod3.budget.steps() if st.get("step") == "pdf-tables"]
                                  or [""])[-1])
                 mod3.tables_close(kill=True)
-            check("283: a read whose model processes say they run on a hybrid CPU's E-cores alone plans for those 4 "
+            check("a read whose model processes say they run on a hybrid CPU's E-cores alone plans for those 4 "
                   "CPUs - three processes, not as many as 20 CPUs hold -, every page laid out, and its step says so; "
                   "on the P-cores the same read plans for the 20",
                   got283[0] == (3, 12, False) and (got283[1][0] or 0) > 3 and got283[1][1:] == (12, False)
@@ -945,7 +944,7 @@ try:
                        kept_of(hy, [16, 17, 18], [19, 16, 17], age=30, pages=[3]),
                        kept_of(hy, [16, 17, 18, 19, 16, 17], [18, 19, 10, 16, 17, 18]),
                        kept_of("0-3:1,4-11:0", [0, 0, 0], [2, 2, 2], *[[c] * 3 for c in range(4, 12)])]
-            check("283: ... what tells it: nine in ten of every running process's last places below the fastest class, "
+            check("... what tells it: nine in ten of every running process's last places below the fastest class, "
                   "six at least, none older than 20 s unless its process is at a page still (one of six on a P-core, a "
                   "CPU of one class, a CPU the classes do not name, an idle process's old places: none; 17 processes of "
                   "which four ran on the E-cores, as in the foreground: none); with three classes the CPUs of the "
@@ -965,7 +964,7 @@ try:
             finally:
                 mod3.hostmem.where = keep_where
                 del pt._SEEN[:]
-            check("283: ... a model process keeps its last 24 places since its last answer, the latest among them",
+            check("... a model process keeps its last 24 places since its last answer, the latest among them",
                   last24 == list(range(6, 30)), str(last24))
             for k in ("READ_PAGE_TEST_CPU_CLASSES", "READ_PAGE_TEST_WHERE", "READ_PAGE_TEST_PACE", "READ_PAGE_TEST_CORE_SPEED"):
                 os.environ.pop(k, None)
@@ -977,7 +976,7 @@ try:
             real_places = [c for w in mod3._TABLES["pool"] for _t, c in w.places]
             mod3.tables_close(kill=True)
             real_classes = mod3.hostmem.cpu_classes()
-            check("283: ... a model process says the logical CPUs its working thread ran on (Windows), every one a CPU "
+            check("... a model process says the logical CPUs its working thread ran on (Windows), every one a CPU "
                   "of the machine's classes; elsewhere it says none",
                   info.get("asked") == 12 and (len(real_places) >= 3 and set(real_places) <= set(real_classes)
                                                if os.name == "nt" else not real_places),
@@ -987,7 +986,7 @@ try:
             # i7-12700K's E-core 2.1-2.2 times a P-core's time, the same with other work on that E-core half the time
             # (a process busy 30 ms and idle 30 ms there), and the same while other work holds half the fastest class's
             # cores, both threads of each - a user's work in another app: four P-cores measured alone read 1.03-1.14
-            # then (the wave C review's M1) -; a CPU of one kind is never measured (1.0)
+            # then -; a CPU of one kind is never measured (1.0)
             kinds = sorted(set(real_classes.values()))
             speed_busy = speed_p_busy = None
             if len(kinds) > 1:
@@ -1031,7 +1030,7 @@ try:
             else:
                 speed_real, held_ = mod3.tables_speed(pool=[]), []
                 ok_speed = speed_real == 1.0
-            check("283: ... how many times a fastest core's time the slower cores take, measured on a CPU of two kinds "
+            check("... how many times a fastest core's time the slower cores take, measured on a CPU of two kinds "
                   "(1.2-4, and the same within a third with other work on that slower core half the time, or on half "
                   "the fastest class's cores, both threads of each); on a CPU of one kind nothing is measured", ok_speed,
                   "%s %s %s %s (held: %s)" % (kinds, speed_real, speed_busy, speed_p_busy, held_))
@@ -1051,10 +1050,10 @@ try:
                 mod3.hostmem.core_speed = keep_speed
                 os.environ.pop("READ_PAGE_TEST_CPU_CLASSES", None)
             # (a run whose count did not move - a cycle counter that stood still - is no run: it read 4.0, the most, through
-            # the floor under the divisor; the merge-4 review's D2)
+            # the floor under the divisor)
             still = (mod3.hostmem.speed_of([0.0] + fast5, slow5), mod3.hostmem.speed_of([0.0, 0.0], slow5),
                      mod3.hostmem.speed_of(fast5, [0.0] + slow5))
-            check("283: ... measured by the fastest runs on each side (three shared, one cold: 2.2, where the medians say "
+            check("... measured by the fastest runs on each side (three shared, one cold: 2.2, where the medians say "
                   "3.3), on eight of the fastest class's cores and the slower CPU the read's processes were on least; a "
                   "run that counted nothing is no run",
                   abs(by_fastest - 0.0098 / 0.0044) < 0.01 and mod3.hostmem.speed_of([], slow5) == 1.0 and
@@ -1069,7 +1068,7 @@ try:
             dead = subprocess.Popen([sys.executable, "-c", "pass"])
             dead.wait()
             gone_one = dict(other, pid=dead.pid)
-            note = getattr(mod3, "tables_note", None) or (lambda change=None: [])     # (none before 242)
+            note = getattr(mod3, "tables_note", None) or (lambda change=None: [])  # (no tables_note: the check fails)
             note(lambda e: e.extend([dict(other), dict(other), gone_one]))
             mod3.tables_reset()
             info = mod3.pdf_tables(six_p, d6p, list(texts6))
@@ -1093,9 +1092,9 @@ try:
                   "2 GB holds one more): one process here", info.get("procs") == 1 and info.get("asked") == 6
                   and not info.get("left"), str(info))
 
-            # row 237's pace with several processes: theirs together, less the crowding they make among themselves on
-            # few CPUs - two model processes on two E-cores wait 35-40 % by each other alone, and taken for other work
-            # that kept the step 15-17 s instead of 10 there (KNOWN-ISSUES 288; not the main thread's, 0.2 CPU s)
+            # the pace of the model's work with several processes: theirs together, less the crowding they make among
+            # themselves on few CPUs - two model processes on two E-cores wait 35-40 % by each other alone, and taken
+            # for other work that kept the step 15-17 s instead of 10 there (not the main thread's, 0.2 CPU s)
             class FakeProc:
                 def __init__(self, busy, work):
                     self.busy, self.work = busy, work
@@ -1109,11 +1108,11 @@ try:
             finally:
                 mod3._TABLES["pool"][:] = keep_pool
                 os.environ.pop("READ_PAGE_TEST_CPUS", None)
-            check("242: two processes and the read on 2 CPUs crowd each other 1.5 times: they keep the 10 s; one "
+            check("two processes and the read on 2 CPUs crowd each other 1.5 times: they keep the 10 s; one "
                   "process that slow gets 1.5 times them, two three times slower twice",
                   paces[0] == 1.0 and abs(paces[1] - 1.5) < 0.01 and abs(paces[2] - 2.0) < 0.01, str(paces))
 
-            # KNOWN-ISSUES 284, 285: a Linux cgroup's CPU quota bounds the CPUs a read counts (a container given two
+            # a Linux cgroup's CPU quota bounds the CPUs a read counts (a container given two
             # CPUs of 32 started 27 processes), and the memory rule's cgroup room is the smallest from the read's
             # cgroup up to the root, found too in a container without its own cgroup namespace. READ_PAGE_TEST_CGROUP
             # is a folder that stands for /, with proc/self/cgroup and sys/fs/cgroup in it, on any OS
@@ -1143,7 +1142,7 @@ try:
             quota = getattr(mod3.hostmem, "cgroup_cpus", None)
             got = ([room(r) for r in (v2_parent, v1_no_ns, v1_pod, no_limit)] if room else ["no cgroup_room"]) + (
                 [quota(r) for r in (v2_parent, v1_no_ns, no_limit)] if quota else ["no cgroup_cpus"])
-            check("284/285: a cgroup's room is the smallest up the tree (a parent's 3 GB less 1 used), found in a v1 "
+            check("a cgroup's room is the smallest up the tree (a parent's 3 GB less 1 used), found in a v1 "
                   "container without a namespace of its own (the mount's root) and under a pod's limit; its CPU "
                   "quota rounded up (1.5 -> 2, 0.5 -> 1), none where cpu.max says max",
                   got == [2 * G, G, G // 2, None, 2, 1, None], str(got))
@@ -1152,7 +1151,7 @@ try:
             under_quota = pt.cpus()
             os.environ["READ_PAGE_TEST_CGROUP"] = cg_many
             under_many = pt.cpus()
-            check("284: ... and the CPUs the read counts are within the quota, never more than its affinity",
+            check("... and the CPUs the read counts are within the quota, never more than its affinity",
                   under_quota == 1 and under_many == own_cpus, "%s %s %s" % (under_quota, under_many, own_cpus))
             # the read's processes under them: a quota of one CPU (half a CPU's), and 600 MB of room in a cgroup
             # where the machine has more; the memory is the OS's own here (no READ_PAGE_TEST_MEMORY)
@@ -1175,10 +1174,10 @@ try:
                 got.append((info.get("procs"), info.get("asked"), bool(info.get("left"))))
             for k in ("READ_PAGE_TEST_CGROUP", "READ_PAGE_TEST_PACE"):
                 os.environ.pop(k, None)
-            check("284/285: ... so a read in a cgroup of one CPU runs one process, and one in a cgroup of 600 MB "
+            check("... so a read in a cgroup of one CPU runs one process, and one in a cgroup of 600 MB "
                   "room one (80 % of it holds no 512 MB more), every page laid out", got == [(1, 6, False)] * 2, str(got))
 
-            # KNOWN-ISSUES 286: a process's own answer is waited for without a loop - another's, which came first,
+            # a process's own answer is waited for without a loop - another's, which came first,
             # waits aside and goes back to the queue after. Put back at once, it came out again at once, 100 times a
             # second, and the wait never ended: the queue was never empty, so its time was never looked at
             # (--alternate waits so). The wait runs in a thread here, as on 3b501bf it does not end
@@ -1212,11 +1211,11 @@ try:
             finally:
                 del r_q.put
                 mod3.tables_close(kill=True)
-            check("286: a wait for one process's answer ends at its time and puts another's back once",
+            check("a wait for one process's answer ends at its time and puts another's back once",
                   all(r and r.get("ready") is not None for r in r_ready) and not r_hung and r_out.get("mine") is None
                   and 0.9 < r_out.get("waited", 0) < 3 and r_n <= 2 and (r_left or {}).get("page") == 5,
                   "hung %s, %s %s, %d puts, left %s" % (r_hung, r_ready, r_out, r_n, r_left))
-            # KNOWN-ISSUES 287: processes that end while their model loads are started again once, as a page a
+            # processes that end while their model loads are started again once, as a page a
             # process ends at is given to another once: a model that cannot load stops the step after two, where
             # before a death that left another running started a new one until the time was up
             os.environ.update(RP_STUB_LOAD_EXIT=os.path.join(tmp, "load-exit-once"), READ_PAGE_TEST_CPUS="4",
@@ -1235,11 +1234,11 @@ try:
                 mod3.tables_close(kill=True)
                 for k in ("RP_STUB_LOAD_EXIT", "READ_PAGE_TEST_CPUS", "READ_PAGE_TEST_MEMORY"):
                     os.environ.pop(k, None)
-            check("287: processes that end while the model loads are started again once, then the step stops with "
+            check("processes that end while the model loads are started again once, then the step stops with "
                   "every page named", r_starts[0] <= 3 and info.get("asked") == 0
                   and info.get("left") == [1, 2, 3, 4, 5, 6] and "ended" in (info.get("error") or "")
                   and info.get("secs", 99) < 6, "%d starts %s" % (r_starts[0], info))
-            # KNOWN-ISSUES 315: the read's end closed its model processes one after another, each given 2 s to end; one
+            # the read's end closed its model processes one after another, each given 2 s to end; one
             # still loading its model reads its requests only after that, so each such process held the exit 2 s
             os.environ["RP_STUB_LOAD_SLEEP"] = "8"
             loading = [w for w in (mod3.tables_start() for _ in range(3)) if w is not None]
@@ -1247,24 +1246,24 @@ try:
             mod3.tables_close()
             took = time.time() - t_close
             os.environ.pop("RP_STUB_LOAD_SLEEP", None)
-            check("315: the read's end closes three model processes still loading in one wait, not 2 s one after "
+            check("the read's end closes three model processes still loading in one wait, not 2 s one after "
                   "another", len(loading) == 3 and took < 3.5 and all(w.p.poll() is not None for w in loading)
                   and not mod3._TABLES["pool"], "%.1f s, %s" % (took, [w.p.poll() for w in loading]))
-            # KNOWN-ISSUES 316: the note knew a process by its pid alone - Windows soon gives a dead read's pid to
+            # the note knew a process by its pid alone - Windows soon gives a dead read's pid to
             # another process, and a hold of 512 MB lived as long as that one -; a replace a scanner refused lost the
             # update at once and left its .tmp
             note_path = os.path.join(mod3.cache_root(), mod3.TABLES_NOTE + ".json")
             started = getattr(mod3.hostmem, "started", None)          # (an API the old code lacks fails the check)
             mine = started(os.getpid()) if started else None
             if started is not None and mine is None:
-                check.skip("316: a pid another process got", "the OS gives no process start here")
+                check.skip("a pid another process got", "the OS gives no process start here")
             else:
                 with open(note_path, "w", encoding="utf-8") as fh:
                     json.dump([{"pid": os.getpid(), "read": os.getpid(), "pid_at": (mine or 0) + 1,
                                 "read_at": (mine or 0) + 1, "ram": 1 << 30, "commit": 1 << 30, "said": False,
                                 "hold": True}], fh)
                 left = mod3.tables_note()
-                check("316: a note's entry whose pid now belongs to a process that started later is dropped (it was "
+                check("a note's entry whose pid now belongs to a process that started later is dropped (it was "
                       "kept, 1 GB counted against every read)", started is not None and left == [], str(left)[:160])
             refused, real_replace = [0], os.replace
 
@@ -1282,10 +1281,10 @@ try:
             with open(note_path, encoding="utf-8") as fh:
                 kept = json.load(fh)
             tmps = [n for n in os.listdir(os.path.dirname(note_path)) if n.startswith(mod3.TABLES_NOTE) and n.endswith(".tmp")]
-            check("316: a note's replace refused three times (a scanner that holds the file) is tried again, and no .tmp "
+            check("a note's replace refused three times (a scanner that holds the file) is tried again, and no .tmp "
                   "stays (the update was lost, its .tmp left)", len(kept) == 1 and not tmps, "%s %s" % (kept, tmps))
             mod3.tables_note(lambda entries: entries.__setitem__(slice(None), []))
-            # KNOWN-ISSUES 317: a Windows job's limit on each process was not read: under one smaller than a model
+            # a Windows job's limit on each process was not read: under one smaller than a model
             # process takes, every process died at its load
             os.environ["READ_PAGE_TEST_MEMORY"] = json.dumps({"phys": 64 << 30, "commit": 64 << 30, "per": 100 << 20})
             r_starts, real_start = [0], mod3.tables_start
@@ -1301,7 +1300,7 @@ try:
                 mod3.tables_start = real_start
                 mod3.tables_close(kill=True)
                 os.environ.pop("READ_PAGE_TEST_MEMORY", None)
-            check("317: a job that holds each process to 100 MB starts no model process, and the pages are named with "
+            check("a job that holds each process to 100 MB starts no model process, and the pages are named with "
                   "why (each process died at its load)", r_starts[0] == 0 and not info.get("asked")
                   and info.get("left") == [1, 2, 3] and "a job holds each process" in (info.get("error") or ""),
                   "%d starts %s" % (r_starts[0], info))
@@ -1314,10 +1313,10 @@ try:
                     held, seen = json.loads(child.stdout.decode("utf-8", "replace").strip().splitlines()[-1])
                 except (ValueError, IndexError):
                     held, seen = None, {"out": child.stderr.decode("utf-8", "replace")[-160:]}
-                check("317: a process in a job with a limit on each process reads that limit (it was not read)",
+                check("a process in a job with a limit on each process reads that limit (it was not read)",
                       held is True and seen.get("per") == 300 << 20, str(seen)[:200])
             else:
-                check.skip("317: a Windows job's limit on each process", "Windows only")
+                check.skip("a Windows job's limit on each process", "Windows only")
             for k in ("RP_STUB_SLEEP", "READ_PAGE_TEST_MEMORY", "READ_PAGE_TEST_CPUS"):
                 os.environ.pop(k, None)
             os.environ["RP_STUB_NOLOAD"] = "1"
@@ -1329,7 +1328,7 @@ try:
                   and mod3.tables_signal().get("left") == "1-3", str(mod3.tables_signal()))
             os.environ.pop("RP_STUB_NOLOAD", None)
             mod3.tables_close(kill=True)
-            # KNOWN-ISSUES 237: the model's time is the time it works. Four reads at once on a Celeron's budget gave
+            # the model's time is the time it works. Four reads at once on a Celeron's budget gave
             # its process a fifth of a CPU: its load alone outlasted the fixed 10 s, and no page was laid out. A
             # model that waits - for the CPU; here its load or its pages sleep - gets the time it waits, within what
             # the read has left; one at work the whole time (a busy loop) keeps its own seconds. Its own seconds
@@ -1356,7 +1355,7 @@ try:
                     info = mod3.pdf_tables(many, d3, [p.get_text() for p in d3])
                     os.environ.pop(var, None)
                     mod3.tables_close(kill=True)
-                    check("237: a model that waits past its seconds (%s) lays every page out, within the read's time"
+                    check("a model that waits past its seconds (%s) lays every page out, within the read's time"
                           % name, info.get("asked") == 3 and not info.get("left") and info.get("secs", 99) < 3 * base + 10,
                           "%s (its own %.1f s)" % (info, base))
                 os.environ["RP_STUB_BUSY"] = str(base / 2.5)          # six pages: 2.4 times its own seconds of work
@@ -1365,7 +1364,7 @@ try:
                 check("... but a model at work all the time keeps its own seconds: the pages it did not reach are named",
                       info.get("asked", 9) < 6 and len(info.get("left") or []) >= 2 and info.get("secs", 99) < base + 3,
                       "%s (its own %.1f s)" % (info, base))
-                # KNOWN-ISSUES 283: ... its seconds are a fastest core's: on the slower cores Windows keeps the read on
+                # ... its seconds are a fastest core's: on the slower cores Windows keeps the read on
                 # (its places there, the cores 4 times slower - READ_PAGE_TEST_CORE_SPEED for hostmem.core_speed) the
                 # same six pages of work are laid out every one, and the step says what it gave
                 os.environ.update(READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0", READ_PAGE_TEST_WHERE="16,17,18,19",
@@ -1375,7 +1374,7 @@ try:
                 info = mod3.pdf_tables(six, d6, [p.get_text() for p in d6])
                 note = ([st.get("note") or "" for st in mod3.budget.steps() if st.get("step") == "pdf-tables"]
                         or [""])[-1]
-                check("283: ... and on the slower cores Windows keeps the read on its seconds are a fastest core's: the "
+                check("... and on the slower cores Windows keeps the read on its seconds are a fastest core's: the "
                       "same six pages of work on cores 4 times slower are laid out every one, and the step says so",
                       info.get("asked") == 6 and not info.get("left") and "4.0 times a fast core's time" in note
                       and info.get("secs", 99) < 4 * base + 5, "%s %r (its own %.1f s)" % (info, note, base))
@@ -1507,11 +1506,11 @@ try:
             tab = (r.manifest.get("signals") or {}).get("tables") or {}
             started = [x for x in r.err.decode("utf-8", "replace").splitlines()
                        if x.startswith("RP_LOG event=pdf.tables procs=")]
-            check("242: ... nor two processes, each at a slow page while the third waits: the deadline holds, every page "
+            check("... nor two processes, each at a slow page while the third waits: the deadline holds, every page "
                   "named",
                   r.manifest.get("status") == "ok" and tab.get("left") == "1-3" and r.seconds < 7 and len(started) == 2,
                   "%.1f s %s %s %s" % (r.seconds, r.manifest.get("status"), tab, started))
-            # 283: ... nor the slower cores' time, the most of it: a read Windows keeps on its E-cores (their places and
+            # ... nor the slower cores' time, the most of it: a read Windows keeps on its E-cores (their places and
             # classes faked, as the cores 4 times slower - READ_PAGE_TEST_CORE_SPEED, the most core_speed says) on ten
             # pages each longer than the whole read (10 s of work, an 8 s read) keeps its deadline and names them all
             # (the step's own check gives the four times a read's time of its own; this one has the read's alone). No
@@ -1528,8 +1527,8 @@ try:
             sped = [x for x in r.err.decode("utf-8", "replace").splitlines()
                     if x.startswith("RP_LOG event=pdf.tables ") and " speed=4.0" in x]
             # (the read's end within 2 s of its deadline, the step's inside it: a bound of 10 s for a 6 s read let an
-            # overrun of nearly 4 s pass, the merge-4 review's D3)
-            check("283: ... nor the slower cores' four times a fast core's time: ten pages each longer than an 8 s read - "
+            # overrun of nearly 4 s pass)
+            check("... nor the slower cores' four times a fast core's time: ten pages each longer than an 8 s read - "
                   "the deadline holds, every page named, the speed known from the processes' load before any page",
                   r.manifest.get("status") == "ok" and r.seconds < 10 and tab.get("secs", 99) < 8 and bool(sped)
                   and not tab.get("asked") and tab.get("left") == "1-10",
@@ -1756,7 +1755,7 @@ try:
     except ImportError:
         check.skip("docx: content controls and text boxes", "python-docx is not installed here")
 
-    # ------------------------------------------------ KNOWN-ISSUES 165: a DOCX's formulas (OMML), as Word writes them
+    # ------------------------------------------------ a DOCX's formulas (OMML), as Word writes them
     MATH = ('xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
             'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"')
     CTRL = '<m:ctrlPr><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:i/></w:rPr></m:ctrlPr>'
@@ -1814,9 +1813,9 @@ try:
         got = mod2.office_fast(mp, "docx")
         lost = [(k, want) for k, (_o, want) in enumerate(WORD_FORMULAS)
                 if "FORMULA-%02d: `%s` ends here." % (k, want) not in got]
-        check("165: a DOCX's formulas are read where they stand, as a line each (Word's own OMML: %d of them)"
+        check("a DOCX's formulas are read where they stand, as a line each (Word's own OMML: %d of them)"
               % len(WORD_FORMULAS), not lost, "%s %r" % (lost[:3], got[:200]))
-        check("165: a formula of its own paragraph is a paragraph; a formula in a table cell is in its cell",
+        check("a formula of its own paragraph is a paragraph; a formula in a table cell is in its cell",
               "\n\n`DISPLAY=(a+b)/2`\n\n" in got and "IN-A-CELL | `E=mc^2`" in got, repr(got[-200:]))
         only = docx.Document()
         for k in (5, 9):
@@ -1825,7 +1824,7 @@ try:
         op = os.path.join(tmpm, "only-math.docx")
         only.save(op)
         r = run_read(op, env=env)
-        check("165: a DOCX of formulas alone reads as them (it read as nothing: python-docx skips OMML)",
+        check("a DOCX of formulas alone reads as them (it read as nothing: python-docx skips OMML)",
               r.manifest.get("status") == "ok" and "`∑_(i=1)^n x_i`" in r.file("content.md")
               and "`[1, 2; 3, 4]`" in r.file("content.md"), "%s %r" % (r.manifest.get("status"),
                                                                        r.file("content.md")[:80]))
@@ -1847,7 +1846,7 @@ try:
         lost = [x for x in ("IN-A-LINK: LINK-TEXT `a/b` after.", "IN-AN-INSERTION: INSERTED-TEXT `a/b` after.",
                             "IN-A-SMART-TAG: TAGGED-TEXT `a/b` after.", "IN-A-FIELD: FIELD-TEXT `a/b` after.",
                             "NO-FORMULA: ONLY-INSERTED") if x not in got]
-        check("165: a formula in a hyperlink, an insertion, a smart tag or a field is read, and their text (both lost)",
+        check("a formula in a hyperlink, an insertion, a smart tag or a field is read, and their text (both lost)",
               not lost, "%s %r" % (lost, got[:300]))
         one = docx.Document()
         one.add_paragraph()._p.append(parse_xml('<m:oMathPara %s><m:oMath>%s</m:oMath></m:oMathPara>'
@@ -1855,11 +1854,11 @@ try:
         onep = os.path.join(tmpm, "one-formula.docx")
         one.save(onep)
         r = run_read(onep, env=env)
-        check("165: a DOCX that is one formula is `ok`: a document's few words are the document (it was `empty`, "
+        check("a DOCX that is one formula is `ok`: a document's few words are the document (it was `empty`, "
               "its text shown)", r.manifest.get("status") == "ok" and "`E=mc^2`" in r.file("content.md"),
               "%s %r" % (r.manifest.get("status"), r.file("content.md")[:80]))
     except ImportError:
-        check.skip("165: a DOCX's formulas", "python-docx is not installed here")
+        check.skip("a DOCX's formulas", "python-docx is not installed here")
     try:
         from pptx import Presentation
         from pptx.util import Inches
@@ -1954,7 +1953,7 @@ try:
           "%.1f s against %.1f s, %d pictures" % (hostile.seconds, control.seconds,
                                                    len(hostile.manifest.get("images") or [])))
 
-    # ------------------------------------------------ KNOWN-ISSUES 167: an archive cut, damaged or no ZIP
+    # ------------------------------------------------ an archive cut, damaged or no ZIP
     # was answered "no converter for this file type", after a machine's markitdown had its 4 s
     def noise_png(w, h):
         raw = b"".join(b"\x00" + os.urandom(w * 3) for _ in range(h))
@@ -1984,7 +1983,7 @@ try:
         fh.write(whole[:third + 60])                  # in the middle of the third member
     r = run_read(cutzip, env=env)
     text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-    check("167: a cut ZIP is read from its whole members, and the answer says it is cut",
+    check("a cut ZIP is read from its whole members, and the answer says it is cut",
           r.manifest.get("status") == "ok" and "PART-0-FACT" in text and "PART-1-FACT" in text
           and "PART-2-FACT" not in text and sig.get("how") == "cut" and sig.get("whole") == 2
           and "cut" in (r.manifest.get("advice") or "") and not no_converter(r), said(r))
@@ -2001,7 +2000,7 @@ try:
     with open(cutzip, "wb") as fh:
         fh.write(whole[:50])                          # inside the first member's data
     r = run_read(cutzip, env=env)
-    check("167: a ZIP cut before any member is whole: an error that says so, not \"no converter\"",
+    check("a ZIP cut before any member is whole: an error that says so, not \"no converter\"",
           r.manifest.get("status") == "error" and "not a whole archive" in str(
               (r.manifest.get("signals") or {}).get("status_reason")) and "no member of it is whole" in (
               r.manifest.get("advice") or "") and not no_converter(r), said(r))
@@ -2010,7 +2009,7 @@ try:
         fh.write(whole[:(toc + whole.rfind(b"PK\x05\x06")) // 2])       # halfway through its table of contents
     r = run_read(cutzip, env=env)
     sig = (r.manifest.get("signals") or {}).get("broken_archive") or {}
-    check("167: a ZIP cut in its table of contents: every member is whole, and the advice wants nothing more (it "
+    check("a ZIP cut in its table of contents: every member is whole, and the advice wants nothing more (it "
           "said \"damaged\", and that a whole copy was needed for the rest)",
           r.manifest.get("status") == "ok" and "PART-2-FACT" in r.file("content.md") and sig.get("how") == "cut"
           and sig.get("all_members") is True and "all 3 of its members are whole" in (r.manifest.get("advice") or "")
@@ -2028,14 +2027,14 @@ try:
     s.routes["/transit.zip"] = cut_in_transit
     r = run_read(s.url("/transit.zip"), env=env)
     sig = (r.manifest.get("signals") or {}).get("broken_archive") or {}
-    check("167: a ZIP cut in transit is read from the members that arrived whole (it was `error`, nothing read), and "
+    check("a ZIP cut in transit is read from the members that arrived whole (it was `error`, nothing read), and "
           "the advice says the transfer was cut, not the server's copy",
           r.manifest.get("status") == "ok" and "PART-1-FACT" in r.file("content.md") and sig.get("how") == "cut"
           and (r.manifest.get("signals") or {}).get("partial") and "did not arrive" in (r.manifest.get("advice") or "")
           and "server's copy" not in (r.manifest.get("advice") or ""), said(r))
     s.routes["/cut.zip"] = (200, {"Content-Type": "application/zip"}, whole[:third + 60])
     r = run_read(s.url("/cut.zip"), env=env)
-    check("167: a server's cut ZIP sent whole: --refresh fetches it again, the same bytes while its copy is cut",
+    check("a server's cut ZIP sent whole: --refresh fetches it again, the same bytes while its copy is cut",
           r.manifest.get("status") == "ok" and "PART-1-FACT" in r.file("content.md")
           and "--refresh" in (r.manifest.get("advice") or "") and "server's copy is cut" in (
               r.manifest.get("advice") or ""), said(r))
@@ -2054,7 +2053,7 @@ try:
             fh.write(data[:media.header_offset + 2000])       # in its picture, everything after it gone
         r = run_read(cutdocx, env=env)
         text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-        check("167: a DOCX cut in its picture: its text is read, the archive named cut",
+        check("a DOCX cut in its picture: its text is read, the archive named cut",
               r.manifest.get("status") == "ok" and "DOCX-FIRST-FACT" in text and "DOCX-LAST-FACT" in text
               and sig.get("how") == "cut" and not no_converter(r), said(r))
         bad = bytearray(data)
@@ -2065,7 +2064,7 @@ try:
             fh.write(bytes(bad))
         r = run_read(damaged, env=env)
         text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-        check("167: a DOCX whose picture does not unpack: its text is read, the member named (python-docx gave up)",
+        check("a DOCX whose picture does not unpack: its text is read, the member named (python-docx gave up)",
               r.manifest.get("status") == "ok" and "DOCX-LAST-FACT" in text and sig.get("how") == "damaged"
               and any("media/" in x for x in sig.get("not_whole") or []) and not no_converter(r), said(r))
         # a wrong offset of the table of contents in its end record: zipfile opens the file, and no member
@@ -2079,12 +2078,12 @@ try:
             fh.write(bytes(wrong))
         r = run_read(offset, env=env)
         text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-        check("167: a DOCX whose table of contents is out of place is read from its members' own headers (it was "
+        check("a DOCX whose table of contents is out of place is read from its members' own headers (it was "
               "\"no converter\")", r.manifest.get("status") == "ok" and "DOCX-LAST-FACT" in text
               and sig.get("whole") == sig.get("members") and sig.get("all_members") is True
               and "not its members" in (r.manifest.get("advice") or "") and not no_converter(r), said(r))
     except ImportError:
-        check.skip("167: a cut DOCX", "python-docx is not installed here")
+        check.skip("a cut DOCX", "python-docx is not installed here")
 
     def cut_in(data, member, into=200):
         """The package's bytes up to `into` bytes into the data of `member`."""
@@ -2125,11 +2124,11 @@ try:
                 fh.write(made)
             r = run_read(p, env=env)
             text = r.file("content.md")
-            check("167: an XLSX cut in its third sheet keeps the first two, %s (it read nothing)" % label,
+            check("an XLSX cut in its third sheet keeps the first two, %s (it read nothing)" % label,
                   r.manifest.get("status") == "ok" and "SHEET-1-FACT row 19" in text and "SHEET-2-FACT row 19" in text
                   and "SHEET-3-FACT" not in text and "cut" in (r.manifest.get("advice") or ""), said(r))
     except ImportError:
-        check.skip("167: a cut XLSX", "openpyxl is not installed here")
+        check.skip("a cut XLSX", "openpyxl is not installed here")
     try:
         from pptx import Presentation
         deck = Presentation()
@@ -2144,7 +2143,7 @@ try:
             fh.write(cut_in(pbuf.getvalue(), "ppt/slides/slide3.xml"))
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("167: a PPTX cut in its third slide keeps the first two (its slide list named the lost one: nothing read)",
+        check("a PPTX cut in its third slide keeps the first two (its slide list named the lost one: nothing read)",
               r.manifest.get("status") == "ok" and "SLIDE-1-FACT" in text and "SLIDE-2-FACT" in text
               and "SLIDE-3" not in text and "cut" in (r.manifest.get("advice") or ""), said(r))
         # its pictures whole and its slides lost: the answer's words are the skill's list of the pictures
@@ -2159,12 +2158,12 @@ try:
         with open(p, "wb") as fh:
             fh.write(cut_in(reordered(pbuf.getvalue(), ("ppt/media/",), ("ppt/slides/",)), "ppt/slides/slide1.xml", 40))
         r = run_read(p, env=env)
-        check("167: a PPTX whose slides are lost and its pictures whole is an error, not `ok` on the list of its "
+        check("a PPTX whose slides are lost and its pictures whole is an error, not `ok` on the list of its "
               "pictures (60 words of markers)", r.manifest.get("status") == "error"
               and len(r.manifest.get("images") or []) == 3 and "no text could be read" in (r.manifest.get("advice") or ""),
               said(r))
     except ImportError:
-        check.skip("167: a cut PPTX", "python-pptx is not installed here")
+        check.skip("a cut PPTX", "python-pptx is not installed here")
     # a workbook as Excel writes one - its text in xl/sharedStrings.xml, after its sheets - cut in transit or on
     # disk: the shared strings that did not arrive leave its cells' numbers (they read nothing: openpyxl stops at
     # the first string it does not have), and what arrived of the part it was cut in is read up to the cut
@@ -2245,7 +2244,7 @@ try:
             fh.write(into(book, "xl/worksheets/sheet3.xml", 0.5))
         r = run_read(p, env=env)
         text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-        check("254: an XLSX cut in a sheet, its shared strings after the sheets (Excel's order): the numbers of the "
+        check("an XLSX cut in a sheet, its shared strings after the sheets (Excel's order): the numbers of the "
               "sheets that arrived and of the cut one's first rows, each lost text [lost] (it read nothing)",
               r.manifest.get("status") == "ok" and "[lost] | 274\n" in text and "[lost] | 275\n" in text
               and "[lost] | 3\n" in text and "LABEL" not in text and sig.get("lost_strings", 0) >= 80
@@ -2256,7 +2255,7 @@ try:
             fh.write(into(book, "xl/sharedStrings.xml", 0.5))
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("254: an XLSX cut in its shared strings keeps the strings that arrived, the rest [lost]",
+        check("an XLSX cut in its shared strings keeps the strings that arrived, the rest [lost]",
               "FIRST-LABEL 0 | 1" in text and "SECOND-LABEL 39 | 275" in text and "THIRD-LABEL 399" not in text
               and "[lost] | 2796" in text, said(r))
         early = excel_xlsx([("First", rows("FIRST", 40, 1)), ("Second", rows("SECOND", 400, 2))], sst_first=True)
@@ -2265,7 +2264,7 @@ try:
             fh.write(into(early, "xl/worksheets/sheet2.xml", 0.5))
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("254: an XLSX cut in a sheet after its shared strings reads that sheet's rows up to the cut, their text "
+        check("an XLSX cut in a sheet after its shared strings reads that sheet's rows up to the cut, their text "
               "with them", "FIRST-LABEL 39 | 274" in text and "SECOND-LABEL 0 | 2" in text and "[lost]" not in text
               and "SECOND-LABEL 399" not in text and r.manifest.get("status") == "ok", said(r))
         p = os.path.join(tmpc, "link-cut.xlsx")
@@ -2273,7 +2272,7 @@ try:
             fh.write(into(book, "xl/externalLinks/_rels/externalLink1.xml.rels", 0.5))
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("254: an XLSX cut in its last part, an external link's relationships: every sheet read with its text "
+        check("an XLSX cut in its last part, an external link's relationships: every sheet read with its text "
               "(openpyxl stopped at the link, and the whole workbook read nothing)", r.manifest.get("status") == "ok"
               and "THIRD-LABEL 399 | 2796" in text and "FIRST-LABEL 0 | 1" in text and "[lost]" not in text, said(r))
         # a sheet that names a shared string far past any table (ten digits): the lost strings made for a cut
@@ -2292,13 +2291,13 @@ try:
         r = run_read(p, env=env)
         sig = (r.manifest.get("signals") or {}).get("broken_archive") or {}
         reason = str((r.manifest.get("signals") or {}).get("status_reason") or "")
-        check("254: a cut XLSX whose sheet names a shared string ten digits past its table is salvaged, no stand-ins "
+        check("a cut XLSX whose sheet names a shared string ten digits past its table is salvaged, no stand-ins "
               "made past a bound (it asked for 220 GB, and the MemoryError read as 'damaged, before its first member')",
               r.rc == 0 and sig.get("partial") == "xl/sharedStrings.xml" and "before its first member" not in reason
               and r.seconds < 60, "rc %s, %.1f s, %s | %s" % (r.rc, r.seconds, json.dumps(sig)[:160], said(r)))
         # what the cut took, said where it took it: the rows a cut sheet lost after its last row that arrived, the
         # total from its extent (<dimension ref="A1:B400"/>, at its top); a sheet taken whole where it would stand,
-        # its name from workbook.xml (KNOWN-ISSUES 267)
+        # its name from workbook.xml
         four = [("First", rows("FIRST", 40, 1)), ("Second", rows("SECOND", 40, 2)), ("Third", rows("THIRD", 400, 3)),
                 ("Fourth", rows("FOURTH", 40, 4))]
         p = os.path.join(tmpc, "rows-lost.xlsx")
@@ -2309,11 +2308,11 @@ try:
         at = next((i for i, ln in enumerate(lines) if ln.startswith("[rows · ")), None)
         upto = int(re.match(r"\[lost\] \| (\d+)$", lines[at - 1]).group(1)) // 7 + 1 if at and re.match(
             r"\[lost\] \| \d+$", lines[at - 1]) else None
-        check("267: a sheet cut short says which rows it lost, after the last that arrived, the total from its "
+        check("a sheet cut short says which rows it lost, after the last that arrived, the total from its "
               "extent: [rows · lost in the cut · N-400 · Third]",
               at is not None and upto and lines[at] == "[rows · lost in the cut · %d-400 · Third]" % (upto + 1)
               and "## Third" in lines[:at] and r.manifest.get("status") == "ok", lines[at - 1:at + 2] if at else said(r))
-        check("267: a sheet the cut took whole stands where it would: [sheet · lost in the cut · Fourth], no heading",
+        check("a sheet the cut took whole stands where it would: [sheet · lost in the cut · Fourth], no heading",
               at is not None and lines[at + 1:at + 2] == ["[sheet · lost in the cut · Fourth]"]
               and "## Fourth" not in lines, lines[at:at + 3] if at else said(r))
         many = [("First", rows("FIRST", 3, 1))] + [("Lost sheet number %d of the workbook" % k, rows("L%d" % k, 3, k))
@@ -2322,14 +2321,14 @@ try:
         with open(p, "wb") as fh:
             fh.write(into(excel_xlsx(many), "xl/worksheets/sheet2.xml", 0.0))
         r = run_read(p, env=env)
-        check("267: the markers are the skill's words, not the document's: eight lost sheets' markers do not make "
+        check("the markers are the skill's words, not the document's: eight lost sheets' markers do not make "
               "three rows of numbers a document of 40 words", r.manifest.get("status") == "error"
               and r.file("content.md").count("[sheet · lost in the cut · Lost sheet number") == 8, said(r))
         p = os.path.join(tmpc, "rows-lost-no-extent.xlsx")
         with open(p, "wb") as fh:
             fh.write(into(excel_xlsx(four), "xl/worksheets/sheet3.xml", 0.5))
         text = run_read(p, env=env).file("content.md")
-        check("267: with no extent in the sheet, the rows lost are N-?",
+        check("with no extent in the sheet, the rows lost are N-?",
               re.search(r"^\[rows · lost in the cut · \d+-\? · Third\]$", text, re.M) is not None
               and "[sheet · lost in the cut · Fourth]" in text, said(r))
         p = os.path.join(tmpc, "sheet-lost-between.xlsx")
@@ -2338,15 +2337,15 @@ try:
                           "xl/worksheets/sheet2.xml", 0.0))
         r = run_read(p, env=env)
         heads = [ln for ln in r.file("content.md").split("\n") if ln.startswith(("## ", "[sheet · ", "[rows · "))]
-        check("267: a sheet written after the shared strings and lost stands between its neighbours (a government "
+        check("a sheet written after the shared strings and lost stands between its neighbours (a government "
               "workbook keeps its fifth sheet there)",
               heads == ["## First", "[sheet · lost in the cut · Second]", "## Third", "## Fourth"], str(heads))
     except ImportError:
-        check.skip("254: a cut XLSX's shared strings", "openpyxl is not installed here")
+        check.skip("a cut XLSX's shared strings", "openpyxl is not installed here")
 
     # openpyxl's read-only sheet takes its size from <dimension ref> and pads every row to it, a missing row too: a
     # sheet that says A1:XFD1048576 made each of a million rows 16 384 cells, minutes in the read's own process with
-    # no clock; one that says less than it holds was read up to that size (KNOWN-ISSUES 304)
+    # no clock; one that says less than it holds was read up to that size
     def raw_xlsx(dim, rows):
         """A workbook of one sheet, its rows [(row number, [(column letters, text)])] as inline strings, under
         <dimension ref=dim> (none for "")."""
@@ -2380,7 +2379,7 @@ try:
         with open(p, "wb") as fh:
             fh.write(raw_xlsx("A1:XFD1048576", [(1, [("A", "FAR-FIRST-CELL"), ("B", "beside it")]),
                                                 (1048576, [("XFD", "FAR-LAST-CELL")])]))
-        name = ("304: an XLSX whose sheet says A1:XFD1048576, two rows a million apart, reads in seconds, the far cell "
+        name = ("an XLSX whose sheet says A1:XFD1048576, two rows a million apart, reads in seconds, the far cell "
                 "joined to its row's last and said (it padded every row to 16 384 cells: minutes)")
         try:
             r = run_read(p, env=env, timeout=90)
@@ -2396,7 +2395,7 @@ try:
             fh.write(raw_xlsx("A1", [(r, [(c, "R%dC%d" % (r, k)) for k, c in enumerate("ABCDE")]) for r in range(1, 6)]))
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("304: a sheet that says it is A1 (some writers put that) reads every row and column it holds (openpyxl "
+        check("a sheet that says it is A1 (some writers put that) reads every row and column it holds (openpyxl "
               "read the one cell its size said)", "R1C0 | R1C1 | R1C2 | R1C3 | R1C4" in text
               and "R5C0 | R5C1 | R5C2 | R5C3 | R5C4" in text, said(r))
         p = os.path.join(tmpc, "long.xlsx")
@@ -2404,16 +2403,15 @@ try:
             fh.write(raw_xlsx("A1:A300000", [(r, [("A", "LONG-ROW-%d" % r)]) for r in range(1, 300001)]))
         r = run_read(p, env=dict(env, READ_PAGE_TEST_DEADLINE="2"))
         text, note = r.file("content.md"), str((r.manifest.get("signals") or {}).get("document_note") or "")
-        check("304: a workbook its time does not hold is read up to a row and says where the time ran out (no clock "
+        check("a workbook its time does not hold is read up to a row and says where the time ran out (no clock "
               "looked at it)", r.manifest.get("status") == "ok" and "LONG-ROW-1\n" in text + "\n"
               and "LONG-ROW-300000" not in text and "the time ran out in sheet \"Data\" at its row" in note,
               "%.1f s, %s | %s" % (r.seconds, note[:160], said(r)))
     except ImportError:
-        check.skip("304: an XLSX's stated size", "openpyxl is not installed here")
+        check.skip("an XLSX's stated size", "openpyxl is not installed here")
 
     # a PDF cut short ends without its %%EOF: one that does not open was `empty`, "no text in it"; one that opens with
-    # no page was a scan with no page to render; one whose first pages open was `ok` with the rest unsaid (KNOWN-ISSUES
-    # 309)
+    # no page was a scan with no page to render; one whose first pages open was `ok` with the rest unsaid
     try:
         import pymupdf
         made = pymupdf.open()
@@ -2438,7 +2436,7 @@ try:
             r = run_read(p, env=env)
             sig = (r.manifest.get("signals") or {}).get("broken_pdf") or {}
             advice, n_open = r.manifest.get("advice") or "", sig.get("pages")
-            check("309: a PDF %s is an error that says it is cut and asks for a whole copy (it was `empty`, \"no text in "
+            check("a PDF %s is an error that says it is cut and asks for a whole copy (it was `empty`, \"no text in "
                   "it\", or a scan); the empty pages an older MuPDF opens of it are no scan's" % label,
                   r.manifest.get("status") == "error" and sig.get("how") == "cut" and isinstance(n_open, int)
                   and (not n_open or "hold no text of their own" in advice) and "a whole copy of the file is needed" in advice
@@ -2449,7 +2447,7 @@ try:
         r = run_read(p, env=env)
         sig = (r.manifest.get("signals") or {}).get("broken_pdf") or {}
         advice, n_half = r.manifest.get("advice") or "", sig.get("pages")
-        check("309: a PDF cut at half keeps what its pages that open hold, `ok`, and says it is cut (it said nothing); "
+        check("a PDF cut at half keeps what its pages that open hold, `ok`, and says it is cut (it said nothing); "
               "one its MuPDF opens none of is an error that asks for a whole copy",
               sig.get("how") == "cut"
               and (r.manifest.get("status") == "ok" and n_half == 8 and "PDF-PAGE-1-FACT" in r.file("content.md")
@@ -2460,21 +2458,21 @@ try:
         with open(p, "wb") as fh:
             fh.write(plain_pdf)
         r = run_read(p, env=env)
-        check("309: a whole PDF says nothing of a cut", r.manifest.get("status") == "ok" and "PDF-PAGE-8-FACT" in
+        check("a whole PDF says nothing of a cut", r.manifest.get("status") == "ok" and "PDF-PAGE-8-FACT" in
               r.file("content.md") and not (r.manifest.get("signals") or {}).get("broken_pdf"), said(r))
         # a PDF's text held no page numbers, while the answer names pages - the tables left, the scans -: an advice's
-        # page could not be found in the text, nor a figure's page cited (KNOWN-ISSUES 325). The header said
-        # `document` with nothing of what made the text (STRESS-FINDINGS 32)
+        # page could not be found in the text, nor a figure's page cited. The header said
+        # `document` with nothing of what made the text
         text = r.file("content.md")
         marks = re.findall(r"(?m)^\[page · (\d+)\]$", text)
         facts = [text.find("PDF-PAGE-%d-FACT" % n) for n in range(1, 9)]
         starts = [text.find("[page · %d]\n" % n) for n in range(1, 9)]
-        check("325: a PDF's text marks each page's start in the markers' grammar, `[page · N]` on a line of its own "
+        check("a PDF's text marks each page's start in the markers' grammar, `[page · N]` on a line of its own "
               "before the page's words (a form feed stood there, and the text held no page number)",
               marks == [str(n) for n in range(1, 9)] and "\f" not in text and all(
                   0 <= starts[i] < facts[i] < (starts[i + 1] if i < 7 else len(text)) for i in range(8)),
               "%s %s" % (marks, said(r)))
-        check("32: the header names what made a PDF's text beside `document`, and the manifest keeps it "
+        check("the header names what made a PDF's text beside `document`, and the manifest keeps it "
               "(content.converter)", r.text.split("\n", 1)[0].startswith("read-page · ok · document (pymupdf) · ")
               and (r.manifest.get("content") or {}).get("converter") == "pymupdf", r.text.split("\n", 1)[0])
         made = pymupdf.open()
@@ -2487,7 +2485,7 @@ try:
         made.close()
         r = run_read(p, env=env)
         text = r.file("content.md")
-        check("325: a page whose own number (its label, what a viewer shows and a citation names) is another says it: "
+        check("a page whose own number (its label, what a viewer shows and a citation names) is another says it: "
               "`[page · printed iv · 4]`", re.findall(r"(?m)^\[page · [^\]\n]*\]$", text) == [
                   "[page · printed i · 1]", "[page · printed ii · 2]", "[page · printed 1 · 3]",
                   "[page · printed 2 · 4]"], "%s %s" % (re.findall(r"(?m)^\[page[^\n]*", text), said(r)))
@@ -2497,9 +2495,9 @@ try:
         made.save(p)
         made.close()
         r = run_read(p, env=env)
-        check("325: a PDF of one page with nothing to say of it has no marker", r.manifest.get("status") == "ok"
+        check("a PDF of one page with nothing to say of it has no marker", r.manifest.get("status") == "ok"
               and "ONE-PAGE-FACT" in r.file("content.md") and "[page · " not in r.file("content.md"), said(r))
-        # a page's text in a legacy code page read as WinAnsi ("Ïîñòàíîâëåíèå"): our decoding reads it back (379)
+        # a page's text in a legacy code page read as WinAnsi ("Ïîñòàíîâëåíèå"): our decoding reads it back
         ru_ = "Постановление правительства о порядке ведения реестра. Настоящее постановление вступает в силу."
         zh_ = "中文文本的编码问题在旧的文件中很常见，政府公告和学术论文都有这种情况。"
         got_ = []
@@ -2507,12 +2505,11 @@ try:
             moj_ = "".join(bytes([b]).decode("cp1252", "ignore") or chr(b) for b in txt_.encode(enc_))
             back_ = mod.pdf_recode(moj_)
             got_.append((enc_, mod.pdf_garbled(moj_ * 2), back_ and back_[1], bool(back_) and back_[0] == txt_))
-        check("379: a page in a legacy code page read as WinAnsi is called so and read back exactly - CP1251, KOI8-R "
+        check("a page in a legacy code page read as WinAnsi is called so and read back exactly - CP1251, KOI8-R "
               "(KOI8-U ties with it on Russian), GBK",
               all(g[1] == "a code page read as WinAnsi" and g[3] for g in got_), str(got_))
         # a running header on every page filled the outline of a long PDF, whose blocks start at its pages' tops: the
         # World Health Statistics' "World health statistics 2026: monitoring health for the SDGs, ..."
-        # (STRESS-FINDINGS 32)
         made = pymupdf.open()
         for n in range(30):
             pg = made.new_page()
@@ -2525,15 +2522,15 @@ try:
         r = run_read(p, env=env)
         head, _, _rest = r.text.partition("── content.md")
         rows = [x for x in head.split("outline (line, first words):", 1)[-1].splitlines() if re.match(r"^ *\d+ ", x)]
-        check("32: a PDF's outline names each block by its page and its first words, past the running header every "
+        check("a PDF's outline names each block by its page and its first words, past the running header every "
               "page starts with (the header filled the outline)", len(rows) >= 3 and not any("ACME" in x for x in rows)
               and all(re.match(r"^ *\d+ \[page · \d+\] \S", x) for x in rows), "\n".join(rows[:6]) or said(r))
     except ImportError:
-        check.skip("309: a cut PDF", "pymupdf is not installed here")
+        check.skip("a cut PDF", "pymupdf is not installed here")
 
     # MuPDF writes its errors to file descriptor 1: a damaged PDF's "MuPDF error: ..." stood before the answer's first
     # line, and `--json` did not parse; the MCP server's stdout is its protocol, and an SVG with a broken picture made
-    # lines there that are no JSON-RPC (KNOWN-ISSUES 310). Sent to stderr they were lines a harness shows with the
+    # lines there that are no JSON-RPC. Sent to stderr they were lines a harness shows with the
     # answer: in the read's stderr log (where file descriptor 2 goes while a page is read), on stderr itself with
     # READ_PAGE_TRACE. A line of MuPDF's is one PyMuPDF prefixed ("MuPDF error: ...") or one of what MuPDF said
     try:
@@ -2547,7 +2544,7 @@ try:
             parsed = json.loads(run_read(p, "--json", env=env).text)
         except ValueError:
             parsed = None
-        check("310: a PDF MuPDF complains of: the answer's first line is its header, and --json parses (MuPDF's error "
+        check("a PDF MuPDF complains of: the answer's first line is its header, and --json parses (MuPDF's error "
               "stood before them)", first.startswith("read-page · ") and isinstance(parsed, dict), repr(first[:90]))
         log_p, held = os.path.join(r.root, "cache", "stderr.log"), ""
         if os.path.isfile(log_p):
@@ -2559,7 +2556,7 @@ try:
         words = [w.strip() for w in (traced[0].split(" | ") if traced else []) if len(w.strip()) >= 12]
         loud = [x for x in held.splitlines() + r.err.decode("utf-8", "replace").splitlines() + lines
                 if not x.startswith("RP_LOG") and (x.lstrip().startswith("MuPDF") or any(w in x for w in words))]
-        check("310: what MuPDF says of that PDF reaches no stderr either - not the read's stderr log, not stderr with "
+        check("what MuPDF says of that PDF reaches no stderr either - not the read's stderr log, not stderr with "
               "READ_PAGE_TRACE - and the trace keeps it (it was lines there, which harnesses show with the answer)",
               bool(words) and not loud, "%s | trace: %s" % (loud[:3], traced[:1]))
         svg = os.path.join(tmpc, "broken-picture.svg")
@@ -2569,7 +2566,7 @@ try:
         # the server renders it RENDERS times in one process, as it runs for hours: what MuPDF said of each render is in
         # the trace (READ_PAGE_TRACE: RP_LOG lines on the server's stderr, its log), and what MuPDF's warnings store
         # still holds comes back after the KEPT mark - the store grew by ~270 bytes a broken SVG for as long as the
-        # server ran, nothing read it (KNOWN-ISSUES 320). libjpeg's own warning ("Corrupt JPEG data: ..."), which the C
+        # server ran, nothing read it. libjpeg's own warning ("Corrupt JPEG data: ..."), which the C
         # library writes on stderr itself, no setting of PyMuPDF reaches: the server's stderr is its log
         renders = 200
         code = ("import sys, json; sys.path.insert(0, %r); import mcp_server, pymupdf; "
@@ -2588,21 +2585,21 @@ try:
         words = [w.strip() for w in (traced[0].split(" | ") if traced else []) if len(w.strip()) >= 12]
         loud = [x.strip() for x in lines if not x.startswith("RP_LOG") and (x.strip().startswith("MuPDF")
                                                                             or any(w in x for w in words))]
-        check("310: the MCP server makes an SVG with a broken picture a PNG, and what MuPDF said of it reaches neither "
+        check("the MCP server makes an SVG with a broken picture a PNG, and what MuPDF said of it reaches neither "
               "its stdout, its protocol, nor its stderr (MuPDF's errors were lines there): the trace keeps it",
               child.returncode == 0 and child.stdout == b"" and mime == ["image/png"] and bool(words) and not loud,
               "%r | %s | stderr: %s" % (child.stdout[:120], loud[:3],
                                         " / ".join(x.strip() for x in lines if x.strip())[-160:]))
-        check("320: the MCP server empties MuPDF's warnings store after each render: %d renders of that SVG in one "
+        check("the MCP server empties MuPDF's warnings store after each render: %d renders of that SVG in one "
               "process leave it empty, each render's words traced (it grew with each broken SVG for as long as the "
               "server ran)" % renders, child.returncode == 0 and kinds == 1 and store == "" and len(traced) == renders,
               "kinds of answer %r, the store holds %s, %d renders traced" % (
                   kinds, "nothing" if store == "" else "%d lines" % len((store or "").splitlines()), len(traced)))
     except ImportError:
-        check.skip("310: MuPDF's messages", "pymupdf is not installed here")
+        check.skip("MuPDF's messages", "pymupdf is not installed here")
 
     # a scan's page was rendered at 150 dpi whatever its size: a page of 200 x 200 in, which PDF allows, was 900 million
-    # pixels in the read's own process (KNOWN-ISSUES 311); here a page of 60 x 60 in, 81 million at 150 dpi
+    # pixels in the read's own process; here a page of 60 x 60 in, 81 million at 150 dpi
     try:
         import pymupdf
         big = pymupdf.open()
@@ -2617,13 +2614,13 @@ try:
             with open(s_ if os.path.isabs(s_) else os.path.join(r.dir, s_), "rb") as fh:
                 head = fh.read(24)
             dims.append(struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0))
-        check("311: a scan's page of 60 x 60 in is rendered within 25 million pixels (at 150 dpi it was 81 million)",
+        check("a scan's page of 60 x 60 in is rendered within 25 million pixels (at 150 dpi it was 81 million)",
               dims and all(0 < w_ * h_ <= 25000000 for w_, h_ in dims), "%s | %s" % (dims, said(r)))
     except ImportError:
-        check.skip("311: a large scanned page", "pymupdf is not installed here")
+        check.skip("a large scanned page", "pymupdf is not installed here")
 
     # on Linux a process's commit is what the kernel charges it - its private writable mappings, VmData and VmStk -,
-    # not its peak resident size: a model process that said 401 MB took 1 238 of VmData (KNOWN-ISSUES 314)
+    # not its peak resident size: a model process that said 401 MB took 1 238 of VmData
     if sys.platform.startswith("linux"):
         # the 256 MB are in its commit, not in its peak resident size, which this process's own work before may hold up
         # to its commit (Python 3.9 on ubuntu-22.04: 315 MB of 448) - what moves when they are reserved, then
@@ -2637,13 +2634,13 @@ try:
                       if k in ("VmData", "VmStk") and v.split())
         reserved.close()
         grew7 = {k: mem7.get(k, 0) - before7.get(k, 0) for k in ("ram", "commit")}
-        check("314: on Linux what a process says it commits is its VmData and VmStk, 256 MB it reserved and never "
+        check("on Linux what a process says it commits is its VmData and VmStk, 256 MB it reserved and never "
               "touched among them (it was its peak resident size)", abs(mem7.get("commit", 0) - vm7) < (16 << 20)
               and abs(grew7["commit"] - (256 << 20)) < (16 << 20) and grew7["ram"] < (16 << 20),
               "%s, %s MB more, against %d MB" % ({k: v >> 20 for k, v in mem7.items()},
                                                  {k: v >> 20 for k, v in grew7.items()}, vm7 >> 20))
     else:
-        check.skip("314: a process's commit as Linux charges it", "Linux only")
+        check.skip("a process's commit as Linux charges it", "Linux only")
 
     def excel_ods(sheets, before=(), head=""):
         """An ODS in Excel's order: content.xml right after the styles, before the rest; `before`: members
@@ -2681,15 +2678,15 @@ try:
         fh.write(into(sheet, "content.xml", 0.3))
     r = run_read(p, env=env)
     text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-    check("254: an ODS cut in its content.xml reads the rows that arrived (it read nothing: the one part with its "
+    check("an ODS cut in its content.xml reads the rows that arrived (it read nothing: the one part with its "
           "text was not whole)", r.manifest.get("status") == "ok" and "FIRST-ROW 0 of the survey" in text
           and "SECOND-ROW 599" not in text and sig.get("partial") == "content.xml"
           and "cut" in (r.manifest.get("advice") or ""), said(r))
     # the rows an ODS cut in its content.xml lost: from the first row not whole on, the extent not in the file
-    # (content.xml names no sheet's size); Excel names no other sheet before its content.xml (KNOWN-ISSUES 267)
+    # (content.xml names no sheet's size); Excel names no other sheet before its content.xml
     cut = into(sheet, "content.xml", 0.3)
     want = "[rows · lost in the cut · %d-? · First]" % (rows_arrived(sheet, cut, "content.xml") + 1)
-    check("267: an ODS cut in its content.xml says from which row its sheet lost its rows: %s, and names no lost "
+    check("an ODS cut in its content.xml says from which row its sheet lost its rows: %s, and names no lost "
           "sheet when nothing that arrived names them (Excel's order)" % want,
           want in text.split("\n") and "[sheet · " not in text, [ln for ln in text.split("\n") if "lost in the" in ln][:3])
     ns_cfg = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:'
@@ -2709,14 +2706,14 @@ try:
     with open(p, "wb") as fh:
         fh.write(into(lo, "content.xml", 0.3))
     text = run_read(p, env=env).file("content.md")
-    check("267: a LibreOffice ODS cut in its content.xml names the sheets the cut took, from its settings.xml - "
+    check("a LibreOffice ODS cut in its content.xml names the sheets the cut took, from its settings.xml - "
           "and, being several, says their order is not known",
           "[sheet · lost in the cut · order unknown · Second]" in text.split("\n")
           and "[sheet · lost in the cut · order unknown · Third]" in text.split("\n")
           and re.search(r"^\[rows · lost in the cut · \d+-\? · First\]$", text, re.M) is not None,
           [ln for ln in text.split("\n") if "lost in the" in ln][:4])
     # settings.xml lists the sheets by name, not in the workbook's order (LibreOffice writes it so): the markers of the
-    # sheets it names stand after the last sheet that arrived and claim no order among themselves (KNOWN-ISSUES 267)
+    # sheets it names stand after the last sheet that arrived and claim no order among themselves
     mixed = three + [("Zebra", [("ZEBRA-ROW %d" % k, k) for k in range(10)]), ("Apple", [("APPLE-ROW %d" % k, k)
                                                                                          for k in range(10)])]
     lo_mixed = excel_ods(mixed, before=lo_settings(["First", "Second", "Third", "Zebra", "Apple"]))
@@ -2726,7 +2723,7 @@ try:
     rows_ = run_read(p, env=env).file("content.md").split("\n")
     marks = [ln for ln in rows_ if ln.startswith("[sheet · lost in the cut")]
     open_at = next((i for i, ln in enumerate(rows_) if ln.startswith("[rows · lost in the cut · ")), -1)
-    check("267: the sheets settings.xml names come in its order (by name: Apple, Second, Third, Zebra - not the "
+    check("the sheets settings.xml names come in its order (by name: Apple, Second, Third, Zebra - not the "
           "workbook's, which ends Zebra, Apple), each says the order is unknown, and they stand after the last sheet "
           "that arrived",
           marks == ["[sheet · lost in the cut · order unknown · %s]" % n for n in ("Apple", "Second", "Third", "Zebra")]
@@ -2736,7 +2733,7 @@ try:
     with open(p, "wb") as fh:
         fh.write(into(two, "content.xml", 0.3))
     rows_ = run_read(p, env=env).file("content.md").split("\n")
-    check("267: one sheet lost, named from settings.xml: its place is known (after the last that arrived), so no word "
+    check("one sheet lost, named from settings.xml: its place is known (after the last that arrived), so no word "
           "of order", [ln for ln in rows_ if ln.startswith("[sheet · lost in the cut")] == ["[sheet · lost in the cut · Second]"],
           [ln for ln in rows_ if "lost in the" in ln][:3])
     counted = excel_ods(three, before=[("meta.xml", '<?xml version="1.0"?><office:document-meta %s><office:meta>'
@@ -2746,7 +2743,7 @@ try:
     with open(p, "wb") as fh:
         fh.write(into(counted, "content.xml", 0.3))
     text = run_read(p, env=env).file("content.md")
-    check("267: one whose meta.xml alone arrived counts them: [sheet · lost in the cut · the sheet 2 of 3]",
+    check("one whose meta.xml alone arrived counts them: [sheet · lost in the cut · the sheet 2 of 3]",
           "[sheet · lost in the cut · the sheet 2 of 3]" in text.split("\n")
           and "[sheet · lost in the cut · the sheet 3 of 3]" in text.split("\n"), [ln for ln in text.split("\n")
                                                                                    if "lost in the" in ln][:4])
@@ -2756,16 +2753,16 @@ try:
     with open(p, "wb") as fh:
         fh.write(into(early_cut, "content.xml", 0.5))
     text = run_read(p, env=env).file("content.md")
-    check("267: a spreadsheet cut before its first sheet began (LibreOffice writes its styles first) names every "
+    check("a spreadsheet cut before its first sheet began (LibreOffice writes its styles first) names every "
           "sheet as lost", "[sheet · lost in the cut · Only]" in text.split("\n") and "ONLY-ROW" not in text, text[:120])
     p = os.path.join(tmpc, "cut-at-once.ods")
     with open(p, "wb") as fh:
         fh.write(into(early_cut, "content.xml", 0.002))
     text = run_read(p, env=env).file("content.md")
-    check("267: ... and one cut before content.xml's first element ended too", "[sheet · lost in the cut · Only]"
+    check("... and one cut before content.xml's first element ended too", "[sheet · lost in the cut · Only]"
           in text.split("\n"), text[:120])
     # a time series' newest rows are a sheet's last: Statistik Austria's price indices from 1990, the months asked for
-    # at lines 217-219 of 220, and the outline's last row was the source note (KNOWN-ISSUES 326)
+    # at lines 217-219 of 220, and the outline's last row was the source note
     series = excel_ods([("Series", [("MONTH-%03d of the series, as the office measured it" % k, 100 + k)
                                     for k in range(400)]),
                         ("Notes", [("NOTE-%d" % k, k) for k in range(3)])])
@@ -2776,17 +2773,17 @@ try:
     lines = r.file("content.md").split("\n")
     head = r.text.split("── content.md", 1)[0]
     # "the last 10 of 132" beside the row's first cell read as the table's end: half of eight agents were unsure whether
-    # the line shown was the first of the ten or the last, and two jumped elsewhere (STRESS-FINDINGS 57): the marker
-    # says they start here - 8 of 8 then took the line for the first of the ten and jumped to it (KNOWN-ISSUES 447)
+    # the line shown was the first of the ten or the last, and two jumped elsewhere: the marker
+    # says they start here - 8 of 8 then took the line for the first of the ten and jumped to it
     named = re.findall(r"(?m)^ *(\d+) \[rows · the last 10 of (\d+) start here\] (.*)$", head)
-    check("326, 447: a long sheet's last rows are named in the first answer's outline, by the line they start at - a "
+    check("a long sheet's last rows are named in the first answer's outline, by the line they start at - a "
           "time series' newest are its last", len(named) == 1 and named[0][1] == "400"
           and "MONTH-390" in lines[int(named[0][0]) - 1] and "MONTH-390" in named[0][2],
           "%s\n%s" % (named, head[-600:]))
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
     import docreaders                                                                              # noqa: E402
     import tabs                                                                                    # noqa: E402
-    check("267: the reader's state word is tabs.STATE's (it imports nothing of the skill's)",
+    check("the reader's state word is tabs.STATE's (docreaders does not import tabs)",
           docreaders.LOST == tabs.STATE["cut"], "%r %r" % (docreaders.LOST, tabs.STATE.get("cut")))
     try:
         import docx
@@ -2800,7 +2797,7 @@ try:
         with open(p, "wb") as fh:
             fh.write(cut_in(reordered(dbuf.getvalue(), ("word/media/",), ("word/document.xml",)), "word/document.xml", 100))
         r = run_read(p, env=env)
-        check("167: a DOCX cut in its text, its pictures whole before it: an error, not `ok` on its pictures' list",
+        check("a DOCX cut in its text, its pictures whole before it: an error, not `ok` on its pictures' list",
               r.manifest.get("status") == "error" and len(r.manifest.get("images") or []) == 4
               and "DOCX-PICTURE" not in r.file("content.md")
               and "no text could be read" in (r.manifest.get("advice") or ""), said(r))
@@ -2821,7 +2818,7 @@ try:
               "with its pictures (it was `ok` on their list)", "python-docx could not read it" in note
               and "pymupdf" not in json.dumps(r.manifest) and r.manifest.get("status") == "empty", said(r))
     except ImportError:
-        check.skip("167: a cut DOCX with pictures", "python-docx is not installed here")
+        check.skip("a cut DOCX with pictures", "python-docx is not installed here")
     ole2 = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 600       # a compound file, its directory's stream names
     for name, data, want in (
             ("old.docx", ole2 + "WordDocument".encode("utf-16-le") + b"\x00" * 900, "Word 97-2003"),
@@ -2831,7 +2828,7 @@ try:
         with open(p, "wb") as fh:
             fh.write(data)
         r = run_read(p, env=env)
-        check("167: %s that is no ZIP is named for what it is (%s)" % (name, want),
+        check("%s that is no ZIP is named for what it is (%s)" % (name, want),
               r.manifest.get("status") == "empty" and want in str((r.manifest.get("signals") or {}).get(
                   "status_reason")) and "not a ZIP archive" in str((r.manifest.get("signals") or {}).get(
                       "status_reason")) and r.manifest.get("advice") and not no_converter(r), said(r))
@@ -2857,7 +2854,7 @@ try:
     s.routes["/text.zip"] = (200, {"Content-Type": "application/zip"},
                              ("The file you asked for was moved to the archive server. " + EN * 2).encode())
     r = run_read(s.url("/text.zip"), env=env)
-    check("167: text served as a ZIP is answered with its text, and said to be no archive",
+    check("text served as a ZIP is answered with its text, and said to be no archive",
           "moved to the archive server" in r.file("content.md") and "is text" in (r.manifest.get("advice") or "")
           and not no_converter(r), said(r))
 

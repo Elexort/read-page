@@ -34,7 +34,7 @@ s = advsrv.start()
 try:
     if not readpage.caps()["libs"].get("curl_cffi"):
         check.skip("main channel reads a local page",
-                   "curl_cffi is not used here: not installed, or older than 0.15 (KNOWN-ISSUES 411)")
+                   "curl_cffi is not used here: not installed, or older than 0.15")
     else:
         r = run_read(s.public.url("/ok"))
         tried = (r.manifest.get("chain") or {}).get("tried") or []

@@ -39,7 +39,7 @@ _QUIET = []
 
 
 def _pymupdf():
-    """PyMuPDF with MuPDF silent, as readpage.pymupdf_quiet makes it (KNOWN-ISSUES 310): stdout is the answer's, and
+    """PyMuPDF with MuPDF silent, as readpage.pymupdf_quiet makes it: stdout is the answer's, and
     stderr a harness shows with it. MuPDF's errors and warnings are not shown, what PyMuPDF says itself goes nowhere;
     a PyMuPDF that cannot turn the display off sends its messages to stderr."""
     import pymupdf
@@ -187,7 +187,7 @@ def _alone(png, tool, page):
 
 def _why(step, e):
     """A step's failure as one line: the step, the error's name and the first line of what it said - in quotes: an
-    error a page's script threw is the page's words, not the skill's (KNOWN-ISSUES 446, as answer.page_words)."""
+    error a page's script threw is the page's words, not the skill's (as answer.page_words)."""
     said = " ".join(str(e).split("\n", 1)[0].replace('"', "'").split())[:160]
     return "%s: %s%s" % (step, type(e).__name__, (': "%s"' % said) if said else "")
 

@@ -292,13 +292,13 @@ try:
                 wrong.append("%s: %r" % (ext, got[:70]))
         check("%d subtitle formats (SRT, SBV, TTML, DFXP, srv1-3, json3, ASS, LRC) read as the same two blocks" % len(formats8),
               not wrong, "; ".join(wrong[:2]))
-        # an ASS sign or karaoke effect is a vector drawing between {\p1} and {\p0}: its path was words (KNOWN-ISSUES 308)
+        # an ASS sign or karaoke effect is a vector drawing between {\p1} and {\p0}: its path was words
         ass8 = ("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
                 "Dialogue: 0,0:00:01.00,0:00:03.50,Sign,,0,0,0,,{\\an7\\pos(10,20)\\p1}m 0 0 l 100 0 100 100 0 100{\\p0}"
                 "Hello, it's world\n"
                 "Dialogue: 0,0:00:41.00,0:00:43.50,Default,,0,0,0,,Second block{\\p2}m 5 5 l 9 9\n")
         got8 = mod8.vtt_to_text(sub8.to_vtt(ass8, "ass"))
-        check("308: an ASS line's vector drawing ({\\p1}m 0 0 l ...{\\p0}) is no words in the transcript (its path was)",
+        check("an ASS line's vector drawing ({\\p1}m 0 0 l ...{\\p0}) is no words in the transcript (its path was)",
               got8 == want8, got8[:120])
         vtt8 = sub8.to_vtt(formats8["srt"], "srt")
         check("an SRT becomes a WEBVTT text (dotted times, no index lines): what transcript.vtt holds",
@@ -359,14 +359,13 @@ try:
     check("... for an English reader too: the video's own language is asked for once more",
           "Добрый день" in got[0] and len(calls) == 2 and langs_of(calls[1]) == "ru", "%s | %d calls" % (got[0][:40], len(calls)))
     # yt-dlp writes a site's file as it came: a UTF-16 SRT read as UTF-8 had no cue, a cp1251 one was U+FFFD throughout
-    # (KNOWN-ISSUES 307)
     said8 = []
     for codec in ("utf-16", "cp1251"):
         got, calls, folder = yt_video(rutube, {"ru": {"srt": RU_SRT.encode(codec)}}, lang="ru")
         vtt8 = open(os.path.join(folder, "transcript.vtt"), encoding="utf-8").read() if os.path.isfile(
             os.path.join(folder, "transcript.vtt")) else ""
         said8.append((codec, "Добрый день, коллеги" in got[0] and "Сегодня говорим о субтитрах" in vtt8, got[0][:40]))
-    check("307: an SRT in UTF-16 (with its BOM) and one in cp1251 are read, transcript.vtt in UTF-8 (they read as no "
+    check("an SRT in UTF-16 (with its BOM) and one in cp1251 are read, transcript.vtt in UTF-8 (they read as no "
           "cue, and as U+FFFD)", all(ok for _c, ok, _g in said8), str(said8))
     got, calls, _ = yt_video({"title": "T", "language": "de", "subtitles": {"de": [{"ext": "ttml", "name": "Deutsch"}]}},
                              {"de": {"ttml": formats8["ttml"]}}, lang="en")
@@ -374,33 +373,31 @@ try:
           "%s | %s" % (got[0][:40], got[2]))
     # EBU-TT-D, the broadcasters' TTML, writes every element <tt:...>, and XML allows either quote; a paragraph may
     # have its time on its spans, or under a <div> that has one; yt-dlp names a track by its address: `.xml`
-    # (KNOWN-ISSUES 305)
     ebu8 = ('<?xml version="1.0" encoding="UTF-8"?><tt:tt xmlns:tt="http://www.w3.org/ns/ttml" xml:lang="de"><tt:body>'
             "<tt:div><tt:p xml:id='s1' begin='00:00:01.000' end='00:00:03.500'><tt:span>Hello,</tt:span><tt:br/>"
             "<tt:span>it&apos;s world</tt:span></tt:p><tt:p begin=\"41s\" dur=\"2.5s\">Second block</tt:p></tt:div>"
             "</tt:body></tt:tt>")
     if sub8 is not None:
         got8 = [mod8.vtt_to_text(sub8.to_vtt(ebu8, ext)) for ext in ("ttml", "xml")]
-        check("305: EBU-TT-D's TTML (<tt:p>, single quotes, <tt:br/>) reads as the two blocks, named .ttml or .xml (no "
+        check("EBU-TT-D's TTML (<tt:p>, single quotes, <tt:br/>) reads as the two blocks, named .ttml or .xml (no "
               "cue: 'subtitles were empty')", got8 == [want8, want8], str(got8)[:160])
         timed8 = ('<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p><span begin="00:00:01.000" end="00:00:02.000">'
                   "Hello,</span> <span begin='2s' end='3.5s'>it's world</span></p></div><div begin=\"40s\">"
                   '<p begin="1s" end="3.5s">Second block</p></div></body></tt>')
         got8 = mod8.vtt_to_text(sub8.to_vtt(timed8, "ttml"))
-        check("305: a TTML paragraph timed by its spans, and one under a <div> with a begin, take those times (the first "
+        check("a TTML paragraph timed by its spans, and one under a <div> with a begin, take those times (the first "
               "was left out, the second read 40 s early)", got8 == want8, got8[:120])
     got, calls, _ = yt_video({"title": "T", "language": "de", "subtitles": {"de": [{"ext": "xml", "name": "Deutsch"}]}},
                              {"de": {"xml": ebu8}}, lang="en")
-    check("305: a broadcaster's track yt-dlp named by its address (video.de.xml) is read (it was no track: 'no "
+    check("a broadcaster's track yt-dlp named by its address (video.de.xml) is read (it was no track: 'no "
           "subtitles')", "Hello," in got[0] and got[2] == "subtitles de", "%s | %s" % (got[0][:40], got[2]))
     # a cue's text is escaped in the WEBVTT the converters make, and read back tags first, then entities: an SRT's
     # "x < y and y > z" lost the words between its < and >, and a VTT's &amp; and &gt;&gt; stayed in the transcript
-    # (KNOWN-ISSUES 306)
     if sub8 is not None:
         srt8 = ("1\n00:00:01,000 --> 00:00:02,000\nif x &lt; y and y &gt; z\n\n"
                 "2\n00:00:03,000 --> 00:00:04,000\nAT&amp;T &gt;&gt; next\n")
         got8 = mod8.vtt_to_text(sub8.to_vtt(srt8, "srt"))
-        check("306: an SRT's < and > reach the transcript as they are, \"if x < y and y > z\" (the words between "
+        check("an SRT's < and > reach the transcript as they are, \"if x < y and y > z\" (the words between "
               "were taken for a tag)", got8 == "[0:01] if x < y and y > z AT&T >> next", got8)
         plain8 = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n&gt;&gt; AT&amp;T said &lt;no&gt; <i>now</i>\n"
         roll8 = ("WEBVTT\nKind: captions\nLanguage: en\n\n00:00:00.000 --> 00:00:02.000 align:start position:0%\n \n"
@@ -409,10 +406,10 @@ try:
                  "00:00:02.010 --> 00:00:04.000 align:start position:0%\n&gt;&gt; we met AT&amp;T\n"
                  "then<00:00:02.500><c> left</c>\n")
         got8 = [mod8.vtt_to_text(plain8), mod8.vtt_to_text(roll8)]
-        check("306: a VTT's entities are its text, its tags still out - a plain track and YouTube's rolling one "
+        check("a VTT's entities are its text, its tags still out - a plain track and YouTube's rolling one "
               "(\"&gt;&gt; AT&amp;T\" stayed)", got8 == ["[0:01] >> AT&T said <no> now", "[0:00] >> we met AT&T then left"],
               str(got8))
-        check("306: the WEBVTT a converter makes is escaped as WebVTT asks, and its rolling track's lines too",
+        check("the WEBVTT a converter makes is escaped as WebVTT asks, and its rolling track's lines too",
               "if x &lt; y and y &gt; z" in sub8.to_vtt(srt8, "srt") and "AT&amp;T" in sub8.unrolled(roll8),
               sub8.to_vtt(srt8, "srt")[:90].replace("\n", "/"))
 
@@ -444,7 +441,7 @@ try:
     got, calls, _ = yt_video(plain, on8, lang="en")
     check("... but an English talk is still `subtitles en, automatic`", got[2] == "subtitles en, automatic", got[2])
     # an automatic track's numbers and names are speech recognition's: the answer says so beside the track - a model
-    # could not tell whether a recipe's "0.2 g of active dry yeast" was said or misheard (KNOWN-ISSUES 327); a
+    # could not tell whether a recipe's "0.2 g of active dry yeast" was said or misheard; a
     # person's track says nothing of it
     h_auto = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": got[2]}},
                                 "content.md", 75, 7188)[0]
@@ -454,8 +451,8 @@ try:
           "nothing (it said `subtitles en, automatic` alone)",
           "· subtitles en, automatic: numbers and names may be misheard ·" in h_auto and "misheard" not in h_human,
           h_auto)
-    # a person's track said `subtitles en-US` and nothing more: the stress round's agent could not tell whose it is
-    # (STRESS-FINDINGS 33). It says the video's own, not speech recognition; a machine translation keeps its words
+    # a person's track said `subtitles en-US` and nothing more: the stress round's agent could not tell whose it is.
+    # It says the video's own, not speech recognition; a machine translation keeps its words
     h_tr = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp",
                                                           "track": "subtitles zh-Hans, machine-translated from en"}},
                               "content.md", 75, 7188)[0]
@@ -485,13 +482,13 @@ try:
     # ... and so when yt-dlp is stopped at the video's time with a recognition for each of twenty dubs still coming:
     # it writes its info file after the last track, so the cut left none - nothing said which track is the speaker's,
     # the first by name was read (`ar-orig`, an English tutorial in Arabic), and the answer called it "the video's
-    # own, not speech recognition", with no title, channel or date (KNOWN-ISSUES 467; STRESS-FINDINGS 75). yt-dlp is
+    # own, not speech recognition", with no title, channel or date. yt-dlp is
     # told to print the info before the tracks, and it is read where the info file is not
     dub_tracks = {"ar-orig": {"vtt": cues("arabic")}, "ru-orig": {"vtt": cues("russian dub")},
                   "en-orig": {"vtt": cues("the talk itself")}}
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early")
     meta467 = dict(getattr(mod8, "_VIDEO", {}).get("meta") or {})
-    check("467: a many-dub video whose call is cut before yt-dlp's info file: the info it printed before the tracks "
+    check("a many-dub video whose call is cut before yt-dlp's info file: the info it printed before the tracks "
           "says which is the speaker's - the talk itself, named, with the video's title; nothing of the early file "
           "stays",
           "the talk itself" in got[0] and got[2] == "subtitles en, automatic" and got[1].startswith("Keynote")
@@ -507,7 +504,7 @@ try:
                                      "content.md", 5, 300)[0]
         seen467.append((got[0].split("] ", 1)[-1].strip(), got[2], "video's own" in head467, "may be misheard" in head467,
                         (getattr(mod8, "_VIDEO", {}).get("advice") or "")[:40]))
-    check("467: ... with no info at all a `-orig` track is the reader's language's first (English's for a German "
+    check("... with no info at all a `-orig` track is the reader's language's first (English's for a German "
           "reader, whose list ends with it; `ar-orig` was read for its name), said as automatic, the speaker's or a "
           "dub's - never as the video's own - and the advice says yt-dlp was stopped",
           [x[0] for x in seen467] == ["the talk itself", "russian dub", "the talk itself"]
@@ -517,13 +514,13 @@ try:
     got, calls, _ = yt_video({"title": "T"}, {"en": {"vtt": cues("words of a track")}}, lang="en", cut="blind")
     head467 = mod8.answer.header({"status": "ok", "content": {"engine": "video:yt-dlp", "track": got[2]}},
                                  "content.md", 5, 300)[0]
-    check("467: ... and a track that is no `-orig`, with no info, is of a kind not known: the answer says so and "
+    check("... and a track that is no `-orig`, with no info, is of a kind not known: the answer says so and "
           "claims nothing", got[2] == "subtitles en, of a kind not known" and "video's own" not in head467
           and "misheard" not in head467 and "words of a track" in got[0], "%s | %s" % (got[2], head467))
     # a yt-dlp older than the option stops at once with its usage: the call is made again without it, as before
     # the call names the video alone (an address with its playlist's `&list=` was walked as the playlist), and a `%`
     # of the folder's own name is `%%` in the two templates yt-dlp reads; a stopped call's early file is no word
-    # of the next one (the review of 0.5.4's ninth part)
+    # of the next one
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early", pct=True)
     args467 = calls[0]
     with open(os.path.join(folder, "video.early.json"), "w", encoding="utf-8") as fh:
@@ -541,14 +538,14 @@ try:
     finally:
         mod8.run = real467
         os.environ.pop("READ_PAGE_LANG", None)
-    check("467: the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o and in the early "
+    check("the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o and in the early "
           "file's name, and an early file a stopped call left is gone before the next call reads one",
           "--no-playlist" in args467 and "100%%done" in args467[args467.index("-o") + 1]
           and "100%%done" in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
           and "the talk itself" in got[0] and seen467b == [False] and not got3[1].startswith("A stale"),
           "%s | %s | %s | %s" % (args467[args467.index("-o") + 1][-30:], got[1], seen467b, got3[1:]))
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", old=True)
-    check("467: a yt-dlp that does not know --print-to-file is called again without it: the same answer as before",
+    check("a yt-dlp that does not know --print-to-file is called again without it: the same answer as before",
           "the talk itself" in got[0] and got[2] == "subtitles en, automatic" and len(calls) == 2
           and "--print-to-file" in calls[0] and "--print-to-file" not in calls[1],
           "%s | %s | %d calls" % (got[0][:30], got[2], len(calls)))
@@ -707,8 +704,8 @@ try:
           "%s %s" % (miss9, tried9))
 
     # a video's description - a recipe's figures, its links and chapters - was in none of the answer's files, so an
-    # automatic track's misheard numbers could not be checked against it (KNOWN-ISSUES 328), and the header named
-    # neither the channel nor the date (STRESS-FINDINGS 37)
+    # automatic track's misheard numbers could not be checked against it, and the header named
+    # neither the channel nor the date
     mod10 = module()
     mod10.VIDEO_URL = re.compile(r"/watch-page")
     c10 = mod10.caps()
@@ -740,7 +737,7 @@ try:
     page10 = open(os.path.join(m["dir"], "page.md"), encoding="utf-8").read() if m.get("dir") else ""
     lines10 = page10.split("\n")
     at10 = (m.get("content") or {}).get("description_line") or 0
-    check("328: a video read by its subtitles: page.md is the transcript, then the uploader's description under its "
+    check("a video read by its subtitles: page.md is the transcript, then the uploader's description under its "
           "heading, at the line the manifest names; content.md is the transcript alone",
           "800 g of flour" in text and "Ingredients" not in text and page10.startswith(text.rstrip("\n"))
           and 0 < at10 <= len(lines10) and lines10[at10 - 1] == "## The video's description"

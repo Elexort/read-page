@@ -144,7 +144,7 @@ def many_page():
 
 def fill_page():
     # text enough to fill the answer's block, and a picture in every part: with inline_images and screenshots the
-    # notes and the picture stand-ins come on top of it (KNOWN-ISSUES 273)
+    # notes and the picture stand-ins come on top of it
     return ("<!doctype html><html><head><title>Fill</title></head><body><article><h1>Fill</h1>"
             + "".join("<h2>Part %d</h2><p>PART%d %s</p><p><img src='/m/%d.png' alt='Big picture %d'></p>"
                       % (i, i, EN * 4, i, i) for i in range(12)) + "</article></body></html>").encode()
@@ -213,7 +213,7 @@ try:
     ok_ids = sorted(r.get("id") for r in got if mcp_status(r.get("result")) == "ok")
     # asked of the pages, not of the clock: a server that takes calls one after another has one page in flight at a
     # time, whatever the machine. The four calls' time against 9.5 s failed on a macOS Intel runner (10.7 s, 8.4 s as
-    # a rule there: the spare's page comes first and the three cold processes' pages seconds later; KNOWN-ISSUES 289)
+    # a rule there: the spare's page comes first and the three cold processes' pages seconds later)
     spans = [v for k, v in sorted(in_flight.items()) if v[1] is not None]
     most = most_at_once(spans)
     check("four read_url calls run at once: their pages are in flight together, not one after another (each takes 2.5 s)",
@@ -293,7 +293,7 @@ try:
           "%d pictures, ~%d tokens; %s" % (len(pics), tokens, note[:70]))
 
     # ------------------------------------------------ the counted blocks of one result stay inside the block
-    # (KNOWN-ISSUES 273). Cline counts a tool result's characters, MCP results too: its SDK counts the text of all the
+    # Cline counts a tool result's characters, MCP results too: its SDK counts the text of all the
     # blocks together and an image block as "[image attached]" (tool-result-cache.ts), then cuts the middle past
     # 8 000. So the text of every block together, an image as that word, stays within 7 900 UTF-16 units, 9 980
     # bytes and 495 lines.
@@ -323,14 +323,14 @@ try:
     check("a long page with no notes: its block is as long as ever (the baseline of what follows)",
           7000 < p_chars <= 7900 and p_bytes <= 9980, "%d chars, %d bytes, %d lines" % (p_chars, p_bytes, p_lines))
     # read(), the call under read_url's next:, brings its block's pictures as the CLI's next: command does: they said
-    # "not downloaded: not printed yet" as they were printed, and only the first block's came (KNOWN-ISSUES 296)
+    # "not downloaded: not printed yet" as they were printed, and only the first block's came
     p_next = re.search(r'read\(dir="([^"]+)", file="content\.md", from=(\d+), chars=7900\)', mcp_said(plain))
     on_p = mcp.tool_read({"dir": p_next.group(1), "file": "content.md", "from": int(p_next.group(2)),
                           "chars": 7900}) if p_next else {}
     on_marks = re.findall(r"\[img #\d+ · [^\]]*\]", mcp_said(on_p))
     check("read(dir, from=next): the pictures of its block come, none says not printed yet",
           bool(on_marks) and not [m for m in on_marks if "not downloaded" in m], str(on_marks[:2])[:160])
-    # ... with a child only where a picture can come: not for one the server refused for good (KNOWN-ISSUES 296)
+    # ... with a child only where a picture can come: not for one the server refused for good
     spawned = []
     for why in ("404", "not printed yet"):
         lone = mkdtemp(prefix="rp-mcp-why-")
@@ -368,7 +368,7 @@ try:
     said = mcp_said(busy)
     nxt = re.search(r"── next: line (\d+) of \d+ ──\nread\(dir=\"[^\"]+\", file=\"content.md\", from=(\d+), chars=7900\)",
                     said)
-    # the line above the text names no end (KNOWN-ISSUES 279): the block's lines are counted between that line and
+    # the line above the text names no end: the block's lines are counted between that line and
     # next:, in the text blocks joined back (each is cut at a marker's end)
     rows = said.split("\n")
     top = next((i for i, ln in enumerate(rows) if ln.startswith("── content.md: from line 1 of ")), None)
@@ -388,7 +388,7 @@ try:
           "%d chars, %d bytes, %d lines" % (a_chars, a_bytes, a_lines))
 
     # ------------------------------------------------ the whole result as Cline's SDK runtime counts it
-    # (KNOWN-ISSUES 275): the model gets the result object as JSON.stringify writes it, every block and every
+    # the model gets the result object as JSON.stringify writes it, every block and every
     # escape of its text (a line's "\n" is two characters), an image as "[image attached]"; 8 000 is where it cuts.
     # The manifest is the folder's file, never a part of the result: as structuredContent it came on top (3.6 KB on
     # the 12-picture page, 10.8 KB on one of 60)

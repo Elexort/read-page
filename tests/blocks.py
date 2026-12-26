@@ -116,7 +116,7 @@ fig = "![Speed of each reader](img/speed.png)\nFigure 2. FIGURE-CAPTION median s
 out, info = blockrule.restore(CONTENT, PAGE + "\n\n" + fig)
 check("a captioned figure goes back; a bare picture is not a block of text", "FIGURE-CAPTION" in out, "")
 
-# ------------------------------------------------ a table a converter kept as HTML (KNOWN-ISSUES 338)
+# ------------------------------------------------ a table a converter kept as HTML
 # defuddle writes a table one of whose cells spans rows or columns as its HTML, and the block rule did not know it for
 # the rows page.md has: japanrailpass.net's price tables came twice, as page.md's rows and as HTML
 try:
@@ -136,10 +136,10 @@ JR_NOTE = ("PRICES-NOTE Children are defined as those aged 6 to 11 at the time o
            "of 11 on the payment date is a child even if 12 at the time of use.")
 JR_TEXT = "\n\n".join(["## JAPAN RAIL PASS prices", "Prices of Exchange Orders", JR_HTML, JR_NOTE])
 if mdtable is None:
-    check("338: a table defuddle kept as HTML is a Markdown table", False, "no mdtable module")
+    check("a table defuddle kept as HTML is a Markdown table", False, "no mdtable module")
 else:
     got = mdtable.markdown(JR_HTML)
-    check("338: a table defuddle kept as HTML is a Markdown table in defuddle's form: a spanning cell's text in the "
+    check("a table defuddle kept as HTML is a Markdown table in defuddle's form: a spanning cell's text in the "
           "first column of its span, the columns it spans over empty", got == JR_MD, repr(got)[:300])
     span = mdtable.markdown("<table><tr><th rowspan='2'>Class</th><th>Price</th></tr><tr><td>Adult</td></tr>"
                             "<tr><td>Green | <a href='/g'>car</a></td><td><b>70,000</b></td></tr></table>",
@@ -151,14 +151,14 @@ else:
     check("... a table inside a code block is code: left as it is", mdtable.tables(fenced) == fenced, "")
     out, info = blockrule.restore(mdtable.tables(JR_TEXT), "\n\n".join(["## JAPAN RAIL PASS prices",
                                                                         "Prices of Exchange Orders", JR_PAGE, JR_NOTE]))
-    check("338: the block rule takes it for page.md's table: each price once, no HTML (it put page.md's rows back "
+    check("the block rule takes it for page.md's table: each price once, no HTML (it put page.md's rows back "
           "beside the HTML)", out.count("70,000 YEN") == 1 and out.count("110,000 YEN") == 1 and "<table" not in out
           and not info.get("restored"), "%d, %d | %s" % (out.count("70,000 YEN"), out.count("110,000 YEN"), info))
 
-# ------------------------------------------------ trafilatura's cells whose words hold a link (KNOWN-ISSUES 463)
+# ------------------------------------------------ trafilatura's cells whose words hold a link
 # Baidu Baike writes each cell as `<td><div><span>..</span><span><a>..</a></span>..</div></td>`: trafilatura took a
 # short <div> with three children and a link among them for a menu, and the cell came empty - a law's name in its
-# `<th rowspan>`, the 募役法's content (STRESS-FINDINGS 52); the block rule then put page.md's table back beside it
+# `<th rowspan>`, the 募役法's content; the block rule then put page.md's table back beside it
 import engines                                               # noqa: E402
 try:
     import trafilatura                                       # noqa: E402,F401
@@ -185,14 +185,14 @@ BAIKE = ("<html><head><meta charset='utf-8'><title>王安石变法</title></head
          + "<h3>富国之法</h3>" + BAIKE_TABLE + "<div class='para'><span>变法的目的在于富国强兵。</span></div></article>"
          "</body></html>")
 if trafilatura is None:
-    check.skip("463: trafilatura keeps a table cell's words that hold a link", "trafilatura is not installed")
+    check.skip("trafilatura keeps a table cell's words that hold a link", "trafilatura is not installed")
 else:
     tr_text = engines.trafilatura_text(BAIKE, "https://baike.baidu.com/item/x")
     # a row is told by its cells' bars, not by a bar that leads it: trafilatura 2.0.0, the newest a Python 3.9 gets,
     # writes a row whose first cell is a <div> without its leading bar - the third law's, which holds no link and so
     # keeps its div (CI's ubuntu-22.04 job of Python 3.9 failed on it; 2.3 writes the bar)
     tr_rows = [ln for ln in tr_text.split("\n") if " | 内容 | " in " " + ln]
-    check("463: trafilatura's table keeps a cell whose words hold a link: each law named in its row-spanning <th>, each "
+    check("trafilatura's table keeps a cell whose words hold a link: each law named in its row-spanning <th>, each "
           "内容 whole", len(tr_rows) == 3 and all("免役钱。官僚地主也不例外" in r for r in tr_rows)
           and all(any((" " + r).lstrip("| ").startswith(law + " | 内容 | ") for r in tr_rows)
                   for law in ("青苗法", "募役法（免役法）", "方田均税法")), repr(tr_rows)[:300])
@@ -229,7 +229,7 @@ else:
 check("without <base href> the base is the page's address",
       engines.page_base("<p>x</p>", "https://example.org/a/b") == "https://example.org/a/b", "")
 # html2text's default wrote what a page gives as an entity in ASCII: Emol's `anunci&oacute;` was "anuncio" in page.md, and
-# the block rule put each accentless paragraph back beside the extractor's (KNOWN-ISSUES 434). The page's own letters,
+# the block rule put each accentless paragraph back beside the extractor's. The page's own letters,
 # dashes, quotes and signs now; a non-breaking space stays the space html2text wrote (by its name or its number), a bidi
 # mark the nothing, and a U+00A0 the page writes in a <pre> the U+00A0 it was
 ENTITIES = ("<p>anunci&oacute; &uuml;ber caf&#233; &mdash; &rsquo;q&rsquo; &ldquo;w&rdquo; &copy; 2026 &rarr; x&middot;y "
@@ -256,22 +256,22 @@ ACCENTS_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>La Rese
                 "2026 El Diario</footer></body></html>")
 if importlib.util.find_spec("html2text"):
     md = engines.html2text_full(ENTITIES)
-    check("434: page.md keeps a page's letters, dashes, quotes and signs written as entities (anunci&oacute; is anunció, "
+    check("page.md keeps a page's letters, dashes, quotes and signs written as entities (anunci&oacute; is anunció, "
           "not anuncio); a non-breaking space stays a space and a bidi mark nothing, as before",
           all(s in md for s in ENTITY_KEPT), ascii(md))
     import siteapi                                           # noqa: E402
     frag = siteapi.md(ENTITIES)
-    check("434: ... and so does a site API's post, which html2text writes too", all(s in frag for s in ENTITY_KEPT),
+    check("... and so does a site API's post, which html2text writes too", all(s in frag for s in ENTITY_KEPT),
           ascii(frag))
     if importlib.util.find_spec("readability"):
         rt = engines.readability_text(ACCENTS_PAGE, "https://example.org/eco/fed")
-        check("434: ... and readability's text, which html2text writes", "anunció" in rt and "inflación" in rt
+        check("... and readability's text, which html2text writes", "anunció" in rt and "inflación" in rt
               and "anuncio que" not in rt, ascii(rt[:160]))
     else:
-        check.skip("434: ... and readability's text, which html2text writes", "no readability here")
+        check.skip("... and readability's text, which html2text writes", "no readability here")
     # html2text writes a space before a character written as an entity when it follows text inside emphasis: a page
-    # that writes its accents so had `**Felipe Oyarz ún**` in page.md (emol.com, STRESS-FINDINGS 89), an English one
-    # `**don ’t**`, a page of numbered letters `**П ривет**` (KNOWN-ISSUES 469; older than row 434, which made the
+    # that writes its accents so had `**Felipe Oyarz ún**` in page.md (emol.com), an English one
+    # `**don ’t**`, a page of numbered letters `**П ривет**` (older than unicode_snob, which made the
     # letter right). A letter, a quote, a dash or a soft hyphen written as an entity is the character itself before
     # html2text reads the page; `&lt;`, `&amp;`, a non-breaking space and an ASCII character by its number stay its
     EMPH = ("<p><b>Felipe Oyarz&uacute;n</b>, <em>ni&ntilde;o</em>, <strong>caf&#233;</strong>, <i>&Eacute;tat</i>, "
@@ -282,15 +282,15 @@ if importlib.util.find_spec("html2text"):
         "<p><b>a &lt; b &amp; c</b> <b>x&nbsp;y</b> <b>5&#42;3</b></p>",
         "<p><a href='/x?a=1&amp;b=2' title='caf&eacute;'>caf&eacute;</a> z&lrm;w e&#8206;f</p>",
         "<pre>caf&eacute; &lt;b&gt; x&#160;y</pre>")]
-    check("469: a letter, a quote, a dash or a soft hyphen written as an entity inside emphasis stands in its word, no "
+    check("a letter, a quote, a dash or a soft hyphen written as an entity inside emphasis stands in its word, no "
           "space before it; `&lt;`, `&amp;`, a non-breaking space, a bidi mark and `&#42;` are written as before",
           all(s in em for s in ("**Felipe Oyarzún**", "_niño_", "**café**", "_État_", "**don’t**", "**It’s**",
                                 "**Привет**", "**x—y**", "**«mot»**", "**Donau\xaddampf**", "**aéb**"))
           and same == ["**a < b & c** **x  y** **5 *3**", '[café](/x?a=1&b=2 "café") zw ef', "café <b> x\xa0y"],
           "%s | %s" % (ascii(em), ascii(same)))
 else:
-    check.skip("434: page.md keeps a page's letters, dashes, quotes and signs written as entities", "no html2text here")
-# Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph (STRESS-FINDINGS 44);
+    check.skip("page.md keeps a page's letters, dashes, quotes and signs written as entities", "no html2text here")
+# Wanderlog's question: `<h1><div>...</div></h1>` came as a lone `#` and the question as a paragraph;
 # html2text writes the same lone `#` for an empty heading, whose next line is no heading's (welt.de's paragraph)
 QUESTION = ("<!doctype html><html><head><meta charset='utf-8'><title>Q</title></head><body><main><h1 class='q'>"
             "<div class='mt-1'>QUESTION-TITLE What is the best way from the airport to the city?</div></h1><p>"
@@ -301,7 +301,7 @@ EMPTY_HEADS = ("<h2></h2>", "<h2><span class='icon'></span></h2>",
                "<h1><svg viewBox='0 0 10 10'><path d='M0 0h10v10z'/></svg></h1>", "<h3><a id='top'></a></h3>")
 if importlib.util.find_spec("html2text"):
     md = engines.html2text_full(QUESTION)
-    check("421: page.md: a heading whose words stand in a block element inside it is one heading line",
+    check("page.md: a heading whose words stand in a block element inside it is one heading line",
           re.search(r"(?m)^# QUESTION-TITLE What is the best way", md) is not None and not re.search(r"(?m)^#\s*$", md),
           repr(md[:120]))
     promoted = []
@@ -313,7 +313,7 @@ if importlib.util.find_spec("html2text"):
     check("... an empty heading (an icon, a logo, an anchor) before a paragraph leaves the paragraph a paragraph",
           not promoted, str(promoted))
 else:
-    check.skip("421: page.md: a heading whose words stand in a block element inside it is one heading line",
+    check.skip("page.md: a heading whose words stand in a block element inside it is one heading line",
                "no html2text")
 unwrap = getattr(engines, "headings_unwrapped", lambda s: None)
 odd = "<h2>open<p>x</p><h3>A<div>B</div></h3><p>text</p>"
@@ -321,10 +321,10 @@ check("... the unwrapping is linear and keeps a heading left open as it is",
       unwrap("<h2><div>A</div><br>B</h2>") == "<h2>A  B</h2>" and unwrap(odd) == "<h2>open<p>x</p><h3>A B</h3><p>text</p>"
       and unwrap("<h1>" * 3000 + "x") == "<h1>" * 3000 + "x", "%r" % (unwrap(odd),))
 
-# ------------------------------------------------ the rewrites before the extractors, in one pass (KNOWN-ISSUES 450)
+# ------------------------------------------------ the rewrites before the extractors, in one pass
 # A lazy group of their patterns ran to the page's end from every opening never closed, the square of such openings:
 # 16 000 unclosed <noscript> held a read 8 s before defuddle (image_spans_kept), `<a ` with no `>` 4.5 s
-# (variants_shown), <!-- 4.7 s before trafilatura (cell_divs_unwrapped) - the review of 0.5.4's first part, M2 -, and
+# (variants_shown), <!-- 4.7 s before trafilatura (cell_divs_unwrapped), and
 # so did the visible text's comments and tags (every read weighs it), the crude text's, the chrome rule's pictures, an
 # SVG's labels in a text, a Lake document's cards and its host. One pass each; each finds what its pattern found
 import random                                                # noqa: E402
@@ -420,7 +420,7 @@ for label, old, new in SCANS:
     bad = [x for x in SCAN_SAMPLES + ["".join(SCAN_SAMPLES)] if not same(x)]
     if bad:
         differ.append("%s on %r" % (label, bad[0][:60]))
-check("450: the one-pass scans find what their patterns found, on 40 samples and 600 made of their pieces",
+check("the one-pass scans find what their patterns found, on 40 samples and 600 made of their pieces",
       not differ, "; ".join(differ)[:300])
 SPAN_PAGE, CELL_PAGE = "<p><span><img src='a.png'> Kimi</span></p>", "<table><tr><td><div><a href='/x'>x</a></div></td></tr></table>"
 LINEAR_M2 = [("image_spans_kept, <!--", readpage_m.image_spans_kept, lambda n: SPAN_PAGE + "<!--x " * n),
@@ -433,8 +433,7 @@ LINEAR_M2 = [("image_spans_kept, <!--", readpage_m.image_spans_kept, lambda n: S
              ("cell_divs_unwrapped, <!--", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<!--x " * n),
              ("cell_divs_unwrapped, `<td ` with no `>`", engines.cell_divs_unwrapped, lambda n: CELL_PAGE + "<td " * n),
              # every open span was marked at each run of words and each picture, a stack as deep as the page's unclosed
-             # spans; a short form's text was read again for each class value before its `>` (the review of 0.5.4's
-             # third part, m1)
+             # spans; a short form's text was read again for each class value before its `>`
              ("image_spans_kept, <span> never closed, words in each", readpage_m.image_spans_kept,
               lambda n: "<img src='a.png'>" + "<span>x " * n),
              ("image_spans_kept, <span><img> never closed", readpage_m.image_spans_kept,
@@ -456,10 +455,10 @@ for name, cases in (("image_spans_kept, variants_shown and cell_divs_unwrapped",
                     ("the visible and the crude text, the chrome rule's pictures, an SVG in a text and a Lake document",
                      LINEAR_MORE)):
     lin = [(label, linear_time(fn, make, 1000)) for label, fn, make in cases]
-    check("450: n openings never closed take linear time in %s" % name, all(ok for _, (ok, _s) in lin),
+    check("n openings never closed take linear time in %s" % name, all(ok for _, (ok, _s) in lin),
           " | ".join("%s: %s" % (label, said) for label, (ok, said) in lin if not ok) or "linear")
 # ... and counted, not timed, the same on any machine: the lines of the skill's code that run and the characters of
-# the page that a slice or a find reads, at n and 4n (the review of 0.5.4's third part, its method). A stack walked at
+# the page that a slice or a find reads, at n and 4n. A stack walked at
 # every tag and a text read again for every class value grow with the square whatever a machine's speed; a look of a
 # pattern is C's own and only the timed check sees it
 WORK, SKILL_DIR, IN_SKILL = [0], os.path.normcase(os.path.join(os.path.dirname(HERE), "scripts")) + os.sep, {}
@@ -511,11 +510,11 @@ def counted_linear(fn, make, n=250):
 
 
 counted = [(label, counted_linear(fn, make)) for label, fn, make in LINEAR_M2 + LINEAR_MORE]
-check("450: ... and counted, not timed: the lines run and the characters read at n and 4n are linear in each of them",
+check("... and counted, not timed: the lines run and the characters read at n and 4n are linear in each of them",
       all(ok for _, (ok, _s) in counted), " | ".join("%s: %s" % (label, said) for label, (ok, said) in counted
                                                      if not ok) or "linear")
 
-# ------------------------------------------------ tabs, collapsed sections and selects (KNOWN-ISSUES 256-258)
+# ------------------------------------------------ tabs, collapsed sections and selects
 # a tab set's labels were dropped with the buttons that hold them, and a hidden panel came with no word of it or
 # not at all: each is a marker now, its state and its name, a hidden panel's text under its own
 import answer                                                # noqa: E402
@@ -549,7 +548,7 @@ TABS = ("<!doctype html><html><head><meta charset='utf-8'><title>Rate limits</ti
         "month, and the invoice comes by mail on the first working day after the month ends.</p></div>"
         "<p><label for='region'>Region</label> <select id='region'><option>US</option><option selected>EU</option>"
         "<option>APAC</option></select></p>"
-        # a site's language switcher, every option a language by its lang (the WHO's, STRESS-FINDINGS 35)
+        # a site's language switcher, every option a language by its lang (the WHO's)
         "<p><select onChange='openLink(value)'><option value='' selected='selected'>- Select language -</option>"
         "<option lang='ar' value='ar'>العربية</option><option lang='fr' value='fr'>français</option>"
         "<option lang='ru' value='ru'>русский</option></select></p>"
@@ -633,7 +632,7 @@ else:
           tabs.mark(plain)[0] == plain, tabs.mark(plain)[1]["counts"])
     # an accordion that leaves several sections open: EUR-Lex's law stood in the third of three open Bootstrap
     # sections (`role=tab` headings, `panel-collapse collapse in`), counted hidden and over 4 KB - its words went to
-    # page.md and 552 of 57 000 stayed in the text (KNOWN-ISSUES 461)
+    # page.md and 552 of 57 000 stayed in the text
     LAW = " ".join("Article %d The controller shall implement measures to ensure the processing is lawful." % i
                    for i in range(1, 80))
     for multi, cls in ((" aria-multiselectable='true'", "panel-collapse collapse in"),
@@ -648,7 +647,7 @@ else:
                + "<div class='panel'><div role='tab' id='h9'>Closed</div><div class='panel-collapse collapse' "
                  "role='tabpanel' aria-labelledby='h9'><p>CLOSED-PANEL</p></div></div></div></main></body></html>")
         m_acc, i_acc = tabs.mark(acc)
-        check("461: an accordion's open sections (%s) are shown: the law stays in the text, no marker calls it "
+        check("an accordion's open sections (%s) are shown: the law stays in the text, no marker calls it "
               "hidden" % (cls.split()[-1] + (", aria-multiselectable" if multi else "")),
               "LAW-TEXT" in m_acc and "Article 79" in m_acc and not i_acc["counts"]["long"]
               and not any("hidden" in k and "Text" in k for k in i_acc["seen"])
@@ -656,7 +655,7 @@ else:
               "%s %s" % (i_acc["counts"], i_acc["seen"]))
     # an accordion whose closed panels carry no class to say so - a script and a stylesheet fold them - read every
     # section open when multiselectable, and its first alone when not, the open one hidden: its headings' aria-expanded
-    # says which (the review of 0.5.4's first part, M4; KNOWN-ISSUES 452)
+    # says which
 
     def accordion(multi, expanded, classes):
         return ("<html><body><main><h1>An act</h1><div class='panel-group' role='tablist'%s>" % multi + "".join(
@@ -676,25 +675,25 @@ else:
         (" aria-multiselectable='true'", None, ["panel-collapse collapse in"] * 3),
         (" aria-multiselectable='true'", None, ["accordion-collapse collapse", "accordion-collapse collapse",
                                                 "accordion-collapse collapse show"]))]
-    check("452: an accordion's headings that say which section is open (aria-expanded) are believed: the third shown, "
+    check("an accordion's headings that say which section is open (aria-expanded) are believed: the third shown, "
           "multiselectable or not, none when all say closed; where none says, the classes decide as before",
           got_acc == [[HID, HID, "shown"], [HID, HID, "shown"], [HID, HID, HID], ["shown"] * 3,
                       [HID, HID, "shown"]], str(got_acc))
     # ... but a panel's own collapse class is what a stylesheet shows: toggles that keep a template's
     # aria-expanded="false" over panels the server opened (`collapse in`) hid every section, and a long one went to
-    # page.md - EUR-Lex's failure again (the review of 0.5.4's third part, m3). aria decides for a panel with no such class
+    # page.md - EUR-Lex's failure again. aria decides for a panel with no such class
     got_cls = [states(accordion(m, e, c)) for m, e, c in (
         (" aria-multiselectable='true'", ["false"] * 3, ["panel-collapse collapse in"] * 3),
         ("", ["false", "true", "false"], ["panel-collapse collapse in"] * 3),
         (" aria-multiselectable='true'", ["true"] * 3, ["collapse", "collapse show", "collapse"]),
         (" aria-multiselectable='true'", ["false", "false", "true"], ["panel-collapse collapse in", "", ""]))]
-    check("452: a panel's own collapse class decides over its heading's aria-expanded: `collapse in` under a stale "
+    check("a panel's own collapse class decides over its heading's aria-expanded: `collapse in` under a stale "
           "`false` is open, `collapse` under `true` closed; aria decides for a panel with no such class",
           got_cls == [["shown"] * 3, ["shown"] * 3, [HID, "shown", HID], ["shown", HID, "shown"]], str(got_cls))
     # a tab list that holds its own panel: ESPN's standings wrap the four `role="tab"` items (links to the other views,
     # in a <nav>) and the one `role="tabpanel"`, which holds both tables, in one `role="tablist"` element. No tab names
     # its panel, one panel is not four, and the list was replaced whole by the markers: the tables were in neither
-    # content.md nor page.md, under `[tab · shown · Standings]` (KNOWN-ISSUES 466; STRESS-FINDINGS 74)
+    # content.md nor page.md, under `[tab · shown · Standings]`
     ESPN = ("<html><body><main><h1>NBA Standings 2026-27</h1><div class='tabs__wrapper' role='tablist'><nav "
             "class='tabs__nav'><ul class='tabs__list'>" + "".join(
                 "<li class='tabs__list__item' role='tab' aria-selected='%s' title='%s'><a href='/nba/standings%s'>%s</a>"
@@ -706,7 +705,7 @@ else:
             "</section></div></div><p>After the list.</p></main></body></html>")
     m_espn, i_espn = tabs.mark(ESPN)
     md_espn = tabs.unescape_markers(engines.html2text_full(m_espn))
-    check("466: a tab list that holds its own panel keeps it: the lone panel is the selected tab's, its marker heads "
+    check("a tab list that holds its own panel keeps it: the lone panel is the selected tab's, its marker heads "
           "the panel, and the other tabs are their markers",
           "STANDINGS-ROW Philadelphia 76ers" in md_espn
           and -1 < md_espn.find("[tab · shown · Standings]") < md_espn.find("STANDINGS-ROW")
@@ -719,23 +718,23 @@ else:
            "the first panel.</p></div><div role='tabpanel'><p>PANEL-B the words of the second panel.</p></div></div>"
            "</main></body></html>")
     md_two = tabs.unescape_markers(engines.html2text_full(tabs.mark(TWO)[0]))
-    check("466: ... a list that holds panels no tab claims has its tabs replaced, not itself: the panels' words stay",
+    check("... a list that holds panels no tab claims has its tabs replaced, not itself: the panels' words stay",
           "PANEL-A" in md_two and "PANEL-B" in md_two and md_two.count("[tab ·") == 3, repr(md_two[:300]))
     # ... and a lone panel inside the list that a tab elsewhere names is the other widget's: kept, and marked once
-    # (the review of 0.5.4's ninth part: it was the other list's `shown` and this list's too)
+    # (it was the other list's `shown` and this list's too)
     OTHER = ("<html><body><main><h1>Guide</h1><div role='tablist'><button role='tab' aria-selected='true' "
              "aria-controls='op'>Other</button><button role='tab' aria-controls='op2'>Other two</button></div>"
              "<div role='tabpanel' id='op2' hidden><p>OTHER-TWO words.</p></div><div role='tablist'><button role='tab' "
              "aria-selected='true'>Tab 1</button><button role='tab'>Tab 2</button><div role='tabpanel' id='op'>"
              "<p>OTHER-PANEL the words of the other widget's panel.</p></div></div></main></body></html>")
     md_other = tabs.unescape_markers(engines.html2text_full(tabs.mark(OTHER)[0]))
-    check("466: ... a panel inside the list that a tab elsewhere names is that widget's: its words stay, under one "
+    check("... a panel inside the list that a tab elsewhere names is that widget's: its words stay, under one "
           "marker, the other list's",
           "OTHER-PANEL" in md_other and md_other.count("· shown · Other]") == 1
           and "[tab · shown · Tab 1]" not in md_other.split("OTHER-PANEL")[0].split("· shown · Other]")[-1],
           repr(md_other[:400]))
     # ... the page's tabs are walked for that once, when the first such list asks: every list walked the whole page,
-    # the lists times its elements (the review of 0.5.4's tenth part). Each list in a section of its own, so that
+    # the lists times its elements. Each list in a section of its own, so that
     # the search for its panels stays in it
 
     def lone_lists(n):
@@ -744,14 +743,14 @@ else:
             "</button><div role='tabpanel'><p>words %d</p></div></div></section>" % (i, i, i) for i in range(n))
             + "</main></body></html>")
     ok, said = linear_time(tabs.mark, lone_lists, 200)
-    check("466: ... and a page of lists that each hold a lone panel is marked in linear time", ok, said)
+    check("... and a page of lists that each hold a lone panel is marked in linear time", ok, said)
     # a collapsed section that holds only links lost them: statistik.at's "Historische Daten", two .ods files, came as
     # a heading with nothing under it and no marker - its region is links by half or more, which the rule took for a
-    # menu folded away, and defuddle drops the site's file lists (KNOWN-ISSUES 339). A toggle that heads no heading
+    # menu folded away, and defuddle drops the site's file lists. A toggle that heads no heading
     # and folds away links (a share menu) is still no section
     marked_f, finfo = tabs.mark(FILES)
     mdf = tabs.unescape_markers(engines.html2text_full(marked_f))
-    check("339: an accordion's section whose region is a list of files is a section: its marker in its heading",
+    check("an accordion's section whose region is a list of files is a section: its marker in its heading",
           "### [section · hidden, but extracted · Historische Daten]" in mdf
           and "Basis 2015" in " ".join(finfo.get("links") or []),
           "%s | %s" % ([ln for ln in mdf.split("\n") if "Historische Daten" in ln][:1], finfo.get("links")))
@@ -765,7 +764,7 @@ else:
         out_f = "TypeError: %s" % e
     a, b, c = (out_f.find("[section · hidden, but extracted · Historische Daten]"),
                out_f.find("VPI_1977_bis_2025.ods"), out_f.find("3_HVPI_2015.ods"))
-    check("339: the block rule puts such a section's links back under its marker, when the extractor dropped them",
+    check("the block rule puts such a section's links back under its marker, when the extractor dropped them",
           0 <= a < b < c and out_f.find("FILES-AFTER") > c, "%s | %s" % ((a, b, c), out_f[:120]))
     # a section's or a panel's tree walked from the head of a list took 11.5 s for 80 000 items (a fast machine),
     # a minute on a weak laptop: the read's whole time, spent before any extractor ran
@@ -798,7 +797,7 @@ else:
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
       "scripts change what a reader sees after the first paint. ")
 
-# ------------------------------------------------ the site's chrome before the text (KNOWN-ISSUES 337)
+# ------------------------------------------------ the site's chrome before the text
 # trafilatura keeps a <template>'s words (GitHub's "{{ message }}"), and the block rule put back a site search's hint
 # of 29 words from page.md, before the text's first block: they stood first in content.md. A hidden notice of 27 words
 # is the page's: nothing leaves the text for being hidden (the maintainer's principle, 2026-11-30). Each paragraph its
@@ -838,7 +837,7 @@ CHROME_ARTICLE = ("<!doctype html><html><head><meta charset='utf-8'><title>Story
                   "<nav><a href='/'>Home</a> <a href='/news'>News</a> <a href='/sport'>Sport</a></nav></header>"
                   "<div class='post'><header class='post-header'><h1>The bridge</h1><p>" + STANDFIRST + "</p></header>"
                   "<p>" + POST1 + "</p><p>" + POST2 + "</p></div></body></html>")
-# ------------------------------------------------ code as the page's <pre> has it (KNOWN-ISSUES 356)
+# ------------------------------------------------ code as the page's <pre> has it
 # trafilatura 2.0 (the newest a Python 3.9 installs) writes every code line flush left and makes a <pre> with no <code>
 # one line; defuddle trims a block's first line and dedents the rest (git's diagrams) and writes a tab as four spaces
 CODE_WHY = ("The examples below come from the guide's own pages, and each keeps its spaces, which in Python and in a "
@@ -874,7 +873,7 @@ def code_blocks(md):
 
 
 if not hasattr(blockrule, "code_lines"):
-    check("356: a code block's lines as the page's <pre> has them (blockrule.code_lines)", False, "no code_lines")
+    check("a code block's lines as the page's <pre> has them (blockrule.code_lines)", False, "no code_lines")
 else:
     # trafilatura 2.0's text of CODE_PAGE, as it comes
     flat = "\n\n".join(["# Code", "CODE-INTRO " + CODE_WHY, "```\n" + "\n".join(x.strip() for x in PRES[0]) + "\n```",
@@ -882,7 +881,7 @@ else:
                         "```\n" + "\n".join(x.strip() for x in PRES[2]) + "\n```", "CODE-PLAIN " + CODE_WHY,
                         "for i in range(3): print(i)", "CODE-END " + CODE_WHY])
     got, n = blockrule.code_lines(flat, CODE_PAGE)
-    check("356: code that lost its indent and a <pre> made one line come back as the page's <pre> has them, tabs and "
+    check("code that lost its indent and a <pre> made one line come back as the page's <pre> has them, tabs and "
           "all; the prose around stays", code_blocks(got) == [PRES[0], PRES[1], PRES[2], PRES[3]] and n == 4
           and got.count("CODE-") == 5, "%d: %r" % (n, code_blocks(got)))
     check("... a text whose code is the page's already is left as it is",
@@ -898,7 +897,7 @@ else:
           blockrule.code_lines(indented, CODE_PAGE) == (indented, 0)
           and blockrule.code_lines(listed, CODE_PAGE) == (listed, 0), "")
     # a page of <pre> tags never closed: each looked for its </pre> to the page's end, 2 000 of them in 94 KB 0.65 s,
-    # MAX_HTML's 3 MB minutes (the review of 0.5.2, M5); the <pre>s that are closed are read as before
+    # MAX_HTML's 3 MB minutes; the <pre>s that are closed are read as before
     t_pre = time.perf_counter()
     unclosed = blockrule.pre_texts("<p>An article.</p>" + "<pre>x = 1" * 20000)
     t_pre = time.perf_counter() - t_pre
@@ -907,7 +906,7 @@ else:
           not unclosed and t_pre < 1.0 and mixed == [["a", "  b"], ["cd"], ["f"]],
           "%.2f s %r" % (t_pre, mixed))
     # a <pre>'s comments and tags went by `(?s)<!--.*?-->|<[^>]+>`, whose lazy group ran to the block's end for every
-    # `<!--` never closed (the merge review 3 of 0.5.3): one scan now, the same text - linear by a ratio, never seconds
+    # `<!--` never closed: one scan now, the same text - linear by a ratio, never seconds
     old_pre_tag = re.compile(r"(?s)<!--.*?-->|<[^>]+>")
     insides = ["a<!-- b -->c<!-- d", "<span>e</span>f<", "g<!-->h-->i", "<>j<k<l>m", "n<!---->o<!-- p >q", "r<!--s"]
     untag = getattr(blockrule, "_untagged", None)
@@ -915,18 +914,18 @@ else:
     check("... a <pre>'s comments never closed are read in linear time, and its comments and tags go as before",
           ok and untag is not None and all(untag(x) == old_pre_tag.sub("", x) for x in insides), said)
     # trafilatura 2.2 writes the next paragraph on the line after a closing fence: the code and the paragraph were one
-    # block, which the code check did not take (STRESS-FINDINGS 48)
+    # block, which the code check did not take
     glued = flat.replace("\n```\n\nCODE-DIAGRAM", "\n```\nCODE-DIAGRAM").replace("\n```\n\nCODE-PLAIN", "\n```\nCODE-PLAIN")
     apart = getattr(blockrule, "fences_apart", lambda s: s)(glued)
     got3, n3 = blockrule.code_lines(apart, CODE_PAGE)
-    check("417: a paragraph on the line after a closing fence is a block of its own: the code check takes the code, "
+    check("a paragraph on the line after a closing fence is a block of its own: the code check takes the code, "
           "the paragraph stays as it was", glued != flat and code_blocks(got3) == [PRES[0], PRES[1], PRES[2], PRES[3]]
           and n3 == 4 and got3.count("CODE-") == 5 and "```\n\nCODE-DIAGRAM" in got3, "%d: %r" % (n3, code_blocks(got3)))
     check("... a text whose fences have their blank lines is left as it is, and so is the code inside a fence",
           getattr(blockrule, "fences_apart", lambda s: None)(flat) == flat
           and getattr(blockrule, "fences_apart", lambda s: None)("```\na\n```\n") == "```\na\n```\n", "")
     # a docs page about Markdown shows a fence inside a longer one: CommonMark closes a fence only on a line of its own
-    # character, as many or more, and nothing else (the critical review)
+    # character, as many or more, and nothing else
     shown = {"a four-backtick block showing a fence": "Write it so:\n\n````markdown\n```python\nprint(1)\n```\n````\n\nDone.",
              "a ~~~ block showing a ``` fence": "Write it so:\n\n~~~\n```\nprint(1)\n```\n~~~\n\nDone.",
              "a code line that starts ```python": "Shell:\n\n```\n```python is how a fence opens\nnext line\n```\n"}
@@ -936,7 +935,7 @@ else:
           not moved and blockrule.blocks(nested) == [nested[:nested.index("\n\nAfter")], "After."]
           and len(blockrule.blocks("```x``` is inline code\n\nNext.")) == 2, "%s | %r" % (moved, blockrule.blocks(nested)))
 
-# ------------------------------------------------ a price card's lines (KNOWN-ISSUES 335)
+# ------------------------------------------------ a price card's lines
 # trafilatura kept Shockbyte's plans as headings and dropped each card's short lines - its memory, its price - and the
 # block rule put back only prose of 25 words or more, code, tables and figures: `## Dirt`, `## Sand` with nothing under
 CARDS = (("Dirt", "1GB RAM", "$3.99$1.59/Monthly"), ("Sand", "2GB RAM", "$7.99$3.19/Monthly"),
@@ -966,7 +965,7 @@ def under(text, name, line):
 
 text ="\n\n".join(["# Minecraft hosting", CARDS_INTRO] + ["## " + c[0] for c in CARDS] + ["## Questions", CARDS_END])
 got, info = blockrule.restore(text, cards_md())
-check("335: headings the text keeps empty, three of them, take back their cards' lines with a figure, each under its own "
+check("headings the text keeps empty, three of them, take back their cards' lines with a figure, each under its own "
       "heading; the order button stays out",
       all(under(got, n, ram) and under(got, n, price) and under(got, n, "60% Off For Life") for n, ram, price in CARDS)
       and "Order now" not in got and got.count("60% Off For Life") == 3 and info["restored"] == 9,
@@ -992,15 +991,15 @@ CARDS_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Hosting</
 
 try:
     import sitechrome                                        # noqa: E402
-except ImportError:                                          # the module came with KNOWN-ISSUES 337
+except ImportError:
     sitechrome = None
 if sitechrome is None:
-    check("337: the site's chrome before the text goes (sitechrome.lead)", False, "no sitechrome module")
+    check("the site's chrome before the text goes (sitechrome.lead)", False, "no sitechrome module")
 else:
     body_md = "\n\n".join([REPO1, REPO2])
     got, info = sitechrome.lead("\n\n".join(["{{ message }}", NOTICE, body_md]), CHROME_FLASH, "https://example.org/")
-    check("337: a template's block before the text goes; a hidden element's stays, the page's own (nothing leaves the "
-          "text for being hidden: the maintainer's principle; the review of 0.5.3's wave B, M5)",
+    check("a template's block before the text goes; a hidden element's stays, the page's own (nothing leaves the "
+          "text for being hidden: the maintainer's principle)",
           got == "\n\n".join([NOTICE, body_md]) and info["blocks"] == 1 and info["words"] == 3
           and info["bytes"] == len("{{ message }}\n\n".encode("utf-8")), "%s | %r" % (info, got[:60]))
     got, info = sitechrome.lead("\n\n".join([HINT, "# Consumer prices", PRICES1, PRICES2]), CHROME_SEARCH)
@@ -1030,10 +1029,9 @@ else:
     text = "\n\n".join(["## wolkig (Deutsch)", body_md])
     check("... a heading of the page's that its table of contents repeats stays, though a link inside it breaks its "
           "literal", sitechrome.lead(text, toc)[0] == text, "%r" % sitechrome.lead(text, toc)[0][:40])
-    # NIH's "NIH Websites Are Changing" on every PMC page: a region labelled Alert outside the article (STRESS-FINDINGS
-    # 44). A label is no kind of chrome: the kind took no measured page (PMC's region stands after the .gov banner, which
-    # stops the trim), and it took a status page's region labelled Alerts, today's incidents (the merge review 2 of
-    # 0.5.3, M2) - a labelled region is the page's
+    # NIH's "NIH Websites Are Changing" on every PMC page: a region labelled Alert outside the article. A label
+    # is no kind of chrome: the kind took no measured page (PMC's region stands after the .gov banner, which stops the
+    # trim), and it took a status page's region labelled Alerts, today's incidents - a labelled region is the page's
     alert = ("<!doctype html><html><head><meta charset='utf-8'><title>Article</title></head><body><section "
              "class='usa-banner'><p>An official website</p></section><div class='ncbi-alerts' role='region' "
              "aria-label='Alert'><h3>ALERT-HEAD Websites Are Changing</h3><ul><li><a href='/u'>Get the latest updates"
@@ -1041,16 +1039,16 @@ else:
              "</main></body></html>")
     text = "\n\n".join(["### ALERT-HEAD Websites Are Changing", "  * [Get the latest updates](/u)", "# Article", body_md])
     got, info = sitechrome.lead(text, alert)
-    check("423: a region labelled Alert, outside the article, is the page's: no label is a kind of chrome",
+    check("a region labelled Alert, outside the article, is the page's: no label is a kind of chrome",
           got == text and info["blocks"] == 0, "%s | %r" % (info, got[:60]))
     inside = alert.replace("<main><article><h1>Article</h1>", "<main><article><h1>Article</h1><div role='status'>"
                                                               "<p>STATUS-NOTE the article was updated today.</p></div>")
     text = "\n\n".join(["STATUS-NOTE the article was updated today.", "# Article", body_md])
     check("... one inside the article is the article's", sitechrome.lead(text, inside)[0] == text, "")
 
-# ------------------------------------------------ a site's notice before the text (KNOWN-ISSUES 423, by design)
+# ------------------------------------------------ a site's notice before the text (by design)
 # nature.com's "grade C" banner ("You are using a browser version with limited support for CSS"), which its framework's
-# `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did (STRESS-FINDINGS 31, 44). A kind of
+# `u-hide` hides, began the text, and GOG's "you're using an outdated browser" did. A kind of
 # chrome for such notices took GOG's banner alone on 1 599 saved texts, and three rounds of review found it taking a
 # story's own lede: the maintainer's call (2026-11-30) - one or two sites' chrome is not trimmed, and the notice stays
 # in the text, as a tab's or a details' hidden text does
@@ -1082,7 +1080,7 @@ if sitechrome is not None:
                         "[tab · hidden, but extracted · Data]", "PANEL-TWO the second tab's words, hidden until its "
                         "tab is pressed: the columns of each table and what they mean.", REPO2])
     got, info = sitechrome.lead(text, BANNER_PAGE)
-    check("423: a notice about the visitor's browser before the text stays (nature.com's \"grade C\" banner): the text "
+    check("a notice about the visitor's browser before the text stays (nature.com's \"grade C\" banner): the text "
           "is whole", got == text and info["blocks"] == 0, "%s | %r" % (info, got[:50]))
     check("... and every tab the skill marks stays, the hidden one's words with it", all(
         w in got for w in ("[tab · shown · Summary]", "PANEL-ONE", "[tab · hidden, but extracted · Data]", "PANEL-TWO")),
@@ -1097,7 +1095,7 @@ if sitechrome is not None:
                         "year since it was released, and the sites you use stop testing it.", REPO1])
     check("... a post about outdated browsers, its h1 with it, is the page's", sitechrome.lead(text, ABOUT)[0] == text,
           "%r" % sitechrome.lead(text, ABOUT)[0][:60])
-    # the critical review: on a page with no <main> a help article's first step and a weather page's warning were taken
+    # on a page with no <main> a help article's first step and a weather page's warning were taken
     step = ("STEP-ONE First, update your browser to the latest version: an old one lacks the codecs the player needs.")
     steps = ("STEP-TWO Clear the cache from the settings page, then close every window and open the player again; most "
              "stutters stop there. STEP-THREE If they do not, turn off hardware acceleration in the settings.")
@@ -1115,7 +1113,7 @@ if sitechrome is not None:
           "region are the page's own, with no <main> too", sitechrome.lead(text, help_page)[0] == text
           and sitechrome.lead(text2, weather)[0] == text2,
           "%r | %r" % (sitechrome.lead(text, help_page)[0][:40], sitechrome.lead(text2, weather)[0][:40]))
-    # the merge review of 0.5.3 (M1): with no <main>, a course page's region labelled Announcements and a status page's
+    # with no <main>, a course page's region labelled Announcements and a status page's
     # labelled Notifications (today's incidents) went as a site's notice, and a news story's lede about a browser's end
     # went as a notice about the visitor's browser - each the page's first block, with defuddle (the h1 left out)
     ann = ("ANN-ONE Week 3: the seminar moves to room 112 on Thursday. ANN-TWO The first essay is due on 14 October; "
@@ -1131,10 +1129,10 @@ if sitechrome is not None:
                    "incidents</h2><p>" + REPO1 + "</p><p>" + REPO2 + "</p></div></body></html>")
     text = "\n\n".join([ann, "## About the course", REPO1, REPO2])
     text2 = "\n\n".join([inc, "## Past incidents", REPO1, REPO2])
-    check("423: a region labelled Announcements or Notifications, with no <main>, is the page's",
+    check("a region labelled Announcements or Notifications, with no <main>, is the page's",
           sitechrome.lead(text, course)[0] == text and sitechrome.lead(text2, status_page)[0] == text2,
           "%r | %r" % (sitechrome.lead(text, course)[0][:40], sitechrome.lead(text2, status_page)[0][:40]))
-    # the merge review 2 (M2): a status page's incidents in a region labelled Alerts, and a course's own notice in one
+    # a status page's incidents in a region labelled Alerts, and a course's own notice in one
     # labelled Notice - with no <main>, the page's first block - are the page's too
     alerts_page = status_page.replace("aria-label='Notifications'", "aria-label='Alerts'")
     note = ("NOTE-ONE The exam of 12 December moves to the Great Hall; bring your student card and a pen. NOTE-TWO The "
@@ -1154,7 +1152,7 @@ if sitechrome is not None:
            sitechrome.lead(text, news % ("<div class='lede'><p>%s</p></div>" % lede))[0]]
     check("... a news story's lede about a browser's end, before its first heading, is the story's: a paragraph, or a "
           "paragraph's box no banner marks", got == [text, text], "%r" % [g[:30] for g in got])
-    # the merge review 2 (M2): the story's title and lede in a box classed hero-banner - a banner by its class - went as a
+    # the story's title and lede in a box classed hero-banner - a banner by its class - went as a
     # notice. A box that holds the page's <title> (its longest part, a site's name after "|" left out) is the page's own,
     # as one that holds the h1 is
     hero = ("<!doctype html><html><head><meta charset='utf-8'><title>%s</title></head><body><div class='hero-banner'><div "
@@ -1171,7 +1169,7 @@ if sitechrome is not None:
     got, info = sitechrome.lead(text, closer)
     check("... a notice about the visitor's browser that a close control marks as a banner stays too",
           got == text and info["blocks"] == 0, "%s | %r" % (info, got[:40]))
-    # the merge review 3 (M2): the hero's lede went under a <title> worded otherwise - an SEO title, the site's name, one
+    # the hero's lede went under a <title> worded otherwise - an SEO title, the site's name, one
     # word -, and a story's intro box went in CI's shape for a link whose words say "close"
     text_h = "\n\n".join([lede, REPO1, "## What changes for businesses", REPO2])
     got = [sitechrome.lead(text_h, hero % title)[0] for title in (
@@ -1195,7 +1193,7 @@ if sitechrome is not None:
     check("... a story's intro box, its link saying \"close\" mid-sentence, is the story's; Microsoft Learn's \"This "
           "browser is no longer supported\" stays", got_i[0] == text_i and got_n[0] == text_n and got_n[1]["blocks"] == 0,
           "%r | %s %r" % (got_i[0][:30], got_n[1], got_n[0][:30]))
-    # the merge review 4 (M1): "addresses the visitor" took a story's "su", "ihren", "на сайте" and "Update:" for the
+    # "addresses the visitor" took a story's "su", "ihren", "на сайте" and "Update:" for the
     # visitor, and a Spanish story's lede in a hero-banner under an SEO title went - the third round to find the kind
     # taking a story's own lede. With no kind left, each story keeps its lede
     stories = ["LEDE-ES Microsoft retira su navegador obsoleto, Internet Explorer, el 15 de junio, y pide a las empresas "
@@ -1212,14 +1210,14 @@ if sitechrome is not None:
         kept.append(sitechrome.lead(t, page)[0] == t)
     check("... a story's lede in a hero banner, in Spanish, German, Russian or under an English \"Update:\", is the "
           "story's", all(kept), ascii(kept))
-    # the merge review 3 (M3): a <title> of n unclosed <template>s - the lazy groups of the tag patterns went to the end
+    # a <title> of n unclosed <template>s - the lazy groups of the tag patterns went to the end
     # for each (around() reads the title's template): 32 000 took 56 s, past a read's deadline. tabs' and sitechrome's
     # tags go in one scan
     def titled(n):
         return ("<!doctype html><html><head><title>" + "<template>" * n + "</title></head><body><main><h1>T</h1><p>"
                 + REPO1 + "</p></main></body></html>")
     ok, said = linear_time(lambda h: sitechrome.lead("# T\n\n" + REPO1, h), titled, 500)
-    check("423: a <title> of n unclosed <template>s costs the trim of a text's start linear time", ok, said)
+    check("a <title> of n unclosed <template>s costs the trim of a text's start linear time", ok, said)
     strip = getattr(sitechrome.tabs, "strip_tags", None)
     old_all = re.compile(r"(?s)<!--.*?-->|<(script|style|template)\b.*?</\1\s*>|<[^>]+>")
     old_shown = re.compile(r"(?s)<!--.*?-->|<(script|style)\b.*?</\1\s*>|<[^>]+>")
@@ -1274,7 +1272,7 @@ LINKY = ("<!doctype html><html><head><meta charset='utf-8'><title>Linky</title><
          + "".join("<p>LINKY-%d %s <a href='/docs/reference/section/%d/subsection/details'>see %d</a>.</p>" % (i, EN, i, i)
                    for i in range(60)) + "</article></main></body></html>").encode("utf-8")
 # a hidden panel too long for the text, beside little else: its marker came back from page.md with nothing under it,
-# and its words, counted as the page's alone, made the whole text a fragment (32 %; KNOWN-ISSUES 299)
+# and its words, counted as the page's alone, made the whole text a fragment (32 %)
 TABS_LONG = ("<!doctype html><html><head><meta charset='utf-8'><title>Plans</title></head><body><main><article>"
              "<h1>Plans</h1><p>LONG-INTRO " + " ".join([EN] * 4) + "</p><div role='tablist'>"
              "<button role='tab' aria-selected='true' aria-controls='q1'>Free Plan</button>"
@@ -1283,7 +1281,7 @@ TABS_LONG = ("<!doctype html><html><head><meta charset='utf-8'><title>Plans</tit
              "<div role='tabpanel' id='q1'><p>LONG-FREE " + " ".join([EN] * 3) + "</p></div>"
              "<div role='tabpanel' id='q2' hidden><p>LONG-DEV " + " ".join([EN] * 45) + "</p></div>"
              "<p>LONG-OUTRO " + " ".join([EN] * 3) + "</p></article></main></body></html>").encode("utf-8")
-# a price table whose header spans columns, inside the article (japanrailpass.net's, KNOWN-ISSUES 338)
+# a price table whose header spans columns, inside the article (japanrailpass.net's)
 PRICES = ("<!doctype html><html><head><meta charset='utf-8'><title>Prices</title></head><body>" + NAV +
           "<main><article><h1>Types and prices</h1><p>PRICES-INTRO " + EN * 3 + "</p><h2>JAPAN RAIL PASS prices</h2>"
           "<p>Prices of Exchange Orders</p>" + JR_HTML + "<p>" + JR_NOTE + "</p><p>PRICES-END " + EN * 2 + "</p>"
@@ -1292,7 +1290,7 @@ PRICES = ("<!doctype html><html><head><meta charset='utf-8'><title>Prices</title
 # `<span class="max-lg:hidden">Kimi</span> <span class="max-md:hidden">Antonelli</span><span class="md:hidden">ANT</span>`
 # beside the driver's picture, the team's name beside its logo in one span. defuddle dropped every `x:hidden` element and
 # put the picture alone in a span's place: each row kept two pictures and no name, and the block rule put page.md's copy
-# of the table beside it (STRESS-FINDINGS 51, KNOWN-ISSUES 462)
+# of the table beside it
 F1_ROWS = (("Kimi", "Antonelli", "ANT", "Mercedes", "1:23:58.209"), ("George", "Russell", "RUS", "Mercedes", "+31.476s"),
            ("Oscar", "Piastri", "PIA", "McLaren", "+33.017s"), ("Max", "Verstappen", "VER", "Red Bull Racing", "+34.254s"),
            ("Lando", "Norris", "NOR", "McLaren", "+39.131s"), ("Lewis", "Hamilton", "HAM", "Ferrari", "+57.518s"))
@@ -1307,8 +1305,7 @@ F1 = ("<!doctype html><html><head><meta charset='utf-8'><title>Race result</titl
       + "</tbody></table><p>F1-END " + EN * 2 + "</p></main></body></html>")
 # a page that writes a block twice, for a phone and for a desktop: X's top bar (`sm:hidden`, its log-in links
 # `lg:hidden`) beside the desktop's, Cumhuriyet's subtitle `lg:hidden` beside `hidden lg:block`. Taking every
-# conditional class out gave both to defuddle, and the text held them twice (the review of 0.5.4's first part, M3;
-# KNOWN-ISSUES 451): what a desktop hides stays hidden
+# conditional class out gave both to defuddle, and the text held them twice: what a desktop hides stays hidden
 TWICE_BAR = "<h2>TWICE-BAR Post</h2><div class='lg:hidden'><a href='/i/login'>Log in</a> <a href='/i/signup'>Sign up</a></div>"
 TWICE = ("<!doctype html><html><head><meta charset='utf-8'><title>Jack on X</title></head><body><main>"
          "<div class='sm:hidden flex'>" + TWICE_BAR + "</div><div class='flex'>" + TWICE_BAR + "</div><article>"
@@ -1316,7 +1313,7 @@ TWICE = ("<!doctype html><html><head><meta charset='utf-8'><title>Jack on X</tit
          "picture of the street.</h2><h2 class='hidden lg:block'>TWICE-SUB The subtitle a phone shows under the picture "
          "of the street.</h2><p>TWICE-BODY " + EN * 4 + "</p><p>" + EN * 4 + "</p></article></main></body></html>")
 # a page's <noscript> notes that it needs JavaScript, which a browser with scripts never shows: NVIDIA's sentence was in
-# the text of a whole page (KNOWN-ISSUES 333, 418); a lazy picture's fallback in a <noscript> is the page's
+# the text of a whole page; a lazy picture's fallback in a <noscript> is the page's
 NOSCRIPT_NVIDIA = ("This site requires Javascript in order to view all its content. Please enable Javascript in order "
                    "to access all the functionality of this web site.")
 NOSCRIPT_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Plans</title></head><body><main><article>"
@@ -1324,8 +1321,8 @@ NOSCRIPT_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Plans<
                  "</p><noscript><p>このサイトを正しく表示するには、JavaScriptを有効にしてください。</p></noscript>"
                  "<p>NOSCRIPT-BODY " + EN * 3 + "</p><noscript><img src='/plan.png' alt='NOSCRIPT-PICTURE'></noscript>"
                  "<p>NOSCRIPT-END " + EN * 2 + "</p></article></main></body></html>")
-# a site's own Markdown that is its whole page converted, menus first: cms.law's 399 lines before its title (STRESS-
-# FINDINGS 44); and one whose menus stand after a paragraph of its own, which keeps them
+# a site's own Markdown that is its whole page converted, menus first: cms.law's 399 lines before its title;
+# and one whose menus stand after a paragraph of its own, which keeps them
 SITE_MD_MENUS = "\n\n".join(["[Skip to Main content](#main-content)", "## Main Navigation", "Germany EN", "Subscribe",
                              "Search", "- Expertise\n- [People](https://example.org/people)\n- Offices\n- Insights",
                              "### Sectors [View all Sectors](https://example.org/sectors)",
@@ -1339,8 +1336,8 @@ SITE_MD_BODY = ("# Numbers and Figures\n\nSITE-MD-BODY What has happened so far,
 SITE_MD = "---\ntitle: Numbers and  Figures\n---\n\n" + SITE_MD_MENUS + "\n\n" + SITE_MD_BODY
 SITE_MD_OWN = ("---\ntitle: Numbers and Figures\n---\n\nSITE-MD-LEAD " + EN + "\n\n" + SITE_MD_MENUS + "\n\n"
                + SITE_MD_BODY)
-# the page's question in an h1 outside its main part, as Wanderlog's: the extractor's text leaves it out (KNOWN-ISSUES
-# 425); and a page whose text holds its headline
+# the page's question in an h1 outside its main part, as Wanderlog's: the extractor's text leaves it out;
+# and a page whose text holds its headline
 QUESTION_PAGE = ("<!doctype html><html><head><meta charset='utf-8'><title>Where to stay in the old town? - Example "
                  "Travel</title></head><body><div class='hero'><h1><div>Where to stay in the old town?</div></h1></div>"
                  "<main><div class='answers'><p>QUESTION-BODY " + EN * 4 + "</p><p>" + EN * 4 + "</p><p>" + EN * 4
@@ -1381,16 +1378,16 @@ try:
     body, page = r.file("content.md"), r.file("page.md")
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     check("a read: the tab set's markers in content.md, the shown tab's text after its marker, the hidden "
-          "tab's text after its own (KNOWN-ISSUES 256)",
+          "tab's text after its own",
           0 <= body.find("[tab · shown · Free Plan Limits]") < body.find("FREE-PANEL")
           < body.find("[tab · hidden, but extracted · Developer Plan Limits]") < body.find("DEV-PANEL"),
           "%s: %s" % (eng, [ln[:60] for ln in body.split("\n") if "[tab" in ln or "PANEL" in ln][:6]))
-    check("a read: a tab the page does not hold is named, not extracted (KNOWN-ISSUES 257)",
+    check("a read: a tab the page does not hold is named, not extracted",
           "[tab · loads on click, not extracted · Batch Limits]" in body
           and body.find("[tab · loads on click, not extracted · Developer Plan Limits]") > body.find("TABLE-ROW-5"),
           "%s: %s" % (eng, [ln[:70] for ln in body.split("\n") if "click" in ln][:3]))
     check("a read: a closed section and a collapsed accordion are marked, their text after them; a select names "
-          "its choice (KNOWN-ISSUES 258)",
+          "its choice",
           0 <= body.find("[section · hidden, but extracted · Specifications]") < body.find("SPEC-PARA")
           and 0 <= body.find("[section · hidden, but extracted · How do I pay?]") < body.find("FAQ-PARA")
           and "[select · chosen: EU · also US, APAC · Region]" in body,
@@ -1407,7 +1404,7 @@ try:
     body = r.file("content.md")
     dev = [ln for ln in body.split("\n") if "· Developer Plan]" in ln]
     check("a hidden panel too long for the text: one marker of it in content.md, the one that says where it is - no "
-          "copy of page.md's beside the text before it (KNOWN-ISSUES 299)",
+          "copy of page.md's beside the text before it",
           len(dev) == 1 and "too long for here" in dev[0] and "LONG-DEV" not in body, str([x[:70] for x in dev]))
     sig = r.manifest.get("signals") or {}
     check("... and its words count as the text's: no fragment, the answer is content.md",
@@ -1437,7 +1434,7 @@ try:
     r = run_read(s.url("/prices"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
-    check("338: a read of a price table whose header spans columns: each price once in content.md, as a Markdown "
+    check("a read of a price table whose header spans columns: each price once in content.md, as a Markdown "
           "table, no HTML (defuddle kept it as HTML and the block rule put page.md's rows beside it)",
           body.count("70,000 YEN") == 1 and body.count("110,000 YEN") == 1 and "<table" not in body
           and "PRICES-NOTE" in body, "%s: %d, %d, html %s | %s" % (
@@ -1448,23 +1445,23 @@ try:
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     rows_named = [ln for ln in body.split("\n") if ln.startswith("| ") and "Antonelli" in ln]
     if eng != "defuddle":
-        check.skip("462: a results table names each driver and team once", "not defuddle's text (%s)" % eng)
+        check.skip("a results table names each driver and team once", "not defuddle's text (%s)" % eng)
     else:
-        check("462: a results table whose names hide at some widths (`max-lg:hidden`) beside a picture in one span: "
+        check("a results table whose names hide at some widths (`max-lg:hidden`) beside a picture in one span: "
               "each row names its driver and team, the table once",
               len(rows_named) == 1 and "Kimi Antonelli" in rows_named[0] and "Mercedes" in rows_named[0]
               and all("%s %s" % (a, b) in body and d in body for a, b, _c, d, _e in F1_ROWS)
               and body.count("Pos.") == 1,
               "%s: %d tables, %s" % (eng, body.count("Pos."), [ln[:100] for ln in body.split("\n") if "d0.webp" in ln]))
     # a desktop's view: a class that hides at its width stays (`sm:`, `md:`, `lg:`, `xl:`, `max-2xl:` - every condition
-    # one a desktop meets), any other goes - a phone's width, 2xl, a state, print, a colour scheme (KNOWN-ISSUES 451)
+    # one a desktop meets), any other goes - a phone's width, 2xl, a state, print, a colour scheme
     toks = ["sm:hidden", "md:hidden", "lg:hidden", "xl:hidden", "2xl:hidden", "max-sm:hidden", "max-md:hidden",
             "max-lg:hidden", "max-xl:hidden", "max-2xl:hidden", "print:hidden", "dark:hidden", "group-hover:hidden",
             "md:dark:hidden", "lg:max-xl:hidden", "sm:md:hidden", "md:before:hidden", "MD:Hidden", "lg:invisible", "flex"]
     left = re.search(r"class='([^']*)'", tabs.variants_shown("<div class='%s'><p>x</p></div>" % " ".join(toks))
                      ).group(1).split()
     leaf = tabs.variants_shown("<td><span class='max-lg:hidden'>Kimi</span> <span class='md:hidden'>ANT</span></td>")
-    check("451: what a desktop hides stays hidden: `sm:`, `md:`, `lg:`, `xl:` and `max-2xl:hidden` stay in a block's "
+    check("what a desktop hides stays hidden: `sm:`, `md:`, `lg:`, `xl:` and `max-2xl:hidden` stay in a block's "
           "class, a phone's width, 2xl, a state, print and a colour scheme go; a name's short form of two words at most "
           "is shown, as page.md has it",
           left == ["sm:hidden", "md:hidden", "lg:hidden", "xl:hidden", "max-2xl:hidden", "sm:md:hidden",
@@ -1474,10 +1471,10 @@ try:
     body = r.file("content.md") or ""
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     if eng != "defuddle":
-        check.skip("451: a block a page writes for a phone and for a desktop is in the text once",
+        check.skip("a block a page writes for a phone and for a desktop is in the text once",
                    "not defuddle's text (%s): the others read no class" % eng)
     else:
-        check("451: a block a page writes for a phone and for a desktop is in defuddle's text once - a top bar, a "
+        check("a block a page writes for a phone and for a desktop is in defuddle's text once - a top bar, a "
               "subtitle", body.count("TWICE-SUB") == 1 and body.count("TWICE-BAR") <= 1 and body.count("Sign up") <= 1
               and "TWICE-BODY" in body, "%s: sub %d, bar %d, sign up %d" % (
                   eng, body.count("TWICE-SUB"), body.count("TWICE-BAR"), body.count("Sign up")))
@@ -1486,27 +1483,27 @@ try:
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     a, b, c, d = (body.find("[section · hidden, but extracted · Historische Daten]"), body.find("VPI_1977_bis_2025.ods"),
                   body.find("3_HVPI_2015.ods"), body.find("FILES-AFTER"))
-    check("339: a read: a collapsed section's two .ods links are in content.md under its marker, once each (the text "
+    check("a read: a collapsed section's two .ods links are in content.md under its marker, once each (the text "
           "had its heading with nothing under it)", 0 <= a < b < c < d and body.count("3_HVPI_2015.ods") == 1
           and body.count("VPI_1977_bis_2025.ods") == 1, "%s: %s | %s" % (
               eng, (a, b, c, d), [ln[:70] for ln in body.split("\n") if "Historische" in ln or ".ods" in ln][:4]))
-    # 337: whatever extractor wins, the text is the page's from its first block, and page.md keeps the whole page
+    # whatever extractor wins, the text is the page's from its first block, and page.md keeps the whole page
     for path, first, gone in (("/chrome-flash", "", ("{{ message }}",)),
                               ("/chrome-search", "CHROME-FIRST", ("SEARCH-HINT",))):
         r = run_read(s.url(path), env={"READ_PAGE_SKIP": "browser"})
         body, page = r.file("content.md"), r.file("page.md")
         eng = str((r.manifest.get("content") or {}).get("engine") or "")
         if eng.split(":")[0] in ("full", "crude"):
-            check.skip("337: a read of %s: the site's chrome before the text goes" % path, "no extractor here (%s)" % eng)
+            check.skip("a read of %s: the site's chrome before the text goes" % path, "no extractor here (%s)" % eng)
             continue
         lead = [b for b in blockrule.blocks(body) if not b.startswith("#")][:1]
         if not first:
             # a template's words go, a hidden notice's stay: the page's own, whatever hides it
-            check("337: a read of %s: the template's words are in no line of content.md, the hidden notice's are; "
+            check("a read of %s: the template's words are in no line of content.md, the hidden notice's are; "
                   "page.md keeps the notice" % path, "{{ message }}" not in body and "HIDDEN-NOTICE" in body
                   and "REPO-FIRST" in body and "HIDDEN-NOTICE" in page, "%s: %r" % (eng, body[:80]))
             continue
-        check("337: a read of %s: content.md's first paragraph is the page's own, the chrome before it is not in the "
+        check("a read of %s: content.md's first paragraph is the page's own, the chrome before it is not in the "
               "text; page.md keeps it, the header counts it outside the text" % path,
               lead and lead[0].startswith(first) and not any(g in body for g in gone) and all(g in page for g in gone)
               and any(str(t).startswith("chrome:-") for t in (r.manifest.get("chain") or {}).get("tried") or [])
@@ -1516,10 +1513,10 @@ try:
     body = r.file("content.md")
     eng = str((r.manifest.get("content") or {}).get("engine") or "")
     if eng.split(":")[0] in ("full", "crude"):
-        check.skip("356: a read: content.md's code is the page's <pre>", "no extractor here (%s)" % eng)
+        check.skip("a read: content.md's code is the page's <pre>", "no extractor here (%s)" % eng)
     else:
         got = code_blocks(body)
-        check("356: a read: every <pre> of the page is a code block of content.md, its lines as the page has them - "
+        check("a read: every <pre> of the page is a code block of content.md, its lines as the page has them - "
               "the indent, a diagram's first line, a Makefile's tabs", all(p in got for p in PRES),
               "%s: %r" % (eng, [p for p in PRES if p not in got][:2]))
     r = run_read(s.url("/cards"), env={"READ_PAGE_SKIP": "browser"})
@@ -1529,59 +1526,59 @@ try:
     if eng.split(":")[0] in ("full", "crude") or not held:
         # trafilatura - 2.0, a Python 3.9's, and 2.2 alike - drops this page's cards whole, their headings too: no
         # heading is left empty, so this read is checked where defuddle reads it alone (the rule's own checks above
-        # run everywhere; the review of 0.5.2, M10)
-        check.skip("335: a read: each price card's lines under its heading",
+        # run everywhere)
+        check.skip("a read: each price card's lines under its heading",
                    "no extractor here (%s)" % eng if held else
                    "trafilatura drops these cards whole, headings too: checked where defuddle reads (%s)" % eng)
     else:
-        check("335: a read: each card whose heading content.md holds has its memory and price under it, once",
+        check("a read: each card whose heading content.md holds has its memory and price under it, once",
               all(under(body, n, ram) and under(body, n, price.split("$")[-1]) and body.count(ram) == 1
                   for n, ram, price in held), "%s: %d held | %r" % (eng, len(held), body[:300]))
     r = run_read(s.url("/chrome-article"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md")
-    check("337: a read: an article's standfirst in a header that holds its h1 is kept, before the body",
+    check("a read: an article's standfirst in a header that holds its h1 is kept, before the body",
           0 <= body.find("STANDFIRST") < body.find("POST-BODY"), "%r" % body[:120])
     for skip in ("browser", "browser,defuddle"):
         # the block rule put the banner back first from page.md, which an HTTP read makes of the whole HTML; trafilatura
-        # keeps it where defuddle drops it (STRESS-FINDINGS 44)
+        # keeps it where defuddle drops it
         r = run_read(s.url("/banner"), env={"READ_PAGE_SKIP": skip})
         body = r.file("content.md")
         eng = str((r.manifest.get("content") or {}).get("engine") or "")
         if eng.split(":")[0] in ("full", "crude"):
-            check.skip("423: a read (%s off): the browser notice is not first" % skip, "no extractor here (%s)" % eng)
+            check.skip("a read (%s off): the browser notice is not first" % skip, "no extractor here (%s)" % eng)
             continue
         tried = [str(t) for t in (r.manifest.get("chain") or {}).get("tried") or []]
-        check("423: a read (%s off): the notice about the visitor's browser stays in content.md, the trim takes none of "
+        check("a read (%s off): the notice about the visitor's browser stays in content.md, the trim takes none of "
               "it; the article, its hidden tab and its closed details are there" % skip, "BANNER-TEXT" in body
               and all(w in body for w in ("REPO-FIRST", "PANEL-TWO", "DETAILS-TEXT", "REPO-SECOND"))
               and not any(t.startswith("chrome:") for t in tried), "%s %s: %r" % (eng, tried, body[:120]))
     r = run_read(s.url("/site-md"), env={"READ_PAGE_SKIP": "browser"})
     body, page = r.file("content.md"), r.file("page.md")
-    check("422: a site's Markdown that is its whole page converted begins at its title's heading; page.md keeps the "
+    check("a site's Markdown that is its whole page converted begins at its title's heading; page.md keeps the "
           "menus, and the header counts them outside the text",
           body.startswith("---\ntitle: Numbers and  Figures\n---\n\n# Numbers and Figures")
           and "Main Navigation" not in body and "SITE-MD-MORE" in body and "Main Navigation" in page
           and "outside the text" in r.text and "server:markdown" in r.text.split("\n")[0],
           "%r | %s" % (body[:90], r.text.split("\n")[:3]))
-    # the critical review: the heading's regex backtracked cubically on a line of long spaces (3.2 KB: a 30 s read);
-    # markdown_menus reads a heading line by answer.heading_of, the one linear parser (KNOWN-ISSUES 395)
+    # the heading's regex backtracked cubically on a line of long spaces (3.2 KB: a 30 s read);
+    # markdown_menus reads a heading line by answer.heading_of, the one linear parser
     def spaced(n):
         return ("---\ntitle: Report\n---\n\n# a" + " " * n + "x\n\n" + SITE_MD_MENUS + "\n\n## Report ##\n\n"
                 + EN * 20)
     ok, said = linear_time(readpage.markdown_menus, spaced, 1200)
     cut, cut_info = readpage.markdown_menus(spaced(1200))
-    check("422: ... a heading line of long spaces is read in linear time, and the title's heading with its closing #s "
+    check("... a heading line of long spaces is read in linear time, and the title's heading with its closing #s "
           "is where the text starts", ok and cut_info["blocks"] > 0 and "\n## Report ##" in cut
           and "# a " not in cut, "%s, %s" % (said, cut_info))
 
     # a padded title in a site's front matter: `^title:[ \t]*(.*?)[ \t]*$` backtracked over the spaces - 32 000 took
-    # 2.2 s, three times a read of a site's Markdown: text_page twice, markdown_menus once (the merge review, M4)
+    # 2.2 s, three times a read of a site's Markdown: text_page twice, markdown_menus once
     def padded(n):
         return "---\ntitle: a" + " " * n + "x\n---\n# Report\n\nText.\n"
     ok, said = linear_time(lambda s: (readpage.front_matter(s), readpage.text_page(s), readpage.markdown_menus(s)),
                            padded, 2000)
     fm = readpage.front_matter
-    check("422: a front matter's title line of long spaces is read in linear time, and a title is the line's whole "
+    check("a front matter's title line of long spaces is read in linear time, and a title is the line's whole "
           "value, its quotes and a CRLF's CR off", ok and fm(padded(8))[0] == "a" + " " * 8 + "x"
           and fm("---\r\ntitle:  \"Numbers and  Figures\"  \r\nlang: en\r\n---\r\n# N\r\n")[0] == "Numbers and  Figures"
           and fm("---\nname: x\nsubtitle: y\n---\n# N\n")[0] == "", said)
@@ -1592,7 +1589,7 @@ try:
     r = run_read(s.url("/noscript"), env={"READ_PAGE_SKIP": "browser"})
     body, page = r.file("content.md"), r.file("page.md")
     both = body + page
-    check("418: a read: a <noscript> note that the site needs JavaScript is in neither file, in English or Japanese; "
+    check("a read: a <noscript> note that the site needs JavaScript is in neither file, in English or Japanese; "
           "the article is whole", "requires Javascript" not in both and "JavaScriptを有効" not in both
           and all(w in body for w in ("NOSCRIPT-INTRO", "NOSCRIPT-BODY", "NOSCRIPT-END")),
           "%r" % [ln for ln in both.split("\n") if "avaScript" in ln][:2])
@@ -1612,7 +1609,7 @@ try:
           and len(notes("<noscript>To play this video you need to enable JavaScript in your browser. This video can "
                         "not be played</noscript>y") or []) == 1, "")
     # a chart's fallback: "This interactive chart requires JavaScript. The figures:" and a table of them - the page's
-    # own figures, in page.md and wherever an extractor kept them (the critical review)
+    # own figures, in page.md and wherever an extractor kept them
     chart = ("<noscript><p>This interactive chart requires JavaScript. The figures:</p><table><tr><th>Year</th><th>Rate"
              "</th></tr><tr><td>2023</td><td>4.1%</td></tr><tr><td>2025</td><td>5.2%</td></tr></table></noscript>")
     figures = "<noscript><p>This chart needs JavaScript. In 2025 the rate was 5.2 per cent.</p></noscript>"
@@ -1620,7 +1617,7 @@ try:
                   + EN * 3 + "</p>" + chart + "<p>AFTER " + EN * 3 + "</p></main></body></html>")
     md = engines.html2text_full(chart_page) if importlib.util.find_spec("html2text") else ""
     kept = getattr(readpage, "noscript_notes", lambda t, h: (None, None))(md, chart_page)[0] if md else ""
-    check("418: a <noscript> fallback with the page's figures - a table of them, or a sentence - is no note: it stays",
+    check("a <noscript> fallback with the page's figures - a table of them, or a sentence - is no note: it stays",
           notes(chart + "x") == [] and notes(figures + "y") == [] and (not md or "5.2%" in kept),
           "page.md kept the table: %s" % (not md or "5.2%" in (kept or "")))
     note = "<noscript>JavaScript is needed.</noscript>"
@@ -1631,10 +1628,10 @@ try:
     check("... the <noscript> tags are paired in one pass: n never closed take linear time (a lazy group scanned to "
           "the page's end for each)", ok and notes(unclosed(4000)) == ["JavaScript is needed."], said)
     # a <noscript> of <style> or <script> tags never closed: `<(style|script)\b.*?</\1\s*>` scanned to the inside's end
-    # for each - 8 000 took 1.3 s, once a read (the merge review, M4)
+    # for each - 8 000 took 1.3 s, once a read
     lin = [linear_time(notes, lambda n, tag=tag: "<p>x</p><noscript>" + ("<%s>" % tag) * n + "</noscript>", 1000)
            for tag in ("style", "script")]
-    check("418: one <noscript> of n <style> or <script> tags never closed is read in linear time",
+    check("one <noscript> of n <style> or <script> tags never closed is read in linear time",
           all(ok for ok, _ in lin), " | ".join(said for _, said in lin))
 
     def flat(texts):
@@ -1649,7 +1646,7 @@ try:
           == ["a{} Enable JavaScript."]
           and flat(notes("<noscript><script>x</style>y</script>Turn on JavaScript.</noscript>"))
           == ["Turn on JavaScript."], "")
-    # the merge review 2 of 0.5.3 (M1): Python's IGNORECASE folds U+017F to s and U+0131, U+0130 to i, so such a tag
+    # Python's IGNORECASE folds U+017F to s and U+0131, U+0130 to i, so such a tag
     # matched one of the code's and then was no name of its: KeyError, a read `error`. A tag's name is case-insensitive
     # in ASCII alone, as a browser reads it - those are no code's tags. The letters are made here, and the check prints
     # in ASCII: a GBK console has none of them
@@ -1665,7 +1662,7 @@ try:
             got.append(fold(inner))
         except Exception as e:                                      # noqa: BLE001
             got.append("raises %s: %s" % (type(e).__name__, e))
-    check("418: a tag name Python's case folding maps to ASCII (U+017F, U+0131, U+0130) is no <script> or <style>: "
+    check("a tag name Python's case folding maps to ASCII (U+017F, U+0131, U+0130) is no <script> or <style>: "
           "it stays, and a closed ASCII one goes", got == [want for _inner, want in cases], ascii(got))
     r = run_read(s.url("/casefold"), env={"READ_PAGE_SKIP": "browser"})
     check("... a read of a page whose <noscript> holds such a closing (</scr + U+0131 + pt>) is ok, its article whole",
@@ -1698,26 +1695,25 @@ try:
               out_kb > 0 and "outside the text" in r.text, "%s B; %s" % (
                   out_kb, [ln for ln in r.text.split("\n")[:8] if "outside" in ln]))
     # ... and a read of a page that writes its accents as entities: page.md has them, and the block rule finds every
-    # paragraph in the extractor's text - each once, where Emol's came twice, an accentless copy beside it (KNOWN-ISSUES
-    # 434)
+    # paragraph in the extractor's text - each once, where Emol's came twice, an accentless copy beside it
     r = run_read(s.url("/accents"), env={"READ_PAGE_SKIP": "browser"})
     body, page = r.file("content.md"), r.file("page.md")
     twice = [k for k in range(1, len(ACCENTS) + 1) if body.count("ACC-%d " % k) != 1]
-    check("434: a read of a page that writes its accents as entities: page.md has them, and content.md each paragraph "
+    check("a read of a page that writes its accents as entities: page.md has them, and content.md each paragraph "
           "once, with them",
           not twice and "anunció" in page and "anunció" in body and "anuncio que" not in body,
           "%s: not once %s | %s" % ((r.manifest.get("content") or {}).get("engine"), twice, ascii(body[:220])))
 
-    # the page's headline on top of a text that says neither it nor the page's title (KNOWN-ISSUES 425): Wanderlog's
+    # the page's headline on top of a text that says neither it nor the page's title: Wanderlog's
     # question, in an h1 outside the page's main part, was in no line of content.md
     r = run_read(s.url("/question"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md") or ""
-    check("425: a text that leaves out the page's h1 starts with it (defuddle's does; any extractor's holds it once)",
+    check("a text that leaves out the page's h1 starts with it (defuddle's does; any extractor's holds it once)",
           body.split("\n")[0].lstrip("# ") == "Where to stay in the old town?"
           and body.count("Where to stay in the old town?") == 1 and "QUESTION-BODY" in body, body[:80])
     r = run_read(s.url("/headline"), env={"READ_PAGE_SKIP": "browser"})
     body = r.file("content.md") or ""
-    check("425: ... a text that holds it gets no second one",
+    check("... a text that holds it gets no second one",
           body.count("Night trains return to the valley line") == 1 and "HEADLINE-BODY" in body, body[:80])
     import readpage                                            # noqa: E402
     on_top = getattr(readpage, "page_title_on_top", lambda text, html, url, title="": (text, ""))
@@ -1737,11 +1733,11 @@ try:
              "", "https://news.example.cn/b", "英伟达深陷多重调查特朗普盼黄仁勋回归美国")):
         got = on_top(text_t, "<html><head><title>%s</title></head><body><h1>%s</h1>" % (title_t, h1_t), url_t, title_t)
         seen.append(got[0].startswith(want) or (got[0], want))
-    check("425: the h1 stands on top, the title for a logo or a widget's h1; a text that says it gets nothing",
+    check("the h1 stands on top, the title for a logo or a widget's h1; a text that says it gets nothing",
           all(x is True for x in seen), str([x for x in seen if x is not True])[:200])
     # the site's h1 is no headline: its name or tagline in the site's <header>, in og:site_name, or sharing no word with
     # the title's first part - Lobsters, PEP 686, crates.io's hero for serde, a section's "World" - and nothing goes on
-    # top where the text says the title's first part (Node's "## File system"); the review of 0.5.4's second part, m1
+    # top where the text says the title's first part (Node's "## File system")
     def on_top_site(text, html, url, title, site):
         try:
             return on_top(text, html, url, title, site)
@@ -1772,11 +1768,11 @@ try:
         got = on_top_site(text_t, "<html><head><title>%s</title></head><body>%s<p>x</p></body></html>" % (
             title_t, html_t), "https://site.example/a", title_t, site_t)
         seen.append(got[0].split("\n")[0] == want or (got[0].split("\n")[0], want))
-    check("425: a site's name, tagline or section in the h1 gives way to the title, nothing goes on top where the text "
+    check("a site's name, tagline or section in the h1 gives way to the title, nothing goes on top where the text "
           "says the title's first part; TypeScript's, Vue's and a wiki's headwords stay",
           all(x is True for x in seen), str([x for x in seen if x is not True])[:300])
     # a `<header` that a script's string, a comment or a template opens is none: every one before the h1 was counted,
-    # and a headline gave way to the title (the review of 0.5.4's third part, D1)
+    # and a headline gave way to the title
     seen = []
     for before in ("<script>var t = '<header class=bar>';</script>", "<!-- <header class='site'> -->",
                    "<template><header class='x'></template>"):
@@ -1784,12 +1780,12 @@ try:
                           "<h1>A stranger saved the bridge at dawn</h1><div><p>x</p></div></body></html>" % before,
                           "https://news.example/a/3", "Bridge saved by a stranger | News Example", "")
         seen.append(got[1])
-    check("425: a `<header` a script's string, a comment or a template opens is no site's header: the h1 after it stays",
+    check("a `<header` a script's string, a comment or a template opens is no site's header: the h1 after it stays",
           seen == ["A stranger saved the bridge at dawn"] * 3, str(seen))
     # ... and an `<h1` there is no headline of the page. A press release of opec.org has no h1 of its own; its search
     # script builds one in strings, and the first `<h1` of the page being that string, the script's own words stood on
-    # top of the release: "# '; resultHtml += ' '; //resultHtml += ' '; ..." (KNOWN-ISSUES 464; the re-read of the
-    # stress register for 0.5.4). The page's first h1 is the first one that is a tag of the page
+    # top of the release: "# '; resultHtml += ' '; //resultHtml += ' '; ...". The page's first
+    # h1 is the first one that is a tag of the page
     js_h1 = ("<script>function show(result) { var resultHtml = '<div class=\"card\">';\n"
              "resultHtml += '    <h1 class=\"text-xl font-semibold\">';\n"
              "resultHtml += '        <a href=\"' + linkPrefix + result.filename + '\">';\n"
@@ -1808,15 +1804,15 @@ try:
                           "<article><h1>A stranger saved the bridge at dawn</h1><p>x</p></article></body></html>" % before,
                           "https://news.example/a/5", "Bridge saved by a stranger | News Example", "")
         seen.append(got[1])
-    check("464: an `<h1` in a script's string, a comment, a template, a <noscript> or a <textarea> is no headline: "
+    check("an `<h1` in a script's string, a comment, a template, a <noscript> or a <textarea> is no headline: "
           "nothing goes on top of a page that has no other and whose title is its site's name, and the page's own h1 "
           "after one stays the headline",
           got_js == (release, "") and seen == ["A stranger saved the bridge at dawn"] * 5,
           "%r | %s" % (got_js[1][:60], seen))
     # a link's or a picture's address is no word of the text: Folha's "Erramos?" link held the article's address, whose
     # slug is its headline, and its pictures' addresses its date, so the text "said" its h1 and its title and neither
-    # went on top of a text that holds neither - the headline was in no line of a live read (row 434's measurement by
-    # wave C). A link's own words still say a name
+    # went on top of a text that holds neither - the headline was in no line of a live read.
+    # A link's own words still say a name
     f_title = "Marido de Flávia Oliveira comemora gol na GloboNews - 21/11/2026 - Você viu? - F5"
     f_h1 = "Marido de Flávia Oliveira comemora título do Flamengo e rouba a cena na GloboNews; Veja vídeo"
     f_text = "\n".join([
@@ -1837,12 +1833,12 @@ try:
     got_l = on_top_site(l_text, "<html><head><title>Bridge saved by a stranger | News Example</title></head><body>"
                         "<article><h1>Bridge saved by a stranger</h1><p>x</p></article></body></html>",
                         "https://news.example/a/4", "Bridge saved by a stranger | News Example", "")[1]
-    check("425: a link's or a picture's address says no headline: Folha's h1 goes on top of a text whose links and "
+    check("a link's or a picture's address says no headline: Folha's h1 goes on top of a text whose links and "
           "pictures held its words; a link whose own words are the headline still says it",
           got_f == f_h1 and got_l == "", "%r | %r" % (got_f, got_l))
     # a title that is the site's name alone says nothing of the page: Medium titles its articles "Medium", and once
     # links' addresses no longer said it, "# Medium" stood on top where the article's h1 belongs; "# wsj.com" and
-    # "# liberation.fr" stood on top of articles (the review of 0.5.4's fourth part, I1, measured)
+    # "# liberation.fr" stood on top of articles (measured)
     m_text = ("[img #1 · not downloaded: --deny-images] https://miro.medium.com/v2/resize/1.png\n\nWhen you commit to "
               "owning your search, you end up owning a lot of other things too.\n\n" + body_p + "\n\nPublished on Medium")
     got_m = on_top_site(m_text, "<html><head><title>Medium</title></head><body><article><h1>Two Years, Our Own Index, "
@@ -1851,7 +1847,7 @@ try:
     got_s = on_top_site(body_p, "<html><head><title>liberation.fr</title></head><body><header><h1>Libération</h1>"
                         "</header><div><p>x</p></div></body></html>", "https://www.liberation.fr/politique/a/",
                         "liberation.fr", "")[1]
-    check("425: a title that is the site's name alone is no title: a Medium article's h1 goes on top, and nothing "
+    check("a title that is the site's name alone is no title: a Medium article's h1 goes on top, and nothing "
           "where the h1 is the site's and the title its name", got_m == "Two Years, Our Own Index, and a Very Busy "
           "November" and got_s == "", "%r | %r" % (got_m, got_s))
     # the text is not cut into content.md's lines yet: a single line of 16 MB is looked at in its first lines alone
@@ -1859,7 +1855,7 @@ try:
     got = on_top("这是一个没有空格的很长的句子用来检查切分" * 400000, "<title>标题</title><h1>完全不同的标题</h1>",
                  "http://[::1", "标题")
     t_big = time.perf_counter() - t_big
-    check("425: ... a text of one 16 MB line, and an address Python will not split, in a fraction of a second",
+    check("... a text of one 16 MB line, and an address Python will not split, in a fraction of a second",
           t_big < 2 and got[0].startswith("# 完全不同的标题\n\n这是"), "%.2f s, %r" % (t_big, got[0][:30]))
 finally:
     s.close()

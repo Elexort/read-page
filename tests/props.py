@@ -371,8 +371,8 @@ def main():
     check("big page: large flag", bool((mb.get("content") or {}).get("large")), str((mb.get("content") or {}).get("chars")))
     said = subprocess.run(PY + [big_url, "--dir", big_dir], capture_output=True).stdout
     # its 20 sections' headings are the outline where the extractor keeps them (defuddle, readability); trafilatura -
-    # CI's only one - drops them, and a text with fewer than two headings has an outline of first words (KNOWN-ISSUES
-    # 321): either is an outline whose rows are line numbers
+    # CI's only one - drops them, and a text with fewer than two headings has an outline of first words:
+    # either is an outline whose rows are line numbers
     head_b = said.split("\n── ".encode("utf-8"), 1)[0].split(b"\n")
     at = [i for i, x in enumerate(head_b) if x in (b"outline (line, heading):", b"outline (line, first words):")]
     rows_b = [x.strip() for x in head_b[at[0] + 1:] if x.strip()] if at else []
@@ -433,7 +433,7 @@ def main():
           not any(e.get("file") for e in (mden.get("images") or [])), str(mden.get("images"))[:80])
     check("--deny-images: text is still there", (mden.get("content") or {}).get("chars", 0) > 100,
           str((mden.get("content") or {}).get("chars")))
-    # a folder the code before 2026-11-26 wrote has the state after the alt (KNOWN-ISSUES 266): a later read
+    # a folder the code before 2026-11-26 wrote has the state after the alt: a later read
     # without --deny-images still finds its markers and gives them their files
     old_form = deny_md.replace("· not downloaded: --deny-images · карандаш]", "· карандаш · not downloaded: --deny-images]")
     with open(os.path.join(deny_dir, "content.md"), "w", encoding="utf-8", newline="\n") as fh:
@@ -656,7 +656,7 @@ def main():
               "tries=%d of %d (cap %d+1)" % (len(seen), len(rot), mod.HTTP_ATTEMPTS))
     else:
         check("curl_cffi not used here: rotation checks skipped", True,
-              "not installed, or older than 0.15 (KNOWN-ISSUES 411)")
+              "not installed, or older than 0.15")
 
     # ------------------------------------------------ the manifest matches its published schema
     schema_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -681,7 +681,7 @@ def main():
     # every key the scripts write into signals is in the schema, which allows no other (additionalProperties:
     # false): screens, screens_needed, huge, extract_late and type_conflict were written and missing, so a manifest with
     # screenshots, of a page over 3 MB of HTML or of a type its bytes contradict failed it, while the suite validated only
-    # the manifests its own reads made (KNOWN-ISSUES 360)
+    # the manifests its own reads made
     sig_schema = schema["properties"]["signals"]
     written = {}
     for name in sorted(os.listdir(os.path.join(ROOT, "scripts"))):

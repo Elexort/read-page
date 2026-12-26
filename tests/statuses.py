@@ -281,7 +281,7 @@ r_["/missing-long-title"] = (200, H, page("Page not found: a short history of 40
 # a page of the shell kind: the server sends no words, a script draws "Страница не найдена"
 r_["/missing-js"] = (200, H, page("App", "<div id='app'></div><script>document.getElementById('app').innerHTML="
                                   "'<h1>Страница не найдена</h1><p>Вернитесь на главную.</p>'</script>"))
-# a site that answers with Markdown, its title in the front matter: Nexus Mods' removed mod (STRESS-FINDINGS 24)
+# a site that answers with Markdown, its title in the front matter: Nexus Mods' removed mod
 MD = {"Content-Type": "text/markdown; charset=utf-8"}
 REMOVED_MD = ("---\ntitle: Mod unavailable\ndescription: This mod is not currently available\nimage: https://example.org/"
               "og/default.png\n---\n\n### Removed by author\n\nThe mod you were looking for was removed by its author\n")
@@ -290,7 +290,7 @@ r_["/mod-removed-html"] = (200, H, page("Mod unavailable", "<h3>Removed by autho
                                         "was removed by its author</p>"))
 r_["/mod-removed-article"] = (200, H, page("Forum", "<article><h1>Forum</h1><p>%s</p></article>" % (
     "A reply in this long thread was removed by its author, and the rest of the posts stay as they were written. " * 6)))
-# TechPowerUp's own bot check (2026-11-29): the thread's title, the check's heading, 37 words (STRESS-FINDINGS 23)
+# TechPowerUp's own bot check (2026-11-29): the thread's title, the check's heading, 37 words
 r_["/bot-check"] = (200, H, page("*Severe micro stutters* cyberpunk 2077 Please help | Example Forums",
                                  "<h1 id='err-title'>Automated bot check in progress</h1><p>This should only take a "
                                  "few seconds. If you have issues, please do contact us, we want to learn about any "
@@ -306,7 +306,7 @@ def ld(node, body="", head=""):
 
 
 # a signed-in page whose content its scripts fetch: the HTML says what it is and "Loading organization limits..."
-# where the content goes (console.groq.com/settings/limits read `ok` with that alone; KNOWN-ISSUES 259)
+# where the content goes (console.groq.com/settings/limits read `ok` with that alone)
 LOADING_NAV = "<nav>" + "".join("<a href='/s%d'>Settings section %d</a> " % (i, i) for i in range(12)) + "</nav>"
 r_.update({
     "/loading-stub": (200, H, page("Limits", LOADING_NAV + "<main><h2>Organization Limits</h2><p>Base rate limits for "
@@ -318,15 +318,15 @@ r_.update({
     "/loading-comments": (200, H, page("Story", "<article><h1>Story</h1><p>" + LONG_EN + "</p></article><section>"
                                                 "<h2>Comments</h2><p>Loading comments...</p></section>")),
     # a step before a download, PMC's page as it is: its h1 and its title are "Preparing to download ...", and its
-    # own words are three in a link. defuddle gives the link alone, the headline rule (row 425) puts the h1 on top,
-    # and the status counted its words too: a stub of three words read `ok` (KNOWN-ISSUES 465)
+    # own words are three in a link. defuddle gives the link alone, the headline rule puts the h1 on top,
+    # and the status counted its words too: a stub of three words read `ok`
     "/stub-titled": (200, H, page("Preparing to download ...", "<div id='main'><h1>Preparing to download ...</h1>"
                                   "<p id='discl'><a href='https://www.example.gov/vulnerability-disclosure-policy/"
                                   "index.html'>HHS Vulnerability Disclosure</a></p></div><script>window.pow = 1"
                                   "</script>")),
 })
 # a Chinese and a Japanese article with a list's placeholder after it: their words are counted by character, as
-# words_of counts them - by spaces the 1 690 characters of the first were 36 words, and it read `empty` (KNOWN-ISSUES 290)
+# words_of counts them - by spaces the 1 690 characters of the first were 36 words, and it read `empty`
 ZH_PARA = ("北京是中华人民共和国的首都，也是全国的政治、文化和国际交往中心。这座城市有三千多年的建城史，历史上曾是多个朝代的"
            "都城，留下了故宫、天坛、颐和园等大量文物古迹。今天的北京既保留着传统的胡同和四合院，也有现代化的商务区和科技园区，"
            "每年吸引数以千万计的游客前来参观。")
@@ -339,7 +339,7 @@ r_.update({
     "/loading-ja": (200, H, page("東京", "<main><article><h1>東京</h1>" + "".join(
         "<h2>第%d節</h2><p>%s</p>" % (i, JA_PARA) for i in range(1, 13))
         + "<div id='more'><p>読み込み中...</p></div></article></main>")),
-    # a short page of a tool's documentation whose code shows the tool's output: the code is its text (KNOWN-ISSUES 297)
+    # a short page of a tool's documentation whose code shows the tool's output: the code is its text
     "/loading-code": (200, H, page("mytool sync", "<main><article><h1>mytool sync</h1><p>Run the sync command once after "
                                    "you install the tool. It reads your configuration file, fetches the remote index "
                                    "and writes a local copy, so later commands work offline. The output looks like "
@@ -350,7 +350,7 @@ r_.update({
 
 # a paywall written in JavaScript: the article is in the HTML, the schema says it is not free
 ART = {"@context": "https://schema.org", "@type": "NewsArticle", "headline": "Story"}
-# the Bank of Russia's decision page as its parts are: crumbs of chrome around 50 words of its own (STRESS-FINDINGS 28)
+# the Bank of Russia's decision page as its parts are: crumbs of chrome around 50 words of its own
 DECISION = ("<header>%s<p><a href='/'>Bank</a> <a href='/contacts'>Contacts</a> <a href='/en'>EN</a></p>"
             "<p>Search the site</p><form><input name='q' placeholder='What are you looking for?'></form>"
             + "".join("<p><a href='/t%d'>Activities and services %d</a></p>" % (i, i) for i in range(5))
@@ -389,17 +389,17 @@ r_.update({
                                      "site menu and its sub pages</a></li>" * 400, LONG_EN[:700],
                                      "<li><a href='/p'>Section of the site menu and its sub pages</a></li>" * 400))),
     # a short official decision whose page holds nothing more: its search box, tabs, phone lines, address and links,
-    # each a few words (the Bank of Russia's decisions, 70 words beside 390; STRESS-FINDINGS 28) - and the same page
+    # each a few words (the Bank of Russia's decisions, 70 words beside 390) - and the same page
     # with one long menu, which keeps its line
     "/decision": (200, H, page("Decision", DECISION % "")),
     "/decision-menu": (200, H, page("Decision", DECISION % ("<nav><ul>%s</ul></nav>" % (
         "<li><a href='/s'>Section of the site menu and its sub pages</a></li>" * 40)))),
-    # OPEC's press releases: one menu of 26 words among the crumbs kept the fragment line (STRESS-FINDINGS 42)
+    # OPEC's press releases: one menu of 26 words among the crumbs kept the fragment line
     "/decision-nav": (200, H, page("Decision", DECISION % ("<nav><ul>%s</ul></nav>" % "".join(
         "<li><a href='/award-%d'>Award for Research and Journalism %d</a></li>" % (i, 2027 + i) for i in range(5))))),
     # an open part beside the site's menus, then the paywall's prompt and other articles' teasers, which the extractor
-    # drops and page.md has: the block rule put the teasers back, `cover` rose over a third, and row 261's line did not
-    # come (Bloomberg Law's article, the 0.5.0 stress round's task 7; KNOWN-ISSUES 336)
+    # drops and page.md has: the block rule put the teasers back, `cover` rose over a third, and the line that says the
+    # rest is not in the page did not come (Bloomberg Law's article)
     "/pw-teasers": (200, H, page("Story", "<script type='application/ld+json'>%s</script><header><nav><ul>%s</ul></nav>"
                                           "<p class='dek'>PW-DEK The standfirst of the story itself, above it in the "
                                           "page's header, says in thirty words or so what the article is about and why "
@@ -427,7 +427,7 @@ r_.update({
 
 # an article its script holds for a viewer to draw: Aliyun's developer articles keep it as a Lake document (Yuque's
 # format) in a JavaScript string, beside an empty <div id="lark-content"> the site's viewer draws it into; the server's
-# HTML, and a headless browser whose viewer did not draw it, had the site's menus and footer alone (KNOWN-ISSUES 334)
+# HTML, and a headless browser whose viewer did not draw it, had the site's menus and footer alone
 def js_string(s):
     """The source of a JavaScript string in single quotes, written as the site writes it: quotes and slashes escaped,
     every character past ASCII a \\u escape."""
@@ -476,7 +476,7 @@ def lake_page(inner="", script=True):
 
 
 # DPG Media's articles send a visitor without its cookies to the consent page, whose query names the article to go back
-# to; the read took the gate's subscriptions and newsletters for the page, `ok` (STRESS-FINDINGS 21)
+# to; the read took the gate's subscriptions and newsletters for the page, `ok`
 GATE_BACK = s.public.url("/privacy-gate/accept-tcf2?redirectUri=" + urllib.parse.quote("/news/gated-story~a0e0bf5b/",
                                                                                          safe=""))
 CONSENT_PAGE = page("Privacy settings", "<main><h1>We value your privacy</h1><p>We and our partners store and access "
@@ -514,7 +514,7 @@ try:
 
     # ------------------------------------------------ a CSV the server sends is read as its rows
     # Eurostat's API answered `application/vnd.sdmx.data+csv`, and the read took it for HTML: its header and three rows
-    # came as one line of 316 B (the stress round for 0.5.2, task 5; KNOWN-ISSUES 373). text/csv went the same way
+    # came as one line of 316 B. text/csv went the same way
     rows_csv = "DATAFLOW,geo,TIME_PERIOD,OBS_VALUE\r\nESTAT:UNE_RT_M,DE,2026-07,4.0\r\nESTAT:UNE_RT_M,DE,2026-08,4.1\r\n" \
                "ESTAT:UNE_RT_M,DE,2026-09,4.1\r\n"
     for path, ctype in (("/rates.csv", "text/csv; charset=utf-8"), ("/sdmx", "application/vnd.sdmx.data+csv; version=2.0.0")):
@@ -569,7 +569,7 @@ try:
     check("/cookie-wall-102: a cookie wall of 102 words with no sections, served with 200, is a wall",
           status(r) == "blocked", "%s: %s" % (status(r), reason(r)[:60]))
     r = run_read(s.public.url("/news/gated-story~a0e0bf5b/"), env={"READ_PAGE_SKIP": "browser"})
-    check("420: an article whose address redirects to the site's cookie consent page, its query naming the article, "
+    check("an article whose address redirects to the site's cookie consent page, its query naming the article, "
           "is blocked: the reason names the gate", status(r) == "blocked" and "a consent page" in reason(r)
           and "/consent" in reason(r) and "--allow-external" in (r.manifest.get("advice") or ""),
           "%s: %s | %s" % (status(r), reason(r)[:120], (r.manifest.get("advice") or "")[:80]))
@@ -577,7 +577,7 @@ try:
     check("... a redirect to a page on consent that names no page to go back to is that page",
           status(r) == "ok" and "How we ask for consent" in r.file("content.md") + r.file("page.md"),
           "%s: %s" % (status(r), reason(r)[:60]))
-    # the page asked for is named by its host as a host: "t.co" is no part of "microsoft.com" (the critical review)
+    # the page asked for is named by its host as a host: "t.co" is no part of "microsoft.com"
     spec = importlib.util.spec_from_file_location("rp_gate", SCRIPT)
     rp = importlib.util.module_from_spec(spec)
     sys.path.insert(0, os.path.dirname(SCRIPT))
@@ -646,7 +646,7 @@ try:
     r = run_read(s.public.url("/missing-long-title"), env=NO_BROWSER)
     check("a long article titled \"Page not found: ...\" is an article", status(r) == "ok",
           "%s: %s" % (status(r), reason(r)[:60]))
-    # a work its author took down, the site's own Markdown with its title in the front matter (STRESS-FINDINGS 24)
+    # a work its author took down, the site's own Markdown with its title in the front matter
     for path in ("/mod-removed", "/mod-removed-html"):
         r = run_read(s.public.url(path), env=NO_BROWSER)
         check("%s: \"removed by its author\" is not_found, the notice the text" % path,
@@ -655,7 +655,7 @@ try:
     r = run_read(s.public.url("/mod-removed-article"), env=NO_BROWSER)
     check("... a thread that says a reply was removed by its author is a page", status(r) == "ok",
           "%s: %s" % (status(r), reason(r)[:60]))
-    # TechPowerUp's bot check under the thread's own title (STRESS-FINDINGS 23)
+    # TechPowerUp's bot check under the thread's own title
     r = run_read(s.public.url("/bot-check"), env=NO_BROWSER)
     check("a page whose heading says \"Automated bot check in progress\" is blocked", status(r) == "blocked",
           "%s: %s" % (status(r), reason(r)[:60]))
@@ -686,21 +686,20 @@ try:
           "wrong: %s" % fp_404)
     check("a page about a word is not a 404: a dictionary entry for `404` is 150 words of prose",
           not mod_w.soft_404_marker("404 - Wiktionary", "404", "404 is a number. " * 50, 150))
-    # a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and since row 434 html2text
+    # a typographic apostrophe or quote is the ASCII one: the phrases are written with ', while html2text
     # writes a page's &rsquo; as ’ (page.md, readability's text, a site's API) - "We can’t find that page." gave no soft
     # 404 and a title "Verify you’re human" no wall; titles and defuddle's and trafilatura's texts always carried it
-    # (the review of 0.5.4's fourth part, m1)
     typo = [bool(mod_w.soft_404_marker("", "", "We can’t find that page. Try the search.", 7)),
             bool(mod_w.soft_404_marker("Page can‘t be found", "", "Home", 1)),
             bool(mod_w.wall_signal({}, "", "Verify you’re human", "", "x", 3)),
             bool(mod_w.wall_signal({}, "", "", "Making sure youʼre not a bot", "x", 3)),
             mod_w.fold("“Ich bin’s”") == mod_w.fold("\"Ich bin's\""),
-            # ... and the hyphen U+2010 and its non-breaking form U+2011 are "-" (the part-5 review, D2)
+            # ... and the hyphen U+2010 and its non-breaking form U+2011 are "-"
             mod_w.fold("Connectez\u2010vous, 404\u2011Fehler") == mod_w.fold("connectez-vous, 404-fehler")]
     check("a typographic apostrophe or quote is the ASCII one: a soft 404's and a wall's sentences with ’ ‘ ʼ are found, "
           "and “ ” are \"; the hyphens U+2010 and U+2011 are -", all(typo), str(typo))
 
-    # ------------------------------------------------ a page whose content is still loading (KNOWN-ISSUES 259)
+    # ------------------------------------------------ a page whose content is still loading
     r = run_read(s.public.url("/loading-stub"), env=NO_BROWSER)
     check("a page that shows only a loading message where its content goes is no plain ok: empty, its reason "
           "quotes the message",
@@ -710,16 +709,16 @@ try:
           "did not arrive" in (r.manifest.get("advice") or "") and "sign" in (r.manifest.get("advice") or ""),
           (r.manifest.get("advice") or "")[:160])
     # the headline put on top of a text is the page's, and no word of what the status weighs: a stub of three words
-    # whose title went on top read `ok` with no advice - PMC's "Preparing to download ..." step, `empty` before row
-    # 425 (KNOWN-ISSUES 465; the re-read of the stress register for 0.5.4)
-    # (an extractor that keeps the h1 in its text gives six words of the page's own: `ok`, as before row 425)
+    # whose title went on top read `ok` with no advice - PMC's "Preparing to download ..." step, `empty` before the
+    # headline rule
+    # (an extractor that keeps the h1 in its text gives six words of the page's own: `ok`, as before that rule)
     r = run_read(s.public.url("/stub-titled"), env=NO_BROWSER)
     body = r.file("content.md") or ""
     tried = (r.manifest.get("chain") or {}).get("tried") or []
     own = body.split("\n", 1)[-1] if "title" in tried else body         # without the line the rule put on top
     own = re.sub(r"\]\([^)\n]*\)", "]", own)                          # ... and without a link's address: its
-    # nine "words" made twelve of the link's three, and the check passed on the defect (the part-8 review)
-    check("465: a stub whose own words are three is empty whatever headline the rule puts on top of it: the status "
+    # nine "words" made twelve of the link's three, and the check passed on the defect
+    check("a stub whose own words are three is empty whatever headline the rule puts on top of it: the status "
           "weighs the words the extractor gave",
           "HHS Vulnerability Disclosure" in body and (status(r) == "empty" or len(re.findall(r"\w+", own)) >= 5),
           "%s | %s | %s | %r" % (status(r), (r.manifest.get("content") or {}).get("engine"), tried[-2:], body[:90]))
@@ -728,14 +727,14 @@ try:
           status(r) == "ok" and "loading" not in (r.manifest.get("advice") or "").lower(), status(r))
     for path in ("/loading-zh", "/loading-ja"):
         r = run_read(s.public.url(path), env=NO_BROWSER)
-        check("%s: an article with a loading line after it is ok, its words counted by character (290)" % path,
+        check("%s: an article with a loading line after it is ok, its words counted by character" % path,
               status(r) == "ok" and not (r.manifest.get("signals") or {}).get("loading"),
               "%s | %s" % (status(r), reason(r)[:90]))
     r = run_read(s.public.url("/loading-code"), env=NO_BROWSER)
-    check("a short page whose code shows `Loading configuration...` is ok: code is its text (297)",
+    check("a short page whose code shows `Loading configuration...` is ok: code is its text",
           status(r) == "ok" and not (r.manifest.get("signals") or {}).get("loading"), "%s | %s" % (status(r), reason(r)[:90]))
 
-    # ------------------------------------------------ a deep address that lands on the site's home page (KNOWN-ISSUES 260)
+    # ------------------------------------------------ a deep address that lands on the site's home page
     home = ("<!doctype html><html><head><meta charset='utf-8'><title>Home</title></head><body><main><h1>Welcome</h1>"
             "<p>HOME-PAGE " + LONG_EN[:600] + "</p></main></body></html>").encode("utf-8")
     from harness import serve                                # noqa: E402
@@ -756,7 +755,7 @@ try:
         check("... not for an address that is the home page by another name (/index.html, /en/), nor a page that moved",
               not quiet, str(quiet))
         # a redirect to another page of the site: said beside the final address, and that address finds the same copy
-        # (neon.com's free-tier went to /plans, and a continuation of /plans read the page again; STRESS-FINDINGS 29)
+        # (neon.com's free-tier went to /plans, and a continuation of /plans read the page again)
         first = run_read(rs.url("/docs/a"), env=NO_BROWSER, own_dir=False)
         url_line = next((ln for ln in first.text.split("\n") if ln.startswith("url: ")), "")
         check("a redirect to another page: the url: line says where from",
@@ -771,7 +770,7 @@ try:
         check("... and so does a continuation of the final address: no \"read again\" note",
               "read again" not in cont.text and "HOME-PAGE" in cont.text, cont.text[:160])
         # the final address's copy shared its files with the address asked's (linked): a --refresh of the one rewrote
-        # the other's content.md under its old manifest, still fresh (the review of 0.5.2, M1)
+        # the other's content.md under its old manifest, still fresh
         v1 = home.replace(b"HOME-PAGE", b"VERSION-ONE")
         rs.routes["/docs/c"] = (301, {"Location": "/docs/d"}, b"")
         rs.routes["/docs/d"] = (200, H, v1)
@@ -784,7 +783,7 @@ try:
               and "VERSION-TWO" not in again3.file("content.md"),
               "%s | %r" % (again3.manifest.get("cache"), again3.file("content.md")[:80]))
         mod_redirect = getattr(mod_w.answer, "redirected_from", lambda asked, final: "")
-        # the query was never compared: index.php?title=A going to ?title=B said no redirect (the review of 0.5.2, M7)
+        # the query was never compared: index.php?title=A going to ?title=B said no redirect
         check("... another value in the query is another page; a query the redirect only adds to, or a tracking "
               "parameter, is not (of 216 saved redirects, the 5 that changed the query alone all added to it)",
               mod_redirect("https://example.org/index.php?title=A", "https://example.org/index.php?title=B")
@@ -820,7 +819,7 @@ try:
           "paywalled" in (r.manifest.get("advice") or "") and "of the page's words" in (r.manifest.get("advice") or ""),
           (r.manifest.get("advice") or "")[:120])
     # a paywall's teaser is short beside the site's menus: the answer showed page.md and its next: line led on through
-    # the menus, and a model could not tell whether the article is hidden or not in the page (KNOWN-ISSUES 261)
+    # the menus, and a model could not tell whether the article is hidden or not in the page
     first = r.text.split("\n")[0]
     check("a paywalled fragment: the first line says the rest of the article is not in the page",
           "· paywalled: the rest of the article is not in the page ·" in first and "maybe a fragment" not in first,
@@ -831,7 +830,7 @@ try:
     check("... the advice says the rest is not in the page, and what page.md holds instead",
           "the rest of the article is not in the page" in (r.manifest.get("advice") or "")
           and "menus and links" in (r.manifest.get("advice") or ""), (r.manifest.get("advice") or "")[:200])
-    # a short page whose page.md holds nothing more of its kind: no fragment (STRESS-FINDINGS 28)
+    # a short page whose page.md holds nothing more of its kind: no fragment
     r = run_read(s.public.url("/decision"), env=NO_BROWSER)
     sig, first = r.manifest.get("signals") or {}, r.text.split("\n")[0]
     check("a short decision whose page holds only crumbs of chrome is no fragment: the answer shows content.md",
@@ -840,15 +839,14 @@ try:
           "%s | cover %s" % (first[:110], (r.manifest.get("content") or {}).get("cover")))
     r = run_read(s.public.url("/decision-nav"), env=NO_BROWSER)
     sig, first = r.manifest.get("signals") or {}, r.text.split("\n")[0]
-    check("419: ... and beside a menu of links of under 80 words (OPEC's releases: 26), no fragment either",
+    check("... and beside a menu of links of under 80 words (OPEC's releases: 26), no fragment either",
           status(r) == "ok" and sig.get("fragment") is False and "── content.md:" in r.text,
           "%s | cover %s" % (first[:110], (r.manifest.get("content") or {}).get("cover")))
     r = run_read(s.public.url("/decision-menu"), env=NO_BROWSER)
     check("... the same page under a long menu of links keeps its fragment line, as before",
           (r.manifest.get("signals") or {}).get("fragment") is True, r.text.split("\n")[0][:120])
-    # still a fragment once the browser's page was weighed: the advice says --alternate gets no more (KNOWN-ISSUES 340);
+    # still a fragment once the browser's page was weighed: the advice says --alternate gets no more;
     # "no flag here gets more" was false where no reader was asked: --force-external gave McDonald's table through Jina
-    # (STRESS-FINDINGS 40; the review of 0.5.2, I5)
     r = run_read(s.public.url("/decision-menu"), "--alternate")
     tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
     if "browser" not in tried:
@@ -871,7 +869,7 @@ try:
           and "--force-external" not in said[1] and "the extracted text may have missed part of it" in said[2],
           " | ".join(x[-140:] for x in said))
     # an address that may carry a secret (a token=): the privacy line says no remote reader is used, and the advice
-    # named --force-external, which sends the token to the public readers (the review of the 0.5.2 fixes, I3)
+    # named --force-external, which sends the token to the public readers
     r = run_read(s.public.url("/decision-menu") + "?token=3f9a2c71e4b86d05", "--alternate")
     tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
     if "browser" not in tried:
@@ -892,7 +890,7 @@ try:
     # every status without a text - a wall, a page gone, a server's error, an empty page - names --force-external for an
     # address that may carry a secret, with one warning beside it: what the flag does with the secret, and that the
     # choice is the user's. A gone page's and a failed read's advice named the flag with no word of the secret, and an
-    # empty page's named none while a wall's named it (the merge reviews of 0.5.3; the lead's call)
+    # empty page's named none while a wall's named it
     r_["/server-error"] = (500, {"Content-Type": "text/plain"}, b"Internal error")      # no wall's words: an error
     r_["/empty-shell"] = (200, H, page("Shared file", "<div id='root'></div>"))
     beside = ("(the URL may carry a secret: a token= parameter - this flag sends it to public readers and the archive; "
@@ -909,8 +907,7 @@ try:
           and getattr(mod_w, "secret_beside", lambda w: "")("a token= parameter") == " " + beside,
           " | ".join("%s: %s" % x for x in said))
     # the manifest's privacy line in the advice's words: it said "remote readers are not used" and, under
-    # --allow-external, "--force-external sends it anyway", with no word that the choice is the user's (the merge
-    # review 3 of 0.5.3, D1)
+    # --allow-external, "--force-external sends it anyway", with no word that the choice is the user's
     note = getattr(mod_w, "privacy_note", lambda *a: "")
     want = ("sensitive: the URL may carry a secret (a token= parameter); no public reader is asked - --force-external "
             "sends it to public readers and the archive; ask the user first")
@@ -925,13 +922,13 @@ try:
           and lines[3] == "internal host (a private address): public readers are never used",
           " | ".join(sorted(set(why))) + " || " + " | ".join(lines))
     # a server's 500 whose page says "Something went wrong" read `blocked`, the reason "a challenge page: something went
-    # wrong", and its advice offered a reader, not "Retry later" (KNOWN-ISSUES 426): a 5xx answer's weak phrases are the
+    # wrong", and its advice offered a reader, not "Retry later": a 5xx answer's weak phrases are the
     # server's own error words; a header, the markup or a strong phrase still make it a wall (the 503 above stays one)
     r_["/oops-500"] = (500, H, page("Something went wrong", "<h1>Something went wrong</h1><p>Please try again later."
                                                          "</p>"))
     r_["/wait-503"] = (503, H, page("Please wait", "<h1>Please wait</h1><p>We are making some updates.</p>"))
     got = [run_read(s.public.url(p), env=NO_BROWSER) for p in ("/oops-500", "/wait-503", "/503-wall")]
-    check("426: a server's 500 or 503 whose page says only \"Something went wrong\" or \"Please wait\" is an error, and "
+    check("a server's 500 or 503 whose page says only \"Something went wrong\" or \"Please wait\" is an error, and "
           "its advice says to retry; the 503 that checks the browser stays a wall",
           [status(x) for x in got] == ["error", "error", "blocked"]
           and all("Retry later" in (x.manifest.get("advice") or "") for x in got[:2]),
@@ -940,11 +937,11 @@ try:
     check("... of a public address, the flag alone as before", status(r) == "not_found"
           and (r.manifest.get("advice") or "").endswith("rerun with --allow-external to try the archive")
           and getattr(mod_w, "secret_beside", lambda w: None)("") == "", r.manifest.get("advice") or "")
-    # a PDF's address that answers a page a browser passes before the file (KNOWN-ISSUES 424): tests/browser_live.py,
+    # a PDF's address that answers a page a browser passes before the file: tests/browser_live.py,
     # which CI's browser job runs - the offline jobs have no Playwright
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)
     content, first = r.file("content.md"), r.text.split("\n")[0]
-    check("336: a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "
+    check("a paywalled page: the open part is the text, and no teaser of another article comes back from page.md "
           "past its end (the block rule put 6 back, and their headings)", "PW-OPEN" in content
           and "PW-TEASER" not in content and "Another story" not in content,
           "%d teasers | %s" % (content.count("PW-TEASER"), first[:110]))
@@ -967,7 +964,7 @@ try:
     # ------------------------------------------------ an article its script holds for a viewer to draw (Lake)
     r = run_read(s.public.url("/lake"), "--deny-images", env=NO_BROWSER)
     content, first, sig = r.file("content.md"), r.text.split("\n")[0], r.manifest.get("signals") or {}
-    check("334: an article the page holds as a Lake document in a script string is read - its paragraphs, code, "
+    check("an article the page holds as a Lake document in a script string is read - its paragraphs, code, "
           "picture and table, the escapes undone - and the manifest says it was drawn from the script",
           status(r) == "ok" and "最后发现在windows系统中是因为anaconda安装时少配了一个环境变量" in content
           and "ImportError: DLL load failed: 找不到指定的模块。" in content and "Anaconda3\\Library\\bin" in content
@@ -975,7 +972,7 @@ try:
           and "\\u" not in content and '\\"' not in content and "<card" not in content
           and sig.get("script_document") == "lake", "%s | %s | %r" % (status(r), sig.get("script_document"), content[:160]))
     # a code line's indent is the extractor's to keep: defuddle and trafilatura 2.2 keep it, trafilatura 2.0 - the newest
-    # a Python 3.9 installs, CI's oldest job - takes it away from every code block (KNOWN-ISSUES 356); the HTML the
+    # a Python 3.9 installs, CI's oldest job - takes it away from every code block; the HTML the
     # document is drawn as keeps it, which the check after this one holds to
     check("... its code blocks are code: the traceback and the three PATH entries, each in a block of its own",
           bool(re.search(r"```[^\n]*\nTraceback \(most recent call last\):\n[ \t]*File \"F:\\work\\csdn\.py\", line 3, "
@@ -986,9 +983,9 @@ try:
         sys.path.append(os.path.join(os.path.dirname(HERE), "scripts"))
         import lake
         drawn_doc = lake.to_html(LAKE_DOC)
-    except ImportError:                                      # the code before row 334: no module, the check fails
+    except ImportError:                                      # no lake module: the check fails
         drawn_doc = ""
-    check("334: the Lake document's code card is a code block in the HTML drawn into the page, each line's indent kept",
+    check("the Lake document's code card is a code block in the HTML drawn into the page, each line's indent kept",
           "<pre><code>Traceback (most recent call last):\n  File &quot;F:\\work\\csdn.py&quot;, line 3, in &lt;module&gt;\n"
           "    import ssl\n" in drawn_doc, repr(drawn_doc[drawn_doc.find("<pre>"):][:160]))
     check("... the text holds the whole document, so it is no fragment however long the site's menus are, and the "
@@ -1000,7 +997,7 @@ try:
           -1 not in at and at == sorted(at), str(at))
     r = run_read(s.public.url("/lake-drawn"), "--deny-images", env=NO_BROWSER)
     content = r.file("content.md")
-    check("334: a page whose viewer drew its document already is read as it is: the article once, nothing drawn twice",
+    check("a page whose viewer drew its document already is read as it is: the article once, nothing drawn twice",
           status(r) == "ok" and content.count("Library\\bin") == 1 and content.count("LAKE-END") == 1
           and not (r.manifest.get("signals") or {}).get("script_document"),
           "%d, %d | %s" % (content.count("Library\\bin"), content.count("LAKE-END"),
@@ -1132,7 +1129,7 @@ try:
 
     # ------------------------------------------------ a read the harness has to stop leaves its threads' stacks
     # Once in CI a read of /decision-menu?token=... with --alternate did not end in the harness's 240 s, and the log
-    # said nothing of where it sat (KNOWN-ISSUES 410). A stub read that never ends, its stderr in the read's
+    # said nothing of where it sat. A stub read that never ends, its stderr in the read's
     # stderr.log as while a page is read: both its threads must be in the report
     stub = os.path.join(mkdtemp(prefix="rp-stub-"), "stuck_read.py")
     with open(stub, "w", encoding="utf-8") as f:
@@ -1150,7 +1147,7 @@ try:
         stacks, said = getattr(e, "stacks", "") or "", str(e)
     except TypeError as e:
         said = "run_read: %s" % e
-    check("a read the harness has to stop leaves every thread's stack in its report (KNOWN-ISSUES 410)",
+    check("a read the harness has to stop leaves every thread's stack in its report",
           "stuck_here" in stacks and "helper_waits" in stacks and "stuck_here" in said,
           (stacks or said)[-240:].replace("\n", " | "))
     # a read that has ended while a process it started holds its output open: the harness says so, and waits for
@@ -1168,8 +1165,8 @@ try:
     except TypeError as e:
         said2 = "run_read: %s" % e
     took2 = time.time() - t_stub
-    check("a read that ended with a process of it holding its output: the harness says so and does not wait for it "
-          "(KNOWN-ISSUES 410)", "had ended" in said2 and took2 < 25, "%.0f s: %s" % (took2, said2[-160:]))
+    check("a read that ended with a process of it holding its output: the harness says so and does not wait for it",
+          "had ended" in said2 and took2 < 25, "%.0f s: %s" % (took2, said2[-160:]))
 finally:
     s.stop()
 

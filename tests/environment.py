@@ -283,7 +283,7 @@ with open(envsetup.LOCK_FILE, encoding="utf-8") as fh:
     lock = fh.read().lower().replace("_", "-")
 missing = [t for t in envsetup.TOP if t.split("[")[0].lower().replace("_", "-") + "==" not in lock]
 check("every engine --setup promises is pinned in setup-lock.txt", not missing, str(missing))
-# KNOWN-ISSUES 242: what one layout model process takes (readpage's TABLES_PROC_RAM and TABLES_PROC_COMMIT), from which
+# what one layout model process takes (readpage's TABLES_PROC_RAM and TABLES_PROC_COMMIT), from which
 # a read counts how many it may start, was measured with the onnxruntime, pymupdf4llm and layout model the lock pins:
 # a pin of theirs that moves fails here until the figures are measured again and their versions moved with them
 import ast  # noqa: E402
@@ -292,7 +292,7 @@ with open(os.path.join(SCRIPTS, "readpage.py"), encoding="utf-8") as fh:
 _pins = envsetup.lock_pins(open(envsetup.LOCK_FILE, encoding="utf-8").read())
 _stale = {k: (v, _pins.get(k)) for k, v in (ast.literal_eval(_measured.group(1)) if _measured else {}).items()
           if _pins.get(k) != v}
-check("242: the model process's memory figures were measured with the versions setup-lock.txt pins (measure them "
+check("the model process's memory figures were measured with the versions setup-lock.txt pins (measure them "
       "again when a pin moves)", bool(_measured) and not _stale, str(_stale))
 # defuddle's own packages have ranges (linkedom ^0.18.12, turndown ^7.2.0...): npm would take the
 # newest of the day of each install, so the tree is a lock of its own, every tarball held to its SHA512
@@ -349,8 +349,8 @@ check("it never goes backwards (a floor: the version installed), under the lock 
           envsetup.ytdlp_command("uv", "py", floor="1", lock="ENV-LOCK").index("-c") + 1] == "ENV-LOCK"
       and "yt-dlp[default]" in envsetup.ytdlp_command("uv", "py")
       and not any(x.startswith("yt-dlp[default]>=") for x in envsetup.ytdlp_command("uv", "py")), "")
-check("the date holds the whole tree beyond the lock (one --exclude-newer: a package a newer yt-dlp brings in too, row "
-      "342) and lets every package of the lock through by a date past now, so a pin of the lock younger than three days "
+check("the date holds the whole tree beyond the lock (one --exclude-newer: a package a newer yt-dlp brings in too) "
+      "and lets every package of the lock through by a date past now, so a pin of the lock younger than three days "
       "cannot send uv back to an old yt-dlp",
       sorted(pkgs) == sorted("%s=%s" % (n, until) for n in envsetup.lock_pins(lock)) and "certifi=%s" % until in pkgs
       and not [p for p in pkgs if p.startswith("yt-dlp=")], "%d let through" % len(pkgs))
@@ -705,7 +705,7 @@ def fake_sh(rc):
 
 
 def offline_json(url, timeout=30):
-    """fetch_json where nothing answers: these checks are the index's way, which pypi.org's dates go before (row 341)."""
+    """fetch_json where nothing answers: these checks are the index's way, which pypi.org's dates go before."""
     raise OSError("no network in this check")
 
 
@@ -902,7 +902,7 @@ finally:
     envsetup.subprocess.run, envsetup._detached = real_run, real_detached
 check("the launcher tells --setup how it went (exit code 0: free; %d: attached to the command's job)" % envsetup.LAUNCH_ATTACHED,
       codes == [("", False), ("", True), ("boom", False)] and mapped == [0, envsetup.LAUNCH_ATTACHED], "%s %s" % (codes, mapped))
-# KNOWN-ISSUES 245: the three Python processes --setup starts (the launcher, the worker it starts, the yt-dlp updater)
+# the three Python processes --setup starts (the launcher, the worker it starts, the yt-dlp updater)
 # run `-E`, which drops PYTHONUTF8 as well: without `-X utf8` a traceback with a Chinese path reached setup-detail.log
 # in the ANSI code page while the rest of the log was UTF-8
 started_argv = {}
@@ -937,7 +937,7 @@ check("a lock file that cannot be opened (a read-only folder) is nobody's lock -
 # ---------------------------------------------------------------- a read of setup.state that finds nothing is no news
 # On Windows a read made while the worker replaces setup.state (a temp file, then os.replace) cannot open the file for that
 # moment: once 20 s had passed, the command took such a read for a run that never started - "the work did not start",
-# exit 1, while the work ran to its end (KNOWN-ISSUES 229). The worker is played: its state and its lock as a clock of the
+# exit 1, while the work ran to its end. The worker is played: its state and its lock as a clock of the
 # test's has them (time.sleep moves it), the reads that find nothing scripted - nothing here depends on timing.
 real_read_json = envsetup._read_json
 
@@ -1091,7 +1091,7 @@ check("... and where even that is refused the work goes on (the next state carri
 # ---------------------------------------------------------------- a home too long for the environment's DLLs (Windows)
 # Windows refuses a DLL that carries a manifest (every .pyd, curl_cffi's and tesserocr's libraries) by a path over 250
 # characters - WinError 206, measured - and curl_cffi's lies 116 inside the home: from a home of 135 characters it did
-# not load, from 138 tesserocr, found by the check after minutes of downloads, its reason cut at 60 (KNOWN-ISSUES 230)
+# not load, from 138 tesserocr, found by the check after minutes of downloads, its reason cut at 60
 lh_max = getattr(envsetup, "WIN_HOME_MAX", 120)
 lh_base = scratch("rp-env-lh-")
 lh_over, lh_at = [os.path.join(lh_base, "h" * (n_ - len(lh_base) - 1)) for n_ in (lh_max + 1, lh_max)]
@@ -1509,7 +1509,7 @@ if os.name == "nt":
 else:
     print("SKIP a .cmd through cmd.exe (Windows only)")
 
-# ---------------------------------------------------------------- detached work says which way it went (KNOWN-ISSUES 128)
+# ---------------------------------------------------------------- detached work says which way it went
 # A harness that runs each command in a Windows job that kills on close and lets nothing leave it ends what a
 # command started with the command: --setup's worker (the "goes on in the background" printed after 100 s was
 # false) and the yt-dlp updater (killed seconds in, after its stamp had said "looked").
@@ -1637,7 +1637,7 @@ else:
         check("under a venv's launcher (its job nests in the harness's and hides it): " + what.split(":")[0],
               got_how == want_how and alive == want_alive, "said %s, work left: %s" % (got_how, alive))
 
-    # KNOWN-ISSUES 128: the first process is in its job before it starts the child, so what the read's
+    # the first process is in its job before it starts the child, so what the read's
     # interpreter (a venv's launcher starts the real one) starts is born inside it - and goes with it
     SPAWN = ("import subprocess, sys, time; q = subprocess.Popen([sys.executable, '-X', 'utf8', '-c', "
              "'import time; time.sleep(30)  # HOP-GRAND' + 'CHILD'], creationflags=0x200, stdin=subprocess.PIPE, "
@@ -1660,7 +1660,7 @@ else:
             pr.kill()
         except psutil.Error:
             pass
-    check("KNOWN-ISSUES 128: the hop killed alone leaves nothing of the read behind (its child, the child's children)",
+    check("the hop killed alone leaves nothing of the read behind (its child, the child's children)",
           len(below) >= 3 and not survivors, "%d processes below it, alive after: %s" % (len(below), survivors))
 
 # ---------------------------------------------------------------- what each download is checked against
@@ -1826,7 +1826,7 @@ if os.name != "nt":
 else:
     print("SKIP the POSIX stamp (Windows has no exec: every run is a child, asked each time)")
 
-# ---------------------------------------------------------------- the installer's open rows (KNOWN-ISSUES 142-145, 151)
+# ---------------------------------------------------------------- the installer: sources, report, disk, folder
 def attempt(name, fn):
     """A check whose subject may not exist yet: an exception is a FAIL with its text, not the end of the suite."""
     try:
@@ -1841,7 +1841,7 @@ def work_in(prefix):
     return d_, envsetup.Work(d_, "rx", "test")
 
 
-# 142: sources redirected by the environment or by configuration
+# sources redirected by the environment or by configuration
 user142 = mkdtemp(prefix="rp-env-user-")
 folder142 = os.path.join(user142, "projects", "read-page-home")
 os.makedirs(folder142)
@@ -1972,7 +1972,7 @@ attempt("the setup report names the sources of the last --setup, and the disk it
                  and "uv's cache is 450 MB, 20 MB of it in no environment" in out and "1.1 GB in the folder" in out,
                  [ln for ln in out.splitlines() if "sources" in ln or "disk" in ln][:3] or (out + err)[-200:]))
 
-# 143: the check shows this run's results, and a step that failed says so
+# the check shows this run's results, and a step that failed says so
 d143, w143 = work_in("rp-env-chk-")
 w143.env_py = sys.executable
 stale = os.path.join(d143, "setup-check.json")
@@ -2010,7 +2010,7 @@ attempt("a step that did not work is marked FAILED on its own line, one that did
                  and "FAILED" not in log143[2] and "skipped: no python" in log143[2] and "FAILED: failed: RuntimeError" in log143[3],
                  log143))
 
-# 144: an environment in use is seen on POSIX too
+# an environment in use is seen on POSIX too
 proc_root = mkdtemp(prefix="rp-env-proc-")
 env_a = os.path.join(proc_root, "home dir", "envs", "py3.13.18-aaaaaaaaaa")
 env_b = os.path.join(proc_root, "home dir", "envs", "py3.13.18-aaaaaaaaaabb")
@@ -2092,7 +2092,7 @@ finally:
 attempt("... and when none runs, only the current and the previous stay",
         lambda: (sorted(os.listdir(os.path.join(d144, "envs"))) == ["py3.13.18-cur0000004", "py3.13.18-prev000003"], ""))
 
-# 145: uv's cache
+# uv's cache
 lock_old = "a==1 \\\n    --hash=sha256:%s\nb==2.0\nc[x]==3 ; sys_platform == 'win32'\nPillow==10\nold_pkg==1\n" % ("0" * 64)
 lock_new = "a==1 \\\n    --hash=sha256:%s\nb==2.1\nc[x]==3 ; sys_platform == 'win32'\npillow==10\nnew-pkg==9\n" % ("0" * 64)
 attempt("the packages an update leaves in uv's cache are the ones whose pin moved or went (names as pip compares them)",
@@ -2193,7 +2193,7 @@ attempt("a yt-dlp update that brought a new release drops the old releases from 
         lambda: (ud_ok and ["uv", "cache", "clean", "yt-dlp", "yt-dlp-ejs"] in sh_calls and sh_calls[0][:3] == ["uv", "pip", "install"],
                  str(sh_calls)[:200]))
 
-# 151: the files that landed outside the folder land inside it
+# the files that landed outside the folder land inside it
 attempt("npm's compiled modules go to a folder of ours (node-compile-cache was left in the temp folder)",
         lambda: (w145.env.get("NODE_COMPILE_CACHE") == os.path.join(d145, "cache", "node-compile"), str(w145.env.get("NODE_COMPILE_CACHE"))))
 rp151 = load_rp("pycache")
@@ -2276,7 +2276,7 @@ else:
     attempt("Windows: a home named through the profile's short 8.3 name is under the profile, and left as it is",
             lambda: (short_said is None or (short_said == "" and envsetup.others_write(long_home) is True),
                      "no 8.3 names on this volume" if short_said is None else "%s | %r" % (short_home, short_said[:80])))
-    # KNOWN-ISSUES 355: others_write counted four groups alone (Everyone, Authenticated Users, Users, Interactive): a
+    # others_write counted four groups alone (Everyone, Authenticated Users, Users, Interactive): a
     # domain group, another local group or another user that may write was not seen. Guests stands for them here
     guests = mkdtemp(prefix="rp-env-acl355g-")
     own_acl(guests)
@@ -2285,7 +2285,7 @@ else:
     sids_of = getattr(envsetup, "write_sids", None) or (lambda p, me=None: ["(no write_sids)"])
     guests_before = sids_of(guests)
     guests_said = envsetup.secure_home(guests, profile=nowhere)
-    attempt("355: a home another group may write in (Guests: not one of the four) is others' too: made the user's alone "
+    attempt("a home another group may write in (Guests: not one of the four) is others' too: made the user's alone "
             "by a command that takes that group out as well",
             lambda: (guests_before == ["S-1-5-32-546"] and "yours alone now" in guests_said and sids_of(guests) == [],
                      "%s | %s | %s" % (guests_before, guests_said[:70], sids_of(guests))))
@@ -2302,7 +2302,7 @@ else:
             envsetup.volume_acls = vol
         else:
             del envsetup.volume_acls
-    attempt("355: ... a home on a volume that keeps no permissions is named with what to do, and no icacls command; "
+    attempt("... a home on a volume that keeps no permissions is named with what to do, and no icacls command; "
             "this machine's temp folder is on one that keeps them",
             lambda: (fat_said.startswith("warning") and "exFAT" in fat_said and "icacls" not in fat_said
                      and real_vol[0] is True and bool(real_vol[1]), "%s | %s" % (real_vol, fat_said[:90])))
@@ -2316,7 +2316,7 @@ else:
     top_alone = own_acl(cut)
     cut_before = (envsetup.others_write(cut), envsetup.others_write(os.path.join(cut, "envs", "py")))
     cut_said = envsetup.secure_home(cut, profile=nowhere)
-    attempt("355: ... a home whose own rights are the user's alone but whose entries kept the others' (an icacls cut "
+    attempt("... a home whose own rights are the user's alone but whose entries kept the others' (an icacls cut "
             "off) is made the user's again, its entries too",
             lambda: (top_alone and cut_before == (False, True) and "yours alone now" in cut_said
                      and envsetup.others_write(os.path.join(cut, "envs")) is False
@@ -2767,7 +2767,7 @@ attempt("a read in the environment is not given the packs --setup fetched as REA
         "read with all of them: each is read with its own); a variable the user set wins",
         lambda: (default_langs is None and only_rus is None and named_wins == "eng+deu", "%s %s %s" % (default_langs, only_rus, named_wins)))
 
-# ---------------------------------------------------------------- no source in plain http (KNOWN-ISSUES 210)
+# ---------------------------------------------------------------- no source in plain http
 # An http index, registry or download host was used as it was - for the very parts no hash protects (yt-dlp and what
 # floats with it, the browser, uv's list of Pythons with their hashes) - while only Node's mirror and the OCR data's,
 # pinned by hash anyway, had to be https. One check a source.
@@ -2934,7 +2934,7 @@ finally:
 attempt("a machine that reaches PyPI only through its mirror in plain http is told how to let it through",
         lambda: (not ok_net and "READ_PAGE_ALLOW_HTTP=mirror.corp.example" in note_net, note_net))
 
-# ---------------------------------------------------------------- the lock's hashes decide what is installed (KNOWN-ISSUES 211)
+# ---------------------------------------------------------------- the lock's hashes decide what is installed
 attempt("the whole set installs with --require-hashes (no package beside the lock's), the fallback by each top package's "
         "pin under the same rule, yt-dlp with --verify-hashes - which no settings file turns off",
         lambda: ("--require-hashes" in envsetup.lock_command("UV", "PY")
@@ -3074,7 +3074,7 @@ attempt("the UV_CONFIG_FILE's keys are named like a uv.toml's (verify-hashes too
         lambda: (said(l19, "UV_CONFIG_FILE=", "sets verify-hashes", "no file can switch off")
                  and all(said(l19, k + "=") for k in ("UV_INDEX_STRATEGY", "UV_PRERELEASE", "UV_RESOLUTION")), str(l19)[:300]))
 
-# ---------------------------------------------------------------- a link mode that empties the environment (KNOWN-ISSUES 212)
+# ---------------------------------------------------------------- a link mode that empties the environment
 e15, l15 = as_user(UV_LINK_MODE="symlink")
 e16, _l16 = as_user(files={"links.toml": '[pip]\nlink-mode = "symlink"\n'}, UV_CONFIG_FILE=os.path.join(h_user, "links.toml"))
 e17, _l17 = as_user(UV_LINK_MODE="copy")
@@ -3114,7 +3114,7 @@ if can_link:
 else:
     print("SKIP an environment of links (this account cannot make one)")
 
-# ---------------------------------------------------------------- an address shows its scheme, host and port (KNOWN-ISSUES 213)
+# ---------------------------------------------------------------- an address shows its scheme, host and port
 forms = {"https://user:p@ssw0rd@pypi.example.com/simple/": "https://pypi.example.com",
          "https://user:pa/ss@extra.example/simple": "https://extra.example",
          "http://proxyuser:pr/oxy@proxy.example:8080": "http://proxy.example:8080",
@@ -3153,7 +3153,7 @@ attempt("a line of the log (an installer's last words in a step's note), a probl
         lambda: (not any(t in log_say + json.dumps(w_say.problems) + json.dumps(w_say.parts) for t in ("tok1", "tok2", "tok3"))
                  and "https://pypi.example.com answered" in log_say, log_say[-200:]))
 
-# ---------------------------------------------------------------- every download held to a hash but yt-dlp's and the browser's (KNOWN-ISSUES 214)
+# --------------------------------------------------------- every download held to a hash but yt-dlp's and the browser's
 pins_t = envsetup.tessdata_pins()
 mapped = set(ownenv._OCR_PACK.values()) | {"eng", "chi_sim", "chi_tra", "srp_latn"}
 attempt("every OCR pack of tessdata_fast 4.1.0 is pinned by SHA256 - 125, among them each the language map can fetch, "
@@ -3215,7 +3215,7 @@ attempt("musl's Node from PyPI is installed with --require-hashes, against the S
                  and nw_req.startswith("nodejs-wheel-binaries==%s " % envsetup.NODE_WHEEL)
                  and all(h in nw_req for h in envsetup.NODE_WHEEL_SHA256.values())
                  and any("musllinux" in k for k in envsetup.NODE_WHEEL_SHA256), str(nw_cmds)[:200]))
-# KNOWN-ISSUES 231: on musl the Node step's only way is PyPI's wheel, which uv installs; where uv's own step failed,
+# on musl the Node step's only way is PyPI's wheel, which uv installs; where uv's own step failed,
 # the step said "no Node: 'Work' object has no attribute 'uv_exe'"
 d_nu, w_nu = work_in("rp-env-nodenouv-")
 nu_cmds = []
@@ -3310,7 +3310,7 @@ import ddworker                                          # noqa: E402
 attempt("a read finds defuddle's files from npm ci's node_modules/.bin, as it did from npm's global shim",
         lambda: (ddworker.locate(os.path.join(dd_bin, "defuddle.cmd"), "NODE") == (os.path.normpath(dd_dist), "NODE"), ""))
 
-# ---------------------------------------------------------------- OCR packs named once stay named (KNOWN-ISSUES 215)
+# ---------------------------------------------------------------- OCR packs named once stay named
 od3 = mkdtemp(prefix="rp-env-named-")
 os.makedirs(os.path.join(od3, "tessdata"))
 for n_ in ("hin", "ben", "chi_sim", "rus"):
@@ -3365,7 +3365,7 @@ attempt("`--setup --ocr-langs eng+jpn` names the packs in any shell (a POSIX `VA
                                               "jpn.traineddata: readpage.py --setup --ocr-langs eng+jpn"),
                  "%s %s" % (seen_flag, rp_flag.ocr_pack_fix(["jpn"]))))
 
-# ---------------------------------------------------------------- the CI tools, run by hand (KNOWN-ISSUES 217)
+# ---------------------------------------------------------------- the CI tools, run by hand
 # ci_proxy.py put mitmproxy's root into the machine's store and never took it out (its key in a fixed temp folder);
 # ci_acp.py patched Git's curl.exe and the environment's Python in place and left a patched copy beside an installed
 # Python; ci_container.sh rewrote /etc/apt/sources.list wherever it ran. Every call below is made with nothing of this
@@ -3506,7 +3506,7 @@ attempt("the code page goes into a program's own manifest beside what it had (Py
                  and m_tw.count("<activeCodePage") == 1 and ">zh-TW</activeCodePage>" in m_tw
                  and "<activeCodePage" in ci_acp.with_code_page("", "ja-JP"), m_cn[-260:]))
 sh_ = shutil.which("sh")
-# KNOWN-ISSUES 249: Ubuntu 20.04's container failed twice on apt's "Connection failed" to the mirrors (its re-run
+# Ubuntu 20.04's container failed twice on apt's "Connection failed" to the mirrors (its re-run
 # passed): every apt-get the script runs retries a fetch five times; and the script is still sh's (sh -n)
 with open(os.path.join(SKILL, "tools", "ci_container.sh"), encoding="utf-8") as fh_:
     apt_lines = [ln_ for ln_ in fh_.read().splitlines() if "apt-get" in ln_ and not ln_.lstrip().startswith("#")]
@@ -3550,7 +3550,7 @@ attempt("ci_install's `suites` prints those words (not its own condition on the 
         lambda: ("suite_words(" in inspect.getsource(ci_install.cmd_suites)
                  and "no result line" not in inspect.getsource(ci_install.cmd_suites), "cmd_suites"))
 
-# ---------------------------------------------------------------- yt-dlp by pypi.org's dates and digests (rows 341, 342)
+# ---------------------------------------------------------------- yt-dlp by pypi.org's dates and digests
 # The three days were the index's dates (uv's --exclude-newer-package): an index that gives none - an HTML one, Aliyun's,
 # Tencent Cloud's, Huawei Cloud's, Douban's mirror - left every file of yt-dlp out, and a package a newer yt-dlp brings
 # in beyond the six packages it named had no date at all. The release is chosen by pypi.org's JSON now, then installed by its exact
@@ -3803,7 +3803,7 @@ if uvx:
 else:
     print("SKIP yt-dlp by pypi.org's dates against a local index (no uv here: --setup's, or one on PATH)")
 
-# ---------------------------------------------------------------- the folder --setup takes as its own (row 343)
+# ---------------------------------------------------------------- the folder --setup takes as its own
 # READ_PAGE_HOME was taken whatever it held: the end of a --setup deleted the envs/, node/ and python/ of a home folder or
 # a drive's root, said to delete the whole folder to remove it, and on Windows handed the agent an icacls for it. A folder
 # is --setup's only when it is new, empty, or holds one of its marks; any other is refused before anything is touched.
@@ -3865,11 +3865,11 @@ attempt("... and never a drive's root or the home folder itself, whatever they h
         lambda: ("root of a drive" in envsetup.foreign_home(fg_root)
                  and "home folder" in envsetup.foreign_home(os.path.expanduser("~")), envsetup.foreign_home(fg_root)[:140]))
 
-# ---------------------------------------------------------------- a Windows home another account owns (row 431)
+# ---------------------------------------------------------------- a Windows home another account owns
 # secure_home read a home's DACL alone, while an owner may always read and rewrite its object's DACL, whatever it says
 # (implicit READ_CONTROL and WRITE_DAC): a C:\read-page another account made - every signed-in user may make one in C:\ -
 # was taken, made "yours alone" by icacls, and stayed theirs to change, as an entry of theirs in a home would. POSIX refuses
-# another user's home (row 350); Windows now refuses one another account owns, or that holds an entry of theirs --setup
+# another user's home; Windows now refuses one another account owns, or that holds an entry of theirs --setup
 # keeps, before anything is touched - and after its icacls once more, for an entry made while a new home was still open to
 # them. A test cannot give a folder another owner without privileges: owners are faked (envsetup.owner_sid), as exFAT is.
 if os.name == "nt":
@@ -3913,19 +3913,19 @@ if os.name == "nt":
     own_acl(h431)
     said431 = with_owners431({h431: other431}, lambda: envsetup.others_home(h431))
     kept431 = [with_owners431({h431: s_}, lambda: envsetup.others_home(h431)) for s_ in ("S-1-5-18", "S-1-5-32-544")]
-    attempt("431: a Windows home another account owns is refused before anything is touched - its owner named, a folder "
+    attempt("a Windows home another account owns is refused before anything is touched - its owner named, a folder "
             "of the user's own or the default proposed; one the user, SYSTEM or the administrators own is taken",
             lambda: (other431 in said431 and h431 in said431 and "Nothing was touched" in said431
                      and ownenv.default_home() in said431 and envsetup.others_home(h431) == "" and kept431 == ["", ""],
                      "%s | %r %r" % (said431[:150], envsetup.others_home(h431)[:60], kept431)))
     unread431 = with_owners431({h431: ""}, lambda: envsetup.others_home(h431))
-    attempt("431: ... and one whose owner cannot be read, on a volume that keeps owners, as well",
+    attempt("... and one whose owner cannot be read, on a volume that keeps owners, as well",
             lambda: ("cannot be read" in unread431 and "Nothing was touched" in unread431, unread431[:150]))
     e431 = scratch("rp-env-431entry-")
     open(os.path.join(e431, "setup.json"), "w").close()
     os.makedirs(os.path.join(e431, "envs", "py"))
     said431e = with_owners431({os.path.join(e431, "envs"): other431}, lambda: envsetup.others_home(e431))
-    attempt("431: ... as is one that holds an entry --setup keeps there (envs) another account owns",
+    attempt("... as is one that holds an entry --setup keeps there (envs) another account owns",
             lambda: ("envs" in said431e and other431 in said431e and "Nothing was touched" in said431e, said431e[:150]))
     s431 = scratch("rp-env-431setup-")
     own_acl(s431)
@@ -3933,7 +3933,7 @@ if os.name == "nt":
     s431_before = (fg_tree(s431), envsetup.write_sids(s431))
     del fg_launched[:]
     rc431, out431 = with_owners431({s431: other431}, lambda: fg_take(s431))
-    attempt("431: --setup in a home another account owns, others' write in it too, exits 1 with that said - its rights "
+    attempt("--setup in a home another account owns, others' write in it too, exits 1 with that said - its rights "
             "as they were, no work launched, not a file made",
             lambda: (rc431 == 1 and other431 in out431 and not fg_launched
                      and (fg_tree(s431), envsetup.write_sids(s431)) == s431_before,
@@ -3951,22 +3951,22 @@ if os.name == "nt":
         rc431r, out431r = with_owners431({os.path.join(r431, "envs"): other431}, lambda: fg_take(r431))
     finally:
         envsetup.secure_home = real_secure431
-    attempt("431: ... and an entry another account made in a new home before its rights were the user's alone stops "
+    attempt("... and an entry another account made in a new home before its rights were the user's alone stops "
             "--setup after them: exit 1, that entry named, nothing launched",
             lambda: (rc431r == 1 and other431 in out431r and "envs" in out431r and not fg_launched,
                      "%s | %s" % (rc431r, out431r.replace("\n", " | ")[:200])))
-    # D1: Python 3.13's os.mkdir(path, 0o700) - tempfile.mkdtemp's - gives a folder SYSTEM, the administrators and OWNER
+    # Python 3.13's os.mkdir(path, 0o700) - tempfile.mkdtemp's - gives a folder SYSTEM, the administrators and OWNER
     # RIGHTS (S-1-3-4: whoever owns it) Full control: its owner's own write, which write_sids took for another account's
     ow431 = scratch("rp-env-431ow-")
     ow_set = sddl431(ow431, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)")
     ow_sids = envsetup.write_sids(ow431)
     ow_other = with_owners431({ow431: other431}, lambda: envsetup.write_sids(ow431))
     ow_said = envsetup.secure_home(ow431, profile=nowhere)
-    attempt("431: OWNER RIGHTS is the user's own write where the user, SYSTEM or the administrators own the folder - a "
+    attempt("OWNER RIGHTS is the user's own write where the user, SYSTEM or the administrators own the folder - a "
             "home made by Python 3.13's mkdir(0o700) is left as it is -, another's where another account owns it",
             lambda: (ow_set and ow_sids == [] and ow_other == ["S-1-3-4"] and ow_said == "",
                      "%s %s %s %r" % (ow_set, ow_sids, ow_other, ow_said[:80])))
-    # ... and a home that is a link (the merge-4 review's I1): GetNamedSecurityInfoW and icacls read and change a junction
+    # ... and a home that is a link: GetNamedSecurityInfoW and icacls read and change a junction
     # itself, never the folder it leads to, where the programs land - the default home moved to another drive with mklink
     # /J (a second NTFS drive's root gives Authenticated Users Modify on what is made there) kept that Modify, unsaid. A
     # folder of the test's that Users may modify stands for the other drive's; the junction is the user's own
@@ -3991,11 +3991,11 @@ if os.name == "nt":
     finally:
         if made431:
             os.rmdir(jl431)                                 # (the junction alone: rmdir leaves where it leads)
-    attempt("431: a home that is a junction to a folder others may write in is made the user's alone - the folder it "
+    attempt("a home that is a junction to a folder others may write in is made the user's alone - the folder it "
             "leads to, where the programs land, not the link alone -, the junction left as it was",
             lambda: (made431 and j_before == (["S-1-5-32-545"], []) and "yours alone now" in (j_said or "")
                      and j_after == ([], True), "%s %s %r %s" % (made431, j_before, (j_said or "")[:70], j_after)))
-    attempt("431: ... and one that leads to a folder another account owns is refused, that folder named",
+    attempt("... and one that leads to a folder another account owns is refused, that folder named",
             lambda: (other431 in (j_owner or "") and os.path.basename(jt431) in j_owner and "Nothing was touched" in j_owner,
                      (j_owner or "")[:200]))
     # ... the junction's own rights too (whoever may change it may point it elsewhere), and an entry that is a junction:
@@ -4018,14 +4018,14 @@ if os.name == "nt":
         for d_ in (os.path.join(jt2, "cache"), jl2):
             if os.path.lexists(d_):
                 os.rmdir(d_)
-    attempt("431: ... the junction's own rights are made the user's alone as well, and an entry that is a junction to a "
+    attempt("... the junction's own rights are made the user's alone as well, and an entry that is a junction to a "
             "folder others may write in is named with the command that would make that folder the user's",
             lambda: (made2 and before2 == (["S-1-5-32-546"], ["S-1-5-32-545"]) and (said2 or "").startswith("warning")
                      and os.path.basename(jc2) in said2 and after2 == ([], ["S-1-5-32-545"], True),
                      "%s %s %r %s" % (made2, before2, (said2 or "")[:200], after2)))
     # ... and what --setup says of the default home moved by a junction names the folder it made the user's: the link is
     # under the profile, the folder it leads to outside ("<profile>\.read-page is outside your profile ... yours alone
-    # now", the merge-5 review's D2)
+    # now")
     pf3, od3 = scratch("rp-env-431profile-"), scratch("rp-env-431drive-")
     jt3, jl3 = os.path.join(od3, "read-page"), os.path.join(pf3, ".read-page")
     os.makedirs(jt3)
@@ -4038,14 +4038,14 @@ if os.name == "nt":
     finally:
         if made3:
             os.rmdir(jl3)
-    attempt("431: ... and the line it says names the folder the junction leads to, outside the profile, not the link "
+    attempt("... and the line it says names the folder the junction leads to, outside the profile, not the link "
             "under it as outside",
             lambda: (made3 and "yours alone now" in (said3 or "") and os.path.realpath(jt3) in said3
                      and (jl3 + " is outside") not in said3, (said3 or "")[:220]))
 
-# ---------------------------------------------------------------- a home that is a link to a folder not there (row 431)
+# ---------------------------------------------------------------- a home that is a link to a folder not there
 # A link to a share that does not answer, or to a drive that is not plugged in, is no folder: --setup stopped at its
-# write check, "cannot write to" the link, with no word of where it leads (the merge-5 review's D3). It says that now,
+# write check, "cannot write to" the link, with no word of where it leads. It says that now,
 # before anything is touched. A junction (Windows) or a symbolic link (POSIX) to a folder removed stands for it, and on
 # Windows a symbolic link to a share of no host where one can be made (Developer Mode, an administrator)
 gone_base = scratch("rp-env-linkgone-")
@@ -4090,7 +4090,7 @@ if os.name == "nt":
                          and not fg_launched, "%s | %s" % (share_rc, share_out[:220])))
         # ... and one to a host that does not answer - a server that is off: Windows cannot open the link's target at
         # all (winerror 53, where a missing share on a host that answers is 67), realpath gives the link itself back,
-        # and --setup said "cannot write to" the link again (the 0.5.3 candidate's review, M3)
+        # and --setup said "cannot write to" the link again
         host_link = os.path.join(gone_base, "read-page-host")
         os.symlink("\\\\no-such-host-of-read-page\\share\\read-page", host_link, target_is_directory=True)
         try:
@@ -4102,7 +4102,7 @@ if os.name == "nt":
                 lambda: (host_rc == 1 and "no-such-host-of-read-page" in host_out and "not there" in host_out
                          and not fg_launched, "%s | %s" % (host_rc, host_out[:220])))
 
-# ---------------------------------------------------------------- setup-detail.log keeps no secret (row 344)
+# ---------------------------------------------------------------- setup-detail.log keeps no secret
 # The detail log kept an installer's own words whole - Playwright prints its download host, user and password and all,
 # before every download; uv a token in an index's path when a fetch fails - and the setup's own lines send the agent to it.
 d353, w353 = work_in("rp-env-detail-")
@@ -4134,7 +4134,7 @@ attempt("... and the background yt-dlp update's lines in it neither (its command
                              and "Pr0xyPa55" in r_[2], str([s for s in secrets353 if s in bg353.getvalue()])))(
             envsetup._bg_run(bg353, installer353, 60, None, d353)))
 
-# ---------------------------------------------------------------- a worker's end, and its own output (row 345)
+# ---------------------------------------------------------------- a worker's end, and its own output
 # Every worker let go of ytdlp.lock twice - at go()'s end and in its own finally - and the second raised ValueError: a
 # traceback ended every --setup, past the worker's letting go of setup.lock. And on Windows the worker's own output (that
 # traceback, a warning, a crash) went where the log ended when it started, over the lines the run had written since.
@@ -4181,7 +4181,7 @@ attempt("a detached child's own output lands at the end of the log, after what t
         lambda: (lines354 == ["line 0, before the child"] + ["line %d of the run's own log" % n_ for n_ in range(1, 6)]
                  + ["CHILD LATE LINE"], "%s | %s" % (how354, lines354)))
 
-# ---------------------------------------------------------------- a --setup that follows another's run (row 346)
+# ---------------------------------------------------------------- a --setup that follows another's run
 # A --setup started while another's run works follows that run and ended with its result - exit 0, "Nothing is missing" -
 # its own --ocr-langs never applied (measured: hin not fetched, and the step's line said to name it with --ocr-langs).
 st355 = {"run": "theirs", "pid": os.getpid(), "started": time.time() - 30, "updated": time.time(), "steps": 10,
@@ -4214,7 +4214,7 @@ asked355 = real_read_json(os.path.join(d355, "setup.state")).get("asked") or {}
 attempt("the work's state keeps what it was asked: the packs named for it, and its copy's pins",
         lambda: (asked355 == {"ocr_langs": "eng+hin", "pins": pins355}, str(asked355)))
 
-# ---------------------------------------------------------------- an interrupted run's uv temporary folders (row 347)
+# ---------------------------------------------------------------- an interrupted run's uv temporary folders
 # A worker killed in its engines step left eight .tmp folders in uv's cache (half-unpacked pymupdf, numpy, onnxruntime,
 # playwright, tesserocr, Pillow: 124 MB), under the 150 MB line that prunes the cache: nothing removed them.
 def uv_tmp_run(age):
@@ -4244,7 +4244,7 @@ attempt("... and none is run where there are none, or only folders newer than th
         lambda: (["UV", "cache", "prune"] not in cmds356_new and ["UV", "cache", "prune"] not in cmds356_none,
                  "%s %s" % (cmds356_new, cmds356_none)))
 
-# ---------------------------------------------------------------- the index's way of yt-dlp, whatever uv is told (row 348)
+# ---------------------------------------------------------------- the index's way of yt-dlp, whatever uv is told
 # UV_RESOLUTION=lowest (passed on, named in the log) made `--upgrade yt-dlp[default]>=<installed>` take the installed one:
 # yt-dlp stayed at its floor while every update "worked" (measured with uv 0.13.9: 2098.1.1 kept, 2099.1.1 old enough).
 cmd357 = envsetup.ytdlp_command("UV", "PY", now=YT_NOW, floor="2026.10.26", lock="L")
@@ -4254,7 +4254,7 @@ attempt("the index's way of yt-dlp takes the highest release whatever uv is told
                  and "--prerelease" in cmd357 and cmd357[cmd357.index("--prerelease") + 1] == "disallow",
                  " ".join(cmd357[5:12])))
 
-# ---------------------------------------------------------------- the index's way holds the whole tree (row 342)
+# ---------------------------------------------------------------- the index's way holds the whole tree
 # Where pypi.org does not answer, the index's dates decide - and they held six packages named in a list, so a package a
 # newer yt-dlp brings in came in its upload of an hour ago there as well. One date holds the whole tree now, and the lock's
 # packages are let through: one of them uploaded an hour ago still comes.
@@ -4342,7 +4342,7 @@ if uvx:
 else:
     print("SKIP the index's way of yt-dlp against a local index (no uv here: --setup's, or one on PATH)")
 
-# ---------------------------------------------------------------- redact on a Python that deprecates more (row 349)
+# ---------------------------------------------------------------- redact on a Python that deprecates more
 # redact passed re.split its maxsplit by position: a DeprecationWarning since Python 3.13 (this machine's `python` is
 # 3.15), which the worker - it is __main__ - printed into the detail log, and a TypeError once the argument is
 # keyword-only. An address with an @ past its first / is the one that reaches that line.
@@ -4356,7 +4356,7 @@ with warnings.catch_warnings():
 attempt("redact reads an address whose password holds a / with no warning under any Python (re.split's maxsplit by name)",
         lambda: (not e358 and "https://host.example:8443" in r358 and "pa/ss" not in r358, e358 or r358))
 
-# ---------------------------------------------------------------- a POSIX home of the user's alone (row 350)
+# ---------------------------------------------------------------- a POSIX home of the user's alone
 # Windows makes a home others may write in its user's alone (secure_home); on POSIX nothing looked at the home's owner or
 # mode, while the environment's bytecode folder in it was refused for exactly that (a .pyc planted by someone else).
 if os.name == "posix":
@@ -4375,12 +4375,12 @@ if os.name == "posix":
                      envsetup.others_home("/")[:100]))
 else:
     mine359 = scratch("rp-env-mine-")
-    attempt("off POSIX the mode's rule says nothing (Windows has secure_home), and the owner's is Windows' own (row 431): "
+    attempt("off POSIX the mode's rule says nothing (Windows has secure_home), and the owner's is Windows' own: "
             "a folder of the user's is taken",
             lambda: (envsetup.secure_home_posix(tempfile.gettempdir()) == "" and envsetup.others_home(mine359) == "",
                      envsetup.others_home(mine359)[:100]))
 
-# ---------------------------------------------------------------- a uv of the machine's in the pin's place (row 351)
+# ---------------------------------------------------------------- a uv of the machine's in the pin's place
 # Where the pinned uv did not download, the one on PATH was used - any version - with a step's line alone: the report said
 # "Nothing is missing", and how the lock's hashes and the yt-dlp step's flags are read was that uv's.
 d360, w360 = work_in("rp-env-pathuv-")
@@ -4405,7 +4405,7 @@ attempt("a uv of the machine's in the pin's place is a problem the report names,
         lambda: (ok360 and prob360 and "0.4.30" in prob360[0]["why"] and envsetup.UV_VERSION in prob360[0]["why"]
                  and envsetup.UV_VERSION in prob360[0]["fix"], "%s | %s" % (note360[:100], prob360)))
 
-# ---------------------------------------------------------------- setup.json that cannot be written (row 352)
+# ---------------------------------------------------------------- setup.json that cannot be written
 # The end of the work wrote setup.json with no guard: past _write_json's tries (a reader holding the file on Windows) the
 # error left go() before its last state - "the work stopped after 10 of 10 steps", exit 1, everything installed.
 class ReadyWork(envsetup.Work):
@@ -4449,7 +4449,7 @@ attempt("a setup.json that cannot be written does not end the work before its la
         lambda: (not err361 and st361.get("done") is True and st361.get("ok") is False
                  and [p for p in w361.problems if p.get("part") == "setup.json"], err361 or str(st361.get("ok"))))
 
-# ---------------------------------------------------------------- a proxy a script gives (row 353)
+# ---------------------------------------------------------------- a proxy a script gives
 # Windows' "Use setup script" (AutoConfigURL, a PAC file) is a proxy urllib does not read (it takes ProxyServer alone) and
 # the installers neither: every step went direct, and the network step said only that pypi.org did not answer.
 d362, w362 = work_in("rp-env-pac-")
@@ -4482,7 +4482,7 @@ attempt("a proxy a script gives (Windows' setup script, a PAC file) is said wher
         lambda: (not ok362 and "comes from a script" in note362 and "HTTPS_PROXY" in note362
                  and "wpad.corp.example" in note362 and "comes from a script" not in note362b, note362[-200:]))
 
-# ---------------------------------------------------------------- the hop's start-up file (row 354)
+# ---------------------------------------------------------------- the hop's start-up file
 # The hop's start-up file had a name by the pid alone, in TMPDIR, TEMP or /tmp: in a shared /tmp another user's file of
 # that name made in advance was opened, the child could not remove it (the sticky bit), and the parent took a read that
 # worked for a start that failed - and read again in the machine's Python.

@@ -54,7 +54,7 @@ def rpc(method, params=None):
     return json.loads(line)
 
 
-results = []                  # every tools/call result: none carries structuredContent (KNOWN-ISSUES 275)
+results = []                  # every tools/call result: none carries structuredContent
 
 
 def call(name, args):
@@ -80,7 +80,7 @@ WANT_VERSION = re.search(r'SERVER_VERSION\s*=\s*"([^"]+)"',
 check("initialize", init["protocolVersion"] == "2025-06-18" and
       init["serverInfo"]["version"] == WANT_VERSION,
       "%s v%s" % (init["serverInfo"]["name"], init["serverInfo"]["version"]))
-# the instructions carry SKILL.md's procedure for a model with the server alone (KNOWN-ISSUES 444): over the wire whole,
+# the instructions carry SKILL.md's procedure for a model with the server alone: over the wire whole,
 # the frame's strokes intact, under the 4 096 characters Claude Code keeps of them
 said_i = init.get("instructions") or ""
 check("initialize: the instructions whole", "`── next:`" in said_i and said_i.rstrip().endswith(
@@ -188,7 +188,7 @@ bad_url = call("read_url", {"url": "http://localhost:9/none"})
 check("bad url is an error", bad_url["isError"] and mcp_status(bad_url) == "error", mcp_status(bad_url))
 
 # an address that is a flag reaches no child: `read_url(url="--setup")` ran the installer, with no yes of the
-# user's (KNOWN-ISSUES 291). Over the wire the harmless one; the installer's own in process, with no child at all
+# user's. Over the wire the harmless one; the installer's own in process, with no child at all
 flag = call("read_url", {"url": "--version"})
 check("a url that is a flag is refused", flag["isError"] and "not a flag" in mcp_said(flag), mcp_said(flag)[:70])
 import importlib.util                                        # noqa: E402
@@ -205,7 +205,7 @@ check("... a child gets the address last, after --", last[-2:] == ["--", "https:
       and "--from" in last and last.index("--from") < last.index("--"), str(last)[:120])
 
 # 11. no result carries structuredContent: Cline's SDK runtime counted it against its 8 000 characters, a client
-# may show it instead of the text (KNOWN-ISSUES 275)
+# may show it instead of the text
 check("no result carries structuredContent", not [n for n, r in results if "structuredContent" in r],
       "%d results: %s" % (len(results), sorted({tuple(sorted(r)) for _, r in results})))
 

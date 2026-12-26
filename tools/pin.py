@@ -2,7 +2,7 @@
 
     python -X utf8 tools/pin.py VERSION [--date YYYY-MM-DD] [--dry]
 
-Moves every version string CLAUDE.md (Workflow) names from the version readpage.VERSION holds to VERSION: SKILL.md's
+Moves every version string from the version readpage.VERSION holds to VERSION: SKILL.md's
 `version:` and its `updated:` date, readpage.VERSION, mcp_server.SERVER_VERSION and README's `· vX.Y.Z ·`. In
 CHANGELOG.md the lines under "## Unreleased" become the version's own, under "## VERSION - DATE", and a new, empty
 "## Unreleased" stands above them. Each string must be found exactly once, and CHANGELOG's Unreleased section must

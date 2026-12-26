@@ -55,8 +55,7 @@ for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
 ROOT = mkdtemp(prefix="rp-cjk-")
 # The folders below are named in Chinese under every locale: under a POSIX locale that is not UTF-8
 # (LC_ALL=zh_CN.GBK, CI's GBK job) their names are GBK bytes, which the skill's children, in Python's UTF-8 mode, see
-# as lone surrogates (KNOWN-ISSUES 175; they were ASCII there before it was fixed). Section 9b makes such names on
-# any Linux.
+# as lone surrogates. Section 9b makes such names on any Linux.
 
 
 def png(w, h, rgb=(200, 30, 30)):
@@ -335,7 +334,7 @@ try:
           "ירושלים" in content(folder) or "doubtful" in first, "%s | %s" % ((man.get("url") or {}).get("charset"), first[:100]))
     # the command under next: of an answer read into a folder named in Chinese names it as the files: line does, in the
     # locale's letters - under zh_CN.GBK its GBK bytes are lone surrogates in UTF-8 mode, which the answer could not
-    # print: it stopped with an internal error (KNOWN-ISSUES 278) - and a shell of the locale runs it as printed.
+    # print: it stopped with an internal error - and a shell of the locale runs it as printed.
     # The text is a file of 300 lines, each its own, so that it takes several blocks whatever reads it: a page of one
     # paragraph again and again came as 3 lines through trafilatura, which drops repeats, and had no next: line on CI
     import ownenv as ownenv_zh                                 # noqa: E402
@@ -690,7 +689,7 @@ try:
     check("MCP: a Chinese URL on stdin reaches the reader as it is (the code page is not the locale's)",
           bool(seen) and seen[0]["path"] == "/%E9%A1%B5%E9%9D%A2" and "页面的正文" in said,
           (seen[0]["path"] if seen else (said[:80] or err[-160:])))
-    # the folder the answer names on its files: line - the result carries no structuredContent (KNOWN-ISSUES 275)
+    # the folder the answer names on its files: line - the result carries no structuredContent
     folder = next((ln[len("files: "):ln.rindex(" (")] for ln in said.split("\n")
                    if ln.startswith("files: ") and " (" in ln), "")
     out, err = mcp_session([
@@ -907,7 +906,7 @@ if plan is not None:
     check("OCR packs: a German page's picture is read with deu beside English; without deu, English, and nothing is "
           "named missing", got == ((["deu", "eng"], []), (["eng"], [])), str(got))
     # the user's own pack of another alphabet beside English read an English page's pictures in its letters (`Мах
-    # GDT_TS`, `ТоКу` with eng+rus: row 404): a page in a Latin-script language keeps the user's Latin-script packs
+    # GDT_TS`, `ТоКу` with eng+rus): a page in a Latin-script language keeps the user's Latin-script packs
     en = LATIN["eng"] * 2
     got = (attempt(plan_of, packs, en, "ru-RU"), attempt(plan_of, packs, en, "zh-CN"),
            attempt(plan_of, packs + ["deu"], en, "de-DE"), attempt(plan_of, packs + ["deu"], LATIN["deu"] * 2, "ru-RU"))
@@ -1317,7 +1316,7 @@ check("OCR with the tesseract command: its OSD (--psm 0), then the Cyrillic page
       len(asked5) == 2 and "--psm" in asked5[0] and "-l" in asked5[1] and asked5[1][asked5[1].index("-l") + 1] == "rus+eng",
       str(asked5)[:200])
 
-# a picture on a page in English whose own script is the user's other alphabet keeps it (row 404): where the page's
+# a picture on a page in English whose own script is the user's other alphabet keeps it: where the page's
 # plan left a pack of the user's out, OSD tells the picture's script, and a script whose pack that is, told at its trust,
 # reads it as a scan's page would be read; an English user's picture is never asked
 EN_PAGE = LATIN["eng"] * 2
@@ -1750,7 +1749,7 @@ finally:
 
 # ---------------------------------------------------------------- 9b. names in another code set's bytes (Linux)
 # A POSIX locale that is not UTF-8 (zh_CN.GBK) writes a name outside ASCII as that code set's bytes, which the skill,
-# in Python's UTF-8 mode, holds as lone surrogates (KNOWN-ISSUES 175): PyMuPDF said "Failed to open file", tesserocr
+# in Python's UTF-8 mode, holds as lone surrogates: PyMuPDF said "Failed to open file", tesserocr
 # could not take the tessdata folder, manifest.json could not be written, and the answer printed the folder as
 # "????". Linux keeps any bytes in a name, so such a folder is made here under any locale; Windows paths are wide
 # characters and macOS's names UTF-8.
@@ -1831,7 +1830,7 @@ else:
 # ---------------------------------------------------------------- 9c. words to find, in another code set's bytes
 # `--from "text"` under a POSIX locale that is not UTF-8 (CI's GBK job, LC_ALL=zh_CN.GBK, none told -X utf8): the
 # parent writes the quote's `·` as the bytes A1 A4, which Python's UTF-8 mode holds as lone surrogates, and no line
-# held them (KNOWN-ISSUES 274). Paths are repaired by their code set (ownenv.shown) - right for a name from the disk,
+# held them. Paths are repaired by their code set (ownenv.shown) - right for a name from the disk,
 # wrong for an argument a harness wrote in UTF-8, as most do: an argument is repaired only where it holds a lone
 # surrogate, and stays as it is when its code set cannot read it.
 import ownenv                                                                      # noqa: E402,F811

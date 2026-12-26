@@ -217,7 +217,7 @@ def ocr_default_packs(env=None):
 
 
 # ---------------------------------------------------------------- paths under a POSIX locale that is not UTF-8
-# KNOWN-ISSUES 175. Under LC_ALL=zh_CN.GBK a name outside ASCII is GBK bytes on disk. The skill runs in Python's UTF-8
+# Under LC_ALL=zh_CN.GBK a name outside ASCII is GBK bytes on disk. The skill runs in Python's UTF-8
 # mode (-X utf8: SKILL.md's command, its children, the environment's Python), where such bytes are a str with lone
 # surrogates: every file call takes them back to the same bytes, but a library that takes a path as UTF-8 (PyMuPDF,
 # tesserocr) cannot open it, a file of JSON cannot hold it, and the caller needs it in its own locale's letters.
@@ -298,7 +298,7 @@ def fs_path(s):
     text written in the locale's code set, then in UTF-8. A folder a process in UTF-8 mode made - the reader's child,
     which the MCP server always starts with -X utf8; a --dir - has its name's UTF-8 bytes, and `shown` names it by them
     when the code set does not read them: a server with no UTF-8 mode under zh_CN.GBK took that name back in GBK, a
-    folder that is not there, and answered an empty text, then "dir is not a directory" (KNOWN-ISSUES 278)."""
+    folder that is not there, and answered an empty text, then "dir is not a directory"."""
     cs = fs_codeset()
     if not cs or not isinstance(s, str) or s.isascii() or os.path.exists(s):
         return s
@@ -318,7 +318,7 @@ def ascii_path(p):
     account `Иван`) fails to open - and the OCR is silently dead. Such a path goes by its 8.3 short
     name, which is ASCII; "" when it has none (the volume makes no short names, or the path is not
     there). Elsewhere a path comes back as it is when its bytes are its UTF-8, the way tesserocr hands it on, and is
-    "" when they are not (a POSIX locale of another code set, KNOWN-ISSUES 175): such a folder is opened by its own
+    "" when they are not (a POSIX locale of another code set): such a folder is opened by its own
     name from its parent (tess_arg)."""
     p = str(p or "")
     if os.name != "nt":
@@ -515,8 +515,8 @@ def python_command(exe):
     interpreter's file; else its absolute path, in forward slashes, when it needs no quotes (PLAIN_PATH); else on
     Windows `py -X.Y` when the py launcher is on PATH; else "" - the answer then gives the words. The name alone, as
     until 2026-11-28, said `python` after a read started with `py -3.13` - python.org's installer puts py on PATH
-    and leaves `python` to the Store's alias, which answered "Python was not found" in every shell (KNOWN-ISSUES
-    293). An interpreter of no known file: "python"."""
+    and leaves `python` to the Store's alias, which answered "Python was not found" in every shell.
+    An interpreter of no known file: "python"."""
     exe = str(exe or "")
     if not exe:
         return "python"
@@ -561,7 +561,7 @@ def use(script, argv):
         _STATUS["why"] = "its Python is missing: run --setup again"
         return
     if any(meant_setup(a) for a in (argv[:argv.index("--")] if "--" in argv else argv)):
-        # (after `--` stands the address, never a flag: the MCP server puts it there, KNOWN-ISSUES 291)
+        # (after `--` stands the address, never a flag: the MCP server puts it there)
         _STATUS["why"] = "--setup works from outside it"
         return
     if os.environ.get("READ_PAGE_ENV_CHILD"):
@@ -628,7 +628,7 @@ def _handshake_file():
     base = os.environ.get("TMPDIR") or os.environ.get("TEMP") or os.environ.get("TMP") or "/tmp"
     # a name of its own, made new: by the pid alone, in a shared /tmp, another user's file of that name made in advance
     # was opened, the child could not remove it (the sticky bit), and a read that worked was taken for a start that
-    # failed - and run again in the machine's Python (KNOWN-ISSUES 354)
+    # failed - and run again in the machine's Python
     path = os.path.join(base, "read-page-start-%d-%s" % (os.getpid(), os.urandom(6).hex()))
     try:
         os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
@@ -670,8 +670,8 @@ def _child(cmd):
     wait. We go into a job that closes with us first, so that everything below is born inside it: a
     harness that kills only this process does not leave the read, or what the read started, running.
     (The child put in the job after it started was late for a venv's launcher: it had already put the
-    real Python in a job of its own, and that one's children were in none that ended with us -
-    KNOWN-ISSUES 128.) A job around us nests: ours goes inside it. Where we cannot go into a job at all,
+    real Python in a job of its own, and that one's children were in none that ended with us.)
+    A job around us nests: ours goes inside it. Where we cannot go into a job at all,
     the child is put in one after it started, as it was."""
     import subprocess
     if os.name == "nt":

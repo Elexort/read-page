@@ -30,7 +30,7 @@ MCP = os.path.join(SKILL, "scripts", "mcp_server.py")
 
 ok = failed = 0
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ""
-READ_ENDS = 10          # reads in a row whose ends are checked (KNOWN-ISSUES 405)
+READ_ENDS = 10          # reads in a row whose ends are checked
 
 
 def check(name, good, detail=""):
@@ -146,8 +146,7 @@ def io_bytes(data):
 # (a busy machine slows one run, not all). The smaller size is doubled until its time is LINEAR_LEAST at least - a
 # shorter time is noise, and a quadratic piece of work with a small constant passed under a floor of time (one that
 # looked for a byte to the text's end at every thousandth character: 0.002 s, then 0.025 s). The floor is 0.15 s: at
-# 0.03 s the same stub written with str.find passed beside the parser's linear time, which hid it (ratios 5.3-7.5;
-# the review of 0.5.2, round 4, M1)
+# 0.03 s the same stub written with str.find passed beside the parser's linear time, which hid it (ratios 5.3-7.5)
 LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 
@@ -640,7 +639,7 @@ def main():
     folder = next((ln[len("files: "):ln.rindex(" (")] for ln in said.split("\n") if ln.startswith("files: ")), "")
     try:
         with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as fh:
-            sc = json.load(fh)          # the manifest is the folder's file: no structuredContent (KNOWN-ISSUES 275)
+            sc = json.load(fh)          # the manifest is the folder's file: no structuredContent
     except (OSError, ValueError):
         sc = {}
     # the picture is named (a marker that says not downloaded), nothing is fetched or attached
@@ -872,15 +871,13 @@ def main():
     check("meta refresh is followed", m_ref.get("status") == "ok"
           and (m_ref.get("signals") or {}).get("meta_refresh", "").endswith("/real"),
           "%s %s" % (m_ref.get("status"), (m_ref.get("signals") or {}).get("meta_refresh")))
-    # ... and its hop is said: the url: line named no other address, though the text was the hop's (the round-2 review
-    # of 0.5.2, M3; KNOWN-ISSUES 367)
+    # ... and its hop is said: the url: line named no other address, though the text was the hop's
     said_ref = [x for x in mod14.answer.header(m_ref, "content.md", 1, 1) if x.startswith("url: ")]
     check("... and the url: line names the address the meta refresh sent the read to",
           (m_ref.get("url") or {}).get("final") == b16 + "/real" and said_ref == [
               "url: %s/real (redirected from /m)" % b16], "%s %s" % ((m_ref.get("url") or {}).get("final"), said_ref))
     # a meta refresh no browser follows is no redirect: the regex over the whole document found one in a comment or a
-    # <noscript>, and the page read as another page, another site's too, under its own address (the round-2 review of
-    # 0.5.2, C1; KNOWN-ISSUES 396)
+    # <noscript>, and the page read as another page, another site's too, under its own address
     for path, where in (("/m-comment", "an HTML comment"), ("/m-noscript", "a <noscript>"),
                         ("/m-template", "a <template>"), ("/m-script", "a script")):
         m_hid, _ = run([b16 + path, "--refresh"])
@@ -919,7 +916,7 @@ def main():
         ('<script><!--</script><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
         ('<style>a{}</STYLE><meta http-equiv="refresh" content="0; url=/a">', "http://h.test/a"),
         # the tokenizer lowercases ASCII alone: `<ſcript>` with a long s opens no script (re.I folded ſ to s and ı to
-        # i; the round-3 review of 0.5.2, M1)
+        # i)
         ("<script>var x = '<!-- <ſcript>'; </script><meta http-equiv=\"refresh\" content=\"0; url=/a\">",
          "http://h.test/a"))
     hidden = (
@@ -969,7 +966,7 @@ def main():
 
     # the ratio check itself: a quadratic part that is cheap per step beside a linear one passed at a floor of 0.03 s,
     # where the linear part hid it - the parser with a byte looked for to the end at every thousandth character by
-    # str.find, 5.3-7.5 here (the review of 0.5.2, round 4, M1). At 0.15 s it fails (8.7-10.2). The check's own case
+    # str.find, 5.3-7.5 here. At 0.15 s it fails (8.7-10.2). The check's own case
     # counts on a clock of its own, the same on any machine: 1 us a character and 9.4e-12 s a character squared - 6.7 at
     # 0.03 s, 10.6 at 0.15 s; a slow runner reaches a floor at a smaller n, where a real stub's quadratic share is
     # smaller. It was timed by time.sleep, which is not the same on any machine: GitHub's macOS runners stretch a short
@@ -1366,7 +1363,7 @@ def main():
         check("--alternate: a scan is still a scan (the same status, its pages rendered or read)",
               got20[0] == got20[1] and got20[0][1] is True, "plain %s, --alternate %s" % tuple(got20))
         # a text PDF's scanned page was never read: OCR ran only when the whole document averaged under 20 characters a
-        # page, so a report's scanned appendix stayed a picture under its running header (KNOWN-ISSUES 378)
+        # page, so a report's scanned appendix stayed a picture under its running header
         try:
             import pymupdf
             scan_img = Image.new("L", (1275, 1650), 255)             # a Letter page at 150 dpi, as a scanner gives it
@@ -1418,7 +1415,7 @@ def main():
 
             def deck_pages(d):
                 # a slide deck: 16:9 slides, each a full-bleed photo at 192 dpi and a title of real text over it, which
-                # were called scans and OCRed (the review of 0.5.2, I4)
+                # were called scans and OCRed
                 photo = io.BytesIO()
                 Image.new("RGB", (1920, 1080), (90, 140, 200)).save(photo, "PNG")
                 for k in range(3):
@@ -1437,7 +1434,7 @@ def main():
             after = t378.split("[page · %s · 4]" % "recognized by OCR, may be misread", 1)
             ocr_here = "ocr:tesseract" in ((m20.get("chain") or {}).get("tried") or [])     # the scan above was read
             if ocr_here:
-                check("378: a text PDF's scanned page is read by OCR where it stands, its marker saying so, and the "
+                check("a text PDF's scanned page is read by OCR where it stands, its marker saying so, and the "
                       "header names the OCR (it stayed a picture: OCR ran for a whole scan alone)",
                       len(after) == 2 and "SCANNED" in after[1].split("[page · 5]")[0].upper()
                       and sp378 == {"pages": "4", "recognized": "4"}
@@ -1447,12 +1444,12 @@ def main():
                       "%s %s %s" % (sp378, (m378.get("content") or {}).get("converter"),
                                     t378[-300:].replace("\n", " ")))
             else:
-                print("SKIP 378's OCR of a scanned page (tesseract is not installed)")
+                print("SKIP the OCR of a scanned page (tesseract is not installed)")
             m378n, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--dir", d378 + "-no", "--refresh"],
                            env={"READ_PAGE_SKIP": "browser,ocr"})
             t378n = open(os.path.join(d378 + "-no", "content.md"), encoding="utf-8").read() if os.path.isfile(
                 os.path.join(d378 + "-no", "content.md")) else ""
-            check("378: ... and with no OCR the page is named a scan not recognized - in its marker, the signals "
+            check("... and with no OCR the page is named a scan not recognized - in its marker, the signals "
                   "and the advice -, not a silent gap", "[page · a scan, not recognized · 4]\n" in t378n
                   and (m378n.get("signals") or {}).get("scanned_pages") == {"pages": "4", "not_recognized": "4"}
                   and "scanned page 4 is not recognized" in (m378n.get("advice") or ""),
@@ -1463,15 +1460,15 @@ def main():
                 srv20.RequestHandlerClass.routes["/no-scan.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                                    made_pdf(build))
                 mn, _ = run([f"http://127.0.0.1:{port20}/no-scan.pdf", "--refresh"])
-                check("378: %s is no scan" % label, mn.get("status") == "ok"
+                check("%s is no scan" % label, mn.get("status") == "ok"
                       and not (mn.get("signals") or {}).get("scanned_pages")
                       and "ocr:tesseract" not in ((mn.get("chain") or {}).get("tried") or []),
                       str((mn.get("signals") or {}).get("scanned_pages")))
-            check("379: a text PDF's good pages are no broken text layer",
+            check("a text PDF's good pages are no broken text layer",
                   not (m378.get("signals") or {}).get("broken_text"),
                   str((m378.get("signals") or {}).get("broken_text")))
             # a Japanese manual's page with English terms - kanji, hiragana, katakana and Latin, four scripts - was
-            # called a broken text layer, "glyph numbers read as letters" (the review of 0.5.2, I3)
+            # called a broken text layer, "glyph numbers read as letters"
             ja = ("本書では、Windows 11 と macOS で Python の仮想環境を作成する手順を説明します。"
                   "まず、コマンドプロンプトを開き、pip install virtualenv を実行してください。"
                   "次に、プロジェクトのフォルダーで python -m venv .venv と入力します。")
@@ -1484,7 +1481,7 @@ def main():
                 ja_pdf = made_pdf(japanese_pages)
             except Exception as e:                             # noqa: BLE001
                 ja_pdf = None
-                print("SKIP 379's Japanese page (this PyMuPDF has no Japanese font: %s)" % str(e)[:80])
+                print("SKIP the Japanese page (this PyMuPDF has no Japanese font: %s)" % str(e)[:80])
             if ja_pdf:
                 srv20.RequestHandlerClass.routes["/japanese.pdf"] = (200, {"Content-Type": "application/pdf"}, ja_pdf)
                 dj = os.path.join(tmp, "japanese")
@@ -1492,13 +1489,13 @@ def main():
                             env={"READ_PAGE_SKIP": "browser,ocr"})
                 tj = open(os.path.join(dj, "content.md"), encoding="utf-8").read() if os.path.isfile(
                     os.path.join(dj, "content.md")) else ""
-                check("379: a Japanese page with English terms is its text, no broken text layer (kanji, kana and the "
+                check("a Japanese page with English terms is its text, no broken text layer (kanji, kana and the "
                       "prolonged mark are one script)", mj.get("status") == "ok" and "仮想環境" in tj
                       and not (mj.get("signals") or {}).get("broken_text") and "[page · 1]\n" in tj,
                       "%s %s %s" % (mj.get("status"), (mj.get("signals") or {}).get("broken_text"), tj[:80]))
             # a text layer that is no text - a font with no map from its codes to Unicode - was read as `ok`: Russian in
             # a font that says WinAnsi ("Ïîñòàíîâëåíèå"), a Type 3 font's codes in the order of use (`!"#$%&'()`, a
-            # court exhibit's), an embedded font's glyph numbers ("7KH\x03FRPPLWWHH") (KNOWN-ISSUES 379)
+            # court exhibit's), an embedded font's glyph numbers ("7KH\x03FRPPLWWHH")
             ru = ("Постановление правительства о порядке ведения реестра. Настоящее постановление вступает в силу "
                   "со дня его официального опубликования. ") * 3
 
@@ -1548,7 +1545,7 @@ def main():
                     os.path.join(db, "content.md")) else ""
                 bt = (mb.get("signals") or {}).get("broken_text") or {}
                 marks = re.findall(r"(?m)^\[page · [^\]\n]*\]$", tb)
-                check("379: %s - its marker, signals.broken_text and the advice say so (it was `ok`, the garble its "
+                check("%s - its marker, signals.broken_text and the advice say so (it was `ok`, the garble its "
                       "text)" % label, bt.get("pages") == "1" and bt.get(want) == "1" and (
                           "Постановление правительства" in tb and bt.get("codecs") == ["windows-1251"]
                           and marks[0] == "[page · its text layer read again as windows-1251 · 1]"
@@ -1576,14 +1573,14 @@ def main():
                 tg = open(os.path.join(dg, "content.md"), encoding="utf-8").read() if os.path.isfile(
                     os.path.join(dg, "content.md")) else ""
                 bg = (mg.get("signals") or {}).get("broken_text") or {}
-                check("379: an embedded font's glyph numbers read as text (no ToUnicode) are OCRed where the page "
+                check("an embedded font's glyph numbers read as text (no ToUnicode) are OCRed where the page "
                       "stands, its marker saying so", bg.get("recognized") == "1" and "committee" in tg.lower()
                       and "[page · its text layer unreadable; recognized by OCR, may be misread · 1]\n" in tg,
                       "%s %s" % (bg, tg[:200].replace("\n", " ")))
             else:
-                print("SKIP 379's OCR of an embedded font's glyph numbers (no TrueType font or no tesseract here)")
+                print("SKIP the OCR of an embedded font's glyph numbers (no TrueType font or no tesseract here)")
         except ImportError:
-            print("SKIP 378: a text PDF's scanned page (PyMuPDF is not installed)")
+            print("SKIP a text PDF's scanned page (PyMuPDF is not installed)")
     except ImportError:
         print("SKIP OCR checks (Pillow is not installed)")
 
@@ -1792,7 +1789,7 @@ def main():
         else:
             os.environ["READ_PAGE_CACHE"] = old_cache
 
-    # ------------------------------------------------ --screenshots that takes no picture says why (KNOWN-ISSUES 246)
+    # ------------------------------------------------ --screenshots that takes no picture says why
     # screens.capture returned [] when a step of the page failed - the answer had no screenshots and no word of it
     # (CI's browser job once printed "screens None" with nothing to go on). A fake browser breaks one step at a time.
     _, _, mods = inproc(["--caps"])
@@ -1898,7 +1895,7 @@ def main():
         else:
             os.environ["READ_PAGE_SKIP"] = old_skip
 
-    # ------------------------------------------------ a read's defuddle worker has ended when the read has (KNOWN-ISSUES 405)
+    # ------------------------------------------------ a read's defuddle worker has ended when the read has
     # A read starts a defuddle worker (ddworker.py) unless the address names a PDF, a document or a video, and kills it
     # at its end. close() killed it and returned: the thread that reads the worker's answers stayed blocked on the
     # pipe, and woke - as the killed process's end closed it - into the interpreter's finalization. On Windows that
@@ -1915,7 +1912,7 @@ def main():
         ready = w.ready.wait(20)
         w.close()
         reading = [t for t in threading.enumerate() if getattr(t, "_target", None) == w._read]
-        check("worker: close() returns once its process has ended and no thread reads its pipe (KNOWN-ISSUES 405)",
+        check("worker: close() returns once its process has ended and no thread reads its pipe",
               ready and w.p.poll() is not None and not reading,
               "ready %s, the process %s, %d thread(s) still reading" % (
                   ready, "ended" if w.p.poll() is not None else "running", len(reading)))
@@ -1932,14 +1929,15 @@ def main():
         codes = [run([src, "--dir", os.path.join(wdir, "read-%d" % i)], env={"READ_PAGE_SKIP": "browser,env"})[1]
                  for i in range(READ_ENDS)]
         bad = ["%#x" % (c & 0xFFFFFFFF) for c in codes if c]
-        check("worker: %d reads of a local text file in a row all exit 0 (KNOWN-ISSUES 405)" % READ_ENDS, not bad,
+        check("worker: %d reads of a local text file in a row all exit 0" % READ_ENDS, not bad,
               ("exit codes: %s" % ", ".join(bad) if bad else "") + " (Python %d.%d.%d)" % sys.version_info[:3])
     else:
         print("SKIP reads in a row that start a defuddle worker (no defuddle with node found)")
 
-    # ------------------------------------------------ no thread of a read's helper process outlives its end (KNOWN-ISSUES 406)
-    # Row 405's kind. The defuddle worker's close() closed its stdin first, and a thread still writing a page into a
-    # full pipe - a worker that does not read, busy with an earlier page - holds that stdin: close() waited behind it
+    # ------------------------------------------------ no thread of a read's helper process outlives its end
+    # The same hazard as the worker's end above, a thread still in a pipe. The defuddle worker's close() closed its
+    # stdin first, and a thread still writing a page into a full pipe - a worker that does not read, busy with an
+    # earlier page - holds that stdin: close() waited behind it
     # for as long as node did not read, past the read's deadline. A layout model process's close() and kill() waited
     # for the process, not for the thread that reads its answers, which could still be in the pipe at the exit.
     dd.JS = fake                                   # a worker that never reads its stdin
@@ -1955,7 +1953,7 @@ def main():
             w.p.kill()                             # the close() that waits behind the writer: let it go
             closed.wait(10)
         stuck = [t for t in [w.reader] + w.writers if t.is_alive()]
-        check("worker: close() does not wait behind a writer blocked on a full pipe (KNOWN-ISSUES 406)",
+        check("worker: close() does not wait behind a writer blocked on a full pipe",
               back and w.p.poll() is not None and not stuck,
               "close() %s, %d thread(s) still in its pipes" % ("returned" if back else "still waiting after 10 s",
                                                                len(stuck)))
@@ -1983,14 +1981,14 @@ def main():
                 said = a if a.get("_w") is tw else {}      # (the queue is the read's: an earlier one's end too)
             getattr(tw, how)()
             pumping = [t for t in threading.enumerate() if getattr(t, "_target", None) == tw._pump]
-            check("tables: %s() returns once the thread reading the process's answers has read their end "
-                  "(KNOWN-ISSUES 406)" % how, said.get("hello") == 1 and tw.p.poll() is not None and not pumping,
+            check("tables: %s() returns once the thread reading the process's answers has read their end" % how,
+                  said.get("hello") == 1 and tw.p.poll() is not None and not pumping,
                   "said %s, the process %s, %d thread(s) still reading" % (
                       said.get("hello"), "ended" if tw.p.poll() is not None else "running", len(pumping)))
     finally:
         mods.tables_command = tc
 
-    # ------------------------------------------------ the debug log's run line asks no WMI (KNOWN-ISSUES 407)
+    # ------------------------------------------------ the debug log's run line asks no WMI
     # With READ_PAGE_DEBUG or READ_PAGE_DEBUG_DIR set, every read's run line named the machine through platform: on
     # Windows under Python 3.12 and newer four WMI queries (about 47 ms here) and a COM thread that stays to the exit.
     # In a process of its own, as a read is: platform's module caches its answers.
@@ -2011,10 +2009,10 @@ def main():
     # its name of the system is platform's (on a Python before 3.12 platform calls Windows 11 "10": the build decides)
     same_os = (env_got.get("os") == env_got.get("platform") if os.name != "nt" or sys.version_info >= (3, 12)
                else "%d.%d.%d" % sys.getwindowsversion()[:3] in (env_got.get("os") or ""))
-    check("debug log: the run line's machine is named with no WMI query, as platform names it (KNOWN-ISSUES 407)",
+    check("debug log: the run line's machine is named with no WMI query, as platform names it",
           env_got.get("queries") == 0 and same_os and env_got.get("machine") == env_got.get("pmachine"), str(env_got))
 
-    # ------------------------------------------------ a local text file starts no defuddle worker (KNOWN-ISSUES 408)
+    # ------------------------------------------------ a local text file starts no defuddle worker
     # A read started the worker - a node process - as it began, unless its address named a PDF, a document or a
     # video: a local .txt, .md, .csv or .json too, which is read as text and never extracted. A local HTML page keeps
     # it, and a text file that turns out to need it starts it when it does.
@@ -2037,16 +2035,16 @@ def main():
     finally:
         if not had:
             mods.SKIP.discard("defuddle")
-    check("local files: a .txt, .md, .csv or .json starts no defuddle worker, an .html still does (KNOWN-ISSUES 408)",
+    check("local files: a .txt, .md, .csv or .json starts no defuddle worker, an .html still does",
           all(v[0] == 0 for v in starts.values()) and starts[".html"][2] == 1
           and not any(starts[e][2] for e in (".txt", ".md", ".csv", ".json")),
           "; ".join("%s rc %s %s, %d start(s)" % (e, v[0], v[1], v[2]) for e, v in starts.items()))
 
-    # ------------------------------------------------ nothing of the read starts after its end (KNOWN-ISSUES 409)
+    # ------------------------------------------------ nothing of the read starts after its end
     # A host that is down starts the readers and the archive at once. Once a reader had rescued the text the read
     # never waited for the archive: it ran on after main() returned, and when its lookup came back it fetched the
-    # snapshot and extracted it - starting a new defuddle worker after main()'s finally had closed the read's (the
-    # merge review of 0.5.3, M2). The archive's lookup is held HELD s here; the reader is a stub, no network.
+    # snapshot and extracted it - starting a new defuddle worker after main()'s finally had closed the read's.
+    # The archive's lookup is held HELD s here; the reader is a stub, no network.
     held = 4.0
     routes9 = {"/down": (503, {"Content-Type": "text/html"}, b"<html><body>Service Unavailable</body></html>")}
     srv9, port9, _ = serve(routes9)
@@ -2091,13 +2089,13 @@ def main():
     for t in tiers9:
         t.join(held + 15)
     started9 = rp9._DD.get("spawn") is not None or rp9._DD.get("worker") is not None
-    check("down host: the archive the read did not wait for starts no defuddle worker after it, and stops "
-          "(KNOWN-ISSUES 409)", rc9 == 0 and bool(tiers9) and not started9 and not any(t.is_alive() for t in tiers9),
+    check("down host: the archive the read did not wait for starts no defuddle worker after it, and stops",
+          rc9 == 0 and bool(tiers9) and not started9 and not any(t.is_alive() for t in tiers9),
           "rc %s, %d tier(s) left at the end, a worker started after it: %s" % (rc9, len(tiers9), started9))
     rp9.defuddle_close()                           # whatever was started after the end goes now
     srv9.shutdown()
-    # ... and every public service the read asked is in chain.tried (KNOWN-ISSUES 448). SKILL.md sends an agent there
-    # for who got the address (row 447), and it named the reader whose text the read weighed and nobody else: a reader
+    # ... and every public service the read asked is in chain.tried. SKILL.md sends an agent there
+    # for who got the address, and it named the reader whose text the read weighed and nobody else: a reader
     # asked before it (no text, a wall, a timeout) had the address too, and so had the archive a down host starts
     # beside the readers, which the read never waits for once a reader has the text. Both are stubs here; the
     # archive's lookup is held, so it is still asking as the read ends.
@@ -2152,23 +2150,23 @@ def main():
     except (OSError, ValueError):
         disk10 = []
     served10 = [t for t in tried10 if t.startswith(("reader:", "archive:"))]
-    check("448: a reader asked before the one whose text the read used is in chain.tried, `reader:NAME:failed`, each "
-          "service one entry in the order asked (the part-2 review of 0.5.4, m2)",
+    check("a reader asked before the one whose text the read used is in chain.tried, `reader:NAME:failed`, each "
+          "service one entry in the order asked",
           rc10 == 0 and asked10.count("jina") == 1
           and served10 == ["reader:jina:failed", "reader:defuddle.md", "archive:wayback:unused"],
           "rc %s, asked %s, tried %s" % (rc10, asked10, tried10))
-    check("448: ... and the archive a down host started, which the read did not wait for (`archive:wayback:unused`), "
+    check("... and the archive a down host started, which the read did not wait for (`archive:wayback:unused`), "
           "in the folder's manifest.json as in the answer's", "archive" in asked10 and "archive:wayback:unused" in tried10
           and [t for t in disk10 if t.startswith(("reader:", "archive:"))]
           == [t for t in tried10 if t.startswith(("reader:", "archive:"))], "asked %s, tried %s, on disk %s" % (
               asked10, tried10, disk10))
-    check("448: ... each service once, and nobody is asked once the manifest is written: a tier still running stops",
+    check("... each service once, and nobody is asked once the manifest is written: a tier still running stops",
           sum(1 for t in tried10 if t.startswith("reader:defuddle.md")) == 1
           and sum(1 for t in tried10 if t.startswith("archive:")) == 1 and late10 is False,
           "tried %s, an ask after the end: %r" % (tried10, late10))
     # the forms, one a service: readers that all failed stood joined in one entry (`reader:jina/defuddle.md`), a
     # failed one beside a winner was "unused" and came after it, a site API's failure is `api:x:failed` - three ways
-    # to say "asked, gave nothing" (the same review). `:failed` is that; `:unused` an answer the read did not weigh
+    # to say "asked, gave nothing". `:failed` is that; `:unused` an answer the read did not weigh
     forms10 = []
     if hasattr(rp10, "answered"):
         for gave, wrote in (((False, False), ["reader:jina/defuddle.md"]), ((False, True), ["reader:defuddle.md"]),
@@ -2182,7 +2180,7 @@ def main():
             rp10.asked_into(man)
             rp10.asked_into(man)                   # at store_cache and at finish: the second changes nothing
             forms10.append(man["chain"]["tried"])
-    check("448: ... readers that all failed are `reader:A:failed`, `reader:B:failed` where the joined entry stood; a "
+    check("... readers that all failed are `reader:A:failed`, `reader:B:failed` where the joined entry stood; a "
           "failed one stands before the one that gave the text; a tier the read did not weigh is `:failed` or "
           "`:unused` at the end, one still asking `:unused`; written twice, the same",
           forms10 == [["http:urllib", "reader:jina:failed", "reader:defuddle.md:failed", "blocks:+1"],
@@ -2193,7 +2191,7 @@ def main():
     srv10.shutdown()
     # ... and no worker starts in the gap between a tier's look at the read's end and its spawn: a tier that passed
     # read_over() just before the read ended, and set the spawn after defuddle_close() had looked at it, started a
-    # worker nobody closed (the 0.5.3 candidate's review, D1: a few bytecodes wide). The read's end runs here inside
+    # worker nobody closed (a gap a few bytecodes wide). The read's end runs here inside
     # that gap every time; the worker is a stand-in that says whether it was closed
     specd = importlib.util.spec_from_file_location("rp_fix_409d_%d" % time.time_ns(), SCRIPT)
     rpd = importlib.util.module_from_spec(specd)
@@ -2227,7 +2225,7 @@ def main():
     for t in ender_d:
         t.join(35)
     check("defuddle: a tier that looks at the read's end just before it ends, and spawns after defuddle_close() looked, "
-          "leaves no worker open (KNOWN-ISSUES 409, the 0.5.3 candidate's review D1)",
+          "leaves no worker open",
           len(made_d) <= 1 and all(w.closed for w in made_d) and rpd._DD["worker"] is None and rpd._DD["spawn"] is None
           and not any(t.is_alive() for t in ender_d),
           "%d worker(s) made, closed: %s; left: %s" % (len(made_d), [w.closed for w in made_d], rpd._DD))
@@ -2235,7 +2233,7 @@ def main():
 
     # Worker.close()'s stdin.close() had no bound: a writer blocked on a full pipe holds the stdin, and when the pipe
     # outlives the process the kill reached - a launcher between the read and node, a shim the kill ends alone - it
-    # never let go (the same review, D2). The launcher here leaves a child that holds both pipes and reads nothing.
+    # never let go. The launcher here leaves a child that holds both pipes and reads nothing.
     launcher = os.path.join(wdir, "launcher.py")
     with open(launcher, "w", encoding="utf-8") as f:
         f.write("import json, subprocess, sys, time\n"
@@ -2267,25 +2265,25 @@ def main():
             except OSError:
                 pass
     closed.wait(10)
-    check("worker: close() returns within its bounds when the pipe outlives the process it killed (KNOWN-ISSUES 409)",
+    check("worker: close() returns within its bounds when the pipe outlives the process it killed",
           back and took < 10, "close() %s after %.1f s" % ("returned" if back else "still waiting", took))
 
-    # ------------------------------------------------ an old curl_cffi's streamed request holds no read (KNOWN-ISSUES 411)
+    # ------------------------------------------------ an old curl_cffi's streamed request holds no read
     # curl_cffi's stream request before 0.15 hands the transfer to its session's pool, then adds a callback to it; when
     # the transfer had ended by then, the callback ran at once in the read's thread and waited there for what that
-    # thread sets afterwards - for good (the hunt of row 410: 1 in 45 runs of tests/sources.py under CI's Python 3.9,
+    # thread sets afterwards - for good (1 in 45 runs of tests/sources.py under CI's Python 3.9,
     # whose newest curl_cffi is 0.13). Here every transfer ends inside the pool's submit(): the race, every time.
     gate11 = getattr(mods, "older_than", None)
     floor11 = getattr(mods, "CFFI_STREAMS_FROM", (0, 15))
     check("curl_cffi: 0.12, 0.13 and 0.14 are older than the first whose stream request has no race, 0.15 and "
-          "an unknown one are not (KNOWN-ISSUES 411)", gate11 is not None and floor11 == (0, 15)
+          "an unknown one are not", gate11 is not None and floor11 == (0, 15)
           and [gate11(v, floor11) for v in ("0.12.0", "0.13.0", "0.14.0", "0.15.0", "0.17.0", "")]
           == [True, True, True, False, False, False], str(floor11))
     # ... the version it reads is the metadata's beside the package `import curl_cffi` loads - a .dist-info's name, an
     # .egg-info's (a setup.py install), the Version in the PKG-INFO of one whose name has none (`pip install -e`) -, the
     # lower of two (a stale one an interrupted upgrade left; a folder lists them in its file system's order, NTFS
     # sorted and ext4 by its hash), whatever the order; and a curl_cffi whose version none of that tells is passed over
-    # too, saying so (the 0.5.3 candidate's review, M1: an .egg-info gave "" and was used, the first name listed decided)
+    # too, saying so (an .egg-info gave "" and was used, the first name listed decided)
     dv11, gate_of11 = getattr(mods, "dist_version", None), getattr(mods, "cffi_gate", None)
     two11 = {"curl_cffi-0.13.0.dist-info": None, "curl_cffi-0.15.1.dist-info": None}
     cases11 = [("an .egg-info, 0.13.0", {"curl_cffi-0.13.0-py3.9.egg-info": None}, False, "0.13.0"),
@@ -2322,8 +2320,7 @@ def main():
             importlib.invalidate_caches()
             shutil.rmtree(base11, ignore_errors=True)
     check("curl_cffi: its version is the metadata's beside it - an .egg-info's too, the lower of two whatever the order "
-          "they are listed in - and one whose version nothing tells is passed over, saying so (KNOWN-ISSUES 411, the "
-          "0.5.3 candidate's review M1)",
+          "they are listed in - and one whose version nothing tells is passed over, saying so",
           all(dists11[k][0] == want and dists11[k][1] is not None and dists11[k][1][0] is (want == "0.17.0")
               for k, _m, _r, want in cases11) and "unknown" in str(dists11["no metadata"][1]),
           "; ".join("%s: %r" % (k, dists11.get(k)) for k, _m, _r, _w in cases11))
@@ -2337,8 +2334,8 @@ def main():
     c11b["libs"] = dict(c11["libs"], curl_cffi=True)
     _m11b, im11b = mods.gaps(c11b, {"blocked": True})
     first11 = sorted(im11, key=lambda i: not i.get("recommended"))[:1]
-    check("curl_cffi passed over and a page refused the HTTP step: improve names it first, with --setup's fix "
-          "(KNOWN-ISSUES 411)", bool(first11) and first11[0]["what"] == "http-client"
+    check("curl_cffi passed over and a page refused the HTTP step: improve names it first, with --setup's fix",
+              bool(first11) and first11[0]["what"] == "http-client"
           and "0.13.0 passed over" in first11[0].get("gain", "") and "blocked-pages" in [i["what"] for i in im11]
           and [i["what"] for i in im11b][:1] == ["blocked-pages"],
           "%s | without: %s" % ([i["what"] for i in im11], [i["what"] for i in im11b]))
@@ -2348,7 +2345,7 @@ def main():
     except ImportError:
         cffi_session = None
     if cffi_session is None:
-        print("SKIP %-58s %s" % ("curl_cffi: a read's HTTP step under the race (KNOWN-ISSUES 411)", "no curl_cffi"))
+        print("SKIP %-58s %s" % ("curl_cffi: a read's HTTP step under the race", "no curl_cffi"))
     else:
         body11 = page(para(400), "At once")
         srv11, port11, _ = serve({"/at-once": (200, {"Content-Type": "text/html; charset=utf-8"}, body11)})
@@ -2397,23 +2394,22 @@ def main():
                 body = f.read()
         engine11 = got11.get("engine") or ""
         check("curl_cffi %s: a read's HTTP step comes back with the page when every transfer ends before its "
-              "callback is added - %s (KNOWN-ISSUES 411)" % (ver11 or "?", "curl_cffi passed over" if old11 else
+              "callback is added - %s" % (ver11 or "?", "curl_cffi passed over" if old11 else
                                                              "curl_cffi's own"),
               not t11.is_alive() and body == body11
               and engine11 == ("http:curl" if old11 else "http:curl_cffi"),
               "%s, %s, %d of %d bytes" % ("came back" if not t11.is_alive() else "still waiting after 30 s",
                                           engine11 or "no engine", len(body), len(body11)))
         row11 = next((r for r in mods.setup_rows(caps11) if r[0] == "curl_cffi"), None)
-        check("curl_cffi %s: --caps and --setup's report say %s (KNOWN-ISSUES 411)" % (
+        check("curl_cffi %s: --caps and --setup's report say %s" % (
                   ver11 or "?", "it is passed over and why" if old11 else "it is used"),
               row11 is not None and (row11[1] is False and "passed over" in row11[3] and "0.15" in row11[3]
                                      if old11 else row11[1] is True and "passed over" not in row11[3]),
               str(row11 and row11[3])[:100])
 
-    # ------------------------------------------------ a test hook's value fails no read (KNOWN-ISSUES 410)
+    # ------------------------------------------------ a test hook's value fails no read
     # READ_PAGE_TEST_STACKS_AFTER is main()'s first line; faulthandler raised OverflowError for a time it cannot hold
-    # (inf, 1e10; 4 294 968 s or more on Windows), and every read ended as an internal error that blamed the page (the
-    # merge review 3 of 0.5.3, M1).
+    # (inf, 1e10; 4 294 968 s or more on Windows), and every read ended as an internal error that blamed the page.
     import faulthandler
     raised410 = []
     old410 = os.environ.get("READ_PAGE_TEST_STACKS_AFTER")
@@ -2431,8 +2427,8 @@ def main():
             os.environ.pop("READ_PAGE_TEST_STACKS_AFTER", None)
         else:
             os.environ["READ_PAGE_TEST_STACKS_AFTER"] = old410
-    check("READ_PAGE_TEST_STACKS_AFTER: a time faulthandler cannot hold (inf, 1e10, 49.7 days) fails no read "
-          "(KNOWN-ISSUES 410)", not raised410, ", ".join(raised410) or "none raised")
+    check("READ_PAGE_TEST_STACKS_AFTER: a time faulthandler cannot hold (inf, 1e10, 49.7 days) fails no read",
+          not raised410, ", ".join(raised410) or "none raised")
 
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n%d ok, %d failed" % (ok, failed))

@@ -1,4 +1,4 @@
-"""The memory free now, for the tables step's model processes (KNOWN-ISSUES 242): the standard library alone.
+"""The memory free now, for the tables step's model processes: the standard library alone.
 
 free_memory() -> {"phys": bytes of physical memory free (Windows' available physical, Linux MemAvailable, macOS's
 free and inactive pages), "commit": bytes of commit left or None (Windows: the commit limit - RAM and the pagefile as
@@ -11,11 +11,11 @@ never squeeze a machine's memory to see the rule work. alive(pid, since) tells w
 same one, when started(pid) was kept as `since`.
 
 cgroup_room() and cgroup_cpus(): a Linux cgroup's memory room and CPU quota, each the smallest from the read's cgroup
-up to the root (KNOWN-ISSUES 284, 285). READ_PAGE_TEST_CGROUP names a folder that stands for / (proc/self/cgroup and
+up to the root. READ_PAGE_TEST_CGROUP names a folder that stands for / (proc/self/cgroup and
 sys/fs/cgroup in it): the suites point both at a faked cgroup on any OS, and free_memory() takes its room there too.
 
 cpu_classes() and where(): a hybrid CPU's kinds of cores and the core a thread runs on now (Windows), from which the
-read tells that Windows keeps its processes on the slower cores (KNOWN-ISSUES 283); core_speed(): how many times a
+read tells that Windows keeps its processes on the slower cores; core_speed(): how many times a
 fastest core's time the same work takes there. READ_PAGE_TEST_CPU_CLASSES ("0-15:1,16-19:0"), READ_PAGE_TEST_WHERE
 ("16,17", taken in turn) and READ_PAGE_TEST_CORE_SPEED ("2.4") stand in for them on any OS.
 """
@@ -85,7 +85,7 @@ def _windows_job(k32):
     """What a job the read runs in holds it to: {"room": what is left under the job's memory limit, "per": its limit
     on each process's commit (JOB_OBJECT_LIMIT_PROCESS_MEMORY: a model process under it dies at its load), "why": a
     query that did not answer}; {} outside a job. Windows answers for the read's own job, the innermost: a limit of a
-    job around it (a sandbox's, a CI runner's) is not seen (KNOWN-ISSUES 317)."""
+    job around it (a sandbox's, a CI runner's) is not seen."""
     import ctypes
     from ctypes import wintypes
 
@@ -210,8 +210,7 @@ def cgroup_room(root=None):
     """The room under the memory limits of the read's cgroup and every cgroup above it - v2 memory.max less
     memory.current, v1 memory.limit_in_bytes less memory.usage_in_bytes -, the smallest; None without a limit:
     a container's /proc/meminfo shows the host's memory. It read the read's own cgroup's file alone, at the path
-    /proc/self/cgroup names: a v1 container without its own cgroup namespace, or a pod's limit, was not seen
-    (KNOWN-ISSUES 285)."""
+    /proc/self/cgroup names: a v1 container without its own cgroup namespace, or a pod's limit, was not seen."""
     root = root or cgroup_root()
     if not root:
         return None
@@ -229,7 +228,7 @@ def cgroup_room(root=None):
 def cgroup_cpus(root=None):
     """The CPUs the CPU quotas of the read's cgroup and every cgroup above it give - v2 cpu.max "QUOTA PERIOD",
     v1 cpu.cfs_quota_us over cpu.cfs_period_us -, rounded up, the smallest; None without a quota: the affinity
-    of a container given two CPUs of 32 shows 32 (KNOWN-ISSUES 284)."""
+    of a container given two CPUs of 32 shows 32."""
     root = root or cgroup_root()
     if not root:
         return None
@@ -273,7 +272,7 @@ def _macos():
 def started(pid):
     """When process `pid` started, as the OS keeps it - Windows: its creation time (100 ns since 1601), Linux: its start
     in clock ticks after boot (/proc/PID/stat) -, or None where the OS will not say (macOS here, a process gone): what
-    tells a process from a later one that got its pid (KNOWN-ISSUES 316)."""
+    tells a process from a later one that got its pid."""
     if not pid or pid <= 0:
         return None
     try:
@@ -461,7 +460,7 @@ CORE_SPEED_CORES = 8           # the fastest class's physical cores it is measur
 def core_speed(fast, slow, loops=5):
     """How many times a fastest core's time the same work takes on the logical CPU `slow` as Windows runs this process
     there now - a hybrid CPU's E-core, where it keeps a read that is not in the foreground (EcoQoS) - against its
-    P-cores `fast` (a logical CPU or a list of them, KNOWN-ISSUES 283): a loop of Python in a thread of its own, put on
+    P-cores `fast` (a logical CPU or a list of them): a loop of Python in a thread of its own, put on
     each CPU in turn - its runs one after another, an uncounted quarter run first; on the fast ones three runs each,
     the thread's power throttling off; on the slow one `loops` runs, as the system has it -, each run timed by the
     thread's own cycles (QueryThreadCycleTime: another thread's turns on that CPU do not count; the clock where they
@@ -470,7 +469,7 @@ def core_speed(fast, slow, loops=5):
     runs read 3.4-3.5 twice in eight reads whose E-cores other background work kept 50-78 % busy, against 2.2-2.4. A
     busy HT sibling slows the run itself, cycles and all: four P-cores measured alone read 1.03-1.14 while other work
     held them, both threads of each - a user's work in another app, when Windows keeps the read on the E-cores -, and
-    the fastest class's every core 1.95-2.23 then (the wave C review's M1); with every P-core thread busy no core is
+    the fastest class's every core 1.95-2.23 then; with every P-core thread busy no core is
     free, and it reads about 1.1. An i7-12700K's E-core took 2.1-2.4 times a P-core's time, with EcoQoS or without. 1.0
     where it is not measured: any OS but Windows, a CPU the thread could not be put on, a run that did not end in a
     second; READ_PAGE_TEST_CORE_SPEED says it on any OS."""

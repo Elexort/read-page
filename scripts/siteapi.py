@@ -8,7 +8,7 @@ client that did not run its script with a cookie wall. PyPI, GitHub, arXiv and W
 fine the ordinary way. The APIs belong to the sites themselves (NCBI's E-utilities for PubMed):
 no key, no flag, engine `api:NAME`. One service is not its site's own - fxtwitter, which reads X's
 posts for whoever asks: OUTSIDE names it, its engine is `reader:fxtwitter`, and the read asks it only
-where a public reader may be asked (KNOWN-ISSUES 449); it learns the number of a public post. Any
+where a public reader may be asked; it learns the number of a public post. Any
 failure returns None and the ordinary path reads the page. JSON and XML become Markdown here.
 Standard library only.
 """
@@ -47,7 +47,7 @@ FX_API = "https://api.fxtwitter.com"
 PM_API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 # The adapters whose service is not the site's own, and the service's name: a public reader of one site. Every
 # other adapter asks the site's own API. One rule for all of them, whatever the site: the address goes to nobody
-# but the site unless public readers may be asked (KNOWN-ISSUES 449)
+# but the site unless public readers may be asked
 OUTSIDE = {"x": "fxtwitter"}
 HN_COMMENTS = 30
 PM_AUTHORS = 40
@@ -106,7 +106,7 @@ def get_json(url, deadline, headers=None):
 
 def md(fragment):
     """An HTML fragment (a post, a comment) as Markdown: html2text when installed, as page.md's (engines.html2text_md:
-    the post's own letters, an `&oacute;` no "o" - KNOWN-ISSUES 434), else a strip."""
+    the post's own letters, an `&oacute;` no "o"), else a strip."""
     try:
         from engines import html2text_md
         return html2text_md(fragment or "").strip()

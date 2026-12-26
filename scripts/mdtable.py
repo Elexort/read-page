@@ -1,4 +1,4 @@
-"""A table that a converter left as HTML, in the text's own table form (KNOWN-ISSUES 338).
+"""A table that a converter left as HTML, in the text's own table form.
 
 defuddle writes a table one of whose cells spans rows or columns (`colspan`, `rowspan`) as its cleaned HTML, where it
 writes every other table in Markdown: japanrailpass.net's price tables came as

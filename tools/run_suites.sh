@@ -33,7 +33,7 @@
 # Under --ci a suite that makes the no-environment folder is named in `NOT GREEN` and the folder is removed.
 # OUT/summary.txt is emptied as soon as OUT is known. Exit: 0 green, 1 not green, 2 the runner's own error
 # (`RUNNER ERROR: ...` in the summary when it has one).
-# A full pass gates a push only when it runs alone on its machine (CLAUDE.md, Tests).
+# A full pass counts only when it runs alone on its machine (CLAUDE.md, Commands).
 
 die() {
   [ -n "${summary:-}" ] && [ -f "$summary" ] && printf 'RUNNER ERROR: %s\n' "$*" >> "$summary"

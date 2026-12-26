@@ -3,8 +3,8 @@
     from harness import serve, run_read, Checks, PUBLIC, PRIVATE
 
 Tests read what a run left on disk (manifest.json, content.md, page.md), not stdout: the printed
-answer changes format by design, the files are the contract. Only the output-budget tests read
-stdout, and they read it as bytes.
+answer changes format by design, the files are the contract. A check reads stdout where it is about
+the printed answer itself (its size, its lines, its words).
 
 READ_PAGE_TEST_PUBLIC_HOST makes exactly one address public, so the main HTTP channel
 (curl_cffi) runs against a local server. Every other loopback address stays private: 127.0.0.2
@@ -134,7 +134,7 @@ def mcp_said(res):
 
 def mcp_dir(res):
     """The folder an MCP answer names on its `files:` line, "" when it names none. The result carries no
-    structuredContent (KNOWN-ISSUES 275): the header says what a caller needs, the manifest is the folder's file."""
+    structuredContent: the header says what a caller needs, the manifest is the folder's file."""
     for line in mcp_said(res).split("\n"):
         if line.startswith("files: ") and " (" in line:
             return line[len("files: "):line.rindex(" (")]
@@ -152,7 +152,7 @@ def cline_form(res):
     """An MCP result as Cline's SDK runtime hands it to the model, the characters it counts (UTF-16 units): the
     result object as JSON.stringify writes it - every block, the escapes of its text ("\\n" is two characters, a
     quote too) and whatever else the object holds -, an image block as the "[image attached]" its preview puts
-    in its place (KNOWN-ISSUES 275; Cline cuts the middle past 8 000)."""
+    in its place (Cline cuts the middle past 8 000)."""
     res = dict(res or {})
     res["content"] = [b if b.get("type") == "text" else "[image attached]" for b in res.get("content") or []]
     form = json.dumps(res, ensure_ascii=False, separators=(",", ":"))
@@ -252,7 +252,7 @@ class Run:
 
 class ReadTimeout(subprocess.TimeoutExpired):
     """A read that did not end in run_read's time, with the stacks its threads had when it was stopped - in the
-    message a suite's uncaught error prints, so CI's log says where the read sat (KNOWN-ISSUES 410)."""
+    message a suite's uncaught error prints, so CI's log says where the read sat."""
 
     def __init__(self, cmd, timeout, output=None, stderr=None, stacks="", ended=None):
         super().__init__(cmd, timeout, output=output, stderr=stderr)
@@ -300,7 +300,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
     e["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")
     e.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
     reader_keys.drop(e)                    # a test never spends the user's credits; `env` may set a fake one
-    e.pop("READ_PAGE_PYTHON_NAME", None)   # the interpreter's name the next: line gives is this run's (KNOWN-ISSUES 276)
+    e.pop("READ_PAGE_PYTHON_NAME", None)   # the interpreter's name the next: line gives is this run's
     if public:
         e["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
     if os.name == "posix":
@@ -373,8 +373,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
 # "Linear, not quadratic" is a ratio of two sizes' times on the same machine, never a number of seconds: a slow runner
 # makes every time longer, not the ratio (the rule of tests/fixes.py and tests/docreaders.py, whose copies are their own).
 # Four times the size takes about four times as long when the work is linear, sixteen times when it is quadratic. The
-# smaller size takes LINEAR_LEAST at least: at 0.03 s a quadratic part cheap per step passed beside a linear one
-# (the review of 0.5.2, round 4, M1)
+# smaller size takes LINEAR_LEAST at least: at 0.03 s a quadratic part cheap per step passed beside a linear one.
 LINEAR_RATIO, LINEAR_LEAST = 8.0, 0.15
 
 

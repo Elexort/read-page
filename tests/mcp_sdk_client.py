@@ -41,7 +41,7 @@ async def main():
             print("tools        %s" % [t.name for t in tools.tools])
             res = await session.call_tool("read_url", {"url": URL})
             # the answer's text says what a caller needs - its status, its folder (files:), the next line; the
-            # result has no structured part (KNOWN-ISSUES 275)
+            # result has no structured part
             text = "".join(getattr(b, "text", "") or "" for b in res.content)
             folder = next((ln[len("files: "):ln.rindex(" (")] for ln in text.split("\n")
                            if ln.startswith("files: ") and " (" in ln), "")

@@ -6,8 +6,8 @@
 TASKS.md is a numbered list, a task an item: `1. **Title.** The question, which may run on over lines indented by
 three spaces.` Each task runs as a headless Claude Code session in the sandbox of sandbox.py: web search, Read in its
 own folder, the skill copy and the round's cache (--add-dir), and Bash for the skill's own command on an http(s)
-address alone (never a local file, never --setup or --dir). The skill is the copy in DIR, as users install it
-(publish the candidate first). Then the questionnaire is a second turn of the same session (--resume).
+address alone (never a local file, never --setup or --dir). The skill is the copy in DIR: the candidate unpacked as
+users install it (docs/release.md). Then the questionnaire is a second turn of the same session (--resume).
 
 OUT/run.log gets the CLI's version and the names of the variables the agents' environment leaves out; then one short
 ask shows that the CLI answers in that environment, or the round stops. OUT gets, a task: t<N>-answer.jsonl and

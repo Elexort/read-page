@@ -89,9 +89,9 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif"
 
 # What a model that reads with this server alone is told: it never reads SKILL.md, so the instructions carry SKILL.md's
 # procedure in the tools' own terms - its rules, every status, missing:/improve:, the markers, the time, "When nothing
-# works" (KNOWN-ISSUES 441, 444). Many clients show them, some drop them, and Claude Code keeps 4 096 characters of
+# works". Many clients show them, some drop them, and Claude Code keeps 4 096 characters of
 # them (measured 2026-11-30): under 4 096 bytes, and what they gain next has to make its room (the line on the first
-# line's engine took what was left under 4 000, KNOWN-ISSUES 447). The rule of whose the words are stands in the
+# line's engine took what was left under 4 000). The rule of whose the words are stands in the
 # tools' descriptions too, which every client shows. A phrase SKILL.md has too is in its words: tests/contract.py
 # checks it in both.
 INSTRUCTIONS = """\
@@ -423,7 +423,7 @@ def result(blocks, is_error=False):
     """A tool's result: its blocks alone. No structuredContent - our tools declare no outputSchema, so the protocol
     does not ask for one, and a client that shows the model the structured part counts it against its limit (Cline's
     SDK runtime: the whole result object as JSON, the manifest's 3 to 11 KB on top of the text) or shows it in place
-    of the text. The manifest is the folder's file, read(dir, file="manifest.json") (KNOWN-ISSUES 275)."""
+    of the text. The manifest is the folder's file, read(dir, file="manifest.json")."""
     return {"content": blocks, "isError": is_error}
 
 
@@ -489,14 +489,14 @@ def inline_image(path):
         return data, "image/" + kind, w, h
     if kind == "svg":
         try:
-            pymupdf = readpage.pymupdf_quiet()      # MuPDF silent: stdout is the protocol (310)
+            pymupdf = readpage.pymupdf_quiet()      # MuPDF silent: stdout is the protocol
             try:
                 doc = pymupdf.open(stream=data, filetype="svg")
                 r = doc[0].rect
                 zoom = min(1.0, IMG_SIDE / max(r.width, r.height, 1.0))
                 data = doc[0].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=True).tobytes("png")
             finally:
-                readpage.mupdf_said("svg.mupdf")    # MuPDF's store read and emptied: it grew with each broken SVG (320)
+                readpage.mupdf_said("svg.mupdf")    # MuPDF's store read and emptied: it grew with each broken SVG
             kind = "png"
             w, h = readpage._img_dims(data)
             if w and h and max(w, h) <= IMG_SIDE and len(data) <= IMG_BYTES:
@@ -723,7 +723,7 @@ def fitted(render, blocks_of, shrink=True, is_error=False, limits=None):
 def mcp_next_for(d, chars):
     """How an MCP answer ends while text remains (answer.render's next_hint): where it goes on, and on a line of its
     own the read call that goes on - its folder as the answer names it, in forward slashes on Windows (a client's JSON
-    takes them unescaped), the size this answer was asked with (KNOWN-ISSUES 276)."""
+    takes them unescaped), the size this answer was asked with."""
     folder = ownenv.shown(d)
     folder = json.dumps(folder.replace("\\", "/") if os.name == "nt" else folder, ensure_ascii=False)
 
@@ -732,14 +732,14 @@ def mcp_next_for(d, chars):
     return hint
 
 
-# The skill's own lines as a model with the server alone can act on them (KNOWN-ISSUES 445): where the CLI's advice
+# The skill's own lines as a model with the server alone can act on them: where the CLI's advice
 # names a flag, the tool's argument - an advice said `--allow-external`, which no MCP model can type -, and where it
 # points at SKILL.md's "When nothing works", which such a model never reads, the server's instructions.
 # readpage.py --setup stays: a shell command for the user. The skill's own rows alone (in_tool_terms), never the text,
 # and in them the skill's own words alone: a flag where it stands alone - not inside a word, a host's name or an
 # address (`files--refresh.lan` became `filesrefresh=true.lan`) -, and nothing inside what the row quotes of a page's
 # or a site's words, an address or a path (_KEPT): a page's loading line in reason:, "retry with --force-external",
-# reached an MCP agent as the tool's own `force_external=true`, outside the frame (the merge-5 review's M1)
+# reached an MCP agent as the tool's own `force_external=true`, outside the frame
 _SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh|"
                      r"clear-cookies)(?![\w-])")
 _VALUED = re.compile(r"(?<![\w-])--(ocr|from|chars|screenshots|file)(?: (\d+|N|page\.md|content\.md))?(?![\w-])")
@@ -792,7 +792,7 @@ def in_tool_terms(m):
                                                "screenshot_unsupported") if isinstance(sig.get(k), str)}
         # reason: is the rule that fired, often in the page's own words (a loading line, a wall's title): it names a
         # flag only where it is the advice itself, a read that stopped before any rule of its own (readpage.finish),
-        # and is reworded there alone - a quote of a page stays the page's words, whatever it holds (M1)
+        # and is reworded there alone - a quote of a page stays the page's words, whatever it holds
         if advice and sig.get("status_reason") == advice:
             own["status_reason"] = m["advice"]
         m["signals"] = dict(sig, **own)
@@ -853,7 +853,7 @@ def tool_read_url(args):
         return err("url is required")
     if url.startswith("-"):
         # the address is a model's argument, and a page's text can ask for one: `--setup` as the address ran the
-        # installer, without the user's yes (KNOWN-ISSUES 291). The child gets it after `--` as well
+        # installer, without the user's yes. The child gets it after `--` as well
         return err("url is an address or a path, not a flag: %s" % url[:80])
     # the CLI reads any file on the machine; over MCP only one inside read-page's
     # own folders (a cache entry, a folder with our manifest), checked after links are resolved -
@@ -868,7 +868,7 @@ def tool_read_url(args):
         ignored.append("file %s (content.md or page.md)" % args.get("file"))
         view = ""
     start, quote, chars = line_args(args, ignored)
-    argv = ["--json"]                           # the flags first; the address last, after `--` (KNOWN-ISSUES 291)
+    argv = ["--json"]                           # the flags first; the address last, after `--`
     for flag in ("allow_external", "force_external", "alternate", "refresh", "clear_cookies", "download"):
         if args.get(flag):
             argv.append("--" + flag.replace("_", "-"))
@@ -914,7 +914,7 @@ def tool_read_url(args):
         return err("no manifest: " + (out[-300:] or "empty output"))
     if ignored:
         manifest["ignored"] = ignored + list(manifest.get("ignored") or [])
-    manifest = in_tool_terms(manifest)          # the skill's own rows name this tool's arguments (KNOWN-ISSUES 445)
+    manifest = in_tool_terms(manifest)          # the skill's own rows name this tool's arguments
     size = answer.limits(chars)
     if ocr_n and isinstance(manifest.get("ocr"), dict):
         found = manifest["ocr"].pop("text", "") or ""
@@ -925,7 +925,7 @@ def tool_read_url(args):
 
     status = manifest.get("status") or "error"
     # the folder as the answer names it - in the user's locale's letters, which under a POSIX locale that is not
-    # UTF-8 are other bytes than this process's name for it (KNOWN-ISSUES 175)
+    # UTF-8 are other bytes than this process's name for it
     workdir = ownenv.fs_path(manifest.get("dir") or "")
     # the text's pictures by number; only those with a file can become image blocks
     images = sorted((e for e in manifest.get("images") or [] if e.get("file")), key=lambda x: x.get("n") or 0)
@@ -990,7 +990,7 @@ def window_fetch(d, rel, start, quote, chars):
     """read() of content.md or page.md: the pictures of the lines it prints come as a CLI continuation's do - the CLI
     reads on from the folder (--dir, the saved copy), downloads its window's pictures and rewrites their markers; its
     answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
-    were printed, and only the first window's came (KNOWN-ISSUES 296). Not for a file of this machine, nor when the
+    were printed, and only the first window's came. Not for a file of this machine, nor when the
     read denied its pictures (the CLI's next: carries --deny-images), nor when no picture without its file could
     come (refused for good, a 404, or failed a moment ago: readpage.retryable, retry_due) - then no child starts."""
     man = readpage.load_manifest(d) or {}
@@ -1122,7 +1122,7 @@ def test_cut(res):
     if not os.environ.get("READ_PAGE_TEST_CUT") or not isinstance(res, dict):
         return res
     said = "".join(b.get("text") or "" for b in res.get("content") or [] if b.get("type") == "text")
-    # file:N keeps the whole answer in the page's folder, the one its files: line names (KNOWN-ISSUES 300)
+    # file:N keeps the whole answer in the page's folder, the one its files: line names
     named = re.search(r"(?m)^files: (.+?) \(", said)
     folder = ownenv.fs_path(named.group(1).strip()) if named else ""
     cut = answer.harness_cut(said, folder=folder if folder and os.path.isdir(folder) else None)

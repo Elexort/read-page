@@ -67,7 +67,7 @@ ARTICLE = (
     "<p><img src='/img/aside.png' alt='Aside sketch'></p></aside></main>"
     "<footer><img src='/img/social.png' alt='Follow us'><p>&copy; 2026 Example Inc.</p></footer></body></html>")
 # a counter's beacon in an article: no size in the markup, and its address answers with nothing (Bing's in Jina's
-# text of a Bloomberg article, STRESS-FINDINGS 35)
+# text of a Bloomberg article)
 BEACON = (
     "<!doctype html><html><head><meta charset='utf-8'><title>Beacon</title></head><body><article><h1>Beacon</h1>"
     "<p>BEACON-PARA " + EN * 3 + "</p><p><img src='/img/beacon?ti=5820275&evt=pageLoad' alt='Image 6'></p>"
@@ -144,7 +144,7 @@ try:
     check("a picture that failed says so in its marker, with its address",
           gone and "not downloaded" in gone[0][2] and "404" in gone[0][2] and gone[0][1].endswith("/img/missing.png"),
           gone[0][2] if gone else "no marker")
-    # one grammar for every marker: the type, its state, what more there is, the name last (KNOWN-ISSUES 266)
+    # one grammar for every marker: the type, its state, what more there is, the name last
     check("... its state before its alt, as every marker has it: [img #N · not downloaded: 404 · alt]",
           gone and re.match(r"\[img #\d+ · not downloaded: [^\]·]*404[^\]·]* · A missing chart\] \S+/img/missing\.png$",
                             gone[0][2]) is not None, gone[0][2] if gone else "no marker")

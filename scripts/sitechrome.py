@@ -5,7 +5,7 @@ dialogs or templates go, when they stand before the text's first block of the pa
 
 An extractor keeps a `<template>`'s "{{ message }}" (trafilatura, GitHub's), and the block rule puts back a block of
 page.md the text lacks, a site search's hint of thirty words among them (statistik.at), the Bank of Russia's search
-box, a Wikipedia table of contents: such blocks stood first, before the page's own words (KNOWN-ISSUES 337).
+box, a Wikipedia table of contents: such blocks stood first, before the page's own words.
 
 The chrome is plain site chrome: a nav, an aside, a form, a search, banner or contentinfo region outside the page's
 article or main; a header or footer that no article, aside, main, nav or section holds; a dialog or a template
@@ -13,7 +13,7 @@ anywhere - unless it holds a third of the text (a form around the whole page, a 
 header or banner that holds the h1 (an article's header, its standfirst in it) or a template the browser shows (a
 declarative shadow root). Nothing is the chrome for being hidden: a collapsed section, an inactive tab, a select, an
 element with the `hidden` attribute are the page's (the maintainer's principle, 2026-11-30). A site's notice is none
-either: a region labelled Alert, a notice about the visitor's browser stay (KNOWN-ISSUES 423, by design).
+either: a region labelled Alert, a notice about the visitor's browser stay, by design.
 A block is the chrome's when its words are there and not in the rest of the page: a page's title in its header and
 in its h1 is the page's; a picture is the chrome's when the chrome alone shows it. Only the text's first blocks go, up
 to the first that is not the chrome's (a tab's marker is the skill's own: it stops there), and never so much that
@@ -33,7 +33,7 @@ import tabs
 MAINISH = ("article", "main")
 SECTIONING = ("article", "aside", "main", "nav", "section")
 OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
-# A site's notice is no kind of chrome (KNOWN-ISSUES 423, by design). A region's label took no measured page - PMC's
+# A site's notice is no kind of chrome, by design. A region's label took no measured page - PMC's
 # region labelled Alert stands after the .gov banner, which stops the trim - and took a status page's incidents and
 # a course's notice; a notice about the visitor's browser took GOG's banner alone on 1 599 saved texts, while three
 # rounds of review found it taking a story's own lede (a lede about "its outdated browser", a hero under an SEO
@@ -50,7 +50,7 @@ _QUOTE = re.compile(r"[\"']")
 
 def img_srcs(src):
     """(start, address) of each picture's src, as `<img\\b[^>]*?\\ssrc\\s*=\\s*["']([^"']+)` found them - in one pass:
-    its lazy group looked to the page's end from every `<img` with no `>` after it (KNOWN-ISSUES 450). A tag's first
+    its lazy group looked to the page's end from every `<img` with no `>` after it. A tag's first
     ` src=` before its `>` whose value is not empty is the one, the address to the next quote of either kind."""
     attrs = [m.span() for m in _SRC_AT.finditer(src)]
     if not attrs:
@@ -91,7 +91,7 @@ def _regions(tree, src, text_runs):
         tag, role = el.tag, el.get("role").lower()
         # nothing is the chrome for being hidden - a collapsed section, an inactive tab, a select are the page's (the
         # maintainer's principle, 2026-11-30): the `hidden` attribute took GitHub's session notice and a gov site's
-        # banner, and would take a hidden FAQ answer that stood first (the review of 0.5.3's wave B, M5)
+        # banner, and would take a hidden FAQ answer that stood first
         hit = ((tag == "template" and not el.get("shadowrootmode") and "shadowroot" not in el.attrs)  # a shadow root is shown
                or tag == "dialog" or role in ("dialog", "alertdialog") or el.get("aria-modal").lower() == "true"
                or (not in_main and (tag in ("nav", "aside", "form") or role in OUT_ROLES)

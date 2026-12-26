@@ -155,7 +155,7 @@ m, i, text = gaps_for(mod, empty, {"blocked": True})
 check("empty machine + a wall: the paid key is named as an option",
       "FIRECRAWL_API_KEY" in text, text[:90])
 # the line named the key alone, and two agents of the stress round for 0.5.1 took it for a step they may not take:
-# it says the key is a paid service's and the user's own (STRESS-FINDINGS 27)
+# it says the key is a paid service's and the user's own
 blocked_line = mod.answer.header({"status": "blocked", "content": {"engine": "none"},
                                   "improve": mod.gaps(empty, {"blocked": True})[1]}, "content.md", 0, 0)
 check("... and its improve: line says it is a paid service, the user's own key",

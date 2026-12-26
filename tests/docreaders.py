@@ -492,13 +492,13 @@ check("ods: a sheet of 300 000 cells it stores itself is read whole; the 250 000
       show(info, md))
 # what a sheet's tree holds is bounded, not only what its rows store: an open row was built whole until it ended - one
 # of 800 000 styled cells, 68 MB of XML in a 225 KB file, took 365 MB -, and an element that is no table (named
-# ranges) whole, up to SHEET_BYTES; with no memory limit (macOS) and no clock (--download) GB (KNOWN-ISSUES 312)
+# ranges) whole, up to SHEET_BYTES; with no memory limit (macOS) and no clock (--download) GB
 ods("wide-row.ods", ['<table:table table:name="Wide"><table:table-row>'] + [
     '<table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/>' * 1000] * 800 + [
     '<table:table-cell office:value-type="string"><text:p>WIDE-ROW-LAST-CELL</text:p></table:table-cell>'
     '</table:table-row></table:table>'])
 md, info = hostile("wide-row.ods", "ods", secs=BUDGET, wall=BUDGET + 30, mb=150)
-check("312: a row of 800 000 cells keeps 1 024 of them in the tree, the rest's text joined to its last (it held all: "
+check("a row of 800 000 cells keeps 1 024 of them in the tree, the rest's text joined to its last (it held all: "
       "365 MB)", fine(info, BUDGET, 100) and "WIDE-ROW-LAST-CELL" in md, show(info, md[-80:]))
 ods("named-ranges.ods", ["<table:named-expressions>"] + [
     "".join('<table:named-range table:name="R%d" table:base-cell-address="S.A1" table:cell-range-address="S.A1:S.B2"/>'
@@ -506,12 +506,12 @@ ods("named-ranges.ods", ["<table:named-expressions>"] + [
     '</table:named-expressions><table:table table:name="After"><table:table-row><table:table-cell office:value-type='
     '"string"><text:p>AFTER-THE-NAMED-RANGES</text:p></table:table-cell></table:table-row></table:table>'])
 md, info = hostile("named-ranges.ods", "ods", secs=BUDGET, wall=BUDGET + 30, mb=150)
-check("312: 300 000 named ranges before a sheet are held 100 000 at most, the sheet after them read and the rest said "
+check("300 000 named ranges before a sheet are held 100 000 at most, the sheet after them read and the rest said "
       "left out (they were held whole: 173 MB)", fine(info, BUDGET, 120) and "AFTER-THE-NAMED-RANGES" in md
       and "left out" in info.get("note", ""), show(info, md[-80:]))
 # a cut workbook's lost sheets, as the file names them: a meta.xml that says 999 999 sheets made a marker of each, 56
 # MB from a file of 10 KB, and a settings.xml whose list never ends was searched again from each opening - quadratic:
-# 10.7 s at 398 KB, and the readers' process stopped with the workbook's text (KNOWN-ISSUES 313). The copy of an archive
+# 10.7 s at 398 KB, and the readers' process stopped with the workbook's text. The copy of an archive
 # cut in its content.xml (what zip_salvage writes), read as "ods+cut"
 def cut_ods(name, extra):
     rows = "".join("<table:table-row><table:table-cell><text:p>CUT-SHEET-ROW %d</text:p></table:table-cell>"
@@ -533,14 +533,14 @@ for count in (9999, 999999):
     md, info = hostile("lost-count.ods", "ods+cut", secs=BUDGET, wall=BUDGET + 30, mb=300)
     said313.append((count, fine(info, 10, 300) and "CUT-SHEET-ROW 299" in md, md.count("[sheet · lost in the cut"),
                     "[sheet · lost in the cut · 9947 more of the 9999]" in md, show(info, md[-100:])))
-check("313: a cut workbook whose meta.xml says 9 999 sheets names 50 lost sheets and counts the rest, and one that says "
+check("a cut workbook whose meta.xml says 9 999 sheets names 50 lost sheets and counts the rest, and one that says "
       "999 999 (past LibreOffice's 10 000) is not believed (it made a marker of each: 56 MB)",
       said313[0][1:4] == (True, 51, True) and said313[1][1:3] == (True, 0), str(said313)[:300])
 cut_ods("lost-list.ods", [("settings.xml", '<?xml version="1.0"?><office:document-settings %s><office:settings>%s'
                            '</office:settings></office:document-settings>' % (
                                NS_ODS, '<config:config-item-map-named config:name="Tables">' * 8000))])
 md, info = hostile("lost-list.ods", "ods+cut", secs=BUDGET, wall=BUDGET + 30, mb=300)
-check("313: a cut workbook whose settings.xml list never ends is read in linear time, its text whole (each opening was "
+check("a cut workbook whose settings.xml list never ends is read in linear time, its text whole (each opening was "
       "searched to the end: 10.7 s, and the reader stopped)", fine(info, 3, 300) and "CUT-SHEET-ROW 299" in md,
       show(info, md[-80:]))
 odt("big.odt", "".join("<text:p>%s</text:p>" % ("a word of the long text " * 20) for _k in range(70000)))
@@ -695,7 +695,7 @@ k = raw.find(b"OEBPS/c2.xhtml") + 30
 raw[k:k + 40] = bytes(b ^ 0x5A for b in raw[k:k + 40])
 open(path("damaged.epub"), "wb").write(bytes(raw))
 md, note = docreaders.read(path("damaged.epub"), "epub")
-check("hostile: a damaged part is named, in quotes (KNOWN-ISSUES 446), the others read", "CHAPTER-ONE" in md
+check("hostile: a damaged part is named, in quotes, the others read", "CHAPTER-ONE" in md
       and "could not be unpacked (\"OEBPS/c2.xhtml\")" in note,
       repr(note))
 try:
@@ -789,7 +789,7 @@ md, info = scaled(lambda n: epub("feeds.epub", [("c1.xhtml", TRAP + "<p>" + "<a 
                   "epub", 350000, 1400000)
 # (it was 3 s and 200 MB, then 6 s and 250 MB: a macOS 26 runner peaked at 201 MB in 1.2 s, a macOS Intel runner took
 # 4.1 s and then 3.2 s of a 3 s budget, 2026-11-21. Before the fix the read took 2.5 s on Python 3.13 and 19.7 s on
-# 3.9 (KNOWN-ISSUES 153): 1 MB and 4 MB are read on the same machine, a ratio near 4 is linear, near 16 is not)
+# 3.9: 1 MB and 4 MB are read on the same machine, a ratio near 4 is linear, near 16 is not)
 check("one tag 4 MB long is not scanned again at every 64 KB the parser is fed (4 MB in under 8 times 1 MB)",
       fine_scaled(info, 250) and "Before the trap" in md, show(info, md))
 
@@ -977,20 +977,20 @@ check("another thread's broken archive and office state are its own, not the rea
       readpage._ZIPS.get("read") is None and not readpage._OFFICE.get("missing") and seen.get("other"),
       "%r %r" % (readpage._ZIPS.get("read"), readpage._OFFICE.get("missing")))
 
-# KNOWN-ISSUES 133: an archive's parts are read with a size cap of their own
+# an archive's parts are read with a size cap of their own
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("mimetype", b"application/epub+zip" + b" " * (60 << 20))
     z.writestr("OEBPS/content.opf", "<package/>")
 got, secs, peak = peak_alloc(readpage.zip_subtype, buf.getvalue())
-check("133: an archive's mimetype that unpacks to 60 MB is read up to its first bytes", got == "epub" and peak < 10,
+check("an archive's mimetype that unpacks to 60 MB is read up to its first bytes", got == "epub" and peak < 10,
       "%s %.2fs, %.0f MB" % (got, secs, peak))
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("word/document.xml", "<w:document/>")
     z.writestr("word/footnotes.xml", "<w:footnotes><w:t>" + "n" * (60 << 20) + "</w:t></w:footnotes>")
 got, secs, peak = peak_alloc(readpage.docx_notes, buf.getvalue())
-check("133: a docx's footnotes that unpack to 60 MB are read up to a cap", peak < 50, "%.2fs, %.0f MB" % (secs, peak))
+check("a docx's footnotes that unpack to 60 MB are read up to a cap", peak < 50, "%.2fs, %.0f MB" % (secs, peak))
 
 # ------------------------------------------------ the CLI: these readers, with a machine's own pandoc there or not
 for name, fact in (("book.epub", "ENDNOTE-TEXT"), ("doc.odt", "ODT-NOTE"), ("doc.rtf", "RTF-NOTE"),
@@ -1069,7 +1069,7 @@ check("a reader that runs out of memory says so, and its plain text is the answe
       "ran out of memory" in note and "plain text" in note and md.strip(), repr(note))
 
 
-# ------------------------------------------------ KNOWN-ISSUES 167: a cut archive read from its members' headers
+# ------------------------------------------------ a cut archive read from its members' headers
 class Unseekable(io.RawIOBase):
     """What zipfile writes to when it cannot seek: each member's CRC and sizes after its data."""
     def __init__(self):
@@ -1103,39 +1103,39 @@ def cut_archive(name, members, descriptor=False, chunk=1 << 20):
 
 md, info = scaled(lambda n: cut_archive("many.zip", [("m%05d.txt" % k, b"x") for k in range(n)]), "zip", 2500, 10000)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: a cut archive of 10 000 members is read in linear time, every member whole",
+check("a cut archive of 10 000 members is read in linear time, every member whole",
       fine_scaled(info, 150) and got.get("whole") == 10000 and got.get("how") == "cut"
       and "rest were not" not in info.get("note", ""), show(info, md))
 cut_archive("more.zip", [("m%05d.txt" % k, b"x") for k in range(12000)])
 md, info = hostile("more.zip", "zip", wall=60, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... 12 000 members: the first 10 000 are looked at, and the reason says the rest were not",
+check("... 12 000 members: the first 10 000 are looked at, and the reason says the rest were not",
       fine(info, 30, 150) and got.get("members") == 10000 and "rest were not" in info.get("note", ""), show(info, md))
 cut_archive("folders.zip", [("d%06d/" % k, b"") for k in range(100000)] + [("last.txt", b"LAST")])
 md, info = hostile("folders.zip", "zip", wall=60, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... folder entries count to the 10 000 too: 100 000 of them are not walked to their end",
+check("... folder entries count to the 10 000 too: 100 000 of them are not walked to their end",
       fine(info, 30, 150) and got.get("whole") == 0 and "rest were not" in info.get("note", ""), show(info, md))
 ZEROS =(b"\x00" * (1 << 20), 256)                # 256 MB of zeros, 256 KB deflated
 cut_archive("bomb.zip", [("bomb.bin", ZEROS), ("after.txt", b"AFTER-THE-BOMB")])
 md, info = hostile("bomb.zip", "zip", wall=60, mb=200)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: a member that unpacks to 256 MB is not unpacked past 32 MB, and the member after it is whole",
+check("a member that unpacks to 256 MB is not unpacked past 32 MB, and the member after it is whole",
       fine(info, 20, 200) and got.get("whole") == 1 and "over the size limit" in info.get("note", ""), show(info, md))
 cut_archive("bomb-dd.zip", [("first.txt", b"FIRST"), ("bomb.bin", ZEROS), ("after.txt", b"AFTER")], descriptor=True)
 md, info = hostile("bomb-dd.zip", "zip", wall=60, mb=200)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... the same with its size after its data: the reading stops there, the members before it whole",
+check("... the same with its size after its data: the reading stops there, the members before it whole",
       fine(info, 20, 200) and got.get("whole") == 1 and "not read to its end" in info.get("note", ""), show(info, md))
 cut_archive("dd.zip", [("one.txt", b"ONE " * 1000), ("two.txt", b"TWO " * 1000)], descriptor=True)
 md, info = hostile("dd.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: members whose sizes follow their data are read whole, by where their data ends",
+check("members whose sizes follow their data are read whole, by where their data ends",
       fine(info, 10, 150) and got.get("whole") == 2, show(info, md))
 cut_archive("total.zip", [("big%d.bin" % k, (b"\x00" * (1 << 20), 30)) for k in range(5)])
 md, info = hostile("total.zip", "zip", wall=60, mb=200)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: five members of 30 MB: four are taken (128 MB in all), the fifth is over the limit, one at a time in memory",
+check("five members of 30 MB: four are taken (128 MB in all), the fifth is over the limit, one at a time in memory",
       fine(info, 30, 200) and got.get("whole") == 4 and "over the size limit" in info.get("note", ""), show(info, md))
 
 
@@ -1184,13 +1184,13 @@ raw_archive("over.zip", [FIRST] + [("m%05d.bin" % k, over_z, crc_of(b"\0" * OVER
             toc=False)
 md, info = hostile("over.zip", "zip", wall=90, mb=250)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: 600 members that unpack past the size limit (20 MB of file) stop at what an archive may unpack (each "
+check("600 members that unpack past the size limit (20 MB of file) stop at what an archive may unpack (each "
       "was unpacked to 32 MB: 13 s)", fine(info, 6, 250) and got.get("whole") == 1 and got.get("members", 999) <= 12
       and "not looked at" in info.get("note", ""), show(info, md))
 raw_archive("crc.zip", [FIRST] + [("m%05d.bin" % k, under_z, 7, UNDER, 8) for k in range(600)], toc=False)
 md, info = hostile("crc.zip", "zip", wall=90, mb=250)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... 600 members of 32 MB whose CRC is wrong, the same", fine(info, 6, 250) and got.get("whole") == 1
+check("... 600 members of 32 MB whose CRC is wrong, the same", fine(info, 6, 250) and got.get("whole") == 1
       and got.get("members", 999) <= 12 and "not looked at" in info.get("note", ""), show(info, md))
 OFFICE_TYPES = ('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                 '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" '
@@ -1202,7 +1202,7 @@ raw_archive("mend.docx", [("[Content_Types].xml", OFFICE_TYPES, crc_of(OFFICE_TY
             + [("word/media/z%05d.bin" % k, under_z, 7, UNDER, 8) for k in range(200)])
 md, info = hostile("mend.docx", "mend", wall=90, mb=250)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: an office file zipfile opens, its 200 members of 32 MB with a wrong CRC: mended within what an archive "
+check("an office file zipfile opens, its 200 members of 32 MB with a wrong CRC: mended within what an archive "
       "may unpack (each was unpacked whole: 9 s)", fine(info, 6, 250) and got.get("whole") == 1
       and "not looked at" in (got.get("more") or ""), show(info, md))
 for name in ("over.zip", "crc.zip", "mend.docx"):
@@ -1212,7 +1212,7 @@ cut_archive("rels.zip", [("[Content_Types].xml", b"<Types/>")] + [("r%d/_rels/x.
                                                                   for k in range(4)])
 md, info = hostile("rels.zip", "zip", wall=60, mb=170)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: four .rels of 30 MB are written one at a time, not held in memory together (181 MB)",
+check("four .rels of 30 MB are written one at a time, not held in memory together (181 MB)",
       fine(info, 20, 170) and got.get("whole") == 5, show(info, md))
 
 
@@ -1232,7 +1232,7 @@ with open(path("cut-toc.zip"), "wb") as fh:
     fh.write(whole[:(toc_start + toc_at) // 2])
 md, info = hostile("cut-toc.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: a ZIP cut inside its table of contents is cut, every member found and whole (it was \"damaged\")",
+check("a ZIP cut inside its table of contents is cut, every member found and whole (it was \"damaged\")",
       fine(info, 10, 150) and got.get("how") == "cut" and got.get("whole") == 3 and got.get("all") is True,
       show(info, md))
 last = zipfile.ZipFile(io.BytesIO(whole)).infolist()[2].header_offset
@@ -1240,13 +1240,13 @@ with open(path("cut-head.zip"), "wb") as fh:
     fh.write(whole[:last + 12])
 md, info = hostile("cut-head.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... one cut 12 bytes into its last member's header is cut too, not damaged",
+check("... one cut 12 bytes into its last member's header is cut too, not damaged",
       fine(info, 10, 150) and got.get("how") == "cut" and got.get("whole") == 2 and not got.get("all"), show(info, md))
 raw_archive("cut-extra.zip", [FIRST, ("named-last.txt", b"LAST", crc_of(b"LAST"), 4, 0, b"\x99\x99\x10\x00" + b"x" * 16)],
             toc=False, cut=30 + 9 + 17 + 30 + 14 + 6)
 md, info = hostile("cut-extra.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: ... one cut in a member's header after its name names that member, cut",
+check("... one cut in a member's header after its name names that member, cut",
       fine(info, 10, 150) and got.get("how") == "cut" and ["named-last.txt", "cut"] in (got.get("broken") or []),
       show(info, md))
 # ZIP64 sizes past what a file can hold: the reading seeked there and failed, and the first member, whole, was lost
@@ -1255,7 +1255,7 @@ raw_archive("zip64-huge.zip", [FIRST, ("huge.bin", b"x" * 100, crc_of(b"x" * 100
             toc=False)
 md, info = hostile("zip64-huge.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: a member whose ZIP64 size runs past the end of the file is cut, and the member before it whole (it was "
+check("a member whose ZIP64 size runs past the end of the file is cut, and the member before it whole (it was "
       "\"damaged, before its first member\")", fine(info, 10, 150) and got.get("whole") == 1
       and got.get("how") == "cut" and ["huge.bin", "cut"] in (got.get("broken") or []), show(info, md))
 # a deflated member whose header gives a packed size far larger than its data: the members after it were lost
@@ -1264,19 +1264,19 @@ raw_archive("lie.zip", [("a.txt", deflated(alpha), crc_of(alpha), len(alpha), 8,
                         ("b.txt", deflated(b"beta words " * 50), crc_of(b"beta words " * 50), 550, 8)], toc=False)
 md, info = hostile("lie.zip", "zip", wall=30, mb=150)
 got = json.loads(md) if md.startswith("{") else {}
-check("167: a deflated member whose header says too large a size: the member after it is read too",
+check("a deflated member whose header says too large a size: the member after it is read too",
       fine(info, 10, 150) and got.get("whole") == 2, show(info, md))
 # a small member whose size follows its data was read a megabyte ahead: 10 000 of them took 14 times as long
 cut_archive("dd10k.zip", [("m%05d.txt" % k, b"x") for k in range(10000)], descriptor=True)
 cut_archive("plain10k.zip", [("m%05d.txt" % k, b"x") for k in range(10000)])
 md, dd = hostile("dd10k.zip", "zip", wall=60, mb=150)
 _md, plain_ = hostile("plain10k.zip", "zip", wall=60, mb=150)
-check("167: 10 000 members whose sizes follow their data take about the time of 10 000 that do not",
+check("10 000 members whose sizes follow their data take about the time of 10 000 that do not",
       "killed" not in dd and "killed" not in plain_ and (json.loads(md) if md.startswith("{") else {}).get("whole") == 10000
       and dd["secs"] <= 4 * max(plain_["secs"], FLOOR), "%s against %s" % (show(dd, md), show(plain_)))
 
 
-# ------------------------------------------------ KNOWN-ISSUES 166: an RTF's pictures
+# ------------------------------------------------ an RTF's pictures
 def tiny_png(w, h, rgb=(10, 120, 200)):
     import struct
     import zlib
@@ -1348,7 +1348,7 @@ check("cli: an RTF's pictures are in img/, each its marker where it stands (none
       and "[img #3 · 40x30" in text.split("Floating.")[0] and not os.path.isdir(os.path.join(r.dir, "_rtf-pictures")),
       "%s %r" % (files, text[:200]))
 
-# ------------------------------------------------ KNOWN-ISSUES 165: OMML, read in the read's own process (python-docx's)
+# ------------------------------------------------ OMML, read in the read's own process (python-docx's)
 from xml.etree import ElementTree as ET  # noqa: E402
 OM = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 

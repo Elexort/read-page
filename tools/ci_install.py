@@ -565,7 +565,7 @@ def cmd_suites(a):
     if a.no_xutf8 and os.name != "nt" and "cjk" in names:
         # under a POSIX locale that is not UTF-8, tests/cjk.py once more in UTF-8 mode, as an agent or an MCP client
         # config runs it: what it writes is then UTF-8 bytes in a GBK world, which the run without it never makes
-        # (KNOWN-ISSUES 278: two MCP checks failed only so)
+        # (two MCP checks failed only so)
         runs.append(("cjk -X utf8", ["-X", "utf8"]))
     py = a.python or env_python(a) or sys.executable
     print("suites run under %s" % py)

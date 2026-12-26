@@ -97,7 +97,7 @@ m = cli("https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted
 check("adapter live: a CLI read of a Stack Overflow question is ok through the API",
       m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "api:stackexchange",
       "%s %s %.1f s" % (m.get("status"), (m.get("content") or {}).get("engine"), (m.get("elapsed_ms") or 0) / 1000))
-# fxtwitter is not X's own service: a public reader, asked with --allow-external alone (KNOWN-ISSUES 449)
+# fxtwitter is not X's own service: a public reader, asked with --allow-external alone
 m = cli("https://x.com/jack/status/20", "--allow-external")
 check("adapter live: a CLI read of a post on X with --allow-external is ok through fxtwitter, a reader",
       m.get("status") == "ok" and (m.get("content") or {}).get("engine") == "reader:fxtwitter"

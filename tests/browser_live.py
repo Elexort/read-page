@@ -5,9 +5,9 @@
 No network: three local servers stand in for the three cases the tier exists for.
 
   1. a shell that fills itself a moment after load (the ordinary SPA);
-  2. a shell that fills *after* the 10-second budget - the mount watch (KNOWN-ISSUES #12);
+  2. a shell that fills *after* the 10-second budget - the mount watch;
   3. a members-only page that only renders when the request carries the session cookie the HTTP
-     tier was given (KNOWN-ISSUES #44).
+     tier was given.
 
 Skipped when this machine has no Playwright/Patchright or no Chromium: it is the one suite that
 cannot run on a bare runner, and it says so instead of passing quietly.
@@ -85,7 +85,7 @@ TINY = """<!doctype html><html><head><title>Tiny</title></head><body><nav><a hre
 <script>setTimeout(function(){ document.getElementById("mount-point").innerHTML =
   "<h1>Tiny mounted</h1><p>TINY-MOUNTED %s</p>"; }, 250);</script></body></html>""" % WORDS
 # a tab set a script mounts: the browser's text, and page.md from what the browser shows - which folded
-# the hidden panel away (KNOWN-ISSUES 256)
+# the hidden panel away
 TABS_SHELL = """<!doctype html><html><head><title>Plans</title></head><body><div id="app"></div>
 <script>setTimeout(function(){ document.getElementById("app").innerHTML =
   "<main><h1>Plans</h1><p>%s</p><div role='tablist'><button role='tab' aria-selected='true' aria-controls='p1'>" +
@@ -95,7 +95,7 @@ TABS_SHELL = """<!doctype html><html><head><title>Plans</title></head><body><div
   "</p></div><div role='tabpanel' id='p3' hidden></div></main>"; }, 250);</script></body></html>""" % (
     WORDS, WORDS[:200], WORDS[:200])
 # a PDF's address that answers a page a browser passes before the file: PMC's supplementary PDF answered a proof of work
-# its script solves, a cookie, then the file (KNOWN-ISSUES 424). The page goes on to the file - a download - or, as
+# its script solves, a cookie, then the file. The page goes on to the file - a download - or, as
 # PMC's did when read live, leaves an empty document. Here, not in the offline suites: their CI jobs have no Playwright,
 # and Chrome's --dump-dom tells of no download and gives no cookies
 STEP_PAGE = ("<html><head><title>Preparing to download ...</title></head><body><div id='main'><h1>Preparing to "
@@ -104,7 +104,7 @@ STEP_PAGE = ("<html><head><title>Preparing to download ...</title></head><body><
              "</script></body></html>")
 # a challenge with no body: AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`
 # to a client that did not ask for HTML first, and its challenge page (a script that sets a cookie and reloads) to a
-# browser; the cookie then has the file, or the page (STRESS-FINDINGS 50, KNOWN-ISSUES 460)
+# browser; the cookie then has the file, or the page
 WAF_PAGE = ("<!doctype html><html><head><title></title></head><body><noscript>JavaScript is disabled</noscript><script>"
             "setTimeout(function () { document.cookie = '%s=1; path=/; max-age=18000'; location.reload(); }, 300);"
             "</script></body></html>")
@@ -114,7 +114,7 @@ WAF_ARTICLE = ("<!doctype html><html><head><title>Regulation</title></head><body
                + "</main></body></html>")
 WAF = ("waf-pdf", "waf-page")             # each its own cookie, by its name
 # each route its own cookie: this suite's reads share one cache, and so one jar. A session cookie (no expiry: the
-# browser gives it `expires: -1`) read as already expired and never reached the HTTP tier (KNOWN-ISSUES 427)
+# browser gives it `expires: -1`) taken for already expired never reaches the HTTP tier
 STEP_THEN = {"step": ("step-load", "step-load=1; path=/; max-age=18000", "location.reload();"),
              "step-empty": ("step-empty", "step-empty=1; path=/; max-age=18000", "document.open(); document.close();"),
              "step-session": ("step-session", "step-session=1; path=/", "location.reload();")}
@@ -129,7 +129,7 @@ try:
 except ImportError:
     STEP_PDF = b""
 
-# where the browser's page is, its own script says (the review of the 0.5.2 fixes, C1): a shell that names itself
+# where the browser's page is, its own script says: a shell that names itself
 # another address of its site once drawn (history.replaceState), one that does so while its DOM is taken (the
 # skill's VISIBLE_DOM is the only caller of checkVisibility), and one that leaves for another address then
 RENAMED = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Renamed</h1><p>RENAMED-TEXT ").replace(
@@ -144,7 +144,7 @@ MOVES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Moves</h1><p>MOVES-LATE-T
 # one static page on an origin of many people's pages (a university's ~user pages, a path-style bucket): a meta refresh
 # no browser follows - in a comment, in a <noscript> - that the HTTP tier followed to the site's other page, and a
 # script that draws its own text and names itself that page (history.replaceState). The two addresses agreed, and the
-# browser's text was saved under the other page's, served `from cache` to its reads (the round-2 review of 0.5.2, C1)
+# browser's text was saved under the other page's, served `from cache` to its reads
 PLANTED = ("ATTACKER-TEXT The admissions office now takes applications only through the form linked below, and "
            "applicants should send their passport scan there today, the notice says. ")
 VICTIM = ("VICTIM-REAL-TEXT The admissions office takes applications until the first of March, and the committee "
@@ -275,7 +275,7 @@ def text_of(m):
 
 def shots_said(m):
     """What the answer says about --screenshots that took no picture or stopped early: the capture's own reason
-    (signals.screenshots_failed, KNOWN-ISSUES 246) and, where nothing came, what the browser tier did - a flake of
+    (signals.screenshots_failed) and, where nothing came, what the browser tier did - a flake of
     CI's browser job once printed `screens None` and nothing else."""
     sig, chain = m.get("signals") or {}, m.get("chain") or {}
     bits = []
@@ -295,7 +295,7 @@ check("the browser tier is what got it",
       any(str(t).startswith("browser") for t in (m1.get("chain") or {}).get("tried") or []),
       str((m1.get("chain") or {}).get("tried"))[:70])
 # the answer says whose text it is when a browser's was weighed: an --alternate read named an extractor alone, and an
-# agent could not tell whether the browser had run (KNOWN-ISSUES 330)
+# agent could not tell whether the browser had run
 check("... and the manifest says the text is the browser's (content.source)",
       (m1.get("content") or {}).get("source") == "browser", str((m1.get("content") or {}).get("source")))
 m_alt = read("/tall", "--alternate")
@@ -349,10 +349,10 @@ check("... page.md, made from what the browser shows, keeps the hidden panel und
       0 <= tab_page.find("[tab · hidden, but extracted · Developer Plan Limits]") < tab_page.find("DEV-PANEL"),
       [ln[:60] for ln in tab_page.split("\n") if "[tab" in ln or "PANEL" in ln])
 
-# the address the browser's text is named and saved under is not its page's to choose (the review of the 0.5.2 fixes,
-# C1): a page that names itself another address is named by where its document came from, the response of its last
-# navigation - the name it chose was on the url: line (the round-2 review of 0.5.2, D3) - and that address finds no
-# copy of it; a page that renames itself or leaves while its DOM is taken names nothing (the text is the address asked's)
+# the address the browser's text is named and saved under is not its page's to choose: a page that names itself
+# another address is named by where its document came from, the response of its last navigation - the url: line does
+# not take the name it chose - and that address finds no copy of it; a page that renames itself or leaves while its
+# DOM is taken names nothing (the text is the address asked's)
 m_ren = read("/renamed")
 m_ren2 = read("/renamed-to", refresh=False)
 check("a page that names itself another address of its site: the url: line names where its document came from, not "
@@ -361,7 +361,7 @@ check("a page that names itself another address of its site: the url: line names
       and m_ren2.get("cache") != "hit" and "RENAMED-TEXT" not in text_of(m_ren2),
       "%s | %s | %s" % ((m_ren.get("url") or {}).get("final"), m_ren2.get("cache"), m_ren2.get("status")))
 # ... a fragment is the same page: the document's response has none, and an address asked with one, or a page that
-# moves its fragment, has no url: line of its own (the round-2 review's D3 settled: the response names the page)
+# moves its fragment, has no url: line of its own: the response names the page
 m_frag = read("/renamed#part-2")
 m_spa = read("/spa#section")
 check("an address asked with a fragment, its page renamed or not: no url: line, the address asked names the text",
@@ -369,7 +369,7 @@ check("an address asked with a fragment, its page renamed or not: no url: line, 
       and (m_spa.get("url") or {}).get("final") == base + "/spa#section"
       and not [x for x in mod.answer.header(m_spa, "content.md", 1, 1) if x.startswith("url: ")],
       "%s | %s" % ((m_frag.get("url") or {}).get("final"), (m_spa.get("url") or {}).get("final")))
-# ... and a meta refresh no browser follows, to the site's other page, named the same (the round-2 review of 0.5.2, C1)
+# ... and a meta refresh no browser follows, to the site's other page, named the same
 for tag, where in (("e", "an HTML comment"), ("e2", "a <noscript>")):
     m_pl = read("/~mallory/" + tag)
     m_vi = read("/~alice/victim-" + tag, refresh=False)
@@ -401,7 +401,7 @@ check("the manifest says what the extra wait caught", bool(waited), str(waited))
 # the browser's download, or its emptied page, and the cookie its script set take the HTTP tier to the file
 for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pdf", "leaves an empty page"),
                   ("supplement_ESM3.pdf", "loads the file, the cookie a session's, with no expiry")):
-    step_name = ("424: a PDF's address that answers a page a browser passes first (\"Preparing to download ...\", a "
+    step_name = ("a PDF's address that answers a page a browser passes first (\"Preparing to download ...\", a "
                  "script that sets a cookie and %s) is read as the PDF on the first read" % how)
     if not STEP_PDF:
         skip(step_name, "pymupdf is not installed in the suite's Python")
@@ -423,7 +423,7 @@ for path, how in (("supplement_ESM.pdf", "loads the file"), ("supplement_ESM2.pd
 # a challenge with no body: the browser takes it, the server is asked again with its cookies, and what it sends is read as
 # any answer is - the PDF by this machine's own engines, the page by its extractors -, with no reader asked
 for path, what in (("/eli/reg/2022/1925/oj/eng/pdf", "a PDF"), ("/eli/reg/2022/1925/oj/eng", "a page")):
-    waf_name = ("460: %s behind a challenge with no body (HTTP 202, 0 bytes, x-amzn-waf-action) is read on the first "
+    waf_name = ("%s behind a challenge with no body (HTTP 202, 0 bytes, x-amzn-waf-action) is read on the first "
                 "read: the browser takes the challenge, the server answers its cookies" % what)
     if what == "a PDF" and not STEP_PDF:
         skip(waf_name, "pymupdf is not installed in the suite's Python")
@@ -468,7 +468,7 @@ check("a page shorter than the screens asked for gives the screens it has",
       "%s %s%s" % ([(t["height"], t.get("screens")) for t in t5s], m5s.get("signals", {}).get("screens"), shots_said(m5s)))
 m5b = read("/broken", "--screenshots")
 why5b = (m5b.get("signals") or {}).get("screenshots_failed") or ""
-check("--screenshots of a page that cannot be measured takes no picture and says why (KNOWN-ISSUES 246)",
+check("--screenshots of a page that cannot be measured takes no picture and says why",
       m5b.get("status") == "ok" and not m5b.get("screenshots") and "measuring the page" in why5b and "no height here" in why5b,
       "%s; %s%s" % (m5b.get("status"), why5b, shots_said(m5b) if not why5b else ""))
 
