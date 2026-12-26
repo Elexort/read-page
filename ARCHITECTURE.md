@@ -159,18 +159,17 @@ the code holds them, and two promises made to an agent (the last two):
 - What a read got is said: the chain near the end of `read()` that decides the status, `signals`, `answer.header()`.
 - No public reader or archive gets an address without `--allow-external` (or `--force-external`, which implies it): the
   conditions on `external_allowed` in `read()`; no variable grants the flag.
-- A wall is not fought (`docs/fetching.md`, Against a site's protection): `render()` is a headless browser, no captcha
-  solved.
 - Only `--setup` installs, on the user's yes; later a video read renews yt-dlp in the environment that `--setup` made.
 - Over MCP a file is read only in a page's folder, of the cache or with its manifest: `mcp_server.owned_dir()`.
 - No line of `content.md` moves after the first answer, so an outline's numbers stay true: `window_pictures()` rewrites
   a marker on its line.
 
-The skill is for any page not yet read, before a harness's own fetch tool, which gives no proof of what it obtained. One
-call reads one address and does not act: no search, no click, no batch, no walk through a site's section (crawling is
-another product). Ten pages in one answer are 60 to 70 thousand tokens or a cut; read in turn they take 26 s, by ten
-calls at once 3 to 5. To be looked at again when three different callers ask. No package ships inside the skill
-(`docs/setup.md`, What stands in the skill's folder; open anew in item `skill-folder`).
+The skill is for any page not yet read, before a harness's own fetch tool, which gives no proof of what it obtained. A
+wall is not fought: `render()` is a headless browser, and no captcha is solved (`docs/fetching.md`, Against a site's
+protection). One call reads one address and does not act: no search, no click, no batch, no walk through a site's
+section (crawling is another product). Ten pages in one answer are 60 to 70 thousand tokens or a cut; read in turn
+they take 26 s, by ten calls at once 3 to 5. To be looked at again when three different callers ask. No package ships
+inside the skill (`docs/setup.md`, What stands in the skill's folder; open anew in item `skill-folder`).
 
 ## Provisional, and debt
 

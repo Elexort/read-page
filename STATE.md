@@ -24,11 +24,9 @@ maintainer. What is planned is in `ROADMAP.md`.
   answered 30 questions from the new documents alone; what both found is mended.
 - **Pushed** on 2026-12-26 (b360eaf) after a green full pass (23 suites, Windows, Python 3.13). CI on it is red from the
   causes in `work/slow-server-cut/causes.md` alone, none of which comes from the move. The commits since are documents.
-- **Left**, in this order:
-  1. The maintainer looks through everything: the rules, the order of the roadmap, the promises, the list of
-     differences between the MCP server and the command line (`docs/mcp.md`).
-  2. `main`: one publication outside a release was agreed on 2026-12-26, for its README links to the log of decisions,
-     which is gone. The lead advises against it since: it would carry what `dev` has changed in `scripts/` and
-     `references/` under the number 0.5.4, and `safe-reads` should be done before README's promises are published. It
-     waits for the maintainer's answer; until then `main` stays as it is.
+- **The maintainer has looked through it** (2026-12-26) and answered. Settled: `main` waits for the next version, its
+  README with it; two promises left `README.md` (a wall is not fought, it only reads: `ARCHITECTURE.md` keeps both as
+  what the skill does not do); the roadmap's order, with the move itself first (item `documents-move`).
+- **In work**: the final wording of `CLAUDE.md`'s rules, in Russian, for the maintainer to agree; decisions in `docs/`
+  counted and thinned out; the sizes of the documents; their questions on the differences of the MCP server.
 - The papers of the move and its detailed state are private: `CLAUDE.local.md` says where.

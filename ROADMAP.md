@@ -4,8 +4,8 @@ Planned and postponed work, in the order in which it will be taken up. What is l
 folder, `work/<item>/`. An item that is done leaves this file (`CHANGELOG.md` tells what a user will notice); what is
 turned down leaves its reason, in a phrase, where the matter is described (`docs/`, `ARCHITECTURE.md`).
 
-- **The order** up to `pick-rule-and-small-fixes` is set; after it, it is the lead's proposal. Each item is taken up
-  together with the maintainer.
+- **The order** is agreed with the maintainer: `documents-move` first, then the rest as it stands. Each item is taken up
+  together with them.
 - **The maintainer** is the project's owner, a **user** is whoever uses the skill, **the lead** is the session that
   leads the project's work for the maintainer. **"Open with the maintainer"** marks what waits for their answer. An
   **idea** is promised to nobody.
@@ -17,6 +17,18 @@ turned down leaves its reason, in a phrase, where the matter is described (`docs
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
+
+## documents-move
+
+The project's documents in the set that the common rules of 2026-12-26 ask for. Moved, checked and pushed; the item is
+closed when the maintainer says that the move is over. Left:
+- **The rules of `CLAUDE.md`**: their final wording is agreed with the maintainer in Russian, then translated. What
+  concerns publication or tests alone goes into `docs/release.md`, `docs/ci.md`, `docs/tests.md`, `docs/agent-tests.md`.
+- **Decisions in `docs/`**: what was decided and is not done goes to its item here; what is done and plain, history, and
+  what was turned down with no check leave the documents.
+- **The sizes** of `CLAUDE.md`, `ARCHITECTURE.md` and the other documents: the maintainer sees them and agrees.
+- **The differences between the MCP server and the command line**: each is settled with the maintainer, `docs/mcp.md`
+  says what was agreed, and what the code still has to change stands in `mcp-faults`.
 
 ## safe-reads
 

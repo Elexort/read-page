@@ -123,9 +123,6 @@ privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.
   and what a page itself loads in the browser, need no flag.
 - **Your keys are yours.** A key is used for its own service alone, and a paid reader is called only with one of those
   flags.
-- **It does not fight a site's protection.** It presents itself as a browser, down to the TLS handshake, and goes no
-  further: it solves no captcha and logs in nowhere. The answer then says `blocked` or `login_required`, and what else could be tried.
-- **It only reads.** It clicks nothing and fills in no form.
 - **It reports nothing about you**: no usage statistics, to its author or to anyone else.
 
 ## Command line
