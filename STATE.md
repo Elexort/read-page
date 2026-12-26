@@ -23,8 +23,9 @@ maintainer. What is planned is in `ROADMAP.md`.
 - **Checked**: a separate agent held the new documents against the old ones (`git show 74c2bb9:<file>`), another
   answered 30 questions from the new documents alone; what both found is mended.
 - **Left**, in this order:
-  1. A full pass, for the comments' change touches every suite and the engine; then the push of `dev`. With it goes the
-     test hook of `cut-answer-wording`, which was never pushed. CI stays red until `slow-server-cut` is done.
+  1. CI's runs on b360eaf, pushed on 2026-12-26 after a green full pass (23 suites, Windows, Python 3.13), are read
+     against `work/slow-server-cut/causes.md`: red is expected from its causes alone. The push carried the test hook of
+     `cut-answer-wording` too.
   2. The maintainer looks through everything: the rules, the order of the roadmap, the promises, the list of
      differences between the MCP server and the command line (`docs/mcp.md`).
   3. `main`: one publication outside a release was agreed on 2026-12-26, for its README links to the log of decisions,
