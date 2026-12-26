@@ -31,8 +31,10 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
 ## Upkeep
 
 - **A rhythm for moving `--setup`'s pins to newer versions**, and a CI run on a schedule: neither is set, and CI runs
-  on a push alone. curl_cffi 0.17.1 showed the price: CI takes a library's newest release, and a red came with no
-  change of ours.
+  on a push alone. curl_cffi 0.17.1 and PyMuPDF 2.3 showed the price: CI takes a library's newest release, and a red
+  came with no change of ours, seen only at the next push.
+- **CI's logs do not say which versions it installed** (`pip install --quiet`): a red that a new release brought is
+  recognised only by the dates on PyPI. A `pip list` after the install would say it.
 
 - **The frame fold's data is made anew after an edit of a comment** in `answer._fold_rule` or `_frame_fold`:
   `rules_digest()` of `tools/frame_fold.py` hashes their source, docstrings included.

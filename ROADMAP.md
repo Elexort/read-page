@@ -29,18 +29,16 @@ item's left and the texts say what the code does.
 
 ## slow-server-cut
 
-curl_cffi 0.17.1 (PyPI, 2026-12-09) no longer cuts a server that sends a little every second: a read of one takes
-about 42 s and answers `ok` with a partial text, where it took 11 s and answered `error`. It reaches whoever has
-curl_cffi from pip, not from `--setup` (pinned at 0.17.0, and the pin cannot move past it), and CI is red since
-2026-12-10.
+Two new releases on PyPI keep CI red since 2026-12-10. curl_cffi 0.17.1 no longer cuts a server that sends a little
+every second: a read of one takes 42 s, not 11, and answers `ok` with a partial text, not `error`. It reaches whoever
+has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 - **The engine**: a speed floor of the skill's own in the loop that reads the body (`_cffi_get()`,
-  `_spool_curl_cffi()`), reported as `slow`, off for `--download`. With it `docs/deadline.md` and a line of
-  `CHANGELOG.md`. Pinning CI to 0.17.0 would hide what people get.
-- **The test**: `tests/fixes.py` patches `curl_cffi.requests.session.ThreadPoolExecutor`, a name 0.17.1 has not: force
-  that race only where the name exists.
-- **To look at**: one red of `tests/browser_live.py` on zh-TW, cause unknown, and two macOS jobs that never ran.
-- Done when `tests/timeouts.py` and `tests/fixes.py` pass on 0.17.0 and on 0.17.1, and CI is green on every job. The
-  causes, the probe and the failed checks: `work/slow-server-cut/causes.md`.
+  `_spool_curl_cffi()`), reported as `slow`, off for `--download`. Pinning CI to 0.17.0 would hide what people get.
+- **A test's race**: `tests/fixes.py` patches a name that 0.17.1 has not: force the race only where the name exists.
+- **PyMuPDF 2.3** refuses a whole SVG for one broken picture in it: `tests/formats.py` takes a picture that both
+  versions leave out, and it is decided whether the MCP server tries such an SVG again without its pictures.
+- Done when the three suites pass on the old and the new release of each library, and CI is green on every job. The
+  causes, the probes and one red that did not come back: `work/slow-server-cut/causes.md`.
 
 ## cut-answer-wording
 

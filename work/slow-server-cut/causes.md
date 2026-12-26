@@ -1,8 +1,8 @@
 # Why CI is red since 2026-12-10, and what mends it
 
 The push of 2026-12-10 (73ce0a5) failed in all three workflows, where the push of 2026-12-05 (d3760bb) was green. No
-file of `scripts/` changed between them. The four commits after it (c3fa1a9, 45357aa, bf7b595, 74c2bb9) touch neither
-the HTTP step nor these suites, so the next push fails the same way while PyPI's latest curl_cffi behaves so.
+file of `scripts/` changed between them. The push of 2026-12-26 (b360eaf) failed at the same places and at one more
+(section 3). CI installs the libraries' newest releases, and each of the three certain causes came with such a release.
 
 ## 1. The speed floor no longer cuts a trickle: a fault of the skill, certain
 
@@ -33,18 +33,35 @@ did not run there: the two on that race and the one that follows them. They ran 
 never on 0.17.1. The mend is in `tests/fixes.py` alone: force the race only where the name exists (without the pool it
 cannot happen), and keep the other checks.
 
-## 3. One red of `browser_live` on the zh-TW Windows: cause unknown
+## 3. PyMuPDF 2.3 refuses an SVG with a broken picture in it: a change of the library, certain
+
+- The checks: `tests/formats.py`, "the MCP server makes an SVG with a broken picture a PNG ..." and "the MCP server
+  empties MuPDF's warnings store after each render ...". Red since 2026-12-26 in every offline job on Python 3.12
+  (Linux, Windows, the GBK Linux); Python 3.9 gets an older PyMuPDF and is green.
+- PyMuPDF 2.3 came out on PyPI on 2026-12-18, for Python 3.11 and later. Up to 2.2 an SVG that holds a JPEG or a PNG cut
+  short was opened, the broken picture left out and MuPDF's words kept in its store. 2.3 raises `FileDataError: cannot
+  open broken document` for the whole SVG and keeps no word. A sound SVG renders in both, and so does one with a picture
+  that MuPDF leaves out unread: a WebP, an outer address, an SVG inside.
+- Tried on the code before the documents' move (74c2bb9) and after it: both give a picture on 2.2, and "the SVG did not
+  render (FileDataError)" on 2.3.
+- Whom it touches: `mcp_server.inline_image()` alone, so a call over MCP with `inline_images`, for whoever has PyMuPDF
+  from pip on Python 3.11 or later. The answer says that the SVG did not render. `--setup` brings 1.28.2.
+- **The mend**: the test takes a picture that both versions leave out with a word (a WebP, an outer address), and gets a
+  case for the refusal: the reason is said, stdout stays empty. To decide then: whether the server tries such an SVG
+  again without its pictures. Look at it before the pin of `--setup` moves to 2.3.
+
+## 4. One red of `browser_live` on the zh-TW Windows: cause unknown
 
 - The check: "a page that leaves (--screenshots) while its DOM is taken: the answer names the address asked,
   /moved-away finds no copy". Its detail has the right final address, no copy, and no `content.source`: the first read
   seems to have given no browser text at all. The check prints neither status nor chain, so the logs cannot say why.
 - It ran under curl_cffi 0.17.0, so it is neither of the two above. It passed in the same run on Linux, Windows, macOS
-  and zh-CN, and on zh-TW in the green run. Probably the runner's load; a race in how the skill handles a page that
-  navigates during screenshots is not ruled out.
+  and zh-CN, and on zh-TW in the runs of 2026-12-05 and 2026-12-26, on the same code. Most likely the runner's load; a
+  race in how the skill handles a page that navigates during screenshots is not ruled out.
 - What would settle it: print the first read's status, `chain.tried` and `signals` in the check's detail, then run the
   job more than once.
 
-## 4. Two jobs never ran
+## 5. Jobs that got no runner
 
-`setup (macos-15-arm64)` and `user install (macos, main)` of `install.yml` were cancelled: GitHub gave no runner. Run
-them again (`docs/ci.md`); what they cover is not verified for this code.
+On 2026-12-10 `setup (macos-15-arm64)` and `user install (macos, main)`: both green on 2026-12-26. On 2026-12-26
+`offline (macos)` and `setup (macos-26-arm64)`: started again the same evening, the outcome is in `STATE.md`.
