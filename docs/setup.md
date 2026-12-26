@@ -39,9 +39,6 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
   wheel for every OS, CPU and Python, about 0.5 GB in all, and wait for the project's releases with their security
   fixes.
 
-Both - one large file or modules, and what may be shipped inside - are to be thought over anew: `ROADMAP.md`,
-skill-folder.
-
 ## What it installs, in order
 
 1. **uv** (`UV_VERSION`) from PyPI, its wheel's SHA256 pinned for every platform (`UV_WHEEL_SHA256`). Where it does not
@@ -84,7 +81,6 @@ skill-folder.
      package whose tarball does not match - linkedom, which defuddle's Node entry needs, is one - and says nothing.
    - The files go where `npm install -g` put them: `node_modules` of the npm folder on Windows, `lib/node_modules`
      elsewhere, the command in its `node_modules/.bin`, which `setup.json` names as `npm_bin`.
-   - Measured: 2.6-3.2 s from an empty cache, against the global install's 3.5-3.7, the same 27 versions.
 6. **Playwright's `chromium-headless-shell`** (`BROWSER`), with `PLAYWRIGHT_BROWSERS_PATH` the folder's `browsers`. It
    is installed even where Chrome or Edge is on the machine, 120 MB: the same engine on every machine, and a headless
    shell renders a text sooner than a full Chrome (`docs/fetching.md`, Which browser).
@@ -226,7 +222,7 @@ Where the installers fetch from can be redirected - by variables, a `uv.toml`, a
 - **Who counts as another**: any account or group but those three (and CREATOR OWNER, whoever makes a file inside)
   that may write - a domain group, another local group, another user -, in the home's own rights and in its entries'
   (an icacls cut off while it carried the rights down leaves some with the old ones). A home on a volume that keeps no
-  permissions (FAT, exFAT) is said with no command, for none works there.
+  permissions (FAT, exFAT) is said with no command.
 - **Owners.** A home another account owns, or one that holds an entry of another's that `--setup` keeps, is refused
   before anything is touched, and once more after the icacls (an entry made while a new home still had `C:\`'s
   rights): an owner may always change its object's rights, whatever icacls made of them. SYSTEM and the
@@ -240,13 +236,12 @@ Where the installers fetch from can be redirected - by variables, a `uv.toml`, a
   leads to. A home that is a link to a folder that is not there or does not answer (a share that is down, a server
   that is off - its target read from the link's own text where Windows cannot open it -, a drive not plugged in) is
   said, nothing touched (`link_gone`).
-- **What is not looked at.** A home under the profile is taken for the user's alone, by where it stands. The folders
-  above the home are not looked at: one another account owns, or may delete what is in, would let it swap the home for
-  its own (the profile and a drive's root let no one do that). Both wait in `ROADMAP.md`, other-machines.
+- **What is not looked at.** A home under the profile is taken for the user's alone, by where it stands, and the
+  folders above the home are not looked at (`ROADMAP.md`, other-machines).
 - **POSIX.** A home that belongs to another user is refused before anything is touched, and one that group or others
   may write in is made 0700, and said (`others_home`, `secure_home_posix`); the environment's bytecode folder in it is
-  refused for that very reason. On macOS an ACL entry that lets others write, which the mode leaves in place, is not
-  looked at (`ROADMAP.md`, other-machines). On a POSIX mount with no Unix modes (WSL's `/mnt/c`, exFAT) every folder
+  refused for that very reason. On macOS an ACL entry that lets others write is not looked at (`ROADMAP.md`,
+  other-machines). On a POSIX mount with no Unix modes (WSL's `/mnt/c`, exFAT) every folder
   looks writable by all, so the home's mode is said there, not mended, and the environment's bytecode folder fails its
   check: the temp folder's is used then (reads had run with no bytecode, 0.25 s more each).
 
@@ -273,9 +268,8 @@ and what still reads. A bare Linux's missing system libraries of Chromium are na
   running again under it. Not a venv of the caller's Python: the pinned engines need 3.11 or newer, and a venv dies
   with its base. Not its packages put on `sys.path`: the caller's packages and the modules already imported would mix
   with them.
-- **Measured on Windows**, the environment in the home folder: `--version` 0.18 s in the machine's Python, 0.24 s in the
-  environment's, 0.34 s through the hop; 0.29 and 0.40 s while the environment was under AppData, inside a packaged
-  app's private copy, where full reads of 8 local corpus pages were p50 1.38 -> 1.49 s.
+- **Measured on Windows**: `--version` takes 0.18 s in the machine's Python and 0.34 s through the hop into the
+  environment.
 - **A broken environment.** `READ_PAGE_SKIP=env` keeps a run in the Python it was started with; an environment whose
   Python is gone is skipped, with the reason in `--caps`. A Python that is there, starts and fails (an antivirus
   quarantined a DLL it needs, a damaged standard library) is found out by a start-up handshake: the parent makes a file
@@ -305,14 +299,12 @@ of OCR data in all, by the lock's sizes).
 
 **The download by engine** (MB, Windows / Linux / macOS): the browser shell 120 / 120 / 99; the layout model's set
 (pymupdf-layout 43, numpy 13, onnxruntime 11, sympy 6, networkx 2) 77 / 83; playwright 39 / 48 / 43; Python 22 / 36 /
-26; pymupdf 20 / 26 / 24; tesserocr 23 / 6 / 4; uv 16; the rest under 8 each. Measured with the engines of that day, when
-`--setup` also fetched pandoc (41 / 35 / 26) and nodejs.org's Node (38 / 58 / 53), which it no longer does. The layout
+26; pymupdf 20 / 26 / 24; tesserocr 23 / 6 / 4; uv 16; the rest under 8 each. The layout
 set's 77-83 MB is the price of keeping a PDF's tables on (`docs/documents.md`, A PDF's tables).
 
-**One download at a time.** The steps run one after another; only the check's engines answer side by side. Branches
-side by side were built and measured from nothing into fresh folders: 62 and 68 s against 68 and 65 one after another,
-in WSL 83 against 79 - no gain, so not kept. The link is the limit: 9 MB/s, no faster with four downloads at once; of
-the ~65 s, ~48 are downloads (430 MB) and ~18 the local work (unpacking Node and the browser, npm's small files, the
-venv, the check), and the branches only shared the link - the engines took 59 s instead of 26 beside the browser's
-download. Overlapping each step's local work with the next download is another design, measured on weak machines and
-put off (`ROADMAP.md`, parked-ideas).
+**One download at a time.** The steps run one after another; only the check's engines answer side by side. Branches side
+by side were built and measured from nothing into fresh folders: 62 and 68 s against 68 and 65 one after another, in WSL
+83 against 79 - no gain, so not kept. The link is the limit: 9 MB/s, no faster with four downloads at once; of the ~65
+s, ~48 are downloads (430 MB) and ~18 the local work (unpacking Node and the browser, npm's small files, the venv, the
+check; measured while `--setup` still fetched pandoc and nodejs.org's Node), and the branches only shared the link - the
+engines took 59 s instead of 26 beside the browser's download.

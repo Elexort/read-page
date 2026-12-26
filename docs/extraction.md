@@ -43,8 +43,7 @@ What was weighed and is kept as it is:
   bytes. The extractors read the page as it came, but for the rewrites above.
 - **The defuddle worker.** A warm worker, its modules loaded once, parses a heavy page in 0.8-1.9 s instead of the
   CLI's 1.6-3.4 s, and a normal page in 0.03-0.25 s instead of about 0.9 s. Its warm-up (the JIT warmed on a built-in
-  page while the HTTP request is in flight) stays: dropping it was measured and not taken. The record has 66 ms on
-  one side and 50 ms on the other and does not say which is which: a difference no read would feel either way. A V8
+  page while the HTTP request is in flight) stays: dropping it was measured, a difference no read would feel. A V8
   snapshot of the worker is not possible: the snapshot builder cannot require user modules.
 - **trafilatura's `fast` mode stays off** (`TRAFILATURA_FAST` in `scripts/engines.py`). It skips trafilatura's own
   readability and justext fallback: 25-40 % faster, and the same text on 13 of 14 pages, but on aozora (a Japanese
@@ -79,13 +78,9 @@ links) or a captioned figure; a heading goes back with its section. Menus, link 
 stay out, and the header says `outside the text: N KB`. The rule accepts some page furniture and repeated paragraphs
 as its price: without it whole sections were lost.
 
-- **Measured**: on the 60 extracted pages of a measured corpus 23 change: 22 of 59 ordinary ones gain 95 KB in all
-  (+2.1 %), and RFC 9110, where trafilatura kept 5.5 KB of a 470 KB page, goes from 5.5 to 374 KB. At worst 0.3 s a
-  page.
 - **Spanning tables.** defuddle keeps a table with a `colspan` or `rowspan` as its HTML, which the rule cannot compare:
   `scripts/mdtable.py` writes it in defuddle's own table form first (a spanning cell's text in the first column of
-  its span, the rest of the span empty, so the words are `page.md`'s in their order), and no copy of it comes back. On
-  290 pages with such tables, 149 of 170 became Markdown, the rest code examples; 134 copies stayed out.
+  its span, the rest of the span empty, so the words are `page.md`'s in their order), and no copy of it comes back.
 - **A paywalled page.** A page says so in its own data (`paywall_signal`), never by the name of a class: `paywall`,
   `meteredContent` or `piano` fired on 49 pages with no marker, three of them free news. Nor is a sign-in read from a
   title alone. On a page that says it is paywalled nothing past the text's last block comes back: there `page.md` is
@@ -95,11 +90,8 @@ as its price: without it whole sections were lost.
   whole articles, which trafilatura left for the site's news feed) and captions or pictures on 6 more.
 - **Price cards.** A heading the text keeps with nothing under it takes back its section's short lines that hold a
   figure (Shockbyte's `## Dirt`: `1GB RAM`, `60% Off For Life`, `$3.99$1.59/Monthly`), on a page with two such
-  headings or more - one alone is a teaser's or a widget's - and each card keeps its own copy of a line they share. On
-  1 611 saved pages (the corpora and 20 pricing pages read live) it changes 3: Shockbyte's plans, HashiCorp's
-  downloads and a W3C example form; no decision of the read changes. Cards an extractor drops whole, their headings
-  too, stay in `page.md` (Apex's and Hetzner's plans; trafilatura 2.0 drops a grid of cards so): `ROADMAP.md`,
-  dropped-content.
+  headings or more - one alone is a teaser's or a widget's - and each card keeps its own copy of a line they share.
+  Cards an extractor drops whole, their headings too, stay in `page.md` alone (`ROADMAP.md`, dropped-content).
 
 ## Code is the page's `<pre>`, spaces and tabs (`blockrule.code_lines`)
 
@@ -117,9 +109,7 @@ defuddle writes a tab as four spaces and trims a block's first line, dedenting t
 - A fence opens and closes by CommonMark's rule (`blockrule.fence_after`): a line of its own character, as many or
   more and nothing else, closes it, so a four-backtick block that shows a ```` ``` ```` fence is one block of code.
 
-Measured: under Python 3.9 with no `--setup` trafilatura's text is the answer on 1 413 of 1 591 saved pages and kept
-none of the 492 indents its code needed; the rule changes 1 214 blocks on 73 pages, each then the page's `<pre>` as
-lxml reads it, and with `--setup`'s engines 182 of defuddle's on 17 and 20 of trafilatura 2.2's on 2.
+Under Python 3.9 with no `--setup` trafilatura's text is most often the answer and keeps no indent.
 
 ## The site's chrome before the text goes (`scripts/sitechrome.py`)
 
@@ -138,14 +128,12 @@ back a block the text lacks, a site search's hint among them (statistik.at, the 
   stood first; the price is that GitHub's hidden notice "You signed in with another tab or window" stays first. This
   is the trim's rule alone: an extractor may still drop what a page hides, of a block's two copies for two widths the
   one a desktop hides stays hidden (shown, it came twice), and a browser read's `page.md` has only what shows, with
-  the tabs, the `<details>` and the collapsed regions of the main content (`docs/fetching.md`, Which browser). What a
-  read does with hidden text is to be thought over anew: `ROADMAP.md`, hidden-text.
+  the tabs, the `<details>` and the collapsed regions of the main content (`docs/fetching.md`, Which browser). What
+  becomes of hidden text is open: `ROADMAP.md`, hidden-text.
 - **A site's notice is no chrome**: nature.com's banner, GOG's "you're using an outdated browser",
   NIH's notice on PMC, a region labelled Alert stay in the text. A kind of chrome for them took GOG's banner alone on 1
   599 saved texts and a story's own lede in three rounds of review, and one or two sites' chrome is not trimmed.
 - A region's tags are read in one scan (`tabs.strip_tags`).
-- **Measured**: on 1 580 saved pages 86 texts lost 125 blocks (24 KB), each looked at; no first paragraph went, no
-  status or fragment line changed; 0.01 s a page, 0.25 s at most (a 1.8 MB page).
 - **Not taken**: keeping the chrome's blocks out of the block rule everywhere. It kept out 872 blocks on 517 pages,
   but 129 short articles fell under the fragment line's 35 % (the menus they lost had been counted among their words)
   and two pages became login pages.
@@ -172,15 +160,13 @@ Before html2text. html2text takes a reference for a piece of text of its own and
 follows text inside emphasis: `<b>caf&eacute;</b>` came out `**caf é**`, `<b>don&rsquo;t</b>` `**don ’t**`. A
 reference for one character beyond ASCII is written out first, as on a page that writes the character itself;
 `&lt;`, `&amp;`, `&quot;`, a space of any kind, the bidi marks and an ASCII character by its number stay html2text's.
-On 2 122 saved pages 98 `page.md` files change, 157 lines.
 
 ## A heading's words are its line (`engines.headings_unwrapped`)
 
 For `page.md` and readability's text. html2text ends a heading's line at a block element inside it: Wanderlog's
 `<h1><div>question</div></h1>` came as a lone `#` and the question as a paragraph. The block elements inside each
 `<h1>`-`<h6>` are unwrapped first; an empty heading (an icon, a logo, an anchor) stays as html2text writes it, the
-paragraph after it a paragraph. On 1 591 saved pages 95 `page.md` files change, each changed line a heading's own
-words.
+paragraph after it a paragraph.
 
 ## The page's headline on top (`page_title_on_top`)
 
@@ -200,8 +186,6 @@ The last step before `content.md` is written, after every signal; the pictures' 
   `<noscript>` or a `<textarea>` is none (opec.org's search script builds one in strings).
 - **What it does not change**: the line is the page's headline and no word of what the status weighs. The status, the
   login state and the loading stub read the text as the extractor gave it (a stub of three words stays `empty`).
-- **Measured**: 187 of 1 013 saved texts take such a line. How loose the test for "the text says it already" is:
-  `ROADMAP.md`, headline-and-date.
 
 ## An article a script holds is drawn first (`scripts/lake.py`)
 
@@ -214,7 +198,3 @@ The read puts the document - its escapes undone, its cards (code, pictures, tabl
 for - into that empty element of the HTML and of the browser's DOM, before any extractor or `page.md` sees the page
 (`signals.script_document`). A viewer that drew it already leaves nothing to draw. Yuque's own pages fetch their
 documents with a request of their own: there is nothing in their HTML to draw.
-
-Measured: 16 articles of developer.aliyun.com (16 of the 23 that answered held one; the others are server-made
-Markdown) went from 29-30 words of footer, a fragment shown as `page.md`, to their articles, whole and shown as
-`content.md`: 98-100 % of the document's words, defuddle's text on 15 and readability's on 1.

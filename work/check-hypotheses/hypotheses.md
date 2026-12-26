@@ -41,17 +41,17 @@ in the document named.
 ## 4. A big PDF read in two steps (the hybrid read)
 
 - Lay out what the first answer prints, the rest behind it. Found feasible and shelved: only the time to the first
-  answer gains, and whoever opens a big PDF mostly means to read it whole. Its measurements, its form and what is owed
-  before it are in `docs/documents.md` (A PDF read window by window, and the hybrid read); the code of the window read
-  is the branch `keep/window-hybrid-base`. In a terminal its helper would outlive the read, which no worker of a read
-  may today.
+  answer gains, by an estimate, and whoever opens a big PDF mostly means to read it whole. Its form, its measurements
+  and what is owed before it are in `hybrid-read.md` beside this file; the window read it comes from is in
+  `docs/documents.md` (A PDF read window by window), its code on the branch `keep/window-hybrid-base`. In a terminal its
+  helper would outlive the read, which no worker of a read may today.
 - **What settles it**: how often a long PDF's read goes past its first answer, counted from agents' logs. If it mostly
-  does, the idea is dropped, and the branch and those pages of `docs/documents.md` with it.
+  does, the idea is dropped, and the branch and `hybrid-read.md` with it.
 
 ## 5. The skill opens a page's tabs itself
 
 - Measured: most of what a click shows is in the HTML already, and 37 of 90 hidden tabs have no panel there; its cost,
-  its traps and what it would take are in `docs/tabs.md` (Clicking, measured and not done). `docs/mcp.md` leaves a
+  its traps and what it would take are in `clicking.md` beside this file. `docs/mcp.md` leaves a
   `click` tool to browser automation: that is about a tool the model calls, not about this.
 - **What settles it**: count, among the pages that agents were sent to in the test rounds and the rows of
   `docs/sites.md`, how many asked facts stand only behind a click. A few pages of documentation do not pay for the

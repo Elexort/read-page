@@ -83,12 +83,9 @@ to). curl also gets `--proto =http,https --proto-redir =http,https`. How a redir
 
 ## The browser
 
-Two rules shape what the browser is for:
-
-- **A browser is not asked to be "better than curl".** Headless Chrome is detected by Cloudflare even with patched
-  fingerprints (every variant tested); a TLS-impersonating HTTP client passes the same page without any JavaScript.
-  The two are separate instruments, not one ladder.
-- **A 404 is data.** The browser also exposes the status, which a text-only pipeline does not.
+**A browser is not asked to be "better than curl".** Headless Chrome is detected by Cloudflare even with patched
+fingerprints (every variant tested); a TLS-impersonating HTTP client passes the same page without any JavaScript. The
+two are separate instruments, not one ladder.
 
 ### Which browser (`browsers()`)
 
@@ -103,7 +100,7 @@ screenshots tries them (a text-only render's order is below the table):
 | Chrome, Edge (stable) | `channel=chrome`, `channel=msedge` |
 | Brave, Vivaldi, Opera, Opera GX (Windows), Yandex; a Chromium (macOS, Linux); snap and flatpak builds (Linux) | `executable_path` |
 | Chrome and Edge beta, dev and canary (Windows' `Chrome SxS` and `Edge SxS` folders hold the canaries; macOS has Chrome's beta and canary) | `channel=chrome-beta` and the like |
-| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`), which stands before that Chromium: a download folder's names are read in reverse order (a defect: `ROADMAP.md`, pick-rule-and-small-fixes) | `executable_path` |
+| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`), which stands before that Chromium (a defect: `ROADMAP.md`, pick-rule-and-small-fixes) | `executable_path` |
 | Playwright's `chromium-headless-shell` (`--setup` installs it) | `executable_path` |
 | Firefox, Safari | not used: no DOM dump in headless |
 
@@ -200,8 +197,7 @@ per-site cookie jar the skill stored itself (`COOKIE_TTL`, 6 hours; `READ_PAGE_C
 **One page, one fresh browser context.** Reusing a tab after a challenge page leaks state (`Execution context was
 destroyed`); reusing the process is fine and costs 17 ms per context.
 
-A snap- or flatpak-confined build is detected by its path. Launching a snap needs snapd and AppArmor, which a
-container (and therefore CI) does not have: that is a packaging question, not a UI one.
+A snap- or flatpak-confined build is detected by its path.
 
 ### Nothing kept warm between reads
 
@@ -225,8 +221,7 @@ warm: each read has its own rules.
 They are paid all the same. A browser started beside every read took the reads that needed none from 5.5 to 11.9 s on
 a weak laptop. Kept warm between reads, a read's processes would save 0.5 to 3.7 s of it there and 0.3 to 1 s on a
 fast machine, most of it on browser reads, for the 200 to 300 MB a browser holds idle in every client, a difference
-between MCP and the CLI, and a process that has to survive its harness's pipes and kills. Nor does the skill remember
-which hosts needed a browser.
+between MCP and the CLI, and a process that has to survive its harness's pipes and kills.
 
 ## The browser's guard (`scripts/netguard.py`)
 
@@ -329,9 +324,7 @@ browser. `robots.txt` and `X-Robots-Tag` are not consulted, for a single read a 
 to be looked at again if a site complains.
 
 The browser's driver is Playwright: `--setup` installs it, and no other is to be installed or advised. A Patchright
-that the user's own Python already has is found and used in its place, for having it was the user's own choice. One
-advice of the code still names `pip install patchright`, and no test has run a read through it: `ROADMAP.md`,
-browser-driver.
+that the user's own Python already has is found and used in its place, for having it was the user's own choice.
 
 ## Site adapters (`scripts/siteapi.py`)
 

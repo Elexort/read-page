@@ -77,8 +77,8 @@ MCP picture is held to 1 568 px anyway), about 33 ms and 18 KB a page, or at few
 
 The same pages read at 300 dpi and at the scan's own resolution (77-295 dpi), 92 real pages and 36 turned copies:
 32.9 % CER at 150, 35.7 at 300, 34.8 at their own; 41 pages worse at 300 and 29 better; the same CPU time a page
-(4.3-4.4 s), a quarter more memory at 300 (498 -> 620 MB at the peak). Fraktur alone gains, 27.8 -> 16.2 % at 300
-(`ROADMAP.md`, ocr-reading).
+(4.3-4.4 s), a quarter more memory at 300 (498 -> 620 MB at the peak). Fraktur alone gains (`ROADMAP.md`,
+ocr-reading).
 
 tesserocr is given a rendered page by its path where the path is ASCII and the page is not turned (`_tess_page`), so
 the page keeps the resolution its file says. Otherwise the page goes as a picture with its resolution given
@@ -104,13 +104,7 @@ The pages of a scan are read side by side, a thread a page (three took 1.3-1.5 s
 row), within `OCR_TIMEOUT` (30 s) as the read's deadline allows. A page that did not finish is named in the text
 (`[page N: OCR did not finish in S s]`) and in `signals.ocr_timeouts`; the others are kept.
 
-For a read past `OCR_MAX_PAGES` (`ROADMAP.md`, ocr-reading), measured on 2026-12-01: pages read side by side share one
-engine, and 1 to 8 pages at once peaked at about 180 MB. A scanned page at 150 dpi took 0.22 s to recognise at the
-median with the English pack (1.38 s at most) on 161 pages, 1.15 s (2.22) on 47 under an emulated Celeron. Tesseract's
-layout analysis alone (`AnalyseLayout()`, no recognition, 0.09 s a page) foretold the lines the read writes on 153 of
-the 161 pages; of the 8 misses, 7 were an old dictionary's dense pages with 1 to 32 lines more, and one page had a
-line fewer. Lines reserved ahead would still move on about one page in twenty, so a read on past three pages that
-moves no line would append a scan's pages in order.
+Reading a scan past its first `OCR_MAX_PAGES` pages is planned: `ROADMAP.md`, ocr-reading.
 
 ## The packs `--setup` fetches
 
@@ -219,26 +213,7 @@ times the time. A third pass, dark against light at 100 or at 80, gained a word 
 text for 35 to 60 % more time, and made no picture's text readable that was not: not taken. A dark picture is inverted
 first. An SVG drawing gives its `<text>` elements (`svg_text`), read, not recognised.
 
-## Text in pictures beside their markers: built, not merged
-
-Built with the window read and never merged (the branch `keep/window-hybrid-base`; `docs/documents.md`; `ROADMAP.md`,
-ocr-reading): a picture an answer prints that looks like text is read by OCR within a time budget, and its text stands
-under its marker, labelled `recognized by OCR, may be misread`. A picture looks like text by its size, a ground that
-covers 30 % of it or more and 16 colours that cover 85 % or more, or three of its 3 x 3 tiles that do (4.4 ms a
-picture). Of 169 labelled pictures of saved pages, text stood for each of the 9 pictures of text and for none of the
-125 with no text. Measured on 2026-11-30, and the cost on the two days after:
-
-- **What a model gains.** 14 questions on pictures' words, 6 on saved pages and 8 on made ones, each asked of Haiku
-  three times over each arm's answer and scored blind: 2 right of 42 without the pictures' text, 33 with it, and no
-  wrong answer either way. The label made the model hedge, and it said so where OCR misread a word. A real page often
-  says a graphic's facts in its prose as well: without the pictures' text the model answered the three questions on an
-  OPEC article from its prose, 9 times of 9. Out of reach: a route map's garbled reading, a bar chart's rows lost at
-  the second pass's cut.
-- **What it costs.** 0.06 to 0.61 s more a first answer on a fast machine, up to 1.41 s on a weak laptop (a budget of
-  5 s). A library's mail, about 100 pages of letters set as pictures, took 845 s to read to its end against 61, for
-  60 000 words of the pictures' text.
-- Its text added 2 to 42 lines under a picture's marker, and every line after it moved: a form that moves none puts
-  the text in a file beside the picture.
+Text in pictures beside their markers was built and never merged: `ROADMAP.md`, ocr-reading.
 
 ## Measured
 
@@ -314,15 +289,6 @@ vertical, unsure and Fraktur pages, CER and seconds a page:
 | real horizontal, the other 23; real Antiqua German, 15; horizontal Chinese, 4 | 42 | 21.6 % / 1.54 s | 21.6 % / 1.55 s |
 | made, 24 languages | 176 | 5.4 % / 1.69 s | 4.9 % / 1.71 s (one Greek page OSD took for Cyrillic: 82 -> 4) |
 
-On the 27, read with the ten packs only: where OSD was sure and the pack is here, the choice read as the page's own
-pack did: Russian of 1910 15-17 % CER (old
-spelling) against 86-88 with English and 17-21 with all ten at once, French 2.3-4.0 against 3.1-6.0, Spanish 2.2-3.0
-against 3.1-5.3, Portuguese 4.2 against 5.9-7.4, German 17-29 (old print) against 19-30, at 0.8-3.7 s a page against
-2.4-26.7 for all ten at once. A horizontal traditional Chinese page read at 21.9 % (all ten 35.2, English 98.0). The 5
-vertical pages read at 88-100 % every way, with no vertical pack; OSD took two of them, and a sparse list of Chinese
-titles, for Latin (that list: 98.4 % with English, 60.3 with `chi_tra`, 83.8 with all ten).
-Arabic pages read before `ara` was among the packs: English's 82-84 %, 15-31 % with it.
-
 - **Turned.** On the 42 copies OSD was right 37 times, at 3.6-22 (34 from 5.0: English, French, Spanish, Portuguese,
   Arabic, Greek, Thai, Chinese, Japanese, Korean, Russian), and named a wrong turn only under 3.7. Of 278 upright
   pages it named a turn for 11, under 3.3 but for two pages of the Fraktur magazine (6.9, 9.4), and asked again of
@@ -347,11 +313,8 @@ Arabic pages read before `ara` was among the packs: English's 82-84 %, 15-31 % w
   magazine's six pages OSD called Latin or Cyrillic, and five of them read unsure of themselves with English, where
   `frk` is the first script tried (73-88 against 43-51 confidence). No Latin page was read with `frk`.
 
-**Time.** The extra readings fall on the pages that need them; an upright page in a script OSD is sure of costs
-nothing more (its OSD ran already). On an emulated Celeron with 4 GB (two runs, without and with the rules, in pairs),
-a three-page scan of ordinary English pages read in 9.2-10.0 s, as before; three turned pages in 15 s (16-17 before,
-read as garbage), three vertical ones in 24-31 s (12), three of the unsure six in 31-33 s (8), three of the Fraktur
-magazine's in 32-33 s (15-16): within the read's 55 s, no page late. The OCR step of the last three took 21-29.6 s of
-its 30, so on a slower machine their last tries end by time. There the turned reading of a magazine page took most of
-the page's time, and the check of OSD's turn, made then only while time allowed another reading, was skipped: the
-page read upside down. The check is made whatever time is left.
+**Time.** The extra readings fall on the pages that need them; an upright page in a script OSD is sure of costs nothing
+more (its OSD ran already). On an emulated Celeron with 4 GB a scan of three turned, vertical, unsure or Fraktur pages
+reads in 15-33 s, the OCR step taking up to 29.6 of its 30 s, so on a slower machine the last tries end by time. There
+the turned reading of a magazine page takes most of the page's time, so OSD's turn is checked whatever time is left:
+checked only while time allowed another reading, the page was read upside down.

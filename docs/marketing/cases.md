@@ -70,8 +70,8 @@ One bullet in the category that fits, newest last:
   middle out past 8 000 characters, Zed keeps the head, OpenCode the tail, and Claude Code saves it to a file. The
   skill's answer is sized and worded so that an agent reads on correctly under each cut. Evidence: Haiku read a
   474-line essay whole under every cut shape (rows 279-280). Told to read on at 20 000 characters and to try 28 000
-  once, under a cut at 24 000, 6 runs of 6 read a 1 786-line page whole, going on at 20 000 after the cut. Source:
-  KNOWN-ISSUES 279, 280, which hold the runs. Status: verified.
+  once, under a cut at 24 000, 6 runs of 6 read a 1 786-line page whole, going on at 20 000 after the cut
+  (2026-11-27). Source: KNOWN-ISSUES 279, 280, which hold the runs. Status: verified.
 - **Over MCP, Cline and Codex get the text.** Cline turned the result's `structuredContent` into JSON and cut its
   middle: 764 characters were lost on `probe:7900`. Codex gave the model the structured part alone, and none of the
   text. The skill's results carry the text alone. Source: KNOWN-ISSUES 275. Status: verified.
@@ -98,20 +98,27 @@ One bullet in the category that fits, newest last:
   printed tables, came out as a row. Now 74 % of the papers' rows and 100 % of the printed tables' rows do. A weak
   model asked for one cell of a printed table: 5 right of 32 before, 16 of 32 after. Source: KNOWN-ISSUES 106. Status:
   verified. (Still to win: the weak model's other 16.)
-- **Long PDFs' tables fast on big machines, more of them on weak ones.** Several layout model processes, sized by
-  the free cores and memory. GPT-3's read here went from 10.8-11.0 s to 7.0-7.3 s with all 44 tables. On an
-  emulated N100 it lays out 43 tables in the read's time instead of 17. The commit limit is never overrun. Source:
-  KNOWN-ISSUES 242. Status: verified.
+- **Long PDFs' tables fast on big machines, more of them on weak ones.** Several layout model processes, sized by the
+  free cores and memory. GPT-3's read here went from 10.8-11.0 s to 7.0-7.3 s with all 44 tables. On an emulated N100 it
+  lays out 43 tables in the read's time instead of 17. The commit limit is never overrun. Evidence: one process against
+  several on GPT-3's 33 table pages, two runs each, 20 CPUs here (recorded 2026-11-26). Four reads at once under a 4 GB
+  cap (a browser page, a paper with four table pages, a scan, a video) laid out all their tables and held 1.0-1.6 GB of
+  commit. Source: KNOWN-ISSUES 242. Status: verified.
 - **Scans read through OCR in fourteen languages and their scripts.** Vertical Chinese, Japanese and Korean,
   Fraktur, and pages scanned on their side are included. Turned pages went from 67.0 % to 21.6 % CER; pages whose
   script the detector was unsure of went from 90.2 % to 46.4 %. Source: KNOWN-ISSUES 225, 232, 234. Status: verified.
 - **Its own readers for EPUB, ODT, ODS, ODP and RTF.** The old ODS reader lost 60.6 % of real workbooks' words
-  (2026-11-26); fixed. Source: `docs/documents.md`, "The skill's own readers: EPUB, ODT, ODS, ODP, RTF";
-  KNOWN-ISSUES 180, 250; the 60.6 % figure: a private report of 2026-11-26, not kept. Status: to verify (the
-  60.6 % figure).
-- **Video captions in the user's language.** The video's own human track comes before speech recognition, and a
-  machine translation or a dub's track comes last, if at all. Source: `scripts/readpage.py` (the caption choice),
-  references/video.md. Status: to verify, with numbers and the exact rule.
+  (2026-11-26); fixed. Evidence: on 34 real workbooks and 16 decks, held against each file's own XML (recorded
+  2026-11-26), every deck's words, slides and notes and every workbook's cells are kept; a workbook of 2.7 MB with 142
+  MB of XML reads whole in 7.1 s and 57 MB of memory. Source: `docs/documents.md`, "The skill's own readers: EPUB, ODT,
+  ODS, ODP, RTF"; KNOWN-ISSUES 180, 250; the 60.6 % figure: a private report of 2026-11-26, not kept. Status: to verify
+  (the 60.6 % figure).
+- **Video captions in the user's language.** The video's own human track comes before speech recognition, and a machine
+  translation or a dub's track comes last, if at all. Evidence (recorded 2026-11-22): of 41 videos read for real by an
+  English reader, 28 came out better than before these rules, 6 the same, 5 the same text with the dub named, one was
+  answered as the premiere it was and one ran out of time at its first run; over 796 answers made from 199 videos' track
+  lists none got worse. Source: `scripts/readpage.py` (the caption choice), references/video.md. Status: to verify, with
+  numbers and the exact rule.
 
 - **A cut ODT is read up to its cut.** An ODT with no central directory, cut halfway through its content.xml,
   reads its 13 025 words up to the cut and names what is missing; Python's zipfile will not open such a file at
@@ -129,7 +136,8 @@ One bullet in the category that fits, newest last:
 ## 6. Speed and weak machines
 
 - **Measured on emulated weak laptops** (an N100's four cores; a Celeron's budget with 4 GB), not just on a fast
-  desktop. Source: KNOWN-ISSUES 73, 237, 242. Status: verified.
+  desktop. Evidence: under a 4 GB cap, five reads one at a time, two and four at once, nothing failed; four at once held
+  2.1 GB of commit and 1.8 GB of RAM (recorded 2026-11-23). Source: KNOWN-ISSUES 73, 237, 242. Status: verified.
 - **Pictures are downloaded only for the lines an answer prints.** A long page's first answer took 4.5 s instead of
   8.6 s (146 pictures). Source: KNOWN-ISSUES 66. Status: verified.
 

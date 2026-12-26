@@ -7,8 +7,9 @@ Each is measured first. The pages are rows of `docs/sites.md`.
   in Markdown, where no rule on HTML reaches, and PyCharm's prices.
 - **A page whose content only its scripts draw**: its own notice brought forward (NVIDIA's GeForce NOW memberships:
   the notice that the service is not offered in the region).
-- **Price cards an extractor drops whole** (Apex Hosting, Hetzner). First count the false finds: menus with prices,
-  offers, ads. Cards under a heading the text keeps come back already (`docs/extraction.md`, Price cards).
+- **Price cards an extractor drops whole** (Apex Hosting, Hetzner; trafilatura 2.0 drops a grid of cards so). First
+  count the false finds: menus with prices, offers, ads. Cards under a heading the text keeps come back already
+  (`docs/extraction.md`, Price cards).
 - **Lists of links the text leaves out.** The files a page's main content links, named in a `files:` row by address or
   link text, never from menus (WHO's publication page: its PDF; data.gouv.fr's Paris 2024 dataset: its CSV and XLSX);
   72 of 1 250 saved `ok` reads link a file their text lacks, 16 of them the site's legal PDFs. A list right after the

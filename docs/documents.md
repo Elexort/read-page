@@ -49,7 +49,7 @@ it are below, in [Why no markitdown and no pandoc](#why-no-markitdown-and-no-pan
   page's label (`pdf_labels()`) is another number, and what more there is to say of a page before its number
   (`[page · recognized by OCR, may be misread · 5]`); `PDF_PAGE_MARK` matches them. The text keeps the lines it had,
   and one more a page; a PDF of one page with nothing to say of it is its text alone. The advice names a PDF's pages
-  (tables left, scans), and before the markers an agent could find none of them, nor cite a figure's page.
+  (tables left, scans); the markers let an agent find and cite them.
 - **The outline of a long PDF with no headings** names each block by its page and its first words past its running
   header: `answer.page_marks()` takes a line that `RUNNING_PAGES` (3) pages or more start or end with, among each
   page's first and last `RUNNING_LOOK` (2) lines, for a running header or footer.
@@ -134,11 +134,6 @@ table. `find_tables()` made tables of figures (the attention maps of "Attention"
 With the page's words: 89 % and 100 % of the rows whole on one line, no word lost or added (the model's own cells:
 187 words of PyMuPDF's text missing and 277 added on 29 PDFs), 142 caption lines of 142 (137), no line of prose cut
 into cells. The box test leaves 7 rows unwhole that tables taking prose into cells would have made whole.
-`split_rows`: 876 -> 892 of the corpus's 1 051 truth rows start a table row with their first three cells, nothing
-else moved; its two rules for aligned lines and the header row made none of the 111 tables worse, and put GPT-3's
-Table H.1's three pairs of rows and the WHO situation report's two countries apart. `split_cols`: the papers' rows
-with each cell its own 654 -> 726 of 889 (GPT-3's Table H.1, its 30 columns in the model's 14: 1 -> 59 of 65); no
-other table changed.
 
 Under the default 10 s, the same on a quiet machine (GPT-3's 30 pages with tables took the model 8.5 s); on a busy
 one 65-70 % and 73-78 % (not every page that looks like a table fitted; the model's own cells gave 62 % and 70 %
@@ -178,8 +173,10 @@ All the time the read has left was tried in its place and turned down: a PDF of 
 
 ### How many processes
 
-The pages go to as many model processes as the CPUs and the memory hold, a page each from one queue, the tables in
-page order, `PDF_TABLES_AHEAD` (2) pages sent before their answers so a process never waits for one.
+The pages go to as many model processes as the CPUs and the memory hold, a page each from one queue, the tables in page
+order, `PDF_TABLES_AHEAD` (2) pages sent before their answers so a process never waits for one. On slow cores several
+can cost a read 1-3 s more than one did, and lay out more tables in the step's seconds (43 against 17 on an emulated
+N100).
 
 - **The CPUs**: 85 % of those the read may use (its affinity, within a Linux cgroup's CPU quota), rounded half up,
   `(17 * cpus + 10) // 20`: 1-3 all of them, from 4 one stays free for the system (4 -> 3, 8 -> 7, 20 -> 17). Logical
@@ -217,28 +214,17 @@ page order, `PDF_TABLES_AHEAD` (2) pages sent before their answers so a process 
   read's process and ends with it; where the OS does not let it (a sandbox that refuses SYNCHRONIZE on Windows),
   stdin's end ends it.
 
-Measured against one process (two runs each): GPT-3's 33 table pages on a machine of 20 CPUs in 10.8-11.0 -> 7.0-7.3 s
-with 8 processes; on 4 big cores 10.9-11.1 -> 7.6-7.7 s; on an emulated N100's four slow cores 12.6-12.8 ->
-14.7-15.4 s, with 43 tables on 29 pages instead of 17 on 16; on two slow cores as before (12.8-12.9 s, 15 tables); on
-a Celeron's budget 12.7-15.2 -> 15.7-16.4 s (16 tables instead of 13-14); a PDF of two table pages as before
-everywhere. Four reads at once at 4 GB - a browser page, a paper with four table pages, a scan, a video - the same on
-the four slow cores, and on the Celeron's budget the paper's read 27.9-35.8 s against 29.6-29.9 (the machine's
-spread), all their tables laid out; the job's commit 1.0-1.6 GB of 4. A process start costs 0.15-0.22 s on a 20-core
-Windows machine beside the model's own load of 0.7-0.8 s.
-
 Processes are counted by logical CPUs, not by physical cores: by the cores (3 processes of 2 threads on four cores
 with HT) GPT-3's 33 pages took 11 % longer than by logical CPUs (7 of 1 thread), and 200 pages of a datasheet 39 %
-longer. A short PDF is no special case. Tried and not taken: an optimized model saved to disk, a stricter test before
-the model, int8 weights, and onnxruntime's arena (9 % faster, twice the memory).
+longer. Tried and not taken: an optimized model saved to disk, a stricter test before the model, int8 weights, and
+onnxruntime's arena (9 % faster, twice the memory).
 
-## A PDF read window by window: turned down; the hybrid read: shelved
+## A PDF read window by window: turned down
 
-The first was measured to bring a table-heavy PDF's first answer sooner; the second was found feasible, and its
-gain is an estimate. Neither is in the skill. The window read was turned down: it made tables worse and moved lines of
+Measured to bring a table-heavy PDF's first answer sooner, and turned down: it made tables worse and moved lines of
 `content.md` after the first answer, so that an outline's line numbers were no longer true, and a read to the end took
-longer. Whether the hybrid read is worth its price is a hypothesis to check (`ROADMAP.md`, check-hypotheses). The
-window read's code, text in pictures with it (`docs/ocr.md`), is the branch `keep/window-hybrid-base`; the test of a
-detached helper on GitHub's runners is the branch `ci-detach`.
+longer. Its code, text in pictures with it (`ROADMAP.md`, ocr-reading), is the branch `keep/window-hybrid-base`. The
+hybrid read that its measurements point to is shelved, a hypothesis to check (`ROADMAP.md`, check-hypotheses).
 
 **The window read** laid out only the pages an answer printed, the others as later answers reached them. Measured on
 2026-12-01 against the read of every page, on six text PDFs, a fast machine, `e4` and an emulated Celeron
@@ -248,44 +234,6 @@ but after it `content.md` held 1 of GPT-3's 44 tables, lines moved as pages were
 2.7 s). Laying out 3 s ahead after an answer won much of it back on the fast machine and next to none on the Celeron,
 where the model's start took the 3 s; with 3 s of its own, counted from the end of the block's work, a read to the
 end was sooner there on three PDFs (WHO's 142 -> 102 s) and slower on two (IRENA's 183 -> 202 s).
-
-**The hybrid read**, the form those measurements point to: the first answer lays out its own window and prints only
-what is final - its lines and `next: line k`, no total; an outline row past the laid-out pages carries its page, not a
-line (`p.18  ## 13. Yield by variety`), with a line saying how to jump (`--from "13. Yield by variety"`) - while a
-helper lays out the rest as the read of every page does and publishes `content.md` once, whole, the same bytes.
-Measured for it on 2026-12-01:
-
-- **A helper outlives its command.** Started with no inherited handles, in a process group or session of its own, it
-  lived on while the command returned at once, in Git Bash, PowerShell, cmd, WSL's bash and a headless Claude Code
-  agent's shell (past the agent's own end), and on GitHub's Linux, macOS and Windows runners, 3 of 3 each. Not tried:
-  goose, Cline, Codex's sandbox, Cursor, a container; where a harness kills a command's children, the next call does
-  the work itself. A read that stays on after its answer cannot work: a shell tool waits for the command's output to
-  close.
-- **How long a helper has.** After an answer, a Haiku agent's next tool call came 1.8 to 2.2 s later at the median
-  (100 calls of 270 sandboxed runs), its own read of `content.md` 3.2 to 3.5 s later, over MCP 1.4 to 1.6 s. The
-  rest of GPT-3's tables takes 4.5 s more on a fast machine and 10 s or more on the Celeron: an agent that asks the
-  skill again can be made to wait, one that opens the file early itself is the one hole, and an agent with MCP alone
-  has none.
-- **The file while it is not whole.** 44 sandboxed Haiku agents, two made PDFs of 19 pages with the asked cell on page
-  17 or 18, the file held back 8 or 20 s: none left the skill, whether the first answer named the file as today, named
-  no file until it was whole, or named a stub. A stub is out all the same: agents wasted reads on it or never saw it
-  (`docs/answer.md`, The lines around the text). Naming no file cost a wait inside a call that does
-  work. The one failure in each of the two new arms had one cause: a sandbox refused the agent's `grep`, it took
-  that for every command refused, and never ran the one under `next:`. A first answer that names no file needs
-  `--json` to wait too (of 16 agents, 2 looked for the folder through it and 1 by a guessed path), the command
-  under `next:` enough alone, and a line saying the files come with the next answer (not tested).
-- **What it would not do.** Write a table later into the lines its plain text held: no page of 219 laid out in 40
-  PDFs needs more lines than its plain text, but the rest of each range would be blank, 86 % of IRENA's `content.md`
-  and 41 % of GPT-3's. Reserve a scan's lines ahead (`docs/ocr.md`, The engine): a scan's pages would be appended in
-  order instead. Put a picture's text under its marker, which added 2 to 42 lines: a file beside the picture moves
-  none.
-
-Owed before a helper is switched on, for the CLI and for MCP: tests that every printed answer is wholly laid
-out, that no printed line number goes stale, and that the final `content.md` is byte for byte the read of every
-page's; agent rounds on jumping from an outline row with no line number, and in a sandbox that allows the skill's
-command alone. A helper that outlives its read reverses the rule that no worker of a read does (one left behind
-crashed the interpreter's exit on Windows). Over MCP
-the server would keep the read's child until its piece is done, the child dying with the server.
 
 ## `--alternate` on a PDF
 
@@ -308,7 +256,7 @@ s. Four reads of GPT-3 at once on two slow cores (0.9 s a page and more) laid ou
 ## The office readers
 
 A table of these three comes as rows of cells joined by ` | `, where a page's, a PDF's and one from the skill's own
-readers is a Markdown table: no reason is known, and one form for all is undecided (`ROADMAP.md`, table-form).
+readers is a Markdown table (`ROADMAP.md`, table-form).
 
 `office_fast()` feeds the bytes to python-docx, openpyxl or python-pptx (the libraries check the file's extension,
 and the download is `raw.zip`).
@@ -321,8 +269,7 @@ and the download is `raw.zip`).
   fallback, read once); a picture's `![](word/media/...)` in its paragraph, which `doc_pictures()` makes a marker.
   `docx_para()` reads a paragraph's runs inside a hyperlink, an insertion, a smart tag, a field or a content control
   where they stand (python-docx's text reads a paragraph's own runs and its links' alone), and its formulas (OMML)
-  through `docreaders.omml_text()`, each one line in backticks, as an ODT's MathML is read: on 136 formulas all
-  present, every construct and character kept, 42 % of the length of pandoc's TeX of them. `docx_notes()` reads
+  through `docreaders.omml_text()`, each one line in backticks, as an ODT's MathML is read. `docx_notes()` reads
   `word/footnotes.xml` and `word/endnotes.xml` through `zipfile`, which python-docx does not see; a `w:t` is matched in
   linear time.
 - **XLSX** (`_xlsx_lines()`): openpyxl takes a sheet's size from its `<dimension ref>` and pads every row to it - a
@@ -353,32 +300,21 @@ it read, and is killed at the time.
   passed over. A reader that breaks gives `docreaders.rtf_plain()`.
 
 **Their caps** (the top of `docreaders.py`): `PART_BYTES` 32 MB a part unpacked; `TOTAL_BYTES` 128 MB an archive;
-`RTF_BYTES` 128 MB; `SHEET_BYTES` 512 MB of a spreadsheet's `content.xml`, never held: its tree holds `HELD` (100 000)
-elements at most past its styles, an open row `WIDTH` (1 024) cells, the text of the rest kept apart, so a row of
-800 000 cells that took 365 MB takes 30; `CELLS` 250 000 a table's grid (spans and repeats included), `DOC_CELLS`
-1 000 000 a document's tables, `ROWS` 20 000 a text's table; `SHEET_CELLS` 2 000 000 cells a sheet stores,
-`DOC_SHEET_CELLS` 4 000 000 a workbook; of what repeats copy, 250 000 a sheet and 1 000 000 a workbook (not the 64 an
-ODT's table is held to); `TABLE_BYTES` 32 MB of a table's text and `DOC_TABLE_BYTES` 128 MB of a document's, a
-repeated cell counted as often as it repeats (one 64 KB cell repeated in 1 024 columns and 1 000 rows, 1 KB of file,
-was 16 GB); `TAG_MAX` 8 KB a tag; `DEPTH` 100 of nesting; `PICTURES` 1 000 an RTF's pictures, `PICTURE_BYTES` 32 MB
-each.
+`RTF_BYTES` 128 MB; `SHEET_BYTES` 512 MB of a spreadsheet's `content.xml` (a real workbook of 2.7 MB unpacks to 142 MB),
+never held: its tree holds `HELD` (100 000) elements at most past its styles, an open row `WIDTH` (1 024) cells, the
+text of the rest kept apart, so a row of 800 000 cells that took 365 MB takes 30; `CELLS` 250 000 a table's grid (spans
+and repeats included), `DOC_CELLS` 1 000 000 a document's tables, `ROWS` 20 000 a text's table; `SHEET_CELLS` 2 000 000
+cells a sheet stores, `DOC_SHEET_CELLS` 4 000 000 a workbook; of what repeats copy, 250 000 a sheet and 1 000 000 a
+workbook (not the 64 an ODT's table is held to); `TABLE_BYTES` 32 MB of a table's text and `DOC_TABLE_BYTES` 128 MB of a
+document's, a repeated cell counted as often as it repeats (one 64 KB cell repeated in 1 024 columns and 1 000 rows, 1
+KB of file, was 16 GB); `TAG_MAX` 8 KB a tag; `DEPTH` 100 of nesting; `PICTURES` 1 000 an RTF's pictures,
+`PICTURE_BYTES` 32 MB each.
 
 **Their memory**: `MEMORY`, 2 GB, where the OS can hold a process to it (`_limit_memory()`): RLIMIT_AS on Linux; on
 Windows a Job Object's process memory limit, which the process puts itself in (its start 143 -> 154 ms, median of 20
 under the environment's Python, ctypes' import most of it). A limit the OS refuses is in the read's trace,
 `memory=not held`. None on macOS: its kernel does not hold to RLIMIT_AS, a process reserves far more address space
 than it uses, and none can put itself in a job or a cgroup, so the kill at the read's time is all there is.
-
-**Measured.** ODS and ODP against the plain reader they had in the read's own process, on LibreOffice-shaped files:
-a workbook of 3 sheets of 200 rows kept 678 table rows (0 before) and the rows a sheet stores once as repeated (+423
-words), in 0.045 s; a deck of 12 slides kept 12 slide headings, 10 table rows, 3 pictures and its 12 slides' notes as
-notes (none before), in 0.003 s; a sheet of rows repeated a million times and cells 100 000 times gives 4 MB in 0.14 s
-and says it is cut. On real files - 34 workbooks (17 from data.gov.uk, data.london.gov.uk, OpenDataNI and
-data.gouv.fr, 15 of them written by Excel; 17 of LibreOffice's own tests) and 16 decks (9 talks from Zenodo, 7 of
-LibreOffice's tests) - against each file's `content.xml` read apart: every deck's words, slides and notes kept; the
-workbooks' cells all kept and in their order: a workbook of 2.7 MB whose `content.xml` is 142 MB read whole in 7.1 s
-and 57 MB (the 32 MB cap of a text's part had cut it at 21 % of its words), one of 41 MB in 2.3 s and 67 MB, three
-government workbooks' text boxes as paragraphs, a comment of 45 words on why a sheet's figures are missing.
 
 ## Why no markitdown and no pandoc
 
@@ -393,8 +329,8 @@ the same tables (Pro Git 61, Pride and Prejudice 6, Sherlock 8); pictures placed
 Alice 55 both); 0.8-3.6 s a book against markitdown's 3.2-4.4 (its start alone about 2.5 s). What only markitdown
 read - a DOCX whose text sits in a content control or a text box, a plain ZIP of documents - the office readers and
 `zip_text()` read. A YouTube video's caption track fetched directly gave markitdown's words on four videos (3 294,
-41, 385, 3 422) in 0.8-1.2 s against 4.8-5.3, with timestamps (`docs/video.md`). The environment lost 16 packages and
-74 MB (741 -> 667 MB); onnxruntime, sympy and numpy stay, for pymupdf4llm through pymupdf-layout.
+41, 385, 3 422) in 0.8-1.2 s against 4.8-5.3, with timestamps (`docs/video.md`). markitdown had put 16 packages and
+74 MB into the environment.
 
 **pandoc.** `pypandoc_binary` was 41 MB of `--setup`'s download on Windows, 35 on Linux, 26 on macOS, and 226 MB on
 disk on Windows, 162 on Linux, for EPUB, ODT and RTF alone. `docreaders.py` against pandoc 3.9 on 52 files, each read
@@ -452,8 +388,7 @@ in this order:
 8. then kana for Shift-JIS, GB2312's characters for GBK, Big5, Hangul.
 
 A name is cut at a NUL and has "/" for a backslash, as `zipfile` makes one (`docreaders.zip_name()`), for the
-listing, the readers, the pictures and a cut archive alike. Measured on 185 names of seven scripts under eight
-machines' code pages: 1 458 of 1 536 right (703 of 960 under five of the machines before these rules).
+listing, the readers, the pictures and a cut archive alike.
 
 ### An archive cut, damaged, or no ZIP
 
@@ -501,16 +436,7 @@ machines' code pages: 1 458 of 1 536 right (703 of 960 under five of the machine
   PowerPoint 97-2003 file or an encrypted Office package). A machine's pandoc and markitdown are not asked of any of
   these: they read archives as `zipfile` does, and markitdown spent 4 s to say "no converter for this file type".
 
-**Measured**, against the whole workbook. The markers on 9 Excel workbooks cut at 21 points each (189 cuts): the rows
-marker right on all 78 cuts that fell in a sheet's rows (its first row the one after the last that arrived, its last
-the sheet's); the 47 cuts that took sheets whole named them where they stood 36 times and 11 times not at all
-(`workbook.xml` or its relationships had not arrived: cuts in the first 5-20 % of a small file); no marker where
-nothing was lost. On the ODS corpus's 32 spreadsheets cut the same way, the 326 cuts that fell in `content.xml` (one
-of 135 MB left out: the reader's time runs out before most of its cuts): the rows marker right on all 259 that fell in
-a sheet, none on the other 67; the sheets lost named from `settings.xml` on all 34 cuts that had it, counted from
-`meta.xml` on all 19 that had that alone, none named on the 172 that had neither (Excel's, mostly), none wrong.
-
-What a cut keeps, on the 9 Excel workbooks cut at 21 points through their bytes, counting the cells right and the
+What a cut keeps, on 9 Excel workbooks cut at 21 points through their bytes, counting the cells right and the
 lookups by row label and column heading that can be answered:
 
 | What the read gives | cells right | cells marked | cells wrong, said nothing | lookups |
@@ -520,10 +446,6 @@ lookups by row label and column heading that can be answered:
 | lost strings as `[lost]` | 40 % | 15 % | | |
 | with the strings that arrived | 44 % | | | |
 | with the rows of the sheet the cut fell in (what is built) | 53 % | 18 % | none | 42 % |
-
-Whole members alone showed none of the cells where the cut took the shared strings (47 % of the cuts) or fell in them
-(8 %). On 30 workbooks of the ODS corpus cut the same way, 28 % -> 54 % of their cells (Excel's ODS, `content.xml`
-first: 10 % -> 54 %). Through the CLI, 45 real cuts are `ok` 42 times, 16 before.
 
 ## A document's pictures
 
@@ -542,9 +464,8 @@ first: 10 % -> 54 %). Through the CLI, 45 real cuts are `ok` 42 times, 16 before
 - **The order** is a step of the read (`picture-order`, `PICTURE_ORDER_SECONDS`, 10 s, less near the deadline): a
   DOCX by the flow of `a:blip` references in `document.xml`, resolved through `document.xml.rels`
   (`docx_image_order()`); an EPUB by the spine of its package document and the `<img>` of each chapter (a chapter the
-  spine names again is scanned once); tags read as `[^<>]{0,8192}`, a part up to `ZIP_PART` (32 MB). With no time left
-  there is no order (`images_ordered` unset), not a guess. A 40 000-tag container took 68.9 s before the tags were
-  read so, and takes 0.00 s.
+  spine names again is scanned once); tags read as `[^<>]{0,8192}`, so in linear time, a part up to `ZIP_PART`
+  (32 MB). With no time left there is no order (`images_ordered` unset), not a guess.
 
 ## Google Docs, Sheets, Slides
 
@@ -553,5 +474,4 @@ presentation to its `/export?format=docx`, `xlsx` or `pptx` before anything is f
 `google:export`. The `/edit` page is a JavaScript shell (663 KB, 200 OK, no text); the export of the same document is
 the document (734 KB, 11 pictures in `word/media`). Where the export answers with HTML, an error or a bounce to
 `accounts.google.com`, the page itself is fetched (`google:page`), and a bounce from both reads as `login_required`
-(`LOGIN_URL`). Measured: 11 326 characters in 2.4 s, `chain.tried = ["google:export", "document:docx"]`.
-`references/endpoints.md` lists the export addresses.
+(`LOGIN_URL`). `references/endpoints.md` lists the export addresses.

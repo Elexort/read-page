@@ -16,8 +16,8 @@ has no deadline: the caller has said what to fetch, and what an agent chooses to
 lifts the bounds of HTTP, the pictures, a PDF's tables and the office readers; yt-dlp, OCR, `pdftotext`, the
 extractors, the browser, the readers and the archive keep theirs. Nor is every transfer without a limit: one that goes
 through the `curl` program (no `curl_cffi`, an internal host, every fingerprint refused) ends at 120 s, `run()`'s
-default, and one through urllib at 10 s of silence. What the flag is to lift is undecided: `ROADMAP.md`,
-download-limits. `READ_PAGE_TEST_DEADLINE` shortens the deadline for the test suites, and the tail shrinks with it.
+default, and one through urllib at 10 s of silence (`ROADMAP.md`, download-limits). `READ_PAGE_TEST_DEADLINE` shortens
+the deadline for the test suites, and the tail shrinks with it.
 
 **The harnesses' timeouts** the 55 s and `SKILL.md`'s "a timeout of 2 minutes" rest on, as read from their documents
 and forums on 2026-11-05. Such figures go stale; read them again before a change rests on them.
@@ -37,12 +37,8 @@ So MCP has a floor of about 60 s, and a read must end before it.
   machine (an i7-12700K), at p99 with a margin; a set of bounds that planned for p90, cut the long steps (the browser,
   extraction on a weak laptop) and gave the fast ones (the network) too much was turned down. A bound also says what
   runs beside it.
-- **The bounds are fuses, not the time a read takes.** Of 181 reads with the default flags, 175 had no step at 80 % of
-  its bound; the 6 others had one, the picture phase, then of 4 s. The sum of the bounds never happens.
-- **A fuse should fire about as often for every kind of step.** Counted over the reads of a check: the picture phase
-  fired on 2 of 130 reads on the development machine and on 3 of 65 on the emulated Celeron, the browser on 1 of 51,
-  every other step never. The pictures were short-changed, and their phase went from 4 s to 6 (the measurement under
-  Pictures, below).
+- **The bounds are fuses, not the time a read takes**: their sum never happens.
+- **A fuse should fire about as often for every kind of step.**
 - **Rescue tiers start together only on a signal** that the first tool will likely fail, not as a habit
   (`docs/fetching.md`, Rescue tiers at once).
 
@@ -195,16 +191,10 @@ development machine (K = 4 for a Celeron or a Pentium Silver, 2.5 for a typical 
 wait, and only its CPU grows (wall + (K - 1) x CPU); the browser takes the same formula, with Chrome's CPU summed over
 its processes; a fresh process's imports are added.
 
-**What the emulation cannot show.** The cap is on commit, not on RAM shared with an OS and a browser: a real 4 GB
-laptop pages where the job would refuse. The rate control holds what the job's own threads send to the disk
-(unbuffered I/O, flushes, the page faults of DLLs and mapped files), not the cache's read-ahead or its lazy writer, and
-a file read once stays cached. `e2h`'s busy loops hold a thread another wakes for a time slice (`npm ci` took 4
-minutes against 20 s), and `e2c` runs one thread at twice a Celeron's speed. No antivirus scans, no heat limit, and the
-development machine's link. By the I/O counts below, a cold first read would take 12-81 s more on an old HDD (100
-IOPS), which would take a cold browser read past the deadline; that is not measured. A run on a real weak laptop would
-settle it (`ROADMAP.md`, other-machines).
-
-Measured under the emulation, five reads one at a time, two and four at once, two rounds: nothing failed and nothing
-crawled under 4 GB; four reads at once held 2.1 GB of commit and 1.8 GB of RAM, the PDF layout model 1.0 GB alone, and
-8 GB changed no time. One read at a time no step reached its bound on `e4` or `e2c`. Warm, the eMMC cap changed
-nothing; a cold first read took 0.1-6.1 s more under it, the browser's 182 MB in 7 900 disk reads the most.
+**What the emulation cannot show.** The cap is on commit, not on RAM shared with an OS and a browser: a real 4 GB laptop
+pages where the job would refuse. The rate control holds what the job's own threads send to the disk (unbuffered I/O,
+flushes, the page faults of DLLs and mapped files), not the cache's read-ahead or its lazy writer, and a file read once
+stays cached. `e2h`'s busy loops hold a thread another wakes for a time slice (`npm ci` took 4 minutes against 20 s),
+and `e2c` runs one thread at twice a Celeron's speed. No antivirus scans, no heat limit, and the development machine's
+link. By the reads' I/O counts (the browser's the most: 182 MB in 7 900 disk reads), a cold first read would take 12-81
+s more on an old HDD (100 IOPS), which would take a cold browser read past the deadline; that is not measured.

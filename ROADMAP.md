@@ -390,7 +390,8 @@ in the right one, or the doubt is said. On made pages of a sentence, a paragraph
 in ISO-8859-2 are taken for windows-1250 or another Latin code page, Turkish for a Baltic or a Nordic one, and the
 longest of them with no doubt said; a sentence of Czech, Hungarian or Polish may come out as Shift_JIS or Big5 (said
 doubtful), and two words of Hebrew as Cyrillic. Greek, Thai, Arabic and longer Hebrew read right. Judged by the same
-made pages (`docs/languages.md` has how a charset is chosen and both measurements) and `tests/cjk.py`.
+made pages (`docs/languages.md` has how a charset is chosen, `work/unnamed-charsets/measured.md` both
+measurements) and `tests/cjk.py`.
 
 ## ocr-reading
 
@@ -463,10 +464,11 @@ group of tools. Done one by one; a red of an open check is read against its entr
 
 What needs a machine or an account that is not at hand; done when each was run there and the subject's file says so.
 - The rights of a home folder under a Windows profile, and of every folder above a home: another Windows account.
-  Open: refuse such a home, or warn (`docs/setup.md`).
-- A home's ACL on macOS: a Mac (`docs/setup.md`).
+  A folder above that another account owns, or may delete what is in, would let it swap the home for its own; the
+  profile and a drive's root let no one do that. Open: refuse such a home, or warn (`docs/setup.md`).
+- A home's ACL on macOS, where an entry that lets others write stays whatever the mode says: a Mac (`docs/setup.md`).
 - A real weak laptop and a real Chinese Windows (its console and locale, tesseract.exe and lynx under it), once before
-  a release (`docs/deadline.md` has what only the emulation showed).
+  a release. What the emulation gave: `work/other-machines/weak-laptop.md`.
 
 ## parked-ideas
 

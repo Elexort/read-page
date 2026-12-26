@@ -21,8 +21,7 @@ road has a track yet, and each costs seconds):
   `VIDEO_TIMEOUT`. Its cues are written as `transcript.vtt`, each cue's text escaped as WebVTT asks, and read as
   yt-dlp's are. It names no track.
 - `markitdown_video()`: a machine's own `markitdown`, a YouTube address alone; only a transcript counts, for the title
-  and the description alone are what the page itself gives. YouTube's caption track asked directly took 0.8-1.2 s
-  against markitdown's 4.8-5.3 (`docs/documents.md`, Why no markitdown and no pandoc).
+  and the description alone are what the page itself gives.
 
 A URL that is a media file is another path: `media_kind()` finds it, and it is saved as `media_only` up to
 `MEDIA_LIMIT` (100 MB) without `--download`. A file cut in transit goes to `cut_transfer()` - `too_large` where it was
@@ -109,12 +108,8 @@ first seconds) a kind is not claimed: `automatic, the speaker's or a dub's` for 
 for any other. A call stopped by time with its tracks still coming, whose track is not known to be the speaker's own,
 gets advice that says so (`_VIDEO["kind"] = "cut"`).
 
-A person's track is not always a person's text. Of 92 YouTube videos whose human and automatic tracks were both
-fetched, 24 had a human track with the automatic track's cue times (half of them or more the same): the recognition
-uploaded as it was, or mended in YouTube's editor - Russian 11 of 23, Portuguese 4 of 9, English 1 of 16. Such
-a track is named `the video's own, not speech recognition` all the same. On another 13 the reverse held: the
-automatic name served the person's track and no recognition could be fetched, the case "Rolling captions" speaks
-of.
+A person's track is not always a person's text: it may be the recognition, uploaded as it was or mended in YouTube's
+editor, and is named `the video's own, not speech recognition` all the same (`ROADMAP.md`, answer-says-it-right).
 
 ## Formats (`scripts/subtitles.py`)
 
@@ -134,12 +129,7 @@ holds (in UTF-8).
 - **Escaping**: a cue's text is escaped in the WEBVTT the module writes (`&`, `<`, `>`), and a cue is read back tags
   first, then entities (`cue_text`), so `<`, `>` and `&` stand in the transcript as they were said: an SRT's "x < y and
   y > z" lost its middle, and a VTT's `&amp;` and `&gt;&gt;` stayed escaped. YouTube's srv1 escapes twice.
-- **ASS**: a Dialogue line's vector drawing (`{\p1}m 0 0 l ...{\p0}`, a sign's or a karaoke effect's shape) is no
-  words (`_ass_words`); override blocks are taken out.
-
-RuTube: 13 of its 31 readable videos of the census below had automatic subtitles in SRT, which read 2 100 to 17 400
-words each; the 18 with no track read as their page. Judged at 25 places on each of 4 of them, RuTube's track was
-right at 34 of the 100 and Whisper small at 35.
+- **ASS**: a Dialogue line's drawings (`_ass_words`) and override blocks (`_clean`) are taken out.
 
 ## Rolling captions
 
@@ -158,14 +148,11 @@ end; yt-dlp's own file, with the word times, stays as `video.<lang>.vtt`.
 `vtt_to_text(vtt, block_seconds=30)` groups cues into blocks that start with their time: a block ends at a pause over
 2 s or once it covers 30 s. A cue every two seconds is noise; no timestamps at all leave nothing to cite. A pause in a
 rolling track is counted from when the line before was last spoken (its last word's time), since a line is shown
-until the next comes and the cues have no gaps. On 48 clips (Japanese apart), 18 311 blocks of 9.5 words of speech
-each became 2 961 of 59. Against the measurement's own rule ("a line equal to one of the last three is a repeat"):
-every line of the track once, and 348 lines more, which are said again.
+until the next comes and the cues have no gaps.
 
 A person's track has no word times and is read as it was, a roll-up one too (4 of the 100 human tracks repeat their
-lines, x1.5 the words, and still do): 99 of the 101 human tracks, the 25 RuTube tracks and the 14 "automatic" files that
-are a person's text are byte for byte the same, in the text and in `transcript.vtt`. The other 2 human tracks are a
-broadcaster's live captions (`es-uYU-mmqFLq8`, `pt-uYU-mmqFLq8`) in the rolling form, and read once.
+lines, x1.5 the words, and still do). A broadcaster's live captions listed as a person's (`es-uYU-mmqFLq8`) come in the
+rolling form, and their lines are read once.
 
 ## When yt-dlp gives no track
 
@@ -183,7 +170,7 @@ A call stopped by time before any subtitle file was written says so (`_VIDEO["ki
 ## The census
 
 The track rules were measured on 222 public videos (YouTube in nine languages, Bilibili, RuTube), 199 of whose infos
-could be read (163 YouTube, 31 RuTube, 5 Bilibili), each read as an English, a Russian, a Chinese and a German reader.
+could be read (163 YouTube, 31 RuTube, 5 Bilibili).
 
 - **Dubs.** 60 of the 163 YouTube videos offered their audio in several languages (YouTube's automatic dubbing). 39
   listed a recognition of a dub: 7 have only that (5 Chinese news videos with the English dub's, a Portuguese one and a
@@ -191,17 +178,6 @@ could be read (163 YouTube, 31 RuTube, 5 Bilibili), each read as an English, a R
   all: 13-19 s a read, inside the 20 s step but not by much (`ROADMAP.md`, slow-and-repeat-reads). One more is named a
   dub's and is not: a video whose original audio YouTube takes for English while it is spoken in Russian lists the
   Russian recognition as a dub's.
-- **What the answers did.** The infos run through the code before and after the rules, with a stand-in for yt-dlp
-  that has exactly the tracks the info lists (796 answers: 199 videos, four readers), and again with YouTube refusing
-  its translations, as it does; and 41 videos read for real by an English reader, 6 and 7 of them by a Chinese and a
-  Russian one. Where YouTube answers its translations: 618 answers the same, 28 the same text with the dub named, 52
-  (RuTube) nothing before and the transcript after, 10 a machine's recognition before and a human track after, 88 a
-  dub's recognition before and the speaker's own after (22 videos); none worse. Where it refuses them: 244 the same,
-  470 "no subtitles" before and the recognition after, 44 the human track, 22 the dub's speech, 10 a dub's recognition
-  before and the speaker's own after. Real, the English reader: 28 of 41 better, 6 the same, 5 the same text with the
-  dub named, the premiere said instead of "no subtitles", and a RuTube read that ran out of time (read at the rerun);
-  the Chinese and the Russian reader's 13 videos: 10 better, 1 the same, 2 the same text, one named `subtitles ru` for
-  a recognition before (without the info nothing says which: the info arrives now).
 - **No track at all.** The videos were found by each site's search, which leans to popular videos, more often
   subtitled: a floor. On YouTube 2 of 134 in English, Russian and seven other languages had none. In Chinese 17 of
   32: YouTube makes no Chinese speech recognition, and of the 29 that speak Chinese 22 had no Chinese text (5 only
@@ -244,25 +220,16 @@ for good otherwise, about one every three days.
   was not made from the automatic one (9.2 against 11.2 %). Per language the automatic track got English 5.9 % of
   the words wrong (13 clips), Portuguese 6.6 (3), French 8.4 (9), Russian 9.9 (9), German 12.9 (4), Spanish 15.9
   (5), and Japanese 15.1 % of the characters (5); it kept 84 % of the names and 94 % of the rare words a person's
-  track has (German and Japanese aside), which is what `numbers and names may be misheard` rests on.
+  track has (German and Japanese aside), which is what `numbers and names may be misheard` rests on. On RuTube,
+  judged at 25 places on each of 4 videos, its automatic track was right at 34 of the 100 and Whisper small at 35.
 
-  What a speech recognition would stand on, if it is taken up again (November 2026, CPU alone, int8). The 9-10
-  minutes are a fast machine's, 4 performance cores of an i7-12700K at 4 threads; on 4 efficiency cores, a weak
-  laptop's class, every engine was 2.3 to 3.4 times slower, and Whisper small got 2.8 minutes of English and 2.4 of
-  Chinese through in 43 s, the budget that test gave an engine. For the gap's language, on 6 Chinese clips,
-  SenseVoice-Small got 9.9 % of the characters wrong at 2.6 s an audio minute, Whisper small 11.7 % at 4.7 s; but
-  SenseVoice got 38.8 % of English words wrong. faster-whisper at 8 threads was 1.7 to 2.9 times slower than at 4,
-  so a thread count taken from the cores is not safe. No ffmpeg is needed: yt-dlp fetches one audio-only format
-  with no merge, and PyAV, 19 to 36 MB with wheels for Windows, glibc and musl Linux and macOS, x64 and arm64 each,
-  decodes it. Only the first minutes need to come: the first 10 minutes of a 63-minute talk came as byte ranges of
-  the info's format address in 1.1 s, where yt-dlp's whole-audio download took 8 to 25 s (a stream address's
-  `available_at` came about 6 s after the info). RuTube has no audio-only stream, only HLS, about 1.9 MB a minute.
+  What a local recognition would stand on, if it is taken up again: `ROADMAP.md`, parked-ideas.
 - **No OCR of a video's frames**: tens to a hundred-odd slide words in a lecture's first minutes, about half of
   those looked at being noise, for the video's bytes.
   Measured on the first 8 minutes of four talks, a key frame kept where it changed: 45 to 132 words a talk that the
   transcript lacks where it had slides, 6 on a stage; 0.3 to 5 s a minute of video on one efficiency core; at 480p
-  no Chinese screen text was read. If slides are wanted, they would come as pictures (`ROADMAP.md`, parked-ideas).
-- **No index of a video, no raw stream.** The retrieval a chat product does over a long video is the caller's here:
+  no Chinese screen text was read.
+- **No index of a video.** The retrieval a chat product does over a long video is the caller's here:
   an agent reads one URL and searches its text (`content.md`, `page.md`, `--from`). A vector index inside a CLI would
   add an embedding model, a database and a query interface to do what the model does on a 250 000-character
-  transcript; the raw video stream is the most expensive form there is.
+  transcript.

@@ -71,9 +71,7 @@ characters, and `\r\n` fits too. `LINE_BYTES` 6 000 keeps every line inside one 
 
 SKILL.md and the MCP server's words have an agent whose answer came back cut go on with the last size that came back
 whole, 7 900 if none did. Not with "about half": half of 20 000 is still over a cut at 8 000, and a small model took
-11 to 20 calls by it where the rule takes 10 or 11. Told to read on at 20 000 and to try 28 000 once under a cut at
-24 000 characters, 6 runs of 6 read a page of 1 786 lines whole, 5 of them going on at 20 000 after the cut and the
-sixth after filling the gap at 7 900.
+11 to 20 calls by it where the rule takes 10 or 11.
 
 ## Where a block ends
 
@@ -86,15 +84,12 @@ hard-wrapped paragraph ends - so that the next block starts that paragraph whole
   first word (that word would have fit), when the next line opens a sentence, not a list's item, a table's row or a
   marker. Lines longer than `WRAP_WIDTH` (200) are no hard wrap.
 - The block does not step back before a paragraph longer than a whole block: that one is cut anyway, where the
-  block's lines run out, and the step back only made this block shorter. With these two rules the first answer of
-  47 documents filled at least 74 % of its budget, where it had filled as little as 47 %: a PDF's only blank lines
-  are between its pages, and a 125-byte `files:` line moved one out of the window's second half, so a first answer
-  fell from 80 lines to 41. Of 312 web pages, 7 first answers changed, all longer.
+  block's lines run out, and the step back only made this block shorter.
 - A blank line under a heading is no end: the heading goes with what it heads. `_before_headings()` ends the block
   before the headings that open the paragraph it would cut, or that it would end on, in its first half if need be -
   unless it would keep less than `KEEP_BEFORE_HEADINGS`, a quarter of its bytes (a text of headings alone, a list of
-  contents after a few lines). At a half, a list that fits a block stayed torn on two Wikipedia pages of 312; at a
-  quarter the needless tears of 47 documents and 312 pages were 7 and 8.
+  contents after a few lines). At a half, a list that fits a block stayed torn on two Wikipedia pages of 312 web
+  pages; at a quarter the needless tears of 47 documents and those 312 pages were 7 and 8.
 - The two lines around the text are reserved by their own length, at least `POINTER_BYTES` (200): a real `next:`
   command is often longer, about 270 characters with the script's absolute path and an address of 70.
 - `first_fits()`: a first line too long to stand beside the outline (a text with no headings that opens with a
@@ -139,7 +134,7 @@ the line below a block that has text after it:
 - `ocr_next()`: a picture's text longer than an answer says to open the picture itself.
 
 A continuation that had to read the page again (no saved copy, or `--refresh`) gets a `note:` row: line N may not be
-where an earlier answer pointed. Of 616 continuations in agents' logged sessions, 5 found no saved copy.
+where an earlier answer pointed.
 
 What the skill's own lines say, and what they leave out:
 
@@ -320,8 +315,7 @@ send this skill's request to another site and answer the reader with its own tex
 
 `lands_on_root()` sets `signals.redirect_root` for a deep address whose redirects ended on its site's root, with no
 query. The home page by another name (`/index.html`, `/default`, `/home`, `/start`, `/main`, a locale such as `/en/`
-or `/pt-br`) is not such an address. Of 292 addresses of the acceptance bench, the corpus and a campaign of test
-reads, none ended on its site's root; 30 of them redirected, to moved pages, sign-ins and a locale.
+or `/pt-br`) is not such an address.
 
 ## The saved copy and its address
 
