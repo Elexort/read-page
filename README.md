@@ -80,10 +80,10 @@ Update: `git -C $HOME/.agents/skills/read-page pull` for a clone (a ZIP: unpack 
 `--setup` once more. Remove: delete the
 skill's folder, and the folder `--setup` named (a little lives outside both: [Engines](#engines)).
 
-**In this README:** [what you get](#what-you-get) · [command line](#command-line) ·
-[MCP server](#mcp-server) · [one call, in order](#one-call-in-order) · [engines](#engines) ·
-[flags](#flags) · [proof](#proof) · [when it cannot read a page](#when-it-cannot-read-a-page) ·
-[docs](#docs)
+**In this README:** [what you get](#what-you-get) · [what it promises](#what-it-promises) ·
+[command line](#command-line) · [MCP server](#mcp-server) · [one call, in order](#one-call-in-order) ·
+[engines](#engines) · [flags](#flags) · [proof](#proof) ·
+[when it cannot read a page](#when-it-cannot-read-a-page) · [docs](#docs)
 
 ## What you get
 
@@ -106,6 +106,27 @@ One folder per URL, one cookie jar shared by every engine, one cache with `ETag`
 vocabulary of statuses, pictures fetched once per site and hard-linked into each page. It is the
 plumbing that a hand-rolled chain of tools never gets right, in one script whose core needs nothing
 beyond the standard library.
+
+## What it promises
+
+A read that breaks one of these is a fault of the skill: report it, and one about an address, a key or a cookie
+privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.md)).
+
+- **It says what it got.** Every answer names the engine that gave the text, says when the text may be only a part of
+  the page and when it is a copy from an archive or a reader, and, for a page that could not be read, why.
+- **It installs nothing without your yes.** Only `--setup` installs, and an agent is told to run it on your yes alone.
+  It says first what it will fetch, and puts all of it into one folder of its own. From then on one thing renews itself
+  there, yt-dlp, and `READ_PAGE_SKIP=update` turns that off.
+- **Nobody else is asked to read a page unless you allow it.** No public reader and no archive gets an address without
+  `--allow-external`, and one that looks as if it carried a secret needs `--force-external`, which allows both. An
+  address of your own network is never sent to them, and your cookies never go to a reader. A site's own API or export,
+  and what a page itself loads in the browser, need no flag.
+- **Your keys are yours.** A key is used for its own service alone, and a paid reader is called only with one of those
+  flags.
+- **It does not fight a site's protection.** It presents itself as a browser, down to the TLS handshake, and goes no
+  further: it solves no captcha and logs in nowhere. The answer then says `blocked` or `login_required`, and what else could be tried.
+- **It only reads.** It clicks nothing and fills in no form.
+- **It reports nothing about you**: no usage statistics, to its author or to anyone else.
 
 ## Command line
 
@@ -168,11 +189,11 @@ http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects chec
    -> signals: status, chars, cover = text words / visible words, fragment, block markers, login level
 headless browser (one, 20 s for load and settle by a measured rule; another only if it fails to start)
 readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx
-documents: pymupdf (a layout model for a PDF's tables) / office readers / our EPUB, ODT, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
+documents: pymupdf (a layout model for a PDF's tables) / office readers / our EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
 ```
 
 Every read ends by 55 s, the CLI and MCP alike (MCP harnesses cancel a call at about 60 s), and
-prints what it has; `--download` alone has no deadline. Inside that every step keeps its own bound - HTTP until
+prints what it has; `--download` alone has no deadline (though a transfer through the `curl` program still ends at 120 s). Inside that every step keeps its own bound - HTTP until
 14 s before the deadline, browser 25 s (20 of them to load and settle), readers 20 s, archive 20 s, converters 10 s, pictures 6 s - and the
 manifest records which tiers were tried - every public reader and archive that was asked among them, its
 answer used or not -, which were skipped and why (`chain.tried`, `chain.skipped`). defuddle runs as one worker per read, page.md is made beside it, and readability
@@ -321,14 +342,14 @@ Python bytecode (`cache/pycache`), yt-dlp's own cache (`cache/yt-dlp`) and uv's 
 holds each wheel the environment was built from hard-linked into it (where the file system has links, it
 costs the disk almost nothing: the setup's last line and the report say how much of it is in no
 environment). An update drops the old files of the packages whose pin moved from it. Outside the folder
-stays the read cache (`read-page` in the temp folder: pages and cookies, 24 hours) and, for a read that
+stays the read cache (`read-page` in the temp folder: pages, 24 hours, and cookies, 6) and, for a read that
 does not run in the environment, the skill's Python bytecode there. Nothing is installed by itself except
 one thing: a video read in the environment looks for a newer yt-dlp every three days, in the background
 (`READ_PAGE_SKIP=update` turns that off).
 
 | Engine | What it buys | `--setup` installs |
 |---|---|---|
-| `curl_cffi` | passes TLS walls (npm, Medium, Reddit), ~3× faster | 0.17.0 |
+| `curl_cffi` | reads sites that refuse a client whose TLS handshake is no browser's (npm, Medium, Reddit), ~3× faster | 0.17.0 |
 | `defuddle` | the best text on docs pages; keeps picture positions | 0.19.4 and its 26 packages from the skill's lock (`npm ci`, each tarball by its SHA512; the tree npm resolved as of 2026-11-19), on the Node 24 that Playwright's wheel carries (nothing of nodejs.org is downloaded; npm is its registry tarball, SHA512 pinned; where there is no Playwright wheel - musl - nodejs.org's Node or PyPI's, SHA256 pinned) |
 | `trafilatura`, `readability-lxml`, `html2text` | second opinions and the full-page fallback | 2.2.0, 0.9, 2025.4.15 |
 | headless Chromium | JavaScript pages, hash routes, late mounts | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
@@ -350,7 +371,7 @@ os-release). Measured by a real install on every runner GitHub gives a public re
 | Machine | `--setup` leaves out | What still reads |
 |---|---|---|
 | Linux with glibc (x64, arm64), Windows x64, macOS 15 and newer (arm64, Intel) | nothing; a bare Linux lacks the browser's system libraries, and the report names them | everything |
-| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, the office readers, EPUB, ODT and RTF; `winget install` of tesseract gives OCR |
+| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, the office readers, EPUB, ODT, ODS, ODP and RTF; `winget install` of tesseract gives OCR |
 | Alpine and other musl Linux, x64 | the browser (no Playwright build), PDF tables | everything else; Node comes from PyPI there |
 | musl Linux, arm64 | the same, and PyMuPDF (PDF text then comes from `pdftotext`), OCR | `apk add poppler-utils tesseract-ocr` |
 | macOS 14 and older | OCR (`tesserocr` needs macOS 15; not run in CI: GitHub retired its macOS 14 runners) | `brew install tesseract` |
@@ -423,8 +444,6 @@ the answer's first line (`charset gb18030 (guessed)`), a doubtful one too. A raw
 
 ### Keys, and what they cost
 
-Keys are yours, never fetched or guessed. The skill never calls a paid reader without a flag.
-
 | Reader | Cost | When it is used |
 |---|---|---|
 | Firecrawl (`FIRECRAWL_API_KEY`) | **1 credit per page**, including a `403`/`404` | only with `--allow-external` / `--force-external`, and only after the local tiers failed (or `--refresh` on an archived page) |
@@ -476,13 +495,13 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |
 | `--force-external` | use a reader even when the local text looks complete or the URL may carry a secret (never for an internal host) |
 | `--alternate` | re-read locally by other means - the browser plus every extractor, the fullest text kept; a PDF as Markdown, with its headings (the pages that do not fit the read's time stay plain, named). For a text thinner than its page, not for a wall |
-| `--download` | no size and no time limit: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
+| `--download` | no size limit and no deadline: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
 | `--deny-images` | no picture is downloaded, the markers say so and keep the address; by default the text's go to `img/` and the markers carry the path |
 | `--ocr N` | the text drawn in picture N (the number on its marker) instead of the page's text: for a model that cannot see pictures |
 | `--screenshots [N]` | the first N screens of a 1280×784 window (default 2), two glued into one 1280×1568 picture |
 | `--refresh` | ignore the 15-minute cache and revalidate with `ETag`/`Last-Modified` |
 | `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours) |
-| `--dir DIR` | write into this folder instead of the cache entry |
+| `--dir DIR` | write into this folder, a new or an empty one, instead of the cache entry |
 | `--caps` | the same machine facts as the setup report, as JSON, with the environment in use |
 | `--setup` | install every engine into the skill's own environment, or bring it up to date ([Engines](#engines)) |
 | `--ocr-langs eng+hin` | with `--setup`: the OCR packs to fetch besides the fourteen it fetches for everyone and the user's own languages; kept for the next `--setup` |
@@ -511,7 +530,7 @@ whoever debugs the reader. One JSON line per event: the run (version, flags, the
 found, every step with its cap and how it ended, every decision with what it looked at (the early
 browser, the extractor's pick, the browser needed or not, its text taken or not, the status), the
 browser's launch, load and every change its settle rule saw, every response and failure of the
-page's requests, every picture, every exception the reader caught and went on from, and the
+page's requests, every picture, most of the exceptions the reader caught and went on from, and the
 answer's summary. A key is named, never printed; a query value that looks like a credential is
 masked. Off by default; it changes nothing else.
 
@@ -565,8 +584,8 @@ its files, statuses, flags, privacy, limits, cookies, pictures, video) · `refer
 (each engine, the public readers, the browser, `--setup`, languages and encodings) · `references/documents.md` ·
 `references/endpoints.md` · `references/mcp.md` · `references/video.md` · `references/manifest-schema.json` ·
 [`docs/`](https://github.com/Elexort/read-page/tree/dev/docs) (how the skill is built, and the measurements behind it) ·
-[`DECISIONS.md`](https://github.com/Elexort/read-page/blob/dev/DECISIONS.md) (what was decided or turned down, and why) ·
-[`ROADMAP.md`](https://github.com/Elexort/read-page/blob/dev/ROADMAP.md) (what is put off) ·
+[`ARCHITECTURE.md`](https://github.com/Elexort/read-page/blob/dev/ARCHITECTURE.md) (its parts, and what it does not do, and why) ·
+[`ROADMAP.md`](https://github.com/Elexort/read-page/blob/dev/ROADMAP.md) (planned and postponed work) ·
 [`CHANGELOG.md`](https://github.com/Elexort/read-page/blob/dev/CHANGELOG.md) - on the `dev` branch, with the tests
 
 ## License
