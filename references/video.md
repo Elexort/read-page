@@ -108,8 +108,9 @@ MP4 (YouTube's DASH) opens only as a stream, a cut MP4 with its index at the end
 
 ## yt-dlp itself
 
-yt-dlp is the one engine `--setup` does not pin, since the sites change under it from week to week: `--setup` installs
-the newest release that has been out three days, in the skill's environment. A video read there looks for a newer
-one every three days, in a process of its own that the read does not wait for; `READ_PAGE_SKIP=update` turns that
-off, and `--setup` updates it too. A machine's own yt-dlp is left as it is. The environment's yt-dlp is given the
-environment's Node, so a YouTube read solves the site's JavaScript challenge when one is asked.
+yt-dlp is the one engine whose version `--setup` does not pin, since the sites change under it from week to week:
+`--setup` installs the newest release that has been out three days, in the skill's environment. A video read there
+looks for a newer one every three days, in a process of its own that the read does not wait for;
+`READ_PAGE_SKIP=update` turns that off, and `--setup` updates it too. A machine's own yt-dlp is left as it is. The
+environment's yt-dlp is given the environment's Node, so a YouTube read solves the site's JavaScript challenge when
+one is asked.

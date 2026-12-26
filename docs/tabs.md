@@ -57,8 +57,8 @@ before, so no engine is chosen by them.
 Tabs made of radio inputs and CSS alone (MkDocs Material, sphinx-inline-tabs), groups of buttons outside a table's
 header (on the 34 pages most were feedback buttons, toolbars and players), and the short panels of a tab box an
 extractor drops whole (Docusaurus's examples: their code and prose come back by the block rule, with their markers; a
-five-word panel does not). `ROADMAP.md` has them. A tab that loads on click is named, not fetched: the skill clicks
-nothing.
+five-word panel does not). `ROADMAP.md`, dropped-content, has them. A tab that loads on click is named, not fetched:
+the skill clicks nothing.
 
 Nor is a page a site serves as Markdown (`server:markdown`, asked for first by `readpage.ACCEPT`): no HTML is read,
 and the Markdown holds what the site put in it. In November 2026 Next.js's installation page held its shown variant

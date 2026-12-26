@@ -1,8 +1,27 @@
 # The test rig: what the suites' names do not say
 
-Read this before a pass of the suites, before measuring what a harness shows of an answer, when a read hangs in a
-suite, before a run under another code page, and when a file written by one program is not seen by another. What a
-check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`; tests with agents are in `docs/agent-tests.md`.
+Read this before you write or change a check, before a pass of the suites, before measuring what a harness shows of
+an answer, when a read hangs in a suite, before a run under another code page, and when a file written by one program is
+not seen by another. What CI runs is in `docs/ci.md`; tests with agents are in `docs/agent-tests.md`.
+
+## What a check must be
+
+- It fails on the wrong path and does not pass through a fallback. A broken EPUB reader once passed because PyMuPDF
+  read the book in its place.
+- A defence's test includes fakes that got past the defence as it stood.
+- A timing check compares n with 4n, best of three, never against a bound in seconds, and counts the work where it can.
+  A scan made linear is also shown to give what the old one gave on random input.
+- A folder it makes comes from `harness.mkdtemp`, which removes it when the suite ends (Running the suites, below).
+- It never assumes an ASCII temp folder or a UTF-8 console: `text=True` always has an `encoding`, and a check that is
+  about an ASCII path makes one (`ascii_base()` in `tests/environment.py`).
+- Helpers beside those that `ARCHITECTURE.md` names (A test): `harness.mcp_said()`, an MCP result's text;
+  `counted_linear()` of `tests/blocks.py`, which counts the work where it can be counted; `reader_keys.drop()` of
+  `tools/`, for a tool that starts reads.
+- A check that needs Playwright goes in `tests/browser_live.py`, which CI's browser job runs. CI's offline jobs install
+  none: their browser is Chrome's `--dump-dom`, with no download events and no cookies.
+- A binary fixture goes in `tests/ocr/` (small 1-bit PNGs cut from public-domain scans, for the real-tesserocr checks of
+  `tests/environment.py`). `tests/fixtures/`, the offline corpus, is git-ignored, for its pages belong to their sites: a
+  worktree has none, so copy it from the main checkout.
 
 ## Running the suites
 
@@ -10,7 +29,8 @@ check must be is in `CLAUDE.md`; what CI runs is in `docs/ci.md`; tests with age
 and writes a line a suite, `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`, into
 `OUT/summary.txt` and on the screen. Every suite runs whatever the one before it did. Like CI, it runs with no debug
 log, with none of the paid readers' keys (the skill's `READER_KEY_NAMES`, which `tools/reader_keys.py` reads) and
-with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its options.
+with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its options, and `OFFLINE` and `LIVE` at its
+head name the suites.
 
 - Run by hand, a suite drops the paid readers' keys too: `tests/harness.py` takes them out of the suite's own
   environment when it is imported (every suite that starts a read imports it), so that neither a read the suite
@@ -67,6 +87,14 @@ with `PYTHONDONTWRITEBYTECODE=1`. `sh tools/run_suites.sh --help` lists its opti
   started, no suite runs, and the run ends as the runner's error. The folder is removed at the end (`--keep` keeps
   it).
 
+Green on one machine is not green on CI. Bugs that belong to one system (sockets and processes on Linux, paths and
+subprocesses on Windows) show only there, and CI's oldest Python, 3.9, has an older trafilatura and PyMuPDF, which read
+some pages differently. Where you can, run the suites under it before you push a change to extraction or to the tests.
+
+On Windows, stopping a run in the background leaves its children alive: end the tree with `taskkill /T /PID <pid> /F`
+before you start another. Take the PID of your own launch, never a pattern of the command line, for someone else may be
+running the same suite.
+
 The folders a suite makes are removed when its process ends. Every one goes through `harness.mkdtemp` (what
 `tempfile.mkdtemp` was called for; `harness.remove_at_exit` takes a file or a folder made by other means), which keeps
 the path it made and removes that path, never a folder found by its name. A folder made with no `dir` lies in a folder
@@ -80,16 +108,20 @@ that a check opened and did not close keeps its folder, so a check closes what i
 temp folder before and after it.
 
 Why `--ci` leaves the environment out: on a machine where `--setup` has run, a read that a suite starts as a process
-goes on under the environment's Python, whatever Python started the suite. A pass under Python 3.9 would then read
-every page under the environment's Python and check only its in-process checks under 3.9. `READ_PAGE_SKIP=env` does
-not stop it: a test that sets a `READ_PAGE_SKIP` of its own (`run_read(..., env={"READ_PAGE_SKIP": "browser"})`)
-replaces the run's value, and its read goes on under the environment. A test that builds an environment in a
-`READ_PAGE_HOME` of its own still does so under `--ci`.
+goes on under the environment's Python, whatever Python started the suite, and so tests that environment's engines. A
+pass under Python 3.9 would then read every page under the environment's Python and check only its in-process checks
+under 3.9. `READ_PAGE_SKIP=env` does not stop it: a test that sets a `READ_PAGE_SKIP` of its own
+(`run_read(..., env={"READ_PAGE_SKIP": "browser"})`) replaces the run's value, and its read goes on under the
+environment. A test that builds an environment in a `READ_PAGE_HOME` of its own still does so under `--ci`.
+
+README names the suites and carries no counts of their checks: it is on `main` whole, as the repository's front page,
+and each change of a test changed README with them, and so `main`.
 
 ## Old code against new, on saved pages
 
 A change to extraction or to the answer is measured on saved pages before it is adopted: what the old code and the
-new give on each page, and where they differ.
+new give on each page, and where they differ. Where you can, run the suites under CI's oldest Python, 3.9, too before
+such a change is pushed: it reads some pages differently (Running the suites).
 
     python -X utf8 tools/measure.py MODULE OLD CALL [DIR ...] [--file raw.html|content.md|page.md]
 
@@ -153,13 +185,13 @@ so `python tools/weak/quiet.py` samples every process's CPU for ten seconds and 
 ## Walled pages and the web archive
 
 `python -X utf8 tools/wall_archive.py [DIR ...] [--urls FILE] [--status blocked,login_required] [--list]` makes the
-count that `ROADMAP.md`'s idea of reading a walled page from the web archive waits for. The walled pages are the
-saved pages whose manifest says `blocked` (or the statuses given), under the folders given or `READ_PAGE_CORPUS`
-(walked as `tools/measure.py` walks them), or the addresses of a file. Each one's latest archive copy
-(`https://web.archive.org/web/2/<address>`) is read through the skill. The tool prints its status, words, snapshot
-date and time, then the counts: copies that read, copies that are a wall themselves, no copy, and the age of the
-copies that read. Whether a copy that reads holds
-the page's text is for the reader to look at. `--list` prints the walled pages and asks the archive nothing.
+count that the idea of reading a walled page from the web archive waits for (`ROADMAP.md`, statuses-and-walls). The
+walled pages are the saved pages whose manifest says `blocked` (or the statuses given), under the folders given or
+`READ_PAGE_CORPUS` (walked as `tools/measure.py` walks them), or the addresses of a file. Each one's latest archive
+copy (`https://web.archive.org/web/2/<address>`) is read through the skill. The tool prints its status, words,
+snapshot date and time, then the counts: copies that read, copies that are a wall themselves, no copy, and the age of
+the copies that read. Whether a copy that reads holds the page's text is for the reader to look at. `--list` prints
+the walled pages and asks the archive nothing.
 
 ## The leak scan
 
@@ -234,8 +266,8 @@ says where it sat.
 - `tests/sources.py` reads in its own process (`inproc()`), so the stacks `run_read()` reports are never taken there.
   A hang's SIGABRT dump goes to fd 2, which the read has turned to its cache's `stderr.log`: under WSL in a `/tmp`
   that is emptied when WSL stops.
-- A crash at a read's exit can hide from the debug log. The access violation of `KNOWN-ISSUES 405`, after the whole
-  answer was printed, came 18 to 19 times in 20 under Python 3.13.2 on one slow core, with no debug log and the cache
+- A crash at a read's exit can hide from the debug log. An access violation after the whole answer was printed
+  came 18 to 19 times in 20 under Python 3.13.2 on one slow core, with no debug log and the cache
   kept as a user has it. It never came with `READ_PAGE_DEBUG_DIR` set, which moves the read's end, nor under
   3.13.18 (the cause is in `ddworker.Worker.close()`'s docstring). Such a fault is reproduced on one CPU, with no
   debug log, under the Python the user has.

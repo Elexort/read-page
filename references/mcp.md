@@ -8,8 +8,9 @@ size, its limits and its rules are the CLI's ([answer.md](answer.md)); this file
 
 `python -X utf8 scripts/mcp_server.py`: stdio JSON-RPC, protocol `2025-06-18`, the standard library alone (no MCP SDK
 needed). After `readpage.py --setup` the server runs under the skill's own environment by itself, whatever Python the
-client starts it with, and so does every read it starts. A client that offers an older protocol version is answered
-with this one and may disconnect; a JSON-RPC batch is answered with an error (`-32600`).
+client starts it with, and so does every read it starts. Restart it after `--setup`, an update or a changed variable.
+A client that offers an older protocol version is answered with this one and may disconnect; a JSON-RPC batch is
+answered with an error (`-32600`).
 
 ```json
 {"mcpServers": {"read-page": {
@@ -52,7 +53,7 @@ read(dir, file?, from=1, chars?, ocr?)
 ```
 
 - The arguments are the CLI's flags without dashes: `--allow-external` is `allow_external`, `--from` is `from`, and
-  so on. `inline_images` is the one argument the CLI does not have ([Pictures](#pictures)).
+  so on. `inline_images` is the one argument of `read_url` the CLI does not have ([Pictures](#pictures)).
 - `read_url(..., ocr=N)` answers with the text drawn in picture N, as `--ocr N` does, and
   `read(dir, file="img/...", ocr=true)` with a picture's text instead of the picture.
 - `probe` and `probe_units` are for testing a client, not for reading: README's [Proof](../README.md#proof) section
@@ -68,8 +69,8 @@ read(dir, file?, from=1, chars?, ocr?)
 ## What read_url answers
 
 `read_url` answers with the text the CLI prints - a header, then the text whole, or an outline, the first block and
-the call that goes on. Only the line under `next:` differs, a read call, not a command, and the header's own rows
-name the tools' arguments (see above):
+the call that goes on. The line under `next:` differs, a read call, not a command; the header's own rows name
+the tools' arguments (see above); and notes on pictures and screens may stand after the text:
 
 ```
 read-page · ok · defuddle · content.md 24.7 KB, 389 lines · 1.9 s
@@ -159,7 +160,7 @@ What one answer may carry - the first limit reached cuts:
   call. The server stops a read still running at 58 s (none with `download`) and says so; if that read had already
   printed its answer and only its exit hung, the answer is what the call gets.
 - Calls run four at a time. Two calls for the same page do not write one folder at once: the second waits and gets
-  the cached answer.
+  the cached answer, if the first ends within the second's 58 s.
 - `notifications/cancelled` kills that call's process tree (the browser and curl it started too), and the call gets
   no answer, as the protocol asks; a call still waiting for a slot never starts.
 - A client that gives up on a call sooner: the instructions say to call once more - a read that ended meanwhile

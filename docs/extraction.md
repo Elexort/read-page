@@ -14,11 +14,11 @@ run in the order they are listed, after the extractors and before `content.md` i
     term links inside sentences, the WHATWG specs' among them;
   - an inline SVG it would pass through as markup becomes `[diagram: its labels]`;
   - a class that hides an element under a condition a desktop (1 280 px) does not meet (`max-lg:hidden`,
-    `2xl:hidden`, `print:hidden`, a state's `group-hover:hidden`, not a pseudo-element's `md:before:hidden`) leaves
-    the page first; one it meets (`sm:`, `md:`, `lg:`, `xl:hidden`) stays on a block, so a block a page writes for a
-    phone and for a desktop comes once, and a leaf of two words at most (a name's short form) is shown. The widths
-    are Tailwind's default screens (`tabs._SCREENS`): a site that names its own is judged by them all the same
-    (Spiegel's `sm` is a phone's, and its `sm:hidden` desktop blocks stay hidden);
+    `2xl:hidden`, `print:hidden`, a state's `group-hover:hidden`, not a pseudo-element's `md:before:hidden`) is
+    taken off the element first; one it meets (`sm:`, `md:`, `lg:`, `xl:hidden`) stays on a block, so a block a page
+    writes for a phone and for a desktop comes once, and a leaf of two words at most (a name's short form) is shown.
+    The widths are Tailwind's default screens (`tabs._SCREENS`): a site that names its own is judged by them all the
+    same (Spiegel's `sm` is a phone's, and its `sm:hidden` desktop blocks stay hidden);
   - a span that holds words beside a picture goes to it as a `<font>`: defuddle dropped the one as hidden and put the
     picture alone in the other's place (formula1.com's results named no driver).
 
@@ -77,7 +77,7 @@ A block of `page.md` that is not in the text - fewer than half of its 5-word run
 neighbour when it is prose (25 words or more, under 30 % links, not a banner), code, a table (not a layout table of
 links) or a captioned figure; a heading goes back with its section. Menus, link lists, fragments and cookie banners
 stay out, and the header says `outside the text: N KB`. The rule accepts some page furniture and repeated paragraphs
-as its price (`DECISIONS.md`).
+as its price: without it whole sections were lost.
 
 - **Measured**: on the 60 extracted pages of a measured corpus 23 change: 22 of 59 ordinary ones gain 95 KB in all
   (+2.1 %), and RFC 9110, where trafilatura kept 5.5 KB of a 470 KB page, goes from 5.5 to 374 KB. At worst 0.3 s a
@@ -86,17 +86,20 @@ as its price (`DECISIONS.md`).
   `scripts/mdtable.py` writes it in defuddle's own table form first (a spanning cell's text in the first column of
   its span, the rest of the span empty, so the words are `page.md`'s in their order), and no copy of it comes back. On
   290 pages with such tables, 149 of 170 became Markdown, the rest code examples; 134 copies stayed out.
-- **A paywalled page.** On a page that says it is paywalled nothing past the text's last block comes back: there
-  `page.md` is the site's (the paywall's prompt, other articles' teasers, the imprint), while the open part's own
-  standfirst or caption before or inside the text still does. On 91 paywalled pages a rule of no blocks at all would
-  have lost the open part's own paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto
-  Quotidiano's whole articles, which trafilatura left for the site's news feed) and captions or pictures on 6 more.
+- **A paywalled page.** A page says so in its own data (`paywall_signal`), never by the name of a class: `paywall`,
+  `meteredContent` or `piano` fired on 49 pages with no marker, three of them free news. Nor is a sign-in read from a
+  title alone. On a page that says it is paywalled nothing past the text's last block comes back: there `page.md` is
+  the site's (the paywall's prompt, other articles' teasers, the imprint), while the open part's own standfirst or
+  caption before or inside the text still does. On 91 paywalled pages a rule of no blocks at all would have lost the
+  open part's own paragraphs on 12 (standfirsts, first paragraphs, embedded posts; two of them Il Fatto Quotidiano's
+  whole articles, which trafilatura left for the site's news feed) and captions or pictures on 6 more.
 - **Price cards.** A heading the text keeps with nothing under it takes back its section's short lines that hold a
   figure (Shockbyte's `## Dirt`: `1GB RAM`, `60% Off For Life`, `$3.99$1.59/Monthly`), on a page with two such
   headings or more - one alone is a teaser's or a widget's - and each card keeps its own copy of a line they share. On
   1 611 saved pages (the corpora and 20 pricing pages read live) it changes 3: Shockbyte's plans, HashiCorp's
   downloads and a W3C example form; no decision of the read changes. Cards an extractor drops whole, their headings
-  too, stay in `page.md` (Apex's and Hetzner's plans; trafilatura 2.0 drops a grid of cards so): `ROADMAP.md`.
+  too, stay in `page.md` (Apex's and Hetzner's plans; trafilatura 2.0 drops a grid of cards so): `ROADMAP.md`,
+  dropped-content.
 
 ## Code is the page's `<pre>`, spaces and tabs (`blockrule.code_lines`)
 
@@ -131,8 +134,13 @@ back a block the text lacks, a site search's hint among them (statistik.at, the 
   tab's marker stops it; it never takes more than it leaves. `page.md` keeps those blocks, `outside the text` counts
   them, and their words still count for the fragment line.
 - **Nothing is chrome for being hidden**: a collapsed section, an inactive tab, a select, an element with the `hidden`
-  attribute are the page's.
-- **A site's notice is no chrome** (`DECISIONS.md`): nature.com's banner, GOG's "you're using an outdated browser",
+  attribute are the page's. The trim took hidden elements at first, and would have taken a hidden FAQ answer that
+  stood first; the price is that GitHub's hidden notice "You signed in with another tab or window" stays first. This
+  is the trim's rule alone: an extractor may still drop what a page hides, of a block's two copies for two widths the
+  one a desktop hides stays hidden (shown, it came twice), and a browser read's `page.md` has only what shows, with
+  the tabs, the `<details>` and the collapsed regions of the main content (`docs/fetching.md`, Which browser). What a
+  read does with hidden text is to be thought over anew: `ROADMAP.md`, hidden-text.
+- **A site's notice is no chrome**: nature.com's banner, GOG's "you're using an outdated browser",
   NIH's notice on PMC, a region labelled Alert stay in the text. A kind of chrome for them took GOG's banner alone on 1
   599 saved texts and a story's own lede in three rounds of review, and one or two sites' chrome is not trimmed.
 - A region's tags are read in one scan (`tabs.strip_tags`).
@@ -193,7 +201,7 @@ The last step before `content.md` is written, after every signal; the pictures' 
 - **What it does not change**: the line is the page's headline and no word of what the status weighs. The status, the
   login state and the loading stub read the text as the extractor gave it (a stub of three words stays `empty`).
 - **Measured**: 187 of 1 013 saved texts take such a line. How loose the test for "the text says it already" is:
-  `ROADMAP.md`.
+  `ROADMAP.md`, headline-and-date.
 
 ## An article a script holds is drawn first (`scripts/lake.py`)
 

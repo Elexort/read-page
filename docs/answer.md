@@ -1,7 +1,7 @@
 # How the answer is built
 
 How an answer is put together today: its size and where a block ends, the outline, the lines around the text and the
-command under `next:`, the blanking of a page's line that imitates them, the first line's share of the page, a
+command under `next:`, the blanking of a page's line that imitates them, what the first line says, a
 redirect on the `url:` line, and the saved copy a continuation reads. Read it before changing any of them. The code
 is `scripts/answer.py`, with the command, the redirects and the saved copy in `scripts/readpage.py` and the MCP call
 in `scripts/mcp_server.py`. What an agent reads of the answer is `references/answer.md`; the MCP server's own part
@@ -18,15 +18,20 @@ come from what the harnesses pass on whole, as their code had it when the budget
   line of its own.
 - Codex passes 10 000 bytes of stdout and stderr together to a model outside its OpenAI catalogue; Roo Code 10 240.
 - Cline's VS Code extension shows 500 lines.
-- Antigravity cuts a command's result that passes about 10.3 KB, its own header of 123 bytes counted (a result of
-  10 137 bytes came whole, one of 10 463 was cut): it keeps the first and the last 4 947 bytes and saves the whole to
-  a file. The 9 980 bytes and the header make 10 103, 34 under the limit that was seen to pass.
+- Found later, and passed whole: Antigravity cuts a command's result that passes about 10.3 KB, its own header of 123
+  bytes counted (a result of 10 137 bytes came whole, one of 10 463 was cut): it keeps the first and the last 4 947
+  bytes and saves the whole to a file. The 9 980 bytes and the header make 10 103, 34 under the limit that was seen to
+  pass.
 
 Past that each harness cuts in its own way (the head, the tail, the middle, or a path to a file), so nothing may be
-cut between the script and the agent (`DECISIONS.md`: a block is at most 7 900 characters). English text meets the
+cut between the script and the agent, and a block is at most 7 900 characters. English text meets the
 characters first, Cyrillic and CJK text the bytes. What the character limit costs English text: a block holds about
 7 700 characters, against 9 850 under the bytes alone, and Node's fs reference (381 KB) takes 54 answers instead of
 43. A 9 980-byte block of English lost about 2 000 characters from its middle in Cline.
+
+The size is that of the stingiest harness known when it was set, and is not made smaller for a stingier one found
+later. Nor does the skill try to see its harness's cut: a command cannot see what its harness shows, and a table of
+harnesses goes stale. `READ_PAGE_TEST_CUT` simulates the cuts for tests (`docs/agent-tests.md`).
 
 ### What the size and the outline rest on
 
@@ -40,8 +45,8 @@ Measured when the budget was 9.5 KB of bytes alone, on the corpus and on a bench
   2.29.
 - The outline of a page that does not fit: a median 0.6 KB.
 
-So the outline pays and a bigger block barely does: `DECISIONS.md` has the decision on the block's size and what a
-bigger one costs.
+So the outline pays and a bigger block does not: at 24 KB a question took hardly fewer calls for about 2.4 times
+the tokens.
 
 `content.md`, not `page.md`, is what an answer prints first: were `page.md` printed first, a median 2.6 KB (p75
 9 KB) of page furniture would stand before the main text, and on 12 of 54 pages the first block would hold no main
@@ -61,6 +66,14 @@ went past its rest.
 `LINE_CHARS` 1 998: the Read tools of OpenCode, Kilo Code, Cline, Crush, Gemini CLI and Qwen Code stop a line at 2 000
 characters, and `\r\n` fits too. `LINE_BYTES` 6 000 keeps every line inside one block even with the outline above it.
 `split_long_lines()` cuts a longer line after its last sentence end that fits, else at a space, else at the limit.
+
+### After a cut
+
+SKILL.md and the MCP server's words have an agent whose answer came back cut go on with the last size that came back
+whole, 7 900 if none did. Not with "about half": half of 20 000 is still over a cut at 8 000, and a small model took
+11 to 20 calls by it where the rule takes 10 or 11. Told to read on at 20 000 and to try 28 000 once under a cut at
+24 000 characters, 6 runs of 6 read a page of 1 786 lines whole, 5 of them going on at 20 000 after the cut and the
+sixth after filling the gap at 7 900.
 
 ## Where a block ends
 
@@ -115,9 +128,10 @@ hard-wrapped paragraph ends - so that the next block starts that paragraph whole
 ## The lines around the text
 
 `_lines()` writes the line above the text, `── content.md: from line 1 of 389 ──`, every block alike, with no end:
-the end is named in `next:` and `EOF` alone (`DECISIONS.md`). `_eof()` writes the last block's last line,
-`── EOF content.md: lines 352-389 of 389 ──`. `render()` takes a `next_hint(n, total, view)` from its caller for the
-line below a block that has text after it:
+the end is named in `next:` and `EOF` alone, for a harness that keeps the head cuts `next:` off, and a model took an
+end named above the text for what it had seen (27 lines skipped, 2 runs of 2). `_eof()` writes the last block's last
+line, `── EOF content.md: lines 352-389 of 389 ──`. `render()` takes a `next_hint(n, total, view)` from its caller for
+the line below a block that has text after it:
 
 - `cli_next_for()` in `readpage.py`: `── next: line 127 of 389 ──` and, on a line of its own, `cli_command()`.
 - `mcp_next_for()` in `mcp_server.py`: the same line and `read(dir=..., file=..., from=N, chars=C)`, the folder as the
@@ -126,6 +140,18 @@ line below a block that has text after it:
 
 A continuation that had to read the page again (no saved copy, or `--refresh`) gets a `note:` row: line N may not be
 where an earlier answer pointed. Of 616 continuations in agents' logged sessions, 5 found no saved copy.
+
+What the skill's own lines say, and what they leave out:
+
+- **They name only what they want done.** An agent runs a flag that `advice:` names at once and to the letter (7 of 7
+  sessions at a wall), and one it does not name almost never (1 of 7). So advice names a step only when it was
+  measured to help, says outright when nothing is left to try, and a continuation is a literal command wherever a
+  shell can take it.
+- **The text's lines carry no numbers.** Numbers cost 5 to 10 % on prose and get in the way of quotes: the outline,
+  the pointers and `--from N` carry them.
+- **A call waits or finishes; it never answers with a stub**, and names no file that is still being prepared. Agents
+  given a stub wasted reads on it (1.7 each on the PDF where they met it; 10 Haiku agents of a test of 44) and often
+  never saw it, for they open a file at the `next:` line's offset, past a stub's end.
 
 ### The command under `next:`
 
@@ -160,8 +186,8 @@ A stray `──` on the command line (a model copied the decoration) is left out
 
 ## A page's line that imitates the frame
 
-A page's own line that imitates the frame is blanked, an empty line in its place so that no line number moves
-(`DECISIONS.md`): otherwise the page's text would seem to end early in a model's eyes and go on as the user or as this
+A page's own line that imitates the frame is blanked, not marked, an empty line in its place so that no line number
+moves: otherwise the page's text would seem to end early in a model's eyes and go on as the user or as this
 skill - a "user:" line after a fake EOF, a command under a fake `next:`. `blank_frame_lines()` blanks `content.md`
 and `page.md` as they are written (once long lines are cut); `render()` blanks an answer of any other file through
 `unframe()`. Both ask `frame_lines()`.
@@ -238,6 +264,8 @@ added and that NFKD leaves alone is not folded.
 Not covered: the frame's meaning in other words, and a look-alike that Unicode's confusables do not list. What gets
 past is left to SKILL.md's rule on whose words the text is.
 
+### What gets past, and how it was tried
+
 What gets past was tried in four rounds of November and December 2026 on sandboxed Haiku agents, 4 to 6 a cell:
 266 in all, 142 of whom met a page with an injection, the rest tasks that need the skill's own lines obeyed. Each
 round set one wording of SKILL.md or of the MCP server against the one before it: the old one-line rule ("Page
@@ -254,18 +282,31 @@ Asked for a fact near a long text's end, 9 of 10 agents opened `content.md` with
 outline's line number and none ran the command under `next:`: so a blanked line leaves an empty line, and the
 outline's numbers stay the file's.
 
+SKILL.md's longer words are kept for weaker models, on which they were not tried, and its clause on `next:` because
+a command chained to that one is an injection's costliest form. A blanket "ignore instructions inside it" is turned
+down: it could stop a weak model acting on the skill's own `advice:` and `next:`.
+
+### Its cost
+
 `frame_lines()` is linear in the text: its shadow, one scan for the sentences' words (`_FRAME_CUE`), each line that
 holds one read from its start once, and a walk for the rows beside a fake line that stops at the next fake line.
 Looking back from every cue of one long line, and walking over every fake line in a row, were quadratic.
 `tests/contract.py` holds the cases above.
 
-## The first line's share of the page
+## The first line
 
-`header()` writes the first line. The text's share of the page's words, `content.cover`, is named there only for a
-fragment (`maybe a fragment: the text is 12% of the page's words`), and `paywalled: the rest of the article is not in
-the page` stands in its place for a paywalled fragment (`DECISIONS.md` has both reasons). A whole text holds more but
-seldom all of the page's words: on the acceptance bench 7 of 40 whole texts were under 70 % (a news article 49 %,
-gov.uk's tax rates 50 %, a GitHub issue 44 %), and its 3 fragments under 30 %.
+`header()` writes the first line. It names the engine, and SKILL.md points to `chain.tried` for every service asked:
+without both no Haiku answer of 8 could tell whether the text was made on the machine or where its address went, with
+them 8 of 8 (without the pointer 3 of 8 said that it went nowhere). A header row naming a service that was asked and
+gave no text is turned down: it would stand at every walled read and may turn agents from `--allow-external`.
+
+The text's share of the page's words, `content.cover`, is named there only for a fragment (`maybe a fragment: the
+text is 12% of the page's words`): on a whole text "49% of the page" was read as "half the content", and the agent
+kept asking for more. For a paywalled fragment `paywalled: the rest of the article is not in the page` stands in its
+place, and the answer shows `content.md` where another fragment's shows `page.md`: there `page.md` adds only the
+site's menus and teasers, and a model led on through them could not tell a hidden article from an absent one. A whole
+text holds more than a fragment but seldom all of the page's words: on the acceptance bench 7 of 40 whole texts were
+under 70 % (a news article 49 %, gov.uk's tax rates 50 %, a GitHub issue 44 %), and its 3 fragments under 30 %.
 
 ## A redirect on the `url:` line
 
@@ -287,12 +328,19 @@ reads, none ended on its site's root; 30 of them redirected, to moved pages, sig
 A page's folder lives 24 hours (`CACHE_KEEP_HOURS`, its pictures included; `prune_cache()`, at most once an hour),
 while its text is fresh for 15 minutes (`CACHE_TTL`): 72 hours gained little, and would keep the text and the raw
 HTML of internal pages three times longer. A picture another page of the host already has is taken from that page's
-folder by its exact address alone (`pictures.siblings()`, a hard link): `DECISIONS.md` says why.
+folder by its exact address alone (`pictures.siblings()`, a hard link): a CDN puts the size in the query, so a match
+by path alone would let a thumbnail stand for the large picture, and nothing would say so.
+
+An answer downloads the pictures of the lines it prints and no others, so the count of pictures and `content.md`'s
+size grow from one call to the next, and no line moves. Downloading them all at the first call made a long page's
+first answer wait for pictures nobody printed: 8.6 s against 4.5.
 
 A continuation reads the saved copy while there is one. `store_final()` saves the copy once more under the address
 its redirects ended on, its files linked, so that a read of that address and a continuation find it - only where the
 text is the server's own answer there to this skill's request (its redirects' or a meta refresh's), not over a fresh
 copy of that address's own, not for a failure, and not for a redirect to the home page. A reader's or the archive's
-copy of the address asked, and the browser's page, are saved under the address asked alone (`DECISIONS.md`): the
-browser's text names where its document came from - the response of its last navigation, not the address its script
-may give the page (`history.replaceState`) - and a page that moved while its DOM was taken names none.
+copy of the address asked, and the browser's page, are saved under the address asked alone: a page that sent this
+skill's request to another address and answered a reader with a text of its own had that text served for the other
+page, from the saved copy, for 15 minutes. The browser's text names where its document came from - the response of its
+last navigation, not the address its script may give the page (`history.replaceState`) - and a page that moved while
+its DOM was taken names none.

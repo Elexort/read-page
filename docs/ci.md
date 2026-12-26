@@ -1,7 +1,7 @@
 # CI: what each workflow runs, and how a run is read
 
-Read this when a CI run is red, and before changing a workflow or one of the `tools/ci_*` scripts. The rules of
-testing are in `CLAUDE.md`.
+Read this when a CI run is red, and before changing a workflow or one of the `tools/ci_*` scripts. What a check
+must be, and the suites run by hand, are in `docs/tests.md`.
 
 The workflows live on `dev` alone (`main` is the skill alone): `gh workflow run <file> --ref <branch>` works from a
 branch that has the file, though the default branch has no workflow.
@@ -9,7 +9,7 @@ branch that has the file, though the default branch has no workflow.
 ## The workflows
 
 - **`tests.yml`**, on every push: Ubuntu with Python 3.9 and 3.12, Windows, a browser job, lint. What its offline
-  jobs lack is in `CLAUDE.md` (Tests).
+  jobs lack is in `docs/tests.md` (What a check must be).
 - **`macos.yml`**, on every push to dev, or by hand from the Actions tab: macOS 15, arm64.
 - **`install.yml`**, on pushes to dev and ci-install, and by hand: the real install, on every free runner (Linux,
   Windows, macOS; x64 and arm64). It runs `--setup` into a folder with a space and Cyrillic in its path and the
@@ -23,6 +23,9 @@ branch that has the file, though the default branch has no workflow.
   It finds out whether a helper a command starts detached outlives the command and its step on Linux, macOS and
   Windows runners, in each shell (`tools/ci_detach.py`: start, then check; it writes in the runner's temp folder
   alone). It runs on a push because a workflow that never ran cannot be started by hand from a branch.
+
+`tests/sources_live.py` runs in none of them, for it asks other people's services: it is run by hand after a change to
+the readers, the site adapters or the archive, and in a full pass.
 
 ## `install.yml` in detail
 

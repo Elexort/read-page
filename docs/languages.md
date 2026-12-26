@@ -30,10 +30,10 @@ GBK, Big5, Shift_JIS, EUC-JP, EUC-KR, KOI8-R, windows-1251 and UTF-16 all read r
 `charset_normalizer`.
 
 **A Cyrillic reading** must pass three tests, which the bytes of Greek, Hebrew or Thai read as windows-1251 or KOI8
-fail: the ten commonest Russian letters are a good share of its letters; its words are lower case, Capitalised or
-UPPER with no Latin letter inside, and a word of three letters has a vowel; and KOI8's box drawing is not in it
-(Ukrainian's KOI8-U read as KOI8-R is full of it). Ties go to the codec of the machine's ANSI code page, or its user's
-language.
+fail in a text of some length: the ten commonest Russian letters are a good share of its letters; its words are lower
+case, Capitalised or UPPER with no Latin letter inside, and a word of three letters has a vowel; and KOI8's box
+drawing is not in it (Ukrainian's KOI8-U read as KOI8-R is full of it). Ties go to the codec of the machine's ANSI
+code page, or its user's language.
 
 **`charset_normalizer`**, when installed, reads the rest. The double-byte guess wins over it (on 10 to 20 characters of
 GBK it answered cp949, cp932 or cp1006), and so does a Cyrillic one when it reads Cyrillic too; it is asked before
@@ -46,7 +46,7 @@ Measured again on made pages of 70 to 1 200 bytes (2026-12-05, `charset_normaliz
 and Arabic read right at every length; Hebrew and windows-1250 (Czech, Polish, Hungarian) from about 110 bytes.
 Still wrong: Czech and Polish in ISO-8859-2 and Turkish in either of its code pages at almost every length, the
 longest with no doubt said; a sentence under some 100 bytes in windows-1250 (said doubtful) or in Hebrew (read as
-Cyrillic, with no doubt said). `ROADMAP.md` has the mend among the planned work.
+Cyrillic, with no doubt said). The mend is planned: `ROADMAP.md`, unnamed-charsets.
 
 How a guess is shown (`url.charset`, `signals.charset_guess`, `(guessed)`, `(doubtful)`) is in
 `references/engines.md`.

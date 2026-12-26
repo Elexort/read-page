@@ -1,7 +1,7 @@
 # Agent tests: small-model agents that use the skill
 
 Read this before a stress round, a test of a wording or an injection test, and before reading their transcripts.
-`CLAUDE.md` (Tests) has the rules that bind them. The tools are in `tools/agents/`, and each prints its usage with
+`CLAUDE.md` (Rules) has the rules that bind them. The tools are in `tools/agents/`, and each prints its usage with
 `--help`. What the rounds measured is with the subject it measured: the injections in `docs/answer.md`, what a model
 is told by the MCP server in `docs/mcp.md`.
 
@@ -93,9 +93,10 @@ questionnaire on how it served them. It finds weak spots at random.
    or tables; a spreadsheet or a document file; a video's subtitles. Their fields vary: science, history, law,
    money, sport, food, software, travel, health, games, government data.
 2. They go in a file there, named for the version (`0.5.4b.md` is the second round of 0.5.4), as a numbered list:
-   `1. **Title.** The question`, a line that runs on is indented by three spaces. Publish the candidate, then:
+   `1. **Title.** The question`, a line that runs on is indented by three spaces. The round reads the candidate
+   unpacked as a user would have it, not the installed copy (`docs/release.md`, The order that has worked, 1):
 
-       python -X utf8 tools/agents/stress.py TASKS.md OUT --skill <the installed copy> [--parallel 4] [--dry]
+       python -X utf8 tools/agents/stress.py TASKS.md OUT --skill <the unpacked copy> [--parallel 4] [--dry]
 
    Each task is a session in the sandbox: web search, Read in its folder, the copy and the round's cache, and Bash
    for the copy's command on a web address. The prompt and the questionnaire are in the script, and the
@@ -199,11 +200,12 @@ least as hard on an answer as the harness was; the default answer (9 980 bytes a
 passes it whole, 34 bytes under. Its file tool reads 46 080 bytes a call; that is the harness's, not the hook's.
 
 An answer under N, or a value that names no cut, is printed as it is; `--json`, `--probe`, `--probe-units` and MCP's
-`probe` and `probe_units` are never cut. The skill does not try to see its harness's cut itself (`DECISIONS.md`).
+`probe` and `probe_units` are never cut. The skill does not try to see its harness's cut itself (`docs/answer.md`, The
+size of an answer).
 
 ## Free models, through goose
 
-Agent tests may run on free models without asking (`CLAUDE.md`, Tests). goose runs them, and their daily limits are
+Agent tests may run on free models without asking (`CLAUDE.md`, Rules). goose runs them, and their daily limits are
 small: count the calls before a run. The sandbox above holds Claude Code's agents alone: a goose agent has a shell
 with its user's rights, and only its task bounds it. So its task names the pages it reads, the rig's own or public
 ones picked for the test, and never sends it to search the web. What goose itself can refuse an agent (its

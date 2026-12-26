@@ -9,11 +9,15 @@ the top of `scripts/readpage.py` and in `scripts/budget.py`; how each step works
 
 **A read ends by 55 s** (`budget.SECONDS`), the CLI and MCP alike: MCP harnesses cancel a call at about 60 s (Codex,
 Cline, Cursor, Claude desktop), and a cancelled call returns nothing, while the skill's own deadline prints what
-arrived (`DECISIONS.md`). The deadline is a backstop, not the plan: each step keeps its own bound, a fuse against a
+arrived. The deadline is a backstop, not the plan: each step keeps its own bound, a fuse against a
 stuck tool, and takes no more than what the deadline leaves after the **tail**. The tail - the block rule, the
 pictures and the answer - always keeps 6 s (`budget.TAIL`). What arrived by the end of a step is kept. `--download`
-has no deadline and lifts the HTTP and picture bounds. `READ_PAGE_TEST_DEADLINE` shortens the deadline for the test
-suites, and the tail shrinks with it.
+has no deadline: the caller has said what to fetch, and what an agent chooses to pull is not the skill's to cap. It
+lifts the bounds of HTTP, the pictures, a PDF's tables and the office readers; yt-dlp, OCR, `pdftotext`, the
+extractors, the browser, the readers and the archive keep theirs. Nor is every transfer without a limit: one that goes
+through the `curl` program (no `curl_cffi`, an internal host, every fingerprint refused) ends at 120 s, `run()`'s
+default, and one through urllib at 10 s of silence. What the flag is to lift is undecided: `ROADMAP.md`,
+download-limits. `READ_PAGE_TEST_DEADLINE` shortens the deadline for the test suites, and the tail shrinks with it.
 
 **The harnesses' timeouts** the 55 s and `SKILL.md`'s "a timeout of 2 minutes" rest on, as read from their documents
 and forums on 2026-11-05. Such figures go stale; read them again before a change rests on them.
@@ -74,7 +78,7 @@ Each step takes the smaller of its bound and what the deadline leaves.
 | Wayback | 20 s, leaving 1.5 tails | `ARCHIVE_STEP_SECONDS` |
 | pictures | 6 s, inside the tail (about 4 s near the deadline) | `IMAGE_PHASE_SECONDS`, `IMAGE_TIMEOUT` |
 | `pdftotext`; a machine's own `pandoc`, then `markitdown` | 10 s each | `CONVERTER_TIMEOUT` |
-| the skill's EPUB, ODT and RTF readers | 10 s a read, less near the deadline | `CONVERTER_TIMEOUT` |
+| the skill's EPUB, ODT, ODS, ODP and RTF readers | 10 s a read, less near the deadline | `CONVERTER_TIMEOUT` |
 | a package's picture order | 10 s, less near the deadline | `PICTURE_ORDER_SECONDS` |
 | a PDF's tables | 10 s a read of the model's own work, within the deadline less 1.5 tails | `PDF_TABLES_SECONDS`, `PDF_TABLES_RESERVE` |
 | `--alternate` on a PDF | what the read has left | |
@@ -82,6 +86,10 @@ Each step takes the smaller of its bound and what the deadline leaves.
 | `yt-dlp` | 20 s | `VIDEO_TIMEOUT` |
 
 ## Each step
+
+**What nothing can end from outside**, for it runs in the read's own process: curl_cffi, urllib, html2text and
+`tabs.mark()` on a page under 3 MB, PyMuPDF's text, the Word, Excel and PowerPoint readers, tesserocr. Each looks at
+the clock itself, where it can.
 
 **HTTP.** There is no fixed total: a slow but moving link is not cut (at 1 Mbit/s and +300 ms a page took up to 16 s).
 A stall is cut by the connect timeout and the speed floor. What arrived is kept, with `signals.partial`.
@@ -97,11 +105,10 @@ A stall is cut by the connect timeout and the speed floor. What arrived is kept,
 - **Redirects**, inside the HTTP step: up to 8 hops, each checked by `hop_refused()`.
 
 **Extraction.** defuddle has one worker a read (`ddworker.js`), loaded while the HTTP request is in flight; it makes
-defuddle's CLI's own call, so its text is the CLI's. `page.md`, the main block and the visible length are made in
-Python beside it; readability and trafilatura run side by side in processes of their own, only when defuddle is weak
-or missing. defuddle still working
-at the deadline: `page.md` is the text (`signals.extract_late`). A process still working is killed: nothing
-in-process can hold the read. A page over 3 MB of HTML runs no article extractor (`docs/extraction.md`).
+defuddle's CLI's own call, so its text is the CLI's. `page.md`, the main block and the visible length are made in Python
+beside it; readability and trafilatura run side by side in processes of their own, only when defuddle is weak or
+missing. defuddle still working at the deadline: `page.md` is the text (`signals.extract_late`). A process still working
+is killed. A page over 3 MB of HTML runs no article extractor (`docs/extraction.md`).
 
 **Browser.** One browser, 20 s for the load and the settle rule (`settle.py`); a second browser only when the first
 fails to start, since a page one Chromium cannot render, another cannot either. A load that times out still returns
@@ -128,11 +135,11 @@ with each request. What the phase did not reach is marked `not downloaded: no ti
 **Converters.** `pdftotext`, then a machine's own `pandoc`, then `markitdown` (an office file nothing else reads): local
 converters, one try each; a hung process is killed.
 
-**The skill's EPUB, ODT and RTF readers** (`scripts/docreaders.py`): 10 s for all of a read's documents together (a
-ZIP's too), less near the deadline; none with `--download`. Their process stops reading a little before the time,
-writes what it read, and is killed at the time (`docs/documents.md`). A process start costs about 0.1 s on Windows,
-0.05 s in WSL. 68 hostile files of this kind (a few KB of EPUB, ODT or RTF each) end in 8.9 s at most. A ZIP's
-document the time did not reach, or whose reader was stopped, says so under its name.
+**The skill's EPUB, ODT, ODS, ODP and RTF readers** (`scripts/docreaders.py`): 10 s for all of a read's documents
+together (a ZIP's too), less near the deadline; none with `--download`. Their process stops reading a little before
+the time, writes what it read, and is killed at the time (`docs/documents.md`). A process start costs about 0.1 s on
+Windows, 0.05 s in WSL. 68 hostile files of this kind (a few KB of EPUB, ODT or RTF each) end in 8.9 s at most. A
+ZIP's document the time did not reach, or whose reader was stopped, says so under its name.
 
 **A package's picture order**: in the read's own process, no picture, no scan; with no time left there is no order,
 not a guess (`images_ordered` unset). How the order is read: `docs/documents.md` (A document's pictures).
@@ -195,7 +202,7 @@ a file read once stays cached. `e2h`'s busy loops hold a thread another wakes fo
 minutes against 20 s), and `e2c` runs one thread at twice a Celeron's speed. No antivirus scans, no heat limit, and the
 development machine's link. By the I/O counts below, a cold first read would take 12-81 s more on an old HDD (100
 IOPS), which would take a cold browser read past the deadline; that is not measured. A run on a real weak laptop would
-settle it (`ROADMAP.md`).
+settle it (`ROADMAP.md`, other-machines).
 
 Measured under the emulation, five reads one at a time, two and four at once, two rounds: nothing failed and nothing
 crawled under 4 GB; four reads at once held 2.1 GB of commit and 1.8 GB of RAM, the PDF layout model 1.0 GB alone, and

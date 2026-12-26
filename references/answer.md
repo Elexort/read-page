@@ -279,7 +279,7 @@ is written.
 `outside the text: 6.2 KB … - page.md` is what only `page.md` has: menus, link lists, fragments, and the site's
 chrome - a menu, a banner region, a site search, a dialog - taken from before the text's first block (`chain.tried`
 says `chrome:-N`). A site's notice is the page's text - a notice about the visitor's browser, a region labelled
-Alert - and nothing goes for being hidden: a tab's, a collapsed section's or a closed details' text is the page's,
+Alert - and this takes nothing for being hidden: a tab's, a collapsed section's or a closed details' text is the page's,
 under its marker. A video's `outside the text:` row is the uploader's description, below the transcript in `page.md`
 from the line it names.
 
@@ -373,10 +373,10 @@ is that near.
 | `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
 | `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only on the user's yes, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
-| `--download` | **no size and no time limit**: the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
+| `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
 | `--refresh` | ignore the 15-minute cache ([The cache](#the-cache)) |
-| `--dir DIR` | write the page's files to DIR instead of the cache |
+| `--dir DIR` | write the page's files to DIR, a new or an empty folder, instead of the cache |
 | `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours; `--refresh` keeps them) |
 | `--screenshots [N]` | also capture the page as images: the first N screens of a 1280x784 window (default 2, 0 = none), two glued into one 1280x1568 picture, never scaled; needs a browser; works for PDFs too |
 | `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use) and exit |
@@ -421,7 +421,7 @@ its pictures with it.
 
 ## Privacy and the network
 
-Default is sensitive: the URL never goes to a third party. Two rules decide when it may.
+Default is sensitive: the URL goes to no public reader and no archive. Two rules decide when it may.
 
 - **An internal host** - loopback, RFC 1918, link-local, IPv6 private, cloud metadata, `*.local`, or a name that
   resolves to one of those - never goes to a public reader, whatever the flags: the reader could not open it anyway,
@@ -487,7 +487,9 @@ One policy for the CLI and MCP.
   it.
 - **Every read ends by 55 s**, the CLI and MCP alike, with what it has: MCP clients cancel a call at about 60 s, and a
   cancelled call returns nothing. What arrived by then is kept: the HTTP body (`partial`), the browser's page, a slow
-  reader's text, the OCR pages that finished. `--download` has no deadline.
+  reader's text, the OCR pages that finished. `--download` has no deadline, but a transfer through the `curl` program
+  (no `curl_cffi`, an internal host, every fingerprint refused) still ends at 120 s, one through Python's own urllib
+  at 10 s of silence, and yt-dlp, OCR, the browser, the readers and the archive keep their own bounds.
 - Each step keeps its own bound inside the 55 s: HTTP until 14 s before the deadline (below 1 KB/s for 10 s in a row
   the transfer is cut, `partial`); a site's API 10 s; the browser 25 s, its page's load 20 s of it, one browser; the
   readers 20 s, 12 s each; the archive 20 s; converters 10 s; OCR 30 s for 3 pages at once; the pictures 6 s, the

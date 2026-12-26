@@ -14,7 +14,7 @@ step's, is in `docs/deadline.md`; the versions `--setup` pins, and the figures m
 EPUB (`application/epub+zip`) and ODT.
 
 A file on this machine is read by `read_local_file()` and goes through the same converters, with no network step.
-`DECISIONS.md` has why MCP's `read` opens only the skill's own folders.
+Why MCP's `read` opens only the skill's own folders is in `docs/mcp.md` (Protocol notes).
 
 **A document behind a browser step** (`browser_step()`). An address that looks like a document and answers with a
 page of a few words and a script - PMC's supplementary PDFs answer "Preparing to download ...", a proof of work the
@@ -64,7 +64,7 @@ it are below, in [Why no markitdown and no pandoc](#why-no-markitdown-and-no-pan
 PyMuPDF's text has a table one cell a line, and a reader has to guess which number belongs to which row. The pages
 that look like they hold a table go to pymupdf4llm's layout model (`scripts/pdftables.py`), and its tables stand in
 place of the blocks they cover; the rest of the page is PyMuPDF's text. `READ_PAGE_SKIP=tables` turns the step off.
-`DECISIONS.md` has why this model on every read.
+It runs on every read, for nothing lighter that was measured reads a table (Measured, below).
 
 ### Which pages are asked
 
@@ -150,7 +150,7 @@ and 13 of 21; on the papers, whose numbers are widely quoted, the first was righ
 
 `PDF_TABLES_SECONDS` (10) a read, all its PDFs together (the PDF, the PDFs of a ZIP, an archived copy), of the model's
 own work: the step's seconds, its processes side by side, so two processes in them do twice the pages.
-`DECISIONS.md` has why its own work and not all the time the read has left.
+All the time the read has left was tried in its place and turned down: a PDF of 200 pages took 24 to 26 s.
 
 - **The pace.** Each process says its pace every `pdftables.TICK` (0.5 s) and with every answer: its seconds at work,
   less those it waited for a page, over its CPU seconds, one CPU second a second at most however many threads spent
@@ -172,7 +172,9 @@ own work: the step's seconds, its processes side by side, so two processes in th
   thread's own cycles with its power throttling off, against the fastest of five on the slower CPU of the processes'
   class they were on least. An i7-12700K's E-core takes 2.0-2.5 times a P-core's time; a run that shares its core with
   other work, which the pace counts already, does not move it, nor other work on half the P-cores; with every P-core
-  thread busy it reads about 1.1. `DECISIONS.md` has why the read does not opt out of the throttling.
+  thread busy it reads about 1.1. The read does not opt out of the throttling, for the user's foreground program keeps
+  the fast cores: it takes a slower read for more tables (GPT-3's, another app in the foreground: 44 tables in 16.9 to
+  17.4 s, against 17 in 12.9 to 13.1 s when one process did them).
 
 ### How many processes
 
@@ -190,8 +192,9 @@ page order, `PDF_TABLES_AHEAD` (2) pages sent before their answers so a process 
   what it reserves (its private commit). The commit limit, past which every program's allocations fail, is the
   danger, so the pagefile is counted as it is now, never as it might grow. All of it within a job's or a cgroup's
   room, the smallest up the cgroup tree (`scripts/hostmem.py`, the standard library alone). Windows answers for the
-  read's own job, not for one around it; a job that holds each process to less than one model process takes starts
-  none, and a job's figure that does not answer is traced.
+  read's own job, not for one around it, and in the environment every read has a job of its own (`docs/setup.md`, A
+  read's start), so a limit that a sandbox around it sets is not seen there; a job that holds each process to less
+  than one model process takes starts none, and a job's figure that does not answer is traced.
 - **What a process takes**: `TABLES_PROC_RAM` and `TABLES_PROC_COMMIT`, 512 MB of each (640 MB of commit on Linux,
   which charges a process's private writable mappings, touched or not: 554 MB of VmData at GPT-3's last table page
   with 8 onnxruntime threads), or its own figure where that is larger. One that has laid a page out has the rest still
@@ -223,14 +226,19 @@ the four slow cores, and on the Celeron's budget the paper's read 27.9-35.8 s ag
 spread), all their tables laid out; the job's commit 1.0-1.6 GB of 4. A process start costs 0.15-0.22 s on a 20-core
 Windows machine beside the model's own load of 0.7-0.8 s.
 
-`DECISIONS.md` has why processes are counted by logical CPUs, and what was tried and not taken.
+Processes are counted by logical CPUs, not by physical cores: by the cores (3 processes of 2 threads on four cores
+with HT) GPT-3's 33 pages took 11 % longer than by logical CPUs (7 of 1 thread), and 200 pages of a datasheet 39 %
+longer. A short PDF is no special case. Tried and not taken: an optimized model saved to disk, a stricter test before
+the model, int8 weights, and onnxruntime's arena (9 % faster, twice the memory).
 
-## A PDF read window by window, and the hybrid read: both shelved
+## A PDF read window by window: turned down; the hybrid read: shelved
 
 The first was measured to bring a table-heavy PDF's first answer sooner; the second was found feasible, and its
-gain is an estimate. Neither is in the skill (`DECISIONS.md`, a
-speed-up costs no quality; `ROADMAP.md`, Ideas). The window read's code, text in pictures with it (`docs/ocr.md`), is
-the branch `keep/window-hybrid-base`; the test of a detached helper on GitHub's runners is the branch `ci-detach`.
+gain is an estimate. Neither is in the skill. The window read was turned down: it made tables worse and moved lines of
+`content.md` after the first answer, so that an outline's line numbers were no longer true, and a read to the end took
+longer. Whether the hybrid read is worth its price is a hypothesis to check (`ROADMAP.md`, check-hypotheses). The
+window read's code, text in pictures with it (`docs/ocr.md`), is the branch `keep/window-hybrid-base`; the test of a
+detached helper on GitHub's runners is the branch `ci-detach`.
 
 **The window read** laid out only the pages an answer printed, the others as later answers reached them. Measured on
 2026-12-01 against the read of every page, on six text PDFs, a fast machine, `e4` and an emulated Celeron
@@ -260,7 +268,8 @@ Measured for it on 2026-12-01:
   has none.
 - **The file while it is not whole.** 44 sandboxed Haiku agents, two made PDFs of 19 pages with the asked cell on page
   17 or 18, the file held back 8 or 20 s: none left the skill, whether the first answer named the file as today, named
-  no file until it was whole, or named a stub (`DECISIONS.md`). Naming no file cost a wait inside a call that does
+  no file until it was whole, or named a stub. A stub is out all the same: agents wasted reads on it or never saw it
+  (`docs/answer.md`, The lines around the text). Naming no file cost a wait inside a call that does
   work. The one failure in each of the two new arms had one cause: a sandbox refused the agent's `grep`, it took
   that for every command refused, and never ran the one under `next:`. A first answer that names no file needs
   `--json` to wait too (of 16 agents, 2 looked for the folder through it and 1 by a guessed path), the command
@@ -274,7 +283,8 @@ Measured for it on 2026-12-01:
 Owed before a helper is switched on, for the CLI and for MCP: tests that every printed answer is wholly laid
 out, that no printed line number goes stale, and that the final `content.md` is byte for byte the read of every
 page's; agent rounds on jumping from an outline row with no line number, and in a sandbox that allows the skill's
-command alone. A helper that outlives its read reverses `DECISIONS.md`'s "none of its workers outlives it". Over MCP
+command alone. A helper that outlives its read reverses the rule that no worker of a read does (one left behind
+crashed the interpreter's exit on Windows). Over MCP
 the server would keep the read's child until its piece is done, the child dying with the server.
 
 ## `--alternate` on a PDF
@@ -296,6 +306,9 @@ s. Four reads of GPT-3 at once on two slow cores (0.9 s a page and more) laid ou
 26-27 of its 75 pages each in 50 s with calls of ten.
 
 ## The office readers
+
+A table of these three comes as rows of cells joined by ` | `, where a page's, a PDF's and one from the skill's own
+readers is a Markdown table: no reason is known, and one form for all is undecided (`ROADMAP.md`, table-form).
 
 `office_fast()` feeds the bytes to python-docx, openpyxl or python-pptx (the libraries check the file's extension,
 and the download is `raw.zip`).
@@ -369,7 +382,7 @@ government workbooks' text boxes as paragraphs, a comment of 45 words on why a s
 
 ## Why no markitdown and no pandoc
 
-`DECISIONS.md` has the decision; these are the measurements, for a change that would bring either back.
+`--setup` installs neither; these are the measurements, for a change that would bring either back.
 
 **markitdown.** On 12 EPUBs (Standard Ebooks' Pride and Prejudice, Frankenstein, Sherlock Holmes and Alice; IDPF's
 EPUB 3 samples Moby-Dick, The Waste Land, a children's book, Accessible EPUB 3, A Shared Culture; Pro Git; a Russian
@@ -517,8 +530,7 @@ first: 10 % -> 54 %). Through the CLI, 45 real cuts are `ok` 42 times, 16 before
 - `zip_images()` reads a package's media (`word/media/...`, `.../images/...`) into `img/`: copies once (the same
   declared size and CRC is not unpacked again), a picture of 2 x 2 pixels or less dropped, `PAGE_LIMIT` (250 MB) of
   pictures an archive, every byte read counting, kept or not (40 copies of a 63 MB picture in 2.5 MB of EPUB were each
-  unpacked and hashed, and so was a counter pixel that is a gigabyte of zeros). Its docstring still says no markers
-  appear in the text: they do, by `doc_pictures()`.
+  unpacked and hashed, and so was a counter pixel that is a gigabyte of zeros).
 - **Where the markers stand**: `doc_pictures()` puts a picture's marker where the text names it (`![](word/media/
   image1.png)` from `office_fast()`, an EPUB's or an ODT's `![alt](path)` from `docreaders.py`, an RTF's
   `rtf-pict-NNNN`), and lists the others after the text in document order (`images[].in`: `list`). A picture left out

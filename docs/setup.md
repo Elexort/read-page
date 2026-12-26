@@ -14,16 +14,33 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
   marks (`SETUP_MARKS`: `setup.json`, `setup.state`, `setup.lock`, `setup-detail.log`), and never a drive's root or the
   home folder itself. Any other is refused, named, with an empty folder or the default proposed, before anything in it
   is touched. The end of a `--setup` deletes in its folder what it no longer uses (the environments, Pythons and
-  Nodes of before), and a home folder's `envs/`, `node/` and `python/` were once taken for its own.
+  Nodes of before), and a home folder's `envs/`, `node/` and `python/` were once taken for its own and deleted.
 - **At most 120 characters on Windows** (`WIN_HOME_MAX`). Windows refuses a DLL that carries a manifest - every `.pyd`,
   curl_cffi's and tesserocr's libraries - by a path over 250 (`WIN_DLL_PATH_MAX`; WinError 206, measured). The
   environment's deepest, curl_cffi's libcurl-impersonate, lies 116 inside the folder (`ENV_DLL_DEPTH`), and 14 are
   left for pins that move it (`DLL_DEPTH_MARGIN`). `--setup` refuses a longer folder before it makes or fetches
-  anything, and says how long it is.
+  anything, and says how long it is. No 8.3 short name stands in for it: a volume may make none, and every launcher
+  would have to name the home the same short way.
 - **Not AppData on Windows.** A packaged app (MSIX; Claude's desktop app is one) gets a private copy of whatever its
   processes write there, so an environment an agent built inside such an app did not exist for a terminal or for the
   next agent ("not set up" in that agent's shell, every read in the machine's Python), and its files were slow to
   reach (a stat 372 us against 49 in the home folder).
+
+## What stands in the skill's folder, and what is installed
+
+- **What a user installs is the skill alone** (`main`), and a read writes nothing into its folder: some harnesses list
+  every file of a skill's folder to the agent at each load. A development copy had 483 files, `main` about 30.
+  Compiled Python goes to the environment or the temp folder for the same reason.
+- **Few files is the aim, and no module is merged for it.** No agent in 44 sessions called anything but
+  `readpage.py`, and one file in place of the engine's modules would save some 500 tokens of a listing.
+- **Better that no package is shipped inside the skill**: what is needed is added to `--setup`, and a compromise may be
+  weighed case by case. `--setup` fetches each package from its own source under its own licence (html2text is
+  GPL-3.0+, PyMuPDF and pymupdf4llm AGPL-3.0). Shipped inside, they would make the project their distributor, need a
+  wheel for every OS, CPU and Python, about 0.5 GB in all, and wait for the project's releases with their security
+  fixes.
+
+Both - one large file or modules, and what may be shipped inside - are to be thought over anew: `ROADMAP.md`,
+skill-folder.
 
 ## What it installs, in order
 
@@ -31,7 +48,8 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
    download, the uv on `PATH` is used and named as a problem, with its version. pip, used only when pypi.org gives no
    uv, runs `--isolated` with uv's index.
 2. **CPython** (`PYTHON_VERSION`) from python-build-standalone, through uv (`--no-bin --no-registry`: nothing outside
-   the folder).
+   the folder). Where it does not download, this machine's own Python, 3.11 or newer, is the base, and the report
+   says so.
 3. **A venv** `envs/py<version>-<lock hash>` with the packages of `scripts/setup-lock.txt`, each file pinned by SHA256
    (`tools/setup_lock.py` writes the lock with `--generate-hashes`):
    - The whole set goes in one `uv pip install -r` of the lock, under `--require-hashes`, which refuses a package the
@@ -41,7 +59,8 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
      only: a package with no wheel for the machine is left out and named.
    - Where the whole install fails, the top packages (`TOP`) go one at a time, each as `name==<its pin>` with `-c` the
      lock, under the same flag (Platform floors, below).
-   - **yt-dlp** is not pinned: the newest release that has been out three days by pypi.org's dates
+   - **yt-dlp** is not pinned, for sites change under it from week to week: the newest release that has been out three
+     days by pypi.org's dates
      (`docs/pins.md`). yt-dlp and what it brings in beyond the lock go in by exact versions with `--require-hashes`
      too, pypi.org's digests for those and the lock's for the rest. Where pypi.org does not answer: `--verify-hashes`,
      so the lock's packages in its tree keep their hashes and yt-dlp, which floats, is not refused for having none.
@@ -51,7 +70,8 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
    saves 33-53 MB of download and 90-180 MB on disk: nodejs.org's archive is 36.0, 55.6, 55.4 and 50.6 MB against
    npm's tarball of 2.9, and its Node and npm take 102, 192, 189 and 188 MB on disk against npm's 11.7 - nothing at
    all once defuddle is installed. Playwright's Node lags nodejs.org's own, so a Node security release comes with a
-   move of the Playwright pin.
+   move of the Playwright pin. nodejs.org's Node, the fallback below, is also the way back if a security fix that
+   matters to what this Node runs (defuddle on fetched HTML, yt-dlp's solver) is ever months late.
    - Where there is no such Node (musl has no Playwright wheel; a wheel may lack its driver): Node (`NODE_VERSION`)
      from nodejs.org, checked against its archive's SHA256 (`NODE_SHA256`). A mirror (`NODEJS_ORG_MIRROR`) serves the
      archive, never its checksum.
@@ -66,7 +86,8 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
      elsewhere, the command in its `node_modules/.bin`, which `setup.json` names as `npm_bin`.
    - Measured: 2.6-3.2 s from an empty cache, against the global install's 3.5-3.7, the same 27 versions.
 6. **Playwright's `chromium-headless-shell`** (`BROWSER`), with `PLAYWRIGHT_BROWSERS_PATH` the folder's `browsers`. It
-   is installed even where Chrome or Edge is on the machine (`DECISIONS.md`).
+   is installed even where Chrome or Edge is on the machine, 120 MB: the same engine on every machine, and a headless
+   shell renders a text sooner than a full Chrome (`docs/fetching.md`, Which browser).
 7. **The OCR packs** of tessdata_fast 4.1.0 (`TESSDATA_URL`): the default packs (`ownenv.OCR_DEFAULT_PACKS`, 53.7 MB
    with `osd`; which, and why, is in `docs/ocr.md`), the packs of the user's own languages and `osd`, plus what
    `--setup --ocr-langs` names, kept in `setup.json` as `ocr_named` for the next run (`READ_PAGE_OCR_LANGS` set for the
@@ -75,7 +96,7 @@ and `README.md`; what CI's real install runs is in `docs/ci.md`.
 8. **A check of every engine** on a sample: the imports, defuddle on a page, the browser on a page, OCR of a rendered
    line. Only the check's engines answer side by side; the steps before it run one after another.
 
-No pandoc and no markitdown: the skill's own readers read EPUB, ODT and RTF (`docs/documents.md`).
+No pandoc and no markitdown: the skill's own readers read EPUB, ODT, ODS, ODP and RTF (`docs/documents.md`).
 
 **Why tessdata_fast.** tessdata_fast against tessdata_best and the standard tessdata, through tesserocr, on 60 readings
 of English, Russian and mixed text in three fonts and two sizes, clean and as a poor scan: clean CER 0.19 / 0.48 /
@@ -221,13 +242,13 @@ Where the installers fetch from can be redirected - by variables, a `uv.toml`, a
   said, nothing touched (`link_gone`).
 - **What is not looked at.** A home under the profile is taken for the user's alone, by where it stands. The folders
   above the home are not looked at: one another account owns, or may delete what is in, would let it swap the home for
-  its own (the profile and a drive's root let no one do that). Both wait in `ROADMAP.md`.
+  its own (the profile and a drive's root let no one do that). Both wait in `ROADMAP.md`, other-machines.
 - **POSIX.** A home that belongs to another user is refused before anything is touched, and one that group or others
   may write in is made 0700, and said (`others_home`, `secure_home_posix`); the environment's bytecode folder in it is
   refused for that very reason. On macOS an ACL entry that lets others write, which the mode leaves in place, is not
-  looked at (`ROADMAP.md`). On a POSIX mount with no Unix modes (WSL's `/mnt/c`, exFAT) every folder looks writable by
-  all, so the home's mode is said there, not mended, and the environment's bytecode folder fails its check: the temp
-  folder's is used then (reads had run with no bytecode, 0.25 s more each).
+  looked at (`ROADMAP.md`, other-machines). On a POSIX mount with no Unix modes (WSL's `/mnt/c`, exFAT) every folder
+  looks writable by all, so the home's mode is said there, not mended, and the environment's bytecode folder fails its
+  check: the temp folder's is used then (reads had run with no bytecode, 0.25 s more each).
 
 ## Platform floors
 
@@ -249,7 +270,9 @@ and what still reads. A bare Linux's missing system libraries of Chromium are na
   starts (so everything the read starts is born inside it, nested inside a harness's job where there is one), its exit
   code passed on. Inside it the venv's `Scripts` or `bin`, Node and the npm prefix come first on `PATH`, with
   `PLAYWRIGHT_BROWSERS_PATH` and `READ_PAGE_TESSDATA` set. The environment is the skill's own Python, entered by
-  running again under it, not a path added to the caller's (`DECISIONS.md`).
+  running again under it. Not a venv of the caller's Python: the pinned engines need 3.11 or newer, and a venv dies
+  with its base. Not its packages put on `sys.path`: the caller's packages and the modules already imported would mix
+  with them.
 - **Measured on Windows**, the environment in the home folder: `--version` 0.18 s in the machine's Python, 0.24 s in the
   environment's, 0.34 s through the hop; 0.29 and 0.40 s while the environment was under AppData, inside a packaged
   app's private copy, where full reads of 8 local corpus pages were p50 1.38 -> 1.49 s.
@@ -284,7 +307,7 @@ of OCR data in all, by the lock's sizes).
 (pymupdf-layout 43, numpy 13, onnxruntime 11, sympy 6, networkx 2) 77 / 83; playwright 39 / 48 / 43; Python 22 / 36 /
 26; pymupdf 20 / 26 / 24; tesserocr 23 / 6 / 4; uv 16; the rest under 8 each. Measured with the engines of that day, when
 `--setup` also fetched pandoc (41 / 35 / 26) and nodejs.org's Node (38 / 58 / 53), which it no longer does. The layout
-set's 77-83 MB is the price of keeping a PDF's tables on (`DECISIONS.md`).
+set's 77-83 MB is the price of keeping a PDF's tables on (`docs/documents.md`, A PDF's tables).
 
 **One download at a time.** The steps run one after another; only the check's engines answer side by side. Branches
 side by side were built and measured from nothing into fresh folders: 62 and 68 s against 68 and 65 one after another,
@@ -292,4 +315,4 @@ in WSL 83 against 79 - no gain, so not kept. The link is the limit: 9 MB/s, no f
 the ~65 s, ~48 are downloads (430 MB) and ~18 the local work (unpacking Node and the browser, npm's small files, the
 venv, the check), and the branches only shared the link - the engines took 59 s instead of 26 beside the browser's
 download. Overlapping each step's local work with the next download is another design, measured on weak machines and
-put off (`ROADMAP.md`).
+put off (`ROADMAP.md`, parked-ideas).

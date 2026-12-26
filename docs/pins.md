@@ -18,16 +18,18 @@ Every version `--setup` installs is pinned, yt-dlp's apart, and a pin moves only
   them how many it starts) was measured with the onnxruntime, pymupdf4llm and pymupdf-layout of the lock
   (`TABLES_PROC_MEASURED`; Linux's commit by a process's VmData, in a Linux environment of the lock's). When one of
   those pins moves, measure the figures again and move their versions: `tests/environment.py` fails until then.
-- yt-dlp alone is not pinned. `--setup` takes the newest release that has been out three days by pypi.org's dates,
-  never older than the one installed; it and what it brings in beyond the lock are installed by exact versions held
-  to pypi.org's SHA256 (`ytdlp_plans`). Where pypi.org does not answer, the index's dates decide: one
-  `--exclude-newer` for the whole tree, and the lock's packages let through.
+- yt-dlp alone has no pinned version. Playwright's browser has one, by the Playwright pin, but no hash
+  (`docs/setup.md`, What is fetched, and how it is checked). For yt-dlp `--setup` takes the newest release that has
+  been out three days by pypi.org's dates, never older than the one installed; it and what it brings in beyond the
+  lock are installed by exact versions held to pypi.org's SHA256 (`ytdlp_plans`). Where pypi.org does not answer, the
+  index's dates decide: one `--exclude-newer` for the whole tree, and the lock's packages let through.
 - No source of `--setup` is used in plain http (`READ_PAGE_ALLOW_HTTP` names an intranet host that may be).
 
 ## The frame fold
 
-The fold that finds a page's fake frame line (`answer.frame_shadow`) is shipped as data, `scripts/framefold.txt`, so
-it is the same on every Python. After changing its rules (`answer._frame_fold`, `_fold_rule`, `_LOOKALIKES`), or
-when a newer Python carries a newer Unicode, run `tools/frame_fold.py` on the newest Python at hand and commit the
-file with the change. `tests/contract.py` fails while the file is not made of the rules as they stand, and compares
-it whole on a Python of the file's Unicode (17.0: Python 3.15).
+The fold that finds a page's fake frame line (`answer.frame_shadow`) is shipped as data, `scripts/framefold.txt`, so it
+is the same on every Python. The file is made by `tools/frame_fold.py` alone, never edited by hand. After changing its
+rules (`answer._frame_fold`, `_fold_rule`, `_LOOKALIKES`), or when a newer Python carries a newer Unicode, run
+`tools/frame_fold.py` on the newest Python at hand and commit the file with the change. `tests/contract.py` fails while
+the file is not made of the rules as they stand, and compares it whole on a Python of the file's Unicode (17.0: Python
+3.15).

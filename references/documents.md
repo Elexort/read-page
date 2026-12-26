@@ -235,7 +235,7 @@ table of contents alone: with no member in `not_whole`, it is all there); `parti
 arrived; `lost_strings`.
 
 **Its status.** A cut or damaged archive whose whole members hold under 40 words of their own is `error` - or
-`too_large`, when it was still arriving as its time ran out: `--download` has no time limit. More is `ok`. The
+`too_large`, when it was still arriving as its time ran out: `--download` has no deadline. More is `ok`. The
 skill's markers, a picture's marker and the list of pictures are not the document's words. The advice says
 how much was read - or that the whole members gave no text - and what gets the rest: a whole copy of a file on this
 machine; `--refresh` for a server's (the same bytes come back while the server's copy is cut); nothing when only its

@@ -51,7 +51,8 @@ character looked at once (a Cyrillic page of 6 000 characters takes 4 ms):
 A page read as a legacy code page in WinAnsi is decoded again (`pdf_recode`) where the skill's own decoding of a page
 whose encoding is not said (`intl.guess`) is sure of it - a close call counts only where the two readings agree, as
 KOI8-R and KOI8-U do on Russian - and its marker says `its text layer read again as <codec>`. MuPDF already maps a
-font's glyph names. Mending a font from its own cmap was not built (`DECISIONS.md`).
+font's glyph names. Mending a font from its own cmap was not built: it would have mended neither real case, and ftfy
+mended none of them either.
 
 **Then OCR.** The first `OCR_MAX_PAGES` (3) of the other pages, scans and broken layers together, in page order, are
 rendered and read side by side by `ocr_pages()`. A page's reading becomes its text when it has `PDF_SCAN_WORDS` (10)
@@ -69,14 +70,15 @@ page broken.
 
 ## Rendering
 
-A page is rendered at `OCR_RENDER_DPI` (150; `DECISIONS.md`), about 33 ms and 18 KB a page, or at fewer dots an inch
-where it would be over `OCR_RENDER_PIXELS` (25 million: `render_dpi`). PDF allows a page of 200 x 200 in, 30 000 x
-30 000 pixels at 150 dpi, 2.7 GB in the read's own process; it is rendered at 25 dpi, an A0 drawing at 127.
+A page is rendered at `OCR_RENDER_DPI` (150, for OCR and for a model that looks: OCR was worse at 300, below, and an
+MCP picture is held to 1 568 px anyway), about 33 ms and 18 KB a page, or at fewer dots an inch where it would be over
+`OCR_RENDER_PIXELS` (25 million: `render_dpi`). PDF allows a page of 200 x 200 in, 30 000 x 30 000 pixels at 150 dpi,
+2.7 GB in the read's own process; it is rendered at 25 dpi, an A0 drawing at 127.
 
 The same pages read at 300 dpi and at the scan's own resolution (77-295 dpi), 92 real pages and 36 turned copies:
 32.9 % CER at 150, 35.7 at 300, 34.8 at their own; 41 pages worse at 300 and 29 better; the same CPU time a page
 (4.3-4.4 s), a quarter more memory at 300 (498 -> 620 MB at the peak). Fraktur alone gains, 27.8 -> 16.2 % at 300
-(`ROADMAP.md`).
+(`ROADMAP.md`, ocr-reading).
 
 tesserocr is given a rendered page by its path where the path is ASCII and the page is not turned (`_tess_page`), so
 the page keeps the resolution its file says. Otherwise the page goes as a picture with its resolution given
@@ -102,13 +104,13 @@ The pages of a scan are read side by side, a thread a page (three took 1.3-1.5 s
 row), within `OCR_TIMEOUT` (30 s) as the read's deadline allows. A page that did not finish is named in the text
 (`[page N: OCR did not finish in S s]`) and in `signals.ocr_timeouts`; the others are kept.
 
-For a read past `OCR_MAX_PAGES` (`ROADMAP.md`), measured on 2026-12-01: pages read side by side share one engine, and
-1 to 8 pages at once peaked at about 180 MB. A scanned page at 150 dpi took 0.22 s to recognise at the median with the
-English pack (1.38 s at most) on 161 pages, 1.15 s (2.22) on 47 under an emulated Celeron. Tesseract's layout analysis
-alone (`AnalyseLayout()`, no recognition, 0.09 s a page) foretold the lines the read writes on 153 of the 161 pages;
-of the 8 misses, 7 were an old dictionary's dense pages with 1 to 32 lines more, and one page had a line fewer.
-Lines reserved ahead would still move on about one page in twenty, so a read on past three pages that moves no
-line would append a scan's pages in order.
+For a read past `OCR_MAX_PAGES` (`ROADMAP.md`, ocr-reading), measured on 2026-12-01: pages read side by side share one
+engine, and 1 to 8 pages at once peaked at about 180 MB. A scanned page at 150 dpi took 0.22 s to recognise at the
+median with the English pack (1.38 s at most) on 161 pages, 1.15 s (2.22) on 47 under an emulated Celeron. Tesseract's
+layout analysis alone (`AnalyseLayout()`, no recognition, 0.09 s a page) foretold the lines the read writes on 153 of
+the 161 pages; of the 8 misses, 7 were an old dictionary's dense pages with 1 to 32 lines more, and one page had a
+line fewer. Lines reserved ahead would still move on about one page in twenty, so a read on past three pages that
+moves no line would append a scan's pages in order.
 
 ## The packs `--setup` fetches
 
@@ -147,7 +149,7 @@ Indonesian 0.2. A Latin-script pack buys the accents; another script's pack buys
 
 ## How a scanned page's packs are chosen
 
-`ocr_pages()` reads each page with the packs of its own script, never with every pack at once (`DECISIONS.md`). For
+`ocr_pages()` reads each page with the packs of its own script, never with every pack at once. For
 each page, while the page's time allows another reading (`room()`), and with tesserocr unless said otherwise:
 
 1. **OSD** (`osd`, `PSM.OSD_ONLY`, where the `osd` pack is here) names the page's script with its confidence, and its
@@ -220,11 +222,11 @@ first. An SVG drawing gives its `<text>` elements (`svg_text`), read, not recogn
 ## Text in pictures beside their markers: built, not merged
 
 Built with the window read and never merged (the branch `keep/window-hybrid-base`; `docs/documents.md`; `ROADMAP.md`,
-Ideas): a picture an answer prints that looks like text is read by OCR within a time budget, and its text stands under
-its marker, labelled `recognized by OCR, may be misread`. A picture looks like text by its size, a ground that covers
-30 % of it or more and 16 colours that cover 85 % or more, or three of its 3 x 3 tiles that do (4.4 ms a picture). Of
-169 labelled pictures of saved pages, text stood for each of the 9 pictures of text and for none of the 125
-with no text. Measured on 2026-11-30, and the cost on the two days after:
+ocr-reading): a picture an answer prints that looks like text is read by OCR within a time budget, and its text stands
+under its marker, labelled `recognized by OCR, may be misread`. A picture looks like text by its size, a ground that
+covers 30 % of it or more and 16 colours that cover 85 % or more, or three of its 3 x 3 tiles that do (4.4 ms a
+picture). Of 169 labelled pictures of saved pages, text stood for each of the 9 pictures of text and for none of the
+125 with no text. Measured on 2026-11-30, and the cost on the two days after:
 
 - **What a model gains.** 14 questions on pictures' words, 6 on saved pages and 8 on made ones, each asked of Haiku
   three times over each arm's answer and scored blind: 2 right of 42 without the pictures' text, 33 with it, and no
@@ -324,7 +326,8 @@ Arabic pages read before `ara` was among the packs: English's 82-84 %, 15-31 % w
 - **Turned.** On the 42 copies OSD was right 37 times, at 3.6-22 (34 from 5.0: English, French, Spanish, Portuguese,
   Arabic, Greek, Thai, Chinese, Japanese, Korean, Russian), and named a wrong turn only under 3.7. Of 278 upright
   pages it named a turn for 11, under 3.3 but for two pages of the Fraktur magazine (6.9, 9.4), and asked again of
-  them turned, it was as sure they were upright (10.0, 6.8). The reading tells: those two read at 50 and 51 as they
+  them turned, it was as sure they were upright (10.0, 6.8), so it is not asked again to confirm a turn. The reading
+  tells: those two read at 50 and 51 as they
   lay and at 33 and 29 turned, while a turned copy reads turned at 64-93. Left turned wrong or not at all: one hard
   page's copies (OSD wrong every way), a Russian page's (3.6-4.6) and two of a Korean one's.
 - **Vertical.** Tesseract's own layout finds the columns written top to bottom whatever pack reads the page (0.83-1.00

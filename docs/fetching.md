@@ -18,7 +18,7 @@ A read fetches a page through the first of three channels that is installed:
 
 An internal host never goes to a third party and never gets TLS impersonation: plain curl fails fast there, and a
 fingerprint is pointless (`_fetch_once`, `host_is_private`). A certificate the machine does not trust is tried once
-more unverified, for a public address alone, and `signals.tls` says so (`DECISIONS.md`).
+more unverified, for a public address alone, and `signals.tls` says so.
 
 ## TLS fingerprints
 
@@ -33,7 +33,7 @@ amazon, booking, zillow, walmart, tiktok, instagram, cloudflare docs, pypi), a 2
 | `chrome124` | 10/14 | old but still accepted by npm and medium |
 | `firefox135` | 9/14 | amazon passes only with Firefox 135-147 |
 | `firefox155` | 11/14 | fails glassdoor and amazon |
-| `chrome136`-`chrome152`, `edge101` | 8-9/14 | rejected by npm and medium |
+| `chrome136`-`chrome152` but 151, `edge101` | 8-9/14 | rejected by npm and medium |
 | `chrome` (alias of the newest) | 1/14 | the freshest profile is the first one blocked |
 
 **The rotation** (`IMPERSONATIONS`, `impersonations()`): `chrome151 -> firefox135 -> safari184 -> chrome124`, and on
@@ -64,15 +64,18 @@ Two rules, from the measurement and from the curl_cffi FAQ:
 wait for itself and hold the read for good. In 0.12 to 0.14 a streamed request whose transfer has already ended runs
 its clean-up at once in the caller's thread, and the clean-up waits for the headers, which only that thread marks
 afterwards (one hang in 45 runs of `tests/sources.py` under 0.13, and CI's job on Python 3.9, whose newest is 0.13).
-`DECISIONS.md` has why no other mend was taken. The HTTP step then reads as with `curl` alone, and `--caps` and the
-answer's `improve:` say why. 0.15 needs Python 3.10; `--setup` installs 0.17. The version is the metadata's beside the
-package the read imports (`dist_version`): a `.dist-info`'s name, an `.egg-info`'s, the `Version` of one whose name
-has none, the lower where two stand there. One whose version none of that tells is passed over too, named "(its
-version unknown)" (`CFFI_UNKNOWN`).
+Turned down in its place: a request without streaming, which keeps nothing of a slow or broken transfer, holds up to
+250 MB and cannot `--download`; and an executor of the skill's own, which the library takes only through a private
+attribute. The HTTP step then reads as with `curl` alone, and `--caps` and the answer's `improve:` say why. 0.15 needs
+Python 3.10; `--setup` installs 0.17. The version is the metadata's beside the package the read imports
+(`dist_version`): a `.dist-info`'s name, an `.egg-info`'s, the `Version` of one whose name has none, the lower where
+two stand there. One whose version none of that tells is passed over too, named "(its version unknown)"
+(`CFFI_UNKNOWN`).
 
 ## Redirects
 
-Both HTTP tiers follow redirects **by hand** (`allow_redirects=False`, `--max-redirs 0`), up to 8 hops
+All three HTTP tiers follow redirects **by hand** (curl_cffi with `allow_redirects=False`, curl without `-L`, urllib
+with `_NoRedirect`), up to 8 hops
 (`MAX_REDIRECTS`), so that `hop_refused()` can stop every hop that is not http(s), or that would take a public page
 into the local network (`host_is_private()`: the host literal, an internal name, or the addresses the name resolves
 to). curl also gets `--proto =http,https --proto-redir =http,https`. How a redirect's `Location` bytes go on is in
@@ -100,7 +103,7 @@ screenshots tries them (a text-only render's order is below the table):
 | Chrome, Edge (stable) | `channel=chrome`, `channel=msedge` |
 | Brave, Vivaldi, Opera, Opera GX (Windows), Yandex; a Chromium (macOS, Linux); snap and flatpak builds (Linux) | `executable_path` |
 | Chrome and Edge beta, dev and canary (Windows' `Chrome SxS` and `Edge SxS` folders hold the canaries; macOS has Chrome's beta and canary) | `channel=chrome-beta` and the like |
-| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`), which stands before that Chromium: a download folder's names are read in reverse order (`ROADMAP.md` has it as a defect) | `executable_path` |
+| Playwright's or Patchright's bundled Chromium; on macOS Playwright's WebKit (`playwright install webkit`, `pw.webkit`), which stands before that Chromium: a download folder's names are read in reverse order (a defect: `ROADMAP.md`, pick-rule-and-small-fixes) | `executable_path` |
 | Playwright's `chromium-headless-shell` (`--setup` installs it) | `executable_path` |
 | Firefox, Safari | not used: no DOM dump in headless |
 
@@ -115,13 +118,16 @@ shell first: on the 67 sites below the shell read the same text and met the same
 screenshot render keeps the table's order: a full Chrome (or Edge) in a 1280x784 window with reduced motion.
 
 A browser read's `page.md` is html2text's Markdown of the **visible** DOM (`checkVisibility`): headings, links,
-pictures, tables and code survive, and what the page hides stays out. The browser closes in its own thread while the
-text is extracted.
+pictures, tables and code survive, and what the page hides stays out, but for what its main content folds away: tab
+panels, `<details>`, collapsed regions (`docs/tabs.md` has their markers). The browser closes in its own thread while
+the text is extracted.
 
 Without Playwright or Patchright, or with `READ_PAGE_SKIP=playwright`, Chrome's own `--dump-dom` reads the page (15 s,
 `--virtual-time-budget=8000`, a throwaway `--user-data-dir`).
 
 ### When a page is done (`scripts/settle.py`)
+
+Waiting is automatic, and there is no selector, wait or request parameter: the caller does not know the page either.
 
 The rule was measured on 67 sites (single-page apps, walls, heavy news and shop pages), on a fast machine and on an
 emulated Celeron: each load was watched for 20-25 s, and the text at each candidate rule's stop was compared with the
@@ -152,7 +158,7 @@ emulated Celeron it lost 3 of 67: a bot check that loops, Airbnb still growing a
   0.6-1.2 s on a fast machine and 2.4-3.4 s on a weak laptop for three extractors to find nothing); an empty mount
   node or a "Loading..." placeholder; a wall with under 400 characters. readability and trafilatura then wait for its
   page to open, at most 3 s (`LAUNCH_WAIT`), so on a weak laptop they take the CPU while the page loads, not while
-  Chrome starts. It is not started for every read (`DECISIONS.md`, Nothing is kept warm between reads): on a fast
+  Chrome starts. It is not started for every read (Nothing kept warm between reads, below): on a fast
   machine that would save 0.7 s.
 - **Nor does it start beside readability and trafilatura** when defuddle's text is weak: those extractors rescue the
   page 70 % of the time, so the browser would start for nothing.
@@ -200,7 +206,7 @@ container (and therefore CI) does not have: that is a packaging question, not a 
 ### Nothing kept warm between reads
 
 Each read starts its browser, its defuddle worker and its guard afresh, and none is held between reads, by the CLI or
-by the MCP server (`DECISIONS.md`); the one warm thing is the MCP server's spare Python process
+by the MCP server; the one warm thing is the MCP server's spare Python process
 (`readpage.py --serve-once`, `docs/mcp.md`). What a warm process would save, measured as the median of 5-7 runs, on
 the development machine and on the emulated Celeron (`docs/deadline.md`, A weak laptop):
 
@@ -214,8 +220,13 @@ the development machine and on the emulated Celeron (`docs/deadline.md`, A weak 
 | a page in a running browser | 0.04 s | 0.11 s |
 
 The worker's start overlaps the HTTP request. netguard's start and close take under 1 ms, and it has nothing to keep
-warm: each read has its own rules. What these come to a read, and why they are paid all the same, is in
-`DECISIONS.md`.
+warm: each read has its own rules.
+
+They are paid all the same. A browser started beside every read took the reads that needed none from 5.5 to 11.9 s on
+a weak laptop. Kept warm between reads, a read's processes would save 0.5 to 3.7 s of it there and 0.3 to 1 s on a
+fast machine, most of it on browser reads, for the 200 to 300 MB a browser holds idle in every client, a difference
+between MCP and the CLI, and a process that has to survive its harness's pipes and kills. Nor does the skill remember
+which hosts needed a browser.
 
 ## The browser's guard (`scripts/netguard.py`)
 
@@ -226,7 +237,8 @@ used, for macOS configures 127.0.0.1 alone. Playwright gets `proxy=socks5://...`
 name to the proxy; the `--dump-dom` path passes the same flags itself. Each connection arrives as `host:port`. `browser_policy()` refuses an internal name or address
 literal, resolves a name once, refuses it when any of its addresses is inside, and the connection goes to exactly
 those addresses: no second lookup for a rebinding DNS to answer differently. TLS stays end to end. Only the browser's
-connections are pinned so (`DECISIONS.md`).
+connections are pinned so: the HTTP steps check, then connect, and pinning them would take a connection class of the
+skill's own, for a narrow window.
 
 Playwright's request routing sees only a redirect chain's first URL: a public page that fetched its own `/hop` (a 302
 to an internal address) would get the internal answer into its text, and a meta refresh to it would make the
@@ -245,8 +257,8 @@ itself has gone out in that case; with netguard it never opens.
 **A block list, for a measurement.** No ad or tracker list is built in. `READ_PAGE_TEST_BLOCKLIST=FILE` (an ad-block
 DNS filter's `||host^` rules, a hosts file, or a name a line) makes netguard refuse those names and their subdomains
 before any lookup (`_test_blocklist`); the debug log counts them as refused "on the test block list". The browser
-carries no such list and the skill uses no filtering DNS: the A/B made with one, and why it was turned down, are in
-`DECISIONS.md`.
+carries no such list, for a list of 189 000 names refused 341 requests on 34 of 67 pages and no read got faster (p50
+7.48 s without it, 7.79 s with it). Nor does a read go through a filtering DNS: its owner would see every host read.
 
 ## Rescue tiers at once
 
@@ -284,6 +296,18 @@ keys the chain is Jina, then defuddle.md.
 - The next reader is asked only while 2 s (`READER_MIN_LEFT`) are left of the readers' step. Jina's and defuddle.md's
   answers are plain text (`STREAMED`): a part that arrived is still text.
 - A key goes only to its own service. Cookies never go to a reader.
+- A key set in the environment is the consent to spend that reader's credits, and no count of them is kept; the
+  address goes out by the flag alone. A reader that
+  wants a key is never asked without one, and no account is made for the user: Firecrawl's keyless mode is capped by
+  address and was refused where it was tried.
+
+**What `--allow-external` promises** is that no public reader or archive is asked without it, not that nothing leaves
+the machine: a page the browser draws loads its own third parties. A service is the site's own (its servers, its API,
+the files its page loads: no flag) or a public reader (the flag alone), with no third kind: X's posts were once read
+through fxtwitter without the flag, under an engine name that the skill's words counted among those that ran on this
+machine, and 16 of 16 answers of a small model, asked whether a third party had got the address, wrongly said that
+none had. So a service that is not the site's own is named `reader:NAME`.
+No variable grants the flag for unattended use: forgetting it is safe and costs one call.
 
 What each reader is asked, and what is taken off its answer:
 
@@ -294,6 +318,20 @@ What each reader is asked, and what is taken off its answer:
 - **Exa** (`EXA_URL`): its index, or a live crawl (`livecrawl: always`) on `--refresh`.
 - **Tavily** (`TAVILY_URL`): its extract, as Markdown.
 - **defuddle.md** (`DEFUDDLE_MD_URL`): defuddle on their server; the YAML front matter goes, the title stays.
+
+## Against a site's protection
+
+A read presents itself as a browser and goes no further: curl_cffi's browser TLS and a headless browser are the whole
+of it, and beyond that the project offers no means to get past a site's protection. Turned down: engines that spoof a
+fingerprint and stealth frameworks, which exist to defeat protections. No captcha is solved, by a model or otherwise.
+A wall gets an honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's
+browser. `robots.txt` and `X-Robots-Tag` are not consulted, for a single read a user asked for behaves like a browser:
+to be looked at again if a site complains.
+
+The browser's driver is Playwright: `--setup` installs it, and no other is to be installed or advised. A Patchright
+that the user's own Python already has is found and used in its place, for having it was the user's own choice. One
+advice of the code still names `pip install patchright`, and no test has run a read through it: `ROADMAP.md`,
+browser-driver.
 
 ## Site adapters (`scripts/siteapi.py`)
 
@@ -344,5 +382,8 @@ What an agent is told of `--screenshots [N]` is in `references/engines.md`. Insi
 - **PNG**, captured once; a picture over 3.75 MB (`MAX_BYTES`) becomes JPEG q95 (`JPEG_Q`) in one pass (the worst
   case, noise, is 5.76 MB as PNG and 2.25 MB as JPEG q95). No metadata is written. A 1280x1568 picture of text is 85
   to 120 KB as PNG and 292 to 334 KB as JPEG q85.
+- **No cap, no crop, no WebP.** `N` is not capped, for the caller owns the budget, and no screenshot is taken unasked.
+  A tile is not cropped to the text's column: it would cost 30 to 40 % fewer tokens and be the skill's version of the
+  page. PNG and JPEG are what every model's host reads; lossless WebP was 8 to 12 times smaller on a tile of text.
 - A step that fails (the setup, or a screen's scroll, wait, hiding of the bars or capture) ends the loop, and
   `signals.screenshots_failed` names the step and what it said.

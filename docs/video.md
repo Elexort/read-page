@@ -67,7 +67,7 @@ yt-dlp --skip-download --no-playlist --ignore-errors --write-subs --write-auto-s
   ("Solving JS challenges using node"), 4.8 s against 2.8 s without one. The solver came with `yt-dlp[default]`. A
   machine's own yt-dlp gets neither.
 - **Cookies**: where the read has cookies for the site (`cookies_for_url`), they go to yt-dlp in a Netscape file
-  (`--cookies`): age-gated and members-only videos need the session (`DECISIONS.md`).
+  (`--cookies`): age-gated and members-only videos need the session.
 - The call has `VIDEO_TIMEOUT` (20 s), within the read's deadline (`budget.cap`).
 
 **The second call** (`own_tracks`). When the video's info came, yt-dlp was not stopped by time,
@@ -188,9 +188,9 @@ could be read (163 YouTube, 31 RuTube, 5 Bilibili), each read as an English, a R
 - **Dubs.** 60 of the 163 YouTube videos offered their audio in several languages (YouTube's automatic dubbing). 39
   listed a recognition of a dub: 7 have only that (5 Chinese news videos with the English dub's, a Portuguese one and a
   Russian talk), and 14 list the recognition of three dubs or more, up to 19 `-orig` tracks, which `.*-orig` asks for
-  all: 13-19 s a read, inside the 20 s step but not by much (`ROADMAP.md`). One more is named a dub's and is not: a
-  video whose original audio YouTube takes for English while it is spoken in Russian lists the Russian recognition as
-  a dub's.
+  all: 13-19 s a read, inside the 20 s step but not by much (`ROADMAP.md`, slow-and-repeat-reads). One more is named a
+  dub's and is not: a video whose original audio YouTube takes for English while it is spoken in Russian lists the
+  Russian recognition as a dub's.
 - **What the answers did.** The infos run through the code before and after the rules, with a stand-in for yt-dlp
   that has exactly the tracks the info lists (796 answers: 199 videos, four readers), and again with YouTube refusing
   its translations, as it does; and 41 videos read for real by an English reader, 6 and 7 of them by a Chinese and a
@@ -261,7 +261,7 @@ for good otherwise, about one every three days.
   those looked at being noise, for the video's bytes.
   Measured on the first 8 minutes of four talks, a key frame kept where it changed: 45 to 132 words a talk that the
   transcript lacks where it had slides, 6 on a stage; 0.3 to 5 s a minute of video on one efficiency core; at 480p
-  no Chinese screen text was read. If slides are wanted, they would come as pictures (`ROADMAP.md`).
+  no Chinese screen text was read. If slides are wanted, they would come as pictures (`ROADMAP.md`, parked-ideas).
 - **No index of a video, no raw stream.** The retrieval a chat product does over a long video is the caller's here:
   an agent reads one URL and searches its text (`content.md`, `page.md`, `--from`). A vector index inside a CLI would
   add an embedding model, a database and a query interface to do what the model does on a 250 000-character
