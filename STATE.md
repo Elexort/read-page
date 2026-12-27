@@ -6,13 +6,12 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **Nothing is in progress**: no agent and no run is at work. When the documents' move is over, the work goes over to a
-  new lead.
+- **Nothing is in progress**: no agent and no run is at work. On 2026-12-28 the work goes over to a new lead.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
-- **0.5.5** is `safe-reads` and `slow-server-cut`, and goes out as soon as they are done and the documents' move is
-  over: the developer has given their word (2026-12-27). What was planned for it before is 0.5.6 and stays on hold
-  (`ROADMAP.md`, The versions).
+- **0.5.5** is `safe-reads`, which is done, and `slow-server-cut`, and goes out as soon as that is done too: the
+  developer has given their word (2026-12-27). What was planned for it before is 0.5.6 and stays on hold (`ROADMAP.md`,
+  The versions).
 - **The local `dev` is ahead of `origin/dev` and is not pushed until 0.5.5 is ready to go out**, documents included:
   since the merge of `safe-reads` its diff shows what is wrong in the version people have.
 - **The code**: `safe-reads` is merged and accepted. At 25f1be7 the full pass on Windows (Python 3.13) had 22 of 23
@@ -20,8 +19,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   test, is mended since and green on both. macOS has not run: CI shows it. Since then `scripts/` has changed in comments
   and in where the MCP server takes one figure from, with `contract`, `fixes`, `mcp_smoke` and `environment` green on
   Windows.
-- **The documents** are moved to the set of the common rules of 2026-12-26 and corrected after a check from outside.
-  That the move is over is the developer's to say. The old texts are in git:
+- **The documents** are those of the common rules of 2026-12-26: the move to them is over. The old texts are in git:
   `git show 2879afe:docs/<file>` before the last cut, `git show 74c2bb9:<file>` before the move.
 - **CI is red** since 2026-12-10 from the causes in `work/slow-server-cut/causes.md` alone; a red of any other check is
   new. On 2026-12-27 GitHub had no machine for the macOS jobs, tried again and again.

@@ -29,12 +29,6 @@ Unreleased.
   `STATE.md`.
 - Done when that is settled and 0.5.5 is out.
 
-## documents-move
-
-The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked from outside, corrected
-and agreed with the developer. The item is closed on their word. One word in `CLAUDE.md` is theirs to decide and does
-not hold it up (`STATE.md`, Waits for the developer).
-
 ## slow-server-cut
 
 Two new releases on PyPI keep CI red since 2026-12-10. curl_cffi 0.17.1 no longer cuts a server that sends a little
