@@ -11,7 +11,8 @@ as the line says, and leave the code's other ways as they are.
 file into a page's folder (`content.md`, `page.md`, `manifest.json`, pictures) and prints the answer.
 `scripts/mcp_server.py` starts `readpage.py --json` for each call of its tool `read_url` and renders that folder with
 the same `answer.render()`; its tool `read` renders a saved folder itself, and starts `readpage.py` only for pictures
-still to be fetched. How the two differ, and why: `docs/mcp.md`; a new difference is agreed with the maintainer first.
+still to be fetched. How the two differ: `docs/mcp.md`. What the server words and renders by itself is to go into shared
+code (item `mcp-one-answer`): put nothing new of the answer's text into `mcp_server.py`.
 
 **Whose Python.** The engine runs on any Python from 3.8 up that the user has, with the standard library alone; every
 other library is optional and imported where it is used. `--setup` brings a Python of its own (from
@@ -22,9 +23,8 @@ may lean on its being there. CI checks the code for 3.8 (`vermin`) and runs the 
 **Dependencies go one way.** Of the modules only `mcp_server` loads `readpage`; what another needs of the read is passed
 in, as `netguard.Guard(policy, log)` gets `browser_policy`. `ownenv` and `envsetup` run before any library exists.
 
-**Few files in `scripts/`.** Some harnesses list every file of a skill's folder to the model at each load: a list of
-about 30 costs some 500 tokens, and no agent of 44 sessions called anything but `readpage.py`. Until item
-`skill-folder`: new logic with a subject of its own may have a module, decided case by case; no small file for one
+**Few files in `scripts/`**, for some harnesses list every file of a skill's folder to the model at each load. Until
+item `skill-folder`: new logic with a subject of its own may have a module, decided case by case; no small file for one
 function. A read writes nothing there, compiled Python included. And nothing in `scripts/` or `references/` may need
 `tests/`, `tools/` or `docs/`: users install `main`, which has none of them.
 
@@ -106,8 +106,8 @@ the answer, and harnesses show stderr beside it.
   `flag_step()`, `fragment_advice()` or `refused_said()`, never by hand.
 - An unknown flag or a value that cannot be used is named in `ignored` and the read goes on, in both front ends: a flag
   that a model made up must not lose the call. `usage_error()` is for a call with nothing to read.
-- A marker in the text is `[type · state · name]`, by `tabs.marker()` or, for a picture, `pictures.marker()`: one
-  grammar, for two made a model learn two. A page's words in a row of ours go through `answer.page_words()`.
+- A marker in the text is `[type · state · name]`, the one grammar of them all, by `tabs.marker()` or, for a picture,
+  `pictures.marker()`. A page's words in a row of ours go through `answer.page_words()`.
 - What a model must know to act on it is said twice: in `SKILL.md`, and in `mcp_server.INSTRUCTIONS` or `TOOLS`, for a
   model with MCP alone never reads `SKILL.md`. The instructions stay under 4 096 bytes: an addition makes its room.
 
@@ -164,12 +164,10 @@ the code holds them, and two promises made to an agent (the last two):
 - No line of `content.md` moves after the first answer, so an outline's numbers stay true: `window_pictures()` rewrites
   a marker on its line.
 
-The skill is for any page not yet read, before a harness's own fetch tool, which gives no proof of what it obtained. A
-wall is not fought: `render()` is a headless browser, and no captcha is solved (`docs/fetching.md`, Against a site's
-protection). One call reads one address and does not act: no search, no click, no batch, no walk through a site's
-section (crawling is another product). Ten pages in one answer are 60 to 70 thousand tokens or a cut; read in turn
-they take 26 s, by ten calls at once 3 to 5. To be looked at again when three different callers ask. No package ships
-inside the skill (`docs/setup.md`, What stands in the skill's folder; open anew in item `skill-folder`).
+A wall is not fought: `render()` is a headless browser, and no captcha is solved (`docs/fetching.md`, Against a site's
+protection). One call reads one address and does not act: no search, no click, no walk through a site's section, and no
+batch, for ten pages in one answer are more than a client takes. No package ships inside the skill (`docs/setup.md`,
+What stands in the skill's folder; open anew in item `skill-folder`).
 
 ## Provisional, and debt
 
