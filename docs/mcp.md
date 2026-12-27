@@ -18,7 +18,8 @@ the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
 
 - **Names.** A flag is an argument with no dashes in front and underscores inside: `--allow-external` is
   `allow_external`. The server words the header's rows so too (`in_tool_terms()`).
-- **What a model is told**: instructions of at most 4 096 characters in place of SKILL.md, in the tools' own terms.
+- **What a model is told**: instructions in place of SKILL.md, in the tools' own terms, under 4 096 bytes, for Claude
+  Code cuts them there.
 - **Files of this machine.** The command line reads any file; `read_url` and `read` open only the skill's own folders,
   the cache's pages and a folder with the skill's manifest, and no argument chooses where files are written: a model
   under a page's influence must not reach its user's files through the server.

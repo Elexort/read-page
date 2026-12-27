@@ -34,7 +34,8 @@ A PDF that is not whole: `pdf_broke()`, `pdf_advice()`. One cut in transit is no
 
 `pdf_tables()` chooses the pages and runs `scripts/pdftables.py`, one process or more. How many: by the CPUs
 (`tables_cpus()`) and the memory (`tables_fit()`, `scripts/hostmem.py`), all reads of the machine counted together
-(`tables_note()`). A table is built in `pdftables.page_tables()`: the model gives its box and grid, PyMuPDF its words.
+(`tables_note()`). No other pool is counted: a second heavy one needs one count with it. A table is built in
+`pdftables.page_tables()`: the model gives its box and grid, PyMuPDF its words.
 
 ### Judging a change of the tables
 

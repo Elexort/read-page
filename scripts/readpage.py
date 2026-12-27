@@ -128,7 +128,8 @@ from engines import (crude_text, html2text_full, readability_text,  # noqa: E402
 
 SCHEMA = 1
 VERSION = "0.5.4"
-BUILD = 12         # bump only when new code would read an old folder wrong: it orphans every saved page
+BUILD = 12         # bump only when new code would read an old folder wrong (a new signal or flag does not need it):
+                   # it orphans every saved page
 CACHE_TTL = 900                    # a page answer is fresh for 15 minutes
 COOKIE_TTL = 6 * 3600             # a host's cookies live 6 hours; 2-24 h via READ_PAGE_COOKIE_HOURS
 _cookie_hours = os.environ.get("READ_PAGE_COOKIE_HOURS", "").strip()
@@ -1006,7 +1007,8 @@ def run_tool(cmd, timeout=120):
 
 
 def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None):
-    """Run a command; never raise on a non-zero exit.
+    """Run a command: (rc, stdout, stderr), both in bytes; never raise on a non-zero exit. An rc of -1: it timed out, or
+    was not started, and then stderr says why.
 
     The timeout has to bound the call for real: a browser or a converter that spawns children
     keeps the output pipe open, so `subprocess.run(timeout=)` can wait far past the timeout while
@@ -9428,7 +9430,8 @@ SITE_API_SECONDS = 10                        # a site's own API, then the ordina
 
 class Background:
     """fn(*a) in a thread from now on; result() waits for it (the rescue tiers start
-    together on HTTP's signals). fn bounds itself by the read's deadline."""
+    together on HTTP's signals), and raises fn's own error, or TimeoutError at the deadline, where bounded()
+    returns it. fn bounds itself by the read's deadline."""
 
     def __init__(self, fn, *a):
         self.box = {}

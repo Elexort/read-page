@@ -15,7 +15,13 @@ step's time bound is sized is in `docs/deadline.md`, encodings and addresses in 
 ## HTTP
 
 A page is asked by one of three clients: curl_cffi, the system's `curl` or urllib (`_cffi_follow()`, `_fetch_once()`,
-`_fetch_urllib()`). None of them follows a redirect by itself: each hop goes through `hop_refused()` first.
+`_fetch_urllib()`). None of them follows a redirect by itself: each hop goes through `hop_refused()` first. The first
+address is not checked, for the user may ask for an internal page. To ask one more page in a read, copy the meta refresh
+in `read()`. The three differ in cookies, limits and more (`ROADMAP.md`, one-page-fetch): until they are one, a mend in
+one is looked for in the other two.
+
+Other fetches have functions of their own: a page's pictures `picture_phase()`, a site's API `siteapi.get_text()`, a
+public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 ## The browser
 
@@ -27,7 +33,10 @@ A page is asked by one of three clients: curl_cffi, the system's `curl` or urlli
   thing carried in is the skill's own cookie jar.
 - A public page's browser goes out through `scripts/netguard.py`, under `browser_policy()`: the rule of
   `host_is_private()` applied to the very addresses the browser connects to, so the two change together.
-- Where netguard steps aside, and what guards there, is decided in `_render()`. `READ_PAGE_SKIP=netguard` takes it out.
+- Where netguard steps aside, and what guards there (`guard_requests()`), is decided in `_render()`.
+  `READ_PAGE_SKIP=netguard` takes it out.
+- The driver is Playwright: the project installs it alone, and is to advise it alone. A Patchright the user already has
+  is used, for that was their own choice (`ROADMAP.md`, browser-driver).
 
 ## Nothing kept warm between reads
 

@@ -36,7 +36,8 @@ line under a block that goes on is the caller's `next_hint`: `cli_next_for()` (i
 ## The saved copy
 
 `cached()`, `store_cache()` and `store_final()`. A `--from` reads the page's folder as long as it is there
-(`prune_cache()`), a new read only while the copy is fresh (`CACHE_TTL`).
+(`prune_cache()`), a new read only while the copy is fresh (`CACHE_TTL`), its status settled and its flags the call's
+(`mode_key()`). `file_lock()` goes on without the lock after its seconds: copy `store_final()`.
 
 ## A page's line that imitates the frame
 
