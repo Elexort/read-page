@@ -26,101 +26,27 @@ under the skill's own environment when `--setup` has made one. `tests/mcp_smoke.
 
 ## How it differs from the command line
 
-MCP and the CLI differ as little as can be. These are the differences a user or an agent meets today, each with its
-reason; a new one is agreed with the maintainer first. "No reason found" means that none was recorded: ask before
-changing it. What stands under "Faults" is no choice but waits to be mended. What a user of the server needs to know
-is in `references/mcp.md`.
+MCP and the command line differ as little as can be, and each difference is agreed with the maintainer (`CLAUDE.md`,
+Rules). These are agreed. Whatever else differs today is to go: `ROADMAP.md`, mcp-one-answer; what of the setup and of
+the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
 
-**The arguments**
-
-- A flag is an argument with no dashes in front and underscores inside, `--allow-external` is `allow_external`: a
-  matter of form. The server words the header's rows so too (The answer's rows in the tools' terms, below).
-- `--dir` has no argument: a model's argument does not choose where files are written.
-- `--json` has none: a machine-readable copy beside the text counts against a client's limit or takes the text's
-  place (What the server does with it, below). `read(dir, file="manifest.json")` gives the folder's file.
-- `--setup` and `--ocr-langs` have none: they install, on the user's yes, in a shell. `--caps`, the setup report and
-  `--version` have none: `missing:` and `improve:` name what a read lacked, `serverInfo.version` the version.
-- `inline_images` is MCP's alone (Pictures and other media, below). With it `deny_images` is passed over, and
-  `ignored:` does not say so: no reason found.
-- `read` is MCP's alone: an agent without a shell cannot open the files a read leaves. It gives the folder's texts by
-  blocks, a picture as an image, and with `ocr=true` the text in any picture file of the folder, where `--ocr N` and
-  `read_url`'s `ocr=N` take a numbered picture of the page.
-- Of a flag that is unknown both say so on `ignored:`. The CLI also points a guessed size flag (`--limit`, `--lines`) to
-  `--chars`: no reason found. It names a flag given twice too, which a JSON object cannot show.
-
-**What a model is told**
-
-- The server's instructions stand in for SKILL.md, within 4 096 characters. They leave out what takes a shell (the
-  command's timeout, pipes, a saved file's encoding, reading without Python), but for `readpage.py --setup`; what to do
-  after a cut stands in `read`'s description, the arguments in `read_url`'s.
-- Public readers are off by default in both, for forgetting the flag is safe and costs one call. SKILL.md's sample
-  command carries `--allow-external` and says when to leave it out, the server says when to set it: no reason found.
-
-**Files of this machine**
-
-- The CLI reads any file; `read_url` and `read` open only the skill's own folders, the cache's pages and a folder with
-  the skill's manifest: a model under a page's influence must not read a home folder through the server.
-- An address that starts with `-` is refused, where the CLI takes it for a flag: a page's text can ask a model for the
-  address `--setup`.
-
-**Pictures and other media**
-
-- The CLI's answer names a picture's file. The server can put the picture itself into the answer, as an `image` block:
-  the content pictures with `inline_images`, the screenshots asked for, and a URL that is a single image: an
-  agent without a shell sees them with no `read` for each.
-- A picture that does not fit a client is made PNG or JPEG and scaled to 1 568 px; the file in the folder stays as it
-  came. The pictures of `inline_images` and `screenshots` share one limit with the text (What one result may carry,
-  below), so a large `chars` leaves them no room.
-- A sound goes in with `READ_PAGE_MCP_MEDIA=audio` alone, up to 3.75 MB: few clients play one.
-- The server adds notes after the text: the pictures it did not attach, a line to each screen, how many screens the
-  page has, why a document has no screenshots. The CLI leaves the last two to the manifest: no reason found.
-
-**The answer, and going on**
-
-- The size asked for is the same, but the server counts the JSON of all the blocks of a result, as Cline does, and the
-  CLI its text. So a block over MCP is as a rule somewhat shorter: by a paragraph or so in prose, by more in code or
-  many short lines. The room for the text is never cut under half of the size asked for.
-- Under `next:` stands a `read` call with the folder, not a command with the address: there is no shell to run one in.
-  The command carries the flags a new read would need, the call none, for `read` does not fetch the page.
-  `read_url` with `from` goes on too, as the CLI's `--from` does.
-- Where the folder is gone the CLI reads the page again and says so; `read` answers with an error, for it is given a
-  folder and no address.
-- The seconds on `read`'s first line are those of the last run of `readpage.py` on the folder, not of this call; a CLI
-  continuation gives its own: no reason found.
-- The CLI exits 0 whenever an answer is printed, whatever its status, 1 on an internal error, and 2 on a wrong call,
-  with the reason on stderr. The server gives the reason in the text and sets `isError` for an internal error and a
-  wrong call; `read_url` sets it for a page whose status is `error` too: why there and not on the CLI, no reason found.
-
-**Time, and calls at once**
-
-- Both have the 55 s deadline. The server also stops a read that is still running 58 s after its process was given the
-  call, for clients give up on a call at about 60 s; a command has only its harness's timeout. With `download` neither
-  limit holds, on either side.
-- Four calls run at a time and a fifth waits, its wait not counted in the 58 s; commands run as many as a harness
-  starts. Why four: no reason found.
-- Each `read_url` reads in a process of its own, as a command does, for two reads in one process caught each other's
-  manifest. `read` works in the server, but for the pictures of its block, which a process fetches.
-- A second call for a page that is being read waits for the first and gets its answer. If the first takes longer (a
-  `download`), the server stops the second at its 58 s, while a command waits up to 150 s: no reason found.
-- A cancelled call is stopped by the server with all it started, and gets no answer, as the protocol asks; a command is
-  stopped by its harness.
-- The server keeps one Python process warm for the next call. A command has nothing that lives between two calls.
-- The server keeps the settings, the keys and the code it started with: after `--setup`, an update of the skill or a
-  changed variable it is to be started again. A command takes them anew each time.
-
-**Faults: differences nobody chose**
-
-- Where the saved copy is gone, the CLI answers the new read from its line 1. `read_url` answers from the line asked,
-  while its advice says "from line 1".
-- `--from 1` reads the saved copy, whatever its age and flags. `read_url` with `from=1` makes an ordinary read, against
-  the tool's own description: it fetches the page again, and replaces the saved text, once the copy is over 15 minutes
-  old, was a failure, or was read with another `allow_external`, `alternate`, `download` or `screenshots`.
-- Where a read has no `page.md` (a PDF, a document), a continuation that names it goes on in `content.md` on the CLI,
-  and its advice says so. `read_url` gives the same advice but prints that `page.md` is empty; `read` answers with an
-  error.
-- A few of the skill's lines still name the CLI's flag to a model that has none: the line on a quote not found, the
-  marker of a denied picture, the text of a media file over the limit.
-- The server's notes stand after `next:`, where its own instructions say that everything is the page's words.
+- **Names.** A flag is an argument with no dashes in front and underscores inside: `--allow-external` is
+  `allow_external`. The server words the header's rows so too (The answer's rows in the tools' terms, below).
+- **What a model is told**: instructions of at most 4 096 characters in place of SKILL.md, in the tools' own terms.
+- **Files of this machine.** The command line reads any file; `read_url` and `read` open only the skill's own folders,
+  the cache's pages and a folder with the skill's manifest, and no argument chooses where files are written: a model
+  under a page's influence must not reach its user's files through the server.
+- **Pictures and other files.** An agent with a shell opens the file that the answer names. One without cannot, so the
+  server puts a picture itself into the answer (`inline_images`, the screenshots asked for, an address that is a single
+  image), scaled to what clients take, and has a second tool, `read`, for the files of a page's folder. A sound goes in
+  with `READ_PAGE_MCP_MEDIA=audio` alone, for few clients play one.
+- **The size of a block.** The size asked for is the same, but the server counts the JSON of all the blocks of a result,
+  as Cline does, so a block over MCP is as a rule somewhat shorter.
+- **A read that hangs.** Both end by the 55 s deadline, with what they have by then. The server also stops a read that
+  is still running at 58 s and says so, for a client gives up on a call at about 60 s, and then the model would learn
+  nothing; a command is stopped by its harness. With `download` neither limit holds.
+- **What the server keeps.** It has the settings, the keys and the code that it was started with: after `--setup`, an
+  update of the skill or a changed variable it is started again. A command takes them anew each time.
 
 ## What a model is told
 

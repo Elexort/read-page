@@ -18,20 +18,9 @@ in the document named.
   in the changelog; the maintainer's word on it is asked with the result.
 - About 15 places. The reason goes to `docs/extraction.md`.
 
-## 2. A second read of a page that is being read waits within the 55 s, then says so
+## 2. Decided: a second read of a page that is being read
 
-- Today the second call waits for the first, up to 150 s (`PAGE_LOCK_SECONDS`), then takes its saved answer. The wait
-  stands outside the 55 s: a client that gives up at 60 s gets nothing (the wait ran, the rest was read). It bites
-  when a `--download` or a hung read holds the page. The length rests on a comment, "the worst read is ~115 s", no
-  longer true.
-- **Hypothesis**: waiting inside the read's 55 s and then answering "this page is being read by another call, ask
-  again" is better than reading into a folder of its own, or than today's.
-- **What settles it**: a test with a held lock (the answer comes in time and says why), a test of two reads of one
-  address at once and of what the folder holds afterwards (none exists, though the MCP server runs four reads side by
-  side), and agents given that answer: do they ask again, once. What happens where the volume gives no lock (a network
-  share, WSL's `/mnt`), where a read goes on without one, is looked at with it.
-- One bound, one answer. The reason goes to `docs/deadline.md`; its rule that a read ends by 55 s is then true of this
-  wait.
+- It went to `ROADMAP.md`, mcp-one-answer.
 
 ## 3. The third, on what a read sends
 

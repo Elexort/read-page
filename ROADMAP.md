@@ -20,16 +20,13 @@ turned down leaves its reason, in a phrase, where the matter is described (`docs
 
 ## documents-move
 
-The project's documents in the set that the common rules of 2026-12-26 ask for. Moved, checked and pushed; the item is
-closed when the maintainer says that the move is over. Left:
-- **The rules of `CLAUDE.md`**: their final wording is agreed with the maintainer in Russian, then translated. What
-  concerns publication or tests alone goes into `docs/release.md`, `docs/ci.md`, `docs/tests.md`, `docs/agent-tests.md`.
-- **Decisions in `docs/`**: what was decided and is not done has gone to its item, and plain history has left; still to
-  do so in `docs/mcp.md`, `docs/tests.md` and `docs/agent-tests.md`. A second pass, against repeats of the code's
-  comments, is proposed to the maintainer.
-- **The sizes** of `CLAUDE.md`, `ARCHITECTURE.md` and the other documents: the maintainer sees them and agrees.
-- **The differences between the MCP server and the command line**: each is settled with the maintainer, `docs/mcp.md`
-  says what was agreed, and what the code still has to change stands in `mcp-faults`.
+The project's documents in the set that the common rules of 2026-12-26 ask for. Moved, checked and pushed; the rules of
+`CLAUDE.md` and the differences of the MCP server are agreed with the maintainer. The item is closed when they say that
+the move is over. Left:
+- **`docs/` cut down** to what a next worker needs: of "why it is so" and "tried and turned down" only what is fully
+  objective stays, in a comment of the code or in a document, as the common rules say. The other documents are looked
+  through for excess in the same way.
+- **The skill's place in the harnesses** of the maintainer's machine: `docs/release.md`, The order that has worked, 7.
 
 ## safe-reads
 
@@ -52,6 +49,25 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
   versions leave out, and it is decided whether the MCP server tries such an SVG again without its pictures.
 - Done when the three suites pass on the old and the new release of each library, and CI is green on every job. The
   causes, the probes and one red that did not come back: `work/slow-server-cut/causes.md`.
+
+## model-texts
+
+**Open with the maintainer**, to be gone through together: what SKILL.md, the MCP server's texts and the answer tell a
+model, and what of it is superfluous. SKILL.md and the MCP texts were held against each other: they say the same, and
+six places differ with no reason, each with the lead's advice. Beside them: who needs `references/`, which agents hardly
+open, and each row of the answer's header. What is dropped is checked on small models first. The comparison:
+`work/model-texts/compared.md`. Done when the maintainer has gone through it and each of the six is settled.
+
+## mcp-setup
+
+**Open with the maintainer**, to be discussed at length: what of the setup and the service flags an agent that has MCP
+alone should reach, and how. Today none: `--setup`, `--ocr-langs`, `--caps`, `--version`, `--json`, and `read_url`
+without an address is an error where the command gives the setup report. The lead's proposal:
+- `read_url` without an address answers with the setup report, as the command does;
+- installing stays in a terminal, the choice of OCR languages with it: it takes minutes, where many clients give up on a
+  call after 60 s, and it needs the user's yes;
+- `--json` and `--version` are not needed: `read` gives `manifest.json`, `serverInfo` the version. A machine-readable
+  copy beside the text would count against a client's limit or take the text's place (`docs/mcp.md`).
 
 ## cut-answer-wording
 
@@ -133,6 +149,17 @@ each is to take out, the state kept in module dictionaries, the advice and signa
 several places, and 27 jobs that the code does in more than one way: `work/engine-architecture/survey.md`. Done when
 the plan is agreed and stands here as items, each step judged by the suites and by `tools/measure.py` showing the same
 texts before and after.
+
+## mcp-one-answer
+
+After `engine-architecture`, `model-texts` and `mcp-setup`. The MCP server and the command line give one answer: shared
+code puts the whole of it together and the server only carries it, so that a difference cannot come about by accident.
+Agreed with the maintainer on 2026-12-27, with ten changes on the way: a long page goes on with the same `read_url`,
+outside services are allowed in the first call, the time leaves the answer's first line, a denied picture stays denied
+and others. The list, with five faults that go with it: `work/mcp-one-answer/decisions.md`.
+- Each change of behaviour comes with a failing test first (`tests/contract.py`, `tests/mcp_smoke.py`), each wording is
+  checked on small models. `docs/mcp.md`, `references/mcp.md` and README's MCP server follow in the same commits.
+- Done when the server words and renders nothing of the answer itself, and that list is empty.
 
 ## one-page-fetch
 
@@ -261,9 +288,9 @@ their own bound, and every other keeps it.
 
 ## check-hypotheses
 
-Eight changes to be decided by a check, not by opinion: each has what would settle it, and is adopted or dropped by
-the result. Three are the lead's on behaviour: Chinese and Japanese words counted by characters; a second read of a
-page that is being read waits within the 55 s and then says so; one that is in the maintainer's private notes. Five
+Seven changes to be decided by a check, not by opinion: each has what would settle it, and is adopted or dropped by
+the result. Two are the lead's on behaviour: Chinese and Japanese words counted by characters; one that is in the
+maintainer's private notes. Five
 are old ideas that the lead proposed to drop and the maintainer wants checked: a PDF read in two steps (the hybrid
 read); the skill opening a page's tabs itself; Lightpanda or the system's Chrome for a bare Linux; a neural engine and
 preprocessing for OCR; MDX containers unwrapped in a site's own Markdown. They are independent of each other. Each
@@ -322,14 +349,6 @@ Faults and dead code that a survey of the code met on its way, none large, none 
 outlives its read, a hung installer that holds `--setup`, a memory limit not seen, settings that do not do what they
 say, a proxy that only part of the steps find. Taken up one by one or beside a change nearby; each its own commit, a
 fault with a failing test first. The list with places and costs: `work/small-faults/faults.md`.
-
-## mcp-faults
-
-After or beside `small-faults`. The MCP server and the command line are to differ as little as can be, for an agent
-that has MCP alone never reads SKILL.md. Five of today's differences nobody chose, among them a continuation that
-reads the page anew and advice that names a flag MCP has not. They are listed in `docs/mcp.md`, How it differs from
-the command line, "Faults". Each is mended with a failing test first (`tests/contract.py`, `tests/mcp_smoke.py`), and
-leaves the list with its mend. Done when that part of the list is empty.
 
 ## injection-marking
 

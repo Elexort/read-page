@@ -3,8 +3,8 @@
 Met by a survey of the code at 74c2bb9; "ran" was shown by a small script, "read" is from the code alone. Cost S (a
 few places and a test) unless said. A fault gets its failing test first. Those of the fetch's clients are in
 `one-page-fetch`, of `--download` in `download-limits`, of the tests in `tests-architecture`, of what a read deletes,
-keeps and sends in `safe-reads`; MCP's differences from the command line are `mcp-faults`; the wait for a page that is
-being read is `check-hypotheses`, 2.
+keeps and sends in `safe-reads`; MCP's differences from the command line and the wait
+for a page that is being read are `mcp-one-answer`.
 
 ## Faults
 
@@ -15,7 +15,7 @@ being read is `check-hypotheses`, 2.
 - **A timeout of `--setup` ends one process, not its tree**: a hung installer holds it (`Work.sh()`, `_bg_run()`; ran
   on `subprocess.run`). Best with the shared helpers of `skill-folder`.
 - **On Windows a memory limit set by a sandbox is never seen inside the environment**, for every read there has a job
-  of its own (`hostmem.py`; its comment and `docs/documents.md` tell it as a rare case): too many table processes
+  of its own (`hostmem.py`; its comment tells it as a rare case): too many table processes
   start (ran). The mend: take the figure before the hop into the environment. M.
 - **`manifest.json`** is written in place (`write_manifest()`), and one read while it is written counts as "no saved
   copy" (read); MCP rewrites it without the lock (`remember_view()`); a `--dir` read writes the cache's folder without
