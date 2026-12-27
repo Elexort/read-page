@@ -46,7 +46,7 @@ is mended with `safe-reads`. Go through the others by it too:
 
 ## Open with the maintainer
 
-They put the talk off to 0.5.5. Both stand as an earlier lead chose them, and the lead would leave both.
+They put the talk off to this item. Both stand as an earlier lead chose them, and the lead would leave both.
 
 1. A dubbed video is read in its speaker's own track, not in the dub's: the speaker's track is the original.
 2. SKILL.md does not name the `[page · N]` marker of a PDF's pages: the marker reads without a gloss.

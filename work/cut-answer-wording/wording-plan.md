@@ -61,7 +61,7 @@ first ones in `cells-haiku` beside it):
 
 Haiku keeps the default in `next` and in `known` under every wording, A included: the fault does not show on it. After
 a cut it searches the saved file or runs `--from`. Its run was stopped partway (1-3 asks a cell) when the maintainer
-put 0.5.5 on hold; it goes on with the same cells, repeats and seed.
+put the item on hold; it goes on with the same cells, repeats and seed.
 
 So far: the fault of the blind test shows on Sonnet in `next`, and S and C both mend it; C keeps the raise where the
 limit is known and S loses it in 2 of 8. The answers behind the counts are still to be read (blind). On which model a

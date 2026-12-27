@@ -73,6 +73,6 @@ On 2026-12-27, the run of 9354d72 (no code of the skill changed): all eight macO
 - 2026-12-27, `setup (linux-arm64)` alone: `--setup` left out seven of the language packs, its second try three
   (`language data not downloaded: eng, jpn, chi_sim_vert`), the other Linux jobs got them all. So it is the network of
   that machine, or a limit of the server the packs come from, not our change. The red checks of `images` and `fixes`
-  there follow from it.
+  there followed from it: started again the same evening, the whole job is green.
 - Ours in it: the line under `not done:` names no fix, and the job calls that a failure of its own ("named without a
   fix"). To run `--setup` again gets the rest: the line should say so.

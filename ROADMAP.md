@@ -9,12 +9,14 @@ described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
 - **The maintainer** is the project's owner, a **user** is whoever uses the skill, **the lead** is the session that
   leads the project's work for the maintainer. **"Open with the maintainer"** marks what waits for their answer. An
   **idea** is promised to nobody.
-- **0.5.5** is `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`: a narrow version, by the
-  maintainer's cut of 2026-12-06. `goose-limits` goes beside them in the same stretch of work, by their word of that
-  day. They put it on hold on 2026-12-10: it goes on when they take it up and answer what its items mark as open with
-  them. The other defects of extraction are **0.5.6**: the six items from `main-text-choice` to `arxiv-html-pass`,
-  each change measured on the saved pages (`tools/measure.py`) before it is adopted. At the release of 0.5.5 the
-  installed skill is linked into Claude Code and LM Studio (`docs/release.md`, The order that has worked, 7).
+- **The versions**, named here alone. **0.5.5** is `safe-reads` and `slow-server-cut`, and goes out as soon as they are
+  done (the maintainer's word of 2026-12-27); at its release the installed skill is linked into Claude Code and LM
+  Studio (`docs/release.md`, The order that has worked, 7). **0.5.6** is what was planned for 0.5.5 before:
+  `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`, a narrow version by the maintainer's cut
+  of 2026-12-06, with `goose-limits` beside them. They put it on hold on 2026-12-10: it goes on when they take it up and
+  answer what its items mark as open with them. **0.5.7** is the other defects of extraction: the six items from
+  `main-text-choice` to `arxiv-html-pass`, each change measured on the saved pages (`tools/measure.py`) before it is
+  adopted.
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
@@ -38,6 +40,13 @@ Settled with the maintainer on 2026-12-27:
   tells it to ask the user about that; the condition, that the page is public, stands before the flag. `README.md`
   promises it already, so the texts and the advice go out in one version with it (`work/model-texts/one-text.md`,
   Decided, 2).
+
+## documents-move
+
+After `safe-reads`, which changes the same documents. The project's documents in the set that the common rules of
+2026-12-26 ask for: moved, checked, cut down and agreed with the maintainer. Left: small corrections to documents and to
+comments of the code, which a check from outside has found. They come in one text once `safe-reads` is done, and until
+then nothing is done about them. The item is closed when they are in and the maintainer says that the move is over.
 
 ## slow-server-cut
 
@@ -75,7 +84,7 @@ without an address is an error where the command gives the setup report. The lea
 
 ## cut-answer-wording
 
-0.5.5. A harness may cut a long result in its middle and keep the whole in a file (Antigravity's, at about
+A harness may cut a long result in its middle and keep the whole in a file (Antigravity's, at about
 10 000 bytes). In a blind test the agent asked `--chars 20000` on 57 of 58 reads, for so it took SKILL.md's words, and
 40 answers lost their middle. SKILL.md's words on `--chars` and on a cut are mended, without growing, so that an agent
 keeps to a size that comes back whole, sees a gap and reads what is missing. The test hook for that cut is built
@@ -92,17 +101,16 @@ keeps to a size that comes back whole, sees a gap and reads what is missing. The
 
 ## goose-limits
 
-Beside 0.5.5's own items (the maintainer, 2026-12-06, with all else that is about the project and not its documents),
-and before any goose test that needs more than the rig's own pages. What goose itself can refuse a test agent. The
-sandbox holds Claude Code's agents alone: a goose agent has a shell with its user's rights, and only its task keeps it
-to the pages it was given (`docs/agent-tests.md`), while a real page may carry a real
-injection. To look at: goose's permission modes, a run with the skill's MCP server as its only extension, a run inside
-WSL. Done when `docs/agent-tests.md` says which of them holds an agent to its pages, each shown by a run that tried to
-leave.
+Beside the three items of its version (the maintainer, 2026-12-06, with all else that is about the project and not its
+documents), and before any goose test that needs more than the rig's own pages. What goose itself can refuse a test
+agent. The sandbox holds Claude Code's agents alone: a goose agent has a shell with its user's rights, and only its task
+keeps it to the pages it was given (`docs/agent-tests.md`), while a real page may carry a real injection. To look at:
+goose's permission modes, a run with the skill's MCP server as its only extension, a run inside WSL. Done when
+`docs/agent-tests.md` says which of them holds an agent to its pages, each shown by a run that tried to leave.
 
 ## answer-says-it-right
 
-0.5.5. The answer's and SKILL.md's words that are wrong or that agents misread, so that an agent does not take a
+The answer's and SKILL.md's words that are wrong or that agents misread, so that an agent does not take a
 recognition for a person's words, a reader's copy for the live page, or a step that cannot help for one that can.
 - A video's track called `the video's own, not speech recognition` was the recognition itself on 24 of 92 YouTube
   videos: compare the two tracks' cue times where both exist and say what was found.
@@ -111,7 +119,7 @@ recognition for a person's words, a reader's copy for the live page, or a step t
 - Every advice is gone through by the rule that it stands only where there is a choice (`CLAUDE.md`, Rules). Two break
   it for certain: the one on a text cut by the time, whose copy is then served again, and the one on an empty page with
   no script.
-- **Open with the maintainer**, who put the talk off to this version: a dubbed video is read in its speaker's own
+- **Open with the maintainer**, who put the talk off to this item: a dubbed video is read in its speaker's own
   track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
   lead chose them, and the lead would leave both: the speaker's track is the original, and the marker reads without a
   gloss.
@@ -120,7 +128,7 @@ recognition for a person's words, a reader's copy for the live page, or a step t
 
 ## pick-rule-and-small-fixes
 
-0.5.5, after `cut-answer-wording` and `answer-says-it-right`: its last item, for the pin closes the version.
+After `cut-answer-wording` and `answer-says-it-right`: the last item of its version, for the pin closes it.
 - **The extractor's pick** (`extract()`), the one rule that was measured: a pick holding under half of defuddle's
   article does not win while under 60 % of defuddle's words are links. Better on 20 of 220 saved pages, worse on none.
   What it leaves of the pages it was drawn from is `main-text-choice`'s.
@@ -128,7 +136,7 @@ recognition for a person's words, a reader's copy for the live page, or a step t
   is asked with Python's own (`wayback()`).
 - **On macOS** `browsers()` lists Playwright's WebKit before Playwright's bundled Chromium, because a download
   folder's names are read in reverse order: Chromium first, as on every other system.
-- **0.5.5 is pinned** by the order in `docs/release.md` once its three items and `goose-limits` are done.
+- **The version is pinned** by the order in `docs/release.md` once its three items and `goose-limits` are done.
 
 ## skill-folder
 
@@ -191,7 +199,7 @@ offline suites ask no network. What the survey found: `work/tests-architecture/s
 
 ## main-text-choice
 
-0.5.6, after `pick-rule-and-small-fixes`. `content.md` is to be the article, and is not on some pages: the site's
+After `pick-rule-and-small-fixes`. `content.md` is to be the article, and is not on some pages: the site's
 menus, a feed of other stories or a contents list of 275 lines outweigh it; a text that is all menu reads `ok`;
 readers' comments come back as if they were the article's; each link of a sentence stands on a line of its own. For
 each: the cause first, then a rule for any site, and whether the rule costs another page. Judged by its pages reading
@@ -200,7 +208,7 @@ and what was measured: `work/main-text-choice/defects.md`.
 
 ## headline-and-date
 
-0.5.6. A text opens with its page's headline and, where the page has one, its date.
+A text opens with its page's headline and, where the page has one, its date.
 - **A page's date** on top or in the header. First count the pages whose first lines lack a date they carry.
 - **The headline put on top of a text that lacks it** (`page_title_on_top()`): its test for "the text says it already"
   is loose (four fifths of the title's words anywhere in the first thirty lines), so some pages get no headline. WHO's
@@ -217,7 +225,7 @@ and what was measured: `work/main-text-choice/defects.md`.
 
 ## converter-structure
 
-0.5.6. What the extractors and converters do to a page's structure: a paragraph taken for a footnote and given twice,
+What the extractors and converters do to a page's structure: a paragraph taken for a footnote and given twice,
 an opening fence glued to prose, h1 sections turned into h2, nested lists that drift, a `<pre>` of `<div>` lines on
 one line, a space lost with its inline element. An agent then quotes glued words, or an outline without its levels.
 Each is mended before the extractors or right after them, and the nested lists are reported upstream too. Judged by
@@ -226,7 +234,7 @@ defects with their pages: `work/converter-structure/defects.md`.
 
 ## lost-links-and-figures
 
-0.5.6. File links, pictures' words and a workbook's numbers that a page has and the answer loses.
+File links, pictures' words and a workbook's numbers that a page has and the answer loses.
 - **A workbook** (`_sheet_plan()`, `_xlsx_lines()`): a sheet no user can show (`veryHidden`) goes to `page.md` under a
   `[sheet · hidden]` marker, not into the text (BIS's FX tables: 1.79 MB of an add-in's XML after 55 KB of tables); a
   number keeps at most 15 significant digits, as Excel shows it (`2033.2997174419995`); the header names the
@@ -244,7 +252,7 @@ defects with their pages: `work/converter-structure/defects.md`.
 
 ## slow-and-repeat-reads
 
-0.5.6. Reads that take their whole time, or come right only when asked again.
+Reads that take their whole time, or come right only when asked again.
 - **A video with many dubs** still takes its whole 20 s (`video_text()`): `.*-orig` asks for every `-orig` track (up to
   19 seen, 13-19 s a read). Ask for the chosen tracks alone once the video's info is in.
 - **The other scanners that may go quadratic on tags never closed**: time each at n and at 4n. `page_meta`'s and
@@ -259,7 +267,7 @@ defects with their pages: `work/converter-structure/defects.md`.
 
 ## arxiv-html-pass
 
-0.5.6. arXiv's HTML papers, much read in research tasks, come with paragraphs twice in two writings and listings
+arXiv's HTML papers, much read in research tasks, come with paragraphs twice in two writings and listings
 without fences. One pass before the extractors: the maths as `$alttext$`, a listing as a code block, the citation
 marks set aside when the block rule looks for a kept paragraph. The papers are made by one generator, LaTeXML.
 - **Open with the maintainer**: a rule that knows one generator's class names (a listing, a note, `span.ltx_p`). A
@@ -388,13 +396,13 @@ scripts draw. The false finds are counted first: menus with prices, offers, ads.
 
 ## statuses-and-walls
 
-A status says what happened, and a walled page has a way on. Sign-in pages missed today (a title as one sign more,
-never enough alone; addresses in other languages), a fragment line that sends an agent to a page's menus on a whole
-text, two addresses that fail for causes not traced. The agent that sorted the old test findings would move the
-fragment line up to 0.5.6; nobody has decided it. Ideas with it: a walled page read from the web archive, with its
-first count; a status of its own for a paywalled page. No file of `docs/` describes how a status is decided: write one
-with the first change here. Judged by `tests/statuses.py` and by the saved pages: no page read right today changes its
-status for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
+A status says what happened, and a walled page has a way on. Sign-in pages missed today (a title as one sign more, never
+enough alone; addresses in other languages), a fragment line that sends an agent to a page's menus on a whole text, two
+addresses that fail for causes not traced. The agent that sorted the old test findings would move the fragment line up
+to the extraction items; nobody has decided it. Ideas with it: a walled page read from the web archive, with its first
+count; a status of its own for a paywalled page. No file of `docs/` describes how a status is decided: write one with
+the first change here. Judged by `tests/statuses.py` and by the saved pages: no page read right today changes its status
+for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
 
 ## pictures-and-embeds
 

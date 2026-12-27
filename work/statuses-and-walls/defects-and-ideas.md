@@ -13,8 +13,8 @@ alone.
 - **The fragment line weighs a page's menus against a whole text**: the Federal Reserve's statement (one menu of more
   than 80 words) and the ECB's reference rates (a page that is one table) read `maybe a fragment` and show `page.md`.
   A links block of any size is a crumb when the extractors agree, or a fragment's answer starts at the text's first
-  line. The agent that sorted the old register of test findings proposed to take this one into 0.5.6; nobody has
-  decided it.
+  line. The agent that sorted the old register of test findings proposed to take this one up with the extraction items;
+  nobody has decided it.
 - **pypi.org/project/requests** without its slash reads `blocked`, "Client Challenge", while the address with it reads
   whole: the cause by hand.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's
