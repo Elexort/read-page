@@ -13,8 +13,7 @@ Read this before pinning a version. `main` and the installed copy change by a re
 
 A version is pinned once every suite and CI's whole matrix are green on the candidate, and the acceptance bench
 (`docs/tests.md`, The acceptance bench) and a stress round of a small model (`docs/agent-tests.md`, The stress round)
-have run on it. Each finding is sorted at once: fixed now, put into `ROADMAP.md`, or, when it is turned down, its reason
-written in a phrase where the matter is described (`docs/`, `ARCHITECTURE.md`).
+have run on it. Each finding is sorted at once: fixed now, put into `ROADMAP.md`, or turned down.
 
 A pin does not wait for the maintainer's tests of the harnesses: what they find goes into the next version.
 
@@ -42,8 +41,8 @@ A pin does not wait for the maintainer's tests of the harnesses: what they find 
 7. See to every harness of the maintainer's machine at once. One that does not read the shared folder `~/.agents/skills`
    sees only the skills of its own (Claude Code `~/.claude/skills`, LM Studio `~/.lmstudio/skills`). So one clone stands
    in the shared folder, each such harness has a link to it in its own folder (on Windows a junction; Claude Code
-   follows it), and the pull of step 6 serves them all. `CLAUDE.local.md` lists the harnesses of the machine: look for
-   ones installed since, and see that each names the skill among its own.
+   follows it), and the pull of step 6 serves them all. The map in `CLAUDE.local.md` names the list of the machine's
+   harnesses: look for ones installed since, and see that each names the skill among its own.
 
 ## The tag and the release
 

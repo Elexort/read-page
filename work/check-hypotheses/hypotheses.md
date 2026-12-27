@@ -1,8 +1,8 @@
-# Eight hypotheses, each with what would settle it
+# Hypotheses, each with what would settle it
 
-The first three came from the survey of the code at 74c2bb9, the other five are old ideas that the maintainer wants
-checked and not dropped (2026-12-26). The result decides: what is adopted becomes work, what is not leaves its reason
-in the document named.
+1 and 3 came from the survey of the code at 74c2bb9, 4 to 8 are old ideas that the maintainer wants checked and not
+dropped (2026-12-26). The result decides: what is adopted becomes work, what is not leaves its reason in the document
+named.
 
 ## 1. Chinese and Japanese pages' words are better counted by characters
 

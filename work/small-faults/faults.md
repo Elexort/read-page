@@ -55,6 +55,8 @@ for a page that is being read are `mcp-one-answer`.
 - **The small mends of `work/engine-architecture/survey.md`, 6**, each with its answer there and no other item named:
   a child Python that hangs on an inherited stdin under an MCP server, an EPUB's pictures out of their order, JSON-LD
   read by three rules, constants and lists written twice. They wait for no plan.
+- **Two defaults that hide an omission** (read): the table `quality` in `read()` counts an engine it does not name as
+  `high`, and `render_pdf_pages()` has a 3 of its own where a scanned PDF relies on `OCR_MAX_PAGES`.
 - **An extractor's process that did not start** is recorded in the clock's log as one that ran out of time
   (`in_child()`; read).
 - **After an update that adds a name to `_caps_now()`** the kept `caps.json` hides it for up to an hour, for its key

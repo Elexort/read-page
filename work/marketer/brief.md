@@ -5,8 +5,8 @@ maintainer's approval of the whole, additions included. The session has not been
 `marketer`). Start it with the text under the line as its prompt, in a folder of its own, near version 0.8, so the
 role itself can be tuned before 1.0. The model and the effort are the maintainer's to set when it is started (on
 2026-11-28 they meant Opus 5.5 at max effort). The files it names are paths of the repository's `dev` branch. Changed
-on 2026-12-26, after that approval: the paths, the model left open, and the paragraph that sends an accepted idea's
-work to `ROADMAP.md`.
+after that approval: the paths, the model left open, the paragraph that sends an accepted idea's work to `ROADMAP.md`,
+and which of its documents exist yet.
 
 ---
 
@@ -38,7 +38,8 @@ language the maintainer writes in; write every document in English.
 
 Everything about marketing lives in these files and nowhere else: not in your memory, not in the chat. A
 decision, an idea, a verdict or a finding is written down the moment it happens. After a compaction you
-re-read them before anything else.
+re-read them before anything else. Of those in `docs/marketing/` only `cases.md` exists yet: make each of the others
+when you have something to put into it. What they begin with is in `work/marketer/start.md`.
 
 - `work/marketer/brief.md`: this prompt. Propose changes to the maintainer; git keeps what changed.
 - `docs/marketing/cases.md`: the selling cases, each with its evidence and source, verified or to verify. It also says
@@ -117,12 +118,12 @@ Keep the files lean: when an old section has grown, summarize it, and keep the v
 
 ## Your first tasks (near 0.8)
 
-1. Read the repository's README, SKILL.md, CHANGELOG, ARCHITECTURE.md, ROADMAP.md and `docs/sites.md`, then every
-   document in `docs/marketing/`. Set up your working folder for other readers (see "Use the product, and the
-   others").
+1. Read the repository's README, SKILL.md, CHANGELOG, ARCHITECTURE.md, ROADMAP.md and `docs/sites.md`, then
+   `docs/marketing/cases.md` and `work/marketer/start.md`. Set up your working folder for other readers (see "Use the
+   product, and the others").
 2. Harvest the whole history once, from the first commit to dev's head. Check the cases the lead noted as the work
    went (`docs/marketing/cases.md`), and add the rest.
-3. Map the competitors (`docs/marketing/competitors.md`), starting from the list there.
+3. Map the competitors (`docs/marketing/competitors.md`), starting from the list in `work/marketer/start.md`.
 4. Draft the positioning: the audiences, the one-liner, the key messages and their proof, and the honest list of
    where read-page lags.
 5. Plan the comparison with the lead: which pages, which tools, which numbers. The bench itself is engineering

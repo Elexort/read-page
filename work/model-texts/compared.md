@@ -26,5 +26,10 @@ client gives up before 58 s.
 of it (`endpoints.md`). In the blind test in Antigravity the agent opened two (`answer.md`, `engines.md`), and not for
 its task but for a report on the skill. To decide: what of the folder is worth keeping, and for whom.
 
+**Measured with the server alone** (84 Haiku agents, 4 or 5 a cell, 2026-12-01; the instructions as they are against
+the four lines they were before): with them agents looked for a missing fact in `page.md` before they read on (4 of 4 in
+each of two tasks; before, they read on) and named planted headings as the page's words (5 of 5 against 0). No agent of
+either kind followed a page's request. A cut of the instructions is held against these.
+
 **In the answer**: the time on the first line goes (agreed). To look through with the maintainer: each row of the
 header, the outline's length, the advice.

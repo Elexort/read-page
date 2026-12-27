@@ -55,20 +55,19 @@ How it is changed:
 - `docs/`: how the project is built; not installed, so nothing in `references/` links to it.
   - `docs/adding.md`: every place where a new flag, signal, reader, adapter, format, component or suite is named.
   - `docs/fetching.md`: HTTP, redirects, the browser and its guard, public readers, site adapters, the archive.
-  - `docs/extraction.md`: the extractors, the block rule, the rules that shape the text after them.
-  - `docs/answer.md`: the answer's size, the outline, the lines around the text, the saved copy.
-  - `docs/tabs.md`: tabs, sections and selects, and which one is shown.
+  - `docs/extraction.md`: which code shapes the text and in what order; hidden text; tabs, sections, selects.
+  - `docs/answer.md`: the answer's size, the lines around the text, the saved copy, lines that imitate the skill's.
   - `docs/documents.md`: PDF, office files, archives, pictures: how each is recognised and converted.
-  - `docs/ocr.md`: where OCR runs, its language packs. `docs/video.md`: the yt-dlp call, the subtitles.
+  - `docs/ocr.md`: where OCR runs, its language packs, its scores. `docs/video.md`: which code reads subtitles.
   - `docs/languages.md`: encodings, addresses outside ASCII, locales.
-  - `docs/deadline.md`: the 55 s of a read, the bounds of its steps, the debug log.
-  - `docs/setup.md`: how `--setup` builds the environment. `docs/pins.md`: the versions it installs.
+  - `docs/deadline.md`: the harnesses' timeouts, how a step's bound is sized, the emulated weak laptop.
+  - `docs/setup.md`: `--setup`, how a read enters its environment, how a pinned version moves, the frame fold's data.
   - `docs/mcp.md`: how the MCP server is built and how it differs from the command line.
   - `docs/tests.md`: writing a check, running the suites, old code against new, the bench, what a test can miss.
   - `docs/agent-tests.md`: tests with small-model agents, the sandbox they run in.
   - `docs/ci.md`: what GitHub runs and how a red run is read. `docs/release.md`: branches, versions, publishing.
   - `docs/sites.md`: the registry of pages that broke the skill; a row when one is read right.
-  - `docs/marketing/`: how the skill is shown to people; a line in `cases.md`, with its source, when a change sells.
+  - `docs/marketing/cases.md`: cases that sell the skill; a line, with its source, when a change sells.
 - `CLAUDE.local.md` and `local/`: one machine's paths and traps, and what is private to the project; git-ignored.
 
 @ARCHITECTURE.md

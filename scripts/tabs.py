@@ -28,7 +28,7 @@ tab set is role=tablist with its role=tab and their panels (aria-controls, aria-
 tabpanels in order); a set of links is navigation and stays as it is. A section is a closed <details>, or
 a button with aria-expanded and aria-controls whose region the HTML holds as text, not as a list of links
 (a responsive menu) - unless the button is a heading's, an accordion's: a list of files there is the page's, and
-its text goes to the block rule (`links`). A table whose header cell holds two buttons or more and nothing else has tabs of its
+its text goes to the block rule (`links`). A table whose header cell holds two to eight buttons and nothing else has tabs of its
 own (Groq's plans). A hidden panel longer than PANEL_LIMIT stays in page.md: the text's marker says where.
 Standard library only; a page over MAX_HTML is left as it is.
 """

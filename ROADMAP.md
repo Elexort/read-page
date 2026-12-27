@@ -1,8 +1,9 @@
 # Roadmap
 
 Planned and postponed work, in the order in which it will be taken up. What is longer than an item is in the item's
-folder, `work/<item>/`. An item that is done leaves this file (`CHANGELOG.md` tells what a user will notice); what is
-turned down leaves its reason, in a phrase, where the matter is described (`docs/`, `ARCHITECTURE.md`).
+folder, `work/<item>/`. An item that is done or given up leaves this file (`CHANGELOG.md` tells what a user will
+notice). Why a way was turned down is written only if a check showed that it does not work: a phrase where the matter is
+described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 - **The order** is agreed with the maintainer: `documents-move` first, then the rest as it stands. Each item is taken up
   together with them.
@@ -20,13 +21,9 @@ turned down leaves its reason, in a phrase, where the matter is described (`docs
 
 ## documents-move
 
-The project's documents in the set that the common rules of 2026-12-26 ask for. Moved, checked and pushed; the rules of
-`CLAUDE.md` and the differences of the MCP server are agreed with the maintainer. The item is closed when they say that
-the move is over. Left:
-- **`docs/` cut down** to what a next worker needs: of "why it is so" and "tried and turned down" only what is fully
-  objective stays, in a comment of the code or in a document, as the common rules say. The other documents are looked
-  through for excess in the same way.
-- **The skill's place in the harnesses** of the maintainer's machine: `docs/release.md`, The order that has worked, 7.
+The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked, cut down to what a next
+worker needs; the rules of `CLAUDE.md` and the differences of the MCP server are agreed with the maintainer. **Open with
+the maintainer**: what `STATE.md` lists. The item is closed when they say that the move is over.
 
 ## safe-reads
 
@@ -502,9 +499,9 @@ Near 0.8, so that the role can be tuned before 1.0. A session of its own, starte
 them, thinks up ideas, collects cases and keeps everything in `docs/marketing/`. Accepted and not yet done, for it to
 do: a harvest of the whole history for cases; a fair comparison with the harnesses' own readers and other skills
 (method and pages planned with the lead); positioning and channels; drafts of posts; a search for marketing skills and
-learning materials, by it and by third-party models in goose, the maintainer choosing what is installed. Ideas and
-their verdicts: `docs/marketing/ideas.md`. Judged by verified cases and by a comparison that anyone can run again. Its
-prompt: `work/marketer/brief.md`.
+learning materials, by it and by third-party models in goose, the maintainer choosing what is installed. Judged by
+verified cases and by a comparison that anyone can run again. Its prompt: `work/marketer/brief.md`; what it starts from:
+`work/marketer/start.md`.
 
 ## toward-release
 

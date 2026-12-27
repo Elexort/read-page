@@ -29,6 +29,8 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
   a public presentation among the live cases.
 - **`tests/environment.py` on a Mac with no environment of the skill**: `macos.yml` does not run it, and `install.yml`
   runs it under the environment alone. Either the step was forgotten or its reason was not written down.
+- **No script scores the corpus of the PDF tables or the scans of the OCR**, though a change of either is judged by them
+  (`docs/documents.md`, Judging a change of the tables; `docs/ocr.md`, Measured): whoever changes one writes it anew.
 
 ## Upkeep
 
