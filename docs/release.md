@@ -1,6 +1,6 @@
 # Versions: how one is pinned and released
 
-Read this before pinning a version. `main` and the installed copy change by a release alone, on the maintainer's word
+Read this before pinning a version. `main` and the installed copy change by a release alone, on the developer's word
 (`CLAUDE.md`, Rules).
 
 ## The two branches
@@ -15,7 +15,7 @@ A version is pinned once every suite and CI's whole matrix are green on the cand
 (`docs/tests.md`, The acceptance bench) and a stress round of a small model (`docs/agent-tests.md`, The stress round)
 have run on it. Each finding is sorted at once: fixed now, put into `ROADMAP.md`, or turned down.
 
-A pin does not wait for the maintainer's tests of the harnesses: what they find goes into the next version.
+A pin does not wait for the developer's tests of the harnesses: what they find goes into the next version.
 
 ## The order that has worked
 
@@ -35,10 +35,10 @@ A pin does not wait for the maintainer's tests of the harnesses: what they find 
    Running the suites).
 5. Push dev and read CI on the pin (a job that was cancelled with no steps: `docs/ci.md`, Reading a run). No push to dev
    while the pin's `install.yml` run goes: a new push cancels it.
-6. On the maintainer's word publish, from a clean `dev`:
+6. On the developer's word publish, from a clean `dev`:
    `python tools/publish.py --push --install <skills folder>/read-page`; then the tag. The script knows no `--help`:
    whatever it is given, it commits to the local `main`.
-7. See to every harness of the maintainer's machine at once. One that does not read the shared folder `~/.agents/skills`
+7. See to every harness of the developer's machine at once. One that does not read the shared folder `~/.agents/skills`
    sees only the skills of its own (Claude Code `~/.claude/skills`, LM Studio `~/.lmstudio/skills`). So one clone stands
    in the shared folder, each such harness has a link to it in its own folder (on Windows a junction; Claude Code
    follows it), and the pull of step 6 serves them all. The map in `CLAUDE.local.md` names the list of the machine's
@@ -47,4 +47,4 @@ A pin does not wait for the maintainer's tests of the harnesses: what they find 
 ## The tag and the release
 
 - A pinned version gets an annotated tag on main's commit; tags are set as whoever leads the work sees fit.
-- A GitHub Release and an announcement only on the maintainer's word.
+- A GitHub Release and an announcement only on the developer's word.

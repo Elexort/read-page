@@ -35,6 +35,14 @@ public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 ## The browser
 
+Which page goes to it is decided in `read()` after the extraction (`need_browser`): one whose text is weak, for the page
+is an empty shell (`STATIC_SHELL`), says that it is loading (`LOADING_LINE`), is an app with a few words
+(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; a challenge that a
+browser may pass; any page on `--alternate` and `--screenshots`. A page without a script goes only as an empty shell or
+a wall, a 404, a 410 or a 5xx only as a wall: a browser gets the same. Where the need is plain earlier, the browser
+starts beside the HTTP request or the extraction (`early_render`). The measures are in the comments at these names, a
+read's own decision in the debug log ("browser needed").
+
 - The browser is no stronger HTTP client: Cloudflare detects headless Chrome even with patched fingerprints, where
   curl_cffi gets the same page without any JavaScript.
 - It is launched in two ways: by Playwright (or Patchright), and by Chrome's own `--dump-dom` where no library starts

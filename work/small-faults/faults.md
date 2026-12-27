@@ -24,9 +24,10 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
 - **A subtitle line of digits alone** drops the rest of its cue in `vtt_to_text()` (ran). `subtitles.py`'s reader does
   not.
 - **Three settings do not do what they say** (ran): `READ_PAGE_OCR_LANGS=eng,rus` is one language "eng,rus" (`--setup`
-  too) while the flag takes commas, and an empty one turns the machine's own languages off; `READ_PAGE_TRACE=0`
-  switches the trace on; `READ_PAGE_SKIP="browser, glue"` leaves glue on (`screens.py` does not strip). An unknown
-  name in `READ_PAGE_SKIP` is passed over without a word.
+  too) while the flag takes commas, and an empty one turns the machine's own languages off: three places ask whether it
+  is in the environment, and `OCR_LANGS` is read when the module loads; one function for all of them;
+  `READ_PAGE_TRACE=0` switches the trace on; `READ_PAGE_SKIP="browser, glue"` leaves glue on (`screens.py` does not
+  strip). An unknown name in `READ_PAGE_SKIP` is passed over without a word.
 - **The proxy**: curl and curl_cffi see variables only, urllib and yt-dlp the system's settings too, the browser both,
   and `--setup` copies the settings into variables (`net_env()`). So on a machine whose proxy is only in Windows'
   settings `--setup` works and a page does not load (read). The mend: set the proxy for curl and curl_cffi from the

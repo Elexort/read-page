@@ -1,8 +1,7 @@
 # Selling cases
 
 Each case: what a reader would see, the evidence with its date, the source, verified or to verify. Only verified cases
-go public, and each claim needs its evidence first. In the files of this folder "the user" is a user of the skill, and
-"the maintainer" the project's.
+go public, and each claim needs its evidence first. In the files of this folder "the user" is a user of the skill.
 
 Harvested through: not yet. The lead seeded this file on 2026-11-28 from the rows of `KNOWN-ISSUES.md` and README's
 numbers, and adds cases as the work goes: one line and its source when a change clearly sells. The marketer's first

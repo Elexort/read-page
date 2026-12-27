@@ -12,7 +12,7 @@ a user of the server needs is `references/mcp.md`.
 
 ## How it differs from the command line
 
-MCP and the command line differ as little as can be, and each difference is agreed with the maintainer (`CLAUDE.md`,
+MCP and the command line differ as little as can be, and each difference is agreed with the developer (`CLAUDE.md`,
 Rules). These are agreed. Whatever else differs today is to go: `ROADMAP.md`, mcp-one-answer; what of the setup and of
 the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
 

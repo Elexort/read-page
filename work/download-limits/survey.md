@@ -8,9 +8,9 @@ From a survey of the code at 74c2bb9. Nothing here was run but where it says so.
   OCR 30 s a page, `pdftotext` and defuddle 10 s, the archive, the readers, the browser.
 - **What is said**: "no size and no time limit", or the like, in about ten files: SKILL.md (twice), README.md (twice),
   `references/answer.md` (three times), `references/documents.md`, `references/video.md`, the MCP tool's own text
-  (`mcp_server.py`, twice), `--help`, three lines of advice in `readpage.py`. The thought behind it was that what an
-  agent chooses to pull is not the skill's to cap. That some steps keep their bound is written in `docs/deadline.md`
-  alone.
+  (`mcp_server.py`, twice), `--help`, three lines of advice in `readpage.py`, `docs/mcp.md`. The thought behind it was
+  that what an agent chooses to pull is not the skill's to cap. What the code does, that most steps keep their bound, is
+  written in `docs/deadline.md` alone; of the rest README says in one place that the `curl` program ends at 120 s.
 
 **The faults, to be mended whatever is chosen** (read in the code):
 - A download through the `curl` program ends at 120 s. `_fetch_once()` calls `run(cmd, cwd=stage)`, whose default is
