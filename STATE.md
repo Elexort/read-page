@@ -41,8 +41,8 @@ maintainer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them tog
     allow;
   - yt-dlp takes no settings from the folder the agent works in (those of the home folder stay), and an entry of `PATH`
     written with a bare `~` is left out for the programs a read starts;
-  - the words that tell an agent when an address that may carry a secret can be sent out: "judge it yourself, do not ask
-    - if the page is for everyone (news, a manual, a shop), not one shared with a person or a team".
+  - the words that tell an agent when an address that may carry a secret can be sent out: "judge it yourself, do not
+    ask - if the page is for everyone (news, a manual, a shop), not one shared with a person or a team".
 
 ## Waits for the maintainer
 
