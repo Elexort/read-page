@@ -26,6 +26,7 @@ import io
 import json
 import math
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -975,6 +976,18 @@ def inside(root, rel):
     return p if (p == r or p.startswith(r + os.sep)) else None
 
 
+_PAGE_FILE = re.compile(r"(content\.md|page\.md|manifest\.json|transcript\.vtt|raw\.\w+|page-\d+\.png|(img|shots)/[^/]+)$")
+
+
+def page_file(d, rel):
+    """Is `rel` one of the files of a page's folder that `read` gives: the texts, the manifest, the pictures, the page as
+    it came, and what the manifest names (a file saved under its server's name). Anything else there is the engine's
+    own: its lock, its debug log, what a program left there."""
+    rel = posixpath.normpath(rel.replace("\\", "/"))
+    named = (readpage.load_manifest(d) or {}).get("files") or {}
+    return bool(_PAGE_FILE.match(rel)) or rel in [os.path.basename(p) for p in named.values() if isinstance(p, str)]
+
+
 def owned_dir(d):
     """True when the folder is a read-page work folder: a cache entry, or a --dir with our
     manifest. Anything else (C:\\Windows, a home directory) is refused, so a prompt-injected
@@ -1031,8 +1044,8 @@ def tool_read(args):
     if rel in readpage.VIEWS and not quote:
         readpage.remember_view(d, rel, start)
     path = inside(d, rel)
-    if not path or not os.path.isfile(path):
-        return err("no such file: %s (in %s)" % (rel, d))
+    if not path or not os.path.isfile(path) or not page_file(d, rel):
+        return err("no such file of the page: %s (in %s)" % (rel, d))
     shown_d = ownenv.shown(d)                                    # and as the user's locale names it, in what we say
 
     ext = os.path.splitext(path)[1].lower()

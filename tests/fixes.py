@@ -656,10 +656,10 @@ def main():
     d2 = m2.get("dir") or ""                          # a page's folder in the cache
     res = mcp.tool_read({"dir": d2, "file": "nope.md"})
     check("MCP read reports a missing file", res.get("isError") is True, "")
-    open(os.path.join(d2, "note.md"), "w", encoding="utf-8").write("hello")
-    with open(os.path.join(d2, "minified.html"), "w", encoding="utf-8") as fh:
+    open(os.path.join(d2, "raw.txt"), "w", encoding="utf-8").write("hello")
+    with open(os.path.join(d2, "raw.html"), "w", encoding="utf-8") as fh:
         fh.write("<p>" + "x" * 500000 + "</p>")       # a raw file is not split into lines
-    res = mcp.tool_read({"dir": d2, "file": "minified.html"})
+    res = mcp.tool_read({"dir": d2, "file": "raw.html"})
     said = (res.get("content") or [{}])[0].get("text", "")
     check("MCP read: a 500 000-character line stays inside one answer",
           len(said.encode("utf-8")) <= mod.answer.BUDGET_BYTES and "longer than one answer" in said,
@@ -699,7 +699,7 @@ def main():
     check("MCP answers a batch instead of dying", (out.get("error") or {}).get("code") == -32600, "")
     p = subprocess.run([sys.executable, "-X", "utf8", MCP], input=json.dumps(
         {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-         "params": {"name": "read", "arguments": {"dir": d2, "file": "note.md", "from": 99999}}}) + "\n",
+         "params": {"name": "read", "arguments": {"dir": d2, "file": "raw.txt", "from": 99999}}}) + "\n",
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     out = json.loads(p.stdout.splitlines()[0])
     said = "".join(b.get("text", "") for b in (out.get("result") or {}).get("content") or [])
@@ -1810,7 +1810,7 @@ def main():
         caps24["cli"]["yt-dlp"] = "yt-dlp"     # the runner's machine may not have it installed
         mod23.run = fake_run24
         try:
-            mod23.video_text("https://app.example.com/v", caps24, os.path.join(tmp, "vid"))
+            mod23.video_text("https://app.example.com/v", caps24, mkdtemp(prefix="rp-vid-"))
         finally:
             mod23.run = real_run24
         cmd24 = seen24.get("cmd") or []

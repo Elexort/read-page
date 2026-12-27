@@ -172,7 +172,8 @@ What one answer may carry - the first limit reached cuts:
 - `read(dir, ...)` accepts only a folder this skill wrote: an entry of the cache's `pages/` folder, or a folder
   written with `--dir` that holds the skill's `manifest.json` (`generator: read-page`). Any other path - `C:\Windows`,
   a home folder - is refused with a clear error, so a model under a page's influence cannot turn the tool into a
-  general file reader.
+  general file reader. In such a folder it gives the page's own files: the texts, `manifest.json`, `raw.*` or the file
+  under its server's name, `img/`, `shots/`, a PDF's `page-NN.png`, `transcript.vtt`.
 - `read_url` takes a path or a `file://` URL only inside the same folders, checked after links are resolved; anything
   else is refused with a pointer to the CLI, which reads any path.
 - An address that starts with `-` is refused ("an address or a path, not a flag"): a model's argument is never read

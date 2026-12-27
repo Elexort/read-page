@@ -506,4 +506,78 @@ pub.close()
 if priv:
     priv.close()
 
+# ---------------------------------------------------------------- a session's cookies are in no file of an answer
+
+
+def mcp_module():
+    spec_ = importlib.util.spec_from_file_location("rp_sec_mcp", os.path.join(os.path.dirname(SCRIPT), "mcp_server.py"))
+    mcp_ = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(mcp_)
+    return mcp_
+
+
+def files_under(root, but=()):
+    """{path from `root`: bytes} of every file there, `but` the names given."""
+    out_ = {}
+    for top, _dirs, names in os.walk(root):
+        for n in names:
+            if n not in but:
+                with open(os.path.join(top, n), "rb") as fh_:
+                    out_[os.path.relpath(os.path.join(top, n), root).replace(os.sep, "/")] = fh_.read()
+    return out_
+
+
+vcache = mkdtemp(prefix="rp-sec-video-")
+os.environ["READ_PAGE_CACHE"] = vcache
+mod = module()
+v_url = "https://vimeo.com/123456"
+mod.save_cookies(v_url, {"sid": {"v": "VIDEO-SESSION", "d": "", "e": 0, "p": "/", "s": True}})
+given = []
+
+
+def stand_in(cmd, timeout=120, **kw):
+    if "--cookies" in cmd:
+        with open(cmd[cmd.index("--cookies") + 1], encoding="utf-8") as fh_:
+            given.append(fh_.read())
+    return 1, b"", b""
+
+
+mod.run = stand_in
+v_caps = {"cli": {"yt-dlp": "yt-dlp"}}
+v_dir = mod.page_dir(v_url)
+os.makedirs(v_dir)
+mod.video_text(v_url, v_caps, v_dir)
+check("a video's program is given the site's cookies", given and all("VIDEO-SESSION" in x for x in given), str(len(given)))
+kept = files_under(vcache, but=("cookies.json",))
+check("... and no file of the cache but the jar holds them afterwards", not [n for n, b in kept.items() if b"VIDEO-SESSION" in b],
+      str(sorted(kept)))
+
+mcp_ = mcp_module()
+page_ = os.path.join(vcache, "pages", "example.com-0123456789abcdef")
+os.makedirs(os.path.join(page_, "img"))
+os.makedirs(os.path.join(page_, "debug"))
+for name, said in (("content.md", "THE-TEXT"), ("page.md", "THE-PAGE"), ("raw.txt", "THE-RAW"), ("report.txt", "THE-REPORT"),
+                   ("transcript.vtt", "THE-TRACK"),
+                   ("manifest.json", json.dumps({"generator": "read-page", "status": "ok", "files": {
+                       "content": os.path.join(page_, "content.md"), "raw": os.path.join(page_, "report.txt")}})),
+                   ("cookies.txt", "KEPT-BACK"), ("video.info.json", "KEPT-BACK"), ("debug/a.jsonl", "KEPT-BACK"),
+                   (".lock", "KEPT-BACK")):
+    with open(os.path.join(page_, name), "w", encoding="utf-8") as fh_:
+        fh_.write(said)
+
+
+def mcp_says(tool, **kw):
+    res_ = getattr(mcp_, tool)(kw)
+    return bool(res_.get("isError")), "".join(b.get("text") or "" for b in res_.get("content") or [])
+
+
+gives = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("content.md", "page.md", "manifest.json", "raw.txt",
+                                                               "report.txt", "transcript.vtt")}
+check("MCP read gives a page's texts, its manifest, the page as it came and the file its server named",
+      not [n for n, (bad, _s) in gives.items() if bad], str({n: x[0] for n, x in gives.items()}))
+keeps = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("cookies.txt", "./cookies.txt", "img/../cookies.txt", "video.info.json",
+                                                               "debug/a.jsonl", ".lock")}
+check("... and refuses any other file of its folder: cookies, a program's own files, the debug log",
+      all(bad and "KEPT-BACK" not in s_ for bad, s_ in keeps.values()), str({n: x[0] for n, x in keeps.items()}))
+
 sys.exit(check.done())

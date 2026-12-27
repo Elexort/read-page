@@ -10027,13 +10027,33 @@ _VIDEO = {"kind": "", "advice": "", "fix": ""}     # what video_text() learned a
 
 
 def video_text(url, c, workdir):
+    """_video_text with the site's cookies for yt-dlp, which age-gated and members-only videos need, in a folder of
+    their own outside the page's: that folder's files are an answer's, and MCP's `read` gives them to a model."""
+    jar = cookies_for_url(url)
+    stage, extra = "", []
+    if jar:
+        try:
+            stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)      # a killed read's: prune_stages()
+            write_netscape(os.path.join(stage, "cookies.txt"), jar, host_of(url))
+            extra = ["--cookies", os.path.join(stage, "cookies.txt")]
+            _COOKIE_STATS["sent"] += 1
+        except OSError as e:
+            debuglog.exc("video: cookies for yt-dlp", e)
+    try:
+        return _video_text(url, c, workdir, extra)
+    finally:
+        if stage:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
+def _video_text(url, c, workdir, extra):
     """Subtitle transcript via yt-dlp (works for YouTube, TikTok, VK, Vimeo, RuTube, ...): (text, title, note) -
     the note says why there is no text, or which track the text is (`en`, `fr, automatic`, `zh-Hans,
     machine-translated from en`). The user's languages are asked for, and the track the video speaks in
     (`<lang>-orig`, YouTube's speech recognition): YouTube offers a machine translation into every language,
     which is read only when the video has nothing else (pick_subtitle). A human track in the language the speaker
     uses is asked for once more when the first call brought only a machine's (own_tracks). Who made the video, when,
-    and what they wrote beside it go to _VIDEO["meta"] (video_meta)."""
+    and what they wrote beside it go to _VIDEO["meta"] (video_meta). `extra`: yt-dlp's flags for the session."""
     _VIDEO.update(kind="", advice="", fix="", meta={})
     yt = c["cli"].get("yt-dlp")
     if not yt:
@@ -10041,16 +10061,6 @@ def video_text(url, c, workdir):
     asked = intl.sub_langs()
     langs = ",".join(asked)
     sub_arg = langs if os.environ.get("READ_PAGE_SUB_LANGS") else langs + ",.*-orig"
-    extra = []
-    jar = cookies_for_url(url)
-    if jar:                                   # age-gated and members-only videos need the session
-        ck = os.path.join(workdir, "cookies.txt")
-        try:
-            write_netscape(ck, jar, host_of(url))
-            extra = ["--cookies", ck]
-            _COOKIE_STATS["sent"] += 1
-        except OSError:
-            extra = []
     video_secs = budget.cap(VIDEO_TIMEOUT, floor=1.0)
     t_yt = now()
     node, ours = which("node"), os.environ.get("READ_PAGE_ENV") or ""
