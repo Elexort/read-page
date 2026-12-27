@@ -56,10 +56,11 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 
 **One text for a model.** What both front ends tell a model is said once, in the same words, in SKILL.md and over MCP;
 what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. What
-leaves the two texts is agreed with the maintainer. **Open with them**, for later: what of `references/` is worth keeping and for whom, and each row of
-the answer's header. Each change is tried on small models before it is taken. The comparison, the list and the drafts:
-`work/model-texts/one-text.md`. Done when a check holds the two texts to one another, every flag that an answer names is
-described in both, and the skill of that version is as good for small models as the one before it.
+leaves the two texts is agreed with the maintainer. **Open with them**, for later: what of `references/` is worth
+keeping and for whom, and each row of the answer's header. Each change is tried on small models before it is taken. The
+comparison, the list and the drafts: `work/model-texts/one-text.md`. Done when a check holds the two texts to one
+another, every flag that an answer names is described in both, and the skill of that version is as good for small models
+as the one before it.
 
 ## mcp-setup
 
