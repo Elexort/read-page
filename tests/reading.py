@@ -181,10 +181,11 @@ try:
     wrong = [u for u, want in pats.items() if bool(mod3.VIDEO_URL.search(u)) != want]
     check("only real video addresses take the subtitle path (%d cases)" % len(pats), not wrong, ", ".join(wrong[:3]))
     asked = []
-    mod3.run_tool = lambda cmd, **kw: asked.append(cmd) or (1, b"", b"")
+    tool3, mod3.run_tool = mod3.run_tool, lambda cmd, **kw: asked.append(cmd) or (1, b"", b"")
     mod3.markitdown_video("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ", {"cli": {"markitdown": "markitdown"}})
     check("... nor is a video looked for, or a video's reader asked, in such an address",
           not asked and not mod3.youtube_id("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ"), str(asked)[:120])
+    mod3.run_tool = tool3                                # curl is started by it too
     mod3.VIDEO_URL = __import__("re").compile(r"/watch-page")
     mod3.video_text = lambda url, c, workdir: ("", "A video", "no subtitles in en,ru (set READ_PAGE_SUB_LANGS to change)")
     m, text = inproc(mod3, [s.public.url("/watch-page")])
