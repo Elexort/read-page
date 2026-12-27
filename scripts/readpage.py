@@ -5018,9 +5018,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
                          guard=guard is not None)
             rc, so, se = run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
-                              "--user-data-dir=" + profile] + via +
-                             ["--virtual-time-budget=8000", "--dump-dom", url],
-                             timeout=budget.cap(15, browser_reserve(), floor=1.0))
+                                   "--user-data-dir=" + profile] + via +
+                                  ["--virtual-time-budget=8000", "--dump-dom", url],
+                                  timeout=budget.cap(15, browser_reserve(), floor=1.0))
         finally:
             shutil.rmtree(profile, ignore_errors=True)
         if rc == 0 and so.strip():
@@ -14406,7 +14406,8 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     asked_into(manifest)                    # every public service asked is in chain.tried
     if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large, a video
         tried = manifest.setdefault("chain", {}).setdefault("tried", [])
-        if "http" in _COOKIE_RUN["anew"] and "http:without-old-cookies" not in tried:       # a video's page is asked beside it, and its answer not used
+        # a video's page is asked beside it, and its answer not used
+        if "http" in _COOKIE_RUN["anew"] and "http:without-old-cookies" not in tried:
             tried.append("http:without-old-cookies")
         settle_session("http" if manifest.get("status") in OPENED else "")
     sig = manifest.setdefault("signals", {})
