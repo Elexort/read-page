@@ -1,10 +1,11 @@
 # Clicking, measured and not done
 
-The evidence of hypothesis 5 (`hypotheses.md`). What is marked without a click: `docs/tabs.md`.
+The evidence of hypothesis 5 (`hypotheses.md`). What is marked without a click: `docs/extraction.md`,
+Tabs, sections and selects.
 
 Every control of the main content that only discloses - a tab not selected, a button with `aria-expanded="false"`
 that is no link, menu or form control, a closed `<details>` - was clicked in turn in Chromium, as the browser step
-loads a page, and the text that came into view compared with the HTML's: on the 34 pages of `docs/tabs.md`, on the 54 of
+loads a page, and the text that came into view compared with the HTML's: on the 34 pages listed at the end, on the 54 of
 the acceptance bench that loaded, and on 10 of the 34 under an emulated Celeron (November 2026).
 
 - What a click adds: of the phrases it brought into view, 81 % were in the HTML already on the 34 pages and 53 % on
@@ -26,3 +27,13 @@ the acceptance bench that loaded, and on 10 of the 34 under an emulated Celeron 
 - What it would take: the browser for every page with a closed control in its main content (it runs today only
   where the HTTP text is weak), one state at a time with a fresh look after each click, a bound per click and per
   page, and a filter for menus and pickers.
+
+## The 34 pages
+
+Public pages with tabs, accordions or `<details>` in their main content: Google Cloud's SDK install, Groq's rate
+limits, its console's limits and its prices, Android's activity lifecycle, Terraform's install, MDN's `<details>`, the
+AWS CLI's install, Docker's Ubuntu install, Stripe's accept-a-payment, Docusaurus's tabs, FastAPI's request body,
+Bootstrap 5.3's accordion and navs, GitHub's, Linear's, Slack's, Notion's and DigitalOcean's Droplet prices, kubectl's
+Linux install, MS Learn's Blob storage quickstart for Python, Next.js's installation, Node's `fs`, pip's installation,
+Go's `net/http`, trafilatura on PyPI, shadcn's tabs, Vue's reactivity fundamentals, gov.uk's learn to drive a car,
+PyCharm's prices, the NHS's flu, the W3C's accordion and automatic tabs examples, and W3Schools' tabs.

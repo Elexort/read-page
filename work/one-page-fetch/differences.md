@@ -1,7 +1,7 @@
 # Fetching a page: where the three clients differ
 
 The code at 74c2bb9. "Ran" was shown by a small script on the module's own functions or a loopback server, "read" is
-from the code alone. `docs/fetching.md` describes the tiers as they are meant.
+from the code alone.
 
 One door, `fetch_http()` (7 call sites, none beside it). Behind it three clients, each with its own loop of redirects,
 cookies and limits: curl_cffi (`_cffi_follow()`, its body in `_spool_curl_cffi()`), the plain `curl` program (in
@@ -22,9 +22,9 @@ their number are the same in all three. These are not:
 
 Other differences are in the maintainer's private notes.
 
-- **Meant**: that the clients are unlike (fingerprints, machines without packages), and the one unverified try
-  (`docs/fetching.md`). For the other rows no comment, test or document gives a reason; each mend so far went into one
-  of the three.
+- **Meant**: that the clients are unlike (fingerprints, machines without packages), and the one unverified try (the
+  comments in `_fetch_once()`). For the other rows no comment, test or document gives a reason; each mend so far went
+  into one of the three.
 - **What it costs today**: a page is cut or lost depending on which client answered, with no word to the agent, and a
   new rule has to be written three times.
 - **Beside it**: pictures and a reader's text taken through urllib are whole by the same mistake when the transfer

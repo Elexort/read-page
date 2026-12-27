@@ -27,8 +27,8 @@ One bullet in the category that fits, newest last:
   Limits]` with its text after it, and `[tab · loads on click, not extracted · Batch Limits]` when the page does
   not hold the panel. Closed sections and selects are marked the same way. Evidence: of 143 saved pages read before
   and after, the 101 with nothing to mark came back the same, file for file. Source: KNOWN-ISSUES 256-258, 262;
-  `docs/tabs.md`; CHANGELOG 0.5.0, "Tabs, collapsed sections and selects are shown honestly"
-  (`git show e4e3192:CHANGELOG.md`). Status: verified.
+  `docs/extraction.md`, "Tabs, sections and selects"; CHANGELOG 0.5.0, "Tabs, collapsed sections and selects are shown
+  honestly" (`git show e4e3192:CHANGELOG.md`). Status: verified.
 - **A page that only says "Loading..." is not reported as read.** Groq's console limits page (signed in) read as
   its intro and "Loading organization limits...". The skill sends such a page to the browser, and if the message
   is still there it answers `empty` with the reason, often a sign-in. Evidence: 5 of 294 pages' texts had such a
@@ -43,7 +43,7 @@ One bullet in the category that fits, newest last:
 - **A paywalled fragment says the rest of the article is not in the page.** Source: KNOWN-ISSUES 261. Status:
   verified.
 - **A PubMed record is read through NCBI's own API.** Its cookie wall had read as `ok`. Source: KNOWN-ISSUES 111,
-  115, 121; `docs/fetching.md`, "Site adapters" (`siteapi.pubmed`). Status: verified.
+  115, 121; `scripts/siteapi.py` (`pubmed()`). Status: verified.
 
 ## 2. Honest answers: a status and a reason, never a silent wrong page
 
@@ -83,7 +83,7 @@ One bullet in the category that fits, newest last:
 - **Real installs in CI.** Linux, Windows and macOS on x64 and arm64; containers of Alpine, Ubuntu 20.04 and 24.04,
   Debian 11, Rocky 8, Fedora, Arch and openSUSE; a proxy that inspects TLS; a Windows whose Python has the code
   page 936 or 950 in a profile named in Chinese; the suites under a GBK locale. Source: README "Proof" (the CI
-  row), `docs/ci.md`. Status: verified.
+  row), `.github/workflows/install.yml`. Status: verified.
 - **Few calls.** 1.10 calls a question on the 34-page set, read the way SKILL.md says. From the cache, p50 0.22 s.
   Source: README "Proof" (2026-11-07). Status: verified.
 - **Small models of seven families use it right.** In 44 sessions in the goose harness every session that loaded
@@ -125,8 +125,7 @@ One bullet in the category that fits, newest last:
   all. Source: a private report of 2026-11-28, not kept (how a cut archive is read: `docs/documents.md`, "An archive
   cut, damaged, or no ZIP"). Status: to verify.
 - **The tables step at speed.** GPT-3: 44 tables on 31 pages in 5.2 s with 8 processes; 200 grid pages in 8.4 s with
-  17. Source: a private report of 2026-11-28, not kept (the tables step as measured today: `docs/documents.md`, "How
-  many processes"). Status: to verify.
+  17. Source: a private report of 2026-11-28, not kept. Status: to verify.
 
 ## 5. Languages and locales
 
@@ -147,7 +146,8 @@ One bullet in the category that fits, newest last:
   What it promises; SKILL.md. Status: verified.
 - **Every download of `--setup` is held to a hash the skill carries, but two, and none is fetched in plain http.** The
   two: yt-dlp with what it brings (pypi.org's hashes), for it has to follow the sites it reads, and Playwright's browser
-  (TLS and its size). Source: `docs/pins.md`, `docs/setup.md`. Status: verified.
+  (TLS and its size). Source: `scripts/envsetup.py` (the pins, `refuse_plain_http()`), `docs/setup.md`. Status:
+  verified.
 - **A picture on a public page that points at 127.0.0.1 or a cloud metadata endpoint is never requested.** The
   browser connects only to the addresses netguard checked, which closes DNS rebinding there. Source:
   `scripts/readpage.py` (`signals.images_private_skipped`), `scripts/netguard.py`, KNOWN-ISSUES 51. Status: to verify,

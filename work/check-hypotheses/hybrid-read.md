@@ -4,6 +4,13 @@ The evidence of hypothesis 4 (`hypotheses.md`). The window read that it comes fr
 `docs/documents.md`, A PDF read window by window. A detached helper was tried on GitHub's runners on the branch
 `ci-detach`.
 
+**The window read**, measured on 2026-12-01 against the read of every page, on six text PDFs, a fast machine, an E-core
+profile and an emulated Celeron: the first answer came 1.4 to 6.4 times sooner (IRENA's statistics on the Celeron 16.9
+-> 3.6 s), but `content.md` then held 1 of GPT-3's 44 tables, lines moved as pages were laid out, and a read to the end
+took 2 to 4 times as long (GPT-3 30 -> 118 s, IRENA 40 -> 134 s): each continuation started the layout model again (1.1
+to 2.7 s). Laying out 3 s ahead after an answer won much of it back on the fast machine and next to none on the Celeron;
+with 3 s of its own a read to the end was sooner there on three PDFs and slower on two.
+
 **The hybrid read**, the form the window read's measurements point to: the first answer lays out its own window and
 prints only what is final - its lines and `next: line k`, no total; an outline row past the laid-out pages carries its
 page, not a line (`p.18  ## 13. Yield by variety`), with a line saying how to jump (`--from "13. Yield by variety"`) -

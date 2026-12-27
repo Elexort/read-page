@@ -10,7 +10,7 @@ give. How an engine is picked: `extract()` and `text_score()` in `readpage.py`, 
   of `pick-rule-and-small-fixes` leaves of these three.
 - **A desktop's copy of a responsive pair** given back inside an article alone. Taking `hidden` out wherever a desktop
   width shows the element was measured and not adopted: 98 of 2 158 pages changed, two texts for the worse. What is
-  done today: `docs/extraction.md`, The extractors.
+  done today: `tabs.variants_shown()` and `tabs.hidden_on_desktop()`.
 - **A text whose blocks are all menu**, on a page its scripts draw, reads `ok`: premierleague.com's table gave its h1
   and 62 lines of menu. Such a text is weak, the browser's turn, or `maybe a fragment` with `--alternate` advised.
 - **The text of Bloomberg Law's article on the AI Act** has each link of a sentence on a line of its own (`defuddle

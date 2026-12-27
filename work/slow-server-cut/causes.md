@@ -21,9 +21,8 @@ file of `scripts/` changed between them. The push of 2026-12-26 (b360eaf) failed
   unlikely to bring the floor back by itself.
 - A server that goes silent is still cut. Python 3.9 gets curl_cffi 0.13.0, and `--setup` 0.17.0: both are unhurt.
 - **The mend**: a floor measured in the reading loop (a trickle yields chunks, so the loop gets control; silence stays
-  libcurl's to cut), reported as `slow`, off for `--download`. With it `docs/deadline.md` (the step's bounds), a line
-  of `CHANGELOG.md`, and a test that holds on 0.17.0 and on 0.17.1. Only then can the pin of `--setup` move past
-  0.17.0.
+  libcurl's to cut), reported as `slow`, off for `--download`. With it a line of `CHANGELOG.md`, and a test that holds
+  on 0.17.0 and on 0.17.1. Only then can the pin of `--setup` move past 0.17.0.
 
 ## 2. A test patches a name that is gone: a fault of the test, certain
 

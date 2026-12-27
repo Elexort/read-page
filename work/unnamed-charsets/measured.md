@@ -1,6 +1,6 @@
 # Pages that name no charset: both measurements
 
-Of the item `unnamed-charsets`. How a charset is chosen: `docs/languages.md`, The bytes of a page.
+Of the item `unnamed-charsets`. How a charset is chosen: `intl.decode_page()` in `scripts/intl.py`.
 
 **Measured** on Wikipedia prose in ten languages' old code pages (42 cases): with `charset_normalizer` 30 right and 3
 wrong with no doubt said; without it 9 right and none wrong in silence.

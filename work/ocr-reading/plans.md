@@ -6,8 +6,7 @@ Each is measured first, on the scans of `docs/ocr.md`, Measured.
   Serbian, Bulgarian, Persian, Urdu. Turkish and Vietnamese in the choice of a Latin pack.
 - **A Han scan is read with `chi_sim` first even for a user who named `chi_tra`**, and with `chi_tra` only while that
   reading's confidence is under 90 (`ocr_pages()`): whether the named pack first is as right, and sooner.
-- **Fraktur read at 300 dpi**: 27.8 % of the characters wrong falls to 16.2 %, and no other script gains
-  (`docs/ocr.md`, Rendering).
+- **Fraktur read at 300 dpi**: 27.8 % of the characters wrong falls to 16.2 %, and no other script gains.
 - **A scan longer than three pages** (`OCR_MAX_PAGES`): the first three are read by OCR and the others are named.
   Reading on was built window by window and shelved, because it moved lines: it wants a way that moves none
   (below, Reading a scan past its third page).

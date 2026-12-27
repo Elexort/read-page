@@ -8,7 +8,7 @@ of `docs/sites.md`.
 Of 92 YouTube videos whose human and automatic tracks were both fetched, 24 had a human track with the automatic
 track's cue times (half of them or more the same): the recognition uploaded as it was, or mended in YouTube's editor -
 Russian 11 of 23, Portuguese 4 of 9, English 1 of 16. On another 13 the reverse held: the automatic name served the
-person's track and no recognition could be fetched (`docs/video.md`, Rolling captions). The answer calls each of the
+person's track and no recognition could be fetched. The answer calls each of the
 24 `the video's own, not speech recognition` (`answer.header()`). Compare the two tracks' times where both
 exist and say what was found, in the answer and in `references/video.md` and `references/answer.md`, which word it too.
 

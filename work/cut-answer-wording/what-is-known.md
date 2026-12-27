@@ -23,14 +23,15 @@ the same task before and after; count what reaches the model and the calls it ta
 
 ## Measurements to weigh
 
-- On "else to about 20 000": the calls a question took at a block of 9.5 KB and of 24 KB (`docs/answer.md`, What the
-  size and the outline rest on), and what agents did once a raised size was cut (the rule: `docs/answer.md`, After a
-  cut). On 2026-11-27, Haiku told to read on at 20 000 and to try 28 000 once under a cut at 24 000 characters: 6 runs
+- On "else to about 20 000": the calls a question took on a bench of 34 pages, a question each (the answer's size then
+  9.5 KB): 1.38 with the header, the text and the outline at 9.5 KB, 2.94 without the outline; at 24 KB, 1.35 and 1.94;
+  2.29 when the answer was the manifest alone. A block of "about half" after a cut at 8 000: a small model took 11 to
+  20 calls, the last-size-that-came-whole rule 10 or 11 (the rule: `docs/answer.md`, The size of an answer).
+  On 2026-11-27, Haiku told to read on at 20 000 and to try 28 000 once under a cut at 24 000 characters: 6 runs
   of 6 read a page of 1 786 lines whole, 5 of them going on at 20 000 after the cut and the sixth after filling the gap
   at 7 900.
 - On the reading of `content.md`: asked for a fact near a long text's end, 9 of 10 agents of a small model opened the
-  file with their own tool at the outline's line, and none ran the command under `next:` (`docs/answer.md`, A page's
-  line that imitates the frame).
+  file with their own tool at the outline's line, and none ran the command under `next:`.
 
 ## What the maintainer said
 

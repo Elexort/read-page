@@ -67,7 +67,7 @@ without an address is an error where the command gives the setup report. The lea
 - installing stays in a terminal, the choice of OCR languages with it: it takes minutes, where many clients give up on a
   call after 60 s, and it needs the user's yes;
 - `--json` and `--version` are not needed: `read` gives `manifest.json`, `serverInfo` the version. A machine-readable
-  copy beside the text would count against a client's limit or take the text's place (`docs/mcp.md`).
+  copy beside the text would count against a client's limit or take the text's place (`mcp_server.result()`).
 
 ## cut-answer-wording
 
@@ -91,7 +91,7 @@ keeps to a size that comes back whole, sees a gap and reads what is missing. The
 Beside 0.5.5's own items (the maintainer, 2026-12-06, with all else that is about the project and not its documents),
 and before any goose test that needs more than the rig's own pages. What goose itself can refuse a test agent. The
 sandbox holds Claude Code's agents alone: a goose agent has a shell with its user's rights, and only its task keeps it
-to the pages it was given (`docs/agent-tests.md`, Free models, through goose), while a real page may carry a real
+to the pages it was given (`docs/agent-tests.md`), while a real page may carry a real
 injection. To look at: goose's permission modes, a run with the skill's MCP server as its only extension, a run inside
 WSL. Done when `docs/agent-tests.md` says which of them holds an agent to its pages, each shown by a run that tried to
 leave.
@@ -238,8 +238,8 @@ defects with their pages: `work/converter-structure/defects.md`.
 ## slow-and-repeat-reads
 
 0.5.6. Reads that take their whole time, or come right only when asked again.
-- **A video with many dubs** still takes its whole 20 s (`video_text()`): ask for the chosen tracks alone once the
-  video's info is in (`docs/video.md`, The census).
+- **A video with many dubs** still takes its whole 20 s (`video_text()`): `.*-orig` asks for every `-orig` track (up to
+  19 seen, 13-19 s a read). Ask for the chosen tracks alone once the video's info is in.
 - **The other scanners that may go quadratic on tags never closed**: time each at n and at 4n. `page_meta`'s and
   `login_state`'s JSON-LD, `main_block`'s `MAIN_BLOCK`, `browser_error_page`'s scripts, `_clean_prose`, `<[^>]+>` on
   short strings (titles, `<noscript>` notes, subtitles), the browser DOM's check of closed elements. The times of a
@@ -360,9 +360,9 @@ marks it today.
   a cut that misfires takes the page's real text and the proof with it; a classifier may later decide where the mark
   goes, not what is cut. An agent test of the marker comes before it is built.
 - The lead thinks it can wait: with no marker 10 of 10 Haiku agents did neither of neon.com's two requests (the
-  figure's record is not kept), and none of the 142 Haiku agents that met an injection followed it (`docs/answer.md`,
-  What gets past, and how it was tried). Other small models are untested. The design, its measurements and two ideas
-  (local classifiers, a mark on the frame): `work/injection-marking/design.md`.
+  figure's record is not kept), and none of the 142 Haiku agents that met an injection followed it. Other small
+  models are untested. The rounds, the design, its measurements and two ideas (local classifiers, a mark on the frame):
+  `work/injection-marking/design.md`.
 
 ## words-and-code-form
 
@@ -410,7 +410,7 @@ in the right one, or the doubt is said. On made pages of a sentence, a paragraph
 in ISO-8859-2 are taken for windows-1250 or another Latin code page, Turkish for a Baltic or a Nordic one, and the
 longest of them with no doubt said; a sentence of Czech, Hungarian or Polish may come out as Shift_JIS or Big5 (said
 doubtful), and two words of Hebrew as Cyrillic. Greek, Thai, Arabic and longer Hebrew read right. Judged by the same
-made pages (`docs/languages.md` has how a charset is chosen, `work/unnamed-charsets/measured.md` both
+made pages (`intl.decode_page()` has how a charset is chosen, `work/unnamed-charsets/measured.md` both
 measurements) and `tests/cjk.py`.
 
 ## ocr-reading
@@ -485,8 +485,8 @@ group of tools. Done one by one; a red of an open check is read against its entr
 What needs a machine or an account that is not at hand; done when each was run there and the subject's file says so.
 - The rights of a home folder under a Windows profile, and of every folder above a home: another Windows account.
   A folder above that another account owns, or may delete what is in, would let it swap the home for its own; the
-  profile and a drive's root let no one do that. Open: refuse such a home, or warn (`docs/setup.md`).
-- A home's ACL on macOS, where an entry that lets others write stays whatever the mode says: a Mac (`docs/setup.md`).
+  profile and a drive's root let no one do that. Open: refuse such a home, or warn.
+- A home's ACL on macOS, where an entry that lets others write stays whatever the mode says: a Mac.
 - A real weak laptop and a real Chinese Windows (its console and locale, tesseract.exe and lynx under it), once before
   a release. What the emulation gave: `work/other-machines/weak-laptop.md`.
 

@@ -9,7 +9,7 @@ Each is measured first. The pages are rows of `docs/sites.md`.
   once, `document (pymupdf) · archive copy of 2026-03-27` (BIS's FX annex).
 - **A block that ends on a term or a table's title**, its definition or its table in the next answer (PostgreSQL's
   INSERT, ESPN's standings in a reader's copy): a line of emphasis or code alone, or a short line over a table, goes
-  with what follows it, as a heading does (`docs/answer.md`, Where a block ends).
+  with what follows it, as a heading does (`answer.window()`).
 - **A site's own Markdown (`server:markdown`) taken as it comes**: its front matter stands in the text and its title
   is no `#` line (cms.law, observador.pt), a schema.org JSON block repeats the body. The title as the `#` line, the
   JSON to `page.md`. Leading menus are cut already (`markdown_menus()`). MDX tags in such a text are by design today:

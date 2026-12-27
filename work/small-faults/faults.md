@@ -36,8 +36,11 @@ for a page that is being read are `mcp-one-answer`.
   variable is set, so internal pages would go to the company's proxy. The list has to be carried over (`NO_PROXY`), or
   internal hosts left without a proxy. A test with an internal page and a proxy in the registry. M. The look for a PAC
   script is written twice (`system_proxy()`, `windows_auto_proxy()`): one, in `ownenv.py`.
-- **Steps the clock's log misses**, though `docs/deadline.md` says that every step is recorded: `text_browser()`,
-  `ocr_picture()`, `tesseract_langs()`.
+- **Steps the clock's log misses**, though `scripts/budget.py`'s docstring says that every step is recorded:
+  `text_browser()`, `ocr_picture()`, `tesseract_langs()`.
+- **A page over 3 MB with its scripts and under it without them** (a news site's front page) goes through the
+  extractors, but no tab, section or select is marked and the site's chrome stays: `tabs.MAX_HTML` counts scripts and
+  styles, `is_huge()` does not (read).
 - **Exceptions passed over in silence**: 53 of 128 `except Exception` in `readpage.py` leave no line in the debug log,
   nor do any in `screens.py`, `siteapi.py`, `tabs.py`; README promises every one. As they are touched. The stderr of
   defuddle's worker and of the table model is thrown away.

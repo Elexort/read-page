@@ -9,7 +9,7 @@ alone.
 - **Sign-in pages that are missed**: the rules read 92 of 187 saved sign-in pages `login_required`. Two signs were
   left out when they were made: a title, and a sign-in address in other languages. A title is one sign more beside
   another (a password field, a sign-in phrase, the address), never enough alone: that is decided, for an article on
-  how to log in has such a title too (`docs/extraction.md`).
+  how to log in has such a title too.
 - **The fragment line weighs a page's menus against a whole text**: the Federal Reserve's statement (one menu of more
   than 80 words) and the ECB's reference rates (a page that is one table) read `maybe a fragment` and show `page.md`.
   A links block of any size is a crumb when the extractors agree, or a fragment's answer starts at the text's first
@@ -34,8 +34,7 @@ Or the archive named in its advice.
   ended in `error`, which the tool does not explain.
 - Before the next count the tool takes articles alone (the registry's walled rows among them), skips an address that
   is not `http(s)`, says why a read ended in `error`, and tells a copy's text from the archive's own page: six copies
-  of six sites read `ok` with the same 203 words. How the tool is run: `docs/tests.md`, Walled pages and the web
-  archive.
+  of six sites read `ok` with the same 203 words. How the tool is run: `docs/tests.md`, Other instruments.
 
 ## Idea: a status of its own for a paywalled page
 

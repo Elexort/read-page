@@ -7,7 +7,7 @@ has looked yet. How a suite is built today: `docs/tests.md` and `tests/harness.p
 
 - **Counting checks**: `harness.Checks` (17 suites) against an own `check()` in `browser_live`, `environment`,
   `fixes`, `mcp_smoke`, `props`, `setup_audit`. Differences: no filter but in `fixes`; `mcp_smoke` never calls
-  `note_failure()`, though `docs/tests.md` says that the suites' own do, and on a silent server it ends with no count.
+  `note_failure()`, and on a silent server it ends with no count.
 - **Loading the engine into a suite**: 27 `spec_from_file_location` calls in 18 suites, 8 of them named `module()`,
   and 6 different `inproc()`. Only `readpage` is fresh each time: its sibling modules are shared through
   `sys.modules`, so a patch of one stays for every later load.

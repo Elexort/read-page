@@ -39,8 +39,8 @@ in the document named.
 ## 5. The skill opens a page's tabs itself
 
 - Measured: most of what a click shows is in the HTML already, and 37 of 90 hidden tabs have no panel there; its cost,
-  its traps and what it would take are in `clicking.md` beside this file. `docs/mcp.md` leaves a
-  `click` tool to browser automation: that is about a tool the model calls, not about this.
+  its traps and what it would take are in `clicking.md` beside this file. `ARCHITECTURE.md`
+  (What the skill promises, and what it does not do) has no click: that is about an act the caller asks for, not this.
 - **What settles it**: count, among the pages that agents were sent to in the test rounds and the rows of
   `docs/sites.md`, how many asked facts stand only behind a click. A few pages of documentation do not pay for the
   browser on every page that has a closed control.
