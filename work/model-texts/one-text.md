@@ -37,7 +37,7 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 
 - `--json` is the MCP server's own: it starts the script with it at every call and makes its answer from the record. No
   text for a model names it.
-- `--dir` and `--clear-cookies` leave the skill itself (`ROADMAP.md`, safe-reads), and `clear_cookies` the tool.
+- `--dir` and `--clear-cookies` have left the skill itself, and `clear_cookies` the tool.
 
 ## What stays different
 

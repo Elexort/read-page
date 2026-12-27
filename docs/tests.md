@@ -14,6 +14,8 @@ in a suite or a file is not where it was written. CI is in `docs/ci.md`, tests w
 - It assumes no ASCII temp folder and no UTF-8 console: `text=True` has an `encoding`, and a check about an ASCII path
   makes one (`ascii_base()` in `tests/environment.py`).
 - A tool that starts reads drops the paid readers' keys (`tools/reader_keys.py`).
+- A read whose files are looked at gets a cache of its own (`READ_PAGE_CACHE`): `harness.page_folder(cache, url)` is
+  where it left them.
 - A check that needs Playwright goes in `tests/browser_live.py`, which CI's browser job runs. CI's offline jobs have no
   Playwright: their browser is Chrome's `--dump-dom`, with no download events and no cookies.
 - A binary fixture goes in `tests/ocr/`. `tests/fixtures/` is git-ignored, so a worktree has none: copy it from the
@@ -84,6 +86,9 @@ many fewer stand before the last line seen.
 
 ## What a test can miss
 
+- Claude Code sets `NoDefaultCurrentDirectoryInExePath=1` for its shells. With it neither cmd.exe nor Python from 3.12
+  on looks for a program in the current folder; in any other shell on Windows both look there first. A check of how a
+  program is found takes the variable out of the environment first.
 - A read started in the suite's own process has no `READ_PAGE_TESSDATA`, which `ownenv` sets on the way into the
   environment. Its OCR takes the system tesseract's packs, which may lack one the check needs (Chinese).
 - Such a read (`inproc()` of `tests/sources.py`) gets no stacks when it hangs. A SIGABRT dump goes to its cache's

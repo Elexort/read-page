@@ -15,6 +15,8 @@ alone.
   A links block of any size is a crumb when the extractors agree, or a fragment's answer starts at the text's first
   line. The agent that sorted the old register of test findings proposed to take this one up with the extraction items;
   nobody has decided it.
+- **A walled Google document** whose good text came from a public reader ended `blocked`, "a challenge page". Met on
+  2026-12-27 with the wording test's stand-in network; the cause was not looked for.
 - **pypi.org/project/requests** without its slash reads `blocked`, "Client Challenge", while the address with it reads
   whole: the cause by hand.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's

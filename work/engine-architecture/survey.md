@@ -4,7 +4,7 @@ The code at 74c2bb9, read by an agent and in places run (marked "ran": by a smal
 functions, no suite). It is the critic's start and not a verdict: no architecture critic has looked yet. Lines are
 those of 74c2bb9. The costs: S, a few places and a test; M, ten to thirty places in several files, or a measurement
 first; L, a part rewritten in steps, each reviewed. What the faults among this harm in a user's hands is in
-`safe-reads` and `small-faults`; shared helpers wait in `skill-folder`.
+`small-faults`; shared helpers wait in `skill-folder`.
 
 ## 1. `readpage.py`: 14 518 lines, and `read()` with 1 708 of them
 
@@ -131,8 +131,7 @@ no plan of the whole.
 - **Reading `manifest.json`**: `load_manifest()` (12 calls) and three places by hand. Answer: the function. How it is
   written: `small-faults`.
 - **What a page's folder holds**: four lists in `readpage.py`, each different, and names joined by hand in eight
-  places. Answer: one table (name, who writes it, what it is for), which every step that goes over the folder asks. M;
-  it waits for `safe-reads`.
+  places. Answer: one table (name, who writes it, what it is for), which every step that goes over the folder asks. M.
 - **WebVTT**: `subtitles.py` and `vtt_to_text()`, an older copy with a fault (`small-faults`). Answer:
   `subtitles.py`'s reader.
 - **Finding the proxy**: `small-faults`.

@@ -2,9 +2,8 @@
 
 Met by a survey of the code at 74c2bb9; "ran" was shown by a small script, "read" is from the code alone. Cost S (a
 few places and a test) unless said. A fault gets its failing test first. Those of the fetch's clients are in
-`one-page-fetch`, of `--download` in `download-limits`, of the tests in `tests-architecture`, of what a read deletes,
-keeps and sends in `safe-reads`; MCP's differences from the command line and the wait
-for a page that is being read are `mcp-one-answer`.
+`one-page-fetch`, of `--download` in `download-limits`, of the tests in `tests-architecture`; MCP's differences from
+the command line and the wait for a page that is being read are `mcp-one-answer`.
 
 ## Faults
 
@@ -18,9 +17,8 @@ for a page that is being read are `mcp-one-answer`.
   of its own (`hostmem.py`; its comment tells it as a rare case): too many table processes
   start (ran). The mend: take the figure before the hop into the environment. M.
 - **`manifest.json`** is written in place (`write_manifest()`), and one read while it is written counts as "no saved
-  copy" (read); MCP rewrites it without the lock (`remember_view()`); a `--dir` read writes the cache's folder without
-  its lock (`store_cache()`; ran). The mend: written whole or not at all (`replace_file()`), by one function, under
-  the lock `store_final()` takes.
+  copy" (read); MCP rewrites it without the lock (`remember_view()`). The mend: written whole or not at all
+  (`replace_file()`), by one function, under the lock `store_final()` takes.
 - **One odd tag name** (`<ſcript>`) loses a whole EPUB: `docreaders._RAW_START` ignores case outside ASCII (`(?i)`
   where `readpage.py` has `(?ai)`; ran).
 - **A subtitle line of digits alone** drops the rest of its cue in `vtt_to_text()` (ran). `subtitles.py`'s reader does
@@ -71,6 +69,16 @@ blank the code line under it; defuddle may drop hidden prose that is no tab (`hi
 |---|---|---|
 | `envsetup.py`, its last lines | prints "ownenv.py is run by readpage.py --setup" | the file is `envsetup.py` |
 | `pdftables.split_rows()` | "Never the first row" | the first row too, `SPLIT_FIRST_ROW` |
+
+## Left over from the mends of 2026-12-27
+
+- A program that is a `.cmd` (defuddle, markitdown) is refused by `run_tool()` where an argument holds a `%`: such a
+  page or file goes on without it. yt-dlp has its way round (`run_ytdlp()`).
+- An older curl_cffi may give a host-only cookie its host as `Domain`; it then goes to subdomains too.
+- After a long error of yt-dlp the advice for a video address that may carry a secret is cut before the flag it names.
+- `chain.tried` does not say so when the browser's second look, without old cookies, ends on its error page.
+- No check for `file::` addresses over MCP, nor for a machine whose only curl is a `curl.cmd`.
+- `tools/agents/sandbox.py` still forbids `--dir`, which is gone.
 
 ## Dead, or left over from 0.4
 

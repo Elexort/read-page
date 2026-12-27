@@ -12,10 +12,10 @@ Copy `--deny-images` (yes or no), `--alternate` (changes the text) or `--chars` 
 3. Every caller on its way down: `doc_text()`, for one, has three (the read, a ZIP's member, the archive's copy), and a
    caller left out loses the flag without a word.
 4. `CARRIED`, if the command under `next:` has to keep it.
-5. `mcp_server.py`: `TOOLS`; `tool_read_url()` (a yes/no argument is one more name in its tuple of flags), and
-   `tool_read()` if it acts on a saved folder; `_SWITCH`, or `_VALUED` for a flag with a value, so that a row that names
-   the flag names the argument over MCP; the list at the top of the file; the list of arguments in `tests/mcp_smoke.py`.
-   A flag with no argument there is a new difference, written into `docs/mcp.md`.
+5. `mcp_server.py`: `TOOLS`; `tool_read_url()` (a yes/no argument is one more name in its tuple of flags, which
+   `switch()` reads), and `tool_read()` if it acts on a saved folder; `_SWITCH`, or `_VALUED` for a flag with a value,
+   so that a row that names the flag names the argument over MCP; the list at the top of the file; the list of arguments
+   in `tests/mcp_smoke.py`. A flag with no argument there is a new difference, written into `docs/mcp.md`.
 6. A value that cannot be used is named in `ignored`, as an unknown flag is, and the read goes on, in both front ends: a
    flag that a model made up must not lose the call.
 7. `README.md` (Flags), `SKILL.md`, `references/answer.md`, `references/mcp.md`; `mcp_server.INSTRUCTIONS`, if an agent

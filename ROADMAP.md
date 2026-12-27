@@ -23,30 +23,22 @@ described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 ## safe-reads
 
-Faults in how a read treats files, cookies and addresses. The repository is public and they are not mended, so where
-they are, how each was shown and the mend proposed stand in the maintainer's git-ignored `local/open-faults.md` (it
-holds private notes of other items too): read it before starting, and write no detail into a public file or a commit
-message before the mend is published. Each is mended with a failing test first; done when that file has none of this
-item's left and the texts say what the code does.
-
-Settled with the maintainer on 2026-12-27:
-- `--dir` leaves the skill. An agent with a shell copies the page's folder, which every answer names, and MCP does
-  without the flag already; what `next:` and the server use it for is found by the page's address.
-- A read that meets a wall with cookies of an earlier read asks again without them by itself; `--clear-cookies` and its
-  advice go.
-- Cookies stay between reads if that opens even one page in a thousand, for the skill is to read as many sites as it
-  can and this costs an agent no turn. Whether it opens any is measured before the store's faults are mended.
-- The agent decides by itself whether outside services may get an address, and gives the flag or not. No text or advice
-  tells it to ask the user about that; the condition, that the page is public, stands before the flag. `README.md`
-  promises it already, so the texts and the advice go out in one version with it (`work/model-texts/one-text.md`,
-  Decided, 2).
+Faults in how a read treated files, cookies, keys, addresses and programs. All are mended, reviewed and merged into the
+local `dev`, which is not pushed before 0.5.5 goes out (`STATE.md`). What a user will notice: `CHANGELOG.md`,
+Unreleased.
+- **Open with the maintainer**: the cookies kept between reads, for 6 hours. On 17 sites none of the pages opened only
+  thanks to them; on booking.com they take the browser's place, 3 s against 10, and the text is 14 to 27 % shorter
+  (`docs/fetching.md`). The lead advises to keep them and to mend the loss: where a site let in nobody but the browser,
+  its next page is drawn by the browser too, cookies and all. No text is then worse than at a first visit, and none
+  comes later. Or as it is; or no cookies between reads, which is the least code.
+- Done when that is settled and 0.5.5 is out.
 
 ## documents-move
 
-After `safe-reads`, which changes the same documents. The project's documents in the set that the common rules of
-2026-12-26 ask for: moved, checked, cut down and agreed with the maintainer. Left: small corrections to documents and to
-comments of the code, which a check from outside has found. They come in one text once `safe-reads` is done, and until
-then nothing is done about them. The item is closed when they are in and the maintainer says that the move is over.
+The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked, cut down and agreed with
+the maintainer. Left: small corrections to documents and to comments of the code, which a check from outside has found.
+They come in one text from the session that keeps the common rules, which have changed a little since. The item is
+closed when they are in and the maintainer says that the move is over.
 
 ## slow-server-cut
 

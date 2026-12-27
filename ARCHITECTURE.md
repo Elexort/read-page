@@ -74,9 +74,9 @@ it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_chil
 `_picture_osd_cmd()` for a program. A worker that answers many times: `docs/adding.md`.
 - Always give the timeout, from `budget.cap()`: the default, 120 s, is longer than a read.
 - A program is looked for by `which()`, outside `readpage.py` by `ownenv.find_program()`, never by `shutil.which()` or
-  by its bare name; one of Windows itself is `ownenv.system_program()`. (`ps`, `vm_stat` and `defaults` of a POSIX system
-  go by name still: `ownenv` has cleaned `PATH` by then.) It works in a folder of ours or of the system's, not in the
-  caller's, so its paths are absolute.
+  by its bare name; one of Windows itself is `ownenv.system_program()`. (`ps`, `vm_stat` and `defaults` of a POSIX
+  system go by name still: `ownenv` has cleaned `PATH` by then.) It works in a folder of ours or of the system's, not
+  in the caller's, so its paths are absolute.
 - By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
   `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
@@ -115,12 +115,14 @@ that others may read meanwhile goes under a temporary name, then `replace_file()
 it is whole, a file there has the name that `part_name()` gives.
 
 **A page over HTTP.** `fetch_http()`: one deadline, every redirect checked, one dict as the result, no exception for a
-failed network. The three clients inside it, and the functions of the other fetches: `docs/fetching.md`.
+failed network; `fetch_page()` for the page a read is about, for it asks again without old cookies at a wall. The three
+clients inside, and the functions of the other fetches: `docs/fetching.md`.
 
 **What may leave the machine.** `external_allowed` in `read()` is the one decision whether a public service may get the
 address: `host_is_private()` forbids it for good, `url_has_secret()` until `--force-external`, and no variable grants
 `--allow-external` or `--force-external`. Then `asking(name)`, which records it (false: the read is over, ask no one),
-and after it `answered()`. Before following what a page named: `hop_refused(origin, target)`. One cookie jar a host;
+and after it `answered()`; the request itself through `opener(siteapi.OwnHost)`, for a redirect would take the key
+along. Before following what a page named: `hop_refused(origin, target)`. One cookie jar a host;
 `cookies_for_url()` says what may go to an address, and readers get none. For each hop the headers are made anew for its
 host, a key and a cookie among them.
 

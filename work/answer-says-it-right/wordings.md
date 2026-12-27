@@ -31,13 +31,9 @@ Compare with today's text before writing: SKILL.md, and the advice in `readpage.
 
 ## Advices where nothing is left to choose
 
-The rule is in `CLAUDE.md` (Rules). Three advices break it, tried on 2026-12-27 on pages of a loopback server; the first
-is mended with `safe-reads`. Go through the others by it too:
+The rule is in `CLAUDE.md` (Rules). Two advices break it, tried on 2026-12-27 on pages of a loopback server. Go
+through the others by it too:
 
-- **A wall met with cookies of an earlier read.** The advice names `--clear-cookies`. A page that refuses an old session
-  opened without it in 0.3 s. The mend: ask once more at once without them, go on without them, delete them if the page
-  opened and put them back if not. The flag and the advice then go. In 7 agents' sessions of 2026-11-19 the advice
-  helped in none: the cookie was the wall's own, which `drop_wall_cookies()` has kept out of the jar since.
 - **A text cut by the time.** The advice says "`--refresh` tries again", for the same call without it gets the same cut
   copy from the cache for 15 minutes. The mend: `cached()` serves a copy that the read itself called cut to `--from`
   alone. The same for a video whose subtitles did not come in time (`_VIDEO`, the kinds timeout, upcoming, limit, cut).

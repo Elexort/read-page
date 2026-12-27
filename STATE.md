@@ -12,21 +12,20 @@ maintainer. What is planned is in `ROADMAP.md`.
 - **The documents** are moved to the set of the common rules of 2026-12-26, and the maintainer has agreed to them, but
   the move is not over: corrections are to come (`ROADMAP.md`, documents-move). The old texts are in git:
   `git show 2879afe:docs/<file>` before the last cut, `git show 74c2bb9:<file>` before the move.
-- **The code** on `dev` has not changed since the full pass on b360eaf (23 suites green on Windows, Python 3.13),
-  comments and docstrings apart.
+- **The local `dev` is ahead of `origin/dev` and is not pushed until 0.5.5 is ready to go out**: since the merge of
+  `safe-reads` its diff shows what is wrong in the version people have. So the bench, the stress round and the passes
+  run on the local candidate first; the push, CI and the release follow close upon one another.
+- **The code**: `safe-reads` is merged and accepted. At 25f1be7, whose `scripts/` is today's, the full pass on Windows
+  (Python 3.13) had 22 of 23 suites green, `browser_live` green when run again alone; the one in WSL (3.9) 20 of 21, and
+  `reading`, a fault of the test, is mended since and green on both. macOS has not run: CI shows it.
 - **CI is red** since 2026-12-10 from the causes in `work/slow-server-cut/causes.md` alone; a red of any other check is
   new. On 2026-12-27 GitHub had no machine for the macOS jobs, tried again and again.
 
-## In progress: `safe-reads`
+## What is next
 
-- One worker (Opus) has the whole item, from 2026-12-27: the branch `safe-reads`, a worktree under
-  `.claude/worktrees/safe-reads`. It is not to be hurried (the maintainer's word). The brief, the worker's state and its
-  report are private (`CLAUDE.local.md`, the map of `local/`).
-- After its report the lead accepts it: the list of changed files, the key places, the review's findings, a full pass on
-  Windows and one in WSL. Then it is merged into `dev`, and the mended faults leave the private list.
-- **From that merge on `dev` is not pushed until 0.5.5 is ready to go out**, for the diff shows what is wrong in the
-  version people have. So the bench, the stress round and the passes run on the local candidate first; the push, CI and
-  the release follow close upon one another.
-- Then come the corrections of the documents' move, and `slow-server-cut`, which changes the same file as `safe-reads`.
+1. The corrections of the documents' move, when they come (`ROADMAP.md`, documents-move).
+2. `slow-server-cut`, by one worker, on the local `dev`; at its end both full passes.
+3. The release of 0.5.5 (`docs/release.md`). Promised to the maintainer: before publishing, a list of what goes out.
 
-Nothing waits for the maintainer.
+Waits for the maintainer: the cookies between reads (`ROADMAP.md`, safe-reads). Neither the corrections nor
+`slow-server-cut` depend on the answer.
