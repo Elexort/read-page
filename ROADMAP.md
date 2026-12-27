@@ -26,19 +26,19 @@ described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
 Faults in how a read treated files, cookies, keys, addresses and programs. All are mended, reviewed and merged into the
 local `dev`, which is not pushed before 0.5.5 goes out (`STATE.md`). What a user will notice: `CHANGELOG.md`,
 Unreleased.
-- **Open with the maintainer**: the cookies kept between reads, for 6 hours. On 17 sites none of the pages opened only
-  thanks to them; on booking.com they take the browser's place, 3 s against 10, and the text is 14 to 27 % shorter
-  (`docs/fetching.md`). The lead advises to keep them and to mend the loss: where a site let in nobody but the browser,
-  its next page is drawn by the browser too, cookies and all. No text is then worse than at a first visit, and none
-  comes later. Or as it is; or no cookies between reads, which is the least code.
+- **Open with the maintainer**: whether cookies are kept between reads. The question, the numbers and the lead's advice:
+  `STATE.md`.
 - Done when that is settled and 0.5.5 is out.
 
 ## documents-move
 
 The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked, cut down and agreed with
-the maintainer. Left: small corrections to documents and to comments of the code, which a check from outside has found.
-They come in one text from the session that keeps the common rules, which have changed a little since. The item is
-closed when they are in and the maintainer says that the move is over.
+the maintainer. The item is closed when they say that the move is over. Left:
+- **The corrections** that a check from outside has found, seven small ones, in documents and in comments of the code.
+- **What the common rules have changed since** (the evening of 2026-12-27). Seen so far: they call the project's owner
+  "the developer", and `CLAUDE.md` says "whom the common rules call the user"; `ARCHITECTURE.md` is to hold only what
+  everyone needs, up to about 150 lines, and has 158; a rule of `CLAUDE.md` stands only if agents would do the wrong
+  thing without it, and says in a phrase what that is.
 
 ## slow-server-cut
 
