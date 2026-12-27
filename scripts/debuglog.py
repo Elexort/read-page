@@ -182,7 +182,7 @@ def environment():
     for k in sorted(os.environ):
         up = k.upper()
         if up.startswith("READ_PAGE_"):
-            env[k] = "set" if _CRED.search(up[len("READ_PAGE_"):]) else os.environ[k][:200]
+            env[k] = "set" if re.search("(?i)" + _CRED, up[len("READ_PAGE_"):]) else os.environ[k][:200]
         elif up.endswith(("_API_KEY", "_TOKEN", "_SECRET")):
             env[k] = "set"                   # named, never printed
     proxies = {k: "set" for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy",
