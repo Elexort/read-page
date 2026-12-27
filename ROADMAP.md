@@ -32,8 +32,8 @@ Unreleased.
 ## documents-move
 
 The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked from outside, corrected
-and agreed with the developer. Left, on their word (`STATE.md`): "the maintainer" gives way to the common rules' word in
-`CLAUDE.md` and `CLAUDE.local.md`, as it has in the other documents, and the item is closed.
+and agreed with the developer. The item is closed on their word. One word in `CLAUDE.md` is theirs to decide and does
+not hold it up (`STATE.md`, Waits for the developer).
 
 ## slow-server-cut
 

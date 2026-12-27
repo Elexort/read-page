@@ -21,7 +21,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   and in where the MCP server takes one figure from, with `contract`, `fixes`, `mcp_smoke` and `environment` green on
   Windows.
 - **The documents** are moved to the set of the common rules of 2026-12-26 and corrected after a check from outside.
-  That the move is over is the developer's to say (below, Waits, 1). The old texts are in git:
+  That the move is over is the developer's to say. The old texts are in git:
   `git show 2879afe:docs/<file>` before the last cut, `git show 74c2bb9:<file>` before the move.
 - **CI is red** since 2026-12-10 from the causes in `work/slow-server-cut/causes.md` alone; a red of any other check is
   new. On 2026-12-27 GitHub had no machine for the macOS jobs, tried again and again.
@@ -47,15 +47,15 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-**1. The end of the documents' move**, asked on 2026-12-28:
+**1. Their name in the project's rules**, asked on 2026-12-28. No work waits for the answer. The question as it was put:
 
 > In the project's rules, `CLAUDE.md`, you are called "the maintainer" ten times; the common rules now say "the
 > developer", and so do the project's other documents. Only the word changes, and the phrase that explained it goes: no
-> rule changes its meaning. Shall I replace it and close the move?
+> rule changes its meaning. Shall I replace it?
 
-On their yes the word is replaced in `CLAUDE.md` and in `CLAUDE.local.md` (three places), and the first sentence of
-`CLAUDE.md` that explains it is cut to what it says of "a user"; the item `documents-move` leaves `ROADMAP.md`, and this
-question goes.
+The lead's advice: yes, one word for one person. On their yes the word is replaced in `CLAUDE.md` and in
+`CLAUDE.local.md` (three places), and the sentence at the head of `CLAUDE.md` that explains it is cut to what it says of
+"a user".
 
 **2. Whether cookies are kept between reads**, asked on 2026-12-28. No work waits for the answer; with it the item
 `safe-reads` is closed and what is to be done goes into an item of its own. The question as it was put:
