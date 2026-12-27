@@ -492,7 +492,7 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | `--file page.md` | answer with the whole page instead of `content.md` |
 | `--json` | the manifest instead of the answer |
 | `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |
-| `--force-external` | use a reader even when the local text looks complete or the URL may carry a secret (never for an internal host) |
+| `--force-external` | use a reader even when the local text looks complete, or for a public page whose URL looks as if it carried a secret (never for an internal host) |
 | `--alternate` | re-read locally by other means - the browser plus every extractor, the fullest text kept; a PDF as Markdown, with its headings (the pages that do not fit the read's time stay plain, named). For a text thinner than its page, not for a wall |
 | `--download` | no size limit and no deadline: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
 | `--deny-images` | no picture is downloaded, the markers say so and keep the address; by default the text's go to `img/` and the markers carry the path |

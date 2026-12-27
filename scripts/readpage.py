@@ -9971,9 +9971,8 @@ def _entropy(s):
 
 
 def privacy_note(internal_why, secret_why, allow, force):
-    """The one line `privacy.why` says about public readers for this URL, in the advice's words (secret_beside): for an
-    address that may carry a secret, what --force-external does with it and that the choice is the user's - it said
-    "remote readers are not used" and "--force-external sends it anyway"."""
+    """The one line `privacy.why` says about public readers for this URL, in the advice's words (flag_step): for an
+    address that may carry a secret, when --force-external is right, then what it does."""
     if internal_why:
         if allow or force:
             return ("%s refused: an internal host (%s) never goes to a public reader, which could "
@@ -9983,7 +9982,7 @@ def privacy_note(internal_why, secret_why, allow, force):
         if force:
             return ("sent by --force-external to public readers and the archive although the URL may carry a "
                     "secret (%s)" % secret_why)
-        warning = "--force-external sends it to public readers and the archive; ask the user first"
+        warning = "if this page is public, --force-external sends it to public readers and the archive"
         if allow:
             return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
         return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
@@ -12396,8 +12395,8 @@ def main(argv=None):
     ap.add_argument("--allow-external", dest="allow_external", action="store_true",
                     help="allow egress: public readers and archives may be used")
     ap.add_argument("--force-external", dest="force_external", action="store_true",
-                    help="use a reader even when the local text looks complete or the URL may carry a "
-                         "secret (implies --allow-external; an internal host is never sent)")
+                    help="use a reader even when the local text looks complete, or for a public page whose URL looks as "
+                         "if it carried a secret (implies --allow-external; an internal host is never sent)")
     ap.add_argument("--alternate", action="store_true",
                     help="re-read locally by other means: browser and every extractor, keep the best")
     ap.add_argument("--download", action="store_true",
@@ -12669,8 +12668,8 @@ def read(args):
         # put in it would send the address, a token in it included, out - of 616 continuations of public pages in the
         # agents' logs 5 found no copy, none with the flag
         args.force_external = False
-        args.ignored.append("--force-external (a continuation sends no address to a public reader: read the page "
-                            "again without --from, on the user's word)")
+        args.ignored.append("--force-external (a continuation sends no address to a public reader: a public page "
+                            "is read again without --from)")
     if local:
         args.refresh = True                  # a file is read as it is now; it may have changed
     trace("start", url=url, alternate=args.alternate, force=args.force_external,
@@ -14247,24 +14246,22 @@ def read(args):
     return rc
 
 
-def secret_beside(secret_why):
-    """The one warning beside --force-external for an address that may carry a secret: that it may, what the flag does
-    with it, and that the choice is the user's - an agent that does what advice: names would otherwise send the token
-    to four readers. "" for an address that may carry none."""
-    return (" (the URL may carry a secret: %s - this flag sends it to public readers and the archive; ask the user first)"
-            % secret_why if secret_why else "")
-
-
 def flag_step(out_flag, secret_why, said):
-    """An advice's step out: `said` % the flag that would take the address to public readers (--allow-external, or
-    --force-external for one that may carry a secret, the warning beside it: secret_beside) - every status without a
+    """An advice's step out: `said` % the flag that would take the address to public readers - --allow-external, or
+    --force-external for one that may carry a secret. Whether that page is public the agent decides, and does not ask;
+    the condition stands before the flag, for an agent does at once what an advice names, and an advice is cut at 400
+    characters: what goes then is never the condition. Every status without a
     text says it so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a
     wall, a page gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an
     empty page had named no flag while a wall named it, a line no agent could see.
     Where a text exists - a fragment, an `ok` text whose browser was refused - no flag is named
     for such an address (fragment_advice, refused_said). "" where no flag would: the readers were allowed, or the host
     is internal."""
-    return said % out_flag + secret_beside(secret_why) if out_flag else ""
+    if not out_flag or not secret_why:
+        return said % out_flag if out_flag else ""
+    step = re.sub(r"^\W*(?:or )?(?:rerun with )?(?=%s)", "rerun with ", said) % out_flag
+    return "%sthe URL may carry a secret (%s): if this page is public, not a private link, %s" % (
+        "; " if said[:1] in ";, " else "", secret_why, step)
 
 
 def refused_said(code, readers_ran, internal_why, secret_why):

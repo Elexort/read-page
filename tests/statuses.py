@@ -888,35 +888,33 @@ try:
           "may carry a secret", "--alternate gets no more" in said and "--force-external" not in said
           and "may carry a secret (a token= parameter)" in said, said[-200:])
     # every status without a text - a wall, a page gone, a server's error, an empty page - names --force-external for an
-    # address that may carry a secret, with one warning beside it: what the flag does with the secret, and that the
-    # choice is the user's. A gone page's and a failed read's advice named the flag with no word of the secret, and an
+    # address that may carry a secret, after one condition: that the page is public, which the agent decides. A gone page's and a failed read's advice named the flag with no word of the secret, and an
     # empty page's named none while a wall's named it
     r_["/server-error"] = (500, {"Content-Type": "text/plain"}, b"Internal error")      # no wall's words: an error
     r_["/empty-shell"] = (200, H, page("Shared file", "<div id='root'></div>"))
-    beside = ("(the URL may carry a secret: a token= parameter - this flag sends it to public readers and the archive; "
-              "ask the user first)")
+    only_if = ("the URL may carry a secret (a token= parameter): if this page is public, not a private link, "
+               "rerun with --force-external")
     said, why = [], []
     for path in ("/503-wall", "/no-such-page", "/server-error", "/empty-shell"):
         r = run_read(s.public.url(path) + "?token=3f9a2c71e4b86d05", env=NO_BROWSER)
         said.append((status(r), r.manifest.get("advice") or ""))
         why.append((r.manifest.get("privacy") or {}).get("why") or "")
     check("a wall's, a gone page's, a failed read's and an empty page's advice of an address that may carry a secret: "
-          "--force-external, and the one warning beside it", [st for st, _ in said] == ["blocked", "not_found",
+          "the condition, then --force-external", [st for st, _ in said] == ["blocked", "not_found",
                                                                                        "error", "empty"]
-          and all("rerun with --force-external" in a and beside in a for _, a in said)
-          and getattr(mod_w, "secret_beside", lambda w: "")("a token= parameter") == " " + beside,
+          and all(only_if in a and a.count("--force-external") == 1 and "ask the user" not in a for _, a in said),
           " | ".join("%s: %s" % x for x in said))
     # the manifest's privacy line in the advice's words: it said "remote readers are not used" and, under
-    # --allow-external, "--force-external sends it anyway", with no word that the choice is the user's
+    # --allow-external, "--force-external sends it anyway", with no word of when that is right
     note = getattr(mod_w, "privacy_note", lambda *a: "")
-    want = ("sensitive: the URL may carry a secret (a token= parameter); no public reader is asked - --force-external "
-            "sends it to public readers and the archive; ask the user first")
+    want = ("sensitive: the URL may carry a secret (a token= parameter); no public reader is asked - if this page "
+            "is public, --force-external sends it to public readers and the archive")
     lines = [note("", "a token= parameter", False, False), note("", "a token= parameter", True, False),
              note("", "a token= parameter", False, True), note("a private address", "", False, False)]
-    check("... and the manifest's privacy line says the same: no public reader is asked, and --force-external with the "
-          "warning, under --allow-external too", set(why) == {want} and lines[0] == want
-          and lines[1] == ("--allow-external ignored: the URL may carry a secret (a token= parameter); --force-external "
-                           "sends it to public readers and the archive; ask the user first")
+    check("... and the manifest's privacy line says the same: no public reader is asked, and --force-external after "
+          "its condition, under --allow-external too", set(why) == {want} and lines[0] == want
+          and lines[1] == ("--allow-external ignored: the URL may carry a secret (a token= parameter); if this page is "
+                           "public, --force-external sends it to public readers and the archive")
           and lines[2] == ("sent by --force-external to public readers and the archive although the URL may carry a "
                            "secret (a token= parameter)")
           and lines[3] == "internal host (a private address): public readers are never used",
@@ -936,7 +934,7 @@ try:
     r = run_read(s.public.url("/no-such-page"), env=NO_BROWSER)
     check("... of a public address, the flag alone as before", status(r) == "not_found"
           and (r.manifest.get("advice") or "").endswith("rerun with --allow-external to try the archive")
-          and getattr(mod_w, "secret_beside", lambda w: None)("") == "", r.manifest.get("advice") or "")
+          and "secret" not in (r.manifest.get("advice") or "secret"), r.manifest.get("advice") or "")
     # a PDF's address that answers a page a browser passes before the file: tests/browser_live.py,
     # which CI's browser job runs - the offline jobs have no Playwright
     r = run_read(s.public.url("/pw-teasers"), env=NO_BROWSER)

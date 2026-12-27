@@ -370,7 +370,7 @@ is that near.
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
 | `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only on the user's yes, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is public, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
@@ -425,15 +425,16 @@ Default is sensitive: the URL goes to no public reader and no archive. Two rules
   and `--force-external` is refused with the reason in `privacy.conflict`.
 - **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like parameter, a sharing or reset link,
   an opaque token of 32+ characters, in the `#fragment` too (`#access_token=…`, `#/reset?token=…`) - stays local with `--allow-external`, which is only a hint ("public if it looks
-  public"). `--force-external` is the explicit "I know, send it", and the manifest records the conflict. A slug with
+  public"). `--force-external` is the explicit "this page is public, send it", and the manifest records the conflict. A slug with
   digits (`python3-tips`, `oauth2-server`) is not a secret. A long content hash in a static file's name
   (`application-5c33….css`) looks like a token too, and the rule errs toward keeping the URL local: such a file is
   read here all the same, and only its advice warns of a secret that may not be there.
 
 `privacy.why` says which rule held, in the advice's words: for a URL that may carry a secret, that no public reader
-is asked, and that `--force-external` sends it to public readers and the archive - ask the user first. For such a URL
-every status without a text names `--force-external` with one warning beside it - "(the URL may carry a secret: ... -
-this flag sends it to public readers and the archive; ask the user first)": an empty page (its browser refused, no
+is asked, and that if the page is public `--force-external` sends it to public readers and the archive. Whether it is,
+the agent decides: a link with a token that the user was given is not; an address that only looks like one may be. For
+such a URL every status without a text names the condition, then the flag - "the URL may carry a secret (...): if this
+page is public, not a private link, rerun with `--force-external` ...": an empty page (its browser refused, no
 text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a server's
 error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
 whose browser was refused - the advice names no flag for it: it says that no public reader is asked, and why.
