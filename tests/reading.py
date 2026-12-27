@@ -171,9 +171,20 @@ try:
             "https://www.twitch.tv/videos/1234567890": True, "https://www.twitch.tv/directory": False,
             "https://rutube.ru/video/0123456789abcdef0123456789abcdef/": True, "https://rutube.ru/feeds/": False,
             "https://vk.com/video-12345_67890": True, "https://ok.ru/video/123456789": True,
-            "https://www.dailymotion.com/video/x7tgad0": True, "https://www.dailymotion.com/us": False}
+            "https://www.dailymotion.com/video/x7tgad0": True, "https://www.dailymotion.com/us": False,
+            "HTTPS://M.YouTube.com/watch?v=dQw4w9WgXcQ": True, "https://player.vimeo.com/video/76979871": True,
+            # another site's address that holds a video's is that site's page
+            "https://example.com/r?u=https://www.youtube.com/watch?v=dQw4w9WgXcQ": False,
+            "https://example.com/youtu.be/dQw4w9WgXcQ": False, "https://notvimeo.com/76979871": False,
+            "https://t.me/share?url=https://youtu.be/dQw4w9WgXcQ": False,
+            "https://web.archive.org/web/2020/https://www.youtube.com/watch?v=dQw4w9WgXcQ": False}
     wrong = [u for u, want in pats.items() if bool(mod3.VIDEO_URL.search(u)) != want]
     check("only real video addresses take the subtitle path (%d cases)" % len(pats), not wrong, ", ".join(wrong[:3]))
+    asked = []
+    mod3.run_tool = lambda cmd, **kw: asked.append(cmd) or (1, b"", b"")
+    mod3.markitdown_video("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ", {"cli": {"markitdown": "markitdown"}})
+    check("... nor is a video looked for, or a video's reader asked, in such an address",
+          not asked and not mod3.youtube_id("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ"), str(asked)[:120])
     mod3.VIDEO_URL = __import__("re").compile(r"/watch-page")
     mod3.video_text = lambda url, c, workdir: ("", "A video", "no subtitles in en,ru (set READ_PAGE_SUB_LANGS to change)")
     m, text = inproc(mod3, [s.public.url("/watch-page")])

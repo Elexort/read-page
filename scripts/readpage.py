@@ -9785,8 +9785,9 @@ def archived_text(url, c, workdir):
 
 
 # a video's own address, not every page of a video site: vimeo.com/about is a page
+_HOST_IS = r"(?i)^(?:https?://)?(?:[\w-]+\.)*"        # of this host or a subdomain: another site's address may hold it
 VIDEO_URL = re.compile(
-    r"(youtube\.com/(watch\?|shorts/|live/|embed/)|youtu\.be/[\w-]{6,}|"
+    _HOST_IS + r"(youtube\.com/(watch\?|shorts/|live/|embed/)|youtu\.be/[\w-]{6,}|"
     r"tiktok\.com/@[^/?#]+/video/\d+|vm\.tiktok\.com/\w+|"
     r"vimeo\.com/(\d+|channels/[^/?#]+/\d+|groups/[^/?#]+/videos/\d+)|player\.vimeo\.com/video/\d+|"
     r"(vk\.com|vkvideo\.ru)/(video|clip)-?\d+_\d+|"
@@ -10586,7 +10587,7 @@ def own_tracks(d, kinds, asked, have=(), human_only=False):
 
 def youtube_id(url):
     """The 11-character id of a YouTube watch, short, embed, live or youtu.be address, or ""."""
-    m = re.search(r"(?i)(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
+    m = re.search(_HOST_IS + r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
     return m.group(1) if m else ""
 
 
@@ -10644,7 +10645,7 @@ def markitdown_video(url, c):
     YouTube address, and only a transcript counts - the title and description alone are what the
     page itself gives."""
     exe = c["cli"].get("markitdown")
-    if not exe or not re.search(r"(?i)(youtube\.com|youtu\.be)/", url):
+    if not exe or not re.search(_HOST_IS + r"(youtube\.com|youtu\.be)/", url):
         return "", ""
     t_md, secs = now(), budget.cap(VIDEO_TIMEOUT, floor=1.0)
     rc, so, se = run_tool([exe, url], timeout=secs)
