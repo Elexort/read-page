@@ -1683,10 +1683,12 @@ check("SKILL.md: the command under next: is always the skill's own read of the p
 import mcp_server as mcp_for_flag  # noqa: E402
 force_desc = " ".join(str((mcp_for_flag.TOOLS[0]["inputSchema"]["properties"].get("force_external") or {})
                           .get("description") or "").split())
-check("SKILL.md and MCP: --force-external for a URL that may carry a secret only if the page is public, since it sends the "
+check("SKILL.md and MCP: --force-external for a URL that may carry a secret only if the page is for everyone, which the agent judges, since it sends the "
       "address to public readers",
-      "for a URL that may carry a secret, only if the page is public - it sends the address to public readers" in skill_flat
-      and "only if the page is public: it sends the address to public readers" in force_desc, force_desc[-160:])
+      "for a URL that may carry a secret, only if the page is for everyone (news, docs, a shop), not a link given to one person: "
+      "judge it yourself, do not ask - it sends the address to public readers" in skill_flat
+      and "only if the page is for everyone (news, docs, a shop), not a link given to one person: judge it yourself, do not ask - "
+      "it sends the address to public readers" in force_desc, force_desc[-160:])
 # ... and in the longest of every advice that names the flag for such a URL the condition stands before the flag, both
 # within the 400 characters an advice has, in the command line's words and in the tool's
 import ast  # noqa: E402
@@ -1697,7 +1699,7 @@ long_secret = max((rp_flag.url_has_secret(u) for u in (
     "https://u:p@example.com/", "https://example.com/?x-amz-security-token=1", "https://example.com/share/" + "aB3" * 40,
     "https://example.com/" + "aB3dE5gH7" * 12)), key=len)
 before = {"to read it through": "the browser's text was not used: the page reached into the local network (%s) through a "
-                                "redirect" % ("h" * 120),
+                                "redirect" % ("h" * 50),
           "to try a reader or": "the host did not answer: check the address, or try again in a minute (a failure is not cached)",
           "for an archived": "the server answered HTTP 503; its own page is the text. Retry later",
           " or %s": "try --alternate (it renders the page in the browser)"}
@@ -1708,7 +1710,7 @@ for call_ in steps:
     whole_ = lead_ + rp_flag.flag_step("--force-external", long_secret, said_)
     for row in (whole_, mcp_for_flag.tool_terms(whole_)):
         flag_at = max(row.find("--force-external"), row.find("force_external=true"))
-        if len(row) > 400 or not 0 <= row.find("if this page is public") < flag_at or "ask the user" in row:
+        if len(row) > 400 or not 0 <= row.find("if the page is for everyone") < flag_at or "ask the user" in row:
             bad.append("%d: %s" % (len(row), row[-200:]))
 check("every advice that takes a URL that may carry a secret out says when before it says how, whole within 400 characters "
       "(%d of them)" % len(steps), len(steps) == 8 and not bad, " | ".join(bad)[:500])

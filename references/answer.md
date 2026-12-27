@@ -370,7 +370,7 @@ is that near.
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
 | `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is public, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
@@ -432,10 +432,11 @@ Default is sensitive: the URL goes to no public reader and no archive. Two rules
   that may not be there.
 
 `privacy.why` says which rule held, in the advice's words: for a URL that may carry a secret, that no public reader
-is asked, and that if the page is public `--force-external` sends it to public readers and the archive. Whether it is,
+is asked, and that if the page is for everyone `--force-external` sends it to public readers and the archive. Whether it is,
 the agent decides: a link with a token that the user was given is not; an address that only looks like one may be. For
-such a URL every status without a text names the condition, then the flag - "the URL may carry a secret (...): if this
-page is public, not a private link, rerun with `--force-external` ...": an empty page (its browser refused, no
+such a URL every status without a text names the condition, then the flag - "the URL may carry a secret (...): judge it
+yourself, do not ask - if the page is for everyone (news, docs, a shop), not a link given to one person, rerun with
+`--force-external` ...": an empty page (its browser refused, no
 text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a server's
 error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
 whose browser was refused - the advice names no flag for it: it says that no public reader is asked, and why.

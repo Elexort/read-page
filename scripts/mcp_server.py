@@ -180,7 +180,8 @@ TOOLS = [
                                                   "fail; without it no public reader or archive is asked"},
                 "force_external": {"type": "boolean", "default": False,
                                    "description": "use a public reader even when the local text looks complete (implies allow_external); "
-                                                  "for a URL that may carry a secret only if the page is public: it sends the address to public readers"},
+                                                  "for a URL that may carry a secret only if the page is for everyone (news, docs, a shop), not a link "
+                                                  "given to one person: judge it yourself, do not ask - it sends the address to public readers"},
                 "alternate": {"type": "boolean", "default": False,
                               "description": "re-read locally by other means, the browser and every extractor, the best "
                                              "kept: when neither the text nor page.md has what the page shows; not for "

@@ -10030,7 +10030,7 @@ def privacy_note(internal_why, secret_why, allow, force):
         if force:
             return ("sent by --force-external to public readers and the archive although the URL may carry a "
                     "secret (%s)" % secret_why)
-        warning = "if this page is public, --force-external sends it to public readers and the archive"
+        warning = "if the page is for everyone, not a link given to one person, --force-external sends it to public readers and the archive"
         if allow:
             return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
         return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
@@ -14124,7 +14124,7 @@ def read(args):
         # reads the page another way - a remote reader has no local network to reach
         manifest["advice"] = ("the browser's text was not used: the page reached into the local network "
                               "(%s) through a redirect%s" % (
-                                  browser_inside,
+                                  browser_inside[:50],
                                   flag_step(out_flag, secret_why,
                                             "; rerun with %s to read it through a public reader instead")))
     elif manifest["status"] == "blocked":
@@ -14323,7 +14323,8 @@ def flag_step(out_flag, secret_why, said):
     if not out_flag or not secret_why:
         return said % out_flag if out_flag else ""
     step = re.sub(r"^\W*(?:or )?(?:rerun with )?(?=%s)", "rerun with ", said) % out_flag
-    return "%sthe URL may carry a secret (%s): if this page is public, not a private link, %s" % (
+    return "%sthe URL may carry a secret (%s): judge it yourself, do not ask - if the page is for everyone (news, docs, a " \
+           "shop), not a link given to one person, %s" % (
         "; " if said[:1] in ";, " else "", secret_why, step)
 
 
