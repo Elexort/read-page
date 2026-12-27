@@ -161,6 +161,8 @@ Looked at and left; each needs no more than a line in `ARCHITECTURE.md`.
   constant.
 
 - `fold()`, `answer.find()`, `frame_shadow()` and `intl`'s script tools: alike by name, each answers another question.
+- Three lists of what looks like a secret, one a job: `url_has_secret()` for an address before it goes to a public
+  service, `debuglog._CRED` for what the log masks, `envsetup.redact_log()` for what an installer prints.
 - This machine's code page: `docreaders.machine_cjk()` and `machine_oem()` ask what this machine's zip program writes
   names in, `intl._preferred()` which encoding its user's pages have. The table of code pages could be shared.
 

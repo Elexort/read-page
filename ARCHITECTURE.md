@@ -73,7 +73,8 @@ quadratic time.
 timeout it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,
 `_picture_osd_cmd()` for a program. A worker that answers many times: `docs/adding.md`.
 - Always give the timeout, from `budget.cap()`: the default, 120 s, is longer than a read.
-- By a list of arguments, never through a shell, for a page may choose an argument's text. A path goes through
+- By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
+  `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
   path as UTF-8 alone (PyMuPDF).
 - Nothing of a read may start after it has ended (in a thread ask `read_over()`) or outlive it; one exception is a

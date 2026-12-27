@@ -14,9 +14,9 @@ From a survey of the code at 74c2bb9. Nothing here was run but where it says so.
 
 **The faults, to be mended whatever is chosen** (read in the code):
 - A download through the `curl` program ends at 120 s. `_fetch_once()` calls `run(cmd, cwd=stage)`, whose default is
-  120 s, after which the tree is killed, against its own comment "no read timeout at all: the flag means it". `curl`
-  does it where there is no `curl_cffi`, for an internal host, and after every fingerprint was refused. What arrived
-  is lost, its `.part` left behind. The mend: a very long bound or the speed floor that curl_cffi has, not "none".
+  120 s, after which the tree is killed, though `--download` promises no limit. `curl` does it where there is no
+  `curl_cffi`, for an internal host, and after every fingerprint was refused. What arrived is lost, its `.part` left
+  behind. The mend: a very long bound or the speed floor that curl_cffi has, not "none".
 - urllib ends a download after 10 s of silence (`_fetch_urllib()`).
 
 **The choice, open with the maintainer**:

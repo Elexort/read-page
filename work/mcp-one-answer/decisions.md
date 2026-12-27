@@ -43,8 +43,7 @@ The lead's proposal, still open: the server makes its instructions from SKILL.md
 
 - Today the second call waits for the first, up to 150 s (`PAGE_LOCK_SECONDS`), then takes its saved answer. The wait
   stands outside the 55 s: a client that gives up at 60 s gets nothing (the wait ran, the rest was read). It bites
-  when a `--download` or a hung read holds the page. The length rests on a comment, "the worst read is ~115 s", no
-  longer true.
+  when a `--download` or a hung read holds the page. The length was chosen when the worst read took about 115 s.
 - **Hypothesis**: waiting inside the read's 55 s and then answering "this page is being read by another call, ask
   again" is better than reading into a folder of its own, or than today's.
 - **What settles it**: a test with a held lock (the answer comes in time and says why), a test of two reads of one
