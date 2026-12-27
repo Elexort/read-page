@@ -65,3 +65,14 @@ cannot happen), and keep the other checks.
 On 2026-12-10 `setup (macos-15-arm64)` and `user install (macos, main)`: both green on 2026-12-26. On 2026-12-26
 `offline (macos)` and `setup (macos-26-arm64)`: started again, the first is red from the causes 1 to 3 alone, the second
 green.
+
+On 2026-12-27, the run of 9354d72 (no code of the skill changed): all eight macOS jobs, the Intel one among them.
+
+## 6. The OCR languages did not all download
+
+- 2026-12-27, `setup (linux-arm64)` alone: `--setup` left out seven of the language packs, its second try three
+  (`language data not downloaded: eng, jpn, chi_sim_vert`), the other Linux jobs got them all. So it is the network of
+  that machine, or a limit of the server the packs come from, not our change. The red checks of `images` and `fixes`
+  there follow from it.
+- Ours in it: the line under `not done:` names no fix, and the job calls that a failure of its own ("named without a
+  fix"). To run `--setup` again gets the rest: the line should say so.
