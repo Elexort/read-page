@@ -491,8 +491,13 @@ else:
         if has_engine and not here:
             check.skip("MCP read ocr=true on a picture file", "no OCR engine in the suite's own Python")
         elif has_engine:
-            got = (mcp_server.tool_read({"dir": r.dir, "file": pngs[0]["file"], "ocr": True}) if pngs
-                   else {"content": [{"text": "picture 1 is not on disk"}]})
+            was = os.environ.get("READ_PAGE_CACHE")
+            os.environ["READ_PAGE_CACHE"] = os.path.join(r.root, "cache")       # the cache that holds the page
+            try:
+                got = (mcp_server.tool_read({"dir": r.dir, "file": pngs[0]["file"], "ocr": True}) if pngs
+                       else {"content": [{"text": "picture 1 is not on disk"}]})
+            finally:
+                os.environ.pop("READ_PAGE_CACHE") if was is None else os.environ.update(READ_PAGE_CACHE=was)
             check("MCP read ocr=true on a picture file: its text instead of the image",
                   "QUARTERLY REPORT" in got["content"][0]["text"] and len(got["content"]) == 1,
                   got["content"][0]["text"][:120])

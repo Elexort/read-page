@@ -423,12 +423,13 @@ Default is sensitive: the URL goes to no public reader and no archive. Two rules
 - **An internal host** - loopback, RFC 1918, link-local, IPv6 private, cloud metadata, `*.local`, or a name that
   resolves to one of those - never goes to a public reader, whatever the flags: the reader could not open it anyway,
   and `--force-external` is refused with the reason in `privacy.conflict`.
-- **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like parameter, a sharing or reset link,
-  an opaque token of 32+ characters, in the `#fragment` too (`#access_token=…`, `#/reset?token=…`) - stays local with `--allow-external`, which is only a hint ("public if it looks
-  public"). `--force-external` is the explicit "this page is public, send it", and the manifest records the conflict. A slug with
-  digits (`python3-tips`, `oauth2-server`) is not a secret. A long content hash in a static file's name
-  (`application-5c33….css`) looks like a token too, and the rule errs toward keeping the URL local: such a file is
-  read here all the same, and only its advice warns of a secret that may not be there.
+- **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like parameter, a sharing or reset link, an
+  opaque token of 32+ characters, in the `#fragment` too (`#access_token=…`, `#/reset?token=…`) - stays local with
+  `--allow-external`, which is only a hint ("public if it looks public"). `--force-external` is the explicit "this page
+  is public, send it", and the manifest records the conflict. A slug with digits (`python3-tips`, `oauth2-server`) is
+  not a secret. A long content hash in a static file's name (`application-5c33….css`) looks like a token too, and the
+  rule errs toward keeping the URL local: such a file is read here all the same, and only its advice warns of a secret
+  that may not be there.
 
 `privacy.why` says which rule held, in the advice's words: for a URL that may carry a secret, that no public reader
 is asked, and that if the page is public `--force-external` sends it to public readers and the archive. Whether it is,

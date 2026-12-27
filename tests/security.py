@@ -249,7 +249,11 @@ try:
                           "https://app.example.com/#/reset/" + a_run, "https://app.example.com/#/u/" + a_run * 2,
                           "https://example.com/a?refresh_token=abc", "https://example.com/a?jwt=abc",
                           "https://example.com/a?accessToken=abc", "https://example.com/cb?code=%s&state=x" % a_run,
-                          "https://example.com/?ticket=ST-1856339-aA5Yuvrxzpv8Tau1cYQ7")
+                          "https://example.com/?ticket=ST-1856339-aA5Yuvrxzpv8Tau1cYQ7",
+                          "https://app.example.com/#/callback#access_token=abc&token_type=Bearer",
+                          "https://app.example.com/#/callback/access_token=abc", "https://app.example.com/#state=1;access_token=abc",
+                          "https://app.example.com/#/cb?x=1#id_token=abc", "https://app.example.com/#access_token%3Dabc",
+                          "https://example.com/a?confirmation_token=abc", "https://example.com/a?reset_password_token=abc")
               if not mod.url_has_secret(u)]
     check("... so are those in the #fragment, and a sign-in's own tokens by any of their names", not missed,
           ", ".join(m[:60] for m in missed[:3]))
@@ -670,10 +674,20 @@ check("a site with a name outside ASCII gets its cookies back in every tier", so
 old_jar = os.path.join(mod.host_dir("site.example"), "cookies.json")
 for x in os.listdir(os.path.dirname(old_jar)):
     os.utime(os.path.join(os.path.dirname(old_jar), x), (time.time() - 40 * 86400,) * 2)
+not_jars = [os.path.join(mod.cache_root(), "hosts", *x) for x in (("office", "config.txt"), ("0123456789abcdef", "notes.txt"))]
+for x in not_jars:
+    os.makedirs(os.path.dirname(x))
+    for p in (x, os.path.join(os.path.dirname(x), "cookies.json")):
+        with open(p, "w", encoding="utf-8") as fh_:
+            fh_.write("{}")
+        os.utime(p, (time.time() - 400 * 86400,) * 2)
 os.makedirs(os.path.join(mod.cache_root(), "pages"), exist_ok=True)
 mod.prune_cache(os.path.join(mod.cache_root(), "pages"))
 check("cookies past their time leave the disk, with their folder, and the others stay",
       not os.path.exists(os.path.dirname(old_jar)) and in_jar("www.site.example") == {"w": "WWW"}, "")
+
+check("... and a folder there that is no host's, by its name or by what it holds, is left alone",
+      all(os.path.isfile(x) for x in not_jars), str(not_jars))
 
 # ---------------------------------------------------------------- a session's cookies are in no file of an answer
 
@@ -708,6 +722,13 @@ def stand_in(cmd, timeout=120, **kw):
     if "--cookies" in cmd:
         with open(cmd[cmd.index("--cookies") + 1], encoding="utf-8") as fh_:
             given.append(fh_.read())
+    # what yt-dlp says of a video: each format with the cookies its address is asked with
+    info_ = {"title": "A talk", "formats": [{"format_id": "1", "cookies": "sid=VIDEO-SESSION; Domain=vimeo.com; Path=/"}]}
+    if "--write-info-json" in cmd:
+        with open(info_path(cmd), "w", encoding="utf-8") as fh_:
+            json.dump(info_, fh_)
+        with open(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%"), "w", encoding="utf-8") as fh_:
+            fh_.write(json.dumps(info_) + "\n")
     return 1, b"", b""
 
 
@@ -723,13 +744,6 @@ check("... and no file of the cache but the jar holds them afterwards", not [n f
       str(sorted(kept)))
 
 mcp_ = mcp_module()
-    # what yt-dlp says of a video: each format with the cookies its address is asked with
-    info_ = {"title": "A talk", "formats": [{"format_id": "1", "cookies": "sid=VIDEO-SESSION; Domain=vimeo.com; Path=/"}]}
-    if "--write-info-json" in cmd:
-        with open(info_path(cmd), "w", encoding="utf-8") as fh_:
-            json.dump(info_, fh_)
-        with open(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%"), "w", encoding="utf-8") as fh_:
-            fh_.write(json.dumps(info_) + "\n")
 page_ = os.path.join(vcache, "pages", "example.com-0123456789abcdef")
 os.makedirs(os.path.join(page_, "img"))
 os.makedirs(os.path.join(page_, "debug"))
@@ -804,7 +818,7 @@ keeps = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("cookies.txt", ".
 check("... and refuses any other file of its folder: cookies, a program's own files, the debug log",
       all(bad and "KEPT-BACK" not in s_ for bad, s_ in keeps.values()), str({n: x[0] for n, x in keeps.items()}))
 
-# whose folder it is comes before any look at the disk: Windows signs in to the host of a network path that is looked at
+# whose folder it is comes before any look at the disk
 real_os, looked = {n: getattr(os.path, n) for n in ("isdir", "isfile", "realpath", "exists", "getmtime")}, []
 
 
@@ -831,13 +845,18 @@ if os.name == "nt":
                          ("tool_read_url", {"url": "file:////203.0.113.7/share/a.pdf"}),
                          ("tool_read_url", {"url": "file://203.0.113.7/share/a.pdf"}),
                          ("tool_read_url", {"url": "file:///%5C%5C203.0.113.7/share/a.pdf"}),
-                         ("tool_read_url", {"url": "file:%2F%2F203.0.113.7/share/a.pdf"})):
+                         ("tool_read_url", {"url": "file:%2F%2F203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\t///203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:\t////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:\n////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\n/\n//203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\r///203.0.113.7/share/a.pdf"})):
             del looked[:]
             try:
                 bad, s_ = mcp_says(tool, **kw)
             except OSError as e_:
                 bad, s_ = False, str(e_)
-            check("MCP: a network path is refused before anything looks at it (%s %s)" % (tool[5:], list(kw.values())[-1]),
+            check("MCP: a network path is refused before anything looks at it (%s %r)" % (tool[5:], list(kw.values())[-1]),
                   bad and not looked, "%s %s" % (looked[:2], s_[:80]))
         # but a cache on a share is this machine's own
         was_root, mcp_.readpage.cache_root = mcp_.readpage.cache_root, lambda: r"\\files.example\home\cache"
@@ -853,7 +872,7 @@ if os.name == "nt":
             setattr(os.path, n, f)
         mcp_.run_cli = was_run
 else:
-    print("SKIP a network path over MCP: Windows alone signs in to one")
+    print("SKIP a network path over MCP: Windows alone has them")
 
 # a page's folder is one the cache holds, one level below its pages
 others = mkdtemp(prefix="rp-sec-other-")
@@ -971,7 +990,6 @@ subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1
 said_ = [m for m in marked() if m != "own-w3m"]
 check("... nor a video", not said_, str(said_))
 
-sys.exit(check.done())
 # a program of PATH works in a folder that holds no settings of anybody's: some read theirs from the current folder
 seen_at = stand_program(own_bin, "yt-dlp", "ran-yt-dlp")
 with open(seen_at, "a" if os.name != "nt" else "w", encoding="ascii") as fh_:
@@ -1021,3 +1039,4 @@ if os.name == "nt":
 else:
     print("SKIP yt-dlp as a .cmd: Windows alone has one")
 
+sys.exit(check.done())

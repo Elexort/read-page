@@ -100,8 +100,8 @@ check("read_url arguments", props["read_url"] == [
     "force_external", "from", "inline_images", "ocr", "probe", "probe_units", "refresh", "screenshots", "url"], props["read_url"])
 check("read arguments", props["read"] == ["chars", "dir", "file", "from", "ocr"], props["read"])
 
-# every switch of both tools as clients and models send it: true, "true", 1 are yes, false, "false", 0, "" are no - a
-# "false" that switched `allow_external` on sent the address out against the caller's word -, anything else is named
+# every switch of both tools as clients and models send it: true, "true", 1 are yes, false, "false", 0, "" are no,
+# anything else is named
 spec = importlib.util.spec_from_file_location("rp_smoke_mcp", SERVER)
 mcp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mcp)

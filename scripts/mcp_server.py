@@ -1007,14 +1007,15 @@ def page_file(d, rel):
 
 
 def on_network(path):
-    """Whether a path or a file:// address names another machine's folder, by its letters alone: Windows signs in to
-    the host of such a path with the user's name as soon as anything looks at it, so this comes before any look. The
-    cache itself may be on a network share (a home folder there): what is below it is no other machine's."""
+    """Whether a path or a file:// address names another machine's folder, by its letters alone, before anything looks
+    at it. An address is judged as it stands and by the path the read would open (named_path()). The cache itself may be on a network share (a home folder there): what is below it is no other machine's."""
     p = str(path or "").strip()
     if os.name != "nt":
         return False
     if p.lower().startswith("file:"):
         # no host or this one before the path; "file://C:/a" is a common slip
+        if on_network(readpage.named_path(p)):
+            return True
         p = re.sub(r"(?i)^//(?:localhost(?=/)|(?=/)|(?=[a-z]:))", "", urllib.parse.unquote(p[5:]).replace("\\", "/"))
     elif os.path.normcase(os.path.normpath(p)).startswith(
             os.path.normcase(os.path.normpath(os.path.join(readpage.cache_root(), "pages"))) + os.sep):

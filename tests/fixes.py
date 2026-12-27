@@ -809,6 +809,9 @@ def main():
         "/stale-race": _by_session(_refuse, meanwhile=_other_read),
         "/login": lambda h: _refuse(h, 200, "<h1>Sign in</h1><form><input type=password></form>"),
         "/refuses-all": lambda h: (asks13.setdefault(h.path, []).append(h.headers.get("Cookie", "")), _refuse(h)),
+        "/refuses-all-video": lambda h: _refuse(h, extra=[("Set-Cookie", "wall=1; Path=/")]),
+        "/members": lambda h: (_refuse(h) if "sid=old" not in h.headers.get("Cookie", "") else
+                               _refuse(h, 200, "<h1>Members</h1>" + para())),
         "/likes-it": (200, {"Content-Type": "text/html"}, page("<h1>Fine</h1>" + para())),
     })
     base13d = "http://127.0.0.1:%d" % port13d
@@ -841,6 +844,37 @@ def main():
     check("a wall costs one more request with old cookies, none without them, and the jar stays",
           "http:without-old-cookies" in m_s["chain"]["tried"] and "sid=old" in asks[0] and asks.count("") == plain13
           and jar == {"deep": "1", "sid": "old"}, "without: %d; with: %s; jar %s" % (plain13, asks, jar))
+    check("... one, whatever number of clients the first asked by", asks.count("") == 1, str(asks))
+    # the page opens to the old session alone, and the browser meets a wall whatever it carries
+    needs = "/members"
+
+    def with_wall_in_browser(flags, video=""):
+        shutil.rmtree(mod13.host_dir(base13d), ignore_errors=True)
+        mod = inproc(["--caps"])[2]
+        mod.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"}})
+        mod._cookie_run_reset()
+
+        def walled(url, c, shots=0, shot_dir="", wall=False):
+            mod.without_old_cookies("HTTP 403")
+            return {"engine": "browser:test", "html": page("<h1>Access denied</h1>", "No").decode(), "status": 403, "final": url,
+                    "base": url, "anew": True}, None
+        mod.render = walled
+        if video:
+            mod.VIDEO_URL = re.compile(video)
+            mod.video_text = lambda url, c, workdir: (time.sleep(1.5), ("Words of the talk. " * 50, "A talk", "en"))[1]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mod.main([base13d + (video or needs), "--json", "--refresh"] + flags)
+        return json.loads(out.getvalue()), {k: e["v"] for k, e in mod13._jar_read("127.0.0.1").items()}
+
+    for flags in (["--alternate"], ["--screenshots", "1"]):
+        m_s, jar = with_wall_in_browser(flags)
+        check("a session that opens the page over HTTP stays, whatever the browser met (%s)" % flags[0],
+              m_s.get("status") == "ok" and jar == {"sid": "old"}, "%s %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], jar))
+    m_s, jar = with_wall_in_browser([], video="/refuses-all-video")
+    check("a video's text says nothing of the session its page was walled to: it stays, and the wall's cookie goes",
+          m_s.get("status") == "ok" and jar == {"sid": "old"} and m_s["chain"]["tried"].count("http:without-old-cookies") == 1,
+          "%s %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], jar))
     m_s, _, jar = with_old("/likes-it")
     check("a page that opens with the old cookies is asked once and keeps them",
           m_s.get("status") == "ok" and jar == {"deep": "1", "sid": "old"} and cls13d.log.count("/likes-it") == 1
@@ -1727,7 +1761,7 @@ def main():
     seen = {}
     _, _, mod15 = inproc(["--caps"])
 
-    def fake_run(cmd, timeout=120):
+    def fake_run(cmd, timeout=120, **kw):
         seen["cmd"] = cmd
         return 0, b"out", b""
 

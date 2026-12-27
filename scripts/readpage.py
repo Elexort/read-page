@@ -1545,9 +1545,13 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
         debuglog.exc("cache prune", _dbg_e)
 
 
+JAR_FILES = re.compile(r"cookies\.(?:lock|json(?:\.\d+\.\d+\.tmp)?)$")      # _jar_write()'s, and the lock
+
+
 def prune_jars():
     """Delete the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
-    none, and it is to be none on the disk too. A host's folder holds its jar and the jar's lock, no more."""
+    none, and it is to be none on the disk too. A folder is a host's when its name is host_dir()'s and it holds the jar's files
+    alone: READ_PAGE_CACHE may name a folder of the user's, with a `hosts` of its own."""
     root = os.path.join(cache_root(), "hosts")
     try:
         names = os.listdir(root)
@@ -1556,8 +1560,11 @@ def prune_jars():
     for name in names:
         d = os.path.join(root, name)
         try:
+            inside = os.listdir(d)
+            if not re.match(r"[0-9a-f]{16}$", name) or any(not JAR_FILES.match(x) for x in inside):
+                continue
             # the newest of its files: a jar being written now has a new lock or a new temporary file beside it
-            newest = max([os.path.getmtime(os.path.join(d, x)) for x in os.listdir(d)] or [os.path.getmtime(d)])
+            newest = max([os.path.getmtime(os.path.join(d, x)) for x in inside] or [os.path.getmtime(d)])
         except OSError:
             continue
         if now() - newest > COOKIE_TTL:
@@ -1880,14 +1887,15 @@ _COOKIE_STATS = {"sent": 0, "stored": 0}       # per run, reported as signals.co
 # which of them it sent ("sent"), what it stored itself ("set": {host: {name: entry}}) and what stood there under
 # those names, not its own ("under"). Every comparison is by value: MCP runs four reads at once on one jar, and what
 # another read has stored meanwhile is neither deleted nor overwritten.
-# "alone": the site is being asked without the old ones (without_old_cookies).
+# "alone": the site is being asked without the old ones (without_old_cookies); "opened": by which means ("http",
+# "browser") a page so asked was no wall.
 # A wall's own cookies are not a session: they are neither kept nor blamed (drop_wall_cookies).
-_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False}
+_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False, "opened": set()}
 _COOKIE_LOCK = threading.RLock()
 
 
 def _cookie_run_reset():
-    for k in ("old", "sent", "set", "under"):
+    for k in ("old", "sent", "set", "under", "opened"):
         _COOKIE_RUN[k].clear()
     _COOKIE_RUN["alone"] = False
 
@@ -2089,10 +2097,12 @@ def without_old_cookies(why):
             _COOKIE_RUN["alone"] = True
 
 
-def settle_session(opened, walled=False):
-    """The read's last word on the site's cookies. Asked without the old ones, the page opened: those that were sent
-    are deleted. It did not open, or the read ended at a wall: the jar is as the read found it."""
+def settle_session(means, walled=False):
+    """The read's last word on the site's cookies. `means`: how the page's own text came, "http" or "browser" ("": it
+    did not). Asked so without the old ones, the page opened: those that were sent are deleted. It did not - the other
+    means met the wall, or this one had the old ones - or the read ended at a wall: the jar is as the read found it."""
     with _COOKIE_LOCK:
+        opened = means in _COOKIE_RUN["opened"]
         alone, _COOKIE_RUN["alone"] = _COOKIE_RUN["alone"], False
         if not (alone and opened):
             if alone or walled:
@@ -2332,6 +2342,8 @@ def clear_text_artifacts(workdir):
             except OSError:
                 pass
 
+
+# ---------------------------------------------------------------- fetching
 
 def too_large_out(size, limit, what="file"):
     """A fetch result for a body over the cap: no body, both sizes, and the reason."""
@@ -2658,10 +2670,8 @@ def cut_reason(message):
     return "broken"
 
 
-def local_path(arg):
-    """An existing file on this machine named by a path or a file:// URL, else "". A path given as text in the
-    user's locale (an MCP client's) and a file:// URL's escapes are the file system's bytes where its locale is
-    not UTF-8."""
+def named_path(arg):
+    """The absolute path that a path or a file:// URL names, nothing asked of the disk; "" for none."""
     a = (arg or "").strip()
     if not a:
         return ""
@@ -2671,7 +2681,20 @@ def local_path(arg):
             # the escapes are the name's bytes on disk (local_url writes them so): a GBK name is no UTF-8
             a = (os.fsdecode(urllib.parse.unquote_to_bytes(raw)) if os.name != "nt"
                  else urllib.request.url2pathname(raw))
-        p = ownenv.fs_path(os.path.abspath(os.path.expanduser(a)))
+        return os.path.abspath(os.path.expanduser(a))
+    except (OSError, ValueError):
+        return ""
+
+
+def local_path(arg):
+    """An existing file on this machine named by a path or a file:// URL, else "". A path given as text in the
+    user's locale (an MCP client's) and a file:// URL's escapes are the file system's bytes where its locale is
+    not UTF-8."""
+    a = named_path(arg)
+    if not a:
+        return ""
+    try:
+        p = ownenv.fs_path(a)
         return p if os.path.isfile(p) else ""
     except (OSError, ValueError):
         return ""
@@ -2742,13 +2765,16 @@ def http_deadline(download):
     return fuse if end is None else min(fuse, end)
 
 
-def fetch_http(url, download=False, workdir=None, validators=None):
+def fetch_http(url, download=False, workdir=None, validators=None, once=False):
     """One URL, one step: every attempt, fingerprint, fallback and the https upgrade share
     the time http_deadline() gives; what arrived by then is kept as partial. --download has no
-    bound."""
+    bound. `once`: one request alone, which leaves the browser its time (ANEW_LEAVES)."""
     t0 = now()
     deadline = http_deadline(download)
-    out = _fetch_http(url, download, workdir, validators, deadline)
+    if once and deadline is not None:
+        deadline = min(deadline, now() + budget.left(browser_reserve()) - ANEW_LEAVES)
+    out = (_fetch_once(url, download, workdir, deadline=deadline, once=True) if once
+           else _fetch_http(url, download, workdir, validators, deadline))
     cut = out.get("cut") or ""
     end = ("ok" if (out.get("body") or out.get("path") or out.get("not_modified") or out.get("too_large"))
            and not cut else
@@ -2785,24 +2811,40 @@ def shut_out(url, final, code, headers, html):
 
 def fetch_page(url, download=False, workdir=None, validators=None):
     """fetch_http() for the page a read is about. A wall met with an earlier read's cookies is asked once more at once
-    without them, and the read goes on without them (settle_session has the rest): an old session keeps a page shut that
-    opens to a new visitor. A page that no old cookie went to is asked once."""
+    without them, by one request, and the read goes on without them (settle_session has the rest): an old session keeps
+    a page shut that opens to a new visitor. A page that no old cookie went to is asked once."""
     f = fetch_http(url, download, workdir, validators)
-    if _COOKIE_RUN["alone"] or not had_session() or f.get("not_modified") or not f.get("status"):
+    if not (_COOKIE_RUN["alone"] or had_session()) or f.get("not_modified") or not f.get("status"):
         return f
-    body = body_bytes(f, 1000000)
-    html = smart_decode(body, f.get("ct"))[0] if looks_html(body) else ""
-    why = shut_out(url, f.get("final"), f["status"], f.get("headers"), html)
+    why = _shut_answer(url, f)
+    if _COOKIE_RUN["alone"]:
+        if not why:
+            _COOKIE_RUN["opened"].add("http")
+        return f
     if not why:
         return f
     without_old_cookies(why)
-    again = fetch_http(url, download, workdir)
+    if budget.left(browser_reserve()) < ANEW_LEAVES + 2:
+        return f                             # the browser, if it is to run, asks without them
+    again = fetch_http(url, download, workdir, once=True)
     if not again.get("status"):
         again = f                            # no answer the second time: the first stands
-    elif f.get("path") and os.path.exists(f["path"]):
-        os.unlink(f["path"])
+    else:
+        if f.get("path") and os.path.exists(f["path"]):
+            os.unlink(f["path"])
+        if not _shut_answer(url, again):
+            _COOKIE_RUN["opened"].add("http")
     again["anew"] = True
     return again
+
+
+ANEW_LEAVES = 12.0             # what the second request leaves the browser: its start and a slow page's load
+
+
+def _shut_answer(url, f):
+    body = body_bytes(f, 1000000)
+    html = smart_decode(body, f.get("ct"))[0] if looks_html(body) else ""
+    return shut_out(url, f.get("final"), f["status"], f.get("headers"), html)
 
 
 def _fetch_http(url, download, workdir, validators, deadline):
@@ -2962,7 +3004,7 @@ def refused_fingerprint(code):
     return bool(code) and 400 <= code < 500 and code not in (404, 410)
 
 
-def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=False, deadline=None):
+def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=False, deadline=None, once=False):
     limit = download_limit(download)
     spool_dir = workdir or cache_root()
     cond = {}
@@ -2977,7 +3019,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
     # TLS impersonation is pointless (and slow to fail) on internal hosts: use plain curl there
     if (_CAPS_RUN.get("c") or caps())["libs"].get("curl_cffi") and not host_is_private(url) and not plain_only:
         try:
-            r, tries, failure, final = None, impersonations(), "", url
+            r, tries, failure, final = None, impersonations()[:1 if once else None], "", url
             codes = []
             for imp in tries:
                 if codes and deadline is not None and deadline - now() < 2:
@@ -3062,7 +3104,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                        disposition=intl.header_bytes(raw_header(r.headers, "content-disposition")),
                        headers=wall_headers(r.headers))
             out["ms"] = int((now() - t) * 1000)
-            if refused_fingerprint(r.status_code) and r.status_code != 406:
+            if refused_fingerprint(r.status_code) and r.status_code != 406 and not once:
                 # every fingerprint was refused; a plain client is sometimes let in (Hacker News
                 # answers 419 to a browser's handshake and the page to curl): one plain attempt
                 alt = _fetch_once(url, download, workdir, validators, plain_only=True, deadline=deadline)
@@ -4919,12 +4961,14 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                             if why:
                                 # as fetch_page() does, in the browser that is open; the first page stands if this fails
                                 without_old_cookies(why)
-                                box["out"] = dict(out, old_cookies=True)
+                                box["out"] = out
                                 first, (ctx, blocked, old, page) = ctx, visit()
                                 first.close()
                                 out = grab(page, t0, out["engine"], until=step_end)
                                 out["anew"] = True
-                        out["old_cookies"] = bool(old)
+                        if _COOKIE_RUN["alone"] and not old and not shut_out(
+                                url, out["final"] or out["base"], out["status"], {}, out["html"]):
+                            _COOKIE_RUN["opened"].add("browser")
                         out["blocked"] = list(blocked) + (
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
@@ -9807,7 +9851,8 @@ SHARED_NETS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("192.
 # secret shapes (all caught): query keys that carry credentials, link-sharing places, opaque runs.
 # Whole names, for a reader refused costs a page: the debug log's list (debuglog._CRED) looks for the same words
 # anywhere in a name, where `keyword` masked costs nothing. A word new to one list is looked at for the other.
-SECRET_KEYS = re.compile(r"^(token|(access|id|refresh|auth|oauth|api|session|login|reset|invite|user|bearer|security)"
+SECRET_KEYS = re.compile(r"^(token|(access|id|refresh|auth|oauth|api|session|login|reset|invite|user|bearer|security|"
+                         r"private|confirmation|verification|reset[_-]?password|password[_-]?reset)"
                          r"[_-]?token|auth|auth_?key|authorization|api_?key|key|access_?key(_?id)?|"
                          r"secret|client_?secret|password|passwd|pwd|sig|signature|session|session_?id|sid|"
                          r"phpsessid|jsessionid|jwt|credentials?|oauth_verifier|"
@@ -9939,15 +9984,15 @@ def url_has_secret(url):
     names a credential, a link-sharing place, an opaque run of 32+ characters. A slug with a
     digit (python3-tips, oauth2-server, Windows_11) is a slug. The #fragment, which readers get with the
     address, is looked at the same way: OAuth answers with #access_token=..., and an app's route (#/reset?token=...)
-    is a path and a query of its own. Any other fragment is a place on the page (#diff-<64 hex digits>).
+    is a path and a query of its own, one after another in some and percent-encoded in others: it is taken apart at
+    every mark. Any other fragment is a place on the page (#diff-<64 hex digits>).
     """
     p = urllib.parse.urlsplit(url or "")
     if p.username or p.password:
         return "credentials in the URL"
-    route, _, pairs = p.fragment.partition("?")
-    if not pairs and "=" in route:
-        route, pairs = "", route
-    for k, v in urllib.parse.parse_qsl(p.query, True) + urllib.parse.parse_qsl(pairs.lstrip("/!"), True):
+    route = p.fragment.partition("?")[0]
+    pairs = [x.partition("=") for x in re.split(r"[?&#;/!]", urllib.parse.unquote(p.fragment)) if "=" in x]
+    for k, v in urllib.parse.parse_qsl(p.query, True) + [(k, v) for k, _, v in pairs]:
         if SECRET_KEYS.match(k) or ONE_TIME_KEYS.match(k) and _opaque(v):
             return "a %s= parameter" % k
     rule = LINK_HOSTS.get((p.hostname or "").lower())
@@ -10227,8 +10272,9 @@ _VIDEO = {"kind": "", "advice": "", "fix": ""}     # what video_text() learned a
 
 
 def video_text(url, c, workdir):
-    """_video_text with the site's cookies for yt-dlp, which age-gated and members-only videos need, in a folder of
-    their own outside the page's: that folder's files are an answer's, and MCP's `read` gives them to a model."""
+    """_video_text with a folder for what yt-dlp is given and gives beside the subtitles: the site's cookies, which
+    age-gated and members-only videos need, and the video's info, which repeats them for each format. Outside the
+    page's folder: that one's files are an answer's, which a user keeps and MCP's `read` gives to a model."""
     jar = cookies_for_url(url)
     try:
         stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
@@ -12470,7 +12516,7 @@ def main(argv=None):
             sys.stdout.flush()
             return 0
     args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap) + [
-        "--dir %s (gone: the page's files are in the folder that files: names - copy them from there)" % d[:80]
+        "--dir%s (gone: the page's files are in the folder that files: names - copy them from there)" % (" " + d[:80]).rstrip()
         for d in args.dir or []] + [
         "--clear-cookies (gone: a wall met with a site's old cookies is asked again without them)"] * args.clear_cookies
     # a value we cannot use is left out the same way: the read goes on with the default
@@ -13130,7 +13176,6 @@ def read(args):
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
-    browser_old = False                    # ... or it had an earlier read's cookies, so its page says nothing of them
     browser_landed = ""                    # where the browser's document came from, when its text is the answer's
     visible_words = None
     rendered_pages = []
@@ -13335,6 +13380,8 @@ def read(args):
                         trace("meta.refresh", url=hop[:120])
                         manifest["signals"]["meta_refresh"] = hop
                         manifest["chain"]["tried"].append("meta-refresh")
+                        if nxt.get("anew"):
+                            manifest["chain"]["tried"].append("http:without-old-cookies")
                         f = nxt
                         # the text is the hop's now: the url: line says so, as for any redirect - it named the address
                         # asked over another page's text, another site's too
@@ -13519,7 +13566,6 @@ def read(args):
             shot_entries, shot_needed, shot_why = r.get("shots") or [], r.get("shots_needed") or 0, r.get("shots_why") or ""
         elif r:
             manifest["chain"]["tried"].append(r["engine"])
-            browser_old = bool(r.get("old_cookies"))
             if r.get("anew"):
                 manifest["chain"]["tried"].append("browser:without-old-cookies")
             # a viewer that did not draw its document in this browser: drawn here, into the DOM and its visible copy
@@ -14226,9 +14272,9 @@ def read(args):
                                           "stored": _COOKIE_STATS["stored"]}
     # What a read got at a wall is dropped (it is no session, and would look like one next time), and an earlier read's
     # cookies that a wall was asked without go if the page itself then opened: a reader's or the archive's copy
-    # says nothing of them, nor does a browser that had them
+    # says nothing of them
     from_site = source in ("http", "browser")
-    settle_session(manifest["status"] in OPENED and from_site and not (source == "browser" and browser_old),
+    settle_session(source if manifest["status"] in OPENED else "",
                    walled=manifest["status"] in ("blocked", "login_required") or blocked_http and not from_site)
     if "cookies" in manifest["signals"]:
         manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))

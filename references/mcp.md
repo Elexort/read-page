@@ -62,9 +62,9 @@ read(dir, file?, from=1, chars?, ocr?)
   out, and the answer's `ignored:` line names it, as the CLI does with a flag that is not its own. A misspelled
   argument (`allow_externl`) is the one meant.
 - No argument chooses where the files are written: always the page's folder of the cache. The CLI's flags that have no
-  argument: `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's
-  yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and `--version`
-  (the server's `serverInfo.version`).
+  argument: `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the
+  user's yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and
+  `--version` (the server's `serverInfo.version`).
 
 ## What read_url answers
 
@@ -171,8 +171,9 @@ What one answer may carry - the first limit reached cuts:
 
 - `read(dir, ...)` accepts only a page's folder in the cache, the one on the answer's `files:` line. Any other path -
   `C:\Windows`, a home folder, a copy of such a folder elsewhere, a network path - is refused with a clear error, so a
-  model under a page's influence cannot turn the tool into a general file reader. In such a folder it gives the page's own files: the texts, `manifest.json`, `raw.*` or the file
-  under its server's name, `img/`, `shots/`, a PDF's `page-NN.png`, `transcript.vtt`.
+  model under a page's influence cannot turn the tool into a general file reader. In such a folder it gives the page's
+  own files: the texts, `manifest.json`, `raw.*` or the file under its server's name, `img/`, `shots/`, a PDF's
+  `page-NN.png`, `transcript.vtt`.
 - `read_url` takes a path or a `file://` URL only of the same files, checked after links are resolved; anything
   else is refused with a pointer to the CLI, which reads any path.
 - An address that starts with `-` is refused ("an address or a path, not a flag"): a model's argument is never read

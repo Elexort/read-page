@@ -24,7 +24,7 @@ the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
   (`page_file()`) in its folder of the cache (`page_home()`), and no argument chooses where files are written: a model
   under a page's influence must not reach its user's files through the server. A manifest makes no folder the skill's,
   for anybody can write one. On Windows a network path is refused by its letters (`on_network()`) before anything looks
-  at it, for a look signs the user in to that host.
+  at it.
 - **Pictures and other files.** An agent with a shell opens the file that the answer names. One without cannot, so the
   server puts a picture itself into the answer (`inline_images`, the screenshots asked for, an address that is a single
   image), scaled to what clients take, and has a second tool, `read`, for the files of a page's folder. A sound goes in
