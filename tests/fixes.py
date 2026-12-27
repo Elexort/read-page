@@ -841,7 +841,7 @@ def main():
     check("cookie: a second save merges instead of replacing", {"a", "b"} <= set(both), sorted(both))
 
     # a jar stored by 0.4.1 (a flat name -> value map) is still readable
-    js14, _ = mod14.cookie_paths(u14)
+    js14 = os.path.join(mod14.host_dir(u14), "cookies.json")
     with open(js14, "w", encoding="utf-8") as fh:
         fh.write('{"sid": "legacy"}')
     old = mod14.load_cookies(u14)
@@ -1771,7 +1771,7 @@ def main():
                                               "h": "app.example.com"}}, set_from=u24)
         pwc = {c["name"]: c for c in mod23.pw_cookies(u24)}
         check("browser tier gets the jar: a Domain cookie goes in as domain",
-              pwc.get("sid", {}).get("domain") == "example.com", str(pwc.get("sid")))
+              pwc.get("sid", {}).get("domain") == ".example.com", str(pwc.get("sid")))
         check("browser tier gets the jar: a host-only cookie goes in as url",
               pwc.get("hostonly", {}).get("url", "").startswith("https://app.example.com/"),
               str(pwc.get("hostonly")))

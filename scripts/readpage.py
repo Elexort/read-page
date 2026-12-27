@@ -1537,27 +1537,29 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
             except OSError:
                 continue
         trace("cache.prune", dir=pages_root, keep_hours=keep)
-        drop_old_picture_stores()
+        prune_jars()
         prune_stages(os.path.join(cache_root(), "tmp"))      # what a killed read left staged
     except Exception as _dbg_e:                                          # noqa: BLE001
         debuglog.exc("cache prune", _dbg_e)
 
 
-def drop_old_picture_stores():
-    """0.4 kept every site's pictures for 7 days in hosts/<host>/assets. Pages share pictures by
-    hard links now, so an old store is only disk space; the host folder stays, it
-    holds the cookies."""
+def prune_jars():
+    """Delete the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
+    none, and it is to be none on the disk too. A host's folder holds its jar and the jar's lock, no more."""
     root = os.path.join(cache_root(), "hosts")
     try:
         names = os.listdir(root)
     except OSError:
         return
     for name in names:
-        shutil.rmtree(os.path.join(root, name, "assets"), ignore_errors=True)
+        d = os.path.join(root, name)
         try:
-            os.unlink(os.path.join(root, name, "assets.json"))
+            # the newest of its files: a jar being written now has a new lock or a new temporary file beside it
+            newest = max([os.path.getmtime(os.path.join(d, x)) for x in os.listdir(d)] or [os.path.getmtime(d)])
         except OSError:
-            pass
+            continue
+        if now() - newest > COOKIE_TTL:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def mode_key(allow_external=False, alternate=False, download=False, shots=0):
@@ -1898,11 +1900,6 @@ def host_dir(url):
     return os.path.join(cache_root(), "hosts", hashlib.sha1(host.encode()).hexdigest()[:16])
 
 
-def cookie_paths(url):
-    d = host_dir(url)
-    return os.path.join(d, "cookies.json"), os.path.join(d, "cookies.txt")
-
-
 def _host_chain(host):
     """The host and its parents, down to two labels. A cookie may be set one level up."""
     parts = [p for p in (host or "").split(".") if p]
@@ -1916,6 +1913,12 @@ def _domain_ok(host, dom):
     if not dom:
         return True
     return host == dom or host.endswith("." + dom)
+
+
+def _goes_to(host, e):
+    """Whether a jar's entry goes to this host: one that named a Domain also to its subdomains, one that named none
+    only to the host that set it."""
+    return _domain_ok(host, e["d"]) if e.get("d") else host == (e.get("h") or host)
 
 
 def _jar_read(host):
@@ -1963,7 +1966,7 @@ def load_cookies(url):
     jar = {}
     for h in _host_chain(host):
         for name, e in _jar_read(h).items():
-            if _domain_ok(host, e["d"] or e["h"]):
+            if _goes_to(host, e):
                 jar[name] = e
     out = {k: e for k, e in jar.items() if e["v"] and not (e["e"] and e["e"] < now())}
     if host not in _COOKIE_RUN["before"]:
@@ -2053,7 +2056,7 @@ def cookie_header(jar):
 def cookies_for_url(url):
     """What we may send to this exact URL (host, path and scheme checked)."""
     p = urllib.parse.urlparse(url)
-    return cookies_for(load_cookies(url), (p.hostname or ""), p.path or "/", p.scheme or "https")
+    return cookies_for(load_cookies(url), host_of(url), p.path or "/", p.scheme or "https")
 
 
 def pw_cookies(url):
@@ -2076,8 +2079,9 @@ def pw_cookies(url):
         ck = {"name": name, "value": e.get("v") or "",
               "secure": bool(e.get("s")), "httpOnly": False}
         if dom:
-            # a Domain cookie: Playwright needs domain *and* path, and no url
-            ck["domain"] = dom
+            # a Domain cookie: Playwright needs domain *and* path, and no url; without the dot it is the domain's own
+            # host's alone, and a page on a subdomain did not get it
+            ck["domain"] = "." + dom
             ck["path"] = e.get("p") or "/"
         else:
             # host-only: Playwright takes it as a url, and then refuses a separate path
@@ -2089,10 +2093,16 @@ def pw_cookies(url):
 
 
 def save_browser_cookies(ctx, url):
-    """Cookies the browser tier set go back into the same per-host jar as the HTTP tiers. A session cookie comes as
+    """Cookies the browser tier set go back into the same per-host jars as the HTTP tiers: those of the address asked and
+    of the page it landed on, each in its own host's jar. The other sites the page loads things from set theirs
+    too, and none of those is kept. A session cookie comes as
     `expires: -1` from Playwright: it is stored as the HTTP tier stores one, `e` 0 - it read as "already expired", so a
     step a browser passes with a session cookie set by its script never reached the HTTP tier."""
-    jar = {}
+    jars, hosts = {}, [host_of(url)]
+    try:
+        hosts += [host_of(p.url) for p in list(getattr(ctx, "pages", None) or [])[:1]]
+    except Exception as _dbg_e:                                  # noqa: BLE001
+        debuglog.exc("cookies: where the browser landed", _dbg_e)
     try:
         for c in ctx.cookies() or []:
             if not c.get("name"):
@@ -2100,21 +2110,23 @@ def save_browser_cookies(ctx, url):
             exp = int(float(c.get("expires") or 0))
             if exp > 0 and exp < now():                # already expired: do not store it
                 continue
-            dom = str(c.get("domain") or "")
-            jar[c["name"]] = {"v": c.get("value") or "",
-                              "d": dom.lstrip(".") if dom.startswith(".") else "",
-                              "e": exp if exp > 0 else 0, "p": c.get("path") or "/",
-                              "s": bool(c.get("secure")), "h": host_of(url)}
+            dom = str(c.get("domain") or "").lower()
+            e = {"v": c.get("value") or "", "d": dom.lstrip(".") if dom.startswith(".") else "",
+                 "e": exp if exp > 0 else 0, "p": c.get("path") or "/", "s": bool(c.get("secure")),
+                 "h": dom.strip(".[]")}
+            host = next((h for h in hosts if h and _goes_to(h, e)), "")
+            if host:
+                jars.setdefault(host, {})[c["name"]] = dict(e, h=host)
     except Exception as _dbg_e:                                  # noqa: BLE001
         debuglog.exc("cookies: browser jar", _dbg_e)
         return 0
-    if jar:
+    for host, jar in jars.items():
         try:
-            save_cookies(url, jar, set_from=url)
+            save_cookies("http://%s/" % ("[%s]" % host if ":" in host else host), jar)
         except Exception as _dbg_e:                              # noqa: BLE001
             debuglog.exc("cookies: browser save", _dbg_e)
             return 0
-    return len(jar)
+    return sum(len(jar) for jar in jars.values())
 
 
 def cookies_for(jar, host, path="/", scheme="https"):
@@ -2123,7 +2135,7 @@ def cookies_for(jar, host, path="/", scheme="https"):
     for k, e in (jar or {}).items():
         if not e.get("v"):
             continue
-        if not _domain_ok(host, e.get("d") or e.get("h") or ""):
+        if not _goes_to(host, e):
             continue
         if not _path_ok(path, e.get("p") or "/"):
             continue
@@ -2163,6 +2175,8 @@ def read_netscape(path, host):
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
+                if line.startswith("#HttpOnly_"):
+                    line = line[10:]                 # curl's mark of a cookie no script may see: most sessions
                 if line.startswith("#") or not line.strip():
                     continue
                 f = line.rstrip("\n").split("\t")
@@ -2178,15 +2192,47 @@ def read_netscape(path, host):
     return jar
 
 
+def set_cookies(headers, url):
+    """What a server's Set-Cookie lines set, in the jar's shape, for urllib, which keeps no jar: by RFC 6265 as the
+    curl channels read them. An expired one comes with no value, which deletes the name (save_cookies)."""
+    host, jar = host_of(url), {}
+    path = urllib.parse.urlparse(url).path or "/"
+    for line in (headers.get_all("Set-Cookie") if headers is not None else None) or []:
+        pair, *rest = line.split(";")
+        name, eq, value = (x.strip() for x in pair.partition("="))
+        if not name or not eq or re.search(r"[\x00-\x1f\x7f]", line):
+            continue
+        attrs = {}
+        for x in rest:
+            k, _, v = x.partition("=")
+            attrs[k.strip().lower()] = v.strip()
+        dom = attrs.get("domain", "").lstrip(".").lower()
+        if dom and (not _domain_ok(host, dom) or "." not in dom and dom != host):
+            continue                                    # another site's name, or a whole zone's
+        expires = 0
+        try:
+            if re.match(r"-?\d+$", attrs.get("max-age", "")):
+                expires = int(now()) + int(attrs["max-age"]) if int(attrs["max-age"]) > 0 else 1
+            elif attrs.get("expires"):
+                from http.cookiejar import http2time
+                when = http2time(attrs["expires"])
+                expires = max(1, int(when)) if when is not None else 0
+        except (ValueError, OverflowError):
+            expires = 0
+        jar[name] = {"v": "" if expires and expires < now() else value, "d": dom, "e": expires, "h": host,
+                     "p": attrs["path"] if attrs.get("path", "").startswith("/") else path[:path.rfind("/")] or "/",
+                     "s": "secure" in attrs}
+    return jar
+
+
 def clear_cookies(url):
     """Forget this site: the host's jar and the jars of its parents that may cover it."""
     host = host_of(url)
     for h in _host_chain(host):
-        for p in cookie_paths("http://" + h + "/"):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
+        try:
+            os.unlink(os.path.join(host_dir(h), "cookies.json"))
+        except OSError:
+            pass
 
 
 def load_manifest(workdir):
@@ -2446,7 +2492,7 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
                 except (TypeError, ValueError):
                     exp = 0
                 fresh[name] = {"v": value or "",
-                               "d": dom if (dom and dom != here) else "",
+                               "d": dom,                   # "" when the server named no Domain
                                "e": exp if exp > 0 else 0,
                                "p": cpath or "/", "s": secure, "h": here}
                 if fresh[name]["v"]:
@@ -2468,6 +2514,8 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
             hops += 1
             if hops > MAX_REDIRECTS:
                 raise RuntimeError("more than %d redirects" % MAX_REDIRECTS)
+            if host_of(nxt) != host_of(cur):
+                jar.update(load_cookies(nxt))           # the next host has a jar of its own
             cur = nxt
             continue
         return r, cur
@@ -2744,6 +2792,10 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             out["error"] = "%s: %s" % (type(e).__name__, str(e)[:160])
             break
         code = getattr(r, "code", None) or getattr(r, "status", 0) or 0
+        try:
+            save_cookies(cur, set_cookies(r.headers, cur))
+        except Exception as e:                     # noqa: BLE001
+            debuglog.exc("cookies: save after urllib", e)
         if code in (301, 302, 303, 307, 308):
             loc = intl.location(raw_header(r.headers, "Location"))
             r.close()
@@ -2964,15 +3016,12 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             # curl gets only what may go to this hop: path and Secure are filtered here, not left
             # to curl's own jar reader
             cur_p = urllib.parse.urlparse(cur)
+            sent = cookies_for(load_cookies(cur), host_of(cur), cur_p.path or "/", cur_p.scheme or "https")
             try:
-                write_netscape(jar_path,
-                               cookies_for(load_cookies(cur), host_of(cur),
-                                           cur_p.path or "/", cur_p.scheme or "https"),
-                               host_of(cur))
+                write_netscape(jar_path, sent, host_of(cur))
             except OSError:
                 pass
-            if cookies_for(load_cookies(cur), host_of(cur), cur_p.path or "/",
-                           cur_p.scheme or "https"):
+            if sent:
                 _COOKIE_STATS["sent"] += 1
             # http(s) only, whatever a server answers: curl itself also speaks file://, ftp://, ...
             cmd = [curl, "-sS", "--proto", "=http,https", "--proto-redir", "=http,https",
@@ -2997,6 +3046,8 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             rc, so, se = run(cmd, cwd=stage)
             try:                                    # what the server set, back into the shared jar
                 back = read_netscape(jar_path, host_of(cur))
+                if rc == 0:                         # curl leaves out of its file a cookie the server expired
+                    back.update((k, {"v": ""}) for k in sent if k not in back)
                 if back:
                     save_cookies(url, back, set_from=cur)
             except OSError:

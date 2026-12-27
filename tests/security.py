@@ -11,6 +11,7 @@ img/ - is a leak.
 import importlib.util
 import json
 import os
+import shutil
 import socket
 import stat
 import sys
@@ -408,7 +409,7 @@ finally:
 import ipaddress                                             # noqa: E402
 import threading                                             # noqa: E402
 
-from harness import can_bind, serve                          # noqa: E402
+from harness import can_bind                                 # noqa: E402
 
 mod = module()
 os.environ["READ_PAGE_TEST_HOSTS"] = "inside.test=%s,outside.test=%s" % (PRIVATE, PUBLIC)
@@ -587,6 +588,91 @@ siteapi.NPM_API = was
 check("a package's archive is taken from the registry's own host, over a redirect too",
       [x["path"] for x in seen] == ["/away"], str(seen)[:160])
 hops.close()
+
+# ---------------------------------------------------------------- whose cookies the jar keeps, and to whom they go
+os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-jar-")
+mod = module()
+
+
+def in_jar(host):
+    return {k: e["v"] for k, e in mod._jar_read(host).items()}
+
+
+def setting(*lines):
+    """A page that sets these cookies, each a Set-Cookie line."""
+    def answer(h):
+        body_ = b"<title>Set</title><h1>Set</h1><p>" + b"The text of a page that sets a cookie. " * 20
+        h.send_response(200)
+        for line in lines:
+            h.send_header("Set-Cookie", line)
+        for k, v in (("Content-Type", "text/html"), ("Content-Length", str(len(body_))), ("Connection", "close")):
+            h.send_header(k, v)
+        h.end_headers()
+        h.wfile.write(body_)
+        h.close_connection = True
+    return answer
+
+
+jars = serve({"/set": setting("sid=S1; Path=/; HttpOnly", "seen=1; Path=/; Max-Age=600",
+                              "far=1; Path=/; Expires=Wed, 01 Jan 2070 00:00:00 GMT", "sub=1; Path=/deep/",
+                              "sec=1; Path=/; Secure", "alien=1; Domain=example.com; Path=/", "zone=1; Domain=com"),
+              "/unset": setting("sid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "seen=1; Path=/; Max-Age=0")}, PUBLIC)
+for tier in ("curl", "urllib"):
+    if tier == "curl" and not mod.which("curl"):
+        print("SKIP a session through curl: no curl here")
+        continue
+    was_which = mod.which
+    was_caps, mod._CAPS_RUN["c"] = mod._CAPS_RUN.get("c"), {"libs": {}, "cli": {"curl": was_which("curl") or ""}}
+    if tier == "urllib":
+        mod.which = lambda name, *a, **k: "" if name.startswith("curl") else was_which(name, *a, **k)
+        mod._CAPS_RUN["c"]["cli"] = {}
+    try:
+        mod.fetch_http(jars.url("/set"))
+        got = in_jar(PUBLIC)
+        check("a session the server marks HttpOnly is kept through %s, with its other cookies, and no other site's" % tier,
+              {"sid", "seen", "far"} <= set(got) and not set(got) & {"alien", "zone"}, str(got))
+        got = sorted(mod.cookies_for_url(jars.url("/x")))
+        check("... each goes where its Path and Secure let it (%s)" % tier, got == ["far", "seen", "sid"], str(got))
+        mod.fetch_http(jars.url("/unset"))
+        check("... and one the server expires is gone (%s)" % tier, sorted(in_jar(PUBLIC)) == ["far", "sec", "sub"],
+              str(in_jar(PUBLIC)))
+    finally:
+        mod.which, mod._CAPS_RUN["c"] = was_which, was_caps
+    shutil.rmtree(mod.host_dir(PUBLIC), ignore_errors=True)
+jars.close()
+
+
+class Browser:
+    """What save_browser_cookies() asks of a browser's context."""
+    class pages0:
+        url = "https://www.site.example/home"
+    pages = [pages0]
+
+    def cookies(self):
+        return [dict({"path": "/", "expires": -1}, name=n, value=v, domain=d) for n, v, d in (
+            ("sid", "SITE", "site.example"), ("sid", "THIRD", "ads.example"), ("track", "T", ".ads.example"),
+            ("w", "WWW", "www.site.example"), ("all", "A", ".site.example"))]
+
+
+mod.save_browser_cookies(Browser(), "https://site.example/")
+check("of a browser's cookies the page's own host's are kept, and no other site's",
+      in_jar("site.example") == {"sid": "SITE", "all": "A"} and not in_jar("ads.example"), str(in_jar("site.example")))
+check("... those of the page it landed on in that host's jar", in_jar("www.site.example") == {"w": "WWW"},
+      str(in_jar("www.site.example")))
+check("a cookie that named no Domain goes to its own host alone, one that named one to the subdomains too",
+      sorted(mod.cookies_for_url("https://app.site.example/")) == ["all"]
+      and sorted(mod.cookies_for_url("https://site.example/")) == ["all", "sid"],
+      str(sorted(mod.cookies_for_url("https://app.site.example/"))))
+idn = "http://例子.测试/a"
+mod.save_cookies(idn, {"sid": {"v": "1", "d": "", "e": 0, "p": "/"}})
+check("a site with a name outside ASCII gets its cookies back in every tier", sorted(mod.cookies_for_url(idn)) == ["sid"], "")
+old_jar = os.path.join(mod.host_dir("site.example"), "cookies.json")
+for x in os.listdir(os.path.dirname(old_jar)):
+    os.utime(os.path.join(os.path.dirname(old_jar), x), (time.time() - 40 * 86400,) * 2)
+os.makedirs(os.path.join(mod.cache_root(), "pages"), exist_ok=True)
+mod.prune_cache(os.path.join(mod.cache_root(), "pages"))
+check("cookies past their time leave the disk, with their folder, and the others stay",
+      not os.path.exists(os.path.dirname(old_jar)) and in_jar("www.site.example") == {"w": "WWW"}, "")
 
 # ---------------------------------------------------------------- a session's cookies are in no file of an answer
 

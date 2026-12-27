@@ -498,7 +498,8 @@ One policy for the CLI and MCP.
 Cookies set by a site are kept for that host for 6 hours by default (2-24 h via `READ_PAGE_COOKIE_HOURS`), shared by
 all pages of the host.
 
-- They obey `Domain` (a cookie set for `example.com` also goes to `app.example.com`) and their own expiry;
+- They obey `Domain` (a cookie set for `example.com` also goes to `app.example.com`; one that names no `Domain`, to its
+  own host alone) and their own expiry; other sites' cookies that a page brings along are not kept;
   `--refresh` keeps them, `--clear-cookies` drops them.
 - A stale session can make a page look like a wall: `signals.cookies` says whether any were sent, and the advice
   names `--clear-cookies` when cookies of an earlier read were among them.
