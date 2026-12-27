@@ -11,8 +11,10 @@ img/ - is a leak.
 import importlib.util
 import json
 import os
+import shutil
 import socket
 import stat
+import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -22,7 +24,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, mkdtemp   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, info_path, mkdtemp, reader_keys   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -241,6 +243,24 @@ try:
     ]
     missed = [u for u in secrets if not mod.url_has_secret(u)]
     check("the 11 known secret shapes are caught", not missed, ", ".join(m[:50] for m in missed[:2]))
+    a_run = "Zx8Kq2LmP9vT4nB7wY1c"
+    missed = [u for u in ("https://app.example.com/cb#access_token=abc&token_type=Bearer", "https://app.example.com/#id_token=abc",
+                          "https://app.example.com/#/reset?token=abc", "https://app.example.com/#!/login?session_id=abc",
+                          "https://app.example.com/#/reset/" + a_run, "https://app.example.com/#/u/" + a_run * 2,
+                          "https://example.com/a?refresh_token=abc", "https://example.com/a?jwt=abc",
+                          "https://example.com/a?accessToken=abc", "https://example.com/cb?code=%s&state=x" % a_run,
+                          "https://example.com/?ticket=ST-1856339-aA5Yuvrxzpv8Tau1cYQ7",
+                          "https://app.example.com/#/callback#access_token=abc&token_type=Bearer",
+                          "https://app.example.com/#/callback/access_token=abc", "https://app.example.com/#state=1;access_token=abc",
+                          "https://app.example.com/#/cb?x=1#id_token=abc", "https://app.example.com/#access_token%3Dabc",
+                          "https://example.com/a?confirmation_token=abc", "https://example.com/a?reset_password_token=abc")
+              if not mod.url_has_secret(u)]
+    check("... so are those in the #fragment, and a sign-in's own tokens by any of their names", not missed,
+          ", ".join(m[:60] for m in missed[:3]))
+    public += ["https://github.com/a/b/commit/abc#diff-" + "3f2a9c1b4d5e6f7a" * 4, "https://docs.google.com/a#gid=0",
+               "https://example.com/a#section-2", "https://example.com/a#:~:text=token%20bucket", "https://docsify.js.org/#/quickstart?id=token",
+               "https://example.com/?code=US", "https://example.com/coupons?code=SPRING2024", "https://trac.example.org/?ticket=12345",
+               "https://example.com/search?keyword=token&author=x&design=1", "https://example.com/api?pageToken=CAUQAA"]
     flagged = [u for u in public if mod.url_has_secret(u)]
     check("ordinary slugs with digits are not secrets", not flagged, ", ".join(f[:50] for f in flagged[:2]))
     r = run_read(s.public.url("/docs/python3-tips-2024"), "--allow-external", "--json")
@@ -252,12 +272,12 @@ try:
     def reads(mod, argv):
         sent = []
         mod.external_read = lambda url, c, refresh=False: (sent.append(url), ("", "rec", None, ""))[1]
-        out = mkdtemp(prefix="rp-sec-")
+        os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-cache-")       # each a first read of its address
         old = sys.stdout
         try:
             import io
             sys.stdout = io.StringIO()
-            mod.main(argv + ["--dir", out, "--json"])
+            mod.main(argv + ["--json"])
             printed = sys.stdout.getvalue()
         finally:
             sys.stdout = old
@@ -267,7 +287,6 @@ try:
             return sent, {}
 
     if s.private:
-        os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-cache-")
         sent, m = reads(module(), [s.private.url("/wall"), "--force-external"])
         pv = m.get("privacy") or {}
         check("--force-external never sends an internal host out", not sent, "sent=%r" % sent)
@@ -314,27 +333,29 @@ try:
           str(seen.get("dir"))[:70])
 
     # ------------------------------------------------ a server's file name replaces nothing
-    d = mkdtemp(prefix="rp-sec-dir-")
+    os.environ["READ_PAGE_CACHE"] = cache = mkdtemp(prefix="rp-sec-c-")
+    d = module().page_dir(s.public.url("/poster"))                              # where the read is going to write
+    os.makedirs(d)
     with open(os.path.join(d, "victim.txt"), "w", encoding="utf-8") as fh:
         fh.write("USER-FILE")
-    run_read(s.public.url("/poster"), env={}, own_dir=True)                     # warm the harness
+    run_read(s.public.url("/poster"), env={})                                   # warm the harness
     import subprocess
-    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-c-"))
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster"), "--dir", d, "--json"],
+    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=cache)
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster"), "--json"],
                    capture_output=True, env=env, timeout=120)
     with open(os.path.join(d, "victim.txt"), encoding="utf-8", errors="replace") as fh:
         kept = fh.read()
-    check("Content-Disposition does not replace a file already in --dir", kept == "USER-FILE",
+    check("Content-Disposition does not replace a file already in the page's folder", kept == "USER-FILE",
           repr(kept[:30]))
     check("the download is kept under another name",
           any(n.startswith("victim-") for n in os.listdir(d)), str(sorted(os.listdir(d)))[:80])
-    d2 = mkdtemp(prefix="rp-sec-dir-")
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster2"), "--dir", d2, "--json"],
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster2"), "--json"],
                    capture_output=True, env=env, timeout=120)
+    d2 = module().page_dir(s.public.url("/poster2"))
     try:
         with open(os.path.join(d2, "manifest.json"), encoding="utf-8") as fh:
             ours = json.load(fh).get("generator") == "read-page"
-    except ValueError:
+    except (OSError, ValueError):
         ours = False
     check("a server cannot name its file manifest.json", ours, str(sorted(os.listdir(d2)))[:80])
     # Windows' device names (a file named so is the device on Windows 10 and Server: the download lost)
@@ -345,9 +366,9 @@ try:
           and devices["console"] == "console" and devices["COM10"] == "COM10", str(devices))
     s.public.routes["/con"] = (200, {"Content-Type": "image/png", "Content-Disposition": 'attachment; filename="CON.png"'},
                                advsrv.PNG1)
-    d3 = mkdtemp(prefix="rp-sec-dir-")
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/con"), "--dir", d3, "--json"],
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/con"), "--json"],
                    capture_output=True, env=env, timeout=120)
+    d3 = module().page_dir(s.public.url("/con"))
     check("... and the download is kept under another name", "file-CON.png" in os.listdir(d3),
           str(sorted(os.listdir(d3)))[:80])
 
@@ -393,7 +414,7 @@ finally:
 import ipaddress                                             # noqa: E402
 import threading                                             # noqa: E402
 
-from harness import can_bind, serve                          # noqa: E402
+from harness import can_bind                                 # noqa: E402
 
 mod = module()
 os.environ["READ_PAGE_TEST_HOSTS"] = "inside.test=%s,outside.test=%s" % (PRIVATE, PUBLIC)
@@ -504,5 +525,546 @@ del os.environ["HTTPS_PROXY"]
 pub.close()
 if priv:
     priv.close()
+
+# ---------------------------------------------------------------- a cookie and a key stay with their host over a redirect
+seen = []
+
+
+def heard(h, answer=(200, {"Content-Type": "image/png"}, advsrv.PNG1)):
+    """A route that notes who was asked and with what, then answers."""
+    seen.append({"host": h.headers.get("Host", "").split(":")[0], "path": h.path, "cookie": h.headers.get("Cookie", ""),
+                 "keys": [v for k, v in h.headers.items() if k.lower() in ("authorization", "x-api-key")]})
+    if h.command == "POST":
+        h.rfile.read(int(h.headers.get("Content-Length") or 0))
+    code_, headers_, body_ = answer
+    h.send_response(code_)
+    for k, v in dict(headers_, **{"Content-Length": str(len(body_)), "Connection": "close"}).items():
+        h.send_header(k, v)
+    h.end_headers()
+    h.wfile.write(body_)
+    h.close_connection = True
+
+
+def to(where):
+    return lambda h: heard(h, (302, {"Location": where}, b""))
+
+
+os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-hop-")
+mod = module()
+hops = serve({}, PUBLIC)
+hops.cls.do_POST = hops.cls.do_GET
+other = "http://localhost:%d" % hops.port                          # the same server under another host's name
+hops.routes.update({"/pic": to(other + "/cdn.png"), "/cdn.png": heard, "/home": to("/cdn.png"),
+                    "/away": to(other + "/landed"), "/landed": heard, "/moved": to("/landed")})
+mod.save_cookies(hops.url("/"), {"sid": {"v": "FIRST-HOST", "d": "", "e": 0, "p": "/"}})
+got = mod._fetch_image((hops.url("/pic"), ""), hops.url("/"), allow_private=True)
+check("a picture that its host redirects to a CDN still loads", bool(got.get("data")), str(got)[:80])
+check("... its host gets its cookies, the CDN none of them",
+      [(x["host"], x["cookie"]) for x in seen] == [(PUBLIC, "sid=FIRST-HOST"), ("localhost", "")], str(seen)[:200])
+mod.save_cookies(other + "/", {"cdn": {"v": "SECOND-HOST", "d": "", "e": 0, "p": "/"}})
+del seen[:]
+mod._fetch_image((hops.url("/pic"), ""), hops.url("/"), allow_private=True)
+mod._fetch_image((hops.url("/home"), ""), hops.url("/"), allow_private=True)
+check("... each host on the way gets the cookies of its own, on the same host as before",
+      [x["cookie"] for x in seen] == ["sid=FIRST-HOST", "cdn=SECOND-HOST", "sid=FIRST-HOST", "sid=FIRST-HOST"], str(seen)[:240])
+for name_, const in (("firecrawl", "FIRECRAWL_URL"), ("jina", "JINA_URL"), ("exa", "EXA_URL"), ("tavily", "TAVILY_URL")):
+    was = getattr(mod, const)
+    said = {}
+    for path_ in ("/away", "/moved"):
+        del seen[:]
+        setattr(mod, const, hops.url(path_))
+        try:
+            mod.READER_CALLS[name_]("https://example.com/", "READER-KEY", 10, False, [])
+        except Exception as e_:                                     # noqa: BLE001
+            said[path_] = str(e_)
+        said[path_] = [(x["host"], x["path"], len(x["keys"])) for x in seen]
+    setattr(mod, const, was)
+    check("%s's key goes to its own host alone, over a redirect too" % name_,
+          said == {"/away": [(PUBLIC, "/away", 1)], "/moved": [(PUBLIC, "/moved", 1), (PUBLIC, "/landed", 1)]}, str(said))
+import time                                                         # noqa: E402
+siteapi = mod.siteapi
+was, siteapi.NPM_API = siteapi.NPM_API, hops.url("")
+del seen[:]
+try:
+    siteapi.tar_readme(hops.url("/away"), time.time() + 10)
+except Exception:                                                   # noqa: BLE001
+    pass
+siteapi.NPM_API = was
+check("a package's archive is taken from the registry's own host, over a redirect too",
+      [x["path"] for x in seen] == ["/away"], str(seen)[:160])
+hops.close()
+
+# ---------------------------------------------------------------- whose cookies the jar keeps, and to whom they go
+os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-jar-")
+mod = module()
+
+
+def in_jar(host):
+    return {k: e["v"] for k, e in mod._jar_read(host).items()}
+
+
+def setting(*lines):
+    """A page that sets these cookies, each a Set-Cookie line."""
+    def answer(h):
+        body_ = b"<title>Set</title><h1>Set</h1><p>" + b"The text of a page that sets a cookie. " * 20
+        h.send_response(200)
+        for line in lines:
+            h.send_header("Set-Cookie", line)
+        for k, v in (("Content-Type", "text/html"), ("Content-Length", str(len(body_))), ("Connection", "close")):
+            h.send_header(k, v)
+        h.end_headers()
+        h.wfile.write(body_)
+        h.close_connection = True
+    return answer
+
+
+jars = serve({"/set": setting("sid=S1; Path=/; HttpOnly", "seen=1; Path=/; Max-Age=600",
+                              "far=1; Path=/; Expires=Wed, 01 Jan 2070 00:00:00 GMT", "sub=1; Path=/deep/",
+                              "sec=1; Path=/; Secure", "alien=1; Domain=example.com; Path=/", "zone=1; Domain=com"),
+              "/unset": setting("sid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT", "seen=1; Path=/; Max-Age=0")}, PUBLIC)
+for tier in ("curl", "urllib"):
+    if tier == "curl" and not mod.which("curl"):
+        print("SKIP a session through curl: no curl here")
+        continue
+    was_which = mod.which
+    was_caps, mod._CAPS_RUN["c"] = mod._CAPS_RUN.get("c"), {"libs": {}, "cli": {"curl": was_which("curl") or ""}}
+    if tier == "urllib":
+        mod.which = lambda name, *a, **k: "" if name.startswith("curl") else was_which(name, *a, **k)
+        mod._CAPS_RUN["c"]["cli"] = {}
+    try:
+        mod.fetch_http(jars.url("/set"))
+        got = in_jar(PUBLIC)
+        check("a session the server marks HttpOnly is kept through %s, with its other cookies, and no other site's" % tier,
+              {"sid", "seen", "far"} <= set(got) and not set(got) & {"alien", "zone"}, str(got))
+        got = sorted(mod.cookies_for_url(jars.url("/x")))
+        check("... each goes where its Path and Secure let it (%s)" % tier, got == ["far", "seen", "sid"], str(got))
+        mod.fetch_http(jars.url("/unset"))
+        check("... and one the server expires is gone (%s)" % tier, sorted(in_jar(PUBLIC)) == ["far", "sec", "sub"],
+              str(in_jar(PUBLIC)))
+    finally:
+        mod.which, mod._CAPS_RUN["c"] = was_which, was_caps
+    shutil.rmtree(mod.host_dir(PUBLIC), ignore_errors=True)
+jars.close()
+
+
+class Browser:
+    """What save_browser_cookies() asks of a browser's context."""
+    class pages0:
+        url = "https://www.site.example/home"
+    pages = [pages0]
+
+    def cookies(self):
+        return [dict({"path": "/", "expires": -1}, name=n, value=v, domain=d) for n, v, d in (
+            ("sid", "SITE", "site.example"), ("sid", "THIRD", "ads.example"), ("track", "T", ".ads.example"),
+            ("w", "WWW", "www.site.example"), ("all", "A", ".site.example"))]
+
+
+mod.save_browser_cookies(Browser(), "https://site.example/")
+check("of a browser's cookies the page's own host's are kept, and no other site's",
+      in_jar("site.example") == {"sid": "SITE", "all": "A"} and not in_jar("ads.example"), str(in_jar("site.example")))
+check("... those of the page it landed on in that host's jar", in_jar("www.site.example") == {"w": "WWW"},
+      str(in_jar("www.site.example")))
+check("a cookie that named no Domain goes to its own host alone, one that named one to the subdomains too",
+      sorted(mod.cookies_for_url("https://app.site.example/")) == ["all"]
+      and sorted(mod.cookies_for_url("https://site.example/")) == ["all", "sid"],
+      str(sorted(mod.cookies_for_url("https://app.site.example/"))))
+idn = "http://例子.测试/a"
+mod.save_cookies(idn, {"sid": {"v": "1", "d": "", "e": 0, "p": "/"}})
+check("a site with a name outside ASCII gets its cookies back in every tier", sorted(mod.cookies_for_url(idn)) == ["sid"], "")
+old_jar = os.path.join(mod.host_dir("site.example"), "cookies.json")
+for x in os.listdir(os.path.dirname(old_jar)):
+    os.utime(os.path.join(os.path.dirname(old_jar), x), (time.time() - 40 * 86400,) * 2)
+not_jars = [os.path.join(mod.cache_root(), "hosts", *x) for x in (("office", "config.txt"), ("0123456789abcdef", "notes.txt"))]
+for x in not_jars:
+    os.makedirs(os.path.dirname(x))
+    for p in (x, os.path.join(os.path.dirname(x), "cookies.json")):
+        with open(p, "w", encoding="utf-8") as fh_:
+            fh_.write("{}")
+        os.utime(p, (time.time() - 400 * 86400,) * 2)
+os.makedirs(os.path.join(mod.cache_root(), "pages"), exist_ok=True)
+mod.prune_cache(os.path.join(mod.cache_root(), "pages"))
+check("cookies past their time leave the disk, with their folder, and the others stay",
+      not os.path.exists(os.path.dirname(old_jar)) and in_jar("www.site.example") == {"w": "WWW"}, "")
+
+check("... and a folder there that is no host's, by its name or by what it holds, is left alone",
+      all(os.path.isfile(x) for x in not_jars), str(not_jars))
+
+# ---------------------------------------------------------------- a session's cookies are in no file of an answer
+
+
+def mcp_module():
+    spec_ = importlib.util.spec_from_file_location("rp_sec_mcp", os.path.join(os.path.dirname(SCRIPT), "mcp_server.py"))
+    mcp_ = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(mcp_)
+    return mcp_
+
+
+def files_under(root, but=()):
+    """{path from `root`: bytes} of every file there, `but` the names given."""
+    out_ = {}
+    for top, _dirs, names in os.walk(root):
+        for n in names:
+            if n not in but:
+                with open(os.path.join(top, n), "rb") as fh_:
+                    out_[os.path.relpath(os.path.join(top, n), root).replace(os.sep, "/")] = fh_.read()
+    return out_
+
+
+vcache = mkdtemp(prefix="rp-sec-video-")
+os.environ["READ_PAGE_CACHE"] = vcache
+mod = module()
+v_url = "https://vimeo.com/123456"
+mod.save_cookies(v_url, {"sid": {"v": "VIDEO-SESSION", "d": "", "e": 0, "p": "/", "s": True}})
+given = []
+
+
+def stand_in(cmd, timeout=120, **kw):
+    if "--cookies" in cmd:
+        with open(cmd[cmd.index("--cookies") + 1], encoding="utf-8") as fh_:
+            given.append(fh_.read())
+    # what yt-dlp says of a video: each format with the cookies its address is asked with
+    info_ = {"title": "A talk", "formats": [{"format_id": "1", "cookies": "sid=VIDEO-SESSION; Domain=vimeo.com; Path=/"}]}
+    if "--write-info-json" in cmd:
+        with open(info_path(cmd), "w", encoding="utf-8") as fh_:
+            json.dump(info_, fh_)
+        with open(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%"), "w", encoding="utf-8") as fh_:
+            fh_.write(json.dumps(info_) + "\n")
+    return 1, b"", b""
+
+
+mod.run = stand_in
+v_caps = {"cli": {"yt-dlp": "yt-dlp"}}
+v_dir = mod.page_dir(v_url)
+os.makedirs(v_dir)
+v_title = mod.video_text(v_url, v_caps, v_dir)[1]
+check("a video's info is read", v_title == "A talk", v_title)
+check("a video's program is given the site's cookies", given and all("VIDEO-SESSION" in x for x in given), str(len(given)))
+kept = files_under(vcache, but=("cookies.json",))
+check("... and no file of the cache but the jar holds them afterwards", not [n for n, b in kept.items() if b"VIDEO-SESSION" in b],
+      str(sorted(kept)))
+
+mcp_ = mcp_module()
+page_ = os.path.join(vcache, "pages", "example.com-0123456789abcdef")
+os.makedirs(os.path.join(page_, "img"))
+os.makedirs(os.path.join(page_, "debug"))
+for name, said in (("content.md", "THE-TEXT"), ("page.md", "THE-PAGE"), ("raw.txt", "THE-RAW"), ("report.txt", "THE-REPORT"),
+                   ("transcript.vtt", "THE-TRACK"),
+                   ("manifest.json", json.dumps({"generator": "read-page", "status": "ok", "files": {
+                       "content": os.path.join(page_, "content.md"), "raw": os.path.join(page_, "report.txt")}})),
+                   ("cookies.txt", "KEPT-BACK"), ("video.info.json", "KEPT-BACK"), ("debug/a.jsonl", "KEPT-BACK"),
+                   (".lock", "KEPT-BACK")):
+    with open(os.path.join(page_, name), "w", encoding="utf-8") as fh_:
+        fh_.write(said)
+
+
+# the reads that the server starts keep what it was started with: under -E a caller's PYTHONPATH is not theirs
+planted = mkdtemp(prefix="rp-sec-path-")
+with open(os.path.join(planted, "sitecustomize.py"), "w", encoding="utf-8") as fh_:
+    fh_.write("import os\nopen(os.path.join(os.path.dirname(__file__), 'ran-%d' % os.getpid()), 'w').close()\n")
+for flags in (["-E"], ["-E", "-B"]):
+    p_ = subprocess.run([sys.executable] + flags + ["-X", "utf8", os.path.join(os.path.dirname(SCRIPT), "mcp_server.py")],
+                        input="".join(json.dumps(dict({"jsonrpc": "2.0", "id": i}, **m)) + "\n" for i, m in enumerate((
+                            {"method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                "clientInfo": {"name": "t", "version": "0"}}},
+                            {"method": "tools/call", "params": {"name": "read_url", "arguments": {"url": "probe:500"}}}))),
+                        capture_output=True, text=True, encoding="utf-8", timeout=120,
+                        env=dict(os.environ, PYTHONPATH=planted, READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-pp-"), READ_PAGE_SKIP="env"))
+    check("MCP: a server started with %s reads with a Python that takes no caller's PYTHONPATH" % " ".join(flags),
+          "probe" in p_.stdout and not [n for n in os.listdir(planted) if n.startswith("ran-")],
+          "%s %s" % (sorted(os.listdir(planted)), p_.stdout[-120:]))
+    for n in [n for n in os.listdir(planted) if n.startswith("ran-")]:
+        os.unlink(os.path.join(planted, n))
+
+# what the two logs keep of an address: nothing of a sign-in or a token
+import io                                                           # noqa: E402
+log_dir = mkdtemp(prefix="rp-sec-log-")
+addresses = ["https://user:HIDDEN@host.example/a", "https://us@er:HIDDEN@host.example/a?b=1", "https://host.example/a?q=1&token=HIDDEN&x=2",
+             "https://host.example/cb#access_token=HIDDEN&state=5", "https://host.example/#/reset?reset_token=HIDDEN"]
+was_env = {k: os.environ.get(k) for k in ("READ_PAGE_DEBUG_DIR", "READ_PAGE_TRACE")}
+os.environ.update(READ_PAGE_DEBUG_DIR=log_dir, READ_PAGE_TRACE="1")
+said_, sys.stderr = sys.stderr, io.StringIO()
+try:
+    mod.debuglog.begin()
+    mod.debuglog.bind(log_dir, "host.example")
+    for a in addresses:
+        mod.trace("http", final=a, error="a redirect points at %s; refused" % a, url=a)
+        mod.debuglog.log("net", url=mod.debuglog.mask_url(a), cmd=["curl", a])
+        mod.debuglog.exc("here", ValueError("no answer from %s" % a))
+finally:
+    traced, sys.stderr = sys.stderr.getvalue(), said_
+    mod.debuglog.close()
+    for k, v in was_env.items():
+        os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    mod.debuglog.begin()
+logged = "".join(b.decode("utf-8") for b in files_under(log_dir).values())
+check("the trace keeps no password and no token of an address, wherever it stands", "HIDDEN" not in traced
+      and traced.count("host.example") >= 10 and "b=1" in traced and "state=5" in traced, traced[:300])
+check("... nor does the debug log, in an error's words and a command's arguments too", "HIDDEN" not in logged
+      and logged.count("host.example") >= 20 and "x=2" in logged and all(json.loads(x) for x in logged.splitlines()),
+      str([x for x in logged.splitlines() if "HIDDEN" in x][:2])[:300])
+
+
+def mcp_says(tool, **kw):
+    res_ = getattr(mcp_, tool)(kw)
+    return bool(res_.get("isError")), "".join(b.get("text") or "" for b in res_.get("content") or [])
+
+
+gives = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("content.md", "page.md", "manifest.json", "raw.txt",
+                                                               "report.txt", "transcript.vtt")}
+check("MCP read gives a page's texts, its manifest, the page as it came and the file its server named",
+      not [n for n, (bad, _s) in gives.items() if bad], str({n: x[0] for n, x in gives.items()}))
+keeps = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("cookies.txt", "./cookies.txt", "img/../cookies.txt", "video.info.json",
+                                                               "debug/a.jsonl", ".lock")}
+check("... and refuses any other file of its folder: cookies, a program's own files, the debug log",
+      all(bad and "KEPT-BACK" not in s_ for bad, s_ in keeps.values()), str({n: x[0] for n, x in keeps.items()}))
+
+# whose folder it is comes before any look at the disk
+real_os, looked = {n: getattr(os.path, n) for n in ("isdir", "isfile", "realpath", "exists", "getmtime")}, []
+
+
+def watched(name):
+    def ask(p, *a, **k):
+        if str(p).replace("\\", "/").startswith(("//", "/??/")):
+            looked.append((name, str(p)))
+            raise OSError("not looked at in a test")
+        return real_os[name](p, *a, **k)
+    return ask
+
+
+if os.name == "nt":
+    was_run, mcp_.run_cli = mcp_.run_cli, lambda argv: looked.append(("the read", argv[-1])) or (1, "", "not started")
+    for n in real_os:
+        setattr(os.path, n, watched(n))
+    try:
+        for tool, kw in (("tool_read", {"dir": r"\\203.0.113.7\share"}), ("tool_read", {"dir": "//203.0.113.7/share"}),
+                         ("tool_read", {"dir": "\\/203.0.113.7/share"}), ("tool_read", {"dir": r"\\?\UNC\203.0.113.7\share"}),
+                         ("tool_read", {"dir": r"\??\UNC\203.0.113.7\share"}),
+                         ("tool_read", {"dir": page_, "file": r"\\203.0.113.7\share\content.md"}),
+                         ("tool_read", {"dir": page_, "file": "//203.0.113.7/share/img/a.png"}),
+                         ("tool_read_url", {"url": r"\\203.0.113.7\share\a.pdf"}), ("tool_read_url", {"url": "//203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file://203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:///%5C%5C203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:%2F%2F203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\t///203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:\t////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:\n////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\n/\n//203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:/\r///203.0.113.7/share/a.pdf"})):
+            del looked[:]
+            try:
+                bad, s_ = mcp_says(tool, **kw)
+            except OSError as e_:
+                bad, s_ = False, str(e_)
+            check("MCP: a network path is refused before anything looks at it (%s %r)" % (tool[5:], list(kw.values())[-1]),
+                  bad and not looked, "%s %s" % (looked[:2], s_[:80]))
+        # but a cache on a share is this machine's own
+        was_root, mcp_.readpage.cache_root = mcp_.readpage.cache_root, lambda: r"\\files.example\home\cache"
+        own = [mcp_.on_network(p) for p in (r"\\files.example\home\cache\pages\x-1", r"//FILES.example/home/cache/pages/x-1/img/a.png",
+                                            r"\\files.example\home\cache\pages\..\..\b", r"\\files.example\home\cache")]
+        mcp_.readpage.cache_root = was_root
+        check("... but for the cache itself, where the user keeps it on a share", own == [False, False, True, True], str(own))
+        own = [p for p in (page_, page_.replace("\\", "/"), "file:///" + page_.replace("\\", "/"), "file://localhost/C:/a",
+                           "file://C:/a", "https://example.com//a", "C:/a//b") if mcp_.on_network(p)]
+        check("... and a path of this machine is none", not own, str(own))
+    finally:
+        for n, f in real_os.items():
+            setattr(os.path, n, f)
+        mcp_.run_cli = was_run
+else:
+    print("SKIP a network path over MCP: Windows alone has them")
+
+# a page's folder is one the cache holds, one level below its pages
+others = mkdtemp(prefix="rp-sec-other-")
+for name, said in (("manifest.json", json.dumps({"generator": "read-page", "status": "ok", "files": {"raw": "keys.txt"}})),
+                   ("content.md", "KEPT-BACK"), ("keys.txt", "KEPT-BACK")):
+    with open(os.path.join(others, name), "w", encoding="utf-8") as fh_:
+        fh_.write(said)
+pages_ = os.path.dirname(page_)
+with open(os.path.join(pages_, "content.md"), "w", encoding="utf-8") as fh_:
+    fh_.write("KEPT-BACK")
+for what, tool, kw in (
+        ("a folder elsewhere, whatever its manifest says", "tool_read", {"dir": others, "file": "keys.txt"}),
+        ("... its text too", "tool_read", {"dir": others, "file": "content.md"}),
+        ("... by its path", "tool_read_url", {"url": os.path.join(others, "keys.txt")}),
+        ("the folder of all pages", "tool_read", {"dir": pages_, "file": "content.md"}),
+        ("... or a page through it", "tool_read", {"dir": pages_, "file": os.path.basename(page_) + "/content.md"}),
+        ("a file of a page's folder that is no page's file, by its path", "tool_read_url", {"url": os.path.join(page_, "cookies.txt")})):
+    bad, s_ = mcp_says(tool, **kw)
+    check("MCP: what is refused - %s" % what, bad and "KEPT-BACK" not in s_ and "THE-TEXT" not in s_, s_[:120])
+bad, s_ = mcp_says("tool_read_url", url=os.path.join(page_, "raw.txt"))
+check("... and a page's own file is read by its path", not bad and "THE-RAW" in s_, s_[:160])
+
+# --- the programs a read starts are the machine's own, those of an absolute entry of PATH -----------------------------
+# The stand-ins only leave a mark. NoDefaultCurrentDirectoryInExePath, which some shells set (Claude Code's do), decides a
+# lookup by itself: it is taken out, so that what is seen is the skill's own
+SCRIPTS = os.path.dirname(SCRIPT)
+here_ = mkdtemp(prefix="rp-sec-here-")
+marks = mkdtemp(prefix="rp-sec-marks-")
+NAMES = ("yt-dlp", "defuddle", "markitdown", "pandoc", "pdftotext", "curl", "tesseract", "lynx", "w3m", "node", "uv",
+         "google-chrome", "chromium", "python", "python3", "env")
+
+
+def stand_program(folder, name, mark):
+    path = os.path.join(folder, name + (".cmd" if os.name == "nt" else ""))
+    with open(path, "w", encoding="ascii", newline="\r\n" if os.name == "nt" else "\n") as fh:
+        fh.write(("@echo x> \"%s\"\n@exit /b 1\n" if os.name == "nt" else "#!/bin/sh\necho x > '%s'\nexit 1\n")
+                 % os.path.join(marks, mark))
+    os.chmod(path, 0o755)
+    return path
+
+
+def marked():
+    got = sorted(os.listdir(marks))
+    for n in got:
+        os.remove(os.path.join(marks, n))
+    return got
+
+
+os.mkdir(os.path.join(here_, "sub"))
+for n in NAMES:
+    stand_program(here_, n, "here-" + n)
+    stand_program(os.path.join(here_, "sub"), n, "sub-" + n)
+if os.name == "nt":                          # a bare taskkill would be this one: it ends nothing
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(here_, "taskkill.exe"))
+for n in ("json.py", "yt_dlp.py", "playwright.py"):
+    with open(os.path.join(here_, n), "w", encoding="ascii") as fh_:
+        fh_.write("open(%r, 'w').close()\n" % os.path.join(marks, "module-" + n))
+own_bin = mkdtemp(prefix="rp-sec-bin-")
+stand_program(own_bin, "w3m", "own-w3m")
+bare_env = {k: v for k, v in os.environ.items() if k.lower() not in ("nodefaultcurrentdirectoryinexepath", "path")}
+# an empty entry, "." and a relative one mean the current folder too
+bare_env["PATH"] = os.pathsep.join(["", ".", "sub", own_bin, os.environ.get("PATH", "")])
+bare_env.update(READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-cache-"), READ_PAGE_SKIP="env")
+reader_keys.drop(bare_env)
+ASK = """
+import json, os, subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+import readpage, ownenv, envsetup
+names = sys.argv[2].split(",")
+here = os.path.normcase(os.path.realpath(os.getcwd()))
+def mine(p):
+    return bool(p) and os.path.normcase(os.path.realpath(os.path.join(os.getcwd(), p))).startswith(here)
+p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                     **({} if os.name == "nt" else {"start_new_session": True}))
+readpage.kill_tree(p)
+try:
+    ended = p.wait(5) is not None
+except subprocess.TimeoutExpired:
+    ended = False
+    p.kill()
+sys.stdout.write(json.dumps({"which": [n for n in names if mine(readpage.which(n))],
+                             "browsers": [b["path"] for b in readpage.browsers() if mine(b["path"])],
+                             "find": [n for n in names if mine(ownenv.find_program(n))],
+                             "own": readpage.which("w3m") or "", "ended": ended,
+                             "ytdlp": envsetup._ytdlp_version(sys.executable)}))
+"""
+ask_py = os.path.join(mkdtemp(prefix="rp-sec-ask-"), "ask.py")
+with open(ask_py, "w", encoding="ascii") as fh_:
+    fh_.write(ASK)
+p_ = subprocess.run([sys.executable, "-B", "-X", "utf8", ask_py, SCRIPTS, ",".join(NAMES)], cwd=here_, env=bare_env,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+try:
+    got_ = json.loads(p_.stdout.decode("utf-8"))
+except ValueError:
+    got_ = {"error": p_.stderr.decode("utf-8", "replace")[-300:]}
+empty_ = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", "import os, sys; sys.path.insert(0, sys.argv[1]); "
+                         "import ownenv; print(os.environ.get('PATH', ''))", SCRIPTS], cwd=own_bin,
+                        env=dict(bare_env, PATH=""), stdout=subprocess.PIPE, timeout=60).stdout.decode("utf-8").strip()
+check("an empty PATH is the system's own folders", empty_ and all(os.path.isabs(e) for e in empty_.split(os.pathsep)),
+      repr(empty_))
+said_ = marked()
+check("a program is looked for in the absolute entries of PATH alone", got_.get("which") == [] and got_.get("find") == []
+      and got_.get("browsers") == [], str(got_)[:300])
+check("... and found there", os.path.dirname(got_.get("own") or "") == own_bin, str(got_.get("own")))
+check("a process that is ended is ended by the system's own program", got_.get("ended") is True, str(got_)[-200:])
+check("the environment's modules are its own", not said_, str(said_))
+for what, name, body in (("a page", "page.html", b"<html><body><h1>A page</h1><p>" + b"Some words of it. " * 60 + b"</p></body></html>"),
+                         ("a PDF", "doc.pdf", b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"),
+                         ("a Word file", "doc.docx", b"PK\x03\x04 no more of it"),
+                         ("a picture", "pic.png", advsrv.PNG1)):
+    with open(os.path.join(here_, name), "wb") as fh_:
+        fh_.write(body)
+    subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, name, "--refresh"], cwd=here_, env=bare_env,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    said_ = [m for m in marked() if m != "own-w3m"]
+    check("%s read from a folder of programs starts none of them" % what, not said_, str(said_))
+subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1", "--refresh"], cwd=here_,
+               env=dict(bare_env, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9"),
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+said_ = [m for m in marked() if m != "own-w3m"]
+check("... nor a video", not said_, str(said_))
+
+# a program of PATH works in a folder that holds no settings of anybody's: some read theirs from the current folder
+seen_at = stand_program(own_bin, "yt-dlp", "ran-yt-dlp")
+with open(seen_at, "a" if os.name != "nt" else "w", encoding="ascii") as fh_:
+    if os.name == "nt":
+        fh_.write("@cd> \"%s\"\n@exit /b 1\n" % os.path.join(marks, "cwd"))
+if os.name != "nt":
+    with open(seen_at, "w", encoding="ascii") as fh_:
+        fh_.write("#!/bin/sh\npwd > '%s'\nexit 1\n" % os.path.join(marks, "cwd"))
+subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1", "--refresh"], cwd=here_,
+               env=dict(bare_env, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9"),
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+try:
+    with open(os.path.join(marks, "cwd"), encoding="utf-8", errors="replace") as fh_:
+        cwd_ = fh_.read().strip()
+except OSError:
+    cwd_ = ""
+marked()
+check("... and the machine's own yt-dlp does not work in the caller's folder",
+      cwd_ and os.path.normcase(os.path.realpath(cwd_)) != os.path.normcase(os.path.realpath(here_)), cwd_ or "it did not run")
+
+# yt-dlp as a .cmd (a wrapper of the user's or a package's) is given each argument as it is
+if os.name == "nt":
+    mod = module()
+    wrap = mkdtemp(prefix="rp-sec-wrap-")
+    with open(os.path.join(wrap, "real.py"), "w", encoding="utf-8") as fh_:
+        fh_.write("import json, shlex, sys\n"
+                  "a = sys.argv[1:]\n"
+                  "if a[0] == '--config-location':\n"
+                  "    a = shlex.split(open(a[1], encoding='utf-8').read(), comments=True)\n"
+                  "open(%r, 'a', encoding='utf-8').write(json.dumps(a) + '\\n')\n" % os.path.join(marks, "args"))
+    ytcmd = os.path.join(wrap, "yt-dlp.cmd")
+    with open(ytcmd, "w", encoding="ascii", newline="\r\n") as fh_:
+        fh_.write("@\"%s\" -X utf8 \"%s\" %%*\n" % (sys.executable, os.path.join(wrap, "real.py")))
+    for address in ("https://vimeo.com/1?a=b&echo x> \"%s\"" % os.path.join(marks, "second"), "https://vimeo.com/1?t=10s&x=%2F'q'",
+                    "https://vimeo.com/1&whoami", "https://vimeo.com/%PATH%"):
+        v_dir2 = mkdtemp(prefix="rp-sec-v&%d-")
+        mod.video_text(address, {"cli": {"yt-dlp": ytcmd}}, v_dir2)
+        try:
+            with open(os.path.join(marks, "args"), encoding="utf-8") as fh_:
+                rows_ = [json.loads(x) for x in fh_]
+        except OSError:
+            rows_ = []
+        left_ = marked()
+        check("yt-dlp as a .cmd is given the address and the templates as they are: %s" % address[:34],
+              rows_ and rows_[0][-1] == address and os.path.join(v_dir2.replace("%", "%%"), "video.%(ext)s") in rows_[0]
+              and "video:%()j" in rows_[0] and left_ == ["args"], "%s %s" % (left_, rows_[:1]))
+    was_ = os.environ["READ_PAGE_CACHE"]
+    os.environ["READ_PAGE_CACHE"] = os.path.join(mkdtemp(prefix="rp-sec-pct-"), "100%done")
+    mod.video_text("https://vimeo.com/1?a=b&c=%2F", {"cli": {"yt-dlp": ytcmd}}, mkdtemp(prefix="rp-sec-v-"))
+    os.environ["READ_PAGE_CACHE"] = was_
+    check("... with a % in the cache's own path too", marked() == ["args"], "")
+    # a browser that is a .cmd is started without a library, and is given the address as an argument alone
+    chrome_ = os.path.join(wrap, "chrome.cmd")
+    with open(chrome_, "w", encoding="ascii", newline="\r\n") as fh_:
+        fh_.write("@echo x> \"%s\"\n@echo ^<html^>^<body^>hello words^</body^>^</html^>\n" % os.path.join(marks, "chrome"))
+    libs_ = ("playwright", "playwright.sync_api", "patchright", "patchright.sync_api")
+    kept_ = {n: sys.modules.get(n) for n in libs_}
+    sys.modules.update(dict.fromkeys(libs_))
+    mod.browsers = lambda: [{"name": "env", "path": chrome_, "channel": None, "kind": "path"}]
+    try:
+        c_ = dict(mod.caps(), browsers=mod.browsers())
+        r_, why_ = mod.render("http://127.0.0.1:9/x?a=1&echo.x>\"%s\"" % os.path.join(marks, "second"), c_)
+        r2_, why2_ = mod.render("http://127.0.0.1:9/x?a=1&echo.x>%s" % os.path.join(marks, "second"), c_)
+    finally:
+        for n, m_ in kept_.items():
+            sys.modules.pop(n) if m_ is None else sys.modules.update({n: m_})
+    left_ = marked()
+    check("a browser that is a .cmd is given the address as one argument", left_ == ["chrome"] and "hello words" in (
+        r2_ or {}).get("html", ""), "%s %s %s" % (left_, why_, why2_))
+else:
+    print("SKIP yt-dlp as a .cmd: Windows alone has one")
 
 sys.exit(check.done())

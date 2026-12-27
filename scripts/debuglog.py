@@ -32,7 +32,10 @@ import traceback
 
 _S = {"on": None, "t0": time.time(), "buf": [], "fh": None, "path": ""}
 _LOCK = threading.Lock()
-_CRED = re.compile(r"(?i)(key|token|secret|passw|pwd|auth|sig|session|sid|code|credential|ticket|jwt)")
+# parts of a name, wider than the readers' own list of whole names (readpage.SECRET_KEYS, which says why)
+_CRED = r"(?:key|token|secret|passw|pwd|auth|sig|session|sid|code|credential|ticket|jwt)"
+_PAIR = re.compile(r"(?i)([?&#;][^=&#?;\s\"\\]{0,80}?%s[^=&#?;\s\"\\]{0,80}=)[^&#\s\"\\]+" % _CRED)
+_USER = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,20}://)[^/?#\s\"\\]{1,300}@")
 _OFF = ("", "0", "false", "no", "off")
 
 
@@ -92,7 +95,8 @@ def log(_k, **fields):
         if th != "MainThread":
             row["th"] = th
         row.update(fields)
-        line = json.dumps(row, ensure_ascii=False, default=_plain)
+        # masked here once more: an exception's text and a command's arguments hold addresses too
+        line = mask(json.dumps(row, ensure_ascii=False, default=_plain))
     except Exception:                                             # noqa: BLE001
         return
     with _LOCK:
@@ -137,20 +141,15 @@ def _plain(v):
     return str(v)
 
 
+def mask(text):
+    """`text` with what an address in it may carry of a secret as ***: `user:password@`, and the value of each
+    `name=value` of a query or a #fragment whose name looks like a credential's."""
+    return _PAIR.sub(r"\1***", _USER.sub(r"\1***@", str(text)))
+
+
 def mask_url(url):
-    """A URL fit for the log: query values whose names look like credentials become ***."""
-    u = str(url or "")
-    if "?" not in u and "#" not in u:
-        return u[:600]
-    head, sep, rest = u.partition("?")
-    if not sep:
-        return u[:600]
-    q, hsep, frag = rest.partition("#")
-    parts = []
-    for item in q.split("&"):
-        k, eq, v = item.partition("=")
-        parts.append("%s=***" % k if (eq and v and _CRED.search(k)) else item)
-    return (head + "?" + "&".join(parts) + (hsep + frag if hsep else ""))[:600]
+    """A URL fit for the log (mask), cut at 600 characters."""
+    return mask(url or "")[:600]
 
 
 # the releases platform names Windows by (Python 3.12's tables): the first whose version the system's reaches
@@ -183,7 +182,7 @@ def environment():
     for k in sorted(os.environ):
         up = k.upper()
         if up.startswith("READ_PAGE_"):
-            env[k] = "set" if _CRED.search(up[len("READ_PAGE_"):]) else os.environ[k][:200]
+            env[k] = "set" if re.search("(?i)" + _CRED, up[len("READ_PAGE_"):]) else os.environ[k][:200]
         elif up.endswith(("_API_KEY", "_TOKEN", "_SECRET")):
             env[k] = "set"                   # named, never printed
     proxies = {k: "set" for k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy",

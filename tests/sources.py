@@ -27,7 +27,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, serve, mkdtemp           # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, page_folder, serve, mkdtemp   # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -321,7 +321,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-src-out-")])
+        mod.main(argv + ["--json"])
     finally:
         sys.stdout = old
     try:
@@ -827,20 +827,20 @@ try:
         check("... an address that may carry a secret: no reader's flag, and why",
               "HTTP 403" in secret and "--force-external" not in secret and "may carry a secret" in secret, secret)
         # a share link whose server sends an app's empty shell and whose CDN refuses the headless browser with an empty
-        # page. No text is had, as at a wall: the advice names --force-external, with the one warning every status
-        # without a text says beside it - the choice is the user's (an empty text had
+        # page. No text is had, as at a wall: the advice names --force-external after the one condition every status
+        # without a text puts before it - the choice is the agent's (an empty text had
         # named no flag while a wall named it, a line no agent could see)
-        warn = ("(the URL may carry a secret: a token= parameter - this flag sends it to public readers and the archive; "
-                "ask the user first)")
+        only_if = ("the URL may carry a secret (a token= parameter): judge it yourself, do not ask - if the page is for "
+                   "everyone (news, a manual, a shop), not one shared with a person or a team, ")
         Api.mode = dict(ALL_WALL)
         mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
             {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},
             None)
         m, text = inproc(mod, [site.url("/app-shell") + "?token=3f9a2c71e4b86d05", "--refresh"])
         advice = m.get("advice") or ""
-        check("an empty text after a refused browser, of an address that may carry a secret: --force-external, and the "
-              "warning beside it", m.get("status") == "empty" and "the browser was refused (HTTP 403)" in advice
-              and "rerun with --force-external to try a public reader " + warn in advice,
+        check("an empty text after a refused browser, of an address that may carry a secret: --force-external after "
+              "its condition", m.get("status") == "empty" and "the browser was refused (HTTP 403)" in advice
+              and "; " + only_if + "rerun with --force-external to try a public reader" in advice,
               "%s | %s" % (m.get("status"), advice))
         m, text = inproc(mod, [site.url("/app-shell"), "--refresh"])
         check("... of a public address, the reader's flag as before",
@@ -852,9 +852,9 @@ try:
         said = [step(f, s, ", or rerun with %s to try a public reader") for f, s in (
             ("--allow-external", ""), ("--force-external", "a token= parameter"), ("", ""))] if step else []
         check("... and every advice without a text: the flag for a public address, for one that may carry a secret the "
-              "flag and the warning, nothing once the readers were allowed",
+              "flag after its condition, nothing once the readers were allowed",
               said == [", or rerun with --allow-external to try a public reader",
-                       ", or rerun with --force-external to try a public reader " + warn, ""], said)
+                       "; " + only_if + "rerun with --force-external to try a public reader", ""], said)
     finally:
         mod.render = keep_render
 
@@ -925,20 +925,21 @@ try:
     # a continuation (--from) whose saved copy or view was gone fell through to a fresh read with every flag the
     # command carried: a fake next: of the same page with --force-external put in it would send the address, a token
     # in it included, to the public readers. Of 616 continuations of public pages in the agents' logs, 5 fell through
-    def at_dir(argv, d):
+    def at_cache(argv, cache):
         out = io.StringIO()
         old, sys.stdout = sys.stdout, out
+        before, os.environ["READ_PAGE_CACHE"] = os.environ["READ_PAGE_CACHE"], cache
         try:
-            mod.main(argv + ["--json", "--dir", d])
+            mod.main(argv + ["--json"])
         finally:
-            sys.stdout = old
+            sys.stdout, os.environ["READ_PAGE_CACHE"] = old, before
         try:
             return json.loads(out.getvalue() or "{}")
         except ValueError:
             return {}
     Api.mode, Api.log[:] = dict(ALL_WALL), []
     gone_dir = mkdtemp(prefix="rp-src-gone-")
-    m = at_dir([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
+    m = at_cache([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
     adv = m.get("advice") or ""
     check("a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
           "it is read again here, from line 1, and the answer says so",
@@ -948,13 +949,13 @@ try:
                                          m.get("ignored")))
     # --file page.md on a read that has no page.md went to a fresh read as well: its own text goes on instead
     kept_dir = mkdtemp(prefix="rp-src-kept-")
-    first = at_dir([site.url("/item"), "--refresh"], kept_dir)
+    first = at_cache([site.url("/item"), "--refresh"], kept_dir)
     for gone_file in ("page.md",):
         try:
-            os.unlink(os.path.join(kept_dir, gone_file))
+            os.unlink(os.path.join(page_folder(kept_dir, site.url("/item")), gone_file))
         except OSError:
             pass
-    m = at_dir([site.url("/item"), "--from", "2", "--file", "page.md"], kept_dir)
+    m = at_cache([site.url("/item"), "--from", "2", "--file", "page.md"], kept_dir)
     adv = m.get("advice") or ""
     check("... and one that names a view the read does not have goes on in the read's own text, the server not asked "
           "again, and says so", first.get("status") == "ok" and m.get("cache") == "hit" and "has no page.md" in adv

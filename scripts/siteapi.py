@@ -18,6 +18,7 @@ import json
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
@@ -91,6 +92,18 @@ def read(url, seconds=10):
     if t.is_alive() or not got or not (got[0] or "").strip():
         return None
     return got[0], engine_of(name), got[1]
+
+
+class OwnHost(urllib.request.HTTPRedirectHandler):
+    """A service that is asked with a key, or that alone may answer, redirects within its own host or not at all:
+    urllib copies every header to wherever a redirect points, `Authorization` and `x-api-key` too, https or not."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        upgraded = (a.scheme, b.scheme) == ("http", "https")
+        if a.hostname != b.hostname or not (upgraded or (a.scheme, a.port) == (b.scheme, b.port)):
+            raise urllib.error.HTTPError(newurl, code, "a redirect off the service's own host is refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def get_json(url, deadline, headers=None):
@@ -180,7 +193,7 @@ def tar_readme(url, deadline, limit=1024 * 1024):
         return ""
     import tarfile
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=max(1.0, deadline - time.time())) as r:
+    with urllib.request.build_opener(OwnHost).open(req, timeout=max(1.0, deadline - time.time())) as r:
         with tarfile.open(fileobj=r, mode="r|gz") as tf:
             for member in tf:
                 if time.time() > deadline:

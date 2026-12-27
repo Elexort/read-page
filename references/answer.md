@@ -67,22 +67,21 @@ Above the text stands `── content.md: from line 1 of 389 ──`, every bloc
 Below it, while text remains, `── next: line 127 of 389 ──`, and on a line of its own the command that reads on,
 literal, so that it can be copied whole: the interpreter, `-X utf8`, the script by its absolute path, the address in
 double quotes, the flags that matter if the page must be read again (`--allow-external`, `--alternate`,
-`--deny-images`, `--download`, `--dir`), then `--from N --chars C --file F`, C the size this answer was asked with.
+`--deny-images`, `--download`), then `--from N --chars C --file F`, C the size this answer was asked with.
 It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters, as the `files:` line
 names them.
 
-- An address, a folder or a script path that a shell would misread inside double quotes - one holding `"` or the
+- An address or a script path that a shell would misread inside double quotes - one holding `"` or the
   three quotes PowerShell takes for it (“ ” „), `$`, a backtick, `%` or a backslash, a control character, or what a
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
   `the same command with --from 127 --chars 7900 --file content.md`: run the read's first command again with those
-  flags added, and without `--refresh`, `--clear-cookies`, `--screenshots`, `--ocr`, `--json` and `--force-external`
+  flags added, and without `--refresh`, `--screenshots`, `--ocr`, `--json` and `--force-external`
   where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
   named in Russian or Chinese, a query with a space - is named as the address that asks for the same thing in plain
-  letters, `"https://ru.wikipedia.org/wiki/Москва"` for `…/wiki/%D0%9C%D0%BE…`, with `--dir` of the page's folder:
-  the continuation reads the saved copy by its folder. One whose escapes cannot be said so (`%2F`, `%25`, `%22`) gets
-  the words.
+  letters, `"https://ru.wikipedia.org/wiki/Москва"` for `…/wiki/%D0%9C%D0%BE…`: both are one page with one saved
+  copy. One whose escapes cannot be said so (`%2F`, `%25`, `%22`) gets the words.
 
 When the text ends in an answer, a short page's too, its last line says so:
 `── EOF content.md: lines 352-389 of 389 ──`. A stray `──` on the command line (a decoration copied with the command)
@@ -142,8 +141,8 @@ is often somewhat shorter than the limit.
 
 `--from N` prints the block that starts at line N - the next one, or a heading from the outline - from the saved
 copy, with no new request for the page (its block's pictures come, see [Pictures](#pictures)). Without `--file` it
-goes on in the file read last; `--file` switches it. The files stay in the work folder: the URL's own folder of the
-cache under the system temp folder, or `--dir DIR`.
+goes on in the file read last; `--file` switches it. The files stay in the page's own folder of the cache, under the
+system temp folder, which the `files:` line names; to keep them, copy that folder.
 
 - If the saved copy is gone (its folder cleared), the page is read again from line 1, and a `note:` line says the
   lines may have moved. A continuation never sends the address to a public reader: `--force-external` is ignored
@@ -371,13 +370,11 @@ is that near.
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
 | `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only on the user's yes, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
 | `--refresh` | ignore the 15-minute cache ([The cache](#the-cache)) |
-| `--dir DIR` | write the page's files to DIR, a new or an empty folder, instead of the cache |
-| `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours; `--refresh` keeps them) |
 | `--screenshots [N]` | also capture the page as images: the first N screens of a 1280x784 window (default 2, 0 = none), two glued into one 1280x1568 picture, never scaled; needs a browser; works for PDFs too |
 | `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use) and exit |
 | `--setup` | install every engine into the skill's own environment (below) |
@@ -426,19 +423,22 @@ Default is sensitive: the URL goes to no public reader and no archive. Two rules
 - **An internal host** - loopback, RFC 1918, link-local, IPv6 private, cloud metadata, `*.local`, or a name that
   resolves to one of those - never goes to a public reader, whatever the flags: the reader could not open it anyway,
   and `--force-external` is refused with the reason in `privacy.conflict`.
-- **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like parameter, a sharing or reset link,
-  an opaque token of 32+ characters - stays local with `--allow-external`, which is only a hint ("public if it looks
-  public"). `--force-external` is the explicit "I know, send it", and the manifest records the conflict. A slug with
-  digits (`python3-tips`, `oauth2-server`) is not a secret. A long content hash in a static file's name
-  (`application-5c33….css`) looks like a token too, and the rule errs toward keeping the URL local: such a file is
-  read here all the same, and only its advice warns of a secret that may not be there.
+- **A URL that may carry a secret** - credentials, a `token=`/`key=`/`sig=`-like parameter, a sharing or reset link, an
+  opaque token of 32+ characters, in the `#fragment` too (`#access_token=…`, `#/reset?token=…`) - stays local with
+  `--allow-external`, which is only a hint ("public if it looks public"). `--force-external` is the explicit "this page
+  is public, send it", and the manifest records the conflict. A slug with digits (`python3-tips`, `oauth2-server`) is
+  not a secret. A long content hash in a static file's name (`application-5c33….css`) looks like a token too, and the
+  rule errs toward keeping the URL local: such a file is read here all the same, and only its advice warns of a secret
+  that may not be there.
 
 `privacy.why` says which rule held, in the advice's words: for a URL that may carry a secret, that no public reader
-is asked, and that `--force-external` sends it to public readers and the archive - ask the user first. For such a URL
-every status without a text names `--force-external` with one warning beside it - "(the URL may carry a secret: ... -
-this flag sends it to public readers and the archive; ask the user first)": an empty page (its browser refused, no
-text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a server's
-error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
+is asked, and that if the page is for everyone `--force-external` sends it to public readers and the archive. Whether
+it is, the agent decides: a link with a token that the user was given is not, nor is a document shared by its link with
+a team; an address that only looks like one may be. For such a URL every status without a text names the condition,
+then the flag - "the URL may carry a secret (...): judge it yourself, do not ask - if the page is for everyone (news, a
+manual, a shop), not one shared with a person or a team, rerun with `--force-external` ...": an empty page (its browser
+refused, no text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a
+server's error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
 whose browser was refused - the advice names no flag for it: it says that no public reader is asked, and why.
 Cookies never go to a reader.
 
@@ -500,10 +500,12 @@ One policy for the CLI and MCP.
 Cookies set by a site are kept for that host for 6 hours by default (2-24 h via `READ_PAGE_COOKIE_HOURS`), shared by
 all pages of the host.
 
-- They obey `Domain` (a cookie set for `example.com` also goes to `app.example.com`) and their own expiry;
-  `--refresh` keeps them, `--clear-cookies` drops them.
-- A stale session can make a page look like a wall: `signals.cookies` says whether any were sent, and the advice
-  names `--clear-cookies` when cookies of an earlier read were among them.
+- They obey `Domain` (a cookie set for `example.com` also goes to `app.example.com`; one that names no `Domain`, to its
+  own host alone) and their own expiry; other sites' cookies that a page brings along are not kept;
+  `--refresh` keeps them.
+- An old session can keep a page shut: a wall or a sign-in met with cookies of an earlier read is asked once more
+  without them (`http:without-old-cookies` or `browser:without-old-cookies` in `chain.tried`). The page opened - those
+  cookies are deleted; it did not - they stay. `signals.cookies` counts what was sent and what is stored.
 - A wall's own cookies are no session: a read that ends `blocked` or `login_required` does not keep the ones it got
   there.
 - Every local engine shares that one jar - the HTTP tiers, the pictures, the headless browser (so a JavaScript login

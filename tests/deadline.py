@@ -256,12 +256,12 @@ try:
 
     # ------------------------------------------------ start-up: which() once, certificates and extras later
     calls = []
-    real = shutil.which
+    real = mod.ownenv.find_program
 
     def counted(name, *a, **k):
         calls.append(name)
         return real(name, *a, **k)
-    shutil.which = counted
+    mod.ownenv.find_program = counted
     try:
         mod.which("no-such-tool-rp")
         mod.which("no-such-tool-rp")
@@ -269,7 +269,7 @@ try:
         os.environ["PATH"] = mkdtemp(prefix="rp-p-") + os.pathsep + os.environ["PATH"]
         mod.which("no-such-tool-rp")
     finally:
-        shutil.which = real
+        mod.ownenv.find_program = real
     check("start-up: which() walks PATH once per tool, again when PATH changes", once == 1 and len(calls) == 2,
           "%d, then %d" % (once, len(calls)))
     code = ("import sys, importlib.util; sys.path.insert(0, %r); import readpage\n"

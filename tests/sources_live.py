@@ -83,7 +83,7 @@ for name, url, needle in cases:
 # ------------------------------------------------ a read through the CLI, the way an agent calls it
 def cli(url, *flags):
     tmp = mkdtemp(prefix="rp-live-cli-")
-    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url, "--json", "--dir", os.path.join(tmp, "out")]
+    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url, "--json"]
                        + list(flags), capture_output=True, timeout=240,
                        env=dict(os.environ, READ_PAGE_CACHE=os.path.join(tmp, "cache")))
     try:

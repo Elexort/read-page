@@ -20,9 +20,11 @@ the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
   `allow_external`. The server words the header's rows so too (`in_tool_terms()`).
 - **What a model is told**: instructions in place of SKILL.md, in the tools' own terms, under 4 096 bytes, for Claude
   Code cuts them there.
-- **Files of this machine.** The command line reads any file; `read_url` and `read` open only the skill's own folders,
-  the cache's pages and a folder with the skill's manifest, and no argument chooses where files are written: a model
-  under a page's influence must not reach its user's files through the server.
+- **Files of this machine.** The command line reads any file; `read_url` and `read` open only a page's own files
+  (`page_file()`) in its folder of the cache (`page_home()`), and no argument chooses where files are written: a model
+  under a page's influence must not reach its user's files through the server. A manifest makes no folder the skill's,
+  for anybody can write one. On Windows a network path is refused by its letters (`on_network()`) before anything looks
+  at it.
 - **Pictures and other files.** An agent with a shell opens the file that the answer names. One without cannot, so the
   server puts a picture itself into the answer (`inline_images`, the screenshots asked for, an address that is a single
   image), scaled to what clients take, and has a second tool, `read`, for the files of a page's folder. A sound goes in

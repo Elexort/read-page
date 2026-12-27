@@ -69,10 +69,14 @@ suite: each is named in several places, and few checks find one left out. Its se
 the last section of `docs/adding.md`. No pattern with `.*?` or `[^>]*` over a whole page: on unclosed tags it takes
 quadratic time.
 
-**A child process.** `run()`, or `run_tool()` for a program found on `PATH` (`which()`): it never raises, and at the
-timeout it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,
+**A child process.** `run()`, or `run_tool()` for a program found on `PATH`: it never raises, and at the timeout
+it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,
 `_picture_osd_cmd()` for a program. A worker that answers many times: `docs/adding.md`.
 - Always give the timeout, from `budget.cap()`: the default, 120 s, is longer than a read.
+- A program is looked for by `which()`, outside `readpage.py` by `ownenv.find_program()`, never by `shutil.which()` or
+  by its bare name; one of Windows itself is `ownenv.system_program()`. (`ps`, `vm_stat` and `defaults` of a POSIX system
+  go by name still: `ownenv` has cleaned `PATH` by then.) It works in a folder of ours or of the system's, not in the
+  caller's, so its paths are absolute.
 - By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
   `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
@@ -106,8 +110,9 @@ the answer, and harnesses show stderr beside it.
 **Files of a page.** `page_dir(url)` is a page's folder. A page's text goes into `content.md` and `page.md` by
 `write_view()` alone, which blanks the lines that imitate the answer's frame; any other text by `write_text()`. A file
 that others may read meanwhile goes under a temporary name, then `replace_file()`: copy `_jar_write()`. A scratch file:
-`mkstemp(dir=ascii_stage_root() or None)`, removed in a `finally`. `--dir` may be the user's own folder: code added now
-deletes only what it is known to have written, `within()` it (item `safe-reads`).
+`mkstemp(dir=ascii_stage_root() or None)`, removed in a `finally`. Files are deleted by the look of their names
+(`prune_unreferenced()`, `dead_parts()`) in a page's folder of the cache alone: any other may hold the user's own. Until
+it is whole, a file there has the name that `part_name()` gives.
 
 **A page over HTTP.** `fetch_http()`: one deadline, every redirect checked, one dict as the result, no exception for a
 failed network. The three clients inside it, and the functions of the other fetches: `docs/fetching.md`.
@@ -135,7 +140,8 @@ imports curl_cffi and PyMuPDF only through `curl_cffi_requests()` and `pymupdf_q
 Beside what `README.md` promises to users, two promises hold for an agent:
 - No line of `content.md` moves after the first answer, so an outline's numbers stay true: `window_pictures()` rewrites
   a marker on its line.
-- Over MCP a file is read only in a page's folder, of the cache or with its manifest: `mcp_server.owned_dir()`.
+- Over MCP a file is read only in a page's folder of the cache, and only the page's own: `mcp_server.owned_dir()`,
+  `page_file()`.
 
 A wall is not fought, and no captcha is solved (`docs/fetching.md`, Against a site's protection). One call reads one
 address and does not act: no search, no click, no walk through a site's section, no batch (ten pages in one answer are

@@ -164,7 +164,7 @@ For a client that speaks MCP instead of loading skills (use the path of your ins
 ```
 
 Two tools: `read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?,
-screenshots?, inline_images?, refresh?, clear_cookies?, file?, from?, chars?, ocr?)` and
+screenshots?, inline_images?, refresh?, file?, from?, chars?, ocr?)` and
 `read(dir, file?, from?, chars?, ocr?)`.
 Both answer with the text the CLI prints; with `inline_images` the pictures come back as image
 blocks, each under its own caption, in page order. A model with the server alone never reads SKILL.md: the server's
@@ -492,15 +492,13 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | `--file page.md` | answer with the whole page instead of `content.md` |
 | `--json` | the manifest instead of the answer |
 | `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |
-| `--force-external` | use a reader even when the local text looks complete or the URL may carry a secret (never for an internal host) |
+| `--force-external` | use a reader even when the local text looks complete, or for a public page whose URL looks as if it carried a secret (never for an internal host) |
 | `--alternate` | re-read locally by other means - the browser plus every extractor, the fullest text kept; a PDF as Markdown, with its headings (the pages that do not fit the read's time stay plain, named). For a text thinner than its page, not for a wall |
 | `--download` | no size limit and no deadline: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
 | `--deny-images` | no picture is downloaded, the markers say so and keep the address; by default the text's go to `img/` and the markers carry the path |
 | `--ocr N` | the text drawn in picture N (the number on its marker) instead of the page's text: for a model that cannot see pictures |
 | `--screenshots [N]` | the first N screens of a 1280×784 window (default 2), two glued into one 1280×1568 picture |
 | `--refresh` | ignore the 15-minute cache and revalidate with `ETag`/`Last-Modified` |
-| `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours) |
-| `--dir DIR` | write into this folder, a new or an empty one, instead of the cache entry |
 | `--caps` | the same machine facts as the setup report, as JSON, with the environment in use |
 | `--setup` | install every engine into the skill's own environment, or bring it up to date ([Engines](#engines)) |
 | `--ocr-langs eng+hin` | with `--setup`: the OCR packs to fetch besides the fourteen it fetches for everyone and the user's own languages; kept for the next `--setup` |

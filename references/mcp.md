@@ -48,7 +48,7 @@ site's words, an address or a path. The folder's `manifest.json` keeps the CLI's
 
 ```
 read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?, screenshots?,
-         inline_images?, refresh?, clear_cookies?, file?, from?, chars?, ocr?, probe?, probe_units?)
+         inline_images?, refresh?, file?, from?, chars?, ocr?, probe?, probe_units?)
 read(dir, file?, from=1, chars?, ocr?)
 ```
 
@@ -61,10 +61,10 @@ read(dir, file?, from=1, chars?, ocr?)
 - An argument outside the schema, or a value a tool cannot use (`from: -3`), does not refuse the call: it is left
   out, and the answer's `ignored:` line names it, as the CLI does with a flag that is not its own. A misspelled
   argument (`allow_externl`) is the one meant.
-- The CLI's `--dir` has no argument: a model's argument does not choose where the files are written. Nor have
-  `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's
-  yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and `--version`
-  (the server's `serverInfo.version`).
+- No argument chooses where the files are written: always the page's folder of the cache. The CLI's flags that have no
+  argument: `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the
+  user's yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and
+  `--version` (the server's `serverInfo.version`).
 
 ## What read_url answers
 
@@ -169,11 +169,12 @@ What one answer may carry - the first limit reached cuts:
 
 ## What the server opens
 
-- `read(dir, ...)` accepts only a folder this skill wrote: an entry of the cache's `pages/` folder, or a folder
-  written with `--dir` that holds the skill's `manifest.json` (`generator: read-page`). Any other path - `C:\Windows`,
-  a home folder - is refused with a clear error, so a model under a page's influence cannot turn the tool into a
-  general file reader.
-- `read_url` takes a path or a `file://` URL only inside the same folders, checked after links are resolved; anything
+- `read(dir, ...)` accepts only a page's folder in the cache, the one on the answer's `files:` line. Any other path -
+  `C:\Windows`, a home folder, a copy of such a folder elsewhere, a network path - is refused with a clear error, so a
+  model under a page's influence cannot turn the tool into a general file reader. In such a folder it gives the page's
+  own files: the texts, `manifest.json`, `raw.*` or the file under its server's name, `img/`, `shots/`, a PDF's
+  `page-NN.png`, `transcript.vtt`.
+- `read_url` takes a path or a `file://` URL only of the same files, checked after links are resolved; anything
   else is refused with a pointer to the CLI, which reads any path.
 - An address that starts with `-` is refused ("an address or a path, not a flag"): a model's argument is never read
   as a flag.

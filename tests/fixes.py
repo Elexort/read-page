@@ -21,7 +21,7 @@ import time
 import http.server
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
+from harness import mkdtemp, note_failure, page_folder  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -197,14 +197,58 @@ def main():
           mod.page_dir("https://x.test/a")[-16:])
     check("cache: mode differs by flag", mod.mode_key(True, False, False) != mod.mode_key(False, False, False), "")
 
-    # ------------------------------------------------ --dir is honoured on a cache hit
+    # ------------------------------------------------ a read writes and deletes only in its own folder of the cache
     srv, port, _ = serve({"/p": (200, {"Content-Type": "text/html"}, page("<h1>Dir</h1>" + para()))})
-    d1, d2 = os.path.join(tmp, "d1"), os.path.join(tmp, "d2")
-    m1, _ = run([f"http://127.0.0.1:{port}/p", "--dir", d1])
-    m2, _ = run([f"http://127.0.0.1:{port}/p", "--dir", d2])
-    check("--dir honoured on a cache hit", m2.get("cache") == "hit" and m2.get("dir") == d2,
-          "%s cached=%s" % (m2.get("dir"), m2.get("cache")))
-    check("--dir artefacts really exist", os.path.isfile(os.path.join(d2, "content.md")), d2)
+    user = os.path.join(tmp, "user")
+    kept_files = ("content.md", "page.md", "manifest.json", "page-notes.txt", "raw.txt", "outline.tsv", "film.mkv.part",
+                  "_doc.md", "cookies.txt", "img/family.jpg", "parts/chapter1.txt", "shots/01.png")
+    for name in kept_files:
+        os.makedirs(os.path.dirname(os.path.join(user, name)), exist_ok=True)
+        with open(os.path.join(user, name), "w", encoding="utf-8") as fh:
+            fh.write("the user's own " + name)
+
+    def untouched():
+        found = sorted(os.path.relpath(os.path.join(top, n), user).replace(os.sep, "/")
+                       for top, _dirs, names in os.walk(user) for n in names)
+        return found == sorted(kept_files) and all(
+            open(os.path.join(user, n), encoding="utf-8").read() == "the user's own " + n for n in kept_files)
+    doc = os.path.join(tmp, "doc.md")
+    with open(doc, "w", encoding="utf-8") as fh:
+        fh.write("# A file\n\n" + "Words of a file of this machine. " * 20)
+    u_p = f"http://127.0.0.1:{port}/p"
+    for what, argv in (("an address", [u_p, "--dir", user]), ("--refresh", [u_p, "--dir", user, "--refresh"]),
+                       ("other flags", [u_p, "--alternate", "--dir=" + user]), ("a file of this machine", [doc, "--dir", user])):
+        m1, rc = run(argv)
+        said = " ".join(m1.get("ignored") or [])
+        check("a read writes and deletes only in its own folder: --dir with %s" % what,
+              rc == 0 and m1.get("status") == "ok" and untouched()
+              and os.path.dirname(m1.get("dir") or "") == os.path.join(tmp, "cache", "pages"), str(m1.get("dir")))
+        check("... and ignored: names the flag that is gone and where the files are (%s)" % what,
+              said.startswith("--dir ") and "gone" in said and "files:" in said, said[-100:])
+    m1, rc = run(["--dir", user, u_p])
+    check("... a --dir before the address is not taken for it", m1.get("status") == "ok" and untouched(),
+          "rc %s %s" % (rc, m1.get("url")))
+
+    # ------------------------------------------------ an address and its own IRI are one page and one folder
+    _, _, mod = inproc(["--caps"])
+    same = (("https://ja.wikipedia.org/wiki/寛政の改革",
+             "https://ja.wikipedia.org/wiki/%E5%AF%9B%E6%94%BF%E3%81%AE%E6%94%B9%E9%9D%A9"),
+            ("https://x.test/%d0%9c", "https://x.test/%D0%9C"), ("https://x.test/q?s=a b", "https://x.test/q?s=a%20b"),
+            ("https://почта.рф/a", "https://xn--80a1acny.xn--p1ai/a"))
+    apart = (("https://x.test/a%2Fb", "https://x.test/a/b"), ("https://x.test/a%3Fb", "https://x.test/a?b"),
+             ("https://x.test/q?s=a+b", "https://x.test/q?s=a%20b"), ("https://x.test/a%23b", "https://x.test/a#b"),
+             ("https://x.test/a%252Fb", "https://x.test/a%2Fb"), ("https://x.test/q?a=1%262", "https://x.test/q?a=1&2"))
+    bad = [a for a, b in same if mod.page_dir(a) != mod.page_dir(b)] + [a for a, b in apart if mod.page_dir(a) == mod.page_dir(b)]
+    check("an address and its own IRI have one folder; what a server may tell apart has two", not bad, str(bad))
+    srv_i, port_i, log_i = serve({"/wiki/%E5%AF%9B": (200, {"Content-Type": "text/html"}, page("<h1>Kansei</h1>" + para()))})
+    base_i = f"http://127.0.0.1:{port_i}/wiki/"
+    m1, _ = run([base_i + "%E5%AF%9B"])
+    m2, _ = run([base_i + "寛"])
+    check("a page read under one spelling a moment ago is a cache hit under the other",
+          m1.get("cache") == "miss" and m2.get("cache") == "hit" and m1.get("dir") == m2.get("dir")
+          and len(log_i.log) == 1, "%s, %d requests" % (m2.get("cache"), len(log_i.log)))
+    check("... and url.requested is the address this call asked",
+          [m["url"].get("requested") for m in (m1, m2)] == [base_i + "%E5%AF%9B", base_i + "寛"], str(m2.get("url"))[:90])
 
     # ------------------------------------------------ privacy: no flag lifts the rule
     blocked = page("<h1>Attention Required!</h1><p>Just a moment...</p>", "Cloudflare")
@@ -333,26 +377,15 @@ def main():
     check("<base href> resolves the picture", bool(m.get("images")),
           str([e["url"] for e in (m.get("images") or [])]))
 
-    # ------------------------------------------------ two pages, one folder: no overwrite
-    shared = os.path.join(tmp, "shared")
+    # ------------------------------------------------ a picture that changed: the one an answer named stays
     srv10, port10, _ = serve({"/logo.png": (200, {"Content-Type": "image/png"}, b"\x89PNG\r\n\x1a\nAAAA"),
                               "/a": (200, {"Content-Type": "text/html"},
                                      page("<h1>A</h1>" + para(), extra='<img src="/logo.png">'))})
-    srv11, port11, _ = serve({"/logo.png": (200, {"Content-Type": "image/png"}, b"\x89PNG\r\n\x1a\nBBBB"),
-                              "/b": (200, {"Content-Type": "text/html"},
-                                     page("<h1>B</h1>" + para(), extra='<img src="/logo.png">'))})
-    run([f"http://127.0.0.1:{port10}/a", "--dir", shared])
-    run([f"http://127.0.0.1:{port11}/b", "--dir", shared])
-    files = sorted(os.listdir(os.path.join(shared, "img")))
-    check("second page does not overwrite a picture", len(files) == 2, str(files))
-
-    # ------------------------------------------------ --refresh keeps a user's own raw.txt
-    userdir = os.path.join(tmp, "userdir")
-    os.makedirs(userdir, exist_ok=True)
-    open(os.path.join(userdir, "raw.txt"), "w").write("my notes")
-    run([f"http://127.0.0.1:{port}/p", "--dir", userdir, "--refresh"])
-    check("--refresh keeps a user's raw.* file", os.path.exists(os.path.join(userdir, "raw.txt")),
-          str(sorted(os.listdir(userdir))))
+    run([f"http://127.0.0.1:{port10}/a"])
+    srv10.RequestHandlerClass.routes["/logo.png"] = (200, {"Content-Type": "image/png"}, b"\x89PNG\r\n\x1a\nBBBB")
+    m10, _ = run([f"http://127.0.0.1:{port10}/a", "--alternate"])           # other flags: read again in the same folder
+    files = sorted(os.listdir(os.path.join(m10.get("dir") or tmp, "img")))
+    check("a second read of a page does not overwrite a picture an answer named", len(files) == 2, str(files))
 
     # ------------------------------------------------ one folder per URL, pictures topped up
     _, _, mod = inproc(["--caps"])
@@ -620,12 +653,13 @@ def main():
     res = mcp.tool_read({"dir": tmp, "file": "nope.md"})
     check("MCP read refuses a folder this skill did not write", res.get("isError") is True,
           (res.get("content") or [{}])[0].get("text", "")[:60])
+    d2 = m2.get("dir") or ""                          # a page's folder in the cache
     res = mcp.tool_read({"dir": d2, "file": "nope.md"})
     check("MCP read reports a missing file", res.get("isError") is True, "")
-    open(os.path.join(d2, "note.md"), "w", encoding="utf-8").write("hello")
-    with open(os.path.join(d2, "minified.html"), "w", encoding="utf-8") as fh:
+    open(os.path.join(d2, "raw.txt"), "w", encoding="utf-8").write("hello")
+    with open(os.path.join(d2, "raw.html"), "w", encoding="utf-8") as fh:
         fh.write("<p>" + "x" * 500000 + "</p>")       # a raw file is not split into lines
-    res = mcp.tool_read({"dir": d2, "file": "minified.html"})
+    res = mcp.tool_read({"dir": d2, "file": "raw.html"})
     said = (res.get("content") or [{}])[0].get("text", "")
     check("MCP read: a 500 000-character line stays inside one answer",
           len(said.encode("utf-8")) <= mod.answer.BUDGET_BYTES and "longer than one answer" in said,
@@ -665,7 +699,7 @@ def main():
     check("MCP answers a batch instead of dying", (out.get("error") or {}).get("code") == -32600, "")
     p = subprocess.run([sys.executable, "-X", "utf8", MCP], input=json.dumps(
         {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-         "params": {"name": "read", "arguments": {"dir": d2, "file": "note.md", "from": 99999}}}) + "\n",
+         "params": {"name": "read", "arguments": {"dir": d2, "file": "raw.txt", "from": 99999}}}) + "\n",
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     out = json.loads(p.stdout.splitlines()[0])
     said = "".join(b.get("text", "") for b in (out.get("result") or {}).get("content") or [])
@@ -708,10 +742,12 @@ def main():
     check("cookie: a hotlink-protected picture gets the jar",
           "sid=abc" in cls12.cookies.get("/i.png", ""), cls12.cookies.get("/i.png", ""))
     m_clear, _ = run([base12 + "/who", "--clear-cookies", "--refresh"])
-    check("--clear-cookies forgets the site", "sid" not in cls12.cookies.get("/who", ""),
-          cls12.cookies.get("/who", ""))
+    check("--clear-cookies given is left out and named, and the site's cookies stay",
+          "sid=abc" in cls12.cookies.get("/who", "") and m_clear.get("status") == "ok"
+          and "--clear-cookies (gone" in str(m_clear.get("ignored")), "%s %s" % (cls12.cookies.get("/who", ""),
+                                                                                  m_clear.get("ignored")))
 
-    # a stale session must not be reported as the site's wall
+    # a wall met with an earlier read's cookies is asked again without them, once
     srv13, port13, _ = serve({
         "/wall": (200, {"Content-Type": "text/html"},
                   page("<h1>Just a moment...</h1>Checking your browser.", "Attention Required")),
@@ -720,14 +756,146 @@ def main():
     u13 = f"http://127.0.0.1:{port13}/wall"
     mod13.save_cookies(u13, {"sid": {"v": "old", "d": "", "e": 0, "h": "127.0.0.1"}})
     m_wall, _ = run([u13, "--refresh"])
-    check("a wall with a stale jar names --clear-cookies",
-          m_wall.get("status") == "blocked" and "--clear-cookies" in (m_wall.get("advice") or ""),
-          "%s %r" % (m_wall.get("status"), (m_wall.get("advice") or "")[-40:]))
+    jar13 = {k: e["v"] for k, e in mod13.load_cookies(u13).items()}
+    check("a wall that stands without the old cookies too leaves them as they were, and no advice names them",
+          m_wall.get("status") == "blocked" and jar13 == {"sid": "old"} and "cookie" not in (m_wall.get("advice") or "")
+          and "http:without-old-cookies" in m_wall["chain"]["tried"],
+          "%s jar %s %s" % (m_wall.get("status"), jar13, m_wall["chain"]["tried"]))
 
-    # ... and a wall's own cookie is not a stale session. A challenge sets one with its first
-    # answer and the same read sends it back: the advice then named --clear-cookies on 9 of 11
-    # walled reads in a measured run, and agents spent a call on it (2026-11-19).
-    # Not on the retry either: a read that ends at a wall does not keep the cookies it got there.
+    asks13 = {}
+
+    def _by_session(shut, sets=(), meanwhile=None):
+        """A page shut to `sid=old` by `shut(h)`, open to anyone else."""
+        def answer(h):
+            sent = h.headers.get("Cookie", "")
+            asks13.setdefault(h.path, []).append(sent)
+            if "sid=old" in sent:
+                return shut(h)
+            if meanwhile:
+                meanwhile(h)
+            body = page("<h1>Open</h1>" + para())
+            h.send_response(200)
+            h.send_header("Content-Type", "text/html; charset=utf-8")
+            for c in sets:
+                h.send_header("Set-Cookie", c)
+            h.send_header("Content-Length", str(len(body)))
+            h.end_headers()
+            h.wfile.write(body)
+        return answer
+
+    def _refuse(h, code=403, html="<h1>No</h1><p>No.</p>", extra=()):
+        body = page(html, "No")
+        h.send_response(code)
+        h.send_header("Content-Type", "text/html; charset=utf-8")
+        for k, v in extra:
+            h.send_header(k, v)
+        h.send_header("Content-Length", str(len(body)))
+        h.end_headers()
+        h.wfile.write(body)
+
+    menu13 = "<nav>" + " ".join("<a href='/%d'>Section number %d</a>" % (i, i) for i in range(60)) + "</nav>"
+
+    def _other_read(h):
+        # another read of the site ends its own sign-in while this one is asking
+        other = inproc(["--caps"])[2]
+        other.save_cookies("http://127.0.0.1/", {"sid": {"v": "fresh", "d": "", "e": 0, "p": "/"}})
+
+    srv13d, port13d, cls13d = serve({
+        "/stale-403": _by_session(_refuse),
+        "/stale-login": _by_session(lambda h: _refuse(h, 302, extra=[("Location", "/login")])),
+        "/stale-form": _by_session(lambda h: _refuse(
+            h, 200, menu13 + "<main><h1>Members</h1><p>Sign in to continue.</p><form><input type=password></form></main>")),
+        "/stale-new": _by_session(lambda h: _refuse(h, extra=[("Set-Cookie", "wall=1; Path=/")]), ["sid=new; Path=/"]),
+        "/stale-race": _by_session(_refuse, meanwhile=_other_read),
+        "/login": lambda h: _refuse(h, 200, "<h1>Sign in</h1><form><input type=password></form>"),
+        "/refuses-all": lambda h: (asks13.setdefault(h.path, []).append(h.headers.get("Cookie", "")), _refuse(h)),
+        "/refuses-all-video": lambda h: _refuse(h, extra=[("Set-Cookie", "wall=1; Path=/")]),
+        "/members": lambda h: (_refuse(h) if "sid=old" not in h.headers.get("Cookie", "") else
+                               _refuse(h, 200, "<h1>Members</h1>" + para())),
+        "/likes-it": (200, {"Content-Type": "text/html"}, page("<h1>Fine</h1>" + para())),
+    })
+    base13d = "http://127.0.0.1:%d" % port13d
+
+    def with_old(path, keep=True, env=None):
+        shutil.rmtree(mod13.host_dir(base13d), ignore_errors=True)
+        if keep:
+            other = inproc(["--caps"])[2]
+            other.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"},
+                                         "deep": {"v": "1", "d": "", "e": 0, "p": "/deep/"}})
+        asks13.pop(path, None)
+        m, _ = run([base13d + path, "--refresh"], env)
+        return m, asks13.get(path), {k: e["v"] for k, e in mod13._jar_read("127.0.0.1").items()}
+
+    for path, how, left in (("/stale-403", "answers 403", {"deep": "1"}), ("/stale-login", "sends to its sign-in", {"deep": "1"}),
+                            ("/stale-form", "answers a sign-in under a long menu", {"deep": "1"}),
+                            ("/stale-new", "answers 403", {"deep": "1", "sid": "new"}),
+                            ("/stale-race", "answers 403", {"deep": "1", "sid": "fresh"})):
+        m_s, asks, jar = with_old(path)
+        check("a page that %s to an old session and is open without it is read, asked twice, the old session gone%s" % (
+              how, "" if len(left) == 1 else ", the new one kept" if "new" in left.values() else ", another read's kept"),
+              m_s.get("status") == "ok" and asks == ["sid=old", ""] and jar == left,
+              "%s asked %s jar %s" % (m_s.get("status"), asks, jar))
+    m_s, asks, jar = with_old("/stale-403", env={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    check("... so through curl_cffi, which asks a public site", m_s.get("status") == "ok" and "" in asks
+          and jar == {"deep": "1"}, "%s %s asked %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], asks, jar))
+    m_s, asks, jar = with_old("/refuses-all", keep=False)
+    plain13 = len(asks or [])
+    m_s, asks, jar = with_old("/refuses-all")
+    check("a wall costs one more request with old cookies, none without them, and the jar stays",
+          "http:without-old-cookies" in m_s["chain"]["tried"] and "sid=old" in asks[0] and asks.count("") == plain13
+          and jar == {"deep": "1", "sid": "old"}, "without: %d; with: %s; jar %s" % (plain13, asks, jar))
+    m_s, asks, jar = with_old("/refuses-all", env={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    check("... one, whatever number of clients the first asked by (a public site is asked by several)",
+          asks.count("sid=old") >= (2 if mod13.caps()["libs"].get("curl_cffi") else 1) and asks.count("") <= 1 + (
+              "browser:" in " ".join(m_s["chain"]["tried"])), "%s %s" % (asks, m_s["chain"]["tried"]))
+    # the page opens to the old session alone, and the browser meets a wall whatever it carries
+    needs = "/members"
+
+    def with_wall_in_browser(flags, video="", leaves=None):
+        shutil.rmtree(mod13.host_dir(base13d), ignore_errors=True)
+        mod = inproc(["--caps"])[2]
+        mod.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"}})
+        mod._cookie_run_reset()
+
+        def walled(url, c, shots=0, shot_dir="", wall=False):
+            mod.without_old_cookies("HTTP 403")
+            return {"engine": "browser:test", "html": page("<h1>Access denied</h1>", "No").decode(), "status": 403, "final": url,
+                    "base": url, "anew": True}, None
+        mod.render = walled
+        if leaves:
+            mod.ANEW_LEAVES = leaves
+        if video:
+            mod.VIDEO_URL = re.compile(video)
+            mod.video_text = lambda url, c, workdir: (time.sleep(1.5), ("Words of the talk. " * 50, "A talk", "en"))[1]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            mod.main([base13d + (video or needs), "--json", "--refresh"] + flags)
+        return json.loads(out.getvalue()), {k: e["v"] for k, e in mod13._jar_read("127.0.0.1").items()}
+
+    for flags in (["--alternate"], ["--screenshots", "1"]):
+        m_s, jar = with_wall_in_browser(flags)
+        check("a session that opens the page over HTTP stays, whatever the browser met (%s)" % flags[0],
+              m_s.get("status") == "ok" and jar == {"sid": "old"}, "%s %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], jar))
+    m_s, jar = with_wall_in_browser([], video="/refuses-all-video")
+    check("a video's text says nothing of the session its page was walled to: it stays, and the wall's cookie goes",
+          m_s.get("status") == "ok" and jar == {"sid": "old"} and m_s["chain"]["tried"].count("http:without-old-cookies") == 1,
+          "%s %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], jar))
+    asks13.pop("/refuses-all", None)
+    needs = "/refuses-all"
+    m_s, jar = with_wall_in_browser([], leaves=100.0)
+    check("an answer names an ask without old cookies by the means that made it: HTTP had no time left, the browser did",
+          asks13.get("/refuses-all") == ["sid=old"] and "browser:without-old-cookies" in m_s["chain"]["tried"]
+          and "http:without-old-cookies" not in m_s["chain"]["tried"],
+          "%s %s" % (asks13.get("/refuses-all"), m_s["chain"]["tried"]))
+    m_s, _, jar = with_old("/likes-it")
+    check("a page that opens with the old cookies is asked once and keeps them",
+          m_s.get("status") == "ok" and jar == {"deep": "1", "sid": "old"} and cls13d.log.count("/likes-it") == 1
+          and "http:without-old-cookies" not in m_s["chain"]["tried"], "%s %s" % (m_s.get("status"), jar))
+    srv13d.shutdown()
+
+    # ... and a wall's own cookie is not an old session. A challenge sets one with its first
+    # answer and the same read sends it back.
+    # Not on the next read either: a read that ends at a wall does not keep the cookies it got there.
     def _wall_cookie(h):
         h.send_response(302)
         h.send_header("Set-Cookie", "dd=fresh; Path=/")
@@ -741,23 +909,22 @@ def main():
                     page("<h1>Just a moment...</h1>Checking your browser.", "Attention Required")),
     })
     u13b = f"http://127.0.0.1:{port13b}/wall-a"
-    mod13.clear_cookies(u13b)
+    shutil.rmtree(mod13.host_dir(u13b), ignore_errors=True)
     m_w1, _ = run([u13b, "--refresh"])
     sent_b = cls13b.cookies.get("/wall-b", "")
     kept_b = sorted(mod13.load_cookies(u13b))
     m_w2, _ = run([u13b, "--refresh"])
-    check("a wall's own cookie is not a stale session: no --clear-cookies, now or on the retry",
+    check("a wall's own cookie is not an old session: it is not asked again without it, now or on the next read",
           m_w1.get("status") == "blocked" and "dd=fresh" in sent_b and not kept_b
-          and "--clear-cookies" not in (m_w1.get("advice") or "")
-          and "--clear-cookies" not in (m_w2.get("advice") or ""),
+          and "http:without-old-cookies" not in m_w1["chain"]["tried"] + m_w2["chain"]["tried"],
           "%s sent %r kept %s; %r | %r" % (m_w1.get("status"), sent_b, kept_b, (m_w1.get("advice") or "")[-50:],
                                            (m_w2.get("advice") or "")[-50:]))
     mod13.save_cookies(u13b, {"sid": {"v": "old", "d": "", "e": 0, "h": "127.0.0.1"}})
     m_w3, _ = run([u13b, "--refresh"])
-    check("... and the session that was there before the wall is kept, and named",
-          "--clear-cookies" in (m_w3.get("advice") or "") and sorted(mod13.load_cookies(u13b)) == ["sid"],
+    check("... and the session that was there before the wall is kept",
+          m_w3.get("status") == "blocked" and sorted(mod13.load_cookies(u13b)) == ["sid"],
           "%r jar %s" % ((m_w3.get("advice") or "")[-40:], sorted(mod13.load_cookies(u13b))))
-    mod13.clear_cookies(u13b)
+    shutil.rmtree(mod13.host_dir(u13b), ignore_errors=True)
 
     # ... and kept as it was, not just by its name: a wall that re-sets the session's own cookie
     # (Cloudflare's __cf_bm comes with every answer) or expires it left the jar with the wall's
@@ -780,7 +947,7 @@ def main():
     })
     for path, how in (("/wall-reset", "re-sets"), ("/wall-expire", "expires")):
         u13c = f"http://127.0.0.1:{port13c}{path}"
-        mod13.clear_cookies(u13c)
+        shutil.rmtree(mod13.host_dir(u13c), ignore_errors=True)
         mod13.save_cookies(u13c, {"sid": {"v": "good", "d": "", "e": 0, "h": "127.0.0.1"},
                                   "pref": {"v": "1", "d": "", "e": 0, "h": "127.0.0.1"}})
         m_w4, _ = run([u13c, "--refresh"])
@@ -788,7 +955,7 @@ def main():
         check("a wall that %s the session's own cookie leaves the session as it was, and keeps none of its own" % how,
               m_w4.get("status") == "blocked" and jar13 == {"sid": "good", "pref": "1"},
               "%s jar %s" % (m_w4.get("status"), jar13))
-        mod13.clear_cookies(u13c)
+        shutil.rmtree(mod13.host_dir(u13c), ignore_errors=True)
     srv13c.shutdown()
 
     # the rules themselves: a Domain cookie goes to subdomains, a host cookie does not go up
@@ -807,7 +974,7 @@ def main():
     check("cookie: a second save merges instead of replacing", {"a", "b"} <= set(both), sorted(both))
 
     # a jar stored by 0.4.1 (a flat name -> value map) is still readable
-    js14, _ = mod14.cookie_paths(u14)
+    js14 = os.path.join(mod14.host_dir(u14), "cookies.json")
     with open(js14, "w", encoding="utf-8") as fh:
         fh.write('{"sid": "legacy"}')
     old = mod14.load_cookies(u14)
@@ -1003,16 +1170,15 @@ def main():
         "/shared.png": (200, {"Content-Type": "image/png"}, png2),
     })
     b17 = f"http://127.0.0.1:{port17}"
-    d17a, d17b = os.path.join(tmp, "host-a"), os.path.join(tmp, "host-b")
-    run([b17 + "/a", "--dir", d17a, "--refresh"])
+    run([b17 + "/a", "--refresh"])
     first = sum(1 for x in cls17.log if x == "/shared.png")
-    m17, _ = run([b17 + "/b", "--dir", d17b, "--refresh"])
+    m17, _ = run([b17 + "/b", "--refresh"])
     second = sum(1 for x in cls17.log if x == "/shared.png")
     # no picture store; the other page's folder (its cache copy) is the source
     check("pictures: the same picture is fetched once per host", first == 1 and second == first,
           "%d -> %d requests" % (first, second))
     f17 = [e["file"] for e in (m17.get("images") or []) if e.get("file")]
-    p17 = os.path.join(d17b, f17[0].replace("/", os.sep)) if f17 else ""
+    p17 = os.path.join(m17.get("dir") or "", f17[0].replace("/", os.sep)) if f17 else ""
     check("pictures: the second page still gets the file", bool(p17) and os.path.isfile(p17),
           str(f17))
     check("pictures: reuse is reported",
@@ -1058,8 +1224,7 @@ def main():
                                     "application/vnd.openxmlformats-officedocument."
                                     "wordprocessingml.document"}, buf.getvalue()),
         })
-        d19_out = os.path.join(tmp, "ordered-out")
-        m19, _ = run([f"http://127.0.0.1:{port19}/ordered.docx", "--dir", d19_out, "--refresh"])
+        m19, _ = run([f"http://127.0.0.1:{port19}/ordered.docx", "--refresh"])
         names = [e["file"] for e in (m19.get("images") or [])]
         check("docx: two pictures are found", len(names) == 2, str(names))
         check("docx: order comes from document.xml",
@@ -1264,9 +1429,9 @@ def main():
           str(os.listdir(os.path.join(m4, "img"))))
 
     # the cache step stopped at a list among a read's files - a scan's pages, the screenshots - with a TypeError, so
-    # such a read read into --dir was never kept, and one in the cache's own folder was kept without its files
+    # such a read was kept without its files
     _, _, modc = inproc(["--caps"])
-    wdc = os.path.join(tmp, "cache-lists")
+    wdc = modc.page_dir("http://127.0.0.1:9/cache-lists")     # where cached() looks for this address
     os.makedirs(os.path.join(wdc, "shots"))
     for name_ in ("content.md", "page-01.png", os.path.join("shots", "01.png")):
         with open(os.path.join(wdc, name_), "wb") as fh_:
@@ -1280,13 +1445,19 @@ def main():
           bool(fc.get("content")) and [os.path.basename(p) for p in fc.get("pages") or []] == ["page-01.png"]
           and [os.path.relpath(p, hitc[0]) for p in fc.get("screenshots") or []] == [os.path.join("shots", "01.png")]
           and all(os.path.isfile(p) for p in (fc.get("pages") or []) + (fc.get("screenshots") or [])), str(fc)[:200])
-    # ... and a cache hit into another --dir takes them there (it named each file by its name in the folder alone)
-    wdm = os.path.join(tmp, "cache-lists-dir")
+    # ... and the copy kept under a redirect's final address takes them there (it named each file by its name in the
+    # folder alone)
+    final = "http://127.0.0.1:9/cache-lists-final"
+    modc.store_cache(wdc, {"status": "ok", "url": {"final": final}, "_text_url": final, "files": {
+        "content": os.path.join(wdc, "content.md"), "pages": [os.path.join(wdc, "page-01.png")],
+        "screenshots": [os.path.join(wdc, "shots", "01.png")]}}, "http://127.0.0.1:9/cache-lists")
+    wdm = modc.page_dir(final)
     try:
-        fm = modc.moved_files(fc, hitc[0], modc.materialize(hitc[0], wdm)) if hitc else {}
-    except Exception as e_:                                         # noqa: BLE001
+        with open(os.path.join(wdm, "manifest.json"), encoding="utf-8") as fh_:
+            fm = json.load(fh_).get("files") or {}
+    except (OSError, ValueError) as e_:
         fm = {"error": repr(e_)}
-    check("... and a cache hit into another --dir takes them there, the screenshots in shots/",
+    check("... and the copy under a redirect's final address holds them in its own folder, the screenshots in shots/",
           [os.path.relpath(p, wdm) for p in (fm.get("pages") or []) + (fm.get("screenshots") or [])]
           == ["page-01.png", os.path.join("shots", "01.png")]
           and all(os.path.isfile(p) for p in (fm.get("pages") or []) + (fm.get("screenshots") or [])), str(fm)[:200])
@@ -1313,9 +1484,8 @@ def main():
         img.save(pdf, "PDF", resolution=150)
         srv20, port20, _ = serve({"/scan.pdf": (200, {"Content-Type": "application/pdf"},
                                                 pdf.getvalue())})
-        d20 = os.path.join(tmp, "scan-out")
-        m20, _ = run([f"http://127.0.0.1:{port20}/scan.pdf", "--dir", d20, "--refresh"])
-        cpath = os.path.join(d20, "content.md")
+        m20, _ = run([f"http://127.0.0.1:{port20}/scan.pdf", "--refresh"])
+        cpath = os.path.join(m20.get("dir") or "", "content.md")
         txt20 = open(cpath, encoding="utf-8").read() if os.path.isfile(cpath) else ""
         # a --refresh (every read of a file on this machine is one) cleaned up the files the manifest does not name,
         # and it took a list among them for nothing: the pages it had just rendered went, with or without OCR
@@ -1426,10 +1596,9 @@ def main():
 
             srv20.RequestHandlerClass.routes["/mixed.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                              made_pdf(mixed_pages))
-            d378 = os.path.join(tmp, "mixed-out")
-            m378, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--dir", d378, "--refresh"])
-            t378 = open(os.path.join(d378, "content.md"), encoding="utf-8").read() if os.path.isfile(
-                os.path.join(d378, "content.md")) else ""
+            m378, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--refresh"])
+            c378 = os.path.join(m378.get("dir") or "", "content.md")
+            t378 = open(c378, encoding="utf-8").read() if os.path.isfile(c378) else ""
             sp378 = (m378.get("signals") or {}).get("scanned_pages")
             after = t378.split("[page · %s · 4]" % "recognized by OCR, may be misread", 1)
             ocr_here = "ocr:tesseract" in ((m20.get("chain") or {}).get("tried") or [])     # the scan above was read
@@ -1445,10 +1614,10 @@ def main():
                                     t378[-300:].replace("\n", " ")))
             else:
                 print("SKIP the OCR of a scanned page (tesseract is not installed)")
-            m378n, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--dir", d378 + "-no", "--refresh"],
-                           env={"READ_PAGE_SKIP": "browser,ocr"})
-            t378n = open(os.path.join(d378 + "-no", "content.md"), encoding="utf-8").read() if os.path.isfile(
-                os.path.join(d378 + "-no", "content.md")) else ""
+            m378n, _ = run([f"http://127.0.0.1:{port20}/mixed.pdf", "--refresh"],         # a cache of its own
+                           env={"READ_PAGE_SKIP": "browser,ocr", "READ_PAGE_CACHE": os.path.join(tmp, "mixed-no")})
+            c378n = os.path.join(m378n.get("dir") or "", "content.md")
+            t378n = open(c378n, encoding="utf-8").read() if os.path.isfile(c378n) else ""
             check("... and with no OCR the page is named a scan not recognized - in its marker, the signals "
                   "and the advice -, not a silent gap", "[page · a scan, not recognized · 4]\n" in t378n
                   and (m378n.get("signals") or {}).get("scanned_pages") == {"pages": "4", "not_recognized": "4"}
@@ -1484,11 +1653,10 @@ def main():
                 print("SKIP the Japanese page (this PyMuPDF has no Japanese font: %s)" % str(e)[:80])
             if ja_pdf:
                 srv20.RequestHandlerClass.routes["/japanese.pdf"] = (200, {"Content-Type": "application/pdf"}, ja_pdf)
-                dj = os.path.join(tmp, "japanese")
-                mj, _ = run([f"http://127.0.0.1:{port20}/japanese.pdf", "--dir", dj, "--refresh"],
+                mj, _ = run([f"http://127.0.0.1:{port20}/japanese.pdf", "--refresh"],
                             env={"READ_PAGE_SKIP": "browser,ocr"})
-                tj = open(os.path.join(dj, "content.md"), encoding="utf-8").read() if os.path.isfile(
-                    os.path.join(dj, "content.md")) else ""
+                cj = os.path.join(mj.get("dir") or "", "content.md")
+                tj = open(cj, encoding="utf-8").read() if os.path.isfile(cj) else ""
                 check("a Japanese page with English terms is its text, no broken text layer (kanji, kana and the "
                       "prolonged mark are one script)", mj.get("status") == "ok" and "仮想環境" in tj
                       and not (mj.get("signals") or {}).get("broken_text") and "[page · 1]\n" in tj,
@@ -1538,11 +1706,10 @@ def main():
                                         type3_pages, "not_recognized")):
                 srv20.RequestHandlerClass.routes["/broken.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                                   made_pdf(build))
-                db = os.path.join(tmp, "broken-%s" % want)
-                mb, _ = run([f"http://127.0.0.1:{port20}/broken.pdf", "--dir", db, "--refresh"],
+                mb, _ = run([f"http://127.0.0.1:{port20}/broken.pdf", "--refresh"],
                             env={"READ_PAGE_SKIP": "browser,ocr"})
-                tb = open(os.path.join(db, "content.md"), encoding="utf-8").read() if os.path.isfile(
-                    os.path.join(db, "content.md")) else ""
+                cb = os.path.join(mb.get("dir") or "", "content.md")
+                tb = open(cb, encoding="utf-8").read() if os.path.isfile(cb) else ""
                 bt = (mb.get("signals") or {}).get("broken_text") or {}
                 marks = re.findall(r"(?m)^\[page · [^\]\n]*\]$", tb)
                 check("%s - its marker, signals.broken_text and the advice say so (it was `ok`, the garble its "
@@ -1568,10 +1735,9 @@ def main():
                     d.new_page().insert_textbox((72, 72, 540, 720), "GOOD-PAGE " + prose, fontsize=10)
                 srv20.RequestHandlerClass.routes["/glyphs.pdf"] = (200, {"Content-Type": "application/pdf"},
                                                                   made_pdf(glyph_numbers))
-                dg = os.path.join(tmp, "broken-glyphs")
-                mg, _ = run([f"http://127.0.0.1:{port20}/glyphs.pdf", "--dir", dg, "--refresh"])
-                tg = open(os.path.join(dg, "content.md"), encoding="utf-8").read() if os.path.isfile(
-                    os.path.join(dg, "content.md")) else ""
+                mg, _ = run([f"http://127.0.0.1:{port20}/glyphs.pdf", "--refresh"])
+                cg = os.path.join(mg.get("dir") or "", "content.md")
+                tg = open(cg, encoding="utf-8").read() if os.path.isfile(cg) else ""
                 bg = (mg.get("signals") or {}).get("broken_text") or {}
                 check("an embedded font's glyph numbers read as text (no ToUnicode) are OCRed where the page "
                       "stands, its marker saying so", bg.get("recognized") == "1" and "committee" in tg.lower()
@@ -1607,7 +1773,7 @@ def main():
     seen = {}
     _, _, mod15 = inproc(["--caps"])
 
-    def fake_run(cmd, timeout=120):
+    def fake_run(cmd, timeout=120, **kw):
         seen["cmd"] = cmd
         return 0, b"out", b""
 
@@ -1738,7 +1904,7 @@ def main():
                                               "h": "app.example.com"}}, set_from=u24)
         pwc = {c["name"]: c for c in mod23.pw_cookies(u24)}
         check("browser tier gets the jar: a Domain cookie goes in as domain",
-              pwc.get("sid", {}).get("domain") == "example.com", str(pwc.get("sid")))
+              pwc.get("sid", {}).get("domain") == ".example.com", str(pwc.get("sid")))
         check("browser tier gets the jar: a host-only cookie goes in as url",
               pwc.get("hostonly", {}).get("url", "").startswith("https://app.example.com/"),
               str(pwc.get("hostonly")))
@@ -1777,7 +1943,7 @@ def main():
         caps24["cli"]["yt-dlp"] = "yt-dlp"     # the runner's machine may not have it installed
         mod23.run = fake_run24
         try:
-            mod23.video_text("https://app.example.com/v", caps24, os.path.join(tmp, "vid"))
+            mod23.video_text("https://app.example.com/v", caps24, mkdtemp(prefix="rp-vid-"))
         finally:
             mod23.run = real_run24
         cmd24 = seen24.get("cmd") or []
@@ -1926,8 +2092,8 @@ def main():
         src = os.path.join(wdir, "lines.txt")
         with open(src, "w", encoding="utf-8", newline="\n") as f:
             f.write("".join("line %03d: %s\n" % (i, "A local text file, read to its end. " * 3) for i in range(1, 301)))
-        codes = [run([src, "--dir", os.path.join(wdir, "read-%d" % i)], env={"READ_PAGE_SKIP": "browser,env"})[1]
-                 for i in range(READ_ENDS)]
+        codes = [run([src], env={"READ_PAGE_SKIP": "browser,env",             # each a first read: a cache of its own
+                                 "READ_PAGE_CACHE": os.path.join(wdir, "read-%d" % i)})[1] for i in range(READ_ENDS)]
         bad = ["%#x" % (c & 0xFFFFFFFF) for c in codes if c]
         check("worker: %d reads of a local text file in a row all exit 0" % READ_ENDS, not bad,
               ("exit codes: %s" % ", ".join(bad) if bad else "") + " (Python %d.%d.%d)" % sys.version_info[:3])
@@ -2029,8 +2195,7 @@ def main():
             with open(src, "w", encoding="utf-8", newline="\n") as f:
                 f.write(body)
             calls = []
-            rc8, man8, _ = inproc([src, "--dir", os.path.join(wdir, "out" + ext)],
-                                  patch={"defuddle_worker": lambda wait=True, c=calls: c.append(wait)})
+            rc8, man8, _ = inproc([src], patch={"defuddle_worker": lambda wait=True, c=calls: c.append(wait)})
             starts[ext] = (rc8, man8.get("status"), calls.count(False))
     finally:
         if not had:
@@ -2075,8 +2240,7 @@ def main():
     rp9.SKIP.add("browser")                        # no browser: the read ends as soon as the reader has rescued it
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            rc9 = rp9.main([base9 + "/down", "--allow-external", "--refresh", "--dir", os.path.join(tmp, "down9"),
-                            "--json"])
+            rc9 = rp9.main([base9 + "/down", "--allow-external", "--refresh", "--json"])
     finally:
         if not had_browser:
             rp9.SKIP.discard("browser")
@@ -2127,8 +2291,7 @@ def main():
     out10 = io.StringIO()
     try:
         with contextlib.redirect_stdout(out10):
-            rc10 = rp10.main([base10 + "/down", "--allow-external", "--refresh", "--dir", os.path.join(tmp, "down10"),
-                              "--json"])
+            rc10 = rp10.main([base10 + "/down", "--allow-external", "--refresh", "--json"])
     finally:
         if not had_browser:
             rp10.SKIP.discard("browser")
@@ -2145,7 +2308,8 @@ def main():
     except ValueError:
         tried10 = []
     try:
-        with open(os.path.join(tmp, "down10", "manifest.json"), encoding="utf-8") as fh10:
+        folder10 = page_folder(os.environ["READ_PAGE_CACHE"], base10 + "/down")
+        with open(os.path.join(folder10, "manifest.json"), encoding="utf-8") as fh10:
             disk10 = (json.load(fh10).get("chain") or {}).get("tried") or []
     except (OSError, ValueError):
         disk10 = []

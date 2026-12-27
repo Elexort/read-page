@@ -333,7 +333,8 @@ try:
     # ... with a child only where a picture can come: not for one the server refused for good
     spawned = []
     for why in ("404", "not printed yet"):
-        lone = mkdtemp(prefix="rp-mcp-why-")
+        lone = mcp.readpage.page_dir(s.url("/none"))
+        os.makedirs(lone, exist_ok=True)
         with open(os.path.join(lone, "content.md"), "w", encoding="utf-8") as fh_:
             fh_.write("A line.\n[img #1 · not downloaded: %s · a] a.png\n" % why)
         with open(os.path.join(lone, "manifest.json"), "w", encoding="utf-8") as fh_:

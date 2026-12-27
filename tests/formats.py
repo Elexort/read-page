@@ -466,12 +466,12 @@ try:
               res.get("isError") and "own folders" in said and "LOCAL-MARKER" not in said, said[:90])
         inside = os.path.join(tmp, "mcp", "pages", "mine")
         os.makedirs(inside, exist_ok=True)
-        own = os.path.join(inside, "notes.html")
+        own = os.path.join(inside, "raw.html")
         with open(page, encoding="utf-8") as a, open(own, "w", encoding="utf-8") as b:
             b.write(a.read())
         got = call(3, {"url": own})
         said = " ".join(b.get("text", "") for b in (got.get("result") or {}).get("content") or [])
-        check("MCP: a file in a page folder of its cache is read", "LOCAL-MARKER" in said, said[:90])
+        check("MCP: a page's file in its folder of the cache is read", "LOCAL-MARKER" in said, said[:90])
     finally:
         proc.stdin.close()
         proc.wait(timeout=20)

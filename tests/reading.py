@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PUBLIC, SCRIPT, Checks, run_read, mkdtemp         # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, info_path, run_read, mkdtemp         # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -53,7 +53,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-read-out-")])
+        mod.main(argv + ["--json"])
     finally:
         sys.stdout = old
     try:
@@ -171,9 +171,21 @@ try:
             "https://www.twitch.tv/videos/1234567890": True, "https://www.twitch.tv/directory": False,
             "https://rutube.ru/video/0123456789abcdef0123456789abcdef/": True, "https://rutube.ru/feeds/": False,
             "https://vk.com/video-12345_67890": True, "https://ok.ru/video/123456789": True,
-            "https://www.dailymotion.com/video/x7tgad0": True, "https://www.dailymotion.com/us": False}
+            "https://www.dailymotion.com/video/x7tgad0": True, "https://www.dailymotion.com/us": False,
+            "HTTPS://M.YouTube.com/watch?v=dQw4w9WgXcQ": True, "https://player.vimeo.com/video/76979871": True,
+            # another site's address that holds a video's is that site's page
+            "https://example.com/r?u=https://www.youtube.com/watch?v=dQw4w9WgXcQ": False,
+            "https://example.com/youtu.be/dQw4w9WgXcQ": False, "https://notvimeo.com/76979871": False,
+            "https://t.me/share?url=https://youtu.be/dQw4w9WgXcQ": False,
+            "https://web.archive.org/web/2020/https://www.youtube.com/watch?v=dQw4w9WgXcQ": False}
     wrong = [u for u, want in pats.items() if bool(mod3.VIDEO_URL.search(u)) != want]
     check("only real video addresses take the subtitle path (%d cases)" % len(pats), not wrong, ", ".join(wrong[:3]))
+    asked = []
+    tool3, mod3.run_tool = mod3.run_tool, lambda cmd, **kw: asked.append(cmd) or (1, b"", b"")
+    mod3.markitdown_video("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ", {"cli": {"markitdown": "markitdown"}})
+    check("... nor is a video looked for, or a video's reader asked, in such an address",
+          not asked and not mod3.youtube_id("https://example.com/r?u=https://youtu.be/dQw4w9WgXcQ"), str(asked)[:120])
+    mod3.run_tool = tool3                                # curl is started by it too
     mod3.VIDEO_URL = __import__("re").compile(r"/watch-page")
     mod3.video_text = lambda url, c, workdir: ("", "A video", "no subtitles in en,ru (set READ_PAGE_SUB_LANGS to change)")
     m, text = inproc(mod3, [s.public.url("/watch-page")])
@@ -224,7 +236,7 @@ try:
                 return 1, b"", ("ERROR: Unable to download video subtitles for '%s': HTTP Error 429: Too Many Requests\n"
                                 % refused[0]).encode()
             if info is not None and "--write-info-json" in cmd and not cut:
-                with open(os.path.join(folder, "video.info.json"), "w", encoding="utf-8") as fh:
+                with open(info_path(cmd), "w", encoding="utf-8") as fh:
                     json.dump(info, fh)
             for key in wanted:
                 if key in refused:
@@ -519,18 +531,15 @@ try:
           and "misheard" not in head467 and "words of a track" in got[0], "%s | %s" % (got[2], head467))
     # a yt-dlp older than the option stops at once with its usage: the call is made again without it, as before
     # the call names the video alone (an address with its playlist's `&list=` was walked as the playlist), and a `%`
-    # of the folder's own name is `%%` in the two templates yt-dlp reads; a stopped call's early file is no word
-    # of the next one
+    # of the folder's own name is `%%` in the template yt-dlp reads
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early", pct=True)
     args467 = calls[0]
-    with open(os.path.join(folder, "video.early.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"title": "A stale line of another video", "language": "ar"}) + "\n")
     got2, calls2, _ = yt_video(dict(multi, title="Keynote two"), dub_tracks, lang="ru", cut="blind")
     os.environ["READ_PAGE_LANG"] = "ru"
     real467, seen467b = mod8.run, []
 
     def stale_run(cmd, timeout=120, **kw):                 # a call stopped before it printed anything
-        seen467b.append(os.path.isfile(os.path.join(folder, "video.early.json")))
+        seen467b.append(os.path.exists(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%")))
         return -1, b"", b""
     mod8.run = stale_run
     try:
@@ -538,10 +547,10 @@ try:
     finally:
         mod8.run = real467
         os.environ.pop("READ_PAGE_LANG", None)
-    check("the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o and in the early "
-          "file's name, and an early file a stopped call left is gone before the next call reads one",
+    check("the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o, the early file "
+          "is outside that folder, and no call finds an early file of another",
           "--no-playlist" in args467 and "100%%done" in args467[args467.index("-o") + 1]
-          and "100%%done" in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
+          and "100%%done" not in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
           and "the talk itself" in got[0] and seen467b == [False] and not got3[1].startswith("A stale"),
           "%s | %s | %s | %s" % (args467[args467.index("-o") + 1][-30:], got[1], seen467b, got3[1:]))
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", old=True)
@@ -723,7 +732,7 @@ try:
             return real10(cmd, timeout=timeout, **kw)
         folder10 = os.path.dirname(cmd[cmd.index("-o") + 1])
         if "--write-info-json" in cmd:
-            with open(os.path.join(folder10, "video.info.json"), "w", encoding="utf-8") as fh:
+            with open(info_path(cmd), "w", encoding="utf-8") as fh:
                 json.dump(info10, fh)
         with open(os.path.join(folder10, "video.en.vtt"), "w", encoding="utf-8") as fh:
             fh.write(cues("We scale 800 g of flour and 520 ml of water", "Then 0.2 g of yeast and the salt"))
