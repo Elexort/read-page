@@ -1,6 +1,9 @@
 """What a repository's whole history holds that should not be seen, before it goes public or after a doubt.
 
-    python -X utf8 tools/leak_scan.py [--words-file FILE] [REPO [WORD ...]]
+    python -X utf8 tools/leak_scan.py [--words-file FILE] [--range A..B] [REPO [WORD ...]]
+
+With --range only what those commits bring is read, in seconds: before a push, origin/dev..HEAD. It then ends with 1
+where a WORD was found.
 
 REPO is the repository to scan (default: the checkout this script lies in). Every blob of every ref is read (not
 only the files of today), every commit message, every author and committer, and every annotated tag's tagger and
@@ -160,6 +163,7 @@ def main():
     ap.add_argument("repo", nargs="?", default=os.path.dirname(HERE), help="the repository (default: this checkout)")
     ap.add_argument("words", nargs="*", help="words to look for: a name, a handle, a host")
     ap.add_argument("--words-file", help="more words, one a line; keep the file out of the repository")
+    ap.add_argument("--range", metavar="A..B", help="only what these commits bring, not the whole history")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -176,10 +180,13 @@ def main():
 
     if not git("rev-parse", "--git-dir").strip():
         sys.exit("leak_scan: %s is not a git repository" % repo)
+    span = a.range or "--all"
+    if not git("rev-list", "--count", span).strip():
+        sys.exit("leak_scan: no such range of commits: %s" % span)
 
-    # every object reachable from any ref, with the first path it was seen at
+    # every object reachable from any ref (or new in the range), with the first path it was seen at
     objs = {}
-    for ln in git("rev-list", "--all", "--objects").splitlines():
+    for ln in git("rev-list", span, "--objects").splitlines():
         sha, _, path = ln.partition(" ")
         if path and sha not in objs:
             objs[sha] = path
@@ -191,26 +198,27 @@ def main():
     blobs = [s for s in objs if types.get(s) == "blob"]
     print("refs: %s" % ", ".join(git("for-each-ref", "--format=%(refname:short)").split()))
     print("commits: %s; blobs in history: %d; files today (HEAD): %d" % (
-        git("rev-list", "--all", "--count").strip(), len(blobs), len(git("ls-files").splitlines())))
+        git("rev-list", span, "--count").strip(), len(blobs), len(git("ls-files").splitlines())))
     env_secrets = {k: v for k, v in os.environ.items()
                    if re.search(r"(?i)(API_KEY|TOKEN|SECRET|PASSWORD)$", k) and len(v) >= 12}
     print("words searched: %d; environment values compared: %d (%s)" % (
         len(words), len(env_secrets), ", ".join(sorted(env_secrets)) or "none of the variables is set here"))
 
-    # 1. every path that ever existed, by top folder, and the files no branch holds today
-    paths = collections.Counter(p.split("/")[0] + ("/" if "/" in p else "")
-                                for p in {p for s, p in objs.items() if types.get(s) in ("blob", "tree")})
-    print("\n1. top-level paths ever in history:", dict(paths))
-    now = set()
-    for ref in git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").split():
-        now |= set(git("ls-tree", "-r", "--name-only", ref).splitlines())
-    blob_paths = set(objs[s] for s in blobs)
-    gone = sorted(p for p in blob_paths if p not in now)
-    print("   files that were once committed and are in no branch today (%d): %s" % (len(gone), gone[:60]))
+    if not a.range:
+        # 1. every path that ever existed, by top folder, and the files no branch holds today
+        paths = collections.Counter(p.split("/")[0] + ("/" if "/" in p else "")
+                                    for p in {p for s, p in objs.items() if types.get(s) in ("blob", "tree")})
+        print("\n1. top-level paths ever in history:", dict(paths))
+        now = set()
+        for ref in git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").split():
+            now |= set(git("ls-tree", "-r", "--name-only", ref).splitlines())
+        blob_paths = set(objs[s] for s in blobs)
+        gone = sorted(p for p in blob_paths if p not in now)
+        print("   files that were once committed and are in no branch today (%d): %s" % (len(gone), gone[:60]))
 
-    # 2. the biggest blobs
-    print("\n2. biggest blobs:", [(objs[s], round(sizes[s] / 1024)) for s in sorted(blobs, key=lambda s: -sizes[s])[:8]],
-          "KB")
+        # 2. the biggest blobs
+        print("\n2. biggest blobs:",
+              [(objs[s], round(sizes[s] / 1024)) for s in sorted(blobs, key=lambda s: -sizes[s])[:8]], "KB")
 
     # 3. contents
     scan = Scan(words, env_secrets)
@@ -244,9 +252,9 @@ def main():
             print("      %-34s %s%s" % (path[:34], v, " x%d" % n if n > 1 else ""))
 
     # 4. commit and tag metadata
-    who = collections.Counter(git("log", "--all", "--format=%an <%ae> | %cn <%ce>").splitlines())
+    who = collections.Counter(git("log", span, "--format=%an <%ae> | %cn <%ce>").splitlines())
     print("\n4. authors | committers:", dict(who))
-    trailers = collections.Counter(re.findall(r"(?im)^co-authored-by: *(.+)$", git("log", "--all", "--format=%B")))
+    trailers = collections.Counter(re.findall(r"(?im)^co-authored-by: *(.+)$", git("log", span, "--format=%B")))
     print("   co-authors in messages:", dict(trailers))
     hits = []
 
@@ -259,7 +267,7 @@ def main():
                 hits.append((where, "word: " + w, ""))
                 scan.word_hits[w] += n
 
-    for chunk in git("log", "--all", "--format=%H%x00%B%x01").split("\x01"):
+    for chunk in git("log", span, "--format=%H%x00%B%x01").split("\x01"):
         if "\x00" not in chunk:
             continue
         h, body = chunk.strip().split("\x00", 1)
@@ -282,7 +290,8 @@ def main():
     print("   in tags:", [x for x in hits if x[0].startswith("tag ")][:20] or "nothing")
     print("\nwords searched: %d (hits: %s)" % (len(words), ", ".join("%s %d" % (w, scan.word_hits[w]) for w in words)
                                                 or "no word was given"))
+    return 1 if a.range and any(scan.word_hits.values()) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -66,7 +66,8 @@ exits 0 when it is. What the emulation distorts: `docs/deadline.md`, A weak lapt
 - What a saved walled page gives from the web archive: `python -X utf8 tools/wall_archive.py [DIR ...]`. Whether a copy
   that reads holds the page's text is judged by reading it.
 - Before something could go public: `python -X utf8 tools/leak_scan.py --words-file FILE`, FILE outside the repository,
-  one word a line that must not be published. An empty or wrong FILE shows in the report's first and last lines.
+  one word a line that must not be published. An empty or wrong FILE shows in the report's first and last lines. The
+  whole history takes minutes; before a push `--range origin/dev..HEAD` takes seconds.
 - The MCP server by hand: `python -X utf8 tools/mcpcall.py [SKILL_DIR] '[["read_url", {"url": "..."}]]' [--init]`.
 
 ## The probes: what a harness shows, and what it counts
