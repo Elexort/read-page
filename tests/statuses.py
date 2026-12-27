@@ -756,7 +756,7 @@ try:
               not quiet, str(quiet))
         # a redirect to another page of the site: said beside the final address, and that address finds the same copy
         # (neon.com's free-tier went to /plans, and a continuation of /plans read the page again)
-        first = run_read(rs.url("/docs/a"), env=NO_BROWSER, own_dir=False)
+        first = run_read(rs.url("/docs/a"), env=NO_BROWSER)
         url_line = next((ln for ln in first.text.split("\n") if ln.startswith("url: ")), "")
         check("a redirect to another page: the url: line says where from",
               url_line == "url: %s (redirected from /docs/a)" % rs.url("/docs/b"), url_line[:120])
@@ -765,8 +765,8 @@ try:
               again.manifest.get("cache") == "hit" and "redirected from" not in again.text,
               "%s | %s" % (again.manifest.get("cache"), again.text.split("\n")[0][:80]))
         # a cache of its own: the read above put /docs/b's copy into the first one's
-        first2 = run_read(rs.url("/docs/a"), env=NO_BROWSER, own_dir=False)
-        cont = run_read(rs.url("/docs/b"), "--from", "2", env=NO_BROWSER, reuse=first2, own_dir=False)
+        first2 = run_read(rs.url("/docs/a"), env=NO_BROWSER)
+        cont = run_read(rs.url("/docs/b"), "--from", "2", env=NO_BROWSER, reuse=first2)
         check("... and so does a continuation of the final address: no \"read again\" note",
               "read again" not in cont.text and "HOME-PAGE" in cont.text, cont.text[:160])
         # the final address's copy shared its files with the address asked's (linked): a --refresh of the one rewrote
@@ -774,10 +774,10 @@ try:
         v1 = home.replace(b"HOME-PAGE", b"VERSION-ONE")
         rs.routes["/docs/c"] = (301, {"Location": "/docs/d"}, b"")
         rs.routes["/docs/d"] = (200, H, v1)
-        first3 = run_read(rs.url("/docs/c"), env=NO_BROWSER, own_dir=False)
+        first3 = run_read(rs.url("/docs/c"), env=NO_BROWSER)
         rs.routes["/docs/d"] = (200, H, home.replace(b"HOME-PAGE", b"VERSION-TWO " * 40))
-        run_read(rs.url("/docs/c"), "--refresh", env=NO_BROWSER, reuse=first3, own_dir=False)
-        again3 = run_read(rs.url("/docs/d"), env=NO_BROWSER, reuse=first3, own_dir=False)
+        run_read(rs.url("/docs/c"), "--refresh", env=NO_BROWSER, reuse=first3)
+        again3 = run_read(rs.url("/docs/d"), env=NO_BROWSER, reuse=first3)
         check("... and that copy is its own: a refresh of the address asked leaves it whole, its text the one its "
               "manifest describes", again3.manifest.get("cache") == "hit" and "VERSION-ONE" in again3.file("content.md")
               and "VERSION-TWO" not in again3.file("content.md"),
@@ -1031,7 +1031,7 @@ try:
         out = io.StringIO()
         old, sys.stdout = sys.stdout, out
         try:
-            mod.main([s.public.url("/404"), "--allow-external", "--json", "--dir", mkdtemp(prefix="rp-a8-")])
+            mod.main([s.public.url("/404"), "--allow-external", "--json"])
         finally:
             sys.stdout = old
         m = json.loads(out.getvalue() or "{}")
@@ -1093,7 +1093,7 @@ try:
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main([s.public.url("/gallery"), "--json", "--refresh", "--dir", mkdtemp(prefix="rp-a9-")])
+        mod.main([s.public.url("/gallery"), "--json", "--refresh"])
     finally:
         sys.stdout = old
     m = json.loads(out.getvalue() or "{}")

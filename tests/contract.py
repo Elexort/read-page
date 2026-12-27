@@ -389,12 +389,12 @@ try:
     python_name = getattr(ownenv, "python_name", None) or (lambda exe: "python")   # where ownenv has none
     # the interpreter as a shell reaches this one from this PATH: its name, its path or `py -X.Y`
     me = (getattr(ownenv, "python_command", None) or python_name)(sys.executable)
-    argv_want = me.split() + ["-X", "utf8", slashed(SCRIPT), srv.url("/long"), "--dir", slashed(first.dir), "--from",
-                              str(n), "--chars", "7900", "--file", "content.md"]
+    argv_want = me.split() + ["-X", "utf8", slashed(SCRIPT), srv.url("/long"), "--from", str(n), "--chars", "7900",
+                              "--file", "content.md"]
     check("next: two lines - where it goes on, then the command that reads on, alone and literal",
           last_rows(first.text, 2) == ["── next: line %d of %d ──" % (n, len(saved)),
-                                       '%s -X utf8 "%s" "%s" --dir "%s" --from %d --chars 7900 --file content.md' % (
-                                           me, slashed(SCRIPT), srv.url("/long"), slashed(first.dir), n)],
+                                       '%s -X utf8 "%s" "%s" --from %d --chars 7900 --file content.md' % (
+                                           me, slashed(SCRIPT), srv.url("/long"), n)],
           str(last_rows(first.text, 2))[:200])
     for name, argv in (("as bash splits it", shlex.split(line)), ("as Windows splits it", split_windows(line))):
         check("... split %s: the interpreter, -X utf8, the script, the address, the flags" % name, argv == argv_want,
@@ -417,7 +417,7 @@ try:
                     "--screenshots", "0")
     k_argv = shlex.split(last_rows(kept.text, 1)[0])
     check("... it keeps the flags that matter if the page is read again, and drops --refresh and the rest",
-          [a for a in k_argv if a.startswith("--") and a not in ("--dir", "--from", "--chars", "--file")]
+          [a for a in k_argv if a.startswith("--") and a not in ("--from", "--chars", "--file")]
           == ["--allow-external", "--deny-images", "--download"], str(k_argv[5:])[:140])
     named = run_read(srv.url("/long"), env={"READ_PAGE_PYTHON_NAME": "python3.99"})
     check("... the interpreter as the first process names it, which it hands on to the environment's child",
@@ -492,14 +492,14 @@ try:
                                                 "the same command with --from %d --chars 7900 --file content.md" % n_d],
           str(last_rows(dollar.text, 1))[:120])
     # an address whose escapes alone stand in the way (cmd reads % inside double quotes) got the words: every page of a
-    # Wikipedia outside English as a browser copies it, a query with a space. The command names its IRI and the page's
-    # folder, and the continuation is the saved copy's, by its folder, in every shell
+    # Wikipedia outside English as a browser copies it, a query with a space. The command names its IRI, which has
+    # the same folder, and the continuation is the saved copy's in every shell
     for path, iri_path in (("/pct/%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0", "/pct/Москва"), ("/q?s=a%20b", "/q?s=a b")):
-        enc = run_read(srv.url(path), own_dir=False)
+        enc = run_read(srv.url(path))
         e_line = last_rows(enc.text, 1)[0]
         n_e = next_line(enc.text)
-        check("an address with escapes (%s): its IRI and the page's folder in the command, not the words" % path,
-              bool(n_e) and ('"%s"' % srv.url(iri_path)) in e_line and (' --dir "%s"' % slashed(enc.dir)) in e_line
+        check("an address with escapes (%s): its IRI in the command, not the words" % path,
+              bool(n_e) and ('"%s"' % srv.url(iri_path)) in e_line and "--dir" not in e_line
               and "%" not in e_line, e_line[:120])
         if not path.startswith("/pct/"):
             continue
@@ -640,8 +640,8 @@ try:
               "improve": [{"what": "tables", "fix": "z " * 140}]}
 
     def deep_hint(k, total, view):
-        return '── next: line %d of %d ──\npython -X utf8 "%s/readpage.py" "%s" --dir "%s" --from %d --chars %d ' \
-               '--file %s' % (k, total, deep, m_deep["url"]["requested"], deep, k, 7000, view)
+        return '── next: line %d of %d ──\npython -X utf8 "%s/readpage.py" "%s" --from %d --chars %d ' \
+               '--file %s' % (k, total, deep, m_deep["url"]["requested"], k, 7000, view)
     at_min, k_min = [], 1
     while k_min and len(at_min) < 40:
         said_min, k_min = answer.render(m_deep, cjk_long, "content.md", k_min, deep_hint,
@@ -898,22 +898,22 @@ try:
           again.rc == 0 and "── content.md: from line 40 of " in again.text
           and "\nnote: the page was read again" in again.text, first_line(again)[:80])
 
-    # the 15 minutes: counted from the read or a 304, never from showing a copy (no --dir, as an agent runs it)
+    # the 15 minutes: counted from the read or a 304, never from showing a copy
     def stamp(r):
         return (r.manifest or {}).get("_cached_at") or 0
 
-    a = run_read(srv.url("/v"), own_dir=False)
-    b = run_read(srv.url("/v"), own_dir=False, reuse=a)
+    a = run_read(srv.url("/v"))
+    b = run_read(srv.url("/v"), reuse=a)
     check("a repeat within 15 minutes is the saved copy and keeps its age",
           "from cache" in first_line(b) and stamp(b) == stamp(a) > 0, "%s -> %s" % (stamp(a), stamp(b)))
-    c = run_read(srv.url("/v"), "--from", "2", own_dir=False, reuse=a)
+    c = run_read(srv.url("/v"), "--from", "2", reuse=a)
     check("a --from block keeps the age too", stamp(c) == stamp(a), "%s -> %s" % (stamp(a), stamp(c)))
-    d = run_read(srv.url("/v"), "--refresh", own_dir=False, reuse=a)
+    d = run_read(srv.url("/v"), "--refresh", reuse=a)
     check("--refresh, page unchanged: a 304 and the 15 minutes start again",
           "from cache, revalidated" in first_line(d) and stamp(d) > stamp(a) and VERSIONED.asked[-1] == '"v1"',
           "%s; asked with %r" % (first_line(d)[:60], VERSIONED.asked[-1]))
     VERSIONED.version = 2
-    e = run_read(srv.url("/v"), "--refresh", own_dir=False, reuse=a)
+    e = run_read(srv.url("/v"), "--refresh", reuse=a)
     check("--refresh, page changed: read again, the new text, a new age",
           "VERSION-2" in e.file("content.md") and "from cache" not in first_line(e) and stamp(e) > stamp(d),
           first_line(e)[:60])
@@ -923,7 +923,7 @@ try:
     with open(os.path.join(e.dir, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(m, fh)
     asked = len(VERSIONED.asked)
-    f = run_read(srv.url("/v"), own_dir=False, reuse=a)
+    f = run_read(srv.url("/v"), reuse=a)
     check("older than 15 minutes: the page is read again", len(VERSIONED.asked) > asked
           and "from cache" not in first_line(f) and stamp(f) > stamp(e), first_line(f)[:60])
 
@@ -973,12 +973,12 @@ try:
           str(ignored)[:120])
     r = run_read("ftp://example.com/file.txt")
     check("not an http(s) URL: exit 2 and the reason on stderr", r.rc == 2 and b"http(s)" in r.err, r.err[:80])
-    blocker = tempfile.NamedTemporaryFile(delete=False)
-    blocker.close()
-    r = run_read(srv.url("/short"), "--dir", blocker.name)      # a file where the folder should be
+    blocked = mkdtemp(prefix="rp-crash-")
+    with open(os.path.join(blocked, "pages"), "w"):             # a file where the cache's folder of pages should be
+        pass
+    r = run_read(srv.url("/short"), env={"READ_PAGE_CACHE": blocked})
     check("a crash is exit 1 with the reason on stdout", r.rc == 1 and r.text.startswith("read-page · error · internal error"),
           "rc=%d %s" % (r.rc, r.text[:80]))
-    os.unlink(blocker.name)
 
     # no line longer than a reader shows (2 000 with "\r\n"), and nothing lost on the way
     r = run_read(srv.url("/oneline"))
@@ -1200,7 +1200,7 @@ try:
           m_tops == [["── content.md: from line 1 of %d ──" % n_long], ["── content.md: from line %d of %d ──" % (n, n_long)]],
           str(m_tops)[:160])
     rp = mcp_server.readpage
-    ns = argparse.Namespace(url="https://example.com/a", target="https://example.com/a", dir="", allow_external=True,
+    ns = argparse.Namespace(url="https://example.com/a", target="https://example.com/a", allow_external=True,
                             force_external=True, alternate=True, deny_images=True, download=True, refresh=True,
                             clear_cookies=True, screenshots="2", ocr=3, json=True)
     cmd = rp.cli_command(ns, 12, 20000, "page.md") if hasattr(rp, "cli_command") else ""

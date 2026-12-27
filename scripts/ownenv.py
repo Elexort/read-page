@@ -296,7 +296,7 @@ def fs_path(s):
     """The other way: a path given as text - the `dir` of an answer, an MCP client's argument - as this process
     names it. It is taken only when it is there (a path that is there already, or none, comes back as it is): the
     text written in the locale's code set, then in UTF-8. A folder a process in UTF-8 mode made - the reader's child,
-    which the MCP server always starts with -X utf8; a --dir - has its name's UTF-8 bytes, and `shown` names it by them
+    which the MCP server always starts with -X utf8 - has its name's UTF-8 bytes, and `shown` names it by them
     when the code set does not read them: a server with no UTF-8 mode under zh_CN.GBK took that name back in GBK, a
     folder that is not there, and answered an empty text, then "dir is not a directory"."""
     cs = fs_codeset()

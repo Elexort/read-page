@@ -23,8 +23,6 @@ folders, and every variable whose name holds KEY, TOKEN, SECRET, PASSWORD or CRE
 any file of the machine: a rule for any argument would undo the rest.
 
 Traps in reading a run:
-- The skill's `next:` carries `--dir` for an address typed with %-escapes, and the sandbox refuses every `--dir`: the
-  agent then reads on with Read. Count that refusal as the sandbox's.
 - "There is none", from an agent asked to quote what it was given, proves nothing. To see what reaches a model, put a
   codeword into the text and ask for it.
 

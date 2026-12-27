@@ -4,12 +4,12 @@
 usage: python -X utf8 readpage.py URL [--allow-external] [--force-external] [--alternate]
                                    [--download] [--deny-images] [--screenshots [N]]
                                    [--refresh] [--clear-cookies] [--file content.md|page.md]
-                                   [--from N] [--chars C] [--json] [--dir DIR] [--caps]
+                                   [--from N] [--chars C] [--json] [--caps]
 
 Prints the answer (a header, then the text: whole when it fits the output budget - 7 900 characters,
 or C with --chars C -, else an outline, the first block and the line to go on from with --from); --json prints the manifest
 instead. Writes content.md, page.md, the raw response and manifest.json into the working
-folder (the per-URL cache entry, or --dir). Never returns a partial page
+folder (the per-URL cache entry). Never returns a partial page
 silently: it reports which engine produced the text, whether it may be only a fragment of the
 page, and what to try next.
 
@@ -1571,20 +1571,27 @@ def mode_key(allow_external=False, alternate=False, download=False, shots=0):
                             "d" if download else "-", "s%d" % shots if shots else "-")
 
 
+_ESCAPES = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
+
+
+def address_key(url):
+    """The address as a server is asked for it, its escapes in one case: the same for `/wiki/%e5%af%9b` and `/wiki/寛`,
+    which are one request. What only looks alike stays apart, for a server may tell it apart: `%2F` and `/`, `%3F` and
+    `?`, `+` and `%20` in a query."""
+    return _ESCAPES.sub(lambda m: m.group(0).upper(), intl.iri_to_uri(url))
+
+
 def page_dir(url):
     """pages/<host>-<key>: the pages of one site are found by their name, so a
-    picture one of them downloaded is linked, not fetched again."""
-    key = hashlib.sha1((url + "|" + str(BUILD)).encode()).hexdigest()[:16]
+    picture one of them downloaded is linked, not fetched again. An address and its own IRI are one page
+    (address_key), so the command under next: may name either."""
+    key = hashlib.sha1((address_key(url) + "|" + str(BUILD)).encode()).hexdigest()[:16]
     return os.path.join(cache_root(), "pages", pictures.folder_prefix(host_of(url)) + "-" + key)
 
 
-# outline.tsv and parts/ are 0.4 files: no longer written, still ours to clear from an old folder
-ARTEFACTS = ("content.md", "page.md", "manifest.json", "outline.tsv", "img", "parts", "shots",
-             "cookies.jar")
-
-
 def prune_unreferenced(workdir, manifest):
-    """After a re-read: delete our own files that the new manifest no longer references."""
+    """After a re-read: delete our own files that the new manifest no longer references. By the look of a name, so only
+    in a page's folder of the cache, where every file is a read's: `workdir` is never a folder of the user's."""
     keep = {"manifest.json", "content.md", "page.md"}
     for p in (manifest.get("files") or {}).values():
         # a list too: a scan's pages (page-01.png ...) went at every read of a file on this machine, which is a
@@ -1597,24 +1604,42 @@ def prune_unreferenced(workdir, manifest):
             keep.add(e["file"].replace("/", os.sep))
     for name in os.listdir(workdir):
         p = os.path.join(workdir, name)
-        # never guess by a `raw.*` mask: a user's own raw.txt is not ours to delete
-        ours = (name.startswith("page-") or name in ("outline.tsv", "_pdf.txt", "_doc.md")
-                or name.endswith(".part"))
+        ours = name.startswith("page-") or name in ("_pdf.txt", "_doc.md")
         if os.path.isfile(p) and ours and name not in keep and within(workdir, p):
             try:
                 os.unlink(p)
             except OSError:
                 pass
-    for sub in ("img", "parts"):
-        d = os.path.join(workdir, sub)
-        if not os.path.isdir(d):
-            continue
-        for name in os.listdir(d):
-            rel = (sub + "/" + name).replace("/", os.sep)
-            if rel in keep:
-                continue
+    img = os.path.join(workdir, "img")
+    for name in (os.listdir(img) if os.path.isdir(img) else []):
+        p = os.path.join(img, name)
+        # a .part is another read's at work, or dead_parts()' to take
+        if (os.path.join("img", name) not in keep and not name.endswith(".part")
+                and os.path.isfile(p) and within(workdir, p)):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
+
+_PART_PID = re.compile(r"\.(\d+)\.part$")
+
+
+def part_name(dest):
+    """The name a file of a page's folder has while it is written: it carries this process, so that a second read of
+    the page tells a file at work from a dead read's (dead_parts)."""
+    return "%s.%d.part" % (dest, os.getpid())
+
+
+def dead_parts(workdir):
+    """Delete what reads that were killed left half written in a page's folder. Two reads of one page can meet - one
+    that waited PAGE_LOCK_SECONDS goes on without the lock -, so a living process's file stays."""
+    for sub in ("", "img"):
+        d = os.path.join(workdir, sub) if sub else workdir
+        for name in (os.listdir(d) if os.path.isdir(d) else []):
+            m = _PART_PID.search(name)
             p = os.path.join(d, name)
-            if os.path.isfile(p) and within(workdir, p):
+            if name.endswith(".part") and within(workdir, p) and not (m and hostmem.alive(int(m.group(1)))):
                 try:
                     os.unlink(p)
                 except OSError:
@@ -1701,44 +1726,6 @@ def within(root, path):
         return False
 
 
-def reset_dir(workdir):
-    """Nothing calls this.
-
-    Only files this skill wrote are removed. A previous manifest names them; without one, only
-    the well-known artefact names go. `--dir` may point at a real folder with the user's own
-    `raw.txt` in it - that file is not ours and stays.
-    """
-    ours = set()
-    try:
-        old = json.load(open(os.path.join(workdir, "manifest.json"), encoding="utf-8"))
-        for p in (old.get("files") or {}).values():
-            if isinstance(p, str):
-                ours.add(os.path.basename(p))
-        for e in (old.get("images") or []):
-            if isinstance(e, dict) and e.get("file"):
-                ours.add(os.path.basename(e["file"]))
-        if isinstance(old.get("_raw_name"), str):
-            ours.add(os.path.basename(old["_raw_name"]))
-    except Exception:                                          # noqa: BLE001
-        pass
-    for name in ARTEFACTS:
-        p = os.path.join(workdir, name)
-        if os.path.isdir(p):
-            shutil.rmtree(p, ignore_errors=True)
-        elif os.path.exists(p):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
-    for name in list(ours) + ["_pdf.txt", "_doc.md"]:
-        p = os.path.join(workdir, name)
-        if os.path.isfile(p) and within(workdir, p):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
-
-
 # what a repeat within 15 minutes may be served from the cache: real answers only. A network
 # failure, a wall (often a rate limit), an error page or a stub may be gone a minute later
 CACHED_STATUSES = ("ok", "media_only", "not_found", "login_required")
@@ -1774,6 +1761,11 @@ def cached(url, refresh):
         return None
 
 
+def asked_as(manifest, url):
+    """A saved copy found under another spelling of its address (page_dir): `url.requested` is what this call asked."""
+    manifest["url"] = dict(manifest.get("url") or {}, requested=url)
+
+
 def stamp_read(manifest):
     """The 15 minutes count from the read or a 304, not from the last time a copy was shown: a
     cached answer, a --from block or a picture top-up must not keep an old copy fresh forever."""
@@ -1784,50 +1776,22 @@ def stamp_read(manifest):
 def store_cache(workdir, manifest, url):
     """Keep the artifacts for 15 minutes so a follow-up call (another question) is free."""
     asked_into(manifest)                    # whoever got the address is in the copy kept too
-    d = page_dir(url)
     try:
-        os.makedirs(d, exist_ok=True)
-        prune_cache(os.path.dirname(d))
-        same = os.path.normcase(os.path.abspath(workdir)) == os.path.normcase(os.path.abspath(d))
+        os.makedirs(workdir, exist_ok=True)
+        prune_cache(os.path.dirname(workdir))
         rel = {}
         for k, p in (manifest.get("files") or {}).items():
             if isinstance(p, list):
                 # a list - a scan's pages, the screenshots in shots/ - each by its place in the folder (the list
                 # stopped the whole step with a TypeError: nothing was kept)
-                kept = []
-                for x in p:
-                    r = _cache_rel(workdir, x)
-                    if r and not same:
-                        os.makedirs(os.path.dirname(os.path.join(d, r)), exist_ok=True)
-                        shutil.copyfile(x, os.path.join(d, r))
-                    if r:
-                        kept.append(r)
-                rel[k] = kept
-                continue
-            if p and os.path.isfile(p):
-                base = os.path.basename(p)
-                if not same:
-                    shutil.copyfile(p, os.path.join(d, base))
-                rel[k] = base
-        img = os.path.join(workdir, "img")
-        if os.path.isdir(img) and not same:
-            # hardlink when the cache and the workdir share a volume: a picture-heavy page copies
-            # tens of megabytes, and the copy alone was 3-4 s of the answer (tomsguide, 30.10)
-            dest = os.path.join(d, "img")
-            os.makedirs(dest, exist_ok=True)
-            for name in os.listdir(img):
-                src_p, dst_p = os.path.join(img, name), os.path.join(dest, name)
-                if os.path.exists(dst_p):
-                    continue
-                try:
-                    os.link(src_p, dst_p)
-                except OSError:
-                    shutil.copyfile(src_p, dst_p)
+                rel[k] = [r for r in (_cache_rel(workdir, x) for x in p) if r]
+            elif p and os.path.isfile(p):
+                rel[k] = os.path.basename(p)
         manifest["_files"] = rel
         manifest["_raw_name"] = rel.get("raw", "raw.bin")
         stamp_read(manifest)
-        write_manifest(os.path.join(d, "manifest.json"), manifest)
-        store_final(d, manifest, url)
+        write_manifest(os.path.join(workdir, "manifest.json"), manifest)
+        store_final(workdir, manifest, url)
     except Exception as _dbg_e:                                         # noqa: BLE001
         debuglog.exc("cache write", _dbg_e)
 
@@ -2261,47 +2225,14 @@ def shown_paths(m):
 
 def clear_text_artifacts(workdir):
     """A re-read in the same folder: the old text must not survive, the files may."""
-    for name in ("content.md", "page.md", "outline.tsv"):
+    for name in ("content.md", "page.md"):
         p = os.path.join(workdir, name)
         if os.path.isfile(p):
             try:
                 os.unlink(p)
             except OSError:
                 pass
-    shutil.rmtree(os.path.join(workdir, "parts"), ignore_errors=True)
 
-
-def materialize(src, dst):
-    """A cache hit while --dir asked for a folder: copy our artefacts there and use it."""
-    os.makedirs(dst, exist_ok=True)
-    for name in ("content.md", "page.md", "manifest.json"):
-        p = os.path.join(src, name)
-        if os.path.isfile(p):
-            try:
-                shutil.copyfile(p, os.path.join(dst, name))
-            except OSError:
-                pass
-    for name in os.listdir(src):
-        if name.startswith("raw.") or name.startswith("page-"):
-            p = os.path.join(src, name)
-            if os.path.isfile(p):
-                try:
-                    shutil.copyfile(p, os.path.join(dst, name))
-                except OSError:
-                    pass
-    for sub in ("img", "parts", "shots"):         # shots/: the screenshots, which the cache keeps too
-        s, d = os.path.join(src, sub), os.path.join(dst, sub)
-        if os.path.isdir(s):
-            os.makedirs(d, exist_ok=True)
-            for name in os.listdir(s):
-                try:
-                    shutil.copyfile(os.path.join(s, name), os.path.join(d, name))
-                except OSError:
-                    pass
-    return dst
-
-
-# ---------------------------------------------------------------- fetching
 
 def too_large_out(size, limit, what="file"):
     """A fetch result for a body over the cap: no body, both sizes, and the reason."""
@@ -2345,7 +2276,7 @@ def spool_to_file(chunks, dest_dir, keep_in_mem=None, state=None):
     only the disk has one).
     """
     keep = SPOOL_INMEM if keep_in_mem is None else keep_in_mem
-    fd, path = tempfile.mkstemp(dir=dest_dir, suffix=".part")
+    fd, path = tempfile.mkstemp(dir=dest_dir, suffix=part_name(""))
     size, head, buf, on_disk, checked = 0, b"", [], False, 0
     fh = os.fdopen(fd, "wb")
     try:
@@ -2685,7 +2616,7 @@ def read_local_file(path, workdir):
             with open(path, "rb") as fh:
                 out["body"] = fh.read()
         else:
-            spool = os.path.join(workdir, ".local.%d.part" % os.getpid())
+            spool = os.path.join(workdir, part_name(".local"))
             shutil.copyfile(path, spool)
             out["path"] = spool
         with open(path, "rb") as fh:
@@ -3021,7 +2952,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 os.makedirs(stage, exist_ok=True)
             except OSError:
                 stage = cache_root()
-            dst = os.path.join(spool_dir, "dl-" + os.path.basename(stage) + ".part")
+            dst = os.path.join(spool_dir, part_name("dl-" + os.path.basename(stage)))
             if download and disk_low(stage):
                 # below the floor nothing starts (--max-filesize needs room to give)
                 if os.path.normcase(stage) != os.path.normcase(cache_root()):
@@ -5118,7 +5049,7 @@ class _ZipOut(object):
         if sheet:
             self.strings.extend(int(m.group(1)) for m in _SHARED_CELL.finditer(data))
         if name.endswith(".rels") or name in _PACKAGE_INDEX or name == _XL_STRINGS:
-            spill = "%s.%d.part" % (self.dest, len(self.held))
+            spill = part_name("%s.%d" % (self.dest, len(self.held)))
             with open(spill, "wb") as fh:
                 fh.write(data)
             self.held.append((name, spill))
@@ -10678,14 +10609,13 @@ def save_media(f, workdir, kind):
     return take_body(f, os.path.join(workdir, server_file_name(workdir, stem, ext)))
 
 
-SERVICE_NAMES = ("content.md", "page.md", "manifest.json", "cookies.jar", "transcript.vtt",
-                 "stderr.log", "outline.tsv", "img", "shots", "parts")
+SERVICE_NAMES = ("content.md", "page.md", "manifest.json", "transcript.vtt",
+                 "stderr.log", "img", "shots")
 
 
 def server_file_name(workdir, stem, ext):
-    """A name a server chose (Content-Disposition) never replaces anything: not our own files,
-    not what the user keeps in --dir. Only our previous download of the same URL may be
-    replaced; anything else gets -2, -3 ..."""
+    """A name a server chose (Content-Disposition) never replaces another file of the page's folder. Only our
+    previous download of the same URL may be replaced; anything else gets -2, -3 ..."""
     ours = set()
     for v in (load_manifest(workdir).get("files") or {}).values():
         if isinstance(v, str):
@@ -11462,8 +11392,8 @@ def _picture_entry(n, url, alt, res, workdir, where, budget_left):
     same_file = bool(src) and os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(dest))
     k = 1
     while not same_file and os.path.exists(dest) and not _same_bytes(dest, data, src):
-        # another page read into the same --dir has its own 01-logo.png: a path an earlier
-        # answer printed keeps pointing at that picture, so this one gets -2 (the number stays)
+        # an earlier read of the page may have had another picture under this name: a path its answer
+        # printed keeps pointing at that picture, so this one gets -2 (the number stays)
         k += 1
         stem, dot_ext = os.path.splitext(pictures.file_name(n, alt, url, ext))
         rel = "%s-%d%s" % (stem, k, dot_ext)
@@ -11476,7 +11406,7 @@ def _picture_entry(n, url, alt, res, workdir, where, budget_left):
                                 != os.path.normcase(os.path.abspath(workdir))):
             e["reused"] = how                      # another page of this host had it
     else:
-        tmp = dest + ".part"
+        tmp = part_name(dest)
         with open(tmp, "wb") as fh:
             fh.write(data)
         os.replace(tmp, dest)
@@ -11677,7 +11607,7 @@ def window_pictures(workdir, manifest, url, view, start, public, chars=None, hin
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         _, nxt = answer.render(public, text, view, start or 1, hint or cli_next_for(
-            argparse.Namespace(url=url, dir=""), chars or answer.BUDGET_CHARS), **answer.limits(chars))
+            argparse.Namespace(url=url), chars or answer.BUDGET_CHARS), **answer.limits(chars))
         lines = text.split("\n")
         shown = "\n".join(lines[(start or 1) - 1:(nxt or len(lines) + 1) - 1])
         nums = {int(x) for x in re.findall(r"\[img #(\d+)", shown)} - asked
@@ -12280,7 +12210,8 @@ def main(argv=None):
     ap.add_argument("--ocr", default="", metavar="N",
                     help="print the text drawn in picture N (the number on its marker) instead of the "
                          "page's text: for a model that cannot see pictures")
-    ap.add_argument("--dir", default="")
+    # 0.5.4 and before wrote the page's files there; still known here, so that its value is not taken for the address
+    ap.add_argument("--dir", nargs="?", const="", action="append", help=argparse.SUPPRESS)
     ap.add_argument("--probe", default="", metavar="N",
                     help="for testing a harness, not for reading: print N characters of numbered lines and nothing "
                          "else, no network (what it shows of a command's output); probe:N read as an address is a "
@@ -12308,7 +12239,9 @@ def main(argv=None):
             sys.stdout.write(make(n))
             sys.stdout.flush()
             return 0
-    args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap)
+    args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap) + [
+        "--dir %s (gone: the page's files are in the folder that files: names - copy them from there)" % d[:80]
+        for d in args.dir or []]
     # a value we cannot use is left out the same way: the read goes on with the default
     view = (args.file or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)
@@ -12381,7 +12314,7 @@ def probe_page(args, n, t0):
     outline, its block, `--from`, `--chars` and a quote - so a harness's tester sees what an answer of a size
     sends. No network; the text is the same every time, so a continuation reads it from the folder."""
     url = "probe:%d" % n
-    workdir = args.dir or page_dir(url)
+    workdir = page_dir(url)
     os.makedirs(workdir, exist_ok=True)
     prev = load_manifest(workdir) or {}
     content, page = os.path.join(workdir, "content.md"), os.path.join(workdir, "page.md")
@@ -12481,12 +12414,12 @@ def read(args):
                      flags={k: (debuglog.mask_url(v) if k in ("url", "target") else v) for k, v in vars(args).items()
                             if v not in (None, False, "", 0, [])},
                      cache=cache_root(), machine=debuglog.environment())
+    workdir = page_dir(url)
     try:
-        lock_dir = args.dir or page_dir(url)
-        os.makedirs(lock_dir, exist_ok=True)
-        debuglog.bind(lock_dir, host_of(url))      # READ_PAGE_DEBUG: the log starts in the read's folder
+        os.makedirs(workdir, exist_ok=True)
+        debuglog.bind(workdir, host_of(url))       # READ_PAGE_DEBUG: the log starts in the read's folder
         t_lock = now()
-        hold_lock(os.path.join(lock_dir, ".lock"), PAGE_LOCK_SECONDS)
+        hold_lock(os.path.join(workdir, ".lock"), PAGE_LOCK_SECONDS)
         if now() - t_lock > 0.2:
             debuglog.log("decide", what="page lock", waited=round(now() - t_lock, 2),
                          why="another read of this page held its folder")
@@ -12496,21 +12429,21 @@ def read(args):
         # a continuation reads the copy the first answer came from: the page is not fetched again (only
         # the block's pictures are) and the cache does not expire, so the line numbers it was
         # given still point at the same text
-        saved = args.dir or page_dir(url)
-        prev = load_manifest(saved)
-        view = answer_view(prev, saved, args.file, True) if prev else ""
-        if prev and args.file and not os.path.isfile(os.path.join(saved, view)):
+        prev = load_manifest(workdir)
+        view = answer_view(prev, workdir, args.file, True) if prev else ""
+        if prev and args.file and not os.path.isfile(os.path.join(workdir, view)):
             # --file page.md on a read that has none (a PDF's, a document's): the read's own text goes on, said so -
             # it went to a fresh read with every flag the command carried
-            own = answer_view(prev, saved, "", True)
-            if os.path.isfile(os.path.join(saved, own)):
+            own = answer_view(prev, workdir, "", True)
+            if os.path.isfile(os.path.join(workdir, own)):
                 prev["advice"] = ("this read has no %s: its text is %s, which this answer goes on in" % (view, own)
                                   + ("; " + prev["advice"] if prev.get("advice") else ""))
                 args.file = view = own
-        if prev and os.path.isfile(os.path.join(saved, view)):
-            prev["dir"] = saved
+        if prev and os.path.isfile(os.path.join(workdir, view)):
+            prev["dir"] = workdir
             prev["cache"] = "hit"
-            return finish(saved, prev, t0, args)
+            asked_as(prev, url)
+            return finish(workdir, prev, t0, args)
         # the saved copy is gone - its folder cleared, or no read under this address: the page is read again from line
         # 1, its line numbers no longer the ones the continuation counted, and the answer says so
         args.gone_copy = ("the saved copy this continuation (--from) went on in is gone: this is a new read of the "
@@ -12565,7 +12498,7 @@ def read(args):
 
     known_images = {}
     if args.refresh:
-        prev_imgs = hit[1] if hit else load_manifest(args.dir or page_dir(url))
+        prev_imgs = hit[1] if hit else load_manifest(workdir)
         for e in (prev_imgs.get("images") or []):
             if isinstance(e, dict) and e.get("url"):
                 known_images[e["url"]] = {"etag": e.get("etag") or "",
@@ -12577,10 +12510,7 @@ def read(args):
         hit = None
     if hit:
         workdir, manifest = hit
-        if args.dir and os.path.normcase(os.path.abspath(args.dir)) != os.path.normcase(os.path.abspath(workdir)):
-            src, workdir = workdir, materialize(workdir, args.dir)     # --dir asked for a folder: honour it
-            manifest["dir"] = workdir
-            manifest["files"] = moved_files(manifest.get("files"), src, workdir)
+        asked_as(manifest, url)
         trace("cache", hit=1, dir=workdir, status=manifest.get("status"))
         manifest["elapsed_ms"] = int((now() - t0) * 1000)
         manifest["cache"] = "hit"
@@ -12604,8 +12534,7 @@ def read(args):
         # need no extractor (on one weak core it slowed yt-dlp down), nor for a local file read as text
         # (a node process for nothing); it starts later if they do
         defuddle_worker(wait=False)
-    workdir = args.dir or page_dir(url)
-    trace("dir", workdir=workdir, explicit=bool(args.dir), refresh=bool(args.refresh))
+    trace("dir", workdir=workdir, refresh=bool(args.refresh))
     os.makedirs(workdir, exist_ok=True)
     # The browser starts with the read only when it will surely be needed: a #/ route (only a
     # browser can read it), --screenshots, --alternate. Not for every read: on an emulated Celeron
@@ -12627,14 +12556,7 @@ def read(args):
         pass                               # revalidate in place; stale files are pruned at finish
     elif reread_in_place:
         clear_text_artifacts(workdir)      # new flags: new text, keep the downloaded files
-    for sub in ("", "img"):                # a killed run must not leave a .part behind
-        d = os.path.join(workdir, sub) if sub else workdir
-        for stale in (os.listdir(d) if os.path.isdir(d) else []):
-            if stale.endswith(".part") and within(workdir, os.path.join(d, stale)):
-                try:
-                    os.unlink(os.path.join(d, stale))
-                except OSError:
-                    pass
+    dead_parts(workdir)
     manifest = {
         "schema": SCHEMA,
         "generator": "read-page",
@@ -12846,7 +12768,7 @@ def read(args):
             os.unlink(f["path"])
         manifest["status"] = "error"
         manifest["signals"]["status_reason"] = cut_said(f, size)
-        manifest["advice"] = ("free some disk space and read again, or give --dir a folder on a disk with "
+        manifest["advice"] = ("free some disk space and read again, or set READ_PAGE_CACHE to a folder on a disk with "
                               "room (the cache is in %s)" % cache_root())
         manifest["elapsed_ms"] = int((now() - t0) * 1000)
         return finish(workdir, manifest, t0, args, None)
@@ -14198,10 +14120,6 @@ def _prune(node):
 
 
 def finish(workdir, manifest, t0, args=None, content_path=None):
-    try:
-        os.unlink(os.path.join(workdir, "cookies.jar"))     # a session cookie is not a result
-    except OSError:
-        pass
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
     asked_into(manifest)                    # every public service asked is in chain.tried
@@ -14231,7 +14149,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     # reads on carries it
     chars = (getattr(args, "chars", 0) or answer.BUDGET_CHARS) if args is not None else answer.BUDGET_CHARS
     size = answer.limits(chars)
-    hint = cli_next_for(args if args is not None else argparse.Namespace(url="", dir=""), chars, workdir)
+    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), chars)
     if ocr_n:
         # --ocr N answers with picture N's text: the window's other pictures are not wanted
         manifest, ocr = ocr_answer(workdir, manifest, ocr_n)
@@ -14408,19 +14326,12 @@ def in_letters(path):
     return text
 
 
-_ESCAPES = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
-
-
 def iri_form(address):
     """An address whose percent-escapes are all that stands between it and a shell (cmd reads `%` inside double quotes)
     as the IRI that asks for the very same thing: its escapes decoded - every one, else those of UTF-8 text and of a
     space alone - when intl.iri_to_uri makes the address of it again, the escapes' case aside; "" when none does
     (`%2F`, `%25`, `%22` stand for what an IRI cannot say). Every Wikipedia page outside English as
     a browser copies it, and a query with a space, got the words under next:."""
-    def same(a, b):
-        up = lambda s: _ESCAPES.sub(lambda m: m.group(0).upper(), s)       # noqa: E731
-        return up(intl.iri_to_uri(a)) == up(intl.iri_to_uri(b))
-
     def text_and_spaces(m):
         raw = urllib.parse.unquote_to_bytes(m.group(0))
         out = []
@@ -14444,49 +14355,40 @@ def iri_form(address):
     except UnicodeDecodeError:
         pass
     for form in (whole, _ESCAPES.sub(text_and_spaces, address)):
-        if form and form != address and not UNQUOTABLE.search(form) and same(form, address):
+        if form and form != address and not UNQUOTABLE.search(form) and address_key(form) == address_key(address):
             return form
     return ""
 
 
-def cli_command(args, frm, chars, view, workdir=""):
+def cli_command(args, frm, chars, view):
     """The command that reads on, to run as it is printed in bash, PowerShell 5.1 and 7 and cmd: the interpreter by
     its name, -X utf8, the script by its absolute path and the address in double quotes, the flags that matter if
-    the page is read again (CARRIED, --dir), then --from N --chars C --file F. An address whose escapes alone stand in
-    the way is named as its IRI, with `--dir` of the page's folder (`workdir`): the continuation reads the saved copy
-    by its folder, under any name of the page. An address, a folder or a script path that a shell
-    would read inside double quotes gets the words: the same command with --from N --chars C --file F."""
+    the page is read again (CARRIED), then --from N --chars C --file F. An address whose escapes alone stand in the way
+    is named as its IRI, which has the same folder (page_dir). An address or a script path that a shell would read
+    inside double quotes gets the words: the same command with --from N --chars C --file F."""
     tail = "--from %d --chars %d --file %s" % (frm, chars, view)
     target = getattr(args, "target", None)                # read() sets it; "" when no shell could name it
     if target is None:
         target = str(getattr(args, "url", "") or "").strip()
     # paths in the user's locale's letters, as the files: line has them (in_letters): under zh_CN.GBK a folder's GBK
     # bytes are lone surrogates in UTF-8 mode, which no answer prints - it stopped with an internal error
-    folder = in_letters(slashed(args.dir)) if getattr(args, "dir", "") else ""
     script = in_letters(slashed(__file__))
     python = agent_python()                               # "" when no shell could reach the interpreter by a name
-    if target and UNQUOTABLE.search(target) and (folder or workdir) and re.match(r"(?i)https?://", target):
+    if target and UNQUOTABLE.search(target) and re.match(r"(?i)https?://", target):
         # a web address alone: a file's name is its bytes, `x%20y.html` no `x y.html`
-        iri = iri_form(target)
-        here = folder or in_letters(slashed(workdir))
-        if iri and here and not UNQUOTABLE.search(here):
-            target, folder = iri, here
-    if not target or not script or not python or (getattr(args, "dir", "") and not folder) \
-            or any(UNQUOTABLE.search(x) for x in (script, target, folder)):
+        target = iri_form(target) or target
+    if not target or not script or not python or any(UNQUOTABLE.search(x) for x in (script, target)):
         return "the same command with " + tail
     flags = [flag for key, flag in CARRIED if getattr(args, key, False)]
-    if folder:
-        flags.append('--dir "%s"' % folder)
     return '%s -X utf8 "%s" "%s" %s' % (python, script, target, " ".join(flags + [tail]))
 
 
-def cli_next_for(args, chars, workdir=""):
+def cli_next_for(args, chars):
     """How a CLI answer ends while text remains (answer.render's next_hint): where it goes on, and on a line of its
     own the command that reads on, so that a model copies it whole. The file is named even when
-    it is the default: a continuation never depends on a guess. `workdir`: the page's folder, which the command
-    names for an address it gives as its IRI (cli_command)."""
+    it is the default: a continuation never depends on a guess."""
     def hint(n, total, view):
-        return "── next: line %d of %d ──\n%s" % (n, total, cli_command(args, n, chars, view, workdir))
+        return "── next: line %d of %d ──\n%s" % (n, total, cli_command(args, n, chars, view))
     return hint
 
 

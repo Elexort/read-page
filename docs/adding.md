@@ -44,8 +44,7 @@ a place on a page as a tab does; then `references/answer.md`.
 ## A file of the page's folder
 
 No one list of the files exists: `manifest["files"]` (its keys are closed in `references/manifest-schema.json`), the
-`files:` row of `answer.header()`, `materialize()` (the copy into `--dir`), `SERVICE_NAMES` (a download may not take the
-name), `prune_unreferenced()` (what a `--refresh` deletes).
+`files:` row of `answer.header()`, `SERVICE_NAMES` (a download may not take the name), `prune_unreferenced()` (what a `--refresh` deletes).
 
 ## A worker process that answers many times
 

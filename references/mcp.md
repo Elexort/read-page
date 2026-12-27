@@ -61,8 +61,8 @@ read(dir, file?, from=1, chars?, ocr?)
 - An argument outside the schema, or a value a tool cannot use (`from: -3`), does not refuse the call: it is left
   out, and the answer's `ignored:` line names it, as the CLI does with a flag that is not its own. A misspelled
   argument (`allow_externl`) is the one meant.
-- The CLI's `--dir` has no argument: a model's argument does not choose where the files are written. Nor have
-  `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's
+- No argument chooses where the files are written: always the page's folder of the cache. The CLI's flags that have no
+  argument: `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's
   yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and `--version`
   (the server's `serverInfo.version`).
 

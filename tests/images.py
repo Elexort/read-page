@@ -181,13 +181,13 @@ try:
 
     # ------------------------------------------------ --deny-images, then a read with pictures
     s.log.clear()
-    rn = run_read(s.url("/article"), "--deny-images", env={"READ_PAGE_SKIP": "browser"}, own_dir=False)
+    rn = run_read(s.url("/article"), "--deny-images", env={"READ_PAGE_SKIP": "browser"})
     nbody = rn.file("content.md")
     check("--deny-images: markers say not downloaded, nothing is fetched",
           "not downloaded" in nbody and not any(e["path"].startswith("/img/") for e in s.log)
           and not os.path.isdir(os.path.join(rn.dir, "img")), str(markers(nbody)[:1]))
     s.log.clear()
-    ra = run_read(s.url("/article"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=rn)
+    ra = run_read(s.url("/article"), env={"READ_PAGE_SKIP": "browser"}, reuse=rn)
     abody = ra.file("content.md")
     check("deny, then allow: the cached text gets its pictures, without reading the page again",
           ra.manifest.get("cache") == "hit" and gets("/article") == 0 and "img/" in abody
@@ -195,8 +195,8 @@ try:
 
     # ------------------------------------------------ storage: the host in the folder, hard links between pages
     s.log.clear()
-    r1 = run_read(s.url("/article"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False)
-    r2 = run_read(s.url("/second"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=r1)
+    r1 = run_read(s.url("/article"), env={"READ_PAGE_SKIP": "browser"})
+    r2 = run_read(s.url("/second"), env={"READ_PAGE_SKIP": "browser"}, reuse=r1)
     pages_root = os.path.join(r1.root, "cache", "pages")
     names = sorted(n for n in os.listdir(pages_root) if os.path.isfile(os.path.join(pages_root, n, "manifest.json"))) \
         if os.path.isdir(pages_root) else []
@@ -237,14 +237,14 @@ try:
     spec.loader.exec_module(rp)
     reader_md = "# Walled\n\nREADER-PARA " + EN * 3 + "\n\n![Reader chart](%s)\n\n" % s.url("/img/photo.png") + EN
     rp.external_read = lambda url, c, refresh=False: (reader_md, "reader:jina", 200, "")
-    out_dir = os.path.join(r1.root, "reader-out")
     buf, old = io.StringIO(), sys.stdout
     sys.stdout = buf
     try:
-        rp.main([s.url("/walled"), "--allow-external", "--json", "--dir", out_dir])
+        rp.main([s.url("/walled"), "--allow-external", "--json"])
     finally:
         sys.stdout = old
     rm = json.loads(buf.getvalue() or "{}")
+    out_dir = rm.get("dir") or ""
     rbody = open(os.path.join(out_dir, "content.md"), encoding="utf-8").read() if os.path.isfile(
         os.path.join(out_dir, "content.md")) else ""
     check("a reader's pictures are downloaded and marked like any other",
@@ -296,7 +296,7 @@ try:
                      "/w/top.png": (200, PNG_H, png(60, 40)), "/w/bottom.png": (200, PNG_H, png(60, 40, (0, 120, 0))),
                      "/w/slow.png": slow_png})
     s.log.clear()
-    rl = run_read(s.url("/long"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False)
+    rl = run_read(s.url("/long"), env={"READ_PAGE_SKIP": "browser"})
     imgs = {e.get("alt"): e for e in rl.manifest.get("images") or []}
     lbody = rl.file("content.md")
     check("the first answer downloads its window's pictures, not the page's last one",
@@ -312,7 +312,7 @@ try:
           str(imgs.get("Slow chart")))
     n_lines = len(lbody.split("\n"))
     rc2 = run_read(s.url("/long"), "--from", str(bottom.get("line") or 1), env={"READ_PAGE_SKIP": "browser"},
-                   own_dir=False, reuse=rl)
+                   reuse=rl)
     imgs2 = {e.get("alt"): e for e in rc2.manifest.get("images") or []}
     cbody = rc2.file("content.md")
     check("a continuation downloads the pictures of the lines it prints, in place",
@@ -320,7 +320,7 @@ try:
           and (imgs2["Bottom chart"]["file"] in cbody.split("\n")[bottom["line"] - 1])
           and len(cbody.split("\n")) == n_lines,
           "bottom GETs %d, lines %d -> %d" % (gets("/w/bottom.png"), n_lines, len(cbody.split("\n"))))
-    rc3 = run_read(s.url("/long"), "--from", "1", env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=rl)
+    rc3 = run_read(s.url("/long"), "--from", "1", env={"READ_PAGE_SKIP": "browser"}, reuse=rl)
     imgs3 = {e.get("alt"): e for e in rc3.manifest.get("images") or []}
     check("printed again, a picture the 6 s phase cut is fetched again",
           (imgs3.get("Slow chart") or {}).get("file") and len(slow_hits) >= 2,
@@ -335,10 +335,10 @@ try:
     s.routes.update({"/busy": (200, HTML_H, busy_page.encode("utf-8")),
                      "/w/busy.png": (503, {"Content-Type": "text/plain"}, b"busy")})
     s.log.clear()
-    rb1 = run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False)
+    rb1 = run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"})
     busy = next((e for e in rb1.manifest.get("images") or [] if e.get("alt") == "Busy chart"), {})
     first_gets = gets("/w/busy.png")
-    rb2 = run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=rb1)
+    rb2 = run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, reuse=rb1)
     check("a picture that just failed is not asked again by the next answer from the cache",
           first_gets >= 1 and not busy.get("file") and busy.get("why") == "503" and gets("/w/busy.png") == first_gets
           and "from cache" in rb2.text.split("\n")[0],
@@ -351,9 +351,9 @@ try:
             e["failed_at"] -= 120                    # two minutes later
     with open(mpath, "w", encoding="utf-8") as fh:
         json.dump(mb, fh)
-    run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=rb1)
+    run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, reuse=rb1)
     later_gets = gets("/w/busy.png")
-    run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, own_dir=False, reuse=rb1)
+    run_read(s.url("/busy"), env={"READ_PAGE_SKIP": "browser"}, reuse=rb1)
     check("printed later, it is asked once more, and then never again",
           later_gets > first_gets and gets("/w/busy.png") == later_gets,
           "first %d, later %d, last %d" % (first_gets, later_gets, gets("/w/busy.png")))

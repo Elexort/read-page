@@ -500,7 +500,6 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | `--screenshots [N]` | the first N screens of a 1280×784 window (default 2), two glued into one 1280×1568 picture |
 | `--refresh` | ignore the 15-minute cache and revalidate with `ETag`/`Last-Modified` |
 | `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours) |
-| `--dir DIR` | write into this folder, a new or an empty one, instead of the cache entry |
 | `--caps` | the same machine facts as the setup report, as JSON, with the environment in use |
 | `--setup` | install every engine into the skill's own environment, or bring it up to date ([Engines](#engines)) |
 | `--ocr-langs eng+hin` | with `--setup`: the OCR packs to fetch besides the fourteen it fetches for everyone and the user's own languages; kept for the next `--setup` |

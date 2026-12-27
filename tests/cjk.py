@@ -47,7 +47,7 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, SCRIPTS)
 MCP = os.path.join(SCRIPTS, "mcp_server.py")
 
-from harness import PUBLIC, SCRIPT, Checks, reader_keys, serve, mkdtemp                 # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, page_folder, reader_keys, serve, mkdtemp    # noqa: E402
 
 check = Checks()
 for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
@@ -255,17 +255,17 @@ def html(body, title="测试", extra=""):
 
 
 def cli(url, *flags, env=None, root=None, timeout=240):
-    """One CLI read into a folder of its own; (rc, stdout bytes, manifest dict, folder)."""
+    """One CLI read with a cache of its own, under `root`; (rc, stdout bytes, manifest dict, the page's folder)."""
     root = root or mkdtemp(prefix="rp-cjk-run-", dir=ROOT)
-    out = os.path.join(root, "out")
     e = dict(os.environ)
     e["READ_PAGE_CACHE"] = os.path.join(root, "cache")
     e["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
     e["READ_PAGE_SKIP"] = ",".join(x for x in (e.get("READ_PAGE_SKIP", "").split(",") + ["env"]) if x)
     reader_keys.drop(e)
     e.update(env or {})
-    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url, "--dir", out] + list(flags),
+    p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, url] + list(flags),
                        capture_output=True, timeout=timeout, env=e)
+    out = page_folder(e["READ_PAGE_CACHE"], url)
     man = {}
     mp = os.path.join(out, "manifest.json")
     if os.path.isfile(mp):
@@ -332,9 +332,10 @@ try:
     first = out.decode("utf-8", "replace").split("\n")[0]
     check("CLI: an undeclared Hebrew text is read right, or its first line says the reading is doubtful",
           "ירושלים" in content(folder) or "doubtful" in first, "%s | %s" % ((man.get("url") or {}).get("charset"), first[:100]))
-    # the command under next: of an answer read into a folder named in Chinese names it as the files: line does, in the
+    # an answer read with the cache in a folder named in Chinese names the page's folder on its files: line in the
     # locale's letters - under zh_CN.GBK its GBK bytes are lone surrogates in UTF-8 mode, which the answer could not
-    # print: it stopped with an internal error - and a shell of the locale runs it as printed.
+    # print: it stopped with an internal error - and a shell of the locale runs the command under next: as printed,
+    # which names the address alone and finds the saved copy.
     # The text is a file of 300 lines, each its own, so that it takes several blocks whatever reads it: a page of one
     # paragraph again and again came as 3 lines through trafilatura, which drops repeats, and had no next: line on CI
     import ownenv as ownenv_zh                                 # noqa: E402
@@ -347,11 +348,11 @@ try:
     rows_zh = out.decode("utf-8", "replace").rstrip("\n").split("\n")
     files_zh = next((ln[len("files: "):ln.rindex(" (")] for ln in rows_zh if ln.startswith("files: ") and " (" in ln), "")
     argv_zh = shlex.split(rows_zh[-1]) if len(rows_zh) > 1 and rows_zh[-2].startswith("── next: line ") else []
-    dir_zh = argv_zh[argv_zh.index("--dir") + 1] if "--dir" in argv_zh else ""
-    check("CLI: read into a folder named in Chinese, the command under next: names it as the files: line does",
-          rc == 0 and dir_zh and dir_zh == (files_zh.replace("\\", "/") if os.name == "nt" else files_zh)
-          and not any("\ud800" <= c <= "\udfff" for c in rows_zh[-1]),
-          "rc %s, %r | %s" % (rc, dir_zh[-24:], rows_zh[0][:60]))
+    check("CLI: read with the cache in a folder named in Chinese, the files: line names the page's folder, and the "
+          "command under next: can be printed",
+          rc == 0 and argv_zh and folder and os.path.normcase(os.path.normpath(files_zh)) == os.path.normcase(folder)
+          and not any("\ud800" <= c <= "\udfff" for c in files_zh + rows_zh[-1]),
+          "rc %s, %r | %s" % (rc, files_zh[-32:], rows_zh[0][:60]))
     n_zh = int(re.match(r"── next: line (\d+)", rows_zh[-2]).group(1)) if argv_zh else 0
     e_zh = dict(os.environ, READ_PAGE_CACHE=os.path.join(zh_root, "cache"), READ_PAGE_TEST_PUBLIC_HOST=PUBLIC,
                 PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
@@ -1735,10 +1736,11 @@ try:
     answers = os.path.join(home, "答案")
     os.makedirs(answers, exist_ok=True)
     rc, out, man, folder = cli(hsrv.url("/gbk"), env=env, root=answers)
-    check("a Chinese home, cache and answer folder: a GBK page is read, the files are there",
+    check("a Chinese home and cache folder: a GBK page is read, the files are there",
           man.get("status") == "ok" and "中华人民共和国" in content(folder) and os.path.isfile(os.path.join(folder, "page.md")),
           "%s rc=%s %s" % (man.get("status"), rc, out[-120:].decode("utf-8", "replace")))
-    rc, out, man, folder = cli(hsrv.url("/doc"), "--download", env=env, root=answers)
+    rc, out, man, folder = cli(hsrv.url("/doc"), "--download", root=answers,         # and a cache under 答案
+                               env=dict(env, READ_PAGE_CACHE=os.path.join(answers, "cache")))
     got = [e.get("file") for e in man.get("images") or []]
     check("... and a picture lands in it", bool(got) and all(os.path.isfile(os.path.join(folder, g)) for g in got if g),
           str(got))
@@ -1757,20 +1759,22 @@ LORE = ("Page %d of a report kept in a folder whose name is written in another c
         "it through a name of its own, and the text, the pictures of its pages and its manifest all come back. ")
 
 
-def bytes_read(target, out, *flags, env_extra=None):
-    """One read of `target` into `out`, both bytes: (rc, stdout, the manifest written in `out`, or {})."""
-    e = dict(os.environ, READ_PAGE_CACHE=os.path.join(ROOT, "cache-9b"), READ_PAGE_TEST_PUBLIC_HOST=PUBLIC)
+def bytes_read(target, cache, *flags, env_extra=None):
+    """One read of `target` with its cache in `cache`, both bytes: (rc, stdout, the manifest of the page's folder, or
+    {}, that folder as bytes)."""
+    e = dict(os.environ, READ_PAGE_CACHE=os.fsdecode(cache), READ_PAGE_TEST_PUBLIC_HOST=PUBLIC)
     e["READ_PAGE_SKIP"] = ",".join(x for x in (e.get("READ_PAGE_SKIP", "").split(",") + ["env", "pdftotext"]) if x)
     e.update(env_extra or {})
-    cmd = [os.fsencode(sys.executable), b"-X", b"utf8", os.fsencode(SCRIPT), target, b"--dir", out]
+    cmd = [os.fsencode(sys.executable), b"-X", b"utf8", os.fsencode(SCRIPT), target]
     p = subprocess.run(cmd + [os.fsencode(f) for f in flags], capture_output=True, timeout=240, env=e)
+    out = os.fsencode(page_folder(os.fsdecode(cache), ""))              # one page to a cache
     man = {}
     try:
         with open(os.path.join(out, b"manifest.json"), encoding="utf-8") as fh_:
             man = json.load(fh_)
     except (OSError, ValueError):
         pass
-    return p.returncode, p.stdout, man
+    return p.returncode, p.stdout, man, out
 
 
 if not sys.platform.startswith("linux"):
@@ -1790,15 +1794,15 @@ else:
     doc_.close()
     gbk_pdf = os.path.join(gbk_dir, "报告.pdf".encode("gbk"))
     os.replace(os.fsencode(made), gbk_pdf)
-    rc, out, man = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"out"), "--screenshots", "1", "--deny-images")
-    said = content(os.fsdecode(os.path.join(gbk_dir, b"out")))
+    rc, out, man, page9 = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"out"), "--screenshots", "1", "--deny-images")
+    said = content(os.fsdecode(page9))
     check("a PDF in a folder named in GBK bytes is read by PyMuPDF (\"Failed to open file\") and its manifest is "
           "written beside the text (a file of UTF-8 could not hold the folder's name)",
           rc == 0 and man.get("status") == "ok" and "Page 2 of a report" in said,
           "%s rc=%s %s" % (man.get("status"), rc, (said[:60] or out[-200:].decode("utf-8", "replace"))))
     shots_ = man.get("screenshots") or []
     check("... and --screenshots of it gives its pages as pictures",
-          bool(shots_) and all(os.path.isfile(os.path.join(os.path.join(gbk_dir, b"out"), os.fsencode(e_["file"])))
+          bool(shots_) and all(os.path.isfile(os.path.join(page9, os.fsencode(e_["file"])))
                                for e_ in shots_), str(shots_)[:160])
     # a scan's pages are rendered for OCR and for a model to look at: PyMuPDF opens it, Python writes the pictures
     os.makedirs(os.path.join(gbk_dir, b"scan"), exist_ok=True)
@@ -1816,14 +1820,14 @@ else:
         check.skip("the answer names a GBK folder in the locale's letters", "no zh_CN.GBK locale here")
     else:
         lc = {"LC_ALL": gbk_locale, "PYTHONUTF8": "0"}
-        rc, out, man = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"shown"), "--json", "--deny-images", env_extra=lc)
+        rc, out, man, page9 = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"shown"), "--json", "--deny-images", env_extra=lc)
         try:
             printed = json.loads(out.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             printed = {}
-        rc2, out2, _m = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"shown2"), "--deny-images", env_extra=lc)
+        rc2, out2, _m, _f = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"shown2"), "--deny-images", env_extra=lc)
         check("under %s the answer names the folder in its letters - %s (it printed ????)" % (gbk_locale, "资料"),
-              printed.get("dir") == os.path.join(ROOT, "资料", "shown")
+              printed.get("dir") == os.path.join(ROOT, "资料", "shown", "pages", os.path.basename(os.fsdecode(page9)))
               and "资料" in out2.decode("utf-8", "replace"),
               "%s | %s" % (ascii(printed.get("dir"))[-60:], out2.decode("utf-8", "replace")[:120]))
 
@@ -1904,19 +1908,19 @@ psrv = serve({"/plans": (200, {"Content-Type": "text/html; charset=utf-8"}, PLAN
               "/%E4%B8%AD%E6%96%87": (200, {"Content-Type": "text/html; charset=utf-8"}, PLANS)})   # /中文, as a browser asks
 try:
     m9 = module()
-    folder = mkdtemp(prefix="rp-9c-", dir=ROOT)
+    os.environ["READ_PAGE_CACHE"] = cache9 = mkdtemp(prefix="rp-9c-", dir=ROOT)
 
     def run_main(*flags):
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf):
-                m9.main([psrv.url("/plans"), "--dir", folder] + list(flags))
+                m9.main([psrv.url("/plans")] + list(flags))
         except Exception as e:                                    # noqa: BLE001
             buf.write("EXCEPTION %s: %s" % (type(e).__name__, e))
         return buf.getvalue()
 
     run_main()
-    with open(os.path.join(folder, "content.md"), encoding="utf-8") as fh_:
+    with open(os.path.join(page_folder(cache9, psrv.url("/plans")), "content.md"), encoding="utf-8") as fh_:
         saved_lines = fh_.read().split("\n")
     tab_line = next((i for i, ln in enumerate(saved_lines, 1) if "Developer Plan Limits]" in ln and "[tab" in ln), 0)
     zh_line = next((i for i, ln in enumerate(saved_lines, 1) if "资料说明" in ln), 0)
@@ -1949,7 +1953,7 @@ try:
         ownenv._CODESET[:] = [name]
         try:
             with contextlib.redirect_stdout(buf9):
-                m9.main([arg_, "--dir", mkdtemp(prefix="rp-9c-url-", dir=ROOT), "--refresh"])
+                m9.main([arg_, "--refresh"])
         except Exception as e:                                    # noqa: BLE001
             buf9.write("EXCEPTION %s: %s" % (type(e).__name__, e))
         finally:
@@ -1973,12 +1977,10 @@ if not gbk_loc:
 else:
     psrv = serve({"/plans": (200, {"Content-Type": "text/html; charset=utf-8"}, PLANS)})
     try:
-        out9 = os.path.join(ROOT, "out-9c-real")
         e9 = dict(os.environ, READ_PAGE_CACHE=os.path.join(ROOT, "cache-9c-real"), READ_PAGE_TEST_PUBLIC_HOST=PUBLIC,
                   LC_ALL=gbk_loc, READ_PAGE_SKIP="env")
         e9.pop("PYTHONUTF8", None)
-        base_ = [os.fsencode(sys.executable), b"-X", b"utf8", os.fsencode(SCRIPT), psrv.url("/plans").encode("ascii"),
-                 b"--dir", os.fsencode(out9)]
+        base_ = [os.fsencode(sys.executable), b"-X", b"utf8", os.fsencode(SCRIPT), psrv.url("/plans").encode("ascii")]
         subprocess.run(base_, capture_output=True, timeout=240, env=e9)
         p9 = subprocess.run(base_ + [b"--from", as_bytes], capture_output=True, timeout=240, env=e9)
         t9 = p9.stdout.decode("utf-8", "replace")

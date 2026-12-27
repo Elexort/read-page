@@ -26,7 +26,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-from harness import mkdtemp, note_failure  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
+from harness import mkdtemp, note_failure, page_folder  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "readpage.py")
@@ -58,8 +58,10 @@ def why(m):
                                   str(sig.get("network") or ""), str(m.get("advice") or "")) if x)[:200]
 
 
-def run(args, cwd=None):
+def run(args, cwd=None, cache=None):
     env = dict(os.environ)
+    if cache:
+        env["READ_PAGE_CACHE"] = cache
     if os.environ.get("PROPS_TRACE"):
         env["READ_PAGE_TRACE"] = "1"
     p = subprocess.run(PY + args + ["--json"], capture_output=True, cwd=cwd, env=env)
@@ -76,18 +78,27 @@ def load_module():
     return mod
 
 
-def inproc(argv, patch=None):
-    """Call readpage.main() in-process with optional module globals patched."""
+def inproc(argv, patch=None, cache=None):
+    """Call readpage.main() in-process with optional module globals patched, with `cache` as its READ_PAGE_CACHE."""
     mod = load_module()
     for k, v in (patch or {}).items():
         setattr(mod, k, v)
     buf = io.StringIO()
     rc = 0
-    with contextlib.redirect_stdout(buf):
-        try:
-            rc = mod.main(list(argv) + ["--json"])
-        except SystemExit:
-            rc = 2
+    before = os.environ.get("READ_PAGE_CACHE")
+    if cache:
+        os.environ["READ_PAGE_CACHE"] = cache
+    try:
+        with contextlib.redirect_stdout(buf):
+            try:
+                rc = mod.main(list(argv) + ["--json"])
+            except SystemExit:
+                rc = 2
+    finally:
+        if before is None:
+            os.environ.pop("READ_PAGE_CACHE", None)
+        else:
+            os.environ["READ_PAGE_CACHE"] = before
     out = buf.getvalue()
     try:
         return rc, json.loads(out), mod
@@ -298,6 +309,7 @@ def validate(node, schema, path="$"):
 
 def main():
     tmp = mkdtemp(prefix="read-page-props-")
+    os.environ["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")     # not the user's own
     site = os.path.join(tmp, "site")
     os.makedirs(site)
     page = os.path.join(site, "тест с пробелами.html")
@@ -329,7 +341,7 @@ def main():
     work = os.path.join(tmp, "папка с пробелами", "очень длинное имя каталога " + "x" * 40)
     url = base + urllib.parse.quote("тест с пробелами.html")
 
-    rc, out, err = run([url, "--dir", work])
+    rc, out, err = run([url], cache=work)
     try:
         m = json.loads(out)
     except Exception:
@@ -337,7 +349,8 @@ def main():
     check("unicode path: exit 0", rc == 0, err.strip()[:80])
     check("manifest is valid JSON", bool(m), "keys=%d" % len(m))
     check("status ok", m.get("status") == "ok", str(m.get("status")))
-    check("manifest carries dir", m.get("dir") == work, str(m.get("dir"))[:40])
+    folder = page_folder(work, url)
+    check("manifest carries dir", folder and m.get("dir") == folder, str(m.get("dir"))[:40])
     check("files written", all(os.path.isfile((m.get("files") or {}).get(k, "")) for k in ("content", "page", "raw")))
     pg = m.get("page") or {}
     check("page.title", pg.get("title") == "Тестовая страница с пробелами", pg.get("title", ""))
@@ -351,12 +364,12 @@ def main():
               for k in ("missing", "improve") if k in m),
           "empties=%s lists=%s" % (empties, [k for k in ("missing", "improve") if k in m]))
 
-    rc2, out2, _ = run([url, "--dir", work])
+    rc2, out2, _ = run([url], cache=work)
     m2 = json.loads(out2) if out2.strip().startswith("{") else {}
     check("second call is a cache hit", m2.get("cache") == "hit", str(m2.get("cache")))
     check("cache keeps the same text", (m2.get("content") or {}).get("chars") == (m.get("content") or {}).get("chars"))
 
-    said = subprocess.run(PY + [url, "--dir", work], capture_output=True).stdout
+    said = subprocess.run(PY + [url], capture_output=True, env=dict(os.environ, READ_PAGE_CACHE=work)).stdout
     check("the answer fits the budget", len(said) <= BUDGET_BYTES and said.count(b"\n") <= BUDGET_LINES,
           "%d bytes, %d lines" % (len(said), said.count(b"\n")))
     check("the answer is the text, not JSON", not said.lstrip().startswith(b"{") and b"\r" not in said,
@@ -365,11 +378,11 @@ def main():
 
     big_url = base + "big.html"
     big_dir = os.path.join(tmp, "большая папка")
-    rc5, out5, _ = run([big_url, "--dir", big_dir])
+    rc5, out5, _ = run([big_url], cache=big_dir)
     mb = json.loads(out5) if out5.strip().startswith("{") else {}
     check("big page: ok", rc5 == 0 and mb.get("status") == "ok", why(mb))
     check("big page: large flag", bool((mb.get("content") or {}).get("large")), str((mb.get("content") or {}).get("chars")))
-    said = subprocess.run(PY + [big_url, "--dir", big_dir], capture_output=True).stdout
+    said = subprocess.run(PY + [big_url], capture_output=True, env=dict(os.environ, READ_PAGE_CACHE=big_dir)).stdout
     # its 20 sections' headings are the outline where the extractor keeps them (defuddle, readability); trafilatura -
     # CI's only one - drops them, and a text with fewer than two headings has an outline of first words:
     # either is an outline whose rows are line numbers
@@ -384,16 +397,18 @@ def main():
 
     # ------------------------------------------------ images: download, dedupe, markers
     img_dir = os.path.join(tmp, "картинки")
-    rc6, out6, _ = run([mock + "/images.html", "--dir", img_dir, "--refresh"])
+    rc6, out6, _ = run([mock + "/images.html", "--refresh"], cache=img_dir)
     mi = json.loads(out6) if out6.strip().startswith("{") else {}
     entries = mi.get("images") or []
     names = [e["file"] for e in entries]
+    img_page = page_folder(img_dir, mock + "/images.html")
     check("image page: ok", rc6 == 0 and mi.get("status") == "ok", why(mi))
     check("image page: duplicate dropped, 1x1 dropped", len(entries) == 1, str(names))
-    check("image page: file on disk", all(os.path.isfile(os.path.join(img_dir, n.replace("/", os.sep))) for n in names))
+    check("image page: file on disk",
+          all(os.path.isfile(os.path.join(img_page, n.replace("/", os.sep))) for n in names))
     check("image page: dims recorded", (entries[0].get("dims") if entries else "") == "12x12",
           entries[0].get("dims") if entries else "")
-    body_md = open(os.path.join(img_dir, "content.md"), encoding="utf-8").read()
+    body_md = open(os.path.join(img_page, "content.md"), encoding="utf-8").read()
     # `[img #1 · 12x12 ... · карандаш] img/01-karandash.png`, the alt in Latin letters
     marker = [ln for ln in body_md.splitlines() if "[img #1 · 12x12" in ln]
     check("image page: marker in the text", bool(marker), marker[0] if marker else "")
@@ -405,26 +420,28 @@ def main():
 
     # ------------------------------------------------ pictures: allow (default) vs deny
     allow_dir = os.path.join(tmp, "картинки разрешены")
-    rc_a, out_a, _ = run([mock + "/images.html", "--dir", allow_dir, "--refresh"])
+    rc_a, out_a, _ = run([mock + "/images.html", "--refresh"], cache=allow_dir)
     try:
         ma = json.loads(out_a)
     except Exception:
         ma = {}
+    allow_page = page_folder(allow_dir, mock + "/images.html")
     check("images allowed by default: files on disk",
-          os.path.isdir(os.path.join(allow_dir, "img")), str(os.listdir(allow_dir))[:60])
-    allow_md = open(os.path.join(allow_dir, "content.md"), encoding="utf-8").read()
+          os.path.isdir(os.path.join(allow_page, "img")), str(os.listdir(allow_page))[:60])
+    allow_md = open(os.path.join(allow_page, "content.md"), encoding="utf-8").read()
     check("images allowed: marker carries the path", "img/01-karandash.png" in allow_md, "")
     check("images allowed: no deny signal", not (ma.get("signals") or {}).get("images_denied"), "")
 
     deny_dir = os.path.join(tmp, "картинки запрещены")
-    rc_d, out_d, _ = run([mock + "/images.html", "--dir", deny_dir, "--refresh", "--deny-images"])
+    rc_d, out_d, _ = run([mock + "/images.html", "--refresh", "--deny-images"], cache=deny_dir)
     try:
         mden = json.loads(out_d)
     except Exception:
         mden = {}
-    check("--deny-images: no img folder", not os.path.isdir(os.path.join(deny_dir, "img")),
-          str(os.listdir(deny_dir))[:60])
-    deny_md = open(os.path.join(deny_dir, "content.md"), encoding="utf-8").read()
+    deny_page = page_folder(deny_dir, mock + "/images.html")
+    check("--deny-images: no img folder", not os.path.isdir(os.path.join(deny_page, "img")),
+          str(os.listdir(deny_page))[:60])
+    deny_md = open(os.path.join(deny_page, "content.md"), encoding="utf-8").read()
     check("--deny-images: the marker says not downloaded and keeps the address, no path",
           "· not downloaded: --deny-images · " in deny_md and "/pencil.png" in deny_md and "img/01-" not in deny_md,
           [ln for ln in deny_md.splitlines() if "pencil" in ln][:1])
@@ -436,17 +453,17 @@ def main():
     # a folder the code before 2026-11-26 wrote has the state after the alt: a later read
     # without --deny-images still finds its markers and gives them their files
     old_form = deny_md.replace("· not downloaded: --deny-images · карандаш]", "· карандаш · not downloaded: --deny-images]")
-    with open(os.path.join(deny_dir, "content.md"), "w", encoding="utf-8", newline="\n") as fh:
+    with open(os.path.join(deny_page, "content.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(old_form)
-    run([mock + "/images.html", "--dir", deny_dir])
-    again_md = open(os.path.join(deny_dir, "content.md"), encoding="utf-8").read()
+    run([mock + "/images.html"], cache=deny_dir)
+    again_md = open(os.path.join(deny_page, "content.md"), encoding="utf-8").read()
     check("a marker of the older form is rewritten when its picture comes",
           old_form != deny_md and "img/01-karandash.png" in again_md and "not downloaded" not in again_md,
           [ln for ln in again_md.splitlines() if "pencil" in ln or "karandash" in ln][:1])
 
     # ------------------------------------------------ single file endpoint
     media_dir = os.path.join(tmp, "медиа")
-    rc7, out7, _ = run([mock + "/photo.jpg", "--dir", media_dir, "--refresh"])
+    rc7, out7, _ = run([mock + "/photo.jpg", "--refresh"], cache=media_dir)
     mm = json.loads(out7) if out7.strip().startswith("{") else {}
     check("single jpeg: exit 0", rc7 == 0, str(rc7))
     check("single jpeg: status media_only", mm.get("status") == "media_only", str(mm.get("status")))
@@ -458,7 +475,7 @@ def main():
 
     # ------------------------------------------------ size limit
     large_dir = os.path.join(tmp, "слишком большой")
-    rc8, ml, _ = inproc([mock + "/big.jpg", "--dir", large_dir, "--refresh"],
+    rc8, ml, _ = inproc([mock + "/big.jpg", "--refresh"], cache=large_dir,
                         patch={"MEDIA_LIMIT": 1000})
     check("oversized file: status too_large", ml.get("status") == "too_large", str(ml.get("status")))
     check("oversized file: advice offers --download", "--download" in (ml.get("advice") or ""),
@@ -467,7 +484,7 @@ def main():
 
     # ------------------------------------------------ login: strong, medium, weak
     login_dir = os.path.join(tmp, "логин")
-    rc9, out9, _ = run([mock + "/secret", "--dir", login_dir, "--refresh"])
+    rc9, out9, _ = run([mock + "/secret", "--refresh"], cache=login_dir)
     try:
         mlo = json.loads(out9)
     except Exception:
@@ -480,7 +497,7 @@ def main():
     check("login redirect: exit 0, the status says it", rc9 == 0, str(rc9))
 
     weak_dir = os.path.join(tmp, "слабый логин")
-    rc10, out10, _ = run([mock + "/weak.html", "--dir", weak_dir, "--refresh"])
+    rc10, out10, _ = run([mock + "/weak.html", "--refresh"], cache=weak_dir)
     try:
         mw = json.loads(out10)
     except Exception:
@@ -508,7 +525,7 @@ def main():
 
     # ------------------------------------------------ docx: footnotes and pictures
     docx_dir = os.path.join(tmp, "документ")
-    rc11, out11, _ = run([mock + "/doc.docx", "--dir", docx_dir, "--refresh"])
+    rc11, out11, _ = run([mock + "/doc.docx", "--refresh"], cache=docx_dir)
     try:
         md = json.loads(out11)
     except Exception:
@@ -519,7 +536,7 @@ def main():
     check("docx: footnote text is read", "footnotes.xml" in dtext, dtext[-80:].replace("\n", " "))
     dimgs = md.get("images") or []
     check("docx: picture extracted to img/", bool(dimgs) and os.path.isfile(
-        os.path.join(docx_dir, dimgs[0]["file"].replace("/", os.sep))), str(dimgs[:1]))
+        os.path.join(page_folder(docx_dir, mock + "/doc.docx"), dimgs[0]["file"].replace("/", os.sep))), str(dimgs[:1]))
     check("docx: picture dims", (dimgs[0].get("dims") if dimgs else "") == "20x10",
           dimgs[0].get("dims") if dimgs else "")
     # the document names no place for it: listed after the text, never invented inside
@@ -530,7 +547,7 @@ def main():
 
     # ------------------------------------------------ short machine-readable answers
     api_dir = os.path.join(tmp, "api")
-    rc12, out12, _ = run([mock + "/citation", "--dir", api_dir, "--refresh"])
+    rc12, out12, _ = run([mock + "/citation", "--refresh"], cache=api_dir)
     try:
         mapi = json.loads(out12)
     except Exception:
@@ -541,7 +558,7 @@ def main():
 
     # ------------------------------------------------ a 404 stays a 404 even with a big frame
     nf_dir = os.path.join(tmp, "404")
-    rc_nf, out_nf, _ = run([mock + "/missing-but-pretty.html", "--dir", nf_dir, "--refresh"])
+    rc_nf, out_nf, _ = run([mock + "/missing-but-pretty.html", "--refresh"], cache=nf_dir)
     try:
         mnf = json.loads(out_nf)
     except Exception:
@@ -553,7 +570,7 @@ def main():
 
     # ------------------------------------------------ a wall in the words, not in the status
     wall_dir = os.path.join(tmp, "стена по словам")
-    rcw, outw, _ = run([mock + "/mentions-wall.html", "--dir", wall_dir, "--refresh"])
+    rcw, outw, _ = run([mock + "/mentions-wall.html", "--refresh"], cache=wall_dir)
     try:
         mw2 = json.loads(outw)
     except Exception:
@@ -563,7 +580,7 @@ def main():
           str((mw2.get("signals") or {}).get("block_text")))
 
     ch_dir = os.path.join(tmp, "челлендж")
-    rcch, outch, _ = run([mock + "/challenge.html", "--dir", ch_dir, "--refresh"])
+    rcch, outch, _ = run([mock + "/challenge.html", "--refresh"], cache=ch_dir)
     try:
         mch = json.loads(outch)
     except Exception:
@@ -575,20 +592,20 @@ def main():
 
     # ------------------------------------------------ a read into a folder with a non-ASCII name
     arch_dir = os.path.join(tmp, "архив")
-    rcw2, outw2, _ = run([mock + "/secret", "--dir", arch_dir, "--refresh"])
+    rcw2, outw2, _ = run([mock + "/secret", "--refresh"], cache=arch_dir)
     check("a read into a folder with a non-ASCII name writes its manifest there",
-          os.path.isfile(os.path.join(arch_dir, "manifest.json")), "rc=%s" % rcw2)
+          os.path.isfile(os.path.join(page_folder(arch_dir, mock + "/secret"), "manifest.json")), "rc=%s" % rcw2)
 
     # ------------------------------------------------ --download: no limits at all
     dl_dir = os.path.join(tmp, "no limits")
-    rc13, mdl, _ = inproc([mock + "/big.jpg", "--dir", dl_dir, "--refresh", "--download"],
+    rc13, mdl, _ = inproc([mock + "/big.jpg", "--refresh", "--download"], cache=dl_dir,
                           patch={"MEDIA_LIMIT": 1000})
     check("--download ignores the file limit", mdl.get("status") == "media_only", str(mdl.get("status")))
     check("--download saves the file", os.path.isfile((mdl.get("files") or {}).get("media", "")),
           os.path.basename((mdl.get("files") or {}).get("media", "")))
 
     img_dl = os.path.join(tmp, "картинки без лимитов")
-    rc14, mimg, _ = inproc([mock + "/images.html", "--dir", img_dl, "--refresh", "--download"],
+    rc14, mimg, _ = inproc([mock + "/images.html", "--refresh", "--download"], cache=img_dl,
                            patch={"MEDIA_LIMIT": 1000, "PAGE_LIMIT": 10})
     names = [e["file"] for e in (mimg.get("images") or [])]
     check("--download ignores the page image budget", bool(names), str(names))

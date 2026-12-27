@@ -252,12 +252,12 @@ try:
     def reads(mod, argv):
         sent = []
         mod.external_read = lambda url, c, refresh=False: (sent.append(url), ("", "rec", None, ""))[1]
-        out = mkdtemp(prefix="rp-sec-")
+        os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-cache-")       # each a first read of its address
         old = sys.stdout
         try:
             import io
             sys.stdout = io.StringIO()
-            mod.main(argv + ["--dir", out, "--json"])
+            mod.main(argv + ["--json"])
             printed = sys.stdout.getvalue()
         finally:
             sys.stdout = old
@@ -267,7 +267,6 @@ try:
             return sent, {}
 
     if s.private:
-        os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-cache-")
         sent, m = reads(module(), [s.private.url("/wall"), "--force-external"])
         pv = m.get("privacy") or {}
         check("--force-external never sends an internal host out", not sent, "sent=%r" % sent)
@@ -314,27 +313,29 @@ try:
           str(seen.get("dir"))[:70])
 
     # ------------------------------------------------ a server's file name replaces nothing
-    d = mkdtemp(prefix="rp-sec-dir-")
+    os.environ["READ_PAGE_CACHE"] = cache = mkdtemp(prefix="rp-sec-c-")
+    d = module().page_dir(s.public.url("/poster"))                              # where the read is going to write
+    os.makedirs(d)
     with open(os.path.join(d, "victim.txt"), "w", encoding="utf-8") as fh:
         fh.write("USER-FILE")
-    run_read(s.public.url("/poster"), env={}, own_dir=True)                     # warm the harness
+    run_read(s.public.url("/poster"), env={})                                   # warm the harness
     import subprocess
-    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-c-"))
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster"), "--dir", d, "--json"],
+    env = dict(os.environ, READ_PAGE_TEST_PUBLIC_HOST=PUBLIC, READ_PAGE_CACHE=cache)
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster"), "--json"],
                    capture_output=True, env=env, timeout=120)
     with open(os.path.join(d, "victim.txt"), encoding="utf-8", errors="replace") as fh:
         kept = fh.read()
-    check("Content-Disposition does not replace a file already in --dir", kept == "USER-FILE",
+    check("Content-Disposition does not replace a file already in the page's folder", kept == "USER-FILE",
           repr(kept[:30]))
     check("the download is kept under another name",
           any(n.startswith("victim-") for n in os.listdir(d)), str(sorted(os.listdir(d)))[:80])
-    d2 = mkdtemp(prefix="rp-sec-dir-")
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster2"), "--dir", d2, "--json"],
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/poster2"), "--json"],
                    capture_output=True, env=env, timeout=120)
+    d2 = module().page_dir(s.public.url("/poster2"))
     try:
         with open(os.path.join(d2, "manifest.json"), encoding="utf-8") as fh:
             ours = json.load(fh).get("generator") == "read-page"
-    except ValueError:
+    except (OSError, ValueError):
         ours = False
     check("a server cannot name its file manifest.json", ours, str(sorted(os.listdir(d2)))[:80])
     # Windows' device names (a file named so is the device on Windows 10 and Server: the download lost)
@@ -345,9 +346,9 @@ try:
           and devices["console"] == "console" and devices["COM10"] == "COM10", str(devices))
     s.public.routes["/con"] = (200, {"Content-Type": "image/png", "Content-Disposition": 'attachment; filename="CON.png"'},
                                advsrv.PNG1)
-    d3 = mkdtemp(prefix="rp-sec-dir-")
-    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/con"), "--dir", d3, "--json"],
+    subprocess.run([sys.executable, "-X", "utf8", SCRIPT, s.public.url("/con"), "--json"],
                    capture_output=True, env=env, timeout=120)
+    d3 = module().page_dir(s.public.url("/con"))
     check("... and the download is kept under another name", "file-CON.png" in os.listdir(d3),
           str(sorted(os.listdir(d3)))[:80])
 

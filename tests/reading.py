@@ -53,7 +53,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-read-out-")])
+        mod.main(argv + ["--json"])
     finally:
         sys.stdout = old
     try:

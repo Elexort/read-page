@@ -4,6 +4,8 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- A read writes and deletes files only in its own folder of the cache. `--dir` is gone: the `files:` line names the
+  page's folder, copy it to keep it. A page is one page under its address in plain letters and with %-escapes.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
   built, and what was measured, is in `docs/` on the `dev` branch.
 

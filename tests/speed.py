@@ -19,7 +19,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, page_folder, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -133,26 +133,28 @@ try:
           "%d of 120" % len(names))
 
     # ------------------------------------------------ a killed run's .part files are gone
-    work = mkdtemp(prefix="rp-part-")
-    os.makedirs(os.path.join(work, "img"))
-    for p in ("raw.html.part", os.path.join("img", "03-chart.png.part")):
-        with open(os.path.join(work, p), "wb") as fh:
+    r = run_read(s.url("/part"), env={"READ_PAGE_SKIP": "browser"})
+    os.makedirs(os.path.join(r.dir, "img"), exist_ok=True)
+    gone = subprocess.Popen([sys.executable, "-c", ""])           # a process that has ended: a killed read's number
+    gone.wait(60)
+    dead = ("raw.html.part", "dl-1.%d.part" % gone.pid, os.path.join("img", "03-chart.png.%d.part" % gone.pid))
+    other = (".local.%d.part" % os.getpid(), os.path.join("img", "04-map.png.%d.part" % os.getpid()))
+    for p in dead + other:
+        with open(os.path.join(r.dir, p), "wb") as fh:
             fh.write(b"half a file")
-    with open(os.path.join(work, "notes.txt"), "w") as fh:
-        fh.write("the user's own file")
-    r = run_read(s.url("/part"), "--dir", work, own_dir=False, env={"READ_PAGE_SKIP": "browser"})
-    left = [p for p in ("raw.html.part", os.path.join("img", "03-chart.png.part")) if os.path.exists(os.path.join(work, p))]
-    check("a killed run's .part files are gone at the next start, img/ too",
-          not left and os.path.isfile(os.path.join(work, "notes.txt")), str(left))
+    run_read(s.url("/part"), "--refresh", env={"READ_PAGE_SKIP": "browser"}, reuse=r)
+    left = [p for p in dead + other if os.path.exists(os.path.join(r.dir, p))]
+    check("a killed run's .part files are gone at the next start, img/ too", not set(left) & set(dead), str(left))
+    check("... and those of a read still at work stay, --refresh or not", set(other) <= set(left), str(left))
 
     # ------------------------------------------------ a download stops on a full disk
-    mod_d = module(mkdtemp(prefix="rp-disk-"))
+    out = mkdtemp(prefix="rp-disk-")
+    mod_d = module(out)
     mod_d.SPOOL_INMEM = 1024                              # the body goes to disk at once
     mod_d.free_bytes = lambda path: 500 * 1024 * 1024     # 500 MB free: under the 1 GB floor
-    out = mkdtemp(prefix="rp-disk-out-")
-    md = inproc(mod_d, [s.url("/blob"), "--download", "--dir", out])
+    md = inproc(mod_d, [s.url("/blob"), "--download"])
     why = str((md.get("signals") or {}).get("status_reason") or "") + " " + str(md.get("advice") or "")
-    parts = [n for n in os.listdir(out) if n.endswith(".part")]
+    parts = [n for n in os.listdir(page_folder(out, s.url("/blob"))) if n.endswith(".part")]
     check("a download stops when the disk has under 1 GB free, and says so",
           md.get("status") == "error" and "disk" in why and not parts,
           "%s: %s %s" % (md.get("status"), why[:90], parts))

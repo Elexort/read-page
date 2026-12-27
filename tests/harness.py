@@ -286,16 +286,31 @@ def thread_stacks(err, log_path):
     return "\n".join(found)
 
 
-def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_dir=True, script=None):
-    """One CLI read into a fresh folder with its own cache, or into the folder and cache of an
-    earlier Run (`reuse`, for continuations). public=False leaves loopback private.
-    own_dir=False runs without --dir, the way an agent does: the folder is the cache entry.
+def page_folder(cache, url=""):
+    """The folder a read of `url` left in `cache`, the READ_PAGE_CACHE it ran with: the one whose manifest names the
+    address asked (the cache may hold other reads' pages, and a redirect's copy under its last address), else the only
+    one there. "" when there is none. The way a check has a read's files in a place of its own: a cache of its own."""
+    pages = os.path.join(cache, "pages")
+    found = sorted(os.path.join(pages, n) for n in (os.listdir(pages) if os.path.isdir(pages) else [])
+                   if os.path.isdir(os.path.join(pages, n)))
+    for d in found:
+        try:
+            with open(os.path.join(d, "manifest.json"), encoding="utf-8") as f:
+                if url and (json.load(f).get("url") or {}).get("requested") == url:
+                    return d
+        except (OSError, ValueError):
+            continue
+    return found[0] if len(found) == 1 else ""
+
+
+def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, script=None):
+    """One CLI read with a cache of its own, or with the cache of an earlier Run (`reuse`, for continuations);
+    the Run's `dir` is the page's folder there (page_folder). public=False leaves loopback private.
     A read that does not end in `timeout` is stopped with the stacks of its threads in the ReadTimeout
     raised: on POSIX faulthandler (PYTHONFAULTHANDLER) prints them on the SIGABRT sent then; on Windows,
     where no other process can ask, the read prints them itself STACKS_MARGIN s earlier
     (READ_PAGE_TEST_STACKS_AFTER, readpage.stacks_later). `script`: another script in the read's place."""
     tmp = reuse.root if reuse is not None else mkdtemp(prefix="rp-test-")
-    out = os.path.join(tmp, "out")
     e = dict(os.environ)
     e["READ_PAGE_CACHE"] = os.path.join(tmp, "cache")
     e.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
@@ -309,8 +324,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
         e["READ_PAGE_TEST_STACKS_AFTER"] = "%.1f" % max(1.0, timeout - min(STACKS_MARGIN, timeout / 4.0))
     e.update(env or {})
     t0 = time.time()
-    where = ["--dir", out] if own_dir else []
-    cmd = [sys.executable, "-X", "utf8", script or SCRIPT, url] + where + list(flags)
+    cmd = [sys.executable, "-X", "utf8", script or SCRIPT, url] + list(flags)
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e)
     try:
         so, se = proc.communicate(timeout=timeout)
@@ -346,25 +360,10 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, own_di
         raise ReadTimeout(cmd, timeout, so, se,
                           thread_stacks(se, os.path.join(e.get("READ_PAGE_CACHE") or "", "stderr.log")), ended)
     p = subprocess.CompletedProcess(cmd, proc.returncode, so, se)
-    if not own_dir:
-        # the folder of this read: the one whose manifest names this URL (a shared cache holds
-        # the pages of earlier reads too)
-        pages = os.path.join(tmp, "cache", "pages")
-        entries = sorted(n for n in os.listdir(pages) if os.path.isdir(os.path.join(pages, n))) \
-            if os.path.isdir(pages) else []
-        for n in entries:
-            try:
-                with open(os.path.join(pages, n, "manifest.json"), encoding="utf-8") as f:
-                    if (json.load(f).get("url") or {}).get("requested") == url:
-                        out = os.path.join(pages, n)
-                        break
-            except (OSError, ValueError):
-                continue
-        else:
-            out = os.path.join(pages, entries[0]) if len(entries) == 1 else out
+    out = page_folder(e["READ_PAGE_CACHE"], url)
     man = None
     mp = os.path.join(out, "manifest.json")
-    if os.path.isfile(mp):
+    if out and os.path.isfile(mp):
         with open(mp, encoding="utf-8") as f:
             man = json.load(f)
     return Run(p.returncode, p.stdout, p.stderr, man, out, time.time() - t0, tmp)

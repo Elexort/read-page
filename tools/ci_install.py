@@ -423,6 +423,11 @@ def read(a, args, py=None, env=None, timeout=240):
                        env=env or dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), timeout=timeout)
 
 
+def in_cache(folder, env=None):
+    """A read's environment with its cache in `folder`: the page's files stay where the run keeps them."""
+    return dict(env or dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), READ_PAGE_CACHE=folder)
+
+
 def write_html(path):
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("<html><head><title>CI page</title></head><body><article><h1>Hello from CI</h1>"
@@ -459,7 +464,7 @@ def cmd_read(a):
     res["environment_used"] = not bad
     html = os.path.join(work, "page.html")
     write_html(html)
-    rc, out = read(a, [html, "--dir", os.path.join(work, "local")])
+    rc, out = read(a, [html], env=in_cache(os.path.join(work, "local")))
     st, why = status_of(out)
     print("\n== local HTML: %s | %s" % (st, why[:100]))
     print("\n".join(out.splitlines()[:12]))
@@ -467,7 +472,7 @@ def cmd_read(a):
     if st != "ok" or "Hello from CI" not in out or PRIVET not in out:
         bad.append("the local HTML did not read ok with its text whole (status %r)" % st)
     for attempt in (1, 2):                                      # a third party's page: one more try
-        rc, out = read(a, [PUBLIC_URL, "--refresh", "--dir", os.path.join(work, "public%d" % attempt)])
+        rc, out = read(a, [PUBLIC_URL, "--refresh"], env=in_cache(os.path.join(work, "public%d" % attempt)))
         st, why = status_of(out)
         print("\n== %s (try %d): %s | %s" % (PUBLIC_URL, attempt, st, why[:100]))
         print("\n".join(out.splitlines()[:10]))
@@ -483,7 +488,7 @@ def cmd_read(a):
         if rc != 0 or not os.path.isfile(pdf):
             bad.append("could not make the scanned PDF: %s" % out[-200:])
         else:
-            rc, out = read(a, [pdf, "--dir", os.path.join(work, "scan")], timeout=300)
+            rc, out = read(a, [pdf], env=in_cache(os.path.join(work, "scan")), timeout=300)
             st, why = status_of(out)
             print("\n== scanned PDF: %s | %s" % (st, why[:100]))
             print("\n".join(out.splitlines()[:12]))
@@ -519,7 +524,7 @@ def cjk_reads(a, work, res):
     for label, path, data in files:
         with open(path, "wb") as fh:
             fh.write(data)
-        rc, out = read(a, [path, "--dir", os.path.join(folder, "out-" + label)])
+        rc, out = read(a, [path], env=in_cache(os.path.join(folder, "out-" + label)))
         st, why = status_of(out)
         print("\n== Chinese %s: %s | %s" % (label, st, why[:100]))
         print("\n".join(out.splitlines()[:6]))
@@ -529,8 +534,8 @@ def cjk_reads(a, work, res):
     if os.name == "nt":
         # every path goes through the environment (cmd reads it as wide characters; the command line itself stays ASCII)
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", CI_PY=a.python or sys.executable, CI_SCRIPT=script(a),
-                   CI_FILE=files[0][1], CI_OUT=os.path.join(folder, "out-chcp"))
-        line = 'chcp 936>nul & "%CI_PY%" -X utf8 "%CI_SCRIPT%" "%CI_FILE%" --dir "%CI_OUT%"'
+                   CI_FILE=files[0][1], READ_PAGE_CACHE=os.path.join(folder, "out-chcp"))
+        line = 'chcp 936>nul & "%CI_PY%" -X utf8 "%CI_SCRIPT%" "%CI_FILE%"'
         try:
             p = subprocess.run(line, shell=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                env=env, timeout=240)
@@ -650,14 +655,14 @@ def cmd_bare(a):
     work = tempfile.mkdtemp(prefix="rp-bare-read-")
     html = os.path.join(work, "page.html")
     write_html(html)
-    rc, out = read(a, [html, "--dir", os.path.join(work, "out")], env=env)
+    rc, out = read(a, [html], env=in_cache(os.path.join(work, "out"), env))
     st, why = status_of(out)
     print("\n== local HTML, nothing installed: %s | %s" % (st, why[:100]))
     print("\n".join(out.splitlines()[:10]))
     res["local"], res["engine"] = st, why.split(",")[0]
     if st != "ok" or "Hello from CI" not in out:
         bad.append("a local HTML did not read ok with the standard library alone (status %r)" % st)
-    rc, out = read(a, [PUBLIC_URL, "--dir", os.path.join(work, "public")], env=env)
+    rc, out = read(a, [PUBLIC_URL], env=in_cache(os.path.join(work, "public"), env))
     st, why = status_of(out)
     print("\n== %s, nothing installed: %s | %s" % (PUBLIC_URL, st, why[:100]))
     res["public"] = st

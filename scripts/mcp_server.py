@@ -992,8 +992,8 @@ def owned_dir(d):
 
 def window_fetch(d, rel, start, quote, chars):
     """read() of content.md or page.md: the pictures of the lines it prints come as a CLI continuation's do - the CLI
-    reads on from the folder (--dir, the saved copy), downloads its window's pictures and rewrites their markers; its
-    answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
+    reads on from the saved copy, which it finds by the page's address, downloads its window's pictures and rewrites
+    their markers; its answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
     were printed, and only the first window's came. Not for a file of this machine, nor when the
     read denied its pictures (the CLI's next: carries --deny-images), nor when no picture without its file could
     come (refused for good, a 404, or failed a moment ago: readpage.retryable, retry_due) - then no child starts."""
@@ -1002,11 +1002,13 @@ def window_fetch(d, rel, start, quote, chars):
     if not url.startswith(("http://", "https://")) or "images" in readpage.SKIP \
             or (man.get("signals") or {}).get("images_denied"):
         return
+    if os.path.realpath(readpage.page_dir(url)) != os.path.realpath(d):
+        return                                  # a copy moved elsewhere, or an older version's: read as it is
     if not [e for e in man.get("images") or [] if isinstance(e, dict) and not e.get("file")
             and readpage.retryable(e.get("why")) and readpage.retry_due(e)
             and str(e.get("url") or "").startswith(("http://", "https://"))]:
         return                                  # nothing a window could bring: no child
-    argv = ["--json", "--dir", d, "--file", rel, "--chars", str(chars)]
+    argv = ["--json", "--file", rel, "--chars", str(chars)]
     argv += ["--from=" + quote] if quote else ["--from", str(max(1, start))]
     run_cli(argv + ["--", url])
 

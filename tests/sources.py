@@ -27,7 +27,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import PUBLIC, SCRIPT, Checks, serve, mkdtemp           # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, page_folder, serve, mkdtemp   # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -321,7 +321,7 @@ def inproc(mod, argv):
     out = io.StringIO()
     old, sys.stdout = sys.stdout, out
     try:
-        mod.main(argv + ["--json", "--dir", mkdtemp(prefix="rp-src-out-")])
+        mod.main(argv + ["--json"])
     finally:
         sys.stdout = old
     try:
@@ -925,20 +925,21 @@ try:
     # a continuation (--from) whose saved copy or view was gone fell through to a fresh read with every flag the
     # command carried: a fake next: of the same page with --force-external put in it would send the address, a token
     # in it included, to the public readers. Of 616 continuations of public pages in the agents' logs, 5 fell through
-    def at_dir(argv, d):
+    def at_cache(argv, cache):
         out = io.StringIO()
         old, sys.stdout = sys.stdout, out
+        before, os.environ["READ_PAGE_CACHE"] = os.environ["READ_PAGE_CACHE"], cache
         try:
-            mod.main(argv + ["--json", "--dir", d])
+            mod.main(argv + ["--json"])
         finally:
-            sys.stdout = old
+            sys.stdout, os.environ["READ_PAGE_CACHE"] = old, before
         try:
             return json.loads(out.getvalue() or "{}")
         except ValueError:
             return {}
     Api.mode, Api.log[:] = dict(ALL_WALL), []
     gone_dir = mkdtemp(prefix="rp-src-gone-")
-    m = at_dir([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
+    m = at_cache([site.url("/item") + "?token=3f9a2c71e4b86d05", "--from", "40", "--force-external"], gone_dir)
     adv = m.get("advice") or ""
     check("a continuation whose saved copy is gone sends the address to no public reader, --force-external or not: "
           "it is read again here, from line 1, and the answer says so",
@@ -948,13 +949,13 @@ try:
                                          m.get("ignored")))
     # --file page.md on a read that has no page.md went to a fresh read as well: its own text goes on instead
     kept_dir = mkdtemp(prefix="rp-src-kept-")
-    first = at_dir([site.url("/item"), "--refresh"], kept_dir)
+    first = at_cache([site.url("/item"), "--refresh"], kept_dir)
     for gone_file in ("page.md",):
         try:
-            os.unlink(os.path.join(kept_dir, gone_file))
+            os.unlink(os.path.join(page_folder(kept_dir, site.url("/item")), gone_file))
         except OSError:
             pass
-    m = at_dir([site.url("/item"), "--from", "2", "--file", "page.md"], kept_dir)
+    m = at_cache([site.url("/item"), "--from", "2", "--file", "page.md"], kept_dir)
     adv = m.get("advice") or ""
     check("... and one that names a view the read does not have goes on in the read's own text, the server not asked "
           "again, and says so", first.get("status") == "ok" and m.get("cache") == "hit" and "has no page.md" in adv

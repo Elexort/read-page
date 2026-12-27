@@ -19,7 +19,7 @@ import sys
 import time
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-from harness import mkdtemp  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
+from harness import mkdtemp, page_folder  # noqa: E402 - no paid reader's key here; its folders go at its end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -65,10 +65,10 @@ def fetch():
     for url in urls:
         tmp = mkdtemp(prefix="rp-corpus-")
         subprocess.run([sys.executable, "-X", "utf8", os.path.join(SKILL, "scripts", "readpage.py"), url,
-                        "--allow-external", "--deny-images", "--dir", os.path.join(tmp, "out")],
+                        "--allow-external", "--deny-images"],
                        capture_output=True, timeout=240,
                        env=dict(os.environ, READ_PAGE_CACHE=os.path.join(tmp, "cache")))
-        raw = os.path.join(tmp, "out", "raw.html")
+        raw = os.path.join(page_folder(os.path.join(tmp, "cache"), url), "raw.html")
         print(("ok    " if os.path.isfile(raw) else "miss  ") + url)
         if os.path.isfile(raw):
             save(url, raw, {"fetched": int(time.time())})

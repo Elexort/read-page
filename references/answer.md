@@ -67,11 +67,11 @@ Above the text stands `── content.md: from line 1 of 389 ──`, every bloc
 Below it, while text remains, `── next: line 127 of 389 ──`, and on a line of its own the command that reads on,
 literal, so that it can be copied whole: the interpreter, `-X utf8`, the script by its absolute path, the address in
 double quotes, the flags that matter if the page must be read again (`--allow-external`, `--alternate`,
-`--deny-images`, `--download`, `--dir`), then `--from N --chars C --file F`, C the size this answer was asked with.
+`--deny-images`, `--download`), then `--from N --chars C --file F`, C the size this answer was asked with.
 It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters, as the `files:` line
 names them.
 
-- An address, a folder or a script path that a shell would misread inside double quotes - one holding `"` or the
+- An address or a script path that a shell would misread inside double quotes - one holding `"` or the
   three quotes PowerShell takes for it (“ ” „), `$`, a backtick, `%` or a backslash, a control character, or what a
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
@@ -80,9 +80,8 @@ names them.
   where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
   named in Russian or Chinese, a query with a space - is named as the address that asks for the same thing in plain
-  letters, `"https://ru.wikipedia.org/wiki/Москва"` for `…/wiki/%D0%9C%D0%BE…`, with `--dir` of the page's folder:
-  the continuation reads the saved copy by its folder. One whose escapes cannot be said so (`%2F`, `%25`, `%22`) gets
-  the words.
+  letters, `"https://ru.wikipedia.org/wiki/Москва"` for `…/wiki/%D0%9C%D0%BE…`: both are one page with one saved
+  copy. One whose escapes cannot be said so (`%2F`, `%25`, `%22`) gets the words.
 
 When the text ends in an answer, a short page's too, its last line says so:
 `── EOF content.md: lines 352-389 of 389 ──`. A stray `──` on the command line (a decoration copied with the command)
@@ -142,8 +141,8 @@ is often somewhat shorter than the limit.
 
 `--from N` prints the block that starts at line N - the next one, or a heading from the outline - from the saved
 copy, with no new request for the page (its block's pictures come, see [Pictures](#pictures)). Without `--file` it
-goes on in the file read last; `--file` switches it. The files stay in the work folder: the URL's own folder of the
-cache under the system temp folder, or `--dir DIR`.
+goes on in the file read last; `--file` switches it. The files stay in the page's own folder of the cache, under the
+system temp folder, which the `files:` line names; to keep them, copy that folder.
 
 - If the saved copy is gone (its folder cleared), the page is read again from line 1, and a `note:` line says the
   lines may have moved. A continuation never sends the address to a public reader: `--force-external` is ignored
@@ -376,7 +375,6 @@ is that near.
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
 | `--refresh` | ignore the 15-minute cache ([The cache](#the-cache)) |
-| `--dir DIR` | write the page's files to DIR, a new or an empty folder, instead of the cache |
 | `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours; `--refresh` keeps them) |
 | `--screenshots [N]` | also capture the page as images: the first N screens of a 1280x784 window (default 2, 0 = none), two glued into one 1280x1568 picture, never scaled; needs a browser; works for PDFs too |
 | `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use) and exit |
