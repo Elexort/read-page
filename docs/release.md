@@ -3,6 +3,12 @@
 Read this before pinning a version. `main` and the installed copy change by a release alone, on the maintainer's word
 (`CLAUDE.md`, Rules).
 
+## The two branches
+
+- `dev` holds all of the work: code, tests, CI, documents, marketing. A push to it publishes nothing.
+- `main` is the skill alone, which users install and update from, so a push to it is a release. `tools/publish.py` makes
+  it from `dev`'s committed HEAD, and nobody commits to it by hand.
+
 ## What a pin needs
 
 A version is pinned once:
@@ -32,7 +38,7 @@ the next version; `tests/contract.py` cuts every answer as each harness does in 
    changes. A summary has said more than the code did.
    `python -X utf8 tools/pin.py X.Y.Z [--date YYYY-MM-DD] [--dry]` moves the strings and turns "Unreleased" into
    the version's section, under a new empty one; it writes nothing unless each string is found once and the
-   section holds a line.
+   section holds a line. The version strings move at a release alone.
 4. Every suite on the pin's exact tree, each run's summary ending `GREEN` and its head naming the pin's commit:
    Windows alone on its machine (`sh tools/run_suites.sh --python <a Python with CI's engines> --commit <pin> OUT`),
    and Linux under Python 3.9 with no environment of the skill, so that every read runs under 3.9
@@ -42,6 +48,11 @@ the next version; `tests/contract.py` cuts every answer as each harness does in 
    while the pin's `install.yml` run goes: a new push cancels it.
 6. On the maintainer's word publish: `python tools/publish.py --push --install <skills folder>/read-page`, from a clean
    `dev`; then the tag. The script knows no `--help`: whatever it is given, it commits to the local `main`.
+7. See to every harness of the maintainer's machine at once. One that does not read the shared folder `~/.agents/skills`
+   sees only the skills of its own (Claude Code `~/.claude/skills`, LM Studio `~/.lmstudio/skills`). So one clone stands
+   in the shared folder, each such harness has a link to it in its own folder (on Windows a junction; Claude Code
+   follows it), and the pull of step 6 serves them all. `CLAUDE.local.md` lists the harnesses of the machine: look for
+   ones installed since, and see that each names the skill among its own.
 
 ## The tag and the release
 

@@ -25,8 +25,11 @@ branch that has the file, though the default branch has no workflow.
   Windows runners, in each shell (`tools/ci_detach.py`: start, then check; it writes in the runner's temp folder
   alone). It runs on a push because a workflow that never ran cannot be started by hand from a branch.
 
-`tests/sources_live.py` runs in none of them, for it asks other people's services: it is run by hand after a change to
-the readers, the site adapters or the archive, and in a full pass.
+`tests/sources_live.py` runs in none of them, for it asks other people's services and a failure there may be theirs: it
+is run by hand after a change to the readers, the site adapters or the archive, and in a full pass.
+
+A push of documents alone may go without a run, `[skip ci]` in the subject of its last commit: no suite opens `README.md`,
+`ARCHITECTURE.md`, `docs/` or `work/`.
 
 ## `install.yml` in detail
 
@@ -47,7 +50,8 @@ the readers, the site adapters or the archive, and in a full pass.
 
 ## Reading a run
 
-- Every suite runs even when an earlier one failed, so read all of a red run.
+- The run of a push is read once it has finished. Every suite runs even when an earlier one failed, so read all of a red
+  run.
 - A failed job: `gh run view <id> --log-failed`, once the whole run is done. For a finished job of a run still
   going: `gh api --allow-escape-sequences repos/<owner>/<repo>/actions/jobs/<id>/logs`. `install.yml` also leaves
   the artifacts `install-logs-*` (setup.log, setup-detail.log, setup.json, each suite's log).

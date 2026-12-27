@@ -6,6 +6,8 @@ not seen by another. What CI runs is in `docs/ci.md`; tests with agents are in `
 
 ## What a check must be
 
+- A mend comes with a check that fails without it.
+- What a check or a test needs, an engine or a page, may be downloaded without asking.
 - It fails on the wrong path and does not pass through a fallback. A broken EPUB reader once passed because PyMuPDF
   read the book in its place.
 - A defence's test includes fakes that got past the defence as it stood.
@@ -24,6 +26,11 @@ not seen by another. What CI runs is in `docs/ci.md`; tests with agents are in `
   worktree has none, so copy it from the main checkout.
 
 ## Running the suites
+
+One suite is run as `CLAUDE.md`, Commands, says. In a plain terminal set `PYTHONDONTWRITEBYTECODE=1` (Claude Code sets
+it), for harnesses list a `__pycache__` of `scripts/` to their models; `py_compile` writes one whatever the variable says,
+so check syntax with ruff. A pass of every suite runs alone on its machine: a second suite beside it makes the timing
+checks fail.
 
 `tools/run_suites.sh` (POSIX `sh`; Git Bash on Windows) runs suites one after another, each into `OUT/<suite>.log`,
 and writes a line a suite, `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`, into
@@ -139,7 +146,8 @@ and on how many of those only spaces at a line's end or blank lines differ; a sp
 difference. Then the time of each side and the first difference of ten pages, which are to be read. It exits 1 when
 no page was measured, and when the new code raised on a page where the old did not (a line says on how many pages and
 which was the first). For a measurement one expression cannot make, a script imports `pages()`, `load_old()` and
-`corpus()` from it.
+`corpus()` from it. A score that strips punctuation and spaces is blind to scrambled numbers and glued words, so some of
+what differs is always read.
 
 The saved pages belong to their sites and stay out of git, as `tests/fixtures/` does. `READ_PAGE_CORPUS` names the
 folder that holds them, which the tool walks when it is given no folder; `tests/fixtures` can be given beside it.

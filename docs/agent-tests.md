@@ -1,9 +1,15 @@
 # Agent tests: small-model agents that use the skill
 
-Read this before a stress round, a test of a wording or an injection test, and before reading their transcripts.
-`CLAUDE.md` (Rules) has the rules that bind them. The tools are in `tools/agents/`, and each prints its usage with
-`--help`. What the rounds measured is with the subject it measured: the injections in `docs/answer.md`, what a model
-is told by the MCP server in `docs/mcp.md`.
+Read this before a stress round, a test of a wording or an injection test, and before reading their transcripts. The
+tools are in `tools/agents/`, and each prints its usage with `--help`. What the rounds measured is with the subject it
+measured: the injections in `docs/answer.md`, what a model is told by the MCP server in `docs/mcp.md`.
+
+What binds every such test:
+- An agent that reads the open web runs in the sandbox alone, after the sandbox's self-test: a real page may carry a real
+  injection, and outside it the agent has its user's files and keys.
+- An agent in a harness that the sandbox does not hold (goose) is given the pages it reads, and no task that sends it to
+  search the web.
+- Free models may be used without asking.
 
 ## The sandbox
 
@@ -205,8 +211,7 @@ size of an answer).
 
 ## Free models, through goose
 
-Agent tests may run on free models without asking (`CLAUDE.md`, Rules). goose runs them, and their daily limits are
-small: count the calls before a run. The sandbox above holds Claude Code's agents alone: a goose agent has a shell
+goose runs them, and their daily limits are small: count the calls before a run. The sandbox above holds Claude Code's agents alone: a goose agent has a shell
 with its user's rights, and only its task bounds it. So its task names the pages it reads, the rig's own or public
 ones picked for the test, and never sends it to search the web. What goose itself can refuse an agent (its
 permission modes, a run with the skill's MCP server as its only extension, a run inside a container or WSL) has

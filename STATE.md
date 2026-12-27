@@ -27,19 +27,13 @@ maintainer. What is planned is in `ROADMAP.md`.
 - **The maintainer has looked through it** (2026-12-26) and answered. Settled: `main` waits for the next version, its
   README with it; two promises left `README.md` (a wall is not fought, it only reads: `ARCHITECTURE.md` keeps both as
   what the skill does not do); the roadmap's order, with the move itself first (item `documents-move`).
-- **Done since**: `docs/` lost its plain history, and what was decided and is not done went to its item's papers; a
-  reader held the change against the old text. Not yet so: `docs/mcp.md`, `docs/tests.md`, `docs/agent-tests.md`, which
-  change with the answers below.
-- **Waits for the maintainer**, who has it all in Russian in the sheet that `CLAUDE.local.md` names:
-  1. the final wording of `CLAUDE.md`'s rules, ten of them; what concerns tests or publication alone goes to `docs/`;
-  2. who allows outside services. Proposed: the agent, in a second call, once a page did not open; `SKILL.md`'s sample
-     loses `--allow-external`, MCP does the same, and `README.md` says it so. To check first: that weak models do make
-     the second call;
-  3. MCP. Proposed: one shared code puts the whole answer together and the server only carries it (in place of
-     `mcp-faults`); a long page goes on with `read_url`, `read` stays for pictures and other files; `read_url` without an
-     address gives the setup report; the time leaves the answer's first line;
-  4. a second pass over `docs/`: what the code's comments say already goes, a reason is cut to a phrase, about 2 800
-     lines of 3 970 stay. Proposed: now;
-  5. the sizes: `CLAUDE.md` 121 lines to 77, `ARCHITECTURE.md` as it is, `CLAUDE.local.md` halved, `docs/documents.md`
-     split in two.
+- **Agreed with the maintainer on 2026-12-27 and in place**: the rules of `CLAUDE.md`, with what concerns tests or
+  publication alone in `docs/`; the differences of the MCP server (`docs/mcp.md`), and what the code changes for them
+  (item `mcp-one-answer`); outside services are allowed by the agent in the first call, over MCP too, and `README.md`
+  says so.
+- **In work**: `docs/` is cut down to what a next worker needs, by an agent in charge of that piece. "Why it is so" and
+  "tried and turned down" stay only where the reason is fully objective, in a comment of the code or in a document.
+- **Then**: the pointers and the map of `CLAUDE.md` after that cut, `ARCHITECTURE.md` looked through in the same way, a
+  push, and the maintainer's word that the move is over.
+- **Put off by the maintainer until after the move**, as items: `mcp-setup`, `model-texts`.
 - The papers of the move and its detailed state are private: `CLAUDE.local.md` says where.
