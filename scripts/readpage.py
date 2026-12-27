@@ -1888,14 +1888,15 @@ _COOKIE_STATS = {"sent": 0, "stored": 0}       # per run, reported as signals.co
 # those names, not its own ("under"). Every comparison is by value: MCP runs four reads at once on one jar, and what
 # another read has stored meanwhile is neither deleted nor overwritten.
 # "alone": the site is being asked without the old ones (without_old_cookies); "opened": by which means ("http",
-# "browser") a page so asked was no wall.
+# "browser") a page so asked was no wall; "anew": by which it was asked so at all.
 # A wall's own cookies are not a session: they are neither kept nor blamed (drop_wall_cookies).
-_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False, "opened": set()}
+_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False, "opened": set(),
+               "anew": set()}
 _COOKIE_LOCK = threading.RLock()
 
 
 def _cookie_run_reset():
-    for k in ("old", "sent", "set", "under", "opened"):
+    for k in ("old", "sent", "set", "under", "opened", "anew"):
         _COOKIE_RUN[k].clear()
     _COOKIE_RUN["alone"] = False
 
@@ -2682,7 +2683,7 @@ def named_path(arg):
             a = (os.fsdecode(urllib.parse.unquote_to_bytes(raw)) if os.name != "nt"
                  else urllib.request.url2pathname(raw))
         return os.path.abspath(os.path.expanduser(a))
-    except (OSError, ValueError):
+    except (OSError, ValueError, IndexError):          # url2pathname("::") raises the last
         return ""
 
 
@@ -2826,6 +2827,7 @@ def fetch_page(url, download=False, workdir=None, validators=None):
     without_old_cookies(why)
     if budget.left(browser_reserve()) < ANEW_LEAVES + 2:
         return f                             # the browser, if it is to run, asks without them
+    _COOKIE_RUN["anew"].add("http")
     again = fetch_http(url, download, workdir, once=True)
     if not again.get("status"):
         again = f                            # no answer the second time: the first stands
@@ -3126,7 +3128,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                          r"connection refused|network is unreachable|redirect)", out["error"]):
                 out["ms"] = int((now() - t) * 1000)
                 return out
-    curl = which("curl.exe") or which("curl")          # the program before a wrapper of its name
+    curl = which("curl.exe" if os.name == "nt" else "curl")     # no .cmd of its name: run_tool() refuses our `%`
     if curl:
         cur, hops, retried = url, 0, False
         while True:
@@ -4966,6 +4968,8 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                                 first.close()
                                 out = grab(page, t0, out["engine"], until=step_end)
                                 out["anew"] = True
+                        if _COOKIE_RUN["alone"] and "http" not in _COOKIE_RUN["anew"]:
+                            out["anew"] = True       # HTTP had no time left for it: this was the look without them
                         if _COOKIE_RUN["alone"] and not old and not shut_out(
                                 url, out["final"] or out["base"], out["status"], {}, out["html"]):
                             _COOKIE_RUN["opened"].add("browser")
@@ -5013,7 +5017,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
             debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
                          guard=guard is not None)
-            rc, so, se = run([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
+            rc, so, se = run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
                               "--user-data-dir=" + profile] + via +
                              ["--virtual-time-budget=8000", "--dump-dom", url],
                              timeout=budget.cap(15, browser_reserve(), floor=1.0))
@@ -10308,7 +10312,9 @@ def run_ytdlp(cmd, stage, timeout):
                 fh.write("# coding: utf-8\n" + "\n".join(shlex.quote(str(a)) for a in cmd[1:]) + "\n")
         except OSError as e:
             return -1, b"", str(e).encode("utf-8", "replace")
-        cmd = [cmd[0], "--config-location", conf]
+        # its own path stands on that line: where it holds a `%`, the name alone, from the folder
+        cmd = [cmd[0], "--config-location", conf if "%" not in conf else os.path.basename(conf)]
+        return run_tool(cmd, timeout=timeout, cwd=stage)
     return run_tool(cmd, timeout=timeout)
 
 
@@ -14400,7 +14406,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     asked_into(manifest)                    # every public service asked is in chain.tried
     if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large, a video
         tried = manifest.setdefault("chain", {}).setdefault("tried", [])
-        if "http:without-old-cookies" not in tried:       # a video's page is asked beside it, and its answer not used
+        if "http" in _COOKIE_RUN["anew"] and "http:without-old-cookies" not in tried:       # a video's page is asked beside it, and its answer not used
             tried.append("http:without-old-cookies")
         settle_session("http" if manifest.get("status") in OPENED else "")
     sig = manifest.setdefault("signals", {})

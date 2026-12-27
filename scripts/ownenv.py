@@ -81,7 +81,7 @@ def _own_path():
     have = os.environ.get("PATH")
     if have is not None:
         own = os.pathsep.join(_own_entries(have))
-        if own != have:
+        if own != have or not own:             # to a POSIX exec an empty PATH is the current folder
             os.environ["PATH"] = own or os.pathsep.join(_own_entries(os.defpath))
     if os.name == "nt":
         os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"

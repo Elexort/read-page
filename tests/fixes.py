@@ -844,7 +844,10 @@ def main():
     check("a wall costs one more request with old cookies, none without them, and the jar stays",
           "http:without-old-cookies" in m_s["chain"]["tried"] and "sid=old" in asks[0] and asks.count("") == plain13
           and jar == {"deep": "1", "sid": "old"}, "without: %d; with: %s; jar %s" % (plain13, asks, jar))
-    check("... one, whatever number of clients the first asked by", asks.count("") == 1, str(asks))
+    m_s, asks, jar = with_old("/refuses-all", env={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    check("... one, whatever number of clients the first asked by (a public site is asked by several)",
+          asks.count("sid=old") >= (2 if mod13.caps()["libs"].get("curl_cffi") else 1) and asks.count("") <= 1 + (
+              "browser:" in " ".join(m_s["chain"]["tried"])), "%s %s" % (asks, m_s["chain"]["tried"]))
     # the page opens to the old session alone, and the browser meets a wall whatever it carries
     needs = "/members"
 

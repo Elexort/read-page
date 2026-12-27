@@ -917,7 +917,8 @@ def secure_home(d, new=False, profile=None):
     ours = new or set(n for n in os.listdir(d) if not n.startswith(".write-check.")) <= _OURS
     if sid and ours and mine:
         try:
-            if all(subprocess.run([ownenv.system_program("icacls.exe")] + c[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            if all(subprocess.run([ownenv.system_program("icacls.exe")] + c[1:], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   timeout=600).returncode == 0 for c in mine) and loose() is None:
                 # what was made the user's: the home, or the folder a link leads to (the default home moved to another
                 # drive is a link under the profile, its folder outside), or a link alone

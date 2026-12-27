@@ -1009,7 +1009,8 @@ def page_file(d, rel):
 
 def on_network(path):
     """Whether a path or a file:// address names another machine's folder, by its letters alone, before anything looks
-    at it. An address is judged as it stands and by the path the read would open (named_path()). The cache itself may be on a network share (a home folder there): what is below it is no other machine's."""
+    at it. An address is judged as it stands and by the path the read would open (named_path()). The cache itself
+    may be on a network share (a home folder there): what is below it is no other machine's."""
     p = str(path or "").strip()
     if os.name != "nt":
         return False

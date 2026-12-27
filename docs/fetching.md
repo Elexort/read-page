@@ -21,14 +21,14 @@ in `read()`. The three differ in cookies, limits and more (`ROADMAP.md`, one-pag
 one is looked for in the other two.
 
 The page a read is about is asked through `fetch_page()`: a wall met with an earlier read's cookies is asked once more
-without them, by one request, and `_render()` does the same in the browser it has open. The bookkeeping is `_COOKIE_RUN`: which cookies
-were there before, which of them went out, what this read wrote; it is by value, for four reads may share one jar.
-`settle_session()` ends it. A page that no old cookie went to is asked once.
+without them, by one request, and `_render()` does the same in the browser it has open. The bookkeeping is
+`_COOKIE_RUN`: which cookies were there before, which of them went out, what this read wrote; it is by value, for four
+reads may share one jar. `settle_session()` ends it. A page that no old cookie went to is asked once.
 
 What keeping cookies between reads gives (2026-12-26): booking.com's second hotel page comes by HTTP in 3 s with the
 first one's cookies, and by the browser in 10 s without them (8 pairs of 8), but the HTTP text lacks what scripts draw,
-14 to 27 % of the words, the summary of the guests' reviews among them. On 16 other sites it changed nothing, and no page
-was found that opens only thanks to them.
+14 to 27 % of the words, the summary of the guests' reviews among them. On 16 other sites it changed nothing, and no
+page was found that opens only thanks to them.
 
 Other fetches have functions of their own: a page's pictures `picture_phase()`, a site's API `siteapi.get_text()`, a
 public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.

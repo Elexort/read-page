@@ -1036,6 +1036,29 @@ if os.name == "nt":
         check("yt-dlp as a .cmd is given the address and the templates as they are: %s" % address[:34],
               rows_ and rows_[0][-1] == address and os.path.join(v_dir2.replace("%", "%%"), "video.%(ext)s") in rows_[0]
               and "video:%()j" in rows_[0] and left_ == ["args"], "%s %s" % (left_, rows_[:1]))
+    was_ = os.environ["READ_PAGE_CACHE"]
+    os.environ["READ_PAGE_CACHE"] = os.path.join(mkdtemp(prefix="rp-sec-pct-"), "100%done")
+    mod.video_text("https://vimeo.com/1?a=b&c=%2F", {"cli": {"yt-dlp": ytcmd}}, mkdtemp(prefix="rp-sec-v-"))
+    os.environ["READ_PAGE_CACHE"] = was_
+    check("... with a % in the cache's own path too", marked() == ["args"], "")
+    # a browser that is a .cmd is started without a library, and is given the address as an argument alone
+    chrome_ = os.path.join(wrap, "chrome.cmd")
+    with open(chrome_, "w", encoding="ascii", newline="\r\n") as fh_:
+        fh_.write("@echo x> \"%s\"\n@echo ^<html^>^<body^>hello words^</body^>^</html^>\n" % os.path.join(marks, "chrome"))
+    libs_ = ("playwright", "playwright.sync_api", "patchright", "patchright.sync_api")
+    kept_ = {n: sys.modules.get(n) for n in libs_}
+    sys.modules.update(dict.fromkeys(libs_))
+    mod.browsers = lambda: [{"name": "env", "path": chrome_, "channel": None, "kind": "path"}]
+    try:
+        c_ = dict(mod.caps(), browsers=mod.browsers())
+        r_, why_ = mod.render("http://127.0.0.1:9/x?a=1&echo.x>\"%s\"" % os.path.join(marks, "second"), c_)
+        r2_, why2_ = mod.render("http://127.0.0.1:9/x?a=1&echo.x>%s" % os.path.join(marks, "second"), c_)
+    finally:
+        for n, m_ in kept_.items():
+            sys.modules.pop(n) if m_ is None else sys.modules.update({n: m_})
+    left_ = marked()
+    check("a browser that is a .cmd is given the address as one argument", left_ == ["chrome"] and "hello words" in (
+        r2_ or {}).get("html", ""), "%s %s %s" % (left_, why_, why2_))
 else:
     print("SKIP yt-dlp as a .cmd: Windows alone has one")
 
