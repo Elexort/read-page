@@ -9,6 +9,8 @@ What each version brought, a few lines each. The story of every change is in the
 - A cookie and a reader's key go only to the host they belong to, over a redirect too. An address that carries a token in
   its `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
 - A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
+- Over MCP a switch sent as a word is taken for what it says: `"false"` is a no, `"true"` a yes, anything else is named
+  under `ignored:`.
 - The MCP server opens a page's own files in its folder of the cache, and no others: not a copy of that folder elsewhere.
 - A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is

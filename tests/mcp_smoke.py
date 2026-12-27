@@ -6,9 +6,12 @@ Checks: lifecycle, the two tools, the compact header, the text slice, interleave
 blocks with images=true, read() for text / image / manifest, path traversal, bad URL,
 unknown tool. A page with pictures is fetched only when images=true is exercised.
 """
+import base64
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
@@ -96,6 +99,63 @@ check("read_url arguments", props["read_url"] == [
     "allow_external", "alternate", "chars", "deny_images", "download", "file",
     "force_external", "from", "inline_images", "ocr", "probe", "probe_units", "refresh", "screenshots", "url"], props["read_url"])
 check("read arguments", props["read"] == ["chars", "dir", "file", "from", "ocr"], props["read"])
+
+# every switch of both tools as clients and models send it: true, "true", 1 are yes, false, "false", 0, "" are no - a
+# "false" that switched `allow_external` on sent the address out against the caller's word -, anything else is named
+spec = importlib.util.spec_from_file_location("rp_smoke_mcp", SERVER)
+mcp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mcp)
+argvs = []
+mcp.run_cli = lambda argv: argvs.append(argv) or (0, json.dumps({"status": "error", "dir": "", "url": {}}), "")
+YES, NO, ODD = (True, "true", " True ", 1, "1"), (False, "false", "FALSE", 0, "0", "", None), ("maybe", 7, ["true"])
+
+
+def said_of(res):
+    return "".join(b.get("text") or "" for b in res.get("content") or [])
+
+
+def sent(name, value):
+    """What a read is started with, but for its first and last words, and what the answer says of `ignored:`."""
+    del argvs[:]
+    said = said_of(mcp.tool_read_url({"url": "https://example.com/", name: value}))
+    return argvs[-1][1:-2], [x for x in said.split("\n") if x.startswith("ignored:")]
+
+
+for name in ("allow_external", "force_external", "alternate", "refresh", "download", "deny_images", "screenshots"):
+    on = ["--" + name.replace("_", "-")] + (["2"] if name == "screenshots" else [])
+    wrong = [v for v in YES if sent(name, v) != ((on[:1] + ["1"]) if name == "screenshots" and v in (1, "1") and v is not True
+                                                 else on, [])]
+    wrong += [v for v in NO if sent(name, v) != ([], [])]
+    odd = ODD[:1] if name == "screenshots" else ODD
+    wrong += [v for v in odd if sent(name, v)[0] or name not in "".join(sent(name, v)[1])]
+    check("switch %s: yes, no, and what is neither is named" % name, not wrong, "%r" % (wrong,))
+inline = []
+mcp.result_blocks = lambda manifest, said, workdir, inline_, *a: inline.append(inline_) or ([mcp.text(said)], None)
+wrong = []
+for v in YES + NO + ODD:
+    del inline[:]
+    said = sent("inline_images", v)[1]
+    if set(inline) != {v in YES and v is not None} or bool(said) != (v in ODD):
+        wrong.append(v)
+check("switch inline_images: yes, no, and what is neither is named", not wrong, "%r" % (wrong,))
+check("inline_images goes before deny_images", sent("inline_images", "true")[0] == [] and mcp.tool_read_url(
+    {"url": "https://example.com/", "inline_images": "true", "deny_images": "true"}) and "--deny-images" not in argvs[-1], "")
+page = os.path.join(mcp.readpage.cache_root(), "pages", "smoke-%d" % os.getpid())
+os.makedirs(os.path.join(page, "img"))
+try:
+    with open(os.path.join(page, "manifest.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"generator": "read-page", "status": "ok"}')
+    with open(os.path.join(page, "img", "a.png"), "wb") as fh:
+        fh.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z8DAwMDAwMAAAAwGAgH/pVPoAAAAAElFTkSuQmCC"))
+    mcp.readpage.ocr_picture = lambda path, near: ("THE-PICTURE-SAYS", {})
+    wrong = []
+    for v in YES + NO + ODD:
+        said = said_of(mcp.tool_read({"dir": page, "file": "img/a.png", "ocr": v}))
+        if ("THE-PICTURE-SAYS" in said) != (v in YES) or ("ignored: ocr" in said) != (v in ODD):
+            wrong.append((v, said[:80]))
+    check("switch ocr of read: yes, no, and what is neither is named", not wrong, "%r" % (wrong[:3],))
+finally:
+    shutil.rmtree(page, ignore_errors=True)
 
 # 3. ping
 check("ping", "result" in rpc("ping"))

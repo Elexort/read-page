@@ -823,6 +823,18 @@ def not_ours(args, known):
     return [gone.get(k) or "%s (no such parameter)" % k for k in args if k not in known]
 
 
+def switch(args, name, ignored):
+    """A yes-or-no argument as clients and models send it: true, "true" and 1 are yes, false, "false", 0 and "" no. What
+    is neither is left out and named: no switch goes on that nobody asked for."""
+    v = args.get(name)
+    said = str(v).strip().lower() if isinstance(v, (bool, int, float, str)) else "?"
+    if said in ("true", "1", "1.0"):
+        return True
+    if v is not None and said not in ("false", "0", "0.0", ""):
+        ignored.append("%s %s (true or false)" % (name, str(v)[:40]))
+    return False
+
+
 def line_args(args, ignored):
     """`from` and `chars` as the CLI takes them: (start, quote, chars). `from` is a line number or words of a
     line - the quote, which the text resolves (readpage.start_of); `chars` the answer's size (answer.chars_asked).
@@ -883,19 +895,17 @@ def tool_read_url(args):
     start, quote, chars = line_args(args, ignored)
     argv = ["--json"]                           # the flags first; the address last, after `--`
     for flag in ("allow_external", "force_external", "alternate", "refresh", "download"):
-        if args.get(flag):
+        if switch(args, flag, ignored):
             argv.append("--" + flag.replace("_", "-"))
-    shots = 0
-    if args.get("screenshots"):
-        raw = args.get("screenshots")
-        try:
-            shots = 2 if raw is True else max(0, int(raw))
-        except (TypeError, ValueError):
-            shots = 2
-        if shots:
-            argv += ["--screenshots", str(shots)]
-    inline = bool(args.get("inline_images"))
-    deny = args.get("deny_images") is True and not inline
+    raw = args.get("screenshots")               # a number of screens, or a switch: true means 2
+    try:
+        shots = 2 if raw is True else max(0, int(raw or 0))
+    except (TypeError, ValueError):
+        shots = 2 if switch(args, "screenshots", ignored) else 0
+    if shots:
+        argv += ["--screenshots", str(shots)]
+    inline = switch(args, "inline_images", ignored)
+    deny = switch(args, "deny_images", ignored) and not inline
     if deny:
         argv.append("--deny-images")
     if quote:
@@ -1076,7 +1086,7 @@ def tool_read(args):
     ext = os.path.splitext(path)[1].lower()
     size = os.path.getsize(path)
     blocks = []
-    if args.get("ocr") and ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico",
+    if switch(args, "ocr", ignored) and ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico",
                                    ".tif", ".tiff"):
         # the picture's text instead of the picture, for a model that cannot see it (CLI --ocr N)
         page_text = ""
@@ -1096,11 +1106,12 @@ def tool_read(args):
         return result(blocks)
     if ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico"):
         block, caption = image_block(path)
+        left_out = "".join("\nignored: " + tool_terms(x) for x in ignored)      # a picture's answer has no header
         if block:
             blocks = [text("read-page · image · %s · %s" % (readpage.human_bytes(size), os.path.basename(path))),
-                      block, text(caption)]
+                      block, text(caption + left_out)]
         else:
-            blocks = [text("read-page · image · %s · not attached: %s" % (os.path.basename(path), caption))]
+            blocks = [text("read-page · image · %s · not attached: %s%s" % (os.path.basename(path), caption, left_out))]
         return result(blocks)
 
     kind = ""
