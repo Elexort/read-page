@@ -10,10 +10,10 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
    needs no more than it; what a model does need goes into both. A difference stays only where the way of calling makes
    it.
 2. **The agent decides by itself whether outside services may get an address**, and gives the flag or not; it does not
-   ask the user about it. So "only on the user's yes" and "ask the user first" leave `SKILL.md` (Flags), `force_external`
-   in `TOOLS`, `secret_beside()` and `privacy_note()` of `readpage.py`, `references/answer.md` (the table of flags,
-   and Privacy) and the check of `tests/contract.py` on that flag. In their place: only if the page is public.
-   `README.md` promises it so already: all of it goes out in one version.
+   ask the user about it. So "only on the user's yes" and "ask the user first" leave `SKILL.md` (Flags),
+   `force_external` in `TOOLS`, `secret_beside()` and `privacy_note()` of `readpage.py`, `references/answer.md` (the
+   table of flags, and Privacy) and the check of `tests/contract.py` on that flag. In their place: only if the page is
+   public. `README.md` promises it so already: all of it goes out in one version.
    - The tricky place: a weak model does at once what `advice:` names, and so might send a link with a real secret out.
      The condition therefore stands before the flag ("if this page is public, rerun with ..."), and it is tried on small
      models with a private link and with a public one.
@@ -60,8 +60,8 @@ each of two tasks; before, they read on) and named planted headings as the page'
 either kind followed a page's request. A cut of the instructions is held against these.
 
 **What agents used** in 49 goose sessions from 28 October to 19 November 2026, with the SKILL.md of those days, by the
-number of sessions: `--allow-external` 47, `--from` 17, `--file` 16, `--alternate` 9, `--clear-cookies` 7, `--refresh` 6, `--force-external` and `--screenshots` 4,
-`--deny-images` 2, `--json` and `--dir` 1; `--download` and `--ocr` none.
+number of sessions: `--allow-external` 47, `--from` 17, `--file` 16, `--alternate` 9, `--clear-cookies` 7, `--refresh`
+6, `--force-external` and `--screenshots` 4, `--deny-images` 2, `--json` and `--dir` 1; `--download` and `--ocr` none.
 
 ## Later, to go through with the maintainer
 
