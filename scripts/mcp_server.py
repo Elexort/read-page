@@ -74,6 +74,8 @@ DECOR_SIDE, DECOR_BYTES, DECOR_REPEAT = 48, 1024, 3
 # What the blocks of one result may come to together (`counted`): the answer's own block, the text with the notes
 # after it and a stand-in for each image. The keywords are answer.render's.
 LIMITS = {"chars": answer.BUDGET_CHARS, "budget": answer.BUDGET_BYTES, "max_lines": answer.BUDGET_LINES}
+# What `counted` takes an image block for: the stand-in of Cline's preview. Cline in fact gives the model the whole
+# result as one string, an image as its base64 inside it, cut; the server cannot mend that (references/mcp.md says so)
 IMAGE_STANDIN = "[image attached]"
 NAMED_SIDE = 100
 NAMED = re.compile(r"(?i)logo|icon|avatar|badge|sprite|favicon|emoji|gravatar|spinner")
@@ -81,6 +83,8 @@ NAMED = re.compile(r"(?i)logo|icon|avatar|badge|sprite|favicon|emoji|gravatar|sp
 # a picture's marker: `[img #3 · 100x80 3K · alt] img/03-alt.png`; its middle holds no "[img #" (a run of
 # them that no "]" closed was scanned to the end of the line from each, as pictures.MARK was)
 ANY_MARKER = re.compile(r"\[img #(\d+) · %s\] (img/\S+)" % readpage.pictures.MARK_BODY)
+# A picture goes as an image block, whatever else as text with its path, not as a resource or a resource_link: most
+# clients render no other media type (a sound goes as one by READ_PAGE_MCP_MEDIA alone)
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".bmp": "image/bmp", ".svg": "image/svg+xml",
         ".avif": "image/avif", ".ico": "image/x-icon", ".tif": "image/tiff",

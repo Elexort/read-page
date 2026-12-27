@@ -273,6 +273,7 @@ def code_lines(content, html):
     if not (content or "").strip() or "<pre" not in (html or "").lower():
         return content, 0
     by_lines, by_text = {}, {}
+    # the page's own HTML, never page.md's fences: html2text puts a <pre> inside a list more than 4 spaces in
     for p in pre_texts(html):
         f = _flat(p)
         if len(f) >= 2:

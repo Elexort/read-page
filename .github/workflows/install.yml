@@ -240,6 +240,8 @@ jobs:
     # with SKILL.md, scripts/readpage.py and references/ in it, a link to it in Claude Code's own folder, nothing left
     # in the project folder, every file of main there, and the skill running through the link. A tree is printed
     # first, so that a red run shows what the CLI did.
+    # The asserted paths are the skills CLI's own (docs/agents.md of its repository): a red run after a release of it
+    # may be the CLI's change - read what the step printed, then README's line.
     name: skills CLI (linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 15

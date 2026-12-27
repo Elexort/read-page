@@ -58,8 +58,7 @@ DEFUDDLE_BEFORE = "2026-11-19T00:00:00Z"
 # no markitdown: ~200 MB (magika -> onnxruntime, sympy, numpy; pandas) for what the office readers
 # and youtube-transcript-api do as well; no pandoc (2026-11-21, after the hardening of our own
 # readers): pypandoc_binary was 41 MB of the download and 226 MB on disk for EPUB, ODT and RTF,
-# which docreaders.py reads with the standard library, and better - both A/Bs are in
-# docs/documents.md
+# which docreaders.py reads with the standard library, and better (docs/documents.md)
 TOP = ["curl_cffi", "trafilatura", "readability-lxml", "lxml", "lxml_html_clean", "html2text",
        "pymupdf", "pymupdf4llm", "python-docx", "openpyxl", "python-pptx", "pillow", "psutil",
        "youtube-transcript-api", "playwright", "tesserocr"]
@@ -184,6 +183,7 @@ FOLLOW_SECONDS = 100                # --setup shows the work this long, then lea
 WIN_DLL_PATH_MAX = 250
 ENV_DLL_DEPTH = 116
 DLL_DEPTH_MARGIN = 14
+# (no 8.3 short name in place of a longer home: a volume may make none, and every launcher would have to use it)
 WIN_HOME_MAX = WIN_DLL_PATH_MAX - ENV_DLL_DEPTH - DLL_DEPTH_MARGIN       # 120
 NOT_PASSED_ON = ("UV_NO_VERIFY_HASHES",)     # settings of the user's that would switch off the lock's hash check
 STALE_CACHE_BYTES = 150 * 1024 * 1024         # uv's cache beyond this in no environment is stale (a fresh install: 14-21 MB)

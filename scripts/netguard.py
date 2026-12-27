@@ -48,6 +48,7 @@ class Guard:
 
     def start(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        # 127.0.0.1 and no other 127.x address: macOS configures that one alone
         s.bind(("127.0.0.1", 0))
         s.listen(128)
         self._sock, self.port = s, s.getsockname()[1]

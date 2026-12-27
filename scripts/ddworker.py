@@ -79,6 +79,7 @@ class Job:
         return msg.get("content") or "", msg.get("error") or ""
 
 
+# no V8 snapshot of the loaded modules in place of loading them each read: the snapshot builder cannot require them
 class Worker:
     def __init__(self, node, dist, popen_kw=None, on_start=None):
         self.p = subprocess.Popen([node, JS, dist], stdin=subprocess.PIPE, stdout=subprocess.PIPE,

@@ -59,6 +59,7 @@ def _pymupdf():
 
 
 SCREEN_W, SCREEN_H = 1280, 784
+# PNG and JPEG alone: not WebP, far smaller though it is on text, for not every model's host reads it
 MAX_BYTES = int(3.75 * 1024 * 1024)
 JPEG_Q = 95
 WAIT_CAP = 0.6

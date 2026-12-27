@@ -192,6 +192,7 @@ IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
 # curl_cffi's streamed request before 0.15 (0.12-0.14; 0.13 is the newest for Python 3.9) hands the transfer to its
 # pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
 # which waited there for itself, for good. Such a curl_cffi is passed over (caps()).
+# Not a request without streaming for those: it keeps nothing of a slow or broken transfer and cannot --download.
 CFFI_STREAMS_FROM = (0, 15)
 CFFI_UNKNOWN = "(its version unknown)"      # what the answers name a curl_cffi by whose version nothing tells
 
@@ -1105,6 +1106,7 @@ def _which(name):
     return None
 
 
+# not Firefox or Safari: they dump no DOM in headless
 def browsers():
     """Every Chromium-family browser on this machine, in the order we would try them.
 
@@ -3606,6 +3608,8 @@ def defuddle_start(html, workdir, url=""):
     # a class that hides under a condition alone (`md:hidden`) out first, and a span of words beside a picture kept as
     # such: defuddle drops the one as if it were hidden for good and puts the picture alone in the other's place, and
     # formula1.com's results tables lost every driver's and team's name
+    # the page is not cleaned of its scripts first: defuddle's site extractors read inline ones (the New York Times'
+    # window.__preloadedData), and a cleaned page of that site lost a quarter of its text
     page = with_base(inline_ids_off(image_spans_kept(tabs.variants_shown(html))), url)
     w = defuddle_worker()
     if w and w.alive():
@@ -6082,6 +6086,7 @@ def office_fast(path, sub, broke=None, until=None):
     return ""
 
 
+# Not 300 dpi, nor the scan's own resolution: OCR read real scans worse at both. Fraktur alone gained.
 OCR_RENDER_DPI = 150                    # a scanned page's picture for OCR
 _PYMUPDF_QUIET = []                     # MuPDF made silent, once a process (pymupdf_quiet)
 
@@ -6294,6 +6299,7 @@ OCR_ALONE = ("chi_sim", "chi_tra", "jpn", "frk")
 # pages both were 44-56, jpn 90-92. chi_sim reads a Han page first; under OCR_HAN_SURE chi_tra reads it too, and
 # under OCR_HAN_JAPANESE (no Chinese page's best reading was) jpn; a reading is kept when it is OCR_HAN_MARGIN more
 # confident than the best before it.
+# Not chi_sim+chi_tra at once: more characters wrong on a simplified page than with its own pack, at twice the time.
 OCR_HAN_SURE = 90
 OCR_HAN_JAPANESE = 70
 OCR_HAN_MARGIN = 3
@@ -6326,6 +6332,8 @@ OCR_VERTICAL_ELSE = (("jpn_vert", 0), ("chi_tra_vert", OCR_UNSURE), ("kor_vert",
 # most confident is kept (by OCR_HAN_MARGIN). Mean word confidence (2026-11-23): 180 horizontal pages read with their
 # own pack 42-95 - under 64 only where the reading itself is poor, 37-88 % CER -, English on 104 pages of another
 # script 12-54.
+# Not a script chosen by first reading a few lines with every pack: the packs' starts alone made that cost two to five
+# readings of the whole page.
 OCR_UNSURE_TRIES = 3
 OCR_SCRIPT_TAKEN = {"Latin": ("Fraktur", "Greek", "Han", "Cyrillic"), "Cyrillic": ("Latin", "Greek", "Thai"),
                     "Greek": ("Latin", "Cyrillic"), "Arabic": ("Hebrew",), "Hebrew": ("Arabic",),
@@ -7200,6 +7208,7 @@ def zip_text(path, c, workdir, broken=()):
 # however many threads ran). Four reads at once on
 # a Celeron's budget held its load alone 11-14 s, with 2.3-2.4 s of CPU: at a fixed 10 s every page of
 # their tables came as text; one read at a time, and every read on a machine of its own, keeps 10 s.
+# Not all the time the read has left: a PDF of 200 pages then took 24-26 s.
 PDF_TABLES_SECONDS = 10
 PDF_TABLES_RESERVE = 1.5       # tails the step leaves the rest of the read, as the browser's does
 PDF_TABLES_SLOW = 1.1          # slowed less than this, the model keeps its 10 s: a CPU of its own read 1.00-1.01
@@ -7238,6 +7247,7 @@ PDF_TABLES_CROWDED = 1.5       # their pace past which no more processes start: 
 # under EcoQoS Windows puts a working thread on a P-core now and then (1 place of 30 here); and every process's, not
 # the read's last few: in the foreground 17 processes on 20 CPUs have some on the E-cores (a quarter of the places), and
 # the last answers may all be theirs
+# The processes are not opted out of that throttling: the fast cores stay with the program the user has in front.
 PDF_TABLES_PLACES = 12         # places a process keeps, its last ones
 PDF_TABLES_PLACES_FEW = 6      # the fewest, of all the running processes', that tell
 PDF_TABLES_SLOW_SHARE = 0.9    # the share of them below the fastest class that tells
@@ -8422,6 +8432,7 @@ def pdf_garbled(text):
     return ""
 
 
+# Not a font mended from its own cmap, nor ftfy: neither mended a real broken file.
 def pdf_recode(text):
     """A page whose text is a legacy code page's bytes read as WinAnsi ("Ïðèâåò" for CP1251's Привет): (its
     text decoded again as that code page, the codec) by our own decoding of a page whose encoding is not said
@@ -9406,6 +9417,7 @@ WAYBACK_URL = "https://web.archive.org"
 READERS = ("firecrawl", "jina", "exa", "tavily", "defuddle.md")
 READER_KEYS = {"firecrawl": "FIRECRAWL_API_KEY", "jina": "JINA_API_KEY", "exa": "EXA_API_KEY",
                "tavily": "TAVILY_API_KEY"}
+# Firecrawl is not asked without a key: its keyless mode is capped by address and was refused where it was tried
 KEY_NEEDED = ("firecrawl", "exa", "tavily")
 STREAMED = ("jina", "defuddle.md")           # plain text: a part that arrived is still text
 READER_MIN_LEFT = 2                          # seconds left in the step that are worth a request
@@ -9893,6 +9905,8 @@ def browser_policy(host, port):
             return "", [form]                              # a public address literal
         except ValueError:
             pass
+    # no list is built in, for one made no read faster; nor does a read ask a filtering DNS, whose owner would see
+    # every host read
     blocklist = _test_blocklist()                          # READ_PAGE_TEST_BLOCKLIST, a measurement only
     if blocklist and netguard.listed(low, *blocklist):
         return "on the test block list", []
@@ -10338,6 +10352,7 @@ def subtitle_kinds(d):
             continue
         names = [str(x.get("name") or "") for x in (fmts if isinstance(fmts, list) else []) if isinstance(x, dict)]
         # yt-dlp takes a language's own subtitles over its automatic ones
+        # "human" is the site's word for an uploader's track: it may be the speech recognition itself, uploaded as is
         out[str(lang)] = "auto" if names and all(_AUTO_NAME.search(n) for n in names) else "human"
     return out
 
@@ -10815,6 +10830,7 @@ def login_words(text):
     return len(_CJK.sub(" ", t).split()) + (cjk + 1) // 2
 
 
+# a title alone never makes a sign-in: an article on how to log in has such a title too
 def login_state(html, text, status, final, requested):
     """strong = definitely a wall, medium = very likely, weak = just a mention."""
     if status == 401:
@@ -10881,6 +10897,7 @@ def _ld_nodes(x, depth=0):
                 yield from _ld_nodes(v, depth + 1)
 
 
+# never by a class name (paywall, meteredContent, piano): free pages carry them too
 def paywall_signal(html):
     """Why a page says it is paywalled ("" when it does not): schema.org's `isAccessibleForFree: false`
     on a creative work in the page's JSON-LD or microdata, with the selectors of the hidden parts."""
@@ -13186,6 +13203,8 @@ def read(args):
             dead = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not looks_blocked
             tiny_app = visible < 300 and not dead and bool(re.search(r"(?i)<script\b", html))
             # the browser will surely be needed: it starts now, beside the extraction
+            # Nor beside readability and trafilatura when defuddle's text is weak: they mostly rescue such a page, and
+            # the browser would have started for nothing
             if early_render is None and not local and "browser" not in SKIP and not f.get("partial") and (
                     looks_shell or tiny_app or STATIC_SHELL.search(html[:200000])
                     or (looks_blocked and visible < 400)):

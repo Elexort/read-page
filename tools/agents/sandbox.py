@@ -139,6 +139,10 @@ def read_rule(folder):
 def command(prompt, tools, allowed=(), denied=(), model="haiku", effort="high", mcp_config=None, resume=None,
             stream=True, dirs=(), cli=None):
     """The agent's command line; `dirs`: the folders it may read beside its own (--add-dir)."""
+    # --restricted, not --safe-mode (it drops every MCP server, --mcp-config's too: agents had no read-page tools and
+    # the round read as clean), --setting-sources project (hands over the user's ~/.claude/CLAUDE.md) or --bare (needs
+    # an API key). It still runs what Claude Code counts as read-only with no rule: ls, cat, grep in the agent's
+    # folders, and $(echo ...) inside an allowed command.
     cmd = [claude(cli), "-p", prompt, "--model", model, "--effort", effort, "--tools", ",".join(tools),
            "--permission-mode", "dontAsk", "--restricted"]
     for d in dirs:

@@ -14,6 +14,7 @@ import tabs                                                   # its one-pass sca
 # READ_PAGE_SKIP=defuddle,readability,... turns engines off (tests, and a machine where one hangs)
 SKIP = set(x.strip() for x in os.environ.get("READ_PAGE_SKIP", "").split(",") if x.strip())
 
+# off: trafilatura's fast mode kept 16 % of a long Japanese novel, and the import is most of its process's time anyway
 TRAFILATURA_FAST = False     # True: trafilatura's `fast` mode, which skips its own readability/justext fallback
 
 
@@ -150,6 +151,7 @@ def refs_as_characters(html):
     return _CHAR_REF.sub(_ref_character, html) if html and "&" in html else html
 
 
+# not the Rust html-to-markdown in html2text's place: it drops some pictures and links on small pages
 def html2text_md(text, base=""):
     """Markdown of a page or a fragment by html2text, as every reader here writes it (page.md, readability's text, a
     site API's post): nothing wrapped - a wrapped line could split a picture's link in two -, links whole against

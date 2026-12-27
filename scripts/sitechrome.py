@@ -40,7 +40,7 @@ OUT_ROLES = ("navigation", "complementary", "search", "banner", "contentinfo")
 # title, a Spanish "su navegador"). The maintainer's call (2026-11-30): one or two sites' chrome is not trimmed -
 # showing it beats losing the page's own words. A bare live region (role alert or status) is the page's too.
 WRAP = 0.3                     # a region holding this share of the text's runs is around it, not beside it
-MAX_HTML = tabs.MAX_HTML       # as the extractors: above it nothing is parsed
+MAX_HTML = tabs.MAX_HTML       # as the tabs: above it nothing is parsed
 # a region's text as a reader sees it, a template's included (tabs._text drops what a <template> holds): its tags go
 # in one scan, tabs.strip_tags with <script> and <style> its raw elements
 _IMG_HEAD = re.compile(r"(?i)<img\b")

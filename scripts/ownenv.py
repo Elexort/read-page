@@ -567,6 +567,8 @@ def use(script, argv):
     if os.environ.get("READ_PAGE_ENV_CHILD"):
         _STATUS["why"] = "a child of it, yet another Python"       # never a loop
         return
+    # The environment is entered by running again under its Python. Not a venv of the caller's: the pinned engines
+    # need 3.11 or newer, and a venv dies with its base. Not its packages on sys.path: the caller's would mix in.
     # -E: the caller's PYTHONPATH and PYTHONHOME stay out of our engines; -B keeps the one wish of
     # theirs -E would drop (PYTHONDONTWRITEBYTECODE: no .pyc anywhere)
     cmd = [py, "-E"] + (["-B"] if sys.dont_write_bytecode or os.environ.get("PYTHONDONTWRITEBYTECODE") else []) \

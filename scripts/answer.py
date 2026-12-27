@@ -30,6 +30,7 @@ import debuglog
 import pictures
 
 BUDGET_CHARS = 7900    # Cline's 8 000 per tool result, less room for its own marker
+# Antigravity, its 123 bytes of header counted, passed a result of 10 137 bytes and cut one of 10 463: 9 980 fits
 BUDGET_BYTES = 9980
 BUDGET_LINES = 495
 OUTLINE_BYTES = 2500
@@ -934,7 +935,8 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # end, does not (docs/answer.md, A page's line that imitates the frame, says which). The sentences are the ones this
 # skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
-# it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
+# it, mcp_server's `next:` with its `read(...)` - a new frame line goes into _SAID_ALWAYS or
+# _SAID_STROKED (docs/adding.md).
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours
 
 # Unicode's confusables (TR39 of Unicode 15.0, as Windows' ICU 72 has them; ICU 74 is the first with 15.1) that the

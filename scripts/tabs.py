@@ -42,7 +42,7 @@ STATE = {"shown": "shown", "hidden": "hidden, but extracted", "missing": "loads 
          "cut": "lost in the cut"}         # the last: a cut workbook's rows and sheets (readpage._xlsx_cut, docreaders)
 TOO_LONG = "%s, too long for here: page.md from line %s"
 PANEL_LIMIT = 4096          # bytes of a hidden panel's text; the largest of the 34 pages measured was 3.4 KB
-MAX_HTML = 3 * 1024 * 1024  # as readpage.HUGE_HTML: above it no extractor runs
+MAX_HTML = 3 * 1024 * 1024  # readpage.HUGE_HTML's figure, but scripts and styles count here
 NAME_CHARS = 200           # a tab's label, a summary that is a whole sentence
 SELECT_ALSO = 5             # a select's other options named, then how many more
 
