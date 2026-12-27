@@ -31,6 +31,21 @@ Compare with today's text before writing: SKILL.md, and the advice in `readpage.
 - **No cookie step** is to be advised where the site says that the page is private (a private YouTube video, whose
   advice today joins "Private video" to a stale-cookie step).
 
+## Advices where nothing is left to choose
+
+Proposed to the maintainer on 2026-12-27, not decided: an advice is for a step that the agent or the user has to decide
+on; where one step alone is left, the read takes it itself if it has the time. Tried on pages of a loopback server:
+
+- **A wall met with cookies of an earlier read.** The advice names `--clear-cookies`. A page that refuses an old session
+  opened without it in 0.3 s. The mend: ask once more at once without them, go on without them, delete them if the page
+  opened and put them back if not. The flag and the advice then go. In 7 agents' sessions of 2026-11-19 the advice helped
+  in none: the cookie was the wall's own, which `drop_wall_cookies()` has kept out of the jar since.
+- **A text cut by the time.** The advice says "`--refresh` tries again", for the same call without it gets the same cut
+  copy from the cache for 15 minutes. The mend: `cached()` does not serve a copy that the read itself called cut, but to
+  `--from`. The same for a video whose subtitles did not come in time (`_VIDEO`, the kinds timeout, upcoming, limit, cut).
+- **An empty page with no script.** The advice names `--alternate`, though the read has just found that a browser cannot
+  change such a page (`chain.skipped`: "no script on the page"). The mend: say that the page has no text.
+
 ## Open with the maintainer
 
 They put the talk off to 0.5.5. Both stand as an earlier lead chose them, and the lead would leave both.

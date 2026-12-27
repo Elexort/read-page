@@ -25,9 +25,16 @@ services may get an address; SKILL.md and the MCP texts become one text, and wha
 own folder inside the one that `--dir` names (`safe-reads`); the installed skill is linked into Claude Code and
 LM Studio at the next release.
 
-Waits for the maintainer, and then the move is over: whether `--json`, `--dir` and `--clear-cookies` leave SKILL.md. The
-lead advises it: none of them is lost by that, for each is used by the server or named by the answer itself where it is
-needed (`work/model-texts/one-text.md`).
+Waits for the maintainer, and then the move is over. Discussed on 2026-12-27, the lead's proposals:
+1. `--json` stays the MCP server's own; no text for a model names it.
+2. `--dir` leaves the skill whole: an agent with a shell copies the page's folder, and MCP does without it already. What
+   the server and `next:` use it for is found by the page's address. Whoever has it in a script of their own gets the
+   files in the usual folder and an `ignored:` line. The rule settled above for `--dir` is then not needed.
+3. A read that meets a wall with cookies of an earlier read asks again without them by itself; `--clear-cookies` and its
+   advice go. Before the faults of the cookie store are mended (`safe-reads`), measure whether keeping cookies between
+   reads gives anything at all.
+4. A rule: an advice is given only where the agent or the user decides; where one step alone is left, the skill takes it
+   itself (`work/answer-says-it-right/wordings.md` has the advices that break it).
 
 After it: the item `documents-move` is closed, its private papers are cleaned away (`CLAUDE.local.md` says where they
 are), and `safe-reads` is taken up.

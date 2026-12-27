@@ -38,11 +38,11 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 Who uses the three, for no person calls the script:
 - `--json`: the MCP server, with every call. A model has no need of it.
 - `--clear-cookies`: an agent, when the answer's `advice:` names it, which is where a stale session may be the reason of
-  a wall. In all 7 sessions that used it the advice had named it first. Over MCP the argument stays, for one that is not
-  described cannot be given.
+  a wall. In all 7 sessions that used it the advice had named it first, and in none did it open the page. Proposed: the
+  read does it by itself (`work/answer-says-it-right/wordings.md`), and the flag goes from everywhere.
 - `--dir`: the MCP server's `read`, and the command under `next:` for an address that no shell can name. By its own
   choice one agent used it, to have a document in a folder of the project it worked on; the answer's `files:` row names
-  the folder to copy. `read_url` has no such argument, on purpose (`docs/mcp.md`).
+  the folder to copy. `read_url` has no such argument, on purpose (`docs/mcp.md`). Proposed: the flag goes whole.
 
 ## What stays different
 
