@@ -9621,9 +9621,15 @@ METADATA_HOSTS = ("metadata.google.internal", "metadata.goog", "instance-data",
 SHARED_NETS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("192.0.0.0/24"))
 # The reader rule (url_has_secret), measured on 249 public URLs (1.2 % flagged) and 11 known
 # secret shapes (all caught): query keys that carry credentials, link-sharing places, opaque runs.
-SECRET_KEYS = re.compile(r"^(token|access_token|id_token|auth|auth_token|authorization|api_?key|apikey|key|"
-                         r"secret|client_secret|password|passwd|pwd|sig|signature|session|sessionid|sid|"
-                         r"x-amz-signature|x-goog-signature|sv|se)$", re.I)
+# Whole names, for a reader refused costs a page: the debug log's list (debuglog._CRED) looks for the same words
+# anywhere in a name, where `keyword` masked costs nothing. A word new to one list is looked at for the other.
+SECRET_KEYS = re.compile(r"^(token|(access|id|refresh|auth|oauth|api|session|login|reset|invite|user|bearer|security)"
+                         r"[_-]?token|auth|auth_?key|authorization|api_?key|key|access_?key(_?id)?|"
+                         r"secret|client_?secret|password|passwd|pwd|sig|signature|session|session_?id|sid|"
+                         r"phpsessid|jsessionid|jwt|credentials?|oauth_verifier|"
+                         r"x-amz-(signature|credential|security-token)|x-goog-(signature|credential)|sv|se)$", re.I)
+# a sign-in's one-time value by these names, a country's or a bug's number as well: told by its look (_opaque)
+ONE_TIME_KEYS = re.compile(r"^(code|ticket)$", re.I)
 SHARED_PATH = re.compile(r"(?i)/(share|shared|invite|invitation|reset|magic|unsubscribe|confirm|verify|"
                          r"webhooks?|hooks|services)/[^/]{16,}")
 LINK_HOSTS = {"docs.google.com": r"^/(document|spreadsheets|presentation|forms)/d/",
@@ -9747,24 +9753,35 @@ def url_has_secret(url):
     Such a URL is read locally like any other; it only stays away from remote readers unless
     --force-external says it is safe to send. Narrow on purpose: credentials, a query key that
     names a credential, a link-sharing place, an opaque run of 32+ characters. A slug with a
-    digit (python3-tips, oauth2-server, Windows_11) is a slug.
+    digit (python3-tips, oauth2-server, Windows_11) is a slug. The #fragment, which readers get with the
+    address, is looked at the same way: OAuth answers with #access_token=..., and an app's route (#/reset?token=...)
+    is a path and a query of its own. Any other fragment is a place on the page (#diff-<64 hex digits>).
     """
     p = urllib.parse.urlsplit(url or "")
     if p.username or p.password:
         return "credentials in the URL"
-    for k, _v in urllib.parse.parse_qsl(p.query, keep_blank_values=True):
-        if SECRET_KEYS.match(k):
+    route, _, pairs = p.fragment.partition("?")
+    if not pairs and "=" in route:
+        route, pairs = "", route
+    for k, v in urllib.parse.parse_qsl(p.query, True) + urllib.parse.parse_qsl(pairs.lstrip("/!"), True):
+        if SECRET_KEYS.match(k) or ONE_TIME_KEYS.match(k) and _opaque(v):
             return "a %s= parameter" % k
     rule = LINK_HOSTS.get((p.hostname or "").lower())
     if rule and re.search(rule, p.path or ""):
         return "an unlisted link"
-    if SHARED_PATH.search(p.path or ""):
+    paths = [p.path or ""] + ([route] if route.lstrip("!").startswith("/") else [])
+    if any(SHARED_PATH.search(x) for x in paths):
         return "a sharing or reset link"
-    for seg in (p.path or "").split("/"):
+    for seg in "/".join(paths).split("/"):
         for run in re.findall(r"[A-Za-z0-9]{32,}", seg):
             if re.search(r"\d", run) and re.search(r"[A-Za-z]", run) and _entropy(run) >= 3.0:
                 return "an opaque token of %d characters" % len(run)
     return ""
+
+
+def _opaque(value):
+    """16 characters or more, letters and digits together: no word, no country, no number of a ticket."""
+    return len(value) >= 16 and bool(re.search(r"\d", value) and re.search(r"[A-Za-z]", value)) and " " not in value
 
 
 def _entropy(s):

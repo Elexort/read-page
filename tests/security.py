@@ -241,6 +241,20 @@ try:
     ]
     missed = [u for u in secrets if not mod.url_has_secret(u)]
     check("the 11 known secret shapes are caught", not missed, ", ".join(m[:50] for m in missed[:2]))
+    a_run = "Zx8Kq2LmP9vT4nB7wY1c"
+    missed = [u for u in ("https://app.example.com/cb#access_token=abc&token_type=Bearer", "https://app.example.com/#id_token=abc",
+                          "https://app.example.com/#/reset?token=abc", "https://app.example.com/#!/login?session_id=abc",
+                          "https://app.example.com/#/reset/" + a_run, "https://app.example.com/#/u/" + a_run * 2,
+                          "https://example.com/a?refresh_token=abc", "https://example.com/a?jwt=abc",
+                          "https://example.com/a?accessToken=abc", "https://example.com/cb?code=%s&state=x" % a_run,
+                          "https://example.com/?ticket=ST-1856339-aA5Yuvrxzpv8Tau1cYQ7")
+              if not mod.url_has_secret(u)]
+    check("... so are those in the #fragment, and a sign-in's own tokens by any of their names", not missed,
+          ", ".join(m[:60] for m in missed[:3]))
+    public += ["https://github.com/a/b/commit/abc#diff-" + "3f2a9c1b4d5e6f7a" * 4, "https://docs.google.com/a#gid=0",
+               "https://example.com/a#section-2", "https://example.com/a#:~:text=token%20bucket", "https://docsify.js.org/#/quickstart?id=token",
+               "https://example.com/?code=US", "https://example.com/coupons?code=SPRING2024", "https://trac.example.org/?ticket=12345",
+               "https://example.com/search?keyword=token&author=x&design=1", "https://example.com/api?pageToken=CAUQAA"]
     flagged = [u for u in public if mod.url_has_secret(u)]
     check("ordinary slugs with digits are not secrets", not flagged, ", ".join(f[:50] for f in flagged[:2]))
     r = run_read(s.public.url("/docs/python3-tips-2024"), "--allow-external", "--json")

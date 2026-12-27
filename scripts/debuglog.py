@@ -32,6 +32,7 @@ import traceback
 
 _S = {"on": None, "t0": time.time(), "buf": [], "fh": None, "path": ""}
 _LOCK = threading.Lock()
+# parts of a name, wider than the readers' own list of whole names (readpage.SECRET_KEYS, which says why)
 _CRED = re.compile(r"(?i)(key|token|secret|passw|pwd|auth|sig|session|sid|code|credential|ticket|jwt)")
 _OFF = ("", "0", "false", "no", "off")
 
