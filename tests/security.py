@@ -796,4 +796,76 @@ keeps = {n: mcp_says("tool_read", dir=page_, file=n) for n in ("cookies.txt", ".
 check("... and refuses any other file of its folder: cookies, a program's own files, the debug log",
       all(bad and "KEPT-BACK" not in s_ for bad, s_ in keeps.values()), str({n: x[0] for n, x in keeps.items()}))
 
+# whose folder it is comes before any look at the disk: Windows signs in to the host of a network path that is looked at
+real_os, looked = {n: getattr(os.path, n) for n in ("isdir", "isfile", "realpath", "exists", "getmtime")}, []
+
+
+def watched(name):
+    def ask(p, *a, **k):
+        if str(p).replace("\\", "/").startswith(("//", "/??/")):
+            looked.append((name, str(p)))
+            raise OSError("not looked at in a test")
+        return real_os[name](p, *a, **k)
+    return ask
+
+
+if os.name == "nt":
+    was_run, mcp_.run_cli = mcp_.run_cli, lambda argv: looked.append(("the read", argv[-1])) or (1, "", "not started")
+    for n in real_os:
+        setattr(os.path, n, watched(n))
+    try:
+        for tool, kw in (("tool_read", {"dir": r"\\203.0.113.7\share"}), ("tool_read", {"dir": "//203.0.113.7/share"}),
+                         ("tool_read", {"dir": "\\/203.0.113.7/share"}), ("tool_read", {"dir": r"\\?\UNC\203.0.113.7\share"}),
+                         ("tool_read", {"dir": r"\??\UNC\203.0.113.7\share"}),
+                         ("tool_read", {"dir": page_, "file": r"\\203.0.113.7\share\content.md"}),
+                         ("tool_read", {"dir": page_, "file": "//203.0.113.7/share/img/a.png"}),
+                         ("tool_read_url", {"url": r"\\203.0.113.7\share\a.pdf"}), ("tool_read_url", {"url": "//203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:////203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file://203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:///%5C%5C203.0.113.7/share/a.pdf"}),
+                         ("tool_read_url", {"url": "file:%2F%2F203.0.113.7/share/a.pdf"})):
+            del looked[:]
+            try:
+                bad, s_ = mcp_says(tool, **kw)
+            except OSError as e_:
+                bad, s_ = False, str(e_)
+            check("MCP: a network path is refused before anything looks at it (%s %s)" % (tool[5:], list(kw.values())[-1]),
+                  bad and not looked, "%s %s" % (looked[:2], s_[:80]))
+        # but a cache on a share is this machine's own
+        was_root, mcp_.readpage.cache_root = mcp_.readpage.cache_root, lambda: r"\\files.example\home\cache"
+        own = [mcp_.on_network(p) for p in (r"\\files.example\home\cache\pages\x-1", r"//FILES.example/home/cache/pages/x-1/img/a.png",
+                                            r"\\files.example\home\cache\pages\..\..\b", r"\\files.example\home\cache")]
+        mcp_.readpage.cache_root = was_root
+        check("... but for the cache itself, where the user keeps it on a share", own == [False, False, True, True], str(own))
+        own = [p for p in (page_, page_.replace("\\", "/"), "file:///" + page_.replace("\\", "/"), "file://localhost/C:/a",
+                           "file://C:/a", "https://example.com//a", "C:/a//b") if mcp_.on_network(p)]
+        check("... and a path of this machine is none", not own, str(own))
+    finally:
+        for n, f in real_os.items():
+            setattr(os.path, n, f)
+        mcp_.run_cli = was_run
+else:
+    print("SKIP a network path over MCP: Windows alone signs in to one")
+
+# a page's folder is one the cache holds, one level below its pages
+others = mkdtemp(prefix="rp-sec-other-")
+for name, said in (("manifest.json", json.dumps({"generator": "read-page", "status": "ok", "files": {"raw": "keys.txt"}})),
+                   ("content.md", "KEPT-BACK"), ("keys.txt", "KEPT-BACK")):
+    with open(os.path.join(others, name), "w", encoding="utf-8") as fh_:
+        fh_.write(said)
+pages_ = os.path.dirname(page_)
+with open(os.path.join(pages_, "content.md"), "w", encoding="utf-8") as fh_:
+    fh_.write("KEPT-BACK")
+for what, tool, kw in (
+        ("a folder elsewhere, whatever its manifest says", "tool_read", {"dir": others, "file": "keys.txt"}),
+        ("... its text too", "tool_read", {"dir": others, "file": "content.md"}),
+        ("... by its path", "tool_read_url", {"url": os.path.join(others, "keys.txt")}),
+        ("the folder of all pages", "tool_read", {"dir": pages_, "file": "content.md"}),
+        ("... or a page through it", "tool_read", {"dir": pages_, "file": os.path.basename(page_) + "/content.md"}),
+        ("a file of a page's folder that is no page's file, by its path", "tool_read_url", {"url": os.path.join(page_, "cookies.txt")})):
+    bad, s_ = mcp_says(tool, **kw)
+    check("MCP: what is refused - %s" % what, bad and "KEPT-BACK" not in s_ and "THE-TEXT" not in s_, s_[:120])
+bad, s_ = mcp_says("tool_read_url", url=os.path.join(page_, "raw.txt"))
+check("... and a page's own file is read by its path", not bad and "THE-RAW" in s_, s_[:160])
+
 sys.exit(check.done())

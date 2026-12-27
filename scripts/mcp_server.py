@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import threading
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER_VERSION = "0.5.4"
@@ -866,13 +867,14 @@ def tool_read_url(args):
         # the address is a model's argument, and a page's text can ask for one: `--setup` as the address ran the
         # installer, without the user's yes. The child gets it after `--` as well
         return err("url is an address or a path, not a flag: %s" % url[:80])
-    # the CLI reads any file on the machine; over MCP only one inside read-page's
-    # own folders (a cache entry, a folder with our manifest), checked after links are resolved -
+    # the CLI reads any file on the machine; over MCP only a page's own file, in its folder of
+    # the cache, checked after links are resolved -
     # so a prompt-injected model cannot read C:\Windows or a home folder through this tool
-    local = readpage.local_path(url)
-    if local and not owned_dir(os.path.dirname(local)):
-        return err("a file on this machine is read over MCP only inside read-page's own folders "
-                   "(a page folder of its cache, or a folder with its manifest); use the CLI for others")
+    local = "" if on_network(url) else readpage.local_path(url)
+    home = page_home(local) if local else ""
+    if on_network(url) or local and not (home and page_file(home, os.path.relpath(os.path.realpath(local), home))):
+        return err("a file on this machine is read over MCP only from read-page's own folders "
+                   "(a page's folder in its cache); use the CLI for others")
     view = str(args.get("file") or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)
     if view and view not in readpage.VIEWS:
@@ -994,19 +996,36 @@ def page_file(d, rel):
     return bool(_PAGE_FILE.match(rel)) or rel in [os.path.basename(p) for p in named.values() if isinstance(p, str)]
 
 
-def owned_dir(d):
-    """True when the folder is a read-page work folder: a cache entry, or a --dir with our
-    manifest. Anything else (C:\\Windows, a home directory) is refused, so a prompt-injected
-    model cannot turn `read` into a general file reader."""
-    real = os.path.realpath(d)
-    pages = os.path.realpath(os.path.join(readpage.cache_root(), "pages"))
-    if real == pages or real.startswith(pages + os.sep):
-        return True
-    try:
-        with open(os.path.join(real, "manifest.json"), encoding="utf-8") as fh:
-            return json.load(fh).get("generator") == "read-page"
-    except Exception:                              # noqa: BLE001
+def on_network(path):
+    """Whether a path or a file:// address names another machine's folder, by its letters alone: Windows signs in to
+    the host of such a path with the user's name as soon as anything looks at it, so this comes before any look. The
+    cache itself may be on a network share (a home folder there): what is below it is no other machine's."""
+    p = str(path or "").strip()
+    if os.name != "nt":
         return False
+    if p.lower().startswith("file:"):
+        # no host or this one before the path; "file://C:/a" is a common slip
+        p = re.sub(r"(?i)^//(?:localhost(?=/)|(?=/)|(?=[a-z]:))", "", urllib.parse.unquote(p[5:]).replace("\\", "/"))
+    elif os.path.normcase(os.path.normpath(p)).startswith(
+            os.path.normcase(os.path.normpath(os.path.join(readpage.cache_root(), "pages"))) + os.sep):
+        return False
+    return p.replace("\\", "/").startswith(("//", "/??/"))           # \??\UNC\host is one too
+
+
+def page_home(path):
+    """The page's folder that holds `path` or is it: a folder of the cache's `pages`, one level below it; "" for any
+    other place, a folder with a manifest of ours included - anybody can write one."""
+    pages, real = os.path.realpath(os.path.join(readpage.cache_root(), "pages")), os.path.realpath(path)
+    if not real.startswith(pages + os.sep):
+        return ""
+    home = os.path.join(pages, real[len(pages) + 1:].split(os.sep)[0])
+    return home if os.path.isdir(home) else ""
+
+
+def owned_dir(d):
+    """True when the folder is a page's in the cache. Anything else (C:\\Windows, a home directory, the folder of all
+    pages) is refused, so a prompt-injected model cannot turn `read` into a general file reader."""
+    return page_home(d) == os.path.realpath(d)
 
 
 def window_fetch(d, rel, start, quote, chars):
@@ -1038,19 +1057,19 @@ def tool_read(args):
     args = {readpage.typo_fixed(k, list(known)): v for k, v in args.items()}
     ignored = not_ours(args, known)
     d = ownenv.fs_path((args.get("dir") or "").strip())       # the folder as an answer named it (shown_paths)
-    if not d or not os.path.isdir(d):
+    if not d or not on_network(d) and not os.path.isdir(d):
         return err("dir is not a directory: %r" % d)
-    if not owned_dir(d):
-        return err("dir is not a read-page working directory: %r (use the folder on the files: "
-                   "line of a read_url answer, or a folder written with --dir)" % d)
+    if on_network(d) or not owned_dir(d):
+        return err("dir is not a page's folder of read-page's cache: %r (use the folder on the files: "
+                   "line of a read_url answer)" % d)
     # no file named: the text read last; a text named here becomes the one read last
     rel = (args.get("file") or "").strip() or readpage.answer_view(readpage.load_manifest(d), d, "", True)
     start, quote, chars = line_args(args, ignored)
     answer_size = answer.limits(chars)
     if rel in readpage.VIEWS and not quote:
         readpage.remember_view(d, rel, start)
-    path = inside(d, rel)
-    if not path or not os.path.isfile(path) or not page_file(d, rel):
+    path = inside(d, rel) if page_file(d, rel) else ""       # by its name first: a path of another host is not looked at
+    if not path or not os.path.isfile(path):
         return err("no such file of the page: %s (in %s)" % (rel, d))
     shown_d = ownenv.shown(d)                                    # and as the user's locale names it, in what we say
 

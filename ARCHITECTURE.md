@@ -136,7 +136,8 @@ imports curl_cffi and PyMuPDF only through `curl_cffi_requests()` and `pymupdf_q
 Beside what `README.md` promises to users, two promises hold for an agent:
 - No line of `content.md` moves after the first answer, so an outline's numbers stay true: `window_pictures()` rewrites
   a marker on its line.
-- Over MCP a file is read only in a page's folder, of the cache or with its manifest: `mcp_server.owned_dir()`.
+- Over MCP a file is read only in a page's folder of the cache, and only the page's own: `mcp_server.owned_dir()`,
+  `page_file()`.
 
 A wall is not fought, and no captcha is solved (`docs/fetching.md`, Against a site's protection). One call reads one
 address and does not act: no search, no click, no walk through a site's section, no batch (ten pages in one answer are

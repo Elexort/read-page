@@ -12,8 +12,7 @@ alone is never trusted. An archive names its own kind in its `mimetype` member: 
 
 **A file on this machine** goes through the same readers. The CLI takes a path or a `file://` URL, and nothing goes
 to the network: no reader, archive, browser or picture download. The file is copied, never moved. Over MCP only a
-file inside read-page's own folders is read (a page folder of its cache, or a folder with its manifest), checked
-after links are resolved.
+page's own file in its folder of the cache is read, checked after links are resolved.
 
 **A document behind a browser step.** Some document addresses answer first with a page that a browser passes before
 the file: PMC's supplementary PDFs answer "Preparing to download ...", a proof of work the page's script solves
