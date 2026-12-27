@@ -69,10 +69,13 @@ suite: each is named in several places, and few checks find one left out. Its se
 the last section of `docs/adding.md`. No pattern with `.*?` or `[^>]*` over a whole page: on unclosed tags it takes
 quadratic time.
 
-**A child process.** `run()`, or `run_tool()` for a program found on `PATH` (`which()`): it never raises, and at the
-timeout it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,
+**A child process.** `run()`, or `run_tool()` for a program found on `PATH`: it never raises, and at the timeout
+it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,
 `_picture_osd_cmd()` for a program. A worker that answers many times: `docs/adding.md`.
 - Always give the timeout, from `budget.cap()`: the default, 120 s, is longer than a read.
+- A program is looked for by `which()`, outside `readpage.py` by `ownenv.find_program()`, never by `shutil.which()` or by
+  its bare name; one of Windows itself is `ownenv.system_program()`. It works in a folder of ours or of the system's,
+  not in the caller's, so its paths are absolute.
 - By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
   `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a

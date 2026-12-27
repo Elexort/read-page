@@ -4393,12 +4393,12 @@ def no_wheel360(dl):
 
 w360._uv_wheel = no_wheel360
 w360.sh = lambda cmd, timeout=900, env=None, cwd=None: (cmds360.append(list(cmd)) or (0, "uv 0.4.30 (aaaaaaa 2024-11-01)"))
-real_which360 = envsetup.shutil.which
-envsetup.shutil.which = lambda name, *a, **k: os.path.join(d360, "bin", "uv") if name == "uv" else real_which360(name, *a, **k)
+real_which360 = envsetup.ownenv.find_program
+envsetup.ownenv.find_program = lambda name, *a, **k: os.path.join(d360, "bin", "uv") if name == "uv" else real_which360(name, *a, **k)
 try:
     ok360, note360 = w360.uv()
 finally:
-    envsetup.shutil.which = real_which360
+    envsetup.ownenv.find_program = real_which360
 prob360 = [p for p in w360.problems if p.get("part") == "uv"]
 attempt("a uv of the machine's in the pin's place is a problem the report names, with its version and what gets the pin "
         "(a step's line alone, and the report said \"Nothing is missing\")",

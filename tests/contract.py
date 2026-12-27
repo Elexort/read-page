@@ -431,7 +431,7 @@ try:
     command_of = getattr(ownenv, "python_command", None)
     got_cmd = []
     if command_of:
-        real_which = ownenv.shutil.which
+        real_which = ownenv.find_program
         nt = os.name == "nt"
         here, spaced = ("C:\\Py313\\python.exe", "C:\\Program Files\\Py313\\python.exe") if nt else \
             ("/opt/py313/bin/python3", "/opt/my py/bin/python3")
@@ -440,10 +440,10 @@ try:
                  (spaced, {"py": "C:\\Windows\\py.exe"} if nt else {}))
         try:
             for exe, on_path in cases:
-                ownenv.shutil.which = lambda name, on_path=on_path: on_path.get(name)
+                ownenv.find_program = lambda name, on_path=on_path: on_path.get(name)
                 got_cmd.append(command_of(exe))
         finally:
-            ownenv.shutil.which = real_which
+            ownenv.find_program = real_which
     want_cmd = ["python", "C:/Py313/python.exe", "python", "py -%d.%d" % sys.version_info[:2]] if os.name == "nt" else \
         ["python3", "/opt/py313/bin/python3", "python3", ""]
     check("ownenv.python_command: the name where PATH leads it here, else the path, else py -X.Y, else none",

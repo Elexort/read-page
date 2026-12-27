@@ -11,7 +11,6 @@ run imports it before the environment, if any, takes over.
 import json
 import os
 import re
-import shutil
 import sys
 import threading
 
@@ -34,6 +33,63 @@ def _size_note():
 
 SIZE_NOTE = _size_note()
 _STATUS = {"home": "", "used": False, "why": ""}   # what use() did, for the setup report and --caps
+
+
+# ---------------------------------------------------------------- the machine's programs
+def _own_entries(path):
+    """The entries of a PATH that name one folder wherever we stand: absolute ones. An empty entry, "." or "bin" is the
+    current folder or lies in it, and an agent's current folder is the project it works on, not the machine's."""
+    out = []
+    for p in path.split(os.pathsep):
+        bare = p.strip('"') if os.name == "nt" else p
+        if os.path.isabs(bare) and (os.name != "nt" or os.path.splitdrive(bare)[0]):
+            out.append(p)
+    return out
+
+
+def find_program(name):
+    """The full path of a program on PATH, None when there is none: shutil.which(), which on Windows looks in the
+    current folder before PATH, but of PATH's absolute entries alone. The one lookup of the skill's modules."""
+    exts = [""]
+    if os.name == "nt":
+        exts = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        if any(name.lower().endswith(e.lower()) for e in exts):
+            exts = [""]
+    for folder in _own_entries(os.environ.get("PATH", os.defpath)):
+        for ext in exts:
+            p = os.path.join(folder.strip('"') if os.name == "nt" else folder, name + ext)
+            if os.path.exists(p) and os.access(p, os.X_OK) and not os.path.isdir(p):
+                return p
+    return None
+
+
+def system_program(name):
+    """A program of Windows itself (taskkill.exe) by its full path."""
+    return os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", name)
+
+
+def still_folder():
+    """A folder of the system's own, which only an administrator writes in, for a program to work in: some take
+    settings from their current folder (yt-dlp its yt-dlp.conf), and Python's -m its modules."""
+    return os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "") if os.name == "nt" else "/"
+
+
+def _own_path():
+    """The same rule for whatever this process starts and what that starts in turn: PATH without the entries that are
+    not the machine's, and on Windows the variable that keeps cmd.exe, and a library's own lookup, out of the
+    current folder."""
+    have = os.environ.get("PATH")
+    if have is not None:
+        own = os.pathsep.join(_own_entries(have))
+        if own != have:
+            os.environ["PATH"] = own or os.pathsep.join(_own_entries(os.defpath))
+    if os.name == "nt":
+        os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+        if not os.environ.get("COMSPEC"):
+            os.environ["COMSPEC"] = system_program("cmd.exe")
+
+
+_own_path()                                  # at the import: both front ends and --setup load this module first
 
 
 # ---------------------------------------------------------------- where it is
@@ -521,14 +577,14 @@ def python_command(exe):
     if not exe:
         return "python"
     name = python_name(exe)
-    found = shutil.which(name)
+    found = find_program(name)
     if found and _same_file(found, exe):
         return name
     path = os.path.abspath(exe)
     path = path.replace("\\", "/") if os.name == "nt" else path
     if PLAIN_PATH.match(path):
         return path
-    if os.name == "nt" and shutil.which("py"):
+    if os.name == "nt" and find_program("py"):
         return "py -%d.%d" % sys.version_info[:2]
     return ""
 

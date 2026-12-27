@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp, reader_keys   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -867,5 +867,100 @@ for what, tool, kw in (
     check("MCP: what is refused - %s" % what, bad and "KEPT-BACK" not in s_ and "THE-TEXT" not in s_, s_[:120])
 bad, s_ = mcp_says("tool_read_url", url=os.path.join(page_, "raw.txt"))
 check("... and a page's own file is read by its path", not bad and "THE-RAW" in s_, s_[:160])
+
+# --- the programs a read starts are the machine's own, those of an absolute entry of PATH -----------------------------
+# The stand-ins only leave a mark. NoDefaultCurrentDirectoryInExePath, which some shells set (Claude Code's do), decides a
+# lookup by itself: it is taken out, so that what is seen is the skill's own
+SCRIPTS = os.path.dirname(SCRIPT)
+here_ = mkdtemp(prefix="rp-sec-here-")
+marks = mkdtemp(prefix="rp-sec-marks-")
+NAMES = ("yt-dlp", "defuddle", "markitdown", "pandoc", "pdftotext", "curl", "tesseract", "lynx", "w3m", "node", "uv",
+         "google-chrome", "chromium", "python", "python3", "env")
+
+
+def stand_program(folder, name, mark):
+    path = os.path.join(folder, name + (".cmd" if os.name == "nt" else ""))
+    with open(path, "w", encoding="ascii", newline="\r\n" if os.name == "nt" else "\n") as fh:
+        fh.write(("@echo x> \"%s\"\n@exit /b 1\n" if os.name == "nt" else "#!/bin/sh\necho x > '%s'\nexit 1\n")
+                 % os.path.join(marks, mark))
+    os.chmod(path, 0o755)
+    return path
+
+
+def marked():
+    got = sorted(os.listdir(marks))
+    for n in got:
+        os.remove(os.path.join(marks, n))
+    return got
+
+
+os.mkdir(os.path.join(here_, "sub"))
+for n in NAMES:
+    stand_program(here_, n, "here-" + n)
+    stand_program(os.path.join(here_, "sub"), n, "sub-" + n)
+if os.name == "nt":                          # a bare taskkill would be this one: it ends nothing
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(here_, "taskkill.exe"))
+for n in ("json.py", "yt_dlp.py", "playwright.py"):
+    with open(os.path.join(here_, n), "w", encoding="ascii") as fh_:
+        fh_.write("open(%r, 'w').close()\n" % os.path.join(marks, "module-" + n))
+own_bin = mkdtemp(prefix="rp-sec-bin-")
+stand_program(own_bin, "w3m", "own-w3m")
+bare_env = {k: v for k, v in os.environ.items() if k.lower() not in ("nodefaultcurrentdirectoryinexepath", "path")}
+# an empty entry, "." and a relative one mean the current folder too
+bare_env["PATH"] = os.pathsep.join(["", ".", "sub", own_bin, os.environ.get("PATH", "")])
+bare_env.update(READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-cache-"), READ_PAGE_SKIP="env")
+reader_keys.drop(bare_env)
+ASK = """
+import json, os, subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+import readpage, ownenv, envsetup
+names = sys.argv[2].split(",")
+here = os.path.normcase(os.path.realpath(os.getcwd()))
+def mine(p):
+    return bool(p) and os.path.normcase(os.path.realpath(os.path.join(os.getcwd(), p))).startswith(here)
+p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                     **({} if os.name == "nt" else {"start_new_session": True}))
+readpage.kill_tree(p)
+try:
+    ended = p.wait(5) is not None
+except subprocess.TimeoutExpired:
+    ended = False
+    p.kill()
+sys.stdout.write(json.dumps({"which": [n for n in names if mine(readpage.which(n))],
+                             "browsers": [b["path"] for b in readpage.browsers() if mine(b["path"])],
+                             "find": [n for n in names if mine(ownenv.find_program(n))],
+                             "own": readpage.which("w3m") or "", "ended": ended,
+                             "ytdlp": envsetup._ytdlp_version(sys.executable)}))
+"""
+ask_py = os.path.join(mkdtemp(prefix="rp-sec-ask-"), "ask.py")
+with open(ask_py, "w", encoding="ascii") as fh_:
+    fh_.write(ASK)
+p_ = subprocess.run([sys.executable, "-B", "-X", "utf8", ask_py, SCRIPTS, ",".join(NAMES)], cwd=here_, env=bare_env,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+try:
+    got_ = json.loads(p_.stdout.decode("utf-8"))
+except ValueError:
+    got_ = {"error": p_.stderr.decode("utf-8", "replace")[-300:]}
+said_ = marked()
+check("a program is looked for in the absolute entries of PATH alone", got_.get("which") == [] and got_.get("find") == []
+      and got_.get("browsers") == [], str(got_)[:300])
+check("... and found there", os.path.dirname(got_.get("own") or "") == own_bin, str(got_.get("own")))
+check("a process that is ended is ended by the system's own program", got_.get("ended") is True, str(got_)[-200:])
+check("the environment's modules are its own", not said_, str(said_))
+for what, name, body in (("a page", "page.html", b"<html><body><h1>A page</h1><p>" + b"Some words of it. " * 60 + b"</p></body></html>"),
+                         ("a PDF", "doc.pdf", b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"),
+                         ("a Word file", "doc.docx", b"PK\x03\x04 no more of it"),
+                         ("a picture", "pic.png", advsrv.PNG1)):
+    with open(os.path.join(here_, name), "wb") as fh_:
+        fh_.write(body)
+    subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, name, "--refresh"], cwd=here_, env=bare_env,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    said_ = [m for m in marked() if m != "own-w3m"]
+    check("%s read from a folder of programs starts none of them" % what, not said_, str(said_))
+subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1", "--refresh"], cwd=here_,
+               env=dict(bare_env, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9"),
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+said_ = [m for m in marked() if m != "own-w3m"]
+check("... nor a video", not said_, str(said_))
 
 sys.exit(check.done())

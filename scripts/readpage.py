@@ -758,6 +758,8 @@ def cache_root():
     """
     base = os.environ.get("READ_PAGE_CACHE")
     if base:
+        if not os.path.isabs(base):
+            base = os.path.abspath(base)      # a program of PATH does not work in our current folder (run_tool)
         os.makedirs(base, mode=0o700, exist_ok=True)
         return base
     return _own_root()
@@ -992,8 +994,9 @@ def _staged(ins, outs, fits):
     return new_ins, new_outs, done
 
 
-def run_tool(cmd, timeout=120):
-    """Run a converter. On Windows a .cmd/.bat needs cmd.exe (its arguments quoted for cmd, cmd_line); a
+def run_tool(cmd, timeout=120, cwd=None):
+    """Run a program found on PATH, its paths absolute: it works in `cwd`, else in a folder that holds nobody's settings
+    (ownenv.still_folder), never in the caller's. On Windows a .cmd/.bat needs cmd.exe (its arguments quoted for cmd, cmd_line); a
     real program gets an argv list, so a path with a quote or an ampersand can never become part of a
     command line."""
     first = str(cmd[0]).lower()
@@ -1001,8 +1004,8 @@ def run_tool(cmd, timeout=120):
         line = cmd_line(cmd)
         if line is None:
             return -1, b"", b"an argument cmd.exe cannot be given safely (a %, a quote or a line break)"
-        return run(line, timeout=timeout, shell=True)
-    return run([str(x) for x in cmd], timeout=timeout)
+        return run(line, timeout=timeout, shell=True, cwd=cwd or ownenv.still_folder())
+    return run([str(x) for x in cmd], timeout=timeout, cwd=cwd or ownenv.still_folder())
 
 
 def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None):
@@ -1055,7 +1058,7 @@ def kill_tree(p):
     """Kill the process and everything it started."""
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)],
+            subprocess.run([ownenv.system_program("taskkill.exe"), "/F", "/T", "/PID", str(p.pid)],
                            capture_output=True, timeout=10)
         else:
             os.killpg(os.getpgid(p.pid), 9)
@@ -1080,7 +1083,7 @@ def which(name):
 
 
 def _which(name):
-    p = shutil.which(name)
+    p = ownenv.find_program(name)
     if p and not foreign_binary(p):
         return p
     if p:
@@ -1102,7 +1105,7 @@ def _which(name):
     for d in dirs:
         for ext in exts:
             c = os.path.join(d, name + ext)
-            if d and os.path.isfile(c):
+            if os.path.isabs(d) and os.path.isfile(c):       # relative: a variable of the profile's is not set
                 return c
     return None
 
@@ -1120,7 +1123,7 @@ def browsers():
     out, seen = [], set()
 
     def add(name, path=None, channel=None, kind="path"):
-        if not path or not os.path.exists(path) or (kind == "path" and not os.path.isfile(path)):
+        if not path or not os.path.isabs(path) or not os.path.exists(path) or (kind == "path" and not os.path.isfile(path)):
             return
         if foreign_binary(path):
             return
@@ -1136,7 +1139,7 @@ def browsers():
 
     env = os.environ.get("READ_PAGE_CHROME")
     if env and os.path.isfile(env):
-        add("env", path=env)
+        add("env", path=os.path.abspath(env))
 
     if os.name == "nt":
         pf = os.environ.get("PROGRAMFILES", r"C:\Program Files")
@@ -1171,12 +1174,12 @@ def browsers():
         add("chrome-beta", mac("Google Chrome Beta"), channel="chrome-beta")
         add("chrome-canary", mac("Google Chrome Canary"), channel="chrome-canary")
     else:
-        add("chrome", first(shutil.which("google-chrome"), shutil.which("google-chrome-stable"),
+        add("chrome", first(ownenv.find_program("google-chrome"), ownenv.find_program("google-chrome-stable"),
                             "/opt/google/chrome/chrome"), channel="chrome")
-        add("edge", first(shutil.which("microsoft-edge"), shutil.which("microsoft-edge-stable"),
+        add("edge", first(ownenv.find_program("microsoft-edge"), ownenv.find_program("microsoft-edge-stable"),
                           "/opt/microsoft/msedge/msedge"), channel="msedge")
         for n in ("chromium", "chromium-browser", "brave-browser", "vivaldi", "opera", "yandex-browser"):
-            add(n, shutil.which(n))
+            add(n, ownenv.find_program(n))
         for n, p in (("chromium-snap", "/snap/bin/chromium"),
                      ("chrome-flatpak", "/var/lib/flatpak/exports/bin/com.google.Chrome"),
                      ("chromium-flatpak", "/var/lib/flatpak/exports/bin/org.chromium.Chromium")):
@@ -1267,7 +1270,7 @@ def _caps_key(d):
     import sysconfig
     parts = [sys.executable, sys.version, os.environ.get("PATH", ""), os.environ.get("PATHEXT", ""),
              os.environ.get("TESSDATA_PREFIX", ""), os.environ.get("READ_PAGE_OCR_LANGS", ""),
-             os.environ.get("READ_PAGE_SKIP", "")]
+             os.environ.get("READ_PAGE_SKIP", ""), "find_program"]      # the last: how a program is looked for
     dirs = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
     paths = sysconfig.get_paths()
     dirs += [paths.get("purelib") or "", paths.get("platlib") or ""]
@@ -3081,7 +3084,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                          r"connection refused|network is unreachable|redirect)", out["error"]):
                 out["ms"] = int((now() - t) * 1000)
                 return out
-    curl = which("curl") or which("curl.exe")
+    curl = which("curl.exe") or which("curl")          # the program before a wrapper of its name
     if curl:
         cur, hops, retried = url, 0, False
         while True:
@@ -3137,7 +3140,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 # the same bounds as curl_cffi: the speed floor, and what is left of the step
                 cmd[1:1] = ["--max-time", "%d" % max(1, int(left)), "--max-filesize", str(MAX_DOWNLOAD),
                             "--speed-limit", str(HTTP_LOW_SPEED[0]), "--speed-time", str(HTTP_LOW_SPEED[1])]
-            rc, so, se = run(cmd, cwd=stage)
+            rc, so, se = run_tool(cmd, cwd=stage)
             try:                                    # what the server set, back into the shared jar
                 back = read_netscape(jar_path, host_of(cur))
                 if rc == 0:                         # curl leaves out of its file a cookie the server expired
@@ -3793,7 +3796,7 @@ def text_browser(html, workdir):
                 args = [exe, "-dump", "-nolist", "-assume_charset=utf-8", "-display_charset=utf-8", narrowed[0]]
             else:
                 args = [exe, "-dump", "-T", "text/html", "-I", "utf-8", "-O", "utf-8", narrowed[0]]
-            rc, so, se = run(args, timeout=budget.cap(60, floor=1.0))
+            rc, so, se = run_tool(args, timeout=budget.cap(60, floor=1.0))
             if rc == 0 and so.strip():
                 return so.decode("utf-8", "replace"), name
     finally:
@@ -7155,7 +7158,7 @@ def pandoc_md(exe, path, fmt, secs):
     """pandoc -> the Markdown an agent reads ("" when it fails). gfm keeps what Markdown cannot say
     as HTML; -raw_html instead turns a table with merged or multi-paragraph cells into "[TABLE]",
     its text gone (2026-11-19). So: gfm, lines unwrapped, then clean_pandoc()."""
-    rc, so, _se = run([exe, path] + (["-f", fmt] if fmt else []) + ["-t", "gfm", "--wrap=none"], timeout=secs)
+    rc, so, _se = run_tool([exe, os.path.abspath(path)] + (["-f", fmt] if fmt else []) + ["-t", "gfm", "--wrap=none"], timeout=secs)
     return clean_pandoc(so.decode("utf-8", "replace")) if rc == 0 and so.strip() else ""
 
 
@@ -9052,7 +9055,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
             outp = os.path.join(workdir, "_pdf.txt")
             pdf_in, pdf_out, pdf_done = narrow_paths([path], [outp])
             try:
-                run([c["cli"]["pdftotext"], "-enc", "UTF-8", pdf_in[0], pdf_out[0]], timeout=secs)
+                run_tool([c["cli"]["pdftotext"], "-enc", "UTF-8", pdf_in[0], pdf_out[0]], timeout=secs)
             finally:
                 pdf_done()
             if os.path.exists(outp):
@@ -10289,11 +10292,11 @@ def _video_text(url, c, workdir, extra):
     head = [yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs", "--write-auto-subs",
             "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
     tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"), url]
-    rc, so, se = run(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
+    rc, so, se = run_tool(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
                      timeout=video_secs)
     if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
         # a yt-dlp older than the option stops at once with its usage: the call as it was
-        rc, so, se = run(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
+        rc, so, se = run_tool(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
     files = [f for f in os.listdir(workdir) if f != EARLY_INFO]
     info = read_info(workdir, files) or early_info(early)
     try:
@@ -10312,7 +10315,7 @@ def _video_text(url, c, workdir, extra):
         own = own_tracks(info, kinds, asked, track_langs(files), human_only=bool(sub) and kind in ("", "auto"))
         left = video_secs - (now() - t_yt)
         if own and left > 3:
-            rc2, so2, se2 = run([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
+            rc2, so2, se2 = run_tool([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
                                  "--write-auto-subs", "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
                                 + ["-o", os.path.join(folder, "video.%(ext)s"), url], timeout=max(1.0, left))
             se = (se or b"") + b"\n" + (se2 or b"")

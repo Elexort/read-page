@@ -917,7 +917,7 @@ def secure_home(d, new=False, profile=None):
     ours = new or set(n for n in os.listdir(d) if not n.startswith(".write-check.")) <= _OURS
     if sid and ours and mine:
         try:
-            if all(subprocess.run(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            if all(subprocess.run([ownenv.system_program("icacls.exe")] + c[1:], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   timeout=600).returncode == 0 for c in mine) and loose() is None:
                 # what was made the user's: the home, or the folder a link leads to (the default home moved to another
                 # drive is a link under the profile, its folder outside), or a link alone
@@ -2063,7 +2063,7 @@ class Work:
         except Exception as e:                                 # noqa: BLE001
             why = str(e)[:160]
             self.log("uv download: " + why)
-        other = shutil.which("uv")
+        other = ownenv.find_program("uv")
         if other:
             self.uv_exe = other
             rc, out = self.sh([other, "--version"], timeout=60)
@@ -2980,7 +2980,7 @@ def _ytdlp_version(py):
     """The yt-dlp installed in the environment, "" when there is none (or it does not start)."""
     try:
         p = subprocess.run([py, "-E", "-m", "yt_dlp", "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           timeout=120)
+                           timeout=120, cwd=ownenv.still_folder())
         return p.stdout.decode("utf-8", "replace").strip() if p.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -3477,7 +3477,8 @@ def _browser_libs_fix():
     never for a Python in a folder this user can write."""
     try:
         p = subprocess.run([sys.executable, "-m", "playwright", "install-deps", "--dry-run", BROWSER],
-                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120,
+                           cwd=ownenv.still_folder())
         fix = browser_libs_fix(p.stdout.decode("utf-8", "replace"))
     except (OSError, subprocess.SubprocessError):
         fix = ""
