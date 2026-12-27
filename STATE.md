@@ -28,5 +28,5 @@ maintainer. What is planned is in `ROADMAP.md`.
 - `slow-server-cut` comes next: it changes the same file, so it waits for the merge.
 
 Waits for the maintainer: whether these mends go out as a version of their own as soon as they and `slow-server-cut` are
-ready. The lead advises it: 0.5.5 is then these two items, and the wording items planned for it become 0.5.6. People get
-the mends weeks sooner; the price is one more round of a release.
+ready. The lead advises it: 0.5.5 is then these two items, and the wording items planned for it become 0.5.6. People need
+not wait for those; the price is one more round of a release.
