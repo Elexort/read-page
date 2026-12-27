@@ -20,15 +20,14 @@ Everything is in place and pushed. The code has not changed since the full pass 
 Python 3.13), comments and docstrings apart. The old texts are in git: `git show 2879afe:docs/<file>` before the last
 cut, `git show 74c2bb9:<file>` before the move.
 
-Settled with the maintainer on 2026-12-27: the agent decides by itself whether outside services may get an address
-(`README.md` says so; the texts and the advice follow with `model-texts`); SKILL.md and the MCP texts become one text;
-the installed skill is linked into Claude Code and LM Studio at the next release.
+Settled with the maintainer on 2026-12-27, and written into the items: the agent decides by itself whether outside
+services may get an address; SKILL.md and the MCP texts become one text, and what leaves them (`model-texts`); a page's
+own folder inside the one that `--dir` names (`safe-reads`); the installed skill is linked into Claude Code and
+LM Studio at the next release.
 
-Waits for the maintainer, and then the move is over:
-1. **What leaves SKILL.md and the MCP texts**: the list with the reason and the risk of each is in
-   `work/model-texts/one-text.md`. Agreed?
-2. **One rule for `--dir`** (`safe-reads`): the lead advises a folder of the skill's own, one a page, inside the folder
-   given; nothing else in it is then touched. The files lie one level deeper than today. Agreed?
+Waits for the maintainer, and then the move is over: whether `--json`, `--dir` and `--clear-cookies` leave SKILL.md. The
+lead advises it: none of them is lost by that, for each is used by the server or named by the answer itself where it is
+needed (`work/model-texts/one-text.md`).
 
 After it: the item `documents-move` is closed, its private papers are cleaned away (`CLAUDE.local.md` says where they
 are), and `safe-reads` is taken up.

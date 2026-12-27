@@ -87,6 +87,7 @@ Every status but `ok` has a `reason:` line; `advice:`, on any status, names the 
 `--alternate` re-reads in the browser with every extractor, when neither the text nor `page.md`
 has what the page shows; not for a wall · `--force-external` uses a reader even for a text that
 looks complete, and for a public page whose address was held back as one that may carry a secret ·
+`--deny-images` downloads no picture, for a model that cannot see them (`--ocr N` still reads one) ·
 `--download` lifts size and time limits · `--refresh` skips the 15-minute cache.
 
 ## When nothing works

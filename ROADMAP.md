@@ -33,7 +33,8 @@ they are, how each was shown and the mend proposed stand in the maintainer's git
 holds private notes of other items too): read it before starting, and write no detail into a public file or a commit
 message before the mend is published. Each is mended with a failing test first; done when that file has none of this
 item's left and the texts say what the code does.
-- **Open with the maintainer**: one rule for `--dir`; its two forms and the lead's advice are in that file.
+- Settled with the maintainer: in the folder that `--dir` names, a page gets a folder of its own, as it does in the
+  cache, and the read keeps to that one.
 
 ## slow-server-cut
 
@@ -53,11 +54,11 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 **One text for a model.** What both front ends tell a model is said once, in the same words, in SKILL.md and over MCP;
 what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. Decided
 with the maintainer, and to be released in one version with the promise in `README.md`: the agent decides by itself
-whether outside services may get an address, and no text or advice tells it to ask the user about that. **Open with the
-maintainer**: the list of what leaves both texts; later, what of `references/` is worth keeping and for whom, and each
-row of the answer's header. Each change is tried on small models before it is taken. The comparison, the list and the
-drafts: `work/model-texts/one-text.md`. Done when a check holds the two texts to one another and the skill of that
-version is as good for small models as the one before it.
+whether outside services may get an address, and no text or advice tells it to ask the user about that; what leaves the
+two texts. **Open with the maintainer**: whether `--json`, `--dir` and `--clear-cookies` leave SKILL.md too; later, what
+of `references/` is worth keeping and for whom, and each row of the answer's header. Each change is tried on small models
+before it is taken. The comparison, the list and the drafts: `work/model-texts/one-text.md`. Done when a check holds the
+two texts to one another and the skill of that version is as good for small models as the one before it.
 
 ## mcp-setup
 

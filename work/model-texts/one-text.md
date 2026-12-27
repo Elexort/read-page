@@ -20,8 +20,11 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 3. Over MCP too: when to use the tool, and that it is not for web search; one list of formats (ODT, RTF, a video's
    subtitles); `allow_external=true` in the sample call.
 4. `probe` and `probe_units` leave the tool's arguments. A client is tested by the address `probe:N`.
+5. `--deny-images` stays in both, with what it is for: many models cannot see pictures. `--ocr N` works after it: the
+   picture is fetched then (run on 2026-12-27).
+6. What leaves: the table below, but for its last row.
 
-## What leaves, for the maintainer's word
+## What leaves
 
 | What | Where | Why it can go | What is risked |
 |---|---|---|---|
@@ -29,10 +32,17 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 | More: the links to `references/`, the lines on MCP | SKILL.md | of 49 goose sessions one opened a file of it | a rare detail is not found; the files stay, for people |
 | Without Python: three `curl` commands | SKILL.md | an agent has other means to fetch a page, and the skill does not run there at all | such a machine gets no recipe |
 | the exit codes | SKILL.md | the text printed says the same | nothing |
-| `--json`, `--dir`, `--deny-images`, `--clear-cookies` | SKILL.md | for programs and people: `README.md` has them; `advice:` names the last one when it helps | an agent does not skip the pictures to save time |
 | the long notes at `screenshots` and `inline_images` | `TOOLS` | a model knows neither its provider's limits nor its window: a phrase each is enough | nothing |
+| **asked of the maintainer:** `--json`, `--dir`, `--clear-cookies` | SKILL.md | each is used without it, see below | an agent that wants the files in a folder of its own copies them there |
 
-`deny_images` and `clear_cookies` stay arguments over MCP, for one that is not described cannot be given.
+Who uses the three, for no person calls the script:
+- `--json`: the MCP server, with every call. A model has no need of it.
+- `--clear-cookies`: an agent, when the answer's `advice:` names it, which is where a stale session may be the reason of
+  a wall. In all 7 sessions that used it the advice had named it first. Over MCP the argument stays, for one that is not
+  described cannot be given.
+- `--dir`: the MCP server's `read`, and the command under `next:` for an address that no shell can name. By its own
+  choice one agent used it, to have a document in a folder of the project it worked on; the answer's `files:` row names
+  the folder to copy. `read_url` has no such argument, on purpose (`docs/mcp.md`).
 
 ## What stays different
 
@@ -46,7 +56,7 @@ The server takes the common sections from `SKILL.md` itself, which stands beside
 its own terms in place of the flags, as `in_tool_terms()` does for the answer's rows. Together with what is the server's
 own they have to stay under 4 096 bytes: today's instructions with the two additions above come to 4 130.
 
-`SKILL-draft.md` is SKILL.md without what leaves: 103 lines and 6.3 KB, from 133 and 7.7.
+`SKILL-draft.md` is SKILL.md without what leaves: 104 lines and 6.4 KB, from 133 and 7.7.
 
 ## How it is tried
 
