@@ -131,7 +131,7 @@ menus and links fill the rest), so the answer shows page.md
 - error: retry later; a cut or damaged file: get it again
 Every status but ok has a `reason:` line; `advice:`, on any status, names the next step. `missing:` and `improve:` \
 name a tool this machine lacks and the shell command that installs it: `readpage.py --setup` (readpage.py stands \
-beside this server's mcp_server.py) installs all (~0.5 GB download, no admin). Tell the user: it runs only on the \
+beside this server's mcp_server.py) installs all (SETUP_SIZE download, no admin). Tell the user: it runs only on the \
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
@@ -154,6 +154,7 @@ Several pages: finish all, then handle failures together.
 behind their login, or when they see the page differently (signed in, an ad blocker, their region). Ask them to keep \
 it open, approve the access, solve logins or captchas; you only read, and ask before changing anything.
 3. Nothing would help, or they decline: say what was tried and ask them to paste the page."""
+INSTRUCTIONS = INSTRUCTIONS.replace("SETUP_SIZE", ownenv.SIZE_ROUND)
 
 TOOLS = [
     {

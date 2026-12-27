@@ -32,6 +32,9 @@ def _size_note():
 
 
 SIZE_NOTE = _size_note()
+# the download in a round figure for every system, for the two texts a model reads before it asks its user: the MCP
+# server's instructions take it from here, and tests/contract.py holds SKILL.md to it
+SIZE_ROUND = "~0.5 GB"
 _STATUS = {"home": "", "used": False, "why": ""}   # what use() did, for the setup report and --caps
 
 
@@ -49,7 +52,8 @@ def _own_entries(path):
 
 def find_program(name):
     """The full path of a program on PATH, None when there is none: shutil.which(), which on Windows looks in the
-    current folder before PATH, but of PATH's absolute entries alone. The one lookup of the skill's modules."""
+    current folder before PATH, but of PATH's absolute entries alone. The one lookup of the skill's modules; only
+    `ps`, `vm_stat` and `defaults` of a POSIX system still go by name, for _own_path() has cleaned PATH by then."""
     exts = [""]
     if os.name == "nt":
         exts = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]

@@ -28,7 +28,7 @@ are told of `--setup` is in `references/engines.md` and `README.md`; what CI's r
 
 No package is shipped inside the skill: `--setup` fetches each from its own source under its own licence (html2text is
 GPL-3.0+, PyMuPDF and pymupdf4llm are AGPL-3.0). Shipped inside, they would make the project their distributor, need a
-wheel for every OS, CPU and Python, about 0.5 GB in all, and wait for the project's releases with their security fixes.
+wheel for every OS, CPU and Python, and wait for the project's releases with their security fixes.
 
 ## A read's start
 
@@ -56,7 +56,9 @@ What a moved pin can change beside itself:
   and move `TABLES_PROC_MEASURED`; `tests/environment.py` fails until then.
 - Any pin: the depth of the environment's deepest DLL, `ENV_DLL_DEPTH`; `tests/environment.py` walks a real one.
 - The versions, sizes and platform floors that are named: `README.md`, `references/engines.md`,
-  `ownenv._size_note()` and `ownenv.ocr_here()`. CI's real install asserts the floors.
+  `references/documents.md` (the language packs), `ownenv._size_note()` with `SIZE_ROUND` below it, and
+  `ownenv.ocr_here()`. The MCP server takes `SIZE_ROUND`, and `tests/contract.py` holds SKILL.md to it. CI's real
+  install asserts the floors.
 - The Node that runs defuddle and yt-dlp's JavaScript is the one in Playwright's wheel, which lags nodejs.org's: a Node
   security release comes with a move of the Playwright pin. Where that is months late, the way back is nodejs.org's Node
   (`NODE_VERSION`), today the fallback in `Work.node()`.

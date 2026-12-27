@@ -152,8 +152,8 @@ SPOOL_INMEM = 8 * 1024 * 1024      # bodies up to this stay in memory, bigger on
 
 # Every step has its own bound, a fuse against a stuck tool: a stopwatch cannot tell a slow success
 # from a hang, but a step can. Above them the read's deadline (budget.py: 55 s for every read, the CLI
-# and MCP alike) gives each step the smaller of its bound and what is left. --download lifts the
-# bounds and the deadline on purpose.
+# and MCP alike) gives each step the smaller of its bound and what is left. What --download lifts of
+# this, and what it does not: docs/deadline.md.
 HTTP_CONNECT_TIMEOUT = 7.5         # TCP/TLS connect, one attempt
 HTTP_STEP_SECONDS = 45             # a fuse for the HTTP step; the read's deadline ends it first
 HTTP_RESERVE_TAILS = 2.3           # the HTTP step leaves the extraction and the tail 2.3 tails (14 s)
@@ -7361,11 +7361,11 @@ def zip_text(path, c, workdir, broken=()):
 # as a table row with each cell its own: PyMuPDF's line-based find_tables() 2 % of the papers'
 # rows (9 % with refine) and 65 % of the printed ones, with tables made of figures (a sentence, a
 # letter a column); pdfplumber 0-17 % and thousands of rows that are no table; pymupdf4llm without
-# its layout model 2 %; with the model 68 % and 99 %. So the pages that look like they hold a
-# table go through that model (pdftables.py, in a process of its own), and its tables - its grid
-# filled with the page's own words - stand where the blocks they cover stood; the rest of the page
-# is PyMuPDF's text as before. Not find_tables() with the model switched on: its cells come out
-# scrambled there (610.01 as "61001 .", PyMuPDF 1.28.2).
+# its layout model 2 %; with the model and its own cells 68 % and 99 %. So the pages that look like
+# they hold a table go through that model (pdftables.py, in a process of its own), and its tables - its
+# grid filled with the page's own words, which makes it 74 % and 100 % - stand where the blocks they
+# cover stood; the rest of the page is PyMuPDF's text as before. Not find_tables() with the model
+# switched on: its cells come out scrambled there (610.01 as "61001 .", PyMuPDF 1.28.2).
 # The model's time: 10 s a read, all its documents together, of its own work - a process that gets a
 # fifth of a CPU has five times as long, as far as the read's deadline allows. Its
 # pace is its own clock's (pdftables.py: its seconds at work over its CPU seconds, one a second at most

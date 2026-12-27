@@ -1769,7 +1769,7 @@ def main():
           "1:05" in mod22.vtt_to_text(
               "WEBVTT\n\n00:01:05.000 --> 00:01:07.000\nx\n"), "")
 
-    # ------------------------------------------------ a URL never reaches a command line
+    # ------------------------------------------------ run_tool: an argument stays one argument
     seen = {}
     _, _, mod15 = inproc(["--caps"])
 

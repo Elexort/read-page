@@ -74,9 +74,8 @@ it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_chil
 `_picture_osd_cmd()` for a program. A worker that answers many times: `docs/adding.md`.
 - Always give the timeout, from `budget.cap()`: the default, 120 s, is longer than a read.
 - A program is looked for by `which()`, outside `readpage.py` by `ownenv.find_program()`, never by `shutil.which()` or
-  by its bare name; one of Windows itself is `ownenv.system_program()`. (`ps`, `vm_stat` and `defaults` of a POSIX
-  system go by name still: `ownenv` has cleaned `PATH` by then.) It works in a folder of ours or of the system's, not
-  in the caller's, so its paths are absolute.
+  by its bare name; one of Windows itself is `ownenv.system_program()`. It works in a folder of ours or of the
+  system's, not in the caller's, so its paths are absolute.
 - By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
   `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
@@ -126,10 +125,12 @@ along. Before following what a page named: `hop_refused(origin, target)`. One co
 `cookies_for_url()` says what may go to an address, and readers get none. For each hop the headers are made anew for its
 host, a key and a cookie among them.
 
-**Settings.** A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset. `READ_PAGE_SKIP` switches
-parts off: ask `SKIP`. `SKILL.md`, `README.md`, `references/` and the answer name no switch that takes a guard of a read
-down, for an agent at a wall tries whatever it has read: of `READ_PAGE_SKIP` they name only `env`, `update` and
-`tables`; any other is named in `docs/` alone. `READ_PAGE_TEST_*`: the suites' hooks.
+**Settings.** A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset. Not to be copied:
+`READ_PAGE_COOKIE_HOURS`, `READ_PAGE_OCR_LANGS` and `READ_PAGE_SKIP` are read once, when their module loads, so a suite
+sets them before its process starts, and an empty `READ_PAGE_OCR_LANGS` counts as set (item `small-faults`).
+`READ_PAGE_SKIP` switches parts off: ask `SKIP`. `SKILL.md`, `README.md`, `references/` and the answer name no switch
+that takes a guard of a read down, for an agent at a wall tries whatever it has read: of `READ_PAGE_SKIP` they name only
+`env`, `update` and `tables`; any other is named in `docs/` alone. `READ_PAGE_TEST_*`: the suites' hooks.
 
 **What is installed.** `caps()` says it; an advice to install comes from `ownenv.fix(name, default)`. `readpage.py`
 imports curl_cffi and PyMuPDF only through `curl_cffi_requests()` and `pymupdf_quiet()`.

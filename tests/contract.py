@@ -1740,6 +1740,13 @@ check("SKILL.md and MCP's instructions: which engine of the first line is a publ
       and not re.search(r"nothing leaves the machine|only the page's own site|api:x|fxtwitter",
                         skill_flat + str(mcp_for_flag.INSTRUCTIONS)
                         + json.dumps(mcp_for_flag.TOOLS)), "")
+# What --setup downloads is told to a model before it asks its user, in one round figure: ownenv's
+SIZE_SAID = "(%s download, no admin)" % mcp_for_flag.ownenv.SIZE_ROUND
+SIZE_MB = int(re.search(r"about (\d+) MB", mcp_for_flag.ownenv.SIZE_NOTE).group(1))
+check("SKILL.md and MCP's instructions name one size for --setup's download, no less than this system takes",
+      SIZE_SAID in skill_flat and SIZE_SAID in str(mcp_for_flag.INSTRUCTIONS)
+      and SIZE_MB <= float(re.search(r"[\d.]+", SIZE_SAID).group()) * 1000 < 1.5 * SIZE_MB,
+      "%s, %d MB" % (SIZE_SAID, SIZE_MB))
 # A model that reads with the MCP server alone never reads SKILL.md: it has the server's instructions, which many
 # clients show and some drop, and the tools' descriptions, which every client shows (the maintainer's words, 2026-11-30:
 # MCP "in no way worse"). The instructions carry SKILL.md's procedure in the tools' own terms -
