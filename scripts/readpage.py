@@ -10230,30 +10230,51 @@ def video_text(url, c, workdir):
     """_video_text with the site's cookies for yt-dlp, which age-gated and members-only videos need, in a folder of
     their own outside the page's: that folder's files are an answer's, and MCP's `read` gives them to a model."""
     jar = cookies_for_url(url)
-    stage, extra = "", []
-    if jar:
-        try:
-            stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)      # a killed read's: prune_stages()
-            write_netscape(os.path.join(stage, "cookies.txt"), jar, host_of(url))
-            extra = ["--cookies", os.path.join(stage, "cookies.txt")]
-            cookies_sent(jar)
-        except OSError as e:
-            debuglog.exc("video: cookies for yt-dlp", e)
     try:
-        return _video_text(url, c, workdir, extra)
+        stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
+    except OSError as e:
+        debuglog.exc("video: a folder for yt-dlp", e)
+        return "", "", "no folder for yt-dlp's files: %s" % e
+    try:
+        extra = []
+        if jar:
+            try:
+                write_netscape(os.path.join(stage, "cookies.txt"), jar, host_of(url))
+                extra = ["--cookies", os.path.join(stage, "cookies.txt")]
+                cookies_sent(jar)
+            except OSError as e:
+                debuglog.exc("video: cookies for yt-dlp", e)
+        return _video_text(url, c, workdir, extra, stage)
     finally:
-        if stage:
-            shutil.rmtree(stage, ignore_errors=True)
+        shutil.rmtree(stage, ignore_errors=True)
 
 
-def _video_text(url, c, workdir, extra):
+def run_ytdlp(cmd, stage, timeout):
+    """yt-dlp with these arguments. Where it is a .cmd or .bat (a wrapper of the user's or a package's), cmd.exe has no
+    safe way for a `%`, which its templates and many an address hold: such a one is given a file in `stage` that holds
+    them all, so that no address stands on cmd.exe's command line. The option's name is the older one, which every
+    yt-dlp takes."""
+    if os.name == "nt" and str(cmd[0]).lower().endswith((".cmd", ".bat")):
+        import shlex
+        conf = os.path.join(stage, "arguments.txt")
+        try:
+            with open(conf, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("# coding: utf-8\n" + "\n".join(shlex.quote(str(a)) for a in cmd[1:]) + "\n")
+        except OSError as e:
+            return -1, b"", str(e).encode("utf-8", "replace")
+        cmd = [cmd[0], "--config-location", conf]
+    return run_tool(cmd, timeout=timeout)
+
+
+def _video_text(url, c, workdir, extra, stage):
     """Subtitle transcript via yt-dlp (works for YouTube, TikTok, VK, Vimeo, RuTube, ...): (text, title, note) -
     the note says why there is no text, or which track the text is (`en`, `fr, automatic`, `zh-Hans,
     machine-translated from en`). The user's languages are asked for, and the track the video speaks in
     (`<lang>-orig`, YouTube's speech recognition): YouTube offers a machine translation into every language,
     which is read only when the video has nothing else (pick_subtitle). A human track in the language the speaker
     uses is asked for once more when the first call brought only a machine's (own_tracks). Who made the video, when,
-    and what they wrote beside it go to _VIDEO["meta"] (video_meta). `extra`: yt-dlp's flags for the session."""
+    and what they wrote beside it go to _VIDEO["meta"] (video_meta). `extra`: yt-dlp's flags for the session; `stage`:
+    the folder its info is written to."""
     _VIDEO.update(kind="", advice="", fix="", meta={})
     yt = c["cli"].get("yt-dlp")
     if not yt:
@@ -10280,29 +10301,22 @@ def _video_text(url, c, workdir, extra):
     # track is the speaker's, the first by name was read - an English tutorial in an Arabic dub's recognition, called
     # "the video's own" - and the title, the channel and the description were unknown. Printed
     # at the `video` stage, the same info is on disk before the first track (4 s into a read whose tracks took 9 more)
-    early = os.path.join(workdir, EARLY_INFO)
-    try:
-        os.remove(early)                          # a stopped call's line: yt-dlp appends, and the last line is read
-    except OSError:
-        pass
+    early = os.path.join(stage, EARLY_INFO)
     # --no-playlist: an address that names a video and its playlist (`watch?v=X&list=PL...`, what sharing from a
     # playlist gives) is the video - yt-dlp walked the playlist, and the files were its first entry's, not X's.
     # yt-dlp reads -o and --print-to-file's file as output templates: a `%` of the folder's own name is `%%`
-    folder = workdir.replace("%", "%%")
+    folder, aside = workdir.replace("%", "%%"), stage.replace("%", "%%")
     head = [yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs", "--write-auto-subs",
             "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
-    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"), url]
-    rc, so, se = run_tool(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
-                     timeout=video_secs)
+    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"),
+                    "-o", "infojson:" + os.path.join(aside, "video.%(ext)s"), url]
+    rc, so, se = run_ytdlp(head + ["--print-to-file", "video:%()j", os.path.join(aside, EARLY_INFO)] + tail, stage,
+                           video_secs)
     if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
         # a yt-dlp older than the option stops at once with its usage: the call as it was
-        rc, so, se = run_tool(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
-    files = [f for f in os.listdir(workdir) if f != EARLY_INFO]
-    info = read_info(workdir, files) or early_info(early)
-    try:
-        os.remove(early)                          # 1.8 MB of a video's formats: read, never kept
-    except OSError:
-        pass
+        rc, so, se = run_ytdlp(head + tail, stage, max(1.0, video_secs - (now() - t_yt)))
+    files = os.listdir(workdir)
+    info = read_info(stage, os.listdir(stage)) or early_info(early)       # 1.8 MB of a video's formats: never kept
     _VIDEO["meta"] = video_meta(info)
     kinds = subtitle_kinds(info)
     spoken = spoken_language(info)
@@ -10315,9 +10329,9 @@ def _video_text(url, c, workdir, extra):
         own = own_tracks(info, kinds, asked, track_langs(files), human_only=bool(sub) and kind in ("", "auto"))
         left = video_secs - (now() - t_yt)
         if own and left > 3:
-            rc2, so2, se2 = run_tool([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
+            rc2, so2, se2 = run_ytdlp([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
                                  "--write-auto-subs", "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
-                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], timeout=max(1.0, left))
+                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], stage, max(1.0, left))
             se = (se or b"") + b"\n" + (se2 or b"")
             files = os.listdir(workdir)
             got = pick_subtitle(files, own.split(",") + asked, kinds, spoken)
@@ -14337,8 +14351,11 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
     asked_into(manifest)                    # every public service asked is in chain.tried
-    if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large
-        settle_session(manifest.get("status") in OPENED)
+    if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large, a video
+        tried = manifest.setdefault("chain", {}).setdefault("tried", [])
+        if "http:without-old-cookies" not in tried:       # a video's page is asked beside it, and its answer not used
+            tried.append("http:without-old-cookies")
+        settle_session("http" if manifest.get("status") in OPENED else "")
     sig = manifest.setdefault("signals", {})
     sig.pop("env_failed", None)
     if ownenv.status().get("failed"):

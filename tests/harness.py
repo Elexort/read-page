@@ -286,6 +286,12 @@ def thread_stacks(err, log_path):
     return "\n".join(found)
 
 
+def info_path(cmd):
+    """The file a stand-in for yt-dlp writes the video's info to: where the command's own template puts it."""
+    template = next(a for a in cmd if a.startswith("infojson:"))[len("infojson:"):]
+    return template.replace("%(ext)s", "info.json").replace("%%", "%")
+
+
 def page_folder(cache, url=""):
     """The folder a read of `url` left in `cache`, the READ_PAGE_CACHE it ran with: the one whose manifest names the
     address asked (the cache may hold other reads' pages, and a redirect's copy under its last address), else the only

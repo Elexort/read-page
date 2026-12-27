@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PUBLIC, SCRIPT, Checks, run_read, mkdtemp         # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, info_path, run_read, mkdtemp         # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -235,7 +235,7 @@ try:
                 return 1, b"", ("ERROR: Unable to download video subtitles for '%s': HTTP Error 429: Too Many Requests\n"
                                 % refused[0]).encode()
             if info is not None and "--write-info-json" in cmd and not cut:
-                with open(os.path.join(folder, "video.info.json"), "w", encoding="utf-8") as fh:
+                with open(info_path(cmd), "w", encoding="utf-8") as fh:
                     json.dump(info, fh)
             for key in wanted:
                 if key in refused:
@@ -530,18 +530,15 @@ try:
           and "misheard" not in head467 and "words of a track" in got[0], "%s | %s" % (got[2], head467))
     # a yt-dlp older than the option stops at once with its usage: the call is made again without it, as before
     # the call names the video alone (an address with its playlist's `&list=` was walked as the playlist), and a `%`
-    # of the folder's own name is `%%` in the two templates yt-dlp reads; a stopped call's early file is no word
-    # of the next one
+    # of the folder's own name is `%%` in the template yt-dlp reads
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", cut="early", pct=True)
     args467 = calls[0]
-    with open(os.path.join(folder, "video.early.json"), "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"title": "A stale line of another video", "language": "ar"}) + "\n")
     got2, calls2, _ = yt_video(dict(multi, title="Keynote two"), dub_tracks, lang="ru", cut="blind")
     os.environ["READ_PAGE_LANG"] = "ru"
     real467, seen467b = mod8.run, []
 
     def stale_run(cmd, timeout=120, **kw):                 # a call stopped before it printed anything
-        seen467b.append(os.path.isfile(os.path.join(folder, "video.early.json")))
+        seen467b.append(os.path.exists(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%")))
         return -1, b"", b""
     mod8.run = stale_run
     try:
@@ -549,10 +546,10 @@ try:
     finally:
         mod8.run = real467
         os.environ.pop("READ_PAGE_LANG", None)
-    check("the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o and in the early "
-          "file's name, and an early file a stopped call left is gone before the next call reads one",
+    check("the call names the video alone (--no-playlist), a `%` of the folder is `%%` in -o, the early file "
+          "is outside that folder, and no call finds an early file of another",
           "--no-playlist" in args467 and "100%%done" in args467[args467.index("-o") + 1]
-          and "100%%done" in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
+          and "100%%done" not in args467[args467.index("--print-to-file") + 2] and got[1].startswith("Keynote")
           and "the talk itself" in got[0] and seen467b == [False] and not got3[1].startswith("A stale"),
           "%s | %s | %s | %s" % (args467[args467.index("-o") + 1][-30:], got[1], seen467b, got3[1:]))
     got, calls, folder = yt_video(multi, dub_tracks, lang="ru", old=True)
@@ -734,7 +731,7 @@ try:
             return real10(cmd, timeout=timeout, **kw)
         folder10 = os.path.dirname(cmd[cmd.index("-o") + 1])
         if "--write-info-json" in cmd:
-            with open(os.path.join(folder10, "video.info.json"), "w", encoding="utf-8") as fh:
+            with open(info_path(cmd), "w", encoding="utf-8") as fh:
                 json.dump(info10, fh)
         with open(os.path.join(folder10, "video.en.vtt"), "w", encoding="utf-8") as fh:
             fh.write(cues("We scale 800 g of flour and 520 ml of water", "Then 0.2 g of yeast and the salt"))

@@ -47,7 +47,7 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, SCRIPTS)
 MCP = os.path.join(SCRIPTS, "mcp_server.py")
 
-from harness import PUBLIC, SCRIPT, Checks, page_folder, reader_keys, serve, mkdtemp    # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, info_path, page_folder, reader_keys, serve, mkdtemp    # noqa: E402
 
 check = Checks()
 for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
@@ -1610,7 +1610,7 @@ def fake_yt(cmd, timeout=120, **kw):
     calls.append(cmd)
     lang = cmd[cmd.index("--sub-langs") + 1]
     if len(calls) == 1:                                       # the first ask: no track of the user's, the info says Japanese
-        with open(os.path.join(vid, "video.info.json"), "w", encoding="utf-8") as f:
+        with open(info_path(cmd), "w", encoding="utf-8") as f:
             json.dump({"title": "動画", "language": "ja", "subtitles": {"ja": [{}]}, "automatic_captions": {"en": [{}]}}, f)
         return 0, b"", b""
     with open(os.path.join(vid, "video.%s.vtt" % lang), "w", encoding="utf-8") as f:
@@ -1642,7 +1642,7 @@ def tracks_video(info, written):
     folder = mkdtemp(prefix="rp-vid3-", dir=ROOT)
 
     def yt(cmd, timeout=120, **kw):
-        with open(os.path.join(folder, "video.info.json"), "w", encoding="utf-8") as f:
+        with open(info_path(cmd), "w", encoding="utf-8") as f:
             json.dump(info, f)
         for lang, words in written.items():
             with open(os.path.join(folder, "video.%s.vtt" % lang), "w", encoding="utf-8") as f:

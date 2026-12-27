@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp, reader_keys   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, info_path, mkdtemp, reader_keys   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -715,13 +715,21 @@ mod.run = stand_in
 v_caps = {"cli": {"yt-dlp": "yt-dlp"}}
 v_dir = mod.page_dir(v_url)
 os.makedirs(v_dir)
-mod.video_text(v_url, v_caps, v_dir)
+v_title = mod.video_text(v_url, v_caps, v_dir)[1]
+check("a video's info is read", v_title == "A talk", v_title)
 check("a video's program is given the site's cookies", given and all("VIDEO-SESSION" in x for x in given), str(len(given)))
 kept = files_under(vcache, but=("cookies.json",))
 check("... and no file of the cache but the jar holds them afterwards", not [n for n, b in kept.items() if b"VIDEO-SESSION" in b],
       str(sorted(kept)))
 
 mcp_ = mcp_module()
+    # what yt-dlp says of a video: each format with the cookies its address is asked with
+    info_ = {"title": "A talk", "formats": [{"format_id": "1", "cookies": "sid=VIDEO-SESSION; Domain=vimeo.com; Path=/"}]}
+    if "--write-info-json" in cmd:
+        with open(info_path(cmd), "w", encoding="utf-8") as fh_:
+            json.dump(info_, fh_)
+        with open(cmd[cmd.index("--print-to-file") + 2].replace("%%", "%"), "w", encoding="utf-8") as fh_:
+            fh_.write(json.dumps(info_) + "\n")
 page_ = os.path.join(vcache, "pages", "example.com-0123456789abcdef")
 os.makedirs(os.path.join(page_, "img"))
 os.makedirs(os.path.join(page_, "debug"))
@@ -964,3 +972,52 @@ said_ = [m for m in marked() if m != "own-w3m"]
 check("... nor a video", not said_, str(said_))
 
 sys.exit(check.done())
+# a program of PATH works in a folder that holds no settings of anybody's: some read theirs from the current folder
+seen_at = stand_program(own_bin, "yt-dlp", "ran-yt-dlp")
+with open(seen_at, "a" if os.name != "nt" else "w", encoding="ascii") as fh_:
+    if os.name == "nt":
+        fh_.write("@cd> \"%s\"\n@exit /b 1\n" % os.path.join(marks, "cwd"))
+if os.name != "nt":
+    with open(seen_at, "w", encoding="ascii") as fh_:
+        fh_.write("#!/bin/sh\npwd > '%s'\nexit 1\n" % os.path.join(marks, "cwd"))
+subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1", "--refresh"], cwd=here_,
+               env=dict(bare_env, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9"),
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+try:
+    with open(os.path.join(marks, "cwd"), encoding="utf-8", errors="replace") as fh_:
+        cwd_ = fh_.read().strip()
+except OSError:
+    cwd_ = ""
+marked()
+check("... and the machine's own yt-dlp does not work in the caller's folder",
+      cwd_ and os.path.normcase(os.path.realpath(cwd_)) != os.path.normcase(os.path.realpath(here_)), cwd_ or "it did not run")
+
+# yt-dlp as a .cmd (a wrapper of the user's or a package's) is given each argument as it is
+if os.name == "nt":
+    mod = module()
+    wrap = mkdtemp(prefix="rp-sec-wrap-")
+    with open(os.path.join(wrap, "real.py"), "w", encoding="utf-8") as fh_:
+        fh_.write("import json, shlex, sys\n"
+                  "a = sys.argv[1:]\n"
+                  "if a[0] == '--config-location':\n"
+                  "    a = shlex.split(open(a[1], encoding='utf-8').read(), comments=True)\n"
+                  "open(%r, 'a', encoding='utf-8').write(json.dumps(a) + '\\n')\n" % os.path.join(marks, "args"))
+    ytcmd = os.path.join(wrap, "yt-dlp.cmd")
+    with open(ytcmd, "w", encoding="ascii", newline="\r\n") as fh_:
+        fh_.write("@\"%s\" -X utf8 \"%s\" %%*\n" % (sys.executable, os.path.join(wrap, "real.py")))
+    for address in ("https://vimeo.com/1?a=b&echo x> \"%s\"" % os.path.join(marks, "second"), "https://vimeo.com/1?t=10s&x=%2F'q'",
+                    "https://vimeo.com/1&whoami", "https://vimeo.com/%PATH%"):
+        v_dir2 = mkdtemp(prefix="rp-sec-v&%d-")
+        mod.video_text(address, {"cli": {"yt-dlp": ytcmd}}, v_dir2)
+        try:
+            with open(os.path.join(marks, "args"), encoding="utf-8") as fh_:
+                rows_ = [json.loads(x) for x in fh_]
+        except OSError:
+            rows_ = []
+        left_ = marked()
+        check("yt-dlp as a .cmd is given the address and the templates as they are: %s" % address[:34],
+              rows_ and rows_[0][-1] == address and os.path.join(v_dir2.replace("%", "%%"), "video.%(ext)s") in rows_[0]
+              and "video:%()j" in rows_[0] and left_ == ["args"], "%s %s" % (left_, rows_[:1]))
+else:
+    print("SKIP yt-dlp as a .cmd: Windows alone has one")
+
