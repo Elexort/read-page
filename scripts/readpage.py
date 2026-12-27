@@ -709,15 +709,14 @@ def write_bytes(path, data):
 
 def trace(event, **kw):
     """One event of the read: in the debug log with READ_PAGE_DEBUG (debuglog.py, whole values),
-    and one greppable line on stderr with READ_PAGE_TRACE=1 (RP_LOG event=<name> k=v k=v)."""
-    if debuglog.enabled():
-        debuglog.log("event", name=str(event), **{k: (debuglog.mask_url(v) if k in ("url", "target", "final") else v)
-                                                  for k, v in kw.items()})
+    and one greppable line on stderr with READ_PAGE_TRACE=1 (RP_LOG event=<name> k=v k=v). An address is masked in
+    both (debuglog.mask)."""
+    debuglog.log("event", name=str(event), **kw)
     if not os.environ.get("READ_PAGE_TRACE"):
         return
     parts = ["RP_LOG", "event=" + str(event)]
     for k, v in kw.items():
-        s = str(v).replace("\n", " ").replace("\t", " ")[:120]
+        s = debuglog.mask(v).replace("\n", " ").replace("\t", " ")[:120]
         parts.append("%s=%s" % (k, s))
     sys.stderr.write(" ".join(parts) + "\n")
     sys.stderr.flush()

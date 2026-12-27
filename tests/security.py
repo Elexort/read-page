@@ -753,6 +753,35 @@ for flags in (["-E"], ["-E", "-B"]):
     for n in [n for n in os.listdir(planted) if n.startswith("ran-")]:
         os.unlink(os.path.join(planted, n))
 
+# what the two logs keep of an address: nothing of a sign-in or a token
+import io                                                           # noqa: E402
+log_dir = mkdtemp(prefix="rp-sec-log-")
+addresses = ["https://user:HIDDEN@host.example/a", "https://us@er:HIDDEN@host.example/a?b=1", "https://host.example/a?q=1&token=HIDDEN&x=2",
+             "https://host.example/cb#access_token=HIDDEN&state=5", "https://host.example/#/reset?reset_token=HIDDEN"]
+was_env = {k: os.environ.get(k) for k in ("READ_PAGE_DEBUG_DIR", "READ_PAGE_TRACE")}
+os.environ.update(READ_PAGE_DEBUG_DIR=log_dir, READ_PAGE_TRACE="1")
+said_, sys.stderr = sys.stderr, io.StringIO()
+try:
+    mod.debuglog.begin()
+    mod.debuglog.bind(log_dir, "host.example")
+    for a in addresses:
+        mod.trace("http", final=a, error="a redirect points at %s; refused" % a, url=a)
+        mod.debuglog.log("net", url=mod.debuglog.mask_url(a), cmd=["curl", a])
+        mod.debuglog.exc("here", ValueError("no answer from %s" % a))
+finally:
+    traced, sys.stderr = sys.stderr.getvalue(), said_
+    mod.debuglog.close()
+    for k, v in was_env.items():
+        os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    mod.debuglog.begin()
+logged = "".join(b.decode("utf-8") for b in files_under(log_dir).values())
+check("the trace keeps no password and no token of an address, wherever it stands", "HIDDEN" not in traced
+      and traced.count("host.example") >= 10 and "b=1" in traced and "state=5" in traced, traced[:300])
+check("... nor does the debug log, in an error's words and a command's arguments too", "HIDDEN" not in logged
+      and logged.count("host.example") >= 20 and "x=2" in logged and all(json.loads(x) for x in logged.splitlines()),
+      str([x for x in logged.splitlines() if "HIDDEN" in x][:2])[:300])
+
+
 def mcp_says(tool, **kw):
     res_ = getattr(mcp_, tool)(kw)
     return bool(res_.get("isError")), "".join(b.get("text") or "" for b in res_.get("content") or [])
