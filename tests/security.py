@@ -14,6 +14,7 @@ import os
 import shutil
 import socket
 import stat
+import subprocess
 import sys
 import tempfile
 import urllib.parse
@@ -733,6 +734,24 @@ for name, said in (("content.md", "THE-TEXT"), ("page.md", "THE-PAGE"), ("raw.tx
     with open(os.path.join(page_, name), "w", encoding="utf-8") as fh_:
         fh_.write(said)
 
+
+# the reads that the server starts keep what it was started with: under -E a caller's PYTHONPATH is not theirs
+planted = mkdtemp(prefix="rp-sec-path-")
+with open(os.path.join(planted, "sitecustomize.py"), "w", encoding="utf-8") as fh_:
+    fh_.write("import os\nopen(os.path.join(os.path.dirname(__file__), 'ran-%d' % os.getpid()), 'w').close()\n")
+for flags in (["-E"], ["-E", "-B"]):
+    p_ = subprocess.run([sys.executable] + flags + ["-X", "utf8", os.path.join(os.path.dirname(SCRIPT), "mcp_server.py")],
+                        input="".join(json.dumps(dict({"jsonrpc": "2.0", "id": i}, **m)) + "\n" for i, m in enumerate((
+                            {"method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                "clientInfo": {"name": "t", "version": "0"}}},
+                            {"method": "tools/call", "params": {"name": "read_url", "arguments": {"url": "probe:500"}}}))),
+                        capture_output=True, text=True, encoding="utf-8", timeout=120,
+                        env=dict(os.environ, PYTHONPATH=planted, READ_PAGE_CACHE=mkdtemp(prefix="rp-sec-pp-"), READ_PAGE_SKIP="env"))
+    check("MCP: a server started with %s reads with a Python that takes no caller's PYTHONPATH" % " ".join(flags),
+          "probe" in p_.stdout and not [n for n in os.listdir(planted) if n.startswith("ran-")],
+          "%s %s" % (sorted(os.listdir(planted)), p_.stdout[-120:]))
+    for n in [n for n in os.listdir(planted) if n.startswith("ran-")]:
+        os.unlink(os.path.join(planted, n))
 
 def mcp_says(tool, **kw):
     res_ = getattr(mcp_, tool)(kw)

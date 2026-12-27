@@ -298,6 +298,14 @@ _SPARE = {"p": None}
 _SPARE_LOCK = threading.Lock()
 
 
+def _python():
+    """The Python of a read's process, as this one was started: under the environment's (-E, ownenv.use) the caller's
+    PYTHONPATH stays out of its engines, and -B, which -E would drop from the environment, writes no .pyc beside them.
+    Under another Python that path may be where the user keeps them, so it stays."""
+    return ([sys.executable] + (["-E"] if sys.flags.ignore_environment else [])
+            + (["-B"] if sys.dont_write_bytecode else []) + ["-X", "utf8", os.path.join(HERE, "readpage.py")])
+
+
 def spare_start():
     """Keep one readpage process ready for the next call: Python started and the
     imports done, curl_cffi among them - about 0.5 s of a call on a 20-core Windows machine and 2 s on a weak laptop. It
@@ -308,8 +316,7 @@ def spare_start():
         if p is not None and p.poll() is None:
             return
         try:
-            _SPARE["p"] = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(HERE, "readpage.py"),
-                                            "--serve-once"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            _SPARE["p"] = subprocess.Popen(_python() + ["--serve-once"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, **_POPEN_KW)
         except OSError as e:
             _SPARE["p"] = None
@@ -335,7 +342,7 @@ def spare_take(argv):
 def run_cli(argv):
     """readpage.py in a child process: (exit code, stdout, error). It is registered under the
     request this thread answers, so notifications/cancelled can kill it with all it started."""
-    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "readpage.py")] + list(argv)
+    cmd = _python() + list(argv)
     mid = getattr(_CTX, "mid", None)
     with _CALLS_LOCK:
         entry = _CALLS.get(mid)
