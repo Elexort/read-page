@@ -22,6 +22,8 @@ What the skill is:
 - **The MCP server and the command line differ as little as can be by default**: they work alike, give the same result
   and, where possible, use the same code. There may be differences, but each is agreed with the maintainer explicitly
   and written down in `docs/mcp.md`.
+- **An advice is given only where the agent or the user decides.** Where the skill can work out the one next step by
+  itself, it takes that step in the same read, while the time lasts, and does not spend a turn of the model on advice.
 - **The quality of a read comes before its speed.** A speed-up that makes a read worse may be taken when it gains many
   times more than it loses, both are measured and the maintainer agrees. A loss that the answer does not tell will not
   do: the skill promises to say what it obtained.

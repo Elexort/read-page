@@ -22,7 +22,7 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 4. `probe` and `probe_units` leave the tool's arguments. A client is tested by the address `probe:N`.
 5. `--deny-images` stays in both, with what it is for: many models cannot see pictures. `--ocr N` works after it: the
    picture is fetched then (run on 2026-12-27).
-6. What leaves: the table below, but for its last row.
+6. What leaves: the table below.
 
 ## What leaves
 
@@ -33,16 +33,11 @@ the statuses, the markers, how to go on after a cut and "When nothing works" are
 | Without Python: three `curl` commands | SKILL.md | an agent has other means to fetch a page, and the skill does not run there at all | such a machine gets no recipe |
 | the exit codes | SKILL.md | the text printed says the same | nothing |
 | the long notes at `screenshots` and `inline_images` | `TOOLS` | a model knows neither its provider's limits nor its window: a phrase each is enough | nothing |
-| **asked of the maintainer:** `--json`, `--dir`, `--clear-cookies` | SKILL.md | each is used without it, see below | an agent that wants the files in a folder of its own copies them there |
+| `--json`, `--dir`, `--clear-cookies` | SKILL.md | a model needs none of them, see below | an agent that wants the files in a folder of its own copies them there |
 
-Who uses the three, for no person calls the script:
-- `--json`: the MCP server, with every call. A model has no need of it.
-- `--clear-cookies`: an agent, when the answer's `advice:` names it, which is where a stale session may be the reason of
-  a wall. In all 7 sessions that used it the advice had named it first, and in none did it open the page. Proposed: the
-  read does it by itself (`work/answer-says-it-right/wordings.md`), and the flag goes from everywhere.
-- `--dir`: the MCP server's `read`, and the command under `next:` for an address that no shell can name. By its own
-  choice one agent used it, to have a document in a folder of the project it worked on; the answer's `files:` row names
-  the folder to copy. `read_url` has no such argument, on purpose (`docs/mcp.md`). Proposed: the flag goes whole.
+- `--json` is the MCP server's own: it starts the script with it at every call and makes its answer from the record. No
+  text for a model names it.
+- `--dir` and `--clear-cookies` leave the skill itself (`ROADMAP.md`, safe-reads), and `clear_cookies` the tool.
 
 ## What stays different
 

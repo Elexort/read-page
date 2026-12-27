@@ -2,9 +2,6 @@
 
 Each is measured first. The pages are rows of `docs/sites.md`.
 
-- **A page read under an escaped address is another cache entry than its IRI**, so `next:` names `--dir`, which a
-  harness that allows the reading flags alone refuses (ja.wikipedia's 寛政の改革, kotobank.jp): key the cache by the
-  address's URI form (`page_dir()`).
 - **A document read from the archive names its engine `document(20260327233802)`**: the converter and the copy's date
   once, `document (pymupdf) · archive copy of 2026-03-27` (BIS's FX annex).
 - **A block that ends on a term or a table's title**, its definition or its table in the next answer (PostgreSQL's

@@ -5,8 +5,7 @@ folder, `work/<item>/`. An item that is done or given up leaves this file (`CHAN
 notice). Why a way was turned down is written only if a check showed that it does not work: a phrase where the matter is
 described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
 
-- **The order** is agreed with the maintainer: `documents-move` first, then the rest as it stands. Each item is taken up
-  together with them.
+- **The order** of the items is agreed with the maintainer. Each item is taken up together with them.
 - **The maintainer** is the project's owner, a **user** is whoever uses the skill, **the lead** is the session that
   leads the project's work for the maintainer. **"Open with the maintainer"** marks what waits for their answer. An
   **idea** is promised to nobody.
@@ -20,12 +19,6 @@ described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
 
-## documents-move
-
-The project's documents in the set that the common rules of 2026-12-26 ask for: moved, checked, cut down to what a next
-worker needs; the rules of `CLAUDE.md` and the differences of the MCP server are agreed with the maintainer. **Open with
-the maintainer**: what `STATE.md` lists. The item is closed when they say that the move is over.
-
 ## safe-reads
 
 Faults in how a read treats files, cookies and addresses. The repository is public and they are not mended, so where
@@ -33,8 +26,14 @@ they are, how each was shown and the mend proposed stand in the maintainer's git
 holds private notes of other items too): read it before starting, and write no detail into a public file or a commit
 message before the mend is published. Each is mended with a failing test first; done when that file has none of this
 item's left and the texts say what the code does.
-- Settled with the maintainer: in the folder that `--dir` names, a page gets a folder of its own, as it does in the
-  cache, and the read keeps to that one.
+
+Settled with the maintainer on 2026-12-27:
+- `--dir` leaves the skill. An agent with a shell copies the page's folder, which every answer names, and MCP does
+  without the flag already; what `next:` and the server use it for is found by the page's address.
+- A read that meets a wall with cookies of an earlier read asks again without them by itself; `--clear-cookies` and its
+  advice go.
+- Cookies stay between reads if that opens even one page in a thousand, for the skill is to read as many sites as it
+  can and this costs an agent no turn. Whether it opens any is measured before the store's faults are mended.
 
 ## slow-server-cut
 
@@ -55,10 +54,10 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. Decided
 with the maintainer, and to be released in one version with the promise in `README.md`: the agent decides by itself
 whether outside services may get an address, and no text or advice tells it to ask the user about that; what leaves the
-two texts. **Open with the maintainer**: whether `--json`, `--dir` and `--clear-cookies` leave SKILL.md too; later, what
-of `references/` is worth keeping and for whom, and each row of the answer's header. Each change is tried on small models
-before it is taken. The comparison, the list and the drafts: `work/model-texts/one-text.md`. Done when a check holds the
-two texts to one another and the skill of that version is as good for small models as the one before it.
+two texts. **Open with the maintainer**, for later: what of `references/` is worth keeping and for whom, and each row of
+the answer's header. Each change is tried on small models before it is taken. The comparison, the list and the drafts:
+`work/model-texts/one-text.md`. Done when a check holds the two texts to one another, every flag that an answer names is
+described in both, and the skill of that version is as good for small models as the one before it.
 
 ## mcp-setup
 
@@ -105,7 +104,10 @@ recognition for a person's words, a reader's copy for the live page, or a step t
 - A video's track called `the video's own, not speech recognition` was the recognition itself on 24 of 92 YouTube
   videos: compare the two tracks' cue times where both exist and say what was found.
 - The words on what `server:`, `main`, `document` and `video:` mean, on `--from`, on `ignored:`, and the advice on a
-  reader's copy, a paywall and a private video. Measured on agents, as the engine's line in SKILL.md was.
+  reader's copy and a paywall. Measured on agents, as the engine's line in SKILL.md was.
+- Every advice is gone through by the rule that it stands only where there is a choice (`CLAUDE.md`, Rules). Two break
+  it for certain: the one on a text cut by the time, whose copy is then served again, and the one on an empty page with
+  no script.
 - **Open with the maintainer**, who put the talk off to this version: a dubbed video is read in its speaker's own
   track, not in the dub's; SKILL.md does not name the `[page · N]` marker of a PDF's pages. Both stand as an earlier
   lead chose them, and the lead would leave both: the speaker's track is the original, and the marker reads without a
@@ -401,8 +403,8 @@ figure. Judged by its pages reading as `docs/sites.md` says, and by `tests/image
 ## answer-and-continuation
 
 The answer's header, its `next:` and the end of a block do not mislead, and a site's own Markdown is read as a page
-is. Five defects: two cache entries for one address, an archive copy's engine name, a block that ends on a title,
-front matter in the text, an empty link in a heading. Judged by their pages reading as `docs/sites.md` says, and by
+is. Four defects: an archive copy's engine name, a block that ends on a title, front matter in the text, an empty link
+in a heading. Judged by their pages reading as `docs/sites.md` says, and by
 `tests/contract.py`. The defects: `work/answer-and-continuation/defects.md`.
 
 ## unnamed-charsets
