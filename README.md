@@ -118,11 +118,11 @@ privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.
   It says first what it will fetch, and puts all of it into one folder of its own. From then on one thing renews itself
   there, yt-dlp, and `READ_PAGE_SKIP=update` turns that off.
 - **Other services are asked about public pages alone, and only when a call allows it.** No public reader and no archive
-  gets an address without `--allow-external`. Your agent sets it, as the skill tells it to: for a public page, not for
-  an internal address nor for a link with a token in it. An address that looks as if it carried a secret needs
-  `--force-external`, and for that the agent is told to have your yes. An address of your own network is never sent to
-  them, and your cookies never go to a reader. A site's own API or export, and what a page itself loads in the browser,
-  need no flag.
+  gets an address without `--allow-external`. Your agent decides that by itself, as the skill tells it to: it allows a
+  public page, not an internal address nor a link with a token in it. An address that looks as if it carried a secret
+  is held back even then, until the agent says with `--force-external` that the page is public. An address of your own
+  network is never sent to them, and your cookies never go to a reader. A site's own API or export, and what a page
+  itself loads in the browser, need no flag.
 - **Your keys are yours.** A key is used for its own service alone, and a paid reader is called only with one of those
   flags.
 - **It reports nothing about you**: no usage statistics, to its author or to anyone else.

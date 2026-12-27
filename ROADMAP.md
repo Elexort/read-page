@@ -14,7 +14,8 @@ described (a comment of the code, `docs/`, `ARCHITECTURE.md`).
   maintainer's cut of 2026-12-06. `goose-limits` goes beside them in the same stretch of work, by their word of that
   day. They put it on hold on 2026-12-10: it goes on when they take it up and answer what its items mark as open with
   them. The other defects of extraction are **0.5.6**: the six items from `main-text-choice` to `arxiv-html-pass`,
-  each change measured on the saved pages (`tools/measure.py`) before it is adopted.
+  each change measured on the saved pages (`tools/measure.py`) before it is adopted. At the release of 0.5.5 the
+  installed skill is linked into Claude Code and LM Studio (`docs/release.md`, The order that has worked, 7).
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
@@ -49,11 +50,14 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 
 ## model-texts
 
-**Open with the maintainer**, to be gone through together: what SKILL.md, the MCP server's texts and the answer tell a
-model, and what of it is superfluous. SKILL.md and the MCP texts were held against each other: they say the same, and
-six places differ with no reason, each with the lead's advice. Beside them: who needs `references/`, which agents hardly
-open, and each row of the answer's header. What is dropped is checked on small models first. The comparison:
-`work/model-texts/compared.md`. Done when the maintainer has gone through it and each of the six is settled.
+**One text for a model.** What both front ends tell a model is said once, in the same words, in SKILL.md and over MCP;
+what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. Decided
+with the maintainer, and to be released in one version with the promise in `README.md`: the agent decides by itself
+whether outside services may get an address, and no text or advice tells it to ask the user about that. **Open with the
+maintainer**: the list of what leaves both texts; later, what of `references/` is worth keeping and for whom, and each
+row of the answer's header. Each change is tried on small models before it is taken. The comparison, the list and the
+drafts: `work/model-texts/one-text.md`. Done when a check holds the two texts to one another and the skill of that
+version is as good for small models as the one before it.
 
 ## mcp-setup
 

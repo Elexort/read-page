@@ -20,14 +20,15 @@ Everything is in place and pushed. The code has not changed since the full pass 
 Python 3.13), comments and docstrings apart. The old texts are in git: `git show 2879afe:docs/<file>` before the last
 cut, `git show 74c2bb9:<file>` before the move.
 
-Waits for the maintainer:
-1. **`README.md`, What it promises, the point on other services**, was reworded, for the agent gives the permission and
-   not the user: other services are asked about public pages alone; the agent allows it, but not for an internal address
-   nor for a link with a token; for an address that looks secret it is told to have the user's yes; an address of the
-   user's own network is never sent. Does it suit?
-2. **The places where SKILL.md and the MCP texts differ with no reason**: the lead's advice for each is in the table of
-   `work/model-texts/compared.md`. Agreed?
-3. **The installed skill in Claude Code and LM Studio**, which do not read the shared folder of skills: link it into
-   their folders now (the lead's advice), or at the release of 0.5.5?
-4. **Is the move over?** Then the item is closed, its private papers are cleaned away (`CLAUDE.local.md` says where they
-   are), and `safe-reads` is taken up.
+Settled with the maintainer on 2026-12-27: the agent decides by itself whether outside services may get an address
+(`README.md` says so; the texts and the advice follow with `model-texts`); SKILL.md and the MCP texts become one text;
+the installed skill is linked into Claude Code and LM Studio at the next release.
+
+Waits for the maintainer, and then the move is over:
+1. **What leaves SKILL.md and the MCP texts**: the list with the reason and the risk of each is in
+   `work/model-texts/one-text.md`. Agreed?
+2. **One rule for `--dir`** (`safe-reads`): the lead advises a folder of the skill's own, one a page, inside the folder
+   given; nothing else in it is then touched. The files lie one level deeper than today. Agreed?
+
+After it: the item `documents-move` is closed, its private papers are cleaned away (`CLAUDE.local.md` says where they
+are), and `safe-reads` is taken up.
