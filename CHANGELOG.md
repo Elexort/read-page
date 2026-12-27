@@ -8,6 +8,7 @@ What each version brought, a few lines each. The story of every change is in the
   page's folder, copy it to keep it. A page is one page under its address in plain letters and with %-escapes.
 - A cookie and a reader's key go only to the host they belong to, over a redirect too. An address that carries a token in
   its `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
+- A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
 - A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
   built, and what was measured, is in `docs/` on the `dev` branch.

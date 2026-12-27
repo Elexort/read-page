@@ -5,7 +5,7 @@
 
 Tools (the same names as the CLI flags):
   read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?,
-           screenshots?, inline_images?, refresh?, clear_cookies?, file?, from?, chars?)
+           screenshots?, inline_images?, refresh?, file?, from?, chars?)
       -> the answer the CLI prints (header, outline, text block, next line) + image blocks
   read(dir, file="content.md", from=1, chars?)
       -> the block of a saved file that starts at that line; images are shown, binaries described
@@ -199,8 +199,6 @@ TOOLS = [
                                                  "Vertex, Azure): the markers name the files either way"},
                 "refresh": {"type": "boolean", "default": False,
                             "description": "ignore the 15-minute page cache"},
-                "clear_cookies": {"type": "boolean", "default": False,
-                                  "description": "forget this site's stored cookies before reading (they otherwise live 6 hours)"},
                 "download": {"type": "boolean", "default": False,
                              "description": "no size and no time limit, every picture of the page; only free disk space stops it"},
                 "file": {"type": "string", "enum": ["content.md", "page.md"],
@@ -745,8 +743,7 @@ def mcp_next_for(d, chars):
 # address (`files--refresh.lan` became `filesrefresh=true.lan`) -, and nothing inside what the row quotes of a page's
 # or a site's words, an address or a path (_KEPT): a page's loading line in reason:, "retry with --force-external",
 # reached an MCP agent as the tool's own `force_external=true`, outside the frame
-_SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh|"
-                     r"clear-cookies)(?![\w-])")
+_SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh)(?![\w-])")
 _VALUED = re.compile(r"(?<![\w-])--(ocr|from|chars|screenshots|file)(?: (\d+|N|page\.md|content\.md))?(?![\w-])")
 _SECTION = '"When nothing works" in SKILL.md'
 _KEPT = re.compile(r'"When nothing works" in SKILL\.md|"[^"\n]*"|“[^”\n]*”|\S*/\S*')
@@ -811,9 +808,11 @@ def in_tool_terms(m):
 
 def not_ours(args, known):
     """What a call has that the tool cannot use, as notes for `ignored:`; the call goes on without it (a model once
-    invented --to from --from and lost the whole call). `to`, a range in lines until 2026-11-27, is gone."""
-    return ["%s %s (gone: chars sets the size)" % (k, args[k]) if k == "to" else "%s (no such parameter)" % k
-            for k in args if k not in known]
+    invented --to from --from and lost the whole call). `to`, a range in lines until 2026-11-27, and `clear_cookies` of
+    0.5.4 are gone."""
+    gone = {"to": "to %s (gone: chars sets the size)" % args.get("to"),
+            "clear_cookies": "clear_cookies (gone: a wall met with a site's old cookies is asked again without them)"}
+    return [gone.get(k) or "%s (no such parameter)" % k for k in args if k not in known]
 
 
 def line_args(args, ignored):
@@ -874,7 +873,7 @@ def tool_read_url(args):
         view = ""
     start, quote, chars = line_args(args, ignored)
     argv = ["--json"]                           # the flags first; the address last, after `--`
-    for flag in ("allow_external", "force_external", "alternate", "refresh", "clear_cookies", "download"):
+    for flag in ("allow_external", "force_external", "alternate", "refresh", "download"):
         if args.get(flag):
             argv.append("--" + flag.replace("_", "-"))
     shots = 0

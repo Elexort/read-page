@@ -18,6 +18,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -78,6 +79,12 @@ GATE_ARTICLE = ("<!doctype html><html><head><title>Members</title></head><body><
                 + WORDS + "</p></body></html>")
 GATE_SHELL = """<!doctype html><html><head><title>Members</title></head><body><div id="app"></div>
 </body></html>"""
+# a shell whose script draws a bot check while the condition holds, else the page; its heading is in pieces, so that
+# only the browser sees one
+OLD_WALL = ("""<!doctype html><html><head><title>Notes</title></head><body><div id="app"></div>
+<script>setTimeout(function(){ document.getElementById("app").innerHTML = (%%s) ?
+  "<h" + "1>Just a moment...</h" + "1><p>Checking your browser.</p>" : "<h" + "1>Notes</h" + "1><p>OLD-WALL-TEXT %s</p>"; }, 250);</script>
+</body></html>""" % WORDS)
 # a menu and one script, no empty mount node: no shell by the old rule (three scripts), yet its
 # text can only come from the browser (crates.io, AliExpress, Telegram); defuddle finds nothing
 TINY = """<!doctype html><html><head><title>Tiny</title></head><body><nav><a href="/a">Home</a> <a href="/b">Pricing</a>
@@ -226,7 +233,8 @@ def serve(routes):
                         "tabs": TABS_SHELL, "renamed": RENAMED, "renames-late": RENAMES_LATE,
                         "moves-late": MOVES_LATE, "planter-e": planter("/~alice/victim-e", "<!-- %s -->"),
                         "planter-e2": planter("/~alice/victim-e2", "<noscript>%s</noscript>"),
-                        "victim": VICTIM_SHELL}.get(kind, SHELL)
+                        "victim": VICTIM_SHELL, "old-wall": OLD_WALL % "/stale=1/.test(document.cookie)",
+                        "old-wall-stands": OLD_WALL % "(document.cookie = 'chl=1; path=/')"}.get(kind, SHELL)
             b = body.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -246,7 +254,7 @@ def serve(routes):
 cache = os.path.join(mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
                    "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
-                   "/moves-late": "moves-late", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
+                   "/moves-late": "moves-late", "/old-wall": "old-wall", "/old-wall-stands": "old-wall-stands", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
                    "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim",
                    "/articles/instance/8387230/bin/supplement_ESM.pdf": "step",
                    "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty",
@@ -497,7 +505,31 @@ try:
 except ImportError:
     print("SKIP independent decode (pymupdf is not installed here)")
 
-m3 = read("/gate", "--clear-cookies")
+# a wall only the browser meets, and only with an earlier read's cookie: looked at once more in the same browser,
+# without it. The page opened - the old cookie goes; it did not - it stays
+jar_url = base + "/"
+jar_spec = importlib.util.spec_from_file_location("rp_jar", SCRIPT)
+jar_mod = importlib.util.module_from_spec(jar_spec)
+os.environ["READ_PAGE_CACHE"] = cache
+jar_spec.loader.exec_module(jar_mod)
+for path, opens in (("/old-wall", True), ("/old-wall-stands", False)):
+    jar_mod._cookie_run_reset()
+    jar_mod.save_cookies(jar_url, {"stale": {"v": "1", "d": "", "e": 0, "p": "/"}})
+    mw = read(path)
+    left = sorted(jar_mod._jar_read(jar_mod.host_of(jar_url)))
+    tried = (mw.get("chain") or {}).get("tried") or []
+    ran = [t for t in tried if t.startswith("browser:")]
+    if opens:
+        check("a wall that only an old cookie brings up in the browser is passed without it, in one browser, and the "
+              "cookie goes", mw.get("status") == "ok" and "OLD-WALL-TEXT" in text_of(mw) and "stale" not in left
+              and "browser:without-old-cookies" in ran and len(ran) == 2, "%s %s jar %s" % (mw.get("status"), tried, left))
+    else:
+        check("... and one that stands without it leaves it", mw.get("status") == "blocked" and "stale" in left
+              and "chl" not in left, "%s %s jar %s" % (mw.get("status"), tried, left))
+jar_mod._cookie_run_reset()
+shutil.rmtree(jar_mod.host_dir(jar_url), ignore_errors=True)
+
+m3 = read("/gate")
 check("a members-only page renders when the jar travels with the browser",
       m3.get("status") == "ok" and (m3.get("content") or {}).get("chars", 0) > 500,
       "%s %s chars" % (m3.get("status"), (m3.get("content") or {}).get("chars")))

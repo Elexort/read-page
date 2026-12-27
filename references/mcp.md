@@ -48,7 +48,7 @@ site's words, an address or a path. The folder's `manifest.json` keeps the CLI's
 
 ```
 read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?, screenshots?,
-         inline_images?, refresh?, clear_cookies?, file?, from?, chars?, ocr?, probe?, probe_units?)
+         inline_images?, refresh?, file?, from?, chars?, ocr?, probe?, probe_units?)
 read(dir, file?, from=1, chars?, ocr?)
 ```
 

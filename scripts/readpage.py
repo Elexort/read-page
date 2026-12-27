@@ -3,7 +3,7 @@
 
 usage: python -X utf8 readpage.py URL [--allow-external] [--force-external] [--alternate]
                                    [--download] [--deny-images] [--screenshots [N]]
-                                   [--refresh] [--clear-cookies] [--file content.md|page.md]
+                                   [--refresh] [--file content.md|page.md]
                                    [--from N] [--chars C] [--json] [--caps]
 
 Prints the answer (a header, then the text: whole when it fits the output budget - 7 900 characters,
@@ -1874,16 +1874,35 @@ def moved_files(files, src, dst):
 
 
 _COOKIE_STATS = {"sent": 0, "stored": 0}       # per run, reported as signals.cookies
-# per run: what each host's cookies were before this read touched them ("before": the names, by
-# the host a request went to; "disk": the jar's entries - value, expiry -, by the host whose jar it
-# is), the names this read stored that were not there ("new") and every name it stored ("set").
+# per run, by the host whose jar it is: the entries this read found there ("old": other reads', {(host, name): entry}),
+# which of them it sent ("sent"), what it stored itself ("set": {host: {name: entry}}) and what stood there under
+# those names, not its own ("under"). Every comparison is by value: MCP runs four reads at once on one jar, and what
+# another read has stored meanwhile is neither deleted nor overwritten.
+# "alone": the site is being asked without the old ones (without_old_cookies).
 # A wall's own cookies are not a session: they are neither kept nor blamed (drop_wall_cookies).
-_COOKIE_RUN = {"before": {}, "disk": {}, "new": {}, "set": {}}
+_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False}
+_COOKIE_LOCK = threading.RLock()
 
 
 def _cookie_run_reset():
-    for part in _COOKIE_RUN.values():
-        part.clear()
+    for k in ("old", "sent", "set", "under"):
+        _COOKIE_RUN[k].clear()
+    _COOKIE_RUN["alone"] = False
+
+
+def _own_cookie(host, name, e):
+    """Whether this entry of a host's jar is what this read stored there."""
+    mine = (_COOKIE_RUN["set"].get(host) or {}).get(name)
+    return bool(mine and e and mine.get("v") and mine["v"] == e.get("v"))
+
+
+def cookies_sent(jar):
+    """Note a request's cookies: that some went, and which of them were an earlier read's. Returns how many of those."""
+    _COOKIE_STATS["sent"] += 1
+    old = {(e.get("h") or "", name) for name, e in jar.items()
+           if (_COOKIE_RUN["old"].get((e.get("h") or "", name)) or {}).get("v") == e.get("v")}
+    _COOKIE_RUN["sent"].update(old)
+    return len(old)
 
 
 def host_of(url):
@@ -1961,26 +1980,24 @@ def _jar_write(host, jar):
 
 
 def load_cookies(url):
-    """Every cookie that applies to this host: its own plus the ones set higher up."""
+    """Every cookie that applies to this host: its own plus the ones set higher up. Once the site is asked without the
+    old ones, only what this read got since."""
     host = host_of(url)
     jar = {}
     for h in _host_chain(host):
         for name, e in _jar_read(h).items():
-            if _goes_to(host, e):
+            if _goes_to(host, e) and not (_COOKIE_RUN["alone"] and not _own_cookie(h, name, e)):
                 jar[name] = e
     out = {k: e for k, e in jar.items() if e["v"] and not (e["e"] and e["e"] < now())}
-    if host not in _COOKIE_RUN["before"]:
-        # the first look of this read at the host: what it holds from earlier reads
-        mine = set()
-        for h in _host_chain(host):
-            mine |= _COOKIE_RUN["new"].get(h, set())
-        _COOKIE_RUN["before"][host] = set(out) - mine
+    for name, e in out.items():
+        if not _own_cookie(e["h"], name, e):
+            _COOKIE_RUN["old"][(e["h"], name)] = dict(e)
     return out
 
 
 def had_session():
     """This read sent cookies that an earlier read had stored (not the ones it got on the way)."""
-    return any(_COOKIE_RUN["before"].values())
+    return bool(_COOKIE_RUN["sent"])
 
 
 def save_cookies(url, jar, set_from=None):
@@ -2001,12 +2018,13 @@ def save_cookies(url, jar, set_from=None):
     # 10 s: four processes saving 30 cookies each on two slow cores queued past 5 s
     with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
         disk = _jar_read(host)
-        # the jar's entries before this read's first save: a wall that re-sets or expires one of
+        # what stood under these names and was not this read's: a wall that re-sets or expires one of
         # them is undone (drop_wall_cookies), not only a name it brought
-        old = _COOKIE_RUN["disk"].setdefault(host, {k: dict(e) for k, e in disk.items()})
-        _COOKIE_RUN["new"].setdefault(host, set()).update(n for n in jar if n not in old)
-        _COOKIE_RUN["set"].setdefault(host, set()).update(jar)
+        mine, under = _COOKIE_RUN["set"].setdefault(host, {}), _COOKIE_RUN["under"].setdefault(host, {})
         for name, e in jar.items():
+            if name in disk and not _own_cookie(host, name, disk[name]):
+                under[name] = dict(disk[name])
+            mine[name] = dict(e)
             if not e.get("v") or (e.get("e") and e["e"] < now()):
                 disk.pop(name, None)
             else:
@@ -2020,33 +2038,74 @@ def save_cookies(url, jar, set_from=None):
 
 def drop_wall_cookies():
     """A read that ended at a wall keeps none of the cookies it got there: a challenge's own
-    cookie is no session, and on the next read it looked like a stale one (the advice said
-    --clear-cookies on 9 of 11 walled reads in a measured run, 2026-11-19). What the jars held before
+    cookie is no session, and on the next read it would look like a stale one (9 of 11 walled reads in a measured
+    run, 2026-11-19). What the jars held before
     stays as it was - its values too: a wall that re-set the session's own cookie (sid=good to
     sid=anon; Cloudflare's __cf_bm comes with every answer) or expired it had the last word
-    (2026-11-21). Only the names this read set are put back; another read's are left alone."""
-    for host, names in list(_COOKIE_RUN["set"].items()):
-        if not names:
-            continue
-        before = _COOKIE_RUN["disk"].get(host) or {}
+    (2026-11-21). Only what this read wrote is put back, and only where it still stands as written: another read's
+    is left alone."""
+    for host, mine in list(_COOKIE_RUN["set"].items()):
+        under = _COOKIE_RUN["under"].get(host) or {}
         try:
             with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
                 disk = _jar_read(host)
                 live = dict(disk)
-                for k in names:
-                    if k in before:
-                        live[k] = dict(before[k])     # the session as it was before the wall
+                for k, e in mine.items():
+                    # an entry it expired is one that is not there
+                    if k in disk and not _own_cookie(host, k, disk[k]) or k not in disk and e.get("v"):
+                        continue
+                    if k in under:
+                        live[k] = dict(under[k])      # the session as it was before the wall
                     else:
                         live.pop(k, None)             # the wall's own
-                if live == disk:
-                    continue
-                if live:
-                    _jar_write(host, live)
-                else:
-                    os.unlink(os.path.join(host_dir(host), "cookies.json"))
+                _jar_keep(host, disk, live)
         except Exception as _dbg_e:                                         # noqa: BLE001
             debuglog.exc("cookies: a wall's own dropped", _dbg_e)
+    _COOKIE_RUN["set"].clear()
+    _COOKIE_RUN["under"].clear()
     _COOKIE_STATS["stored"] = 0
+
+
+def _jar_keep(host, disk, live):
+    """`live` instead of `disk` as the host's jar, no file for an empty one. Under the jar's lock."""
+    if live == disk:
+        return
+    if live:
+        _jar_write(host, live)
+    else:
+        os.unlink(os.path.join(host_dir(host), "cookies.json"))
+
+
+def without_old_cookies(why):
+    """From now on the site is asked as at a first visit: a wall, or a sign-in, met with an earlier read's cookies can
+    be their doing. They stay on the disk until it is known whether the page opens without them (settle_session); what
+    the wall set goes now."""
+    with _COOKIE_LOCK:
+        if not _COOKIE_RUN["alone"]:
+            trace("cookies.anew", why=why[:120])
+            drop_wall_cookies()
+            _COOKIE_RUN["alone"] = True
+
+
+def settle_session(opened, walled=False):
+    """The read's last word on the site's cookies. Asked without the old ones, the page opened: those that were sent
+    are deleted. It did not open, or the read ended at a wall: the jar is as the read found it."""
+    with _COOKIE_LOCK:
+        alone, _COOKIE_RUN["alone"] = _COOKIE_RUN["alone"], False
+        if not (alone and opened):
+            if alone or walled:
+                drop_wall_cookies()
+            return
+        for host in {h for h, _ in _COOKIE_RUN["sent"]}:
+            try:
+                with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
+                    disk = _jar_read(host)
+                    _jar_keep(host, disk, {
+                        k: e for k, e in disk.items() if (host, k) not in _COOKIE_RUN["sent"]
+                        or _own_cookie(host, k, e) or e["v"] != _COOKIE_RUN["old"][(host, k)]["v"]})
+            except Exception as _dbg_e:                                     # noqa: BLE001
+                debuglog.exc("cookies: old ones dropped", _dbg_e)
+        _COOKIE_RUN["sent"].clear()
 
 
 def cookie_header(jar):
@@ -2059,7 +2118,7 @@ def cookies_for_url(url):
     return cookies_for(load_cookies(url), host_of(url), p.path or "/", p.scheme or "https")
 
 
-def pw_cookies(url):
+def pw_cookies(url, jar=None):
     """The site's stored cookies in the shape Playwright wants.
 
     A cookie that carried a Domain attribute goes in as `domain`, a host-only cookie as `url`:
@@ -2071,7 +2130,7 @@ def pw_cookies(url):
     scheme = p.scheme or "https"
     netloc = p.netloc or host                     # keep the port: a cookie url must match it
     out = []
-    for name, e in (cookies_for_url(url) or {}).items():
+    for name, e in (cookies_for_url(url) if jar is None else jar).items():
         dom = (e.get("d") or "").lstrip(".")
         if not dom and not host:
             continue
@@ -2115,7 +2174,9 @@ def save_browser_cookies(ctx, url):
                  "e": exp if exp > 0 else 0, "p": c.get("path") or "/", "s": bool(c.get("secure")),
                  "h": dom.strip(".[]")}
             host = next((h for h in hosts if h and _goes_to(h, e)), "")
-            if host:
+            # what the context was given of an earlier read's is no news, and may be what is being left out
+            if host and not any((_COOKIE_RUN["old"].get((h, c["name"])) or {}).get("v") == e["v"]
+                                for h in _host_chain(host)):
                 jars.setdefault(host, {})[c["name"]] = dict(e, h=host)
     except Exception as _dbg_e:                                  # noqa: BLE001
         debuglog.exc("cookies: browser jar", _dbg_e)
@@ -2225,16 +2286,6 @@ def set_cookies(headers, url):
     return jar
 
 
-def clear_cookies(url):
-    """Forget this site: the host's jar and the jars of its parents that may cover it."""
-    host = host_of(url)
-    for h in _host_chain(host):
-        try:
-            os.unlink(os.path.join(host_dir(h), "cookies.json"))
-        except OSError:
-            pass
-
-
 def load_manifest(workdir):
     try:
         with open(os.path.join(workdir, "manifest.json"), encoding="utf-8") as fh:
@@ -2287,6 +2338,7 @@ def too_large_out(size, limit, what="file"):
                                                        human_bytes(int(limit or 0)))}
 
 
+WALL_CODES = (401, 403, 407, 419, 429, 451)      # a refusal by its code alone
 WALL_HEADER_NAMES = ("cf-mitigated", "x-vercel-mitigated", "x-amzn-waf-action", "retry-after", "server")
 
 
@@ -2459,7 +2511,7 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
     Cookies set by one hop are sent to the next (many sites set a session cookie, then redirect).
     They live in the host folder for 6 hours and are reused by later runs. A cookie carries the
     Domain it was set for (or none: "this host only") and its own expiry; an empty value deletes
-    the name. --clear-cookies starts from an empty jar.
+    the name.
     """
     cur, hops = url, 0
     jar = load_cookies(url)
@@ -2469,7 +2521,7 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
         sent = cookies_for(jar, host_of(cur), cur_p.path or "/", cur_p.scheme or "https")
         if sent:
             hdrs["Cookie"] = cookie_header(sent)
-            _COOKIE_STATS["sent"] += 1
+            cookies_sent(sent)
         if deadline is not None and deadline - now() < 1:
             raise RuntimeError("the time for the page ran out")
         r = _cffi_get(cur, imp, accept, verify, download, hdrs, deadline=deadline)
@@ -2708,6 +2760,49 @@ def fetch_http(url, download=False, workdir=None, validators=None):
     return out
 
 
+OPENED = ("ok", "media_only", "too_large")       # statuses of an address that gave what it holds
+_FRAME = ("script", "style", "template", "nav", "header", "footer", "aside")
+
+
+def shut_out(url, final, code, headers, html):
+    """Whether a page is a wall or a sign-in, told from its answer alone, before any extractor ran: "" or the reason.
+    Asked only of a read that sent an earlier read's cookies."""
+    if code in WALL_CODES:
+        return "HTTP %s" % code
+    # a sign-in with a menu around it is longer than the few words it is told by
+    bare, at = [], 0
+    for start, end, name, _closing in tabs.tag_scan(html, raw=_FRAME):
+        if name in _FRAME and start >= at:
+            bare, at = bare + [html[at:start]], end
+    bare = "".join(bare) + html[at:]
+    whole, main = visible_text(html), visible_text(bare)
+    state, why = login_state(html, main, code, final, url)
+    return (wall_signal(headers, html, title_of(html), first_heading(html), whole, words_of(whole), code)
+            or consent_gate(url, final) or (why if state in ("strong", "medium") else ""))
+
+
+def fetch_page(url, download=False, workdir=None, validators=None):
+    """fetch_http() for the page a read is about. A wall met with an earlier read's cookies is asked once more at once
+    without them, and the read goes on without them (settle_session has the rest): an old session keeps a page shut that
+    opens to a new visitor. A page that no old cookie went to is asked once."""
+    f = fetch_http(url, download, workdir, validators)
+    if _COOKIE_RUN["alone"] or not had_session() or f.get("not_modified") or not f.get("status"):
+        return f
+    body = body_bytes(f, 1000000)
+    html = smart_decode(body, f.get("ct"))[0] if looks_html(body) else ""
+    why = shut_out(url, f.get("final"), f["status"], f.get("headers"), html)
+    if not why:
+        return f
+    without_old_cookies(why)
+    again = fetch_http(url, download, workdir)
+    if not again.get("status"):
+        again = f                            # no answer the second time: the first stands
+    elif f.get("path") and os.path.exists(f["path"]):
+        os.unlink(f["path"])
+    again["anew"] = True
+    return again
+
+
 def _fetch_http(url, download, workdir, validators, deadline):
     out = _fetch_once(url, download, workdir, validators, deadline=deadline)
     if out.get("status") in (502, 503, 504) and (deadline is None or deadline - now() > 4):
@@ -2781,7 +2876,7 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
         sent = cookies_for(load_cookies(cur), host_of(cur), p.path or "/", p.scheme or "https")
         if sent:
             headers["Cookie"] = cookie_header(sent)
-            _COOKIE_STATS["sent"] += 1
+            cookies_sent(sent)
         try:
             # one socket timeout for the connect and for every read: silence for 10 s is the floor
             r = opener(_NoRedirect).open(urllib.request.Request(intl.iri_to_uri(cur), headers=headers),
@@ -3022,7 +3117,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             except OSError:
                 pass
             if sent:
-                _COOKIE_STATS["sent"] += 1
+                cookies_sent(sent)
             # http(s) only, whatever a server answers: curl itself also speaks file://, ftp://, ...
             cmd = [curl, "-sS", "--proto", "=http,https", "--proto-redir", "=http,https",
                    "--compressed", "--connect-timeout", "%.1f" % min(HTTP_CONNECT_TIMEOUT, max(1.0, left)),
@@ -4453,6 +4548,8 @@ def guard_requests(ctx, url, text_only=False):
     return blocked
 
 
+ANEW_AFTER = 5.0               # a wall in a browser that carries an earlier read's cookies: left after so many seconds
+ANEW_SECONDS = 6.0             # ... and looked at once more without them when the step has so many left
 WALL_LOAD_SECONDS = 10.0       # a page HTTP met as a wall: at most this long to DOMContentLoaded
 
 
@@ -4564,13 +4661,25 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
     debuglog.log("decide", what="browser guard", mode="netguard" if guard else "request rule" if public else "none",
                  why=aside or "a public page", port=guard.port if guard else None)
 
-    def grab(page, t0, label):
+    def shut(page, status):
+        """Why the page as it stands is a wall or a sign-in ("" when it is none, or cannot be asked now)."""
+        try:
+            return shut_out(url, page.url, status, {}, page.content())
+        except Exception as _dbg_e:                            # noqa: BLE001
+            debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
+            return ""
+
+    def grab(page, t0, label, until=0.0, old=0):
+        # `until`: when it has to end. `old`: how many of an earlier read's cookies the page got: a wall is left
+        # after ANEW_AFTER seconds then, for a look without them, and not waited out - it passes by itself no
+        # sooner with an old session than without one
         # A timeout is not a failure: a page that paints slowly still has a DOM, and half a
         # page beats "empty". We keep it and flag `partial`. One budget per browser covers the
         # load and the settle rule (settle.py, measured on 67 sites on a fast machine and on a weak laptop).
         partial = False
-        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(browser_reserve())))
         t_page = now()
+        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(browser_reserve())),
+                       max(1.0, until - t_page) if until else 1e9)
         end = t_page + load_cap
         inflight = set()
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
@@ -4619,6 +4728,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         waited = ""
         polls = late_polls = 0
         last_key, last_t = None, loaded
+        look_at = loaded + ANEW_AFTER if old else end
         had_text = False         # the page showed words once: a page they leave for nothing went on to a file
         while now() < end:
             page.wait_for_timeout(100)
@@ -4635,6 +4745,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             had_text = had_text or int(chars or 0) > 0
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
+            if not waited and t_poll > look_at:
+                look_at = t_poll + ANEW_AFTER / 2
+                if int(chars or 0) < 2000 and shut(page, status):
+                    waited = "a wall with old cookies"
             if debuglog.enabled():
                 # every change the settle rule saw: text, mount node, a challenge, the network
                 # going busy or quiet, a poll the page's scripts held back
@@ -4773,26 +4887,42 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                     # screenshots: a laptop's window and reduced motion (screens.py)
                     # the locale is the browser's Accept-Language too (one tag: Chromium sends it in place of
                     # any header given beside it, and navigator.languages says the same)
-                    ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **(
-                        {"viewport": {"width": screens.SCREEN_W, "height": screens.SCREEN_H},
-                         "reduced_motion": "reduce"} if not text_only else {}))
-                    blocked = (guard_requests(ctx, url, text_only=text_only)
-                               if guard is None or b.get("kind") == "webkit" else [])
-                    try:                             # the session the HTTP tiers already hold
-                        ck = pw_cookies(url)
-                        if ck:
-                            ctx.add_cookies(ck)
-                            _COOKIE_STATS["sent"] += 1     # only once the context really has it
-                    except Exception as e:           # noqa: BLE001
-                        debuglog.exc("browser: cookies in", e)
-                        trace("browser.cookies.failed", error=str(e)[:120])
-                    page = ctx.new_page()
+                    def visit():
+                        ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **(
+                            {"viewport": {"width": screens.SCREEN_W, "height": screens.SCREEN_H},
+                             "reduced_motion": "reduce"} if not text_only else {}))
+                        blocked = (guard_requests(ctx, url, text_only=text_only)
+                                   if guard is None or b.get("kind") == "webkit" else [])
+                        old = 0
+                        try:                         # the session the HTTP tiers already hold
+                            jar = cookies_for_url(url)
+                            if jar:
+                                ctx.add_cookies(pw_cookies(url, jar))
+                                old = cookies_sent(jar)    # only once the context really has it
+                        except Exception as e:       # noqa: BLE001
+                            debuglog.exc("browser: cookies in", e)
+                            trace("browser.cookies.failed", error=str(e)[:120])
+                        return ctx, blocked, old, ctx.new_page()
+
+                    ctx, blocked, old, page = visit()
                     _BROWSER_UP.set()                # started: the HTTP pass's slower extractors go
                     if debuglog.enabled():
                         debuglog.log("browser", what="page open", name=b.get("name"), open_s=round(now() - t0, 2),
                                      guard=not host_is_private(url), cookies=bool(_COOKIE_STATS["sent"]))
                     try:
-                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]))
+                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old)
+                        if (old and not out["inside"] and not out["error_page"] and not out["download"]
+                                and step_end - now() > ANEW_SECONDS):
+                            why = shut_out(url, out["final"] or out["base"], out["status"], {}, out["html"])
+                            if why:
+                                # as fetch_page() does, in the browser that is open; the first page stands if this fails
+                                without_old_cookies(why)
+                                box["out"] = dict(out, old_cookies=True)
+                                first, (ctx, blocked, old, page) = ctx, visit()
+                                first.close()
+                                out = grab(page, t0, out["engine"], until=step_end)
+                                out["anew"] = True
+                        out["old_cookies"] = bool(old)
                         out["blocked"] = list(blocked) + (
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
@@ -9043,7 +9173,7 @@ def external_read(url, c, refresh=False):
             notes.append("%s: the page answered it %s" % (name, st))
             if st in (404, 410):
                 break
-            if name in KEY_NEEDED and st in (401, 403, 407, 419, 429, 451):
+            if name in KEY_NEEDED and st in WALL_CODES:
                 walled = walled or name
             continue
         if why:
@@ -10104,7 +10234,7 @@ def video_text(url, c, workdir):
             stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)      # a killed read's: prune_stages()
             write_netscape(os.path.join(stage, "cookies.txt"), jar, host_of(url))
             extra = ["--cookies", os.path.join(stage, "cookies.txt")]
-            _COOKIE_STATS["sent"] += 1
+            cookies_sent(jar)
         except OSError as e:
             debuglog.exc("video: cookies for yt-dlp", e)
     try:
@@ -12279,8 +12409,6 @@ def main(argv=None):
                          "(default 2), two glued into one 1280x1568 picture when Pillow or PyMuPDF is "
                          "there; nothing is scaled down")
     ap.add_argument("--refresh", action="store_true", help="ignore the 15-minute page cache")
-    ap.add_argument("--clear-cookies", dest="clear_cookies", action="store_true",
-                    help="forget this site's stored cookies before reading (they otherwise live 6 hours)")
     ap.add_argument("--file", default="", metavar="{content.md,page.md}",
                     help="which text to print: content.md (the text, default) or page.md (the whole page)")
     ap.add_argument("--from", dest="from_line", default="0", metavar="N",
@@ -12297,6 +12425,7 @@ def main(argv=None):
                          "page's text: for a model that cannot see pictures")
     # 0.5.4 and before wrote the page's files there; still known here, so that its value is not taken for the address
     ap.add_argument("--dir", nargs="?", const="", action="append", help=argparse.SUPPRESS)
+    ap.add_argument("--clear-cookies", dest="clear_cookies", action="store_true", help=argparse.SUPPRESS)    # as --dir
     ap.add_argument("--probe", default="", metavar="N",
                     help="for testing a harness, not for reading: print N characters of numbered lines and nothing "
                          "else, no network (what it shows of a command's output); probe:N read as an address is a "
@@ -12326,7 +12455,8 @@ def main(argv=None):
             return 0
     args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap) + [
         "--dir %s (gone: the page's files are in the folder that files: names - copy them from there)" % d[:80]
-        for d in args.dir or []]
+        for d in args.dir or []] + [
+        "--clear-cookies (gone: a wall met with a site's old cookies is asked again without them)"] * args.clear_cookies
     # a value we cannot use is left out the same way: the read goes on with the default
     view = (args.file or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)
@@ -12573,10 +12703,6 @@ def read(args):
         # the action asked for cannot be done: say so in the manifest, keep the local result
         privacy["conflict"] = ["%s refused" % ("force_external" if args.force_external else "allow_external"),
                                "internal host"]
-    if args.clear_cookies:
-        clear_cookies(url)                     # explicit: forget this site's stored cookies
-        _COOKIE_STATS["sent"] = _COOKIE_STATS["stored"] = 0
-        _cookie_run_reset()
     deny_images = args.deny_images or "images" in SKIP or bool(local)   # a local read asks no network
     mode = mode_key(external_allowed, args.alternate, args.download, shots_want)
     hit = cached(url, args.refresh)
@@ -12667,7 +12793,7 @@ def read(args):
     if VIDEO_URL.search(url):
         # the watch page (its cover, or the page itself when there are no subtitles) comes in
         # while yt-dlp works: 1-2 s of a video read, no longer one after the other
-        page_http = Background(fetch_http, url, args.download, workdir, validators)
+        page_http = Background(fetch_page, url, args.download, workdir, validators)
         text, title, note = video_text(url, c, workdir)
         manifest["chain"]["tried"].append("video:yt-dlp")
         v_engine = "video:yt-dlp"
@@ -12802,20 +12928,22 @@ def read(args):
     # ---------------------------------------------------------------- HTTP
     gurl = google_export(url)
     if gurl:
-        f = fetch_http(gurl, args.download, workdir)
+        f = fetch_page(gurl, args.download, workdir)
         manifest["chain"]["tried"].append("google:export")
         bad = (not (f.get("body") or f.get("path"))) or bool(f["status"] and f["status"] >= 400) or \
             (f["ct"] or "").lower().startswith("text/html") or \
             "accounts.google.com" in (f["final"] or "")
         if bad:
-            f2 = fetch_http(url, args.download, workdir)
+            f2 = fetch_page(url, args.download, workdir)
             if f2.get("body") or f2.get("path"):
                 f = f2
                 manifest["chain"]["tried"].append("google:page")
     else:
         f = (read_local_file(local, workdir) if local else page_http.result() if page_http is not None
-             else fetch_http(url, args.download, workdir, validators))
+             else fetch_page(url, args.download, workdir, validators))
         manifest["chain"]["tried"].append(f["engine"] or "http")
+    if f.get("anew"):
+        manifest["chain"]["tried"].append("http:without-old-cookies")
     if f.get("not_modified") and prev_mode_ok:
         # the server hashed the page for us: nothing changed, the old answer is still true
         prev["cache"] = "revalidated"
@@ -12904,7 +13032,7 @@ def read(args):
     early = {}
     if external_allowed:
         down = network_fail or (f["status"] or 0) >= 500
-        walled = (f["status"] in (401, 403, 407, 419, 429, 451)
+        walled = (f["status"] in WALL_CODES
                   or bool(wall_signal(f.get("headers"), "", "", "", "", 0)))
         if down or walled or args.force_external:
             early["readers"] = Background(external_read, url, c, args.refresh)
@@ -12986,6 +13114,7 @@ def read(args):
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
+    browser_old = False                    # ... or it had an earlier read's cookies, so its page says nothing of them
     browser_landed = ""                    # where the browser's document came from, when its text is the answer's
     visible_words = None
     rendered_pages = []
@@ -13185,7 +13314,7 @@ def read(args):
                 # follow. One hop, checked like any other redirect (a public page stays public).
                 hop = meta_refresh_target(html, f["final"] or url)
                 if hop and hop != (f["final"] or url) and not hop_refused(f["final"] or url, hop):
-                    nxt = fetch_http(hop, args.download, workdir)
+                    nxt = fetch_page(hop, args.download, workdir)
                     if nxt.get("body") or nxt.get("path"):
                         trace("meta.refresh", url=hop[:120])
                         manifest["signals"]["meta_refresh"] = hop
@@ -13289,7 +13418,7 @@ def read(args):
     gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
     wall_http = wall_http or gate_why
     block_words = bool(wall_http)
-    blocked_http = bool(f["status"] in (401, 403, 407, 419, 429, 451) or wall_http)
+    blocked_http = bool(f["status"] in WALL_CODES or wall_http)
     if blocked_http:
         manifest["signals"]["blocked_http"] = True
     if f["status"] and f["status"] >= 400:
@@ -13374,6 +13503,9 @@ def read(args):
             shot_entries, shot_needed, shot_why = r.get("shots") or [], r.get("shots_needed") or 0, r.get("shots_why") or ""
         elif r:
             manifest["chain"]["tried"].append(r["engine"])
+            browser_old = bool(r.get("old_cookies"))
+            if r.get("anew"):
+                manifest["chain"]["tried"].append("browser:without-old-cookies")
             # a viewer that did not draw its document in this browser: drawn here, into the DOM and its visible copy
             r["html"], drawn_browser = script_document(r["html"])
             if r.get("visible"):
@@ -14076,17 +14208,14 @@ def read(args):
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
-    # A wall can be our own stale session, not the site's doing. Say so where it can help: when
-    # the site's cookies of an earlier read were sent - not the ones this read got from the wall
-    # itself, which are dropped (they are no session, and would look like one next time).
-    if manifest["status"] in ("blocked", "login_required"):
-        if _COOKIE_STATS["sent"] and had_session():
-            manifest["advice"] = ((manifest["advice"] or "").rstrip(".")
-                                  + "; a stale session cookie of this site can cause this: "
-                                    "rerun with --clear-cookies")
-        drop_wall_cookies()
-        if "cookies" in manifest["signals"]:
-            manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
+    # What a read got at a wall is dropped (it is no session, and would look like one next time), and an earlier read's
+    # cookies that a wall was asked without go if the page itself then opened: a reader's or the archive's copy
+    # says nothing of them, nor does a browser that had them
+    from_site = source in ("http", "browser")
+    settle_session(manifest["status"] in OPENED and from_site and not (source == "browser" and browser_old),
+                   walled=manifest["status"] in ("blocked", "login_required") or blocked_http and not from_site)
+    if "cookies" in manifest["signals"]:
+        manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
 
     # a paid reader is named where this read's text is missing or weak, not on a whole text another tier got past the
     # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
@@ -14208,6 +14337,8 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
     asked_into(manifest)                    # every public service asked is in chain.tried
+    if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large
+        settle_session(manifest.get("status") in OPENED)
     sig = manifest.setdefault("signals", {})
     sig.pop("env_failed", None)
     if ownenv.status().get("failed"):
@@ -14367,7 +14498,7 @@ def remember_view(workdir, view, start=None):
 # with one gets the command in words (cli_command)
 UNQUOTABLE = re.compile(r'["“”„$`%\\\x00-\x1f\x7f�\ud800-\udfff]')
 # the flags that matter if the saved copy is gone and the page is read again; never --refresh (each step would fetch
-# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json, nor --force-external, which no
+# again and the lines could move), --screenshots, --ocr or --json, nor --force-external, which no
 # continuation takes: an answer whose copy was gone said `ignored:` of a flag the skill had put there
 CARRIED = (("allow_external", "--allow-external"), ("alternate", "--alternate"), ("deny_images", "--deny-images"),
            ("download", "--download"))

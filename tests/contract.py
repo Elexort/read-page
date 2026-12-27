@@ -413,7 +413,7 @@ try:
               "rc %s %s" % (p.returncode, (said.split("\n")[0] or p.stderr.decode("utf-8", "replace")[-160:])[:100]))
     check("... in the shells this machine has (cmd and PowerShell on Windows at the least): %s" % ", ".join(ran),
           len(ran) >= (2 if os.name == "nt" else 1), str(ran))
-    kept = run_read(srv.url("/long"), "--allow-external", "--deny-images", "--download", "--refresh", "--clear-cookies",
+    kept = run_read(srv.url("/long"), "--allow-external", "--deny-images", "--download", "--refresh",
                     "--screenshots", "0")
     k_argv = shlex.split(last_rows(kept.text, 1)[0])
     check("... it keeps the flags that matter if the page is read again, and drops --refresh and the rest",
@@ -1202,10 +1202,10 @@ try:
     rp = mcp_server.readpage
     ns = argparse.Namespace(url="https://example.com/a", target="https://example.com/a", allow_external=True,
                             force_external=True, alternate=True, deny_images=True, download=True, refresh=True,
-                            clear_cookies=True, screenshots="2", ocr=3, json=True)
+                            screenshots="2", ocr=3, json=True)
     cmd = rp.cli_command(ns, 12, 20000, "page.md") if hasattr(rp, "cli_command") else ""
     check("the CLI's command carries --allow-external, --alternate, --deny-images and --download; never --refresh, "
-          "--clear-cookies, --screenshots, --ocr, --json, nor --force-external, which no continuation takes",
+          "--screenshots, --ocr, --json, nor --force-external, which no continuation takes",
           cmd == '%s -X utf8 "%s" "https://example.com/a" --allow-external --alternate --deny-images '
           '--download --from 12 --chars 20000 --file page.md' % (me, slashed(SCRIPT)),
           cmd[:160])
@@ -1354,8 +1354,8 @@ try:
         ("the page has no text as rendered: --screenshots shows what it draws, or rerun with --force-external to try a "
          "public reader", "the page has no text as rendered: screenshots=true shows what it draws, or rerun with "
          "force_external=true to try a public reader"),
-        ("try --alternate (it renders the page in the browser) or --allow-external; --clear-cookies, --deny-images",
-         "try alternate=true (it renders the page in the browser) or allow_external=true; clear_cookies=true, "
+        ("try --alternate (it renders the page in the browser) or --allow-external; --deny-images",
+         "try alternate=true (it renders the page in the browser) or allow_external=true; "
          "deny_images=true"),
         ("--ocr 3 reads picture 3, --from 410 --file page.md the tab, --chars 20000 more, --screenshots 4 four screens",
          "ocr=3 reads picture 3, from=410 file=\"page.md\" the tab, chars=20000 more, screenshots=4 four screens"),

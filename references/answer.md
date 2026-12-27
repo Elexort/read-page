@@ -76,7 +76,7 @@ names them.
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
   `the same command with --from 127 --chars 7900 --file content.md`: run the read's first command again with those
-  flags added, and without `--refresh`, `--clear-cookies`, `--screenshots`, `--ocr`, `--json` and `--force-external`
+  flags added, and without `--refresh`, `--screenshots`, `--ocr`, `--json` and `--force-external`
   where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
   named in Russian or Chinese, a query with a space - is named as the address that asks for the same thing in plain
@@ -375,7 +375,6 @@ is that near.
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
 | `--refresh` | ignore the 15-minute cache ([The cache](#the-cache)) |
-| `--clear-cookies` | forget this site's stored cookies first (they otherwise live 6 hours; `--refresh` keeps them) |
 | `--screenshots [N]` | also capture the page as images: the first N screens of a 1280x784 window (default 2, 0 = none), two glued into one 1280x1568 picture, never scaled; needs a browser; works for PDFs too |
 | `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use) and exit |
 | `--setup` | install every engine into the skill's own environment (below) |
@@ -500,9 +499,10 @@ all pages of the host.
 
 - They obey `Domain` (a cookie set for `example.com` also goes to `app.example.com`; one that names no `Domain`, to its
   own host alone) and their own expiry; other sites' cookies that a page brings along are not kept;
-  `--refresh` keeps them, `--clear-cookies` drops them.
-- A stale session can make a page look like a wall: `signals.cookies` says whether any were sent, and the advice
-  names `--clear-cookies` when cookies of an earlier read were among them.
+  `--refresh` keeps them.
+- An old session can keep a page shut: a wall or a sign-in met with cookies of an earlier read is asked once more
+  without them (`http:without-old-cookies` or `browser:without-old-cookies` in `chain.tried`). The page opened - those
+  cookies are deleted; it did not - they stay. `signals.cookies` counts what was sent and what is stored.
 - A wall's own cookies are no session: a read that ends `blocked` or `login_required` does not keep the ones it got
   there.
 - Every local engine shares that one jar - the HTTP tiers, the pictures, the headless browser (so a JavaScript login

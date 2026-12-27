@@ -742,10 +742,12 @@ def main():
     check("cookie: a hotlink-protected picture gets the jar",
           "sid=abc" in cls12.cookies.get("/i.png", ""), cls12.cookies.get("/i.png", ""))
     m_clear, _ = run([base12 + "/who", "--clear-cookies", "--refresh"])
-    check("--clear-cookies forgets the site", "sid" not in cls12.cookies.get("/who", ""),
-          cls12.cookies.get("/who", ""))
+    check("--clear-cookies given is left out and named, and the site's cookies stay",
+          "sid=abc" in cls12.cookies.get("/who", "") and m_clear.get("status") == "ok"
+          and "--clear-cookies (gone" in str(m_clear.get("ignored")), "%s %s" % (cls12.cookies.get("/who", ""),
+                                                                                  m_clear.get("ignored")))
 
-    # a stale session must not be reported as the site's wall
+    # a wall met with an earlier read's cookies is asked again without them, once
     srv13, port13, _ = serve({
         "/wall": (200, {"Content-Type": "text/html"},
                   page("<h1>Just a moment...</h1>Checking your browser.", "Attention Required")),
@@ -754,14 +756,100 @@ def main():
     u13 = f"http://127.0.0.1:{port13}/wall"
     mod13.save_cookies(u13, {"sid": {"v": "old", "d": "", "e": 0, "h": "127.0.0.1"}})
     m_wall, _ = run([u13, "--refresh"])
-    check("a wall with a stale jar names --clear-cookies",
-          m_wall.get("status") == "blocked" and "--clear-cookies" in (m_wall.get("advice") or ""),
-          "%s %r" % (m_wall.get("status"), (m_wall.get("advice") or "")[-40:]))
+    jar13 = {k: e["v"] for k, e in mod13.load_cookies(u13).items()}
+    check("a wall that stands without the old cookies too leaves them as they were, and no advice names them",
+          m_wall.get("status") == "blocked" and jar13 == {"sid": "old"} and "cookie" not in (m_wall.get("advice") or "")
+          and "http:without-old-cookies" in m_wall["chain"]["tried"],
+          "%s jar %s %s" % (m_wall.get("status"), jar13, m_wall["chain"]["tried"]))
 
-    # ... and a wall's own cookie is not a stale session. A challenge sets one with its first
-    # answer and the same read sends it back: the advice then named --clear-cookies on 9 of 11
-    # walled reads in a measured run, and agents spent a call on it (2026-11-19).
-    # Not on the retry either: a read that ends at a wall does not keep the cookies it got there.
+    asks13 = {}
+
+    def _by_session(shut, sets=(), meanwhile=None):
+        """A page shut to `sid=old` by `shut(h)`, open to anyone else."""
+        def answer(h):
+            sent = h.headers.get("Cookie", "")
+            asks13.setdefault(h.path, []).append(sent)
+            if "sid=old" in sent:
+                return shut(h)
+            if meanwhile:
+                meanwhile(h)
+            body = page("<h1>Open</h1>" + para())
+            h.send_response(200)
+            h.send_header("Content-Type", "text/html; charset=utf-8")
+            for c in sets:
+                h.send_header("Set-Cookie", c)
+            h.send_header("Content-Length", str(len(body)))
+            h.end_headers()
+            h.wfile.write(body)
+        return answer
+
+    def _refuse(h, code=403, html="<h1>No</h1><p>No.</p>", extra=()):
+        body = page(html, "No")
+        h.send_response(code)
+        h.send_header("Content-Type", "text/html; charset=utf-8")
+        for k, v in extra:
+            h.send_header(k, v)
+        h.send_header("Content-Length", str(len(body)))
+        h.end_headers()
+        h.wfile.write(body)
+
+    menu13 = "<nav>" + " ".join("<a href='/%d'>Section number %d</a>" % (i, i) for i in range(60)) + "</nav>"
+
+    def _other_read(h):
+        # another read of the site ends its own sign-in while this one is asking
+        other = inproc(["--caps"])[2]
+        other.save_cookies("http://127.0.0.1/", {"sid": {"v": "fresh", "d": "", "e": 0, "p": "/"}})
+
+    srv13d, port13d, cls13d = serve({
+        "/stale-403": _by_session(_refuse),
+        "/stale-login": _by_session(lambda h: _refuse(h, 302, extra=[("Location", "/login")])),
+        "/stale-form": _by_session(lambda h: _refuse(
+            h, 200, menu13 + "<main><h1>Members</h1><p>Sign in to continue.</p><form><input type=password></form></main>")),
+        "/stale-new": _by_session(lambda h: _refuse(h, extra=[("Set-Cookie", "wall=1; Path=/")]), ["sid=new; Path=/"]),
+        "/stale-race": _by_session(_refuse, meanwhile=_other_read),
+        "/login": lambda h: _refuse(h, 200, "<h1>Sign in</h1><form><input type=password></form>"),
+        "/refuses-all": lambda h: (asks13.setdefault(h.path, []).append(h.headers.get("Cookie", "")), _refuse(h)),
+        "/likes-it": (200, {"Content-Type": "text/html"}, page("<h1>Fine</h1>" + para())),
+    })
+    base13d = "http://127.0.0.1:%d" % port13d
+
+    def with_old(path, keep=True, env=None):
+        shutil.rmtree(mod13.host_dir(base13d), ignore_errors=True)
+        if keep:
+            other = inproc(["--caps"])[2]
+            other.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"},
+                                         "deep": {"v": "1", "d": "", "e": 0, "p": "/deep/"}})
+        asks13.pop(path, None)
+        m, _ = run([base13d + path, "--refresh"], env)
+        return m, asks13.get(path), {k: e["v"] for k, e in mod13._jar_read("127.0.0.1").items()}
+
+    for path, how, left in (("/stale-403", "answers 403", {"deep": "1"}), ("/stale-login", "sends to its sign-in", {"deep": "1"}),
+                            ("/stale-form", "answers a sign-in under a long menu", {"deep": "1"}),
+                            ("/stale-new", "answers 403", {"deep": "1", "sid": "new"}),
+                            ("/stale-race", "answers 403", {"deep": "1", "sid": "fresh"})):
+        m_s, asks, jar = with_old(path)
+        check("a page that %s to an old session and is open without it is read, asked twice, the old session gone%s" % (
+              how, "" if len(left) == 1 else ", the new one kept" if "new" in left.values() else ", another read's kept"),
+              m_s.get("status") == "ok" and asks == ["sid=old", ""] and jar == left,
+              "%s asked %s jar %s" % (m_s.get("status"), asks, jar))
+    m_s, asks, jar = with_old("/stale-403", env={"READ_PAGE_TEST_PUBLIC_HOST": "127.0.0.1"})
+    check("... so through curl_cffi, which asks a public site", m_s.get("status") == "ok" and "" in asks
+          and jar == {"deep": "1"}, "%s %s asked %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], asks, jar))
+    m_s, asks, jar = with_old("/refuses-all", keep=False)
+    plain13 = len(asks or [])
+    m_s, asks, jar = with_old("/refuses-all")
+    check("a wall costs one more request with old cookies, none without them, and the jar stays",
+          "http:without-old-cookies" in m_s["chain"]["tried"] and "sid=old" in asks[0] and asks.count("") == plain13
+          and jar == {"deep": "1", "sid": "old"}, "without: %d; with: %s; jar %s" % (plain13, asks, jar))
+    m_s, _, jar = with_old("/likes-it")
+    check("a page that opens with the old cookies is asked once and keeps them",
+          m_s.get("status") == "ok" and jar == {"deep": "1", "sid": "old"} and cls13d.log.count("/likes-it") == 1
+          and "http:without-old-cookies" not in m_s["chain"]["tried"], "%s %s" % (m_s.get("status"), jar))
+    srv13d.shutdown()
+
+    # ... and a wall's own cookie is not an old session. A challenge sets one with its first
+    # answer and the same read sends it back.
+    # Not on the next read either: a read that ends at a wall does not keep the cookies it got there.
     def _wall_cookie(h):
         h.send_response(302)
         h.send_header("Set-Cookie", "dd=fresh; Path=/")
@@ -775,23 +863,22 @@ def main():
                     page("<h1>Just a moment...</h1>Checking your browser.", "Attention Required")),
     })
     u13b = f"http://127.0.0.1:{port13b}/wall-a"
-    mod13.clear_cookies(u13b)
+    shutil.rmtree(mod13.host_dir(u13b), ignore_errors=True)
     m_w1, _ = run([u13b, "--refresh"])
     sent_b = cls13b.cookies.get("/wall-b", "")
     kept_b = sorted(mod13.load_cookies(u13b))
     m_w2, _ = run([u13b, "--refresh"])
-    check("a wall's own cookie is not a stale session: no --clear-cookies, now or on the retry",
+    check("a wall's own cookie is not an old session: it is not asked again without it, now or on the next read",
           m_w1.get("status") == "blocked" and "dd=fresh" in sent_b and not kept_b
-          and "--clear-cookies" not in (m_w1.get("advice") or "")
-          and "--clear-cookies" not in (m_w2.get("advice") or ""),
+          and "http:without-old-cookies" not in m_w1["chain"]["tried"] + m_w2["chain"]["tried"],
           "%s sent %r kept %s; %r | %r" % (m_w1.get("status"), sent_b, kept_b, (m_w1.get("advice") or "")[-50:],
                                            (m_w2.get("advice") or "")[-50:]))
     mod13.save_cookies(u13b, {"sid": {"v": "old", "d": "", "e": 0, "h": "127.0.0.1"}})
     m_w3, _ = run([u13b, "--refresh"])
-    check("... and the session that was there before the wall is kept, and named",
-          "--clear-cookies" in (m_w3.get("advice") or "") and sorted(mod13.load_cookies(u13b)) == ["sid"],
+    check("... and the session that was there before the wall is kept",
+          m_w3.get("status") == "blocked" and sorted(mod13.load_cookies(u13b)) == ["sid"],
           "%r jar %s" % ((m_w3.get("advice") or "")[-40:], sorted(mod13.load_cookies(u13b))))
-    mod13.clear_cookies(u13b)
+    shutil.rmtree(mod13.host_dir(u13b), ignore_errors=True)
 
     # ... and kept as it was, not just by its name: a wall that re-sets the session's own cookie
     # (Cloudflare's __cf_bm comes with every answer) or expires it left the jar with the wall's
@@ -814,7 +901,7 @@ def main():
     })
     for path, how in (("/wall-reset", "re-sets"), ("/wall-expire", "expires")):
         u13c = f"http://127.0.0.1:{port13c}{path}"
-        mod13.clear_cookies(u13c)
+        shutil.rmtree(mod13.host_dir(u13c), ignore_errors=True)
         mod13.save_cookies(u13c, {"sid": {"v": "good", "d": "", "e": 0, "h": "127.0.0.1"},
                                   "pref": {"v": "1", "d": "", "e": 0, "h": "127.0.0.1"}})
         m_w4, _ = run([u13c, "--refresh"])
@@ -822,7 +909,7 @@ def main():
         check("a wall that %s the session's own cookie leaves the session as it was, and keeps none of its own" % how,
               m_w4.get("status") == "blocked" and jar13 == {"sid": "good", "pref": "1"},
               "%s jar %s" % (m_w4.get("status"), jar13))
-        mod13.clear_cookies(u13c)
+        shutil.rmtree(mod13.host_dir(u13c), ignore_errors=True)
     srv13c.shutdown()
 
     # the rules themselves: a Domain cookie goes to subdomains, a host cookie does not go up

@@ -99,7 +99,7 @@ code 0: an answer; 2: a wrong call.
 has what the page shows; not for a wall · `--force-external` uses a reader even for a text that
 looks complete; for a URL that may carry a secret, only on the user's yes - it sends the address to
 public readers · `--download` lifts size and time limits ·
-`--deny-images` · `--refresh` skips the 15-minute cache · `--clear-cookies` ·
+`--deny-images` · `--refresh` skips the 15-minute cache ·
 `--json` prints the manifest.
 
 ## When nothing works
