@@ -9204,7 +9204,7 @@ def _reader_call(endpoint, payload, headers, seconds, got, method="POST"):
     h.update(headers)
     req = urllib.request.Request(endpoint, data=data, headers=h, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=max(1.0, seconds)) as r:
+        with opener(siteapi.OwnHost).open(req, timeout=max(1.0, seconds)) as r:       # its key is its own host's
             read_into(r, got)
             return r.status, b"".join(got)
     except urllib.error.HTTPError as e:
@@ -11217,7 +11217,14 @@ class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
         why = hop_refused("http://localhost/" if self.inside else req.full_url, newurl)
         if why:
             raise urllib.error.HTTPError(newurl, code, "redirect refused: " + why, headers, fp)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            # urllib copies every header to the next host: the cookies are made anew for it
+            new.remove_header("Cookie")
+            cj = cookie_header(cookies_for_url(newurl))
+            if cj:
+                new.add_header("Cookie", cj)
+        return new
 
 
 class _InsideRedirect(_CheckedRedirect):

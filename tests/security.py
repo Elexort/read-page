@@ -22,7 +22,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, mkdtemp   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, mkdtemp   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -505,6 +505,74 @@ del os.environ["HTTPS_PROXY"]
 pub.close()
 if priv:
     priv.close()
+
+# ---------------------------------------------------------------- a cookie and a key stay with their host over a redirect
+seen = []
+
+
+def heard(h, answer=(200, {"Content-Type": "image/png"}, advsrv.PNG1)):
+    """A route that notes who was asked and with what, then answers."""
+    seen.append({"host": h.headers.get("Host", "").split(":")[0], "path": h.path, "cookie": h.headers.get("Cookie", ""),
+                 "keys": [v for k, v in h.headers.items() if k.lower() in ("authorization", "x-api-key")]})
+    if h.command == "POST":
+        h.rfile.read(int(h.headers.get("Content-Length") or 0))
+    code_, headers_, body_ = answer
+    h.send_response(code_)
+    for k, v in dict(headers_, **{"Content-Length": str(len(body_)), "Connection": "close"}).items():
+        h.send_header(k, v)
+    h.end_headers()
+    h.wfile.write(body_)
+    h.close_connection = True
+
+
+def to(where):
+    return lambda h: heard(h, (302, {"Location": where}, b""))
+
+
+os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-sec-hop-")
+mod = module()
+hops = serve({}, PUBLIC)
+hops.cls.do_POST = hops.cls.do_GET
+other = "http://localhost:%d" % hops.port                          # the same server under another host's name
+hops.routes.update({"/pic": to(other + "/cdn.png"), "/cdn.png": heard, "/home": to("/cdn.png"),
+                    "/away": to(other + "/landed"), "/landed": heard, "/moved": to("/landed")})
+mod.save_cookies(hops.url("/"), {"sid": {"v": "FIRST-HOST", "d": "", "e": 0, "p": "/"}})
+got = mod._fetch_image((hops.url("/pic"), ""), hops.url("/"), allow_private=True)
+check("a picture that its host redirects to a CDN still loads", bool(got.get("data")), str(got)[:80])
+check("... its host gets its cookies, the CDN none of them",
+      [(x["host"], x["cookie"]) for x in seen] == [(PUBLIC, "sid=FIRST-HOST"), ("localhost", "")], str(seen)[:200])
+mod.save_cookies(other + "/", {"cdn": {"v": "SECOND-HOST", "d": "", "e": 0, "p": "/"}})
+del seen[:]
+mod._fetch_image((hops.url("/pic"), ""), hops.url("/"), allow_private=True)
+mod._fetch_image((hops.url("/home"), ""), hops.url("/"), allow_private=True)
+check("... each host on the way gets the cookies of its own, on the same host as before",
+      [x["cookie"] for x in seen] == ["sid=FIRST-HOST", "cdn=SECOND-HOST", "sid=FIRST-HOST", "sid=FIRST-HOST"], str(seen)[:240])
+for name_, const in (("firecrawl", "FIRECRAWL_URL"), ("jina", "JINA_URL"), ("exa", "EXA_URL"), ("tavily", "TAVILY_URL")):
+    was = getattr(mod, const)
+    said = {}
+    for path_ in ("/away", "/moved"):
+        del seen[:]
+        setattr(mod, const, hops.url(path_))
+        try:
+            mod.READER_CALLS[name_]("https://example.com/", "READER-KEY", 10, False, [])
+        except Exception as e_:                                     # noqa: BLE001
+            said[path_] = str(e_)
+        said[path_] = [(x["host"], x["path"], len(x["keys"])) for x in seen]
+    setattr(mod, const, was)
+    check("%s's key goes to its own host alone, over a redirect too" % name_,
+          said == {"/away": [(PUBLIC, "/away", 1)], "/moved": [(PUBLIC, "/moved", 1), (PUBLIC, "/landed", 1)]}, str(said))
+import time                                                         # noqa: E402
+siteapi = mod.siteapi
+was, siteapi.NPM_API = siteapi.NPM_API, hops.url("")
+del seen[:]
+try:
+    siteapi.tar_readme(hops.url("/away"), time.time() + 10)
+except Exception:                                                   # noqa: BLE001
+    pass
+siteapi.NPM_API = was
+check("a package's archive is taken from the registry's own host, over a redirect too",
+      [x["path"] for x in seen] == ["/away"], str(seen)[:160])
+hops.close()
 
 # ---------------------------------------------------------------- a session's cookies are in no file of an answer
 

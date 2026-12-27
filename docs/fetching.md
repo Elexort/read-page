@@ -54,5 +54,6 @@ honest status and a legitimate way on: a public reader, the archive, the site's 
 
 - Whether an address may go out is decided once, in `read()` (`ARCHITECTURE.md`, What may leave the machine). A key in
   the environment is the consent to spend that reader's credits; the address still goes out by the flag alone.
-- A key goes only to its own service, cookies to no reader.
+- A key goes only to its own service, cookies to no reader. A redirect takes neither along: a request with a key goes
+  through `siteapi.OwnHost`, which stays on the host, and `_CheckedRedirect` makes a picture's cookies anew for each host.
 - Firecrawl, Exa and Tavily charge a credit for an error too (a 403, a 404), so each is asked at most once a read.
