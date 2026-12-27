@@ -34,6 +34,10 @@ Settled with the maintainer on 2026-12-27:
   advice go.
 - Cookies stay between reads if that opens even one page in a thousand, for the skill is to read as many sites as it
   can and this costs an agent no turn. Whether it opens any is measured before the store's faults are mended.
+- The agent decides by itself whether outside services may get an address, and gives the flag or not. No text or advice
+  tells it to ask the user about that; the condition, that the page is public, stands before the flag. `README.md`
+  promises it already, so the texts and the advice go out in one version with it (`work/model-texts/one-text.md`,
+  Decided, 2).
 
 ## slow-server-cut
 
@@ -51,10 +55,8 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
 ## model-texts
 
 **One text for a model.** What both front ends tell a model is said once, in the same words, in SKILL.md and over MCP;
-what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. Decided
-with the maintainer, and to be released in one version with the promise in `README.md`: the agent decides by itself
-whether outside services may get an address, and no text or advice tells it to ask the user about that; what leaves the
-two texts. **Open with the maintainer**, for later: what of `references/` is worth keeping and for whom, and each row of
+what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. What
+leaves the two texts is agreed with the maintainer. **Open with them**, for later: what of `references/` is worth keeping and for whom, and each row of
 the answer's header. Each change is tried on small models before it is taken. The comparison, the list and the drafts:
 `work/model-texts/one-text.md`. Done when a check holds the two texts to one another, every flag that an answer names is
 described in both, and the skill of that version is as good for small models as the one before it.

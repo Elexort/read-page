@@ -18,3 +18,15 @@ maintainer. What is planned is in `ROADMAP.md`.
 
 ## In progress: `safe-reads`
 
+- One worker (Opus) has the whole item, from 2026-12-27: the branch `safe-reads`, a worktree under
+  `.claude/worktrees/safe-reads`. The branch is not pushed before the version that carries it is released, for its diff
+  shows what is wrong in the version people have. The brief, the worker's state and its report are private
+  (`CLAUDE.local.md`, the map of `local/`).
+- After its report the lead accepts it: the list of changed files, the key places, the review's findings, a full pass on
+  Windows and one in WSL. Then it is merged into `dev`, still without a push, and the mended faults leave the private
+  list.
+- `slow-server-cut` comes next: it changes the same file, so it waits for the merge.
+
+Waits for the maintainer: whether these mends go out as a version of their own as soon as they and `slow-server-cut` are
+ready. The lead advises it: 0.5.5 is then these two items, and the wording items planned for it become 0.5.6. People get
+the mends weeks sooner; the price is one more round of a release.
