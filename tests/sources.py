@@ -831,7 +831,7 @@ try:
         # without a text puts before it - the choice is the agent's (an empty text had
         # named no flag while a wall named it, a line no agent could see)
         only_if = ("the URL may carry a secret (a token= parameter): judge it yourself, do not ask - if the page is for "
-                   "everyone (news, docs, a shop), not a link given to one person, ")
+                   "everyone (news, a manual, a shop), not one shared with a person or a team, ")
         Api.mode = dict(ALL_WALL)
         mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
             {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},

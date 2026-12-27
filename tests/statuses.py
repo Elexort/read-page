@@ -893,7 +893,7 @@ try:
     r_["/server-error"] = (500, {"Content-Type": "text/plain"}, b"Internal error")      # no wall's words: an error
     r_["/empty-shell"] = (200, H, page("Shared file", "<div id='root'></div>"))
     only_if = ("the URL may carry a secret (a token= parameter): judge it yourself, do not ask - if the page is for "
-               "everyone (news, docs, a shop), not a link given to one person, "
+               "everyone (news, a manual, a shop), not one shared with a person or a team, "
                "rerun with --force-external")
     said, why = [], []
     for path in ("/503-wall", "/no-such-page", "/server-error", "/empty-shell"):
@@ -909,13 +909,15 @@ try:
     # --allow-external, "--force-external sends it anyway", with no word of when that is right
     note = getattr(mod_w, "privacy_note", lambda *a: "")
     want = ("sensitive: the URL may carry a secret (a token= parameter); no public reader is asked - if the page "
-            "is for everyone, not a link given to one person, --force-external sends it to public readers and the archive")
+            "is for everyone, not one shared with a person or a team, --force-external sends it to public readers and "
+            "the archive")
     lines = [note("", "a token= parameter", False, False), note("", "a token= parameter", True, False),
              note("", "a token= parameter", False, True), note("a private address", "", False, False)]
     check("... and the manifest's privacy line says the same: no public reader is asked, and --force-external after "
           "its condition, under --allow-external too", set(why) == {want} and lines[0] == want
           and lines[1] == ("--allow-external ignored: the URL may carry a secret (a token= parameter); if the page is "
-                           "for everyone, not a link given to one person, --force-external sends it to public readers and the archive")
+                           "for everyone, not one shared with a person or a team, --force-external sends it to public "
+                           "readers and the archive")
           and lines[2] == ("sent by --force-external to public readers and the archive although the URL may carry a "
                            "secret (a token= parameter)")
           and lines[3] == "internal host (a private address): public readers are never used",

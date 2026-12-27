@@ -851,7 +851,7 @@ def main():
     # the page opens to the old session alone, and the browser meets a wall whatever it carries
     needs = "/members"
 
-    def with_wall_in_browser(flags, video=""):
+    def with_wall_in_browser(flags, video="", leaves=None):
         shutil.rmtree(mod13.host_dir(base13d), ignore_errors=True)
         mod = inproc(["--caps"])[2]
         mod.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"}})
@@ -862,6 +862,8 @@ def main():
             return {"engine": "browser:test", "html": page("<h1>Access denied</h1>", "No").decode(), "status": 403, "final": url,
                     "base": url, "anew": True}, None
         mod.render = walled
+        if leaves:
+            mod.ANEW_LEAVES = leaves
         if video:
             mod.VIDEO_URL = re.compile(video)
             mod.video_text = lambda url, c, workdir: (time.sleep(1.5), ("Words of the talk. " * 50, "A talk", "en"))[1]
@@ -878,6 +880,13 @@ def main():
     check("a video's text says nothing of the session its page was walled to: it stays, and the wall's cookie goes",
           m_s.get("status") == "ok" and jar == {"sid": "old"} and m_s["chain"]["tried"].count("http:without-old-cookies") == 1,
           "%s %s jar %s" % (m_s.get("status"), m_s["chain"]["tried"], jar))
+    asks13.pop("/refuses-all", None)
+    needs = "/refuses-all"
+    m_s, jar = with_wall_in_browser([], leaves=100.0)
+    check("an answer names an ask without old cookies by the means that made it: HTTP had no time left, the browser did",
+          asks13.get("/refuses-all") == ["sid=old"] and "browser:without-old-cookies" in m_s["chain"]["tried"]
+          and "http:without-old-cookies" not in m_s["chain"]["tried"],
+          "%s %s" % (asks13.get("/refuses-all"), m_s["chain"]["tried"]))
     m_s, _, jar = with_old("/likes-it")
     check("a page that opens with the old cookies is asked once and keeps them",
           m_s.get("status") == "ok" and jar == {"deep": "1", "sid": "old"} and cls13d.log.count("/likes-it") == 1

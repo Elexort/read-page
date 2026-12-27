@@ -968,6 +968,11 @@ try:
     got_ = json.loads(p_.stdout.decode("utf-8"))
 except ValueError:
     got_ = {"error": p_.stderr.decode("utf-8", "replace")[-300:]}
+empty_ = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", "import os, sys; sys.path.insert(0, sys.argv[1]); "
+                         "import ownenv; print(os.environ.get('PATH', ''))", SCRIPTS], cwd=own_bin,
+                        env=dict(bare_env, PATH=""), stdout=subprocess.PIPE, timeout=60).stdout.decode("utf-8").strip()
+check("an empty PATH is the system's own folders", empty_ and all(os.path.isabs(e) for e in empty_.split(os.pathsep)),
+      repr(empty_))
 said_ = marked()
 check("a program is looked for in the absolute entries of PATH alone", got_.get("which") == [] and got_.get("find") == []
       and got_.get("browsers") == [], str(got_)[:300])

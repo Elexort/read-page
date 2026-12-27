@@ -432,13 +432,13 @@ Default is sensitive: the URL goes to no public reader and no archive. Two rules
   that may not be there.
 
 `privacy.why` says which rule held, in the advice's words: for a URL that may carry a secret, that no public reader
-is asked, and that if the page is for everyone `--force-external` sends it to public readers and the archive. Whether it is,
-the agent decides: a link with a token that the user was given is not; an address that only looks like one may be. For
-such a URL every status without a text names the condition, then the flag - "the URL may carry a secret (...): judge it
-yourself, do not ask - if the page is for everyone (news, docs, a shop), not a link given to one person, rerun with
-`--force-external` ...": an empty page (its browser refused, no
-text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a server's
-error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
+is asked, and that if the page is for everyone `--force-external` sends it to public readers and the archive. Whether
+it is, the agent decides: a link with a token that the user was given is not, nor is a document shared by its link with
+a team; an address that only looks like one may be. For such a URL every status without a text names the condition,
+then the flag - "the URL may carry a secret (...): judge it yourself, do not ask - if the page is for everyone (news, a
+manual, a shop), not one shared with a person or a team, rerun with `--force-external` ...": an empty page (its browser
+refused, no text as rendered or no browser here, not rendered yet), a wall, a page gone, a host that did not answer, a
+server's error, and a redirect into the local network whose text was not used. Where a text exists - a fragment, an `ok` text
 whose browser was refused - the advice names no flag for it: it says that no public reader is asked, and why.
 Cookies never go to a reader.
 

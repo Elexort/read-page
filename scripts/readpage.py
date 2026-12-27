@@ -10034,7 +10034,8 @@ def privacy_note(internal_why, secret_why, allow, force):
         if force:
             return ("sent by --force-external to public readers and the archive although the URL may carry a "
                     "secret (%s)" % secret_why)
-        warning = "if the page is for everyone, not a link given to one person, --force-external sends it to public readers and the archive"
+        warning = ("if the page is for everyone, not one shared with a person or a team, --force-external sends it to public readers "
+                   "and the archive")
         if allow:
             return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
         return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
@@ -14130,7 +14131,7 @@ def read(args):
         # reads the page another way - a remote reader has no local network to reach
         manifest["advice"] = ("the browser's text was not used: the page reached into the local network "
                               "(%s) through a redirect%s" % (
-                                  browser_inside[:50],
+                                  browser_inside[:40],
                                   flag_step(out_flag, secret_why,
                                             "; rerun with %s to read it through a public reader instead")))
     elif manifest["status"] == "blocked":
@@ -14319,18 +14320,18 @@ def flag_step(out_flag, secret_why, said):
     """An advice's step out: `said` % the flag that would take the address to public readers - --allow-external, or
     --force-external for one that may carry a secret. Whether that page is public the agent decides, and does not ask;
     the condition stands before the flag, for an agent does at once what an advice names, and an advice is cut at 400
-    characters: what goes then is never the condition. Every status without a
-    text says it so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a
-    wall, a page gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an
-    empty page had named no flag while a wall named it, a line no agent could see.
-    Where a text exists - a fragment, an `ok` text whose browser was refused - no flag is named
-    for such an address (fragment_advice, refused_said). "" where no flag would: the readers were allowed, or the host
-    is internal."""
+    characters: what goes then is never the condition. It names a team as well as a person, and no "docs": a
+    colleague's shared document is neither for everyone nor given to one person. Every status without a text says it
+    so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a wall, a page
+    gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an empty page had
+    named no flag while a wall named it, a line no agent could see. Where a text exists - a fragment, an `ok` text
+    whose browser was refused - no flag is named for such an address (fragment_advice, refused_said). "" where no flag
+    would: the readers were allowed, or the host is internal."""
     if not out_flag or not secret_why:
         return said % out_flag if out_flag else ""
     step = re.sub(r"^\W*(?:or )?(?:rerun with )?(?=%s)", "rerun with ", said) % out_flag
-    return "%sthe URL may carry a secret (%s): judge it yourself, do not ask - if the page is for everyone (news, docs, a " \
-           "shop), not a link given to one person, %s" % (
+    return "%sthe URL may carry a secret (%s): judge it yourself, do not ask - if the page is for " \
+           "everyone (news, a manual, a shop), not one shared with a person or a team, %s" % (
         "; " if said[:1] in ";, " else "", secret_why, step)
 
 
