@@ -17,6 +17,10 @@ give. How an engine is picked: `extract()` and `text_score()` in `readpage.py`, 
   (browser)`): the cause by hand first.
 - **The block rule puts back readers' comments after an article's end**, as if they were the article's (dev.to).
   Blocks past the text's last block under a comments heading or region stay out, as a paywalled page's do.
+- **A shop's product data as the text's last line**: `https://stans.com/pages/how-much-sealant` ends with 508 bytes of
+  JSON, the inside of a `<textarea class="hide" aria-hidden="true" data-variant-json>`; the block rule put back two
+  blocks there (673 bytes). None of 1 592 saved pages has a `<textarea>` that opens with JSON, so a rule for it needs
+  more shops first.
 
 Seen beside them, to be weighed with the first: `text_score()` counts words by spaces, so between two extractions of a
 Chinese page the number of headings decides (`check-hypotheses`, 1), and it counts a `#` line inside code as a heading

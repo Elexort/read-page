@@ -248,6 +248,8 @@ Reads that take their whole time, or come right only when asked again.
   also ends a `<div class="content">` at its first inner `</div>`: a mend of that changes texts, so measure.
 - **After a step page's browser run that stored new cookies**, ask the server once more (`browser_step()`): PMC's
   supplementary PDFs read `empty` at first and give the PDF only on the next read. Check first that it still does.
+- **A JSON address's whole answer under 400 characters** goes to two public readers too, for its length alone: Semantic
+  Scholar's API, 130 characters, 3.1 s. An answer of `server:json` is whole at any length: ask no one.
 - Done when each scanner's time grows as the page does (n against 4n), the notes name nothing more for this item, and
   those reads come right at the first asking.
 
@@ -432,7 +434,8 @@ A PDF's or a sheet's tables, headings and reading order.
 - **A PDF's text for a search**: hard-wrapped lines joined, and two columns read in their order (arXiv's 0907.3432
   joins a sentence across its columns). In WHO's *World Health Statistics* a running header fills the outline.
 - **A long sheet's last-rows marker** counts any line that holds a cell, the sheet's notes too (ONS's reference
-  tables): it belongs at the sheet's last rows of numbers (`answer.outline()`).
+  tables): it belongs at the sheet's last rows of numbers (`answer.outline()`). It counts a table's head as a row:
+  "the last 10 of 101" on the 100 players of ratings.fide.com and chess.com (`answer.table_tails()`).
 - Idea: other table engines on the 111 tables with known cells (`docs/documents.md`).
 - Judged by the rows that come out right on the tables of `docs/documents.md`, and by those pages of `docs/sites.md`.
 

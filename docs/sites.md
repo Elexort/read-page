@@ -43,6 +43,9 @@ a capability. How many of the first are read right is the project's measure of i
 | `medium.com/@adbar/trafilatura` | a Cloudflare wall answered with 200 and read `ok` | `blocked`; the page itself is removed (a browser shows the 404 design) | not ours | 0.4.1 |
 | `velosite.ru` | `--allow-external` crashed with no output after 102 s | `error` with a manifest, in about 20 s: the host answers neither the skill nor a browser from the test machine | not ours | 0.4.1 |
 | `bikepremier.ru` | 62 characters: "Site under construction" | the placeholder is the page | not ours | 0.4.1 |
+| `www.fedlex.admin.ch/eli/cc/2022/491/en` (and `/de`) | `ok`, 205 words: a notice in five languages that the site needs JavaScript; no browser tried | the act, about 99 KB, by the browser on the first read; the title `Federal Act on Data Protection`, its words apart | not yet | 0.5.5 |
+| `ratings.fide.com/top.phtml?list=men` | `ok`, "284 words": one heading, twelve `[tab · loads on click, not extracted]` and pictures; no browser tried | the table of 100 players under `[tab · shown · STANDARD TOP PLAYERS]` on the first read, its last rows named "of 100" | not yet | 0.5.5 |
+| `www.reuters.com/technology/` | `login_required`, "this page needs an account": the site's HTTP 401 to a client that is no browser, "Please enable JS and disable any ad blocker" | `blocked`, the wall named; no advice about an account | not yet | 0.5.5 |
 
 ## An article's text: what is kept and what is dropped
 
@@ -90,6 +93,9 @@ a capability. How many of the first are read right is the project's measure of i
 | `dataprotection.ie`, a page whose address was not kept | the text opens with a footnote's definition, `[^1]:` | the text opens with the page's own first line | not yet | 0.5.2 |
 | `eur-lex.europa.eu`, the GDPR | an outline of first words, though each article has a line of its own | the outline names the articles | not yet | 0.5.2 |
 | `tripadvisor.com`, forum threads | hotel cards inside a thread | the thread's posts alone | not yet | 0.5.2 |
+| `www.police.gov.sg/media-hub/news/2026/12/20261228_megaspeed_international_pte_ltd_charged_for_conspiring_to_illegally_transfer_servers_containing_nvidia_chips_which_were_benefits_of_criminal_conduct` | `maybe a fragment: 20%` on the whole statement, `page.md` shown from its menus | no fragment line; `content.md` shown, with "On 28 December 2026, Megaspeed International Pte Ltd" in the first answer | not yet | 0.5.5 |
+| `www.thestar.com.my/aseanplus/aseanplus-news/2026/12/25/city-state-to-charge-megaspeed-cloud-firm` | `maybe a fragment: 28%` on the whole article, `page.md` shown from its menus | no fragment line; `content.md` shown, beginning with the article | not yet | 0.5.5 |
+| `stans.com/pages/how-much-sealant` | the text's last line is the shop's product JSON, 508 bytes | the text without it; the table of sizes stays whole | not yet | 0.5.5 |
 
 ## The text's form: words, headings, lists and code
 
@@ -163,6 +169,7 @@ a capability. How many of the first are read right is the project's measure of i
 | ONS, the consumer price inflation reference tables (the XLSX of the dataset page above) | the marker of a long sheet's last rows names the sheet's notes | the marker at the newest rows of numbers | not yet | 0.5.4 |
 | `www.bis.org/publications/202509-commentary-otc-derivatives` | the body twice: paragraphs taken for footnotes | each paragraph once; eight footnotes | not yet | 0.5.4 |
 | `www.bis.org/statistics/rpfx25_fx_annex.pdf` | `ok · document(20260327233802) · archive copy of 2026-03-27`: the date twice, no converter | `document (pymupdf) · archive copy of 2026-03-27`; `ok`, with advice that the live page is gone: the archive's copy is the text | not yet | 0.5.4 |
+| `www.eia.gov/electricity/monthly/xls/table_1_01.xlsx` | the head's cells hold line breaks, so 16 columns stood on 12 lines: an agent took hydro's column for nuclear | the head on one line, `Period \| Coal \| Petroleum Liquids \| …`, `Nuclear` the seventh cell, over October 2026's 60574 | not yet | 0.5.5 |
 
 ## Video
 
@@ -193,6 +200,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `ja.wikipedia.org/wiki/寛政の改革` | `next:` named the address's IRI with `--dir`, which a sandbox refused | `next:` names the address in its letters, without `--dir` | read right | 0.5.4 |
 | `theguardian.com/international` | 40 s, for 647 pictures | about 10 s, the pictures left out counted | read right | 0.4.1 |
 | `tomsguide.com/best-picks/…` | 14.3 s | about 10 s | read right | 0.4.1 |
+| `www.scmp.com/week-asia/economics/article/3378834/us-chip-row-damaged-singapores-reputation-minister-says` | the first answer ends with `next: line 6 of 6`, a paragraph of 1 344 characters still to come: an agent took it for the end | the answer says that a last part is not shown | not yet | 0.5.5 |
 
 ## Reference pages
 

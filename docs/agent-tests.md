@@ -36,6 +36,8 @@ questionnaire on how it served them.
    text that has to be read on; a PDF (a paper, a report with tables); a site drawn by JavaScript; a page in another
    language (Russian, Chinese, Japanese, Arabic); a news site with a paywall or a wall; documentation; a forum or a Q&A
    thread; a page with tabs or tables; a spreadsheet or a document file; a video's subtitles. Their fields vary.
+   The agents' web search refuses some domains (on 2026-12-28 ft.com, reuters.com, stackoverflow.com,
+   channelnewsasia.com, straitstimes.com): a task that needs a page there gives its address.
 2. Put them in `tools/agents/tasks/`, in a file named for the version (`0.5.4b.md` is the second round of 0.5.4), as
    `stress.py` reads them. The round reads the candidate unpacked as a user would have it (`docs/release.md`, The order
    that has worked, 1), and nothing that measures time runs beside it:

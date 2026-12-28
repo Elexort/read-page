@@ -14,7 +14,23 @@ alone.
   than 80 words) and the ECB's reference rates (a page that is one table) read `maybe a fragment` and show `page.md`.
   A links block of any size is a crumb when the extractors agree, or a fragment's answer starts at the text's first
   line. The agent that sorted the old register of test findings proposed to take this one up with the extraction items;
-  nobody has decided it.
+  nobody has decided it. Two more pages (2026-12-28), the text whole in `content.md` on both: the Singapore police's
+  statement on Megaspeed (20 % of the page's words) and thestar.com.my's "City-state to charge Megaspeed cloud firm"
+  (28 %). An agent found the first by the outline and gave the second up at the menus. Idea: an answer that shows
+  `page.md` starts at the article's heading or at the largest block, not at line 1.
+- **A notice that the site needs JavaScript reads `ok`**: `https://www.fedlex.admin.ch/eli/cc/2022/491/en` (and `/de`,
+  `#art_19`), 205 words in five languages, no advice, no browser tried; an agent lost three calls before `--alternate`
+  gave the act whole (99 KB). The mount node is an empty `<app-root>`, which `STATIC_SHELL` does not know (`div` and
+  `main` with five ids), and the notice is over the 400 characters under which a text is weak. In 1 628 saved pages an
+  empty `<app-root>` stands on fedlex alone. Idea, from two agents: a status or a reason of its own for a page that
+  only asks for JavaScript.
+- **A page that is only markers reads `ok`**: `https://ratings.fide.com/top.phtml?list=men`, one heading, twelve
+  `[tab · loads on click, not extracted]` and fourteen pictures, "284 words", no advice, no browser tried; under
+  `--alternate` the table of 100 players is there. The markers count as the page's text where `read()` decides whether
+  the text is weak: weigh it without them.
+- **A bot wall of HTTP 401 reads `login_required`**, "this page needs an account": `https://www.reuters.com/technology/`
+  answers a client that is no browser with 401 and "Please enable JS and disable any ad blocker". `login_state()` takes
+  every 401 for a sign-in, so the advice sends the agent to its user for an account that would not help.
 - **A walled Google document** whose good text came from a public reader ended `blocked`, "a challenge page". Met on
   2026-12-27 with the wording test's stand-in network; the cause was not looked for.
 - **pypi.org/project/requests** without its slash reads `blocked`, "Client Challenge", while the address with it reads

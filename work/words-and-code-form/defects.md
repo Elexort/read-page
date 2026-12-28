@@ -11,7 +11,8 @@ Each is measured first. The pages are rows of `docs/sites.md`.
 - **A table cell's block elements** on the cell's one line, as a heading's are, and a link with no words read by its
   `aria-label` (premierleague.com's table under `--alternate`: each row on two lines, the form `[][][][][]`).
 - **The words of two inline elements** run together where the stylesheet sets them apart: legislation.gov.uk's `##
-  Part 1E+W+STenancy reform`, formula1.com's `Kimi AntonelliANT`, a footnote's number glued to its note
+  Part 1E+W+STenancy reform`, fedlex.admin.ch's `## Federal Acton Data Protection` and `Bundesgesetzüber den
+  Datenschutz` (the browser's page), formula1.com's `Kimi AntonelliANT`, a footnote's number glued to its note
   (anthropic.com). A space between such elements.
 - **A code block's toolbar words** right before or after its fence (`plaintext`, `Copy Code`, `Enter fullscreen mode
   Exit fullscreen mode`: trychroma.com, arize.com, dev.to).

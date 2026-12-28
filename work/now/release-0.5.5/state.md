@@ -8,5 +8,4 @@ Raw output: `local/release-0.5.5/` (git-ignored): `copy/read-page` (the candidat
   HTTP 200, a whole text, on the bench (h_bash_expansion, gnu.org was not answering) and by `dmd.py`, same as 0.5.4.
 - [x] 3 the round: 8 of 8 answered. [x] its pages reread with 0.5.4 (`oldround.py`, `diffpages.py`): the same texts.
 - [x] the bench with 0.5.4 (71 of 71) and every text compared: no regression. [x] 4, 5, 6: `report.md`.
-- All is done; what is left is the lead's: to sort the findings. The certificate matter is in `private-notes.md`, told
-  to the lead alone.
+- The findings are placed (`report.md`, its last section). Nothing is left to do here.

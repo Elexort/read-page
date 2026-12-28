@@ -29,6 +29,10 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
 
 - **`tools/run_suites.sh --setup`** ran for real once, in WSL, before the runner was mended, and since then on fakes
   alone; a stop by Ctrl-C in the middle of its setup has not been tried. Read its first real run with care.
+- **The bench's case `v_slow` tests no slow server** (`tools/bench/cases.py`): httpbin.org/delay/30 answers HTTP 400 at
+  once (2026-12-28), and `error` is among the case's right verdicts, so it passes. To do: another slow address, or a
+  slow server of the bench's own. No live read has shown the speed floor (`above_floor()`) cut a page either: in 71 cases
+  of the bench and a stress round nothing was cut as `slow`; its suites alone show it.
 - **Google Sheets and Slides** are read by the export that reads Docs (`docs/documents.md`), and only the rewriting of
   their addresses is tested (`tests/props.py`): neither has been read live in a test. To add: a public spreadsheet and
   a public presentation among the live cases.
