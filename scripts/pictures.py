@@ -297,6 +297,7 @@ def siblings(pages_root, prefix, own_dir):
         except (OSError, ValueError):
             continue
         for e in m.get("images") or []:
+            # the whole address, query too: a CDN puts the size there, and a thumbnail would stand for the large one
             if isinstance(e, dict) and e.get("url") and e.get("file") and e["url"] not in found:
                 p = os.path.join(d, e["file"].replace("/", os.sep))
                 if os.path.isfile(p):

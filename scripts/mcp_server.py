@@ -5,7 +5,7 @@
 
 Tools (the same names as the CLI flags):
   read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?,
-           screenshots?, inline_images?, refresh?, clear_cookies?, file?, from?, chars?)
+           screenshots?, inline_images?, refresh?, file?, from?, chars?)
       -> the answer the CLI prints (header, outline, text block, next line) + image blocks
   read(dir, file="content.md", from=1, chars?)
       -> the block of a saved file that starts at that line; images are shown, binaries described
@@ -26,13 +26,15 @@ import io
 import json
 import math
 import os
+import posixpath
 import re
 import subprocess
 import sys
 import threading
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SERVER_VERSION = "0.5.4"
+SERVER_VERSION = "0.5.5"
 PROTOCOL = "2025-06-18"
 
 # no compiled readpage beside the scripts (some harnesses list every file of a skill's folder to the
@@ -74,6 +76,8 @@ DECOR_SIDE, DECOR_BYTES, DECOR_REPEAT = 48, 1024, 3
 # What the blocks of one result may come to together (`counted`): the answer's own block, the text with the notes
 # after it and a stand-in for each image. The keywords are answer.render's.
 LIMITS = {"chars": answer.BUDGET_CHARS, "budget": answer.BUDGET_BYTES, "max_lines": answer.BUDGET_LINES}
+# What `counted` takes an image block for: the stand-in of Cline's preview. Cline in fact gives the model the whole
+# result as one string, an image as its base64 inside it, cut; the server cannot mend that (references/mcp.md says so)
 IMAGE_STANDIN = "[image attached]"
 NAMED_SIDE = 100
 NAMED = re.compile(r"(?i)logo|icon|avatar|badge|sprite|favicon|emoji|gravatar|spinner")
@@ -81,6 +85,8 @@ NAMED = re.compile(r"(?i)logo|icon|avatar|badge|sprite|favicon|emoji|gravatar|sp
 # a picture's marker: `[img #3 · 100x80 3K · alt] img/03-alt.png`; its middle holds no "[img #" (a run of
 # them that no "]" closed was scanned to the end of the line from each, as pictures.MARK was)
 ANY_MARKER = re.compile(r"\[img #(\d+) · %s\] (img/\S+)" % readpage.pictures.MARK_BODY)
+# A picture goes as an image block, whatever else as text with its path, not as a resource or a resource_link: most
+# clients render no other media type (a sound goes as one by READ_PAGE_MCP_MEDIA alone)
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
         ".webp": "image/webp", ".bmp": "image/bmp", ".svg": "image/svg+xml",
         ".avif": "image/avif", ".ico": "image/x-icon", ".tif": "image/tiff",
@@ -89,9 +95,9 @@ MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif"
 
 # What a model that reads with this server alone is told: it never reads SKILL.md, so the instructions carry SKILL.md's
 # procedure in the tools' own terms - its rules, every status, missing:/improve:, the markers, the time, "When nothing
-# works" (KNOWN-ISSUES 441, 444). Many clients show them, some drop them, and Claude Code keeps 4 096 characters of
+# works". Many clients show them, some drop them, and Claude Code keeps 4 096 characters of
 # them (measured 2026-11-30): under 4 096 bytes, and what they gain next has to make its room (the line on the first
-# line's engine took what was left under 4 000, KNOWN-ISSUES 447). The rule of whose the words are stands in the
+# line's engine took what was left under 4 000). The rule of whose the words are stands in the
 # tools' descriptions too, which every client shows. A phrase SKILL.md has too is in its words: tests/contract.py
 # checks it in both.
 INSTRUCTIONS = """\
@@ -125,7 +131,7 @@ menus and links fill the rest), so the answer shows page.md
 - error: retry later; a cut or damaged file: get it again
 Every status but ok has a `reason:` line; `advice:`, on any status, names the next step. `missing:` and `improve:` \
 name a tool this machine lacks and the shell command that installs it: `readpage.py --setup` (readpage.py stands \
-beside this server's mcp_server.py) installs all (~0.5 GB download, no admin). Tell the user: it runs only on the \
+beside this server's mcp_server.py) installs all (SETUP_SIZE download, no admin). Tell the user: it runs only on the \
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
@@ -148,6 +154,7 @@ Several pages: finish all, then handle failures together.
 behind their login, or when they see the page differently (signed in, an ad blocker, their region). Ask them to keep \
 it open, approve the access, solve logins or captchas; you only read, and ask before changing anything.
 3. Nothing would help, or they decline: say what was tried and ask them to paste the page."""
+INSTRUCTIONS = INSTRUCTIONS.replace("SETUP_SIZE", ownenv.SIZE_ROUND)
 
 TOOLS = [
     {
@@ -174,7 +181,8 @@ TOOLS = [
                                                   "fail; without it no public reader or archive is asked"},
                 "force_external": {"type": "boolean", "default": False,
                                    "description": "use a public reader even when the local text looks complete (implies allow_external); "
-                                                  "for a URL that may carry a secret only on the user's yes: it sends the address to public readers"},
+                                                  "for a URL that may carry a secret only if the page is for everyone (news, a manual, a shop), "
+                                                  "not one shared with a person or a team: judge it yourself, do not ask - it sends the address to public readers"},
                 "alternate": {"type": "boolean", "default": False,
                               "description": "re-read locally by other means, the browser and every extractor, the best "
                                              "kept: when neither the text nor page.md has what the page shows; not for "
@@ -194,8 +202,6 @@ TOOLS = [
                                                  "Vertex, Azure): the markers name the files either way"},
                 "refresh": {"type": "boolean", "default": False,
                             "description": "ignore the 15-minute page cache"},
-                "clear_cookies": {"type": "boolean", "default": False,
-                                  "description": "forget this site's stored cookies before reading (they otherwise live 6 hours)"},
                 "download": {"type": "boolean", "default": False,
                              "description": "no size and no time limit, every picture of the page; only free disk space stops it"},
                 "file": {"type": "string", "enum": ["content.md", "page.md"],
@@ -295,6 +301,14 @@ _SPARE = {"p": None}
 _SPARE_LOCK = threading.Lock()
 
 
+def _python():
+    """The Python of a read's process, as this one was started: under the environment's (-E, ownenv.use) the caller's
+    PYTHONPATH stays out of its engines, and -B, which -E would drop from the environment, writes no .pyc beside them.
+    Under another Python that path may be where the user keeps them, so it stays."""
+    return ([sys.executable] + (["-E"] if sys.flags.ignore_environment else [])
+            + (["-B"] if sys.dont_write_bytecode else []) + ["-X", "utf8", os.path.join(HERE, "readpage.py")])
+
+
 def spare_start():
     """Keep one readpage process ready for the next call: Python started and the
     imports done, curl_cffi among them - about 0.5 s of a call on a 20-core Windows machine and 2 s on a weak laptop. It
@@ -305,8 +319,7 @@ def spare_start():
         if p is not None and p.poll() is None:
             return
         try:
-            _SPARE["p"] = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(HERE, "readpage.py"),
-                                            "--serve-once"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            _SPARE["p"] = subprocess.Popen(_python() + ["--serve-once"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, **_POPEN_KW)
         except OSError as e:
             _SPARE["p"] = None
@@ -332,7 +345,7 @@ def spare_take(argv):
 def run_cli(argv):
     """readpage.py in a child process: (exit code, stdout, error). It is registered under the
     request this thread answers, so notifications/cancelled can kill it with all it started."""
-    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "readpage.py")] + list(argv)
+    cmd = _python() + list(argv)
     mid = getattr(_CTX, "mid", None)
     with _CALLS_LOCK:
         entry = _CALLS.get(mid)
@@ -423,7 +436,7 @@ def result(blocks, is_error=False):
     """A tool's result: its blocks alone. No structuredContent - our tools declare no outputSchema, so the protocol
     does not ask for one, and a client that shows the model the structured part counts it against its limit (Cline's
     SDK runtime: the whole result object as JSON, the manifest's 3 to 11 KB on top of the text) or shows it in place
-    of the text. The manifest is the folder's file, read(dir, file="manifest.json") (KNOWN-ISSUES 275)."""
+    of the text. The manifest is the folder's file, read(dir, file="manifest.json")."""
     return {"content": blocks, "isError": is_error}
 
 
@@ -489,14 +502,14 @@ def inline_image(path):
         return data, "image/" + kind, w, h
     if kind == "svg":
         try:
-            pymupdf = readpage.pymupdf_quiet()      # MuPDF silent: stdout is the protocol (310)
+            pymupdf = readpage.pymupdf_quiet()      # MuPDF silent: stdout is the protocol
             try:
                 doc = pymupdf.open(stream=data, filetype="svg")
                 r = doc[0].rect
                 zoom = min(1.0, IMG_SIDE / max(r.width, r.height, 1.0))
                 data = doc[0].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=True).tobytes("png")
             finally:
-                readpage.mupdf_said("svg.mupdf")    # MuPDF's store read and emptied: it grew with each broken SVG (320)
+                readpage.mupdf_said("svg.mupdf")    # MuPDF's store read and emptied: it grew with each broken SVG
             kind = "png"
             w, h = readpage._img_dims(data)
             if w and h and max(w, h) <= IMG_SIDE and len(data) <= IMG_BYTES:
@@ -723,7 +736,7 @@ def fitted(render, blocks_of, shrink=True, is_error=False, limits=None):
 def mcp_next_for(d, chars):
     """How an MCP answer ends while text remains (answer.render's next_hint): where it goes on, and on a line of its
     own the read call that goes on - its folder as the answer names it, in forward slashes on Windows (a client's JSON
-    takes them unescaped), the size this answer was asked with (KNOWN-ISSUES 276)."""
+    takes them unescaped), the size this answer was asked with."""
     folder = ownenv.shown(d)
     folder = json.dumps(folder.replace("\\", "/") if os.name == "nt" else folder, ensure_ascii=False)
 
@@ -732,16 +745,15 @@ def mcp_next_for(d, chars):
     return hint
 
 
-# The skill's own lines as a model with the server alone can act on them (KNOWN-ISSUES 445): where the CLI's advice
+# The skill's own lines as a model with the server alone can act on them: where the CLI's advice
 # names a flag, the tool's argument - an advice said `--allow-external`, which no MCP model can type -, and where it
 # points at SKILL.md's "When nothing works", which such a model never reads, the server's instructions.
 # readpage.py --setup stays: a shell command for the user. The skill's own rows alone (in_tool_terms), never the text,
 # and in them the skill's own words alone: a flag where it stands alone - not inside a word, a host's name or an
 # address (`files--refresh.lan` became `filesrefresh=true.lan`) -, and nothing inside what the row quotes of a page's
 # or a site's words, an address or a path (_KEPT): a page's loading line in reason:, "retry with --force-external",
-# reached an MCP agent as the tool's own `force_external=true`, outside the frame (the merge-5 review's M1)
-_SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh|"
-                     r"clear-cookies)(?![\w-])")
+# reached an MCP agent as the tool's own `force_external=true`, outside the frame
+_SWITCH = re.compile(r"(?<![\w-])--(allow-external|force-external|alternate|download|deny-images|refresh)(?![\w-])")
 _VALUED = re.compile(r"(?<![\w-])--(ocr|from|chars|screenshots|file)(?: (\d+|N|page\.md|content\.md))?(?![\w-])")
 _SECTION = '"When nothing works" in SKILL.md'
 _KEPT = re.compile(r'"When nothing works" in SKILL\.md|"[^"\n]*"|“[^”\n]*”|\S*/\S*')
@@ -792,7 +804,7 @@ def in_tool_terms(m):
                                                "screenshot_unsupported") if isinstance(sig.get(k), str)}
         # reason: is the rule that fired, often in the page's own words (a loading line, a wall's title): it names a
         # flag only where it is the advice itself, a read that stopped before any rule of its own (readpage.finish),
-        # and is reworded there alone - a quote of a page stays the page's words, whatever it holds (M1)
+        # and is reworded there alone - a quote of a page stays the page's words, whatever it holds
         if advice and sig.get("status_reason") == advice:
             own["status_reason"] = m["advice"]
         m["signals"] = dict(sig, **own)
@@ -806,9 +818,23 @@ def in_tool_terms(m):
 
 def not_ours(args, known):
     """What a call has that the tool cannot use, as notes for `ignored:`; the call goes on without it (a model once
-    invented --to from --from and lost the whole call). `to`, a range in lines until 2026-11-27, is gone."""
-    return ["%s %s (gone: chars sets the size)" % (k, args[k]) if k == "to" else "%s (no such parameter)" % k
-            for k in args if k not in known]
+    invented --to from --from and lost the whole call). `to`, a range in lines until 2026-11-27, and `clear_cookies` of
+    0.5.4 are gone."""
+    gone = {"to": "to %s (gone: chars sets the size)" % args.get("to"),
+            "clear_cookies": "clear_cookies (gone: a wall met with a site's old cookies is asked again without them)"}
+    return [gone.get(k) or "%s (no such parameter)" % k for k in args if k not in known]
+
+
+def switch(args, name, ignored):
+    """A yes-or-no argument as clients and models send it: true, "true" and 1 are yes, false, "false", 0 and "" no. What
+    is neither is left out and named: no switch goes on that nobody asked for."""
+    v = args.get(name)
+    said = str(v).strip().lower() if isinstance(v, (bool, int, float, str)) else "?"
+    if said in ("true", "1", "1.0"):
+        return True
+    if v is not None and said not in ("false", "0", "0.0", ""):
+        ignored.append("%s %s (true or false)" % (name, str(v)[:40]))
+    return False
 
 
 def line_args(args, ignored):
@@ -853,36 +879,35 @@ def tool_read_url(args):
         return err("url is required")
     if url.startswith("-"):
         # the address is a model's argument, and a page's text can ask for one: `--setup` as the address ran the
-        # installer, without the user's yes (KNOWN-ISSUES 291). The child gets it after `--` as well
+        # installer, without the user's yes. The child gets it after `--` as well
         return err("url is an address or a path, not a flag: %s" % url[:80])
-    # the CLI reads any file on the machine; over MCP only one inside read-page's
-    # own folders (a cache entry, a folder with our manifest), checked after links are resolved -
+    # the CLI reads any file on the machine; over MCP only a page's own file, in its folder of
+    # the cache, checked after links are resolved -
     # so a prompt-injected model cannot read C:\Windows or a home folder through this tool
-    local = readpage.local_path(url)
-    if local and not owned_dir(os.path.dirname(local)):
-        return err("a file on this machine is read over MCP only inside read-page's own folders "
-                   "(a page folder of its cache, or a folder with its manifest); use the CLI for others")
+    local = "" if on_network(url) else readpage.local_path(url)
+    home = page_home(local) if local else ""
+    if on_network(url) or local and not (home and page_file(home, os.path.relpath(os.path.realpath(local), home))):
+        return err("a file on this machine is read over MCP only from read-page's own folders "
+                   "(a page's folder in its cache); use the CLI for others")
     view = str(args.get("file") or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)
     if view and view not in readpage.VIEWS:
         ignored.append("file %s (content.md or page.md)" % args.get("file"))
         view = ""
     start, quote, chars = line_args(args, ignored)
-    argv = ["--json"]                           # the flags first; the address last, after `--` (KNOWN-ISSUES 291)
-    for flag in ("allow_external", "force_external", "alternate", "refresh", "clear_cookies", "download"):
-        if args.get(flag):
+    argv = ["--json"]                           # the flags first; the address last, after `--`
+    for flag in ("allow_external", "force_external", "alternate", "refresh", "download"):
+        if switch(args, flag, ignored):
             argv.append("--" + flag.replace("_", "-"))
-    shots = 0
-    if args.get("screenshots"):
-        raw = args.get("screenshots")
-        try:
-            shots = 2 if raw is True else max(0, int(raw))
-        except (TypeError, ValueError):
-            shots = 2
-        if shots:
-            argv += ["--screenshots", str(shots)]
-    inline = bool(args.get("inline_images"))
-    deny = args.get("deny_images") is True and not inline
+    raw = args.get("screenshots")               # a number of screens, or a switch: true means 2
+    try:
+        shots = 2 if raw is True else max(0, int(raw or 0))
+    except (TypeError, ValueError):
+        shots = 2 if switch(args, "screenshots", ignored) else 0
+    if shots:
+        argv += ["--screenshots", str(shots)]
+    inline = switch(args, "inline_images", ignored)
+    deny = switch(args, "deny_images", ignored) and not inline
     if deny:
         argv.append("--deny-images")
     if quote:
@@ -914,7 +939,7 @@ def tool_read_url(args):
         return err("no manifest: " + (out[-300:] or "empty output"))
     if ignored:
         manifest["ignored"] = ignored + list(manifest.get("ignored") or [])
-    manifest = in_tool_terms(manifest)          # the skill's own rows name this tool's arguments (KNOWN-ISSUES 445)
+    manifest = in_tool_terms(manifest)          # the skill's own rows name this tool's arguments
     size = answer.limits(chars)
     if ocr_n and isinstance(manifest.get("ocr"), dict):
         found = manifest["ocr"].pop("text", "") or ""
@@ -925,7 +950,7 @@ def tool_read_url(args):
 
     status = manifest.get("status") or "error"
     # the folder as the answer names it - in the user's locale's letters, which under a POSIX locale that is not
-    # UTF-8 are other bytes than this process's name for it (KNOWN-ISSUES 175)
+    # UTF-8 are other bytes than this process's name for it
     workdir = ownenv.fs_path(manifest.get("dir") or "")
     # the text's pictures by number; only those with a file can become image blocks
     images = sorted((e for e in manifest.get("images") or [] if e.get("file")), key=lambda x: x.get("n") or 0)
@@ -971,26 +996,57 @@ def inside(root, rel):
     return p if (p == r or p.startswith(r + os.sep)) else None
 
 
-def owned_dir(d):
-    """True when the folder is a read-page work folder: a cache entry, or a --dir with our
-    manifest. Anything else (C:\\Windows, a home directory) is refused, so a prompt-injected
-    model cannot turn `read` into a general file reader."""
-    real = os.path.realpath(d)
-    pages = os.path.realpath(os.path.join(readpage.cache_root(), "pages"))
-    if real == pages or real.startswith(pages + os.sep):
-        return True
-    try:
-        with open(os.path.join(real, "manifest.json"), encoding="utf-8") as fh:
-            return json.load(fh).get("generator") == "read-page"
-    except Exception:                              # noqa: BLE001
+_PAGE_FILE = re.compile(r"(content\.md|page\.md|manifest\.json|transcript\.vtt|raw\.\w+|page-\d+\.png|(img|shots)/[^/]+)$")
+
+
+def page_file(d, rel):
+    """Is `rel` one of the files of a page's folder that `read` gives: the texts, the manifest, the pictures, the page as
+    it came, and what the manifest names (a file saved under its server's name). Anything else there is the engine's
+    own: its lock, its debug log, what a program left there."""
+    rel = posixpath.normpath(rel.replace("\\", "/"))
+    named = (readpage.load_manifest(d) or {}).get("files") or {}
+    return bool(_PAGE_FILE.match(rel)) or rel in [os.path.basename(p) for p in named.values() if isinstance(p, str)]
+
+
+def on_network(path):
+    """Whether a path or a file:// address names another machine's folder, by its letters alone, before anything looks
+    at it. An address is judged as it stands and by the path the read would open (named_path()). The cache itself
+    may be on a network share (a home folder there): what is below it is no other machine's."""
+    p = str(path or "").strip()
+    if os.name != "nt":
         return False
+    if p.lower().startswith("file:"):
+        # no host or this one before the path; "file://C:/a" is a common slip
+        if on_network(readpage.named_path(p)):
+            return True
+        p = re.sub(r"(?i)^//(?:localhost(?=/)|(?=/)|(?=[a-z]:))", "", urllib.parse.unquote(p[5:]).replace("\\", "/"))
+    elif os.path.normcase(os.path.normpath(p)).startswith(
+            os.path.normcase(os.path.normpath(os.path.join(readpage.cache_root(), "pages"))) + os.sep):
+        return False
+    return p.replace("\\", "/").startswith(("//", "/??/"))           # \??\UNC\host is one too
+
+
+def page_home(path):
+    """The page's folder that holds `path` or is it: a folder of the cache's `pages`, one level below it; "" for any
+    other place, a folder with a manifest of ours included - anybody can write one."""
+    pages, real = os.path.realpath(os.path.join(readpage.cache_root(), "pages")), os.path.realpath(path)
+    if not real.startswith(pages + os.sep):
+        return ""
+    home = os.path.join(pages, real[len(pages) + 1:].split(os.sep)[0])
+    return home if os.path.isdir(home) else ""
+
+
+def owned_dir(d):
+    """True when the folder is a page's in the cache. Anything else (C:\\Windows, a home directory, the folder of all
+    pages) is refused, so a prompt-injected model cannot turn `read` into a general file reader."""
+    return page_home(d) == os.path.realpath(d)
 
 
 def window_fetch(d, rel, start, quote, chars):
     """read() of content.md or page.md: the pictures of the lines it prints come as a CLI continuation's do - the CLI
-    reads on from the folder (--dir, the saved copy), downloads its window's pictures and rewrites their markers; its
-    answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
-    were printed, and only the first window's came (KNOWN-ISSUES 296). Not for a file of this machine, nor when the
+    reads on from the saved copy, which it finds by the page's address, downloads its window's pictures and rewrites
+    their markers; its answer is not used, read() renders its own from the files. They said "not downloaded: not printed yet" as they
+    were printed, and only the first window's came. Not for a file of this machine, nor when the
     read denied its pictures (the CLI's next: carries --deny-images), nor when no picture without its file could
     come (refused for good, a 404, or failed a moment ago: readpage.retryable, retry_due) - then no child starts."""
     man = readpage.load_manifest(d) or {}
@@ -998,11 +1054,13 @@ def window_fetch(d, rel, start, quote, chars):
     if not url.startswith(("http://", "https://")) or "images" in readpage.SKIP \
             or (man.get("signals") or {}).get("images_denied"):
         return
+    if os.path.realpath(readpage.page_dir(url)) != os.path.realpath(d):
+        return                                  # a copy moved elsewhere, or an older version's: read as it is
     if not [e for e in man.get("images") or [] if isinstance(e, dict) and not e.get("file")
             and readpage.retryable(e.get("why")) and readpage.retry_due(e)
             and str(e.get("url") or "").startswith(("http://", "https://"))]:
         return                                  # nothing a window could bring: no child
-    argv = ["--json", "--dir", d, "--file", rel, "--chars", str(chars)]
+    argv = ["--json", "--file", rel, "--chars", str(chars)]
     argv += ["--from=" + quote] if quote else ["--from", str(max(1, start))]
     run_cli(argv + ["--", url])
 
@@ -1013,26 +1071,26 @@ def tool_read(args):
     args = {readpage.typo_fixed(k, list(known)): v for k, v in args.items()}
     ignored = not_ours(args, known)
     d = ownenv.fs_path((args.get("dir") or "").strip())       # the folder as an answer named it (shown_paths)
-    if not d or not os.path.isdir(d):
+    if not d or not on_network(d) and not os.path.isdir(d):
         return err("dir is not a directory: %r" % d)
-    if not owned_dir(d):
-        return err("dir is not a read-page working directory: %r (use the folder on the files: "
-                   "line of a read_url answer, or a folder written with --dir)" % d)
+    if on_network(d) or not owned_dir(d):
+        return err("dir is not a page's folder of read-page's cache: %r (use the folder on the files: "
+                   "line of a read_url answer)" % d)
     # no file named: the text read last; a text named here becomes the one read last
     rel = (args.get("file") or "").strip() or readpage.answer_view(readpage.load_manifest(d), d, "", True)
     start, quote, chars = line_args(args, ignored)
     answer_size = answer.limits(chars)
     if rel in readpage.VIEWS and not quote:
         readpage.remember_view(d, rel, start)
-    path = inside(d, rel)
+    path = inside(d, rel) if page_file(d, rel) else ""       # by its name first: a path of another host is not looked at
     if not path or not os.path.isfile(path):
-        return err("no such file: %s (in %s)" % (rel, d))
+        return err("no such file of the page: %s (in %s)" % (rel, d))
     shown_d = ownenv.shown(d)                                    # and as the user's locale names it, in what we say
 
     ext = os.path.splitext(path)[1].lower()
     size = os.path.getsize(path)
     blocks = []
-    if args.get("ocr") and ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico",
+    if switch(args, "ocr", ignored) and ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico",
                                    ".tif", ".tiff"):
         # the picture's text instead of the picture, for a model that cannot see it (CLI --ocr N)
         page_text = ""
@@ -1052,11 +1110,12 @@ def tool_read(args):
         return result(blocks)
     if ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif", ".ico"):
         block, caption = image_block(path)
+        left_out = "".join("\nignored: " + tool_terms(x) for x in ignored)      # a picture's answer has no header
         if block:
             blocks = [text("read-page · image · %s · %s" % (readpage.human_bytes(size), os.path.basename(path))),
-                      block, text(caption)]
+                      block, text(caption + left_out)]
         else:
-            blocks = [text("read-page · image · %s · not attached: %s" % (os.path.basename(path), caption))]
+            blocks = [text("read-page · image · %s · not attached: %s%s" % (os.path.basename(path), caption, left_out))]
         return result(blocks)
 
     kind = ""
@@ -1122,7 +1181,7 @@ def test_cut(res):
     if not os.environ.get("READ_PAGE_TEST_CUT") or not isinstance(res, dict):
         return res
     said = "".join(b.get("text") or "" for b in res.get("content") or [] if b.get("type") == "text")
-    # file:N keeps the whole answer in the page's folder, the one its files: line names (KNOWN-ISSUES 300)
+    # file:N keeps the whole answer in the page's folder, the one its files: line names
     named = re.search(r"(?m)^files: (.+?) \(", said)
     folder = ownenv.fs_path(named.group(1).strip()) if named else ""
     cut = answer.harness_cut(said, folder=folder if folder and os.path.isdir(folder) else None)

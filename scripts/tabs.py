@@ -21,13 +21,14 @@ too, pictures.marker: `[img #3 · not downloaded: 404 · alt] https://...`):
     [section · hidden, but extracted · Specifications]          a closed <details>, a collapsed accordion
     [select · chosen: EU · also US, APAC · Region]
 
-The words of the states live here alone (STATE), so they change in one edit. Only the main content is
+The states' words are STATE's; docreaders repeats the cut one (LOST), and SKILL.md, references/ and the MCP
+server's instructions name them: a changed word changes there too. Only the main content is
 marked: nothing inside a nav, header, footer, aside, form, dialog or template, or the like by its role. A
 tab set is role=tablist with its role=tab and their panels (aria-controls, aria-labelledby, or the
 tabpanels in order); a set of links is navigation and stays as it is. A section is a closed <details>, or
 a button with aria-expanded and aria-controls whose region the HTML holds as text, not as a list of links
 (a responsive menu) - unless the button is a heading's, an accordion's: a list of files there is the page's, and
-its text goes to the block rule (`links`). A table whose header cell holds two buttons or more and nothing else has tabs of its
+its text goes to the block rule (`links`). A table whose header cell holds two to eight buttons and nothing else has tabs of its
 own (Groq's plans). A hidden panel longer than PANEL_LIMIT stays in page.md: the text's marker says where.
 Standard library only; a page over MAX_HTML is left as it is.
 """
@@ -41,7 +42,7 @@ STATE = {"shown": "shown", "hidden": "hidden, but extracted", "missing": "loads 
          "cut": "lost in the cut"}         # the last: a cut workbook's rows and sheets (readpage._xlsx_cut, docreaders)
 TOO_LONG = "%s, too long for here: page.md from line %s"
 PANEL_LIMIT = 4096          # bytes of a hidden panel's text; the largest of the 34 pages measured was 3.4 KB
-MAX_HTML = 3 * 1024 * 1024  # as readpage.HUGE_HTML: above it no extractor runs
+MAX_HTML = 3 * 1024 * 1024  # readpage.HUGE_HTML's figure, but scripts and styles count here
 NAME_CHARS = 200           # a tab's label, a summary that is a whole sentence
 SELECT_ALSO = 5             # a select's other options named, then how many more
 
@@ -149,7 +150,7 @@ def strip_tags(h, raw=("script", "style", "template")):
     """`h` with each comment, each `raw` element (a <script>, <style> or <template> with what it holds) and each other
     tag a space - what `(?s)<!--.*?-->|<(script|style|template)\\b.*?</\\1\\s*>|<[^>]+>` left, in one scan: its lazy
     groups went to the end for every comment or raw element never closed, and a <title> of 32 000 unclosed <template>s
-    took 56 s twice a page (the merge review 3 of 0.5.3, M3). An opening goes to the first closing of its name after it,
+    took 56 s twice a page. An opening goes to the first closing of its name after it,
     a comment to the first `-->`; one never closed is a tag alone, to its first `>`, as the pattern had it. The closings,
     the `-->`s and the `>`s are listed once, and a pointer into each only moves on."""
     if "<" not in h:
@@ -198,7 +199,7 @@ class NextAt(object):
     """Where `what` (a string or a pattern) first stands at or after a point, for points that only grow: a look starts
     where the last one stopped, so each place of a page is looked at once in all. The lazy groups of the patterns this
     stands in for looked to the page's end from every opening never closed - 16 000 unclosed `<noscript>` held a read
-    8 s before defuddle (KNOWN-ISSUES 450, the fourth time after merge 1's M4, merge 3's M3 and row 356).
+    8 s before defuddle.
     Returns (start, end), or None when there is none."""
 
     def __init__(self, h, what):
@@ -274,7 +275,7 @@ _FIRSTS = {}
 def first_element(h, name):
     """(start, inner start, inner end) of the first `<name[^>]*>(.*?)</name>` of `h`, as re.search found it, or None -
     in one look. The search tried every `<name` to the page's end when no closing followed: a page of 16 000 unclosed
-    <h1> or <title> cost every wall check its square (KNOWN-ISSUES 450). The first opening decides: one with no `>`
+    <h1> or <title> cost every wall check its square. The first opening decides: one with no `>`
     after it, or no closing after that, leaves none to a later one."""
     if name not in _FIRSTS:
         _FIRSTS[name] = (re.compile(r"(?i)<" + re.escape(name)), re.compile(r"(?i)</%s>" % re.escape(name)))
@@ -288,7 +289,7 @@ def first_element(h, name):
 def tags_out(h, by=" ", head=_LT, least=1):
     """`h` with each tag `by`, as `re.sub(head + "[^>]{least,}>", by, h)` did (`<[^>]+>` by default) - in one pass:
     from every `<` with no `>` after it the pattern's engine went to the end of the page and back, the square of such
-    openings (KNOWN-ISSUES 450). A tag runs from its head to the first `>` after it; after a head with no `>` after it
+    openings. A tag runs from its head to the first `>` after it; after a head with no `>` after it
     no other has one."""
     if not h or ">" not in h:
         return h
@@ -309,7 +310,7 @@ def tags_out(h, by=" ", head=_LT, least=1):
 
 def comments_out(h, by=" "):
     """`h` with each comment `by`, as `re.sub(r"(?s)<!--.*?-->", by, h)` - in one pass: the pattern looked to the end
-    for every `<!--` never closed (the visible text's and the crude text's, KNOWN-ISSUES 450). After one never closed
+    for every `<!--` never closed (the visible text's and the crude text's). After one never closed
     no other is: none has a `-->` after it."""
     if "<!--" not in h:
         return h
@@ -425,7 +426,7 @@ def _token(text):
 class _Edits(object):
     """The page's edits: (start, end, what stands there instead). `taken` says whether a stretch meets one already,
     and looks at the edits near it alone - each is kept by the 4 KB stretches it touches. It looked at every edit:
-    a page of 3 200 tab lists asked 30 million times, 5 s of a read (the review of 0.5.4's tenth part)."""
+    a page of 3 200 tab lists asked 30 million times, 5 s of a read."""
     STRETCH = 4096
 
     def __init__(self):
@@ -504,7 +505,7 @@ def _tab_sets(tree, src, page, edits, info):
             # (a panel some tab elsewhere names is another widget's that stands inside this list: kept as every
             # held panel is, and no tab's of this list - it was marked twice, the other list's and this one's.
             # The page's tabs are walked once, when the first such list asks: for every list, the walk was the
-            # lists times the page's elements - the review of 0.5.4's tenth part)
+            # lists times the page's elements)
             if named is None:
                 named = {}
                 for e in tree.els:
@@ -517,7 +518,7 @@ def _tab_sets(tree, src, page, edits, info):
             # one panel for every tab, named by none, inside the list itself: a script fills it for the tab that is
             # selected, so what it holds is that tab's - the first's where none says. ESPN's standings: four tabs and
             # the panel with both tables in one `role="tablist"` element; the list went whole for its markers, and
-            # the tables with it, from content.md and page.md alike (KNOWN-ISSUES 466)
+            # the tables with it, from content.md and page.md alike
             sel = ([i for i, t in enumerate(tabs) if t.get("aria-selected").lower() == "true"]
                    or [i for i, t in enumerate(tabs) if t.get("data-state").lower() in ("active", "on", "selected")]
                    or [0])
@@ -533,14 +534,14 @@ def _tab_sets(tree, src, page, edits, info):
         if not shown:
             # an accordion's sections, several open at once: the list says so (aria-multiselectable), or each open
             # panel does (Bootstrap's `collapse in`, `collapse show`). EUR-Lex's law stood in the third of three open
-            # sections, counted hidden and over 4 KB: its 57 000 words went to page.md, 552 stayed (KNOWN-ISSUES 461).
+            # sections, counted hidden and over 4 KB: its 57 000 words went to page.md, 552 stayed.
             # A heading that says whether its section is open - aria-expanded on it or on its toggle - is believed first:
             # a script and a stylesheet fold a panel that carries no class to say so, and such an accordion read every
-            # section open, a multiselectable one, or its first alone (KNOWN-ISSUES 452); where it says nothing, the
+            # section open, a multiselectable one, or its first alone; where it says nothing, the
             # classes do
             # - but a panel's own collapse class is what a stylesheet shows, and it decides where there is one: toggles
             # that kept a template's aria-expanded="false" over panels the server opened (`collapse in`) hid every
-            # section (the review of 0.5.4's third part, m3)
+            # section
             multi = tl.get("aria-multiselectable").lower() == "true"
             exp = [_expanded(t) for t in tabs]
             told = any(exp) and all(exp[i] for i, p in enumerate(panels) if p is not None)
@@ -584,7 +585,7 @@ def _tab_sets(tree, src, page, edits, info):
             # the panels stand inside the list, each after its tab (arXiv's labs): a tab with a panel goes, its
             # marker heads the panel; a tab with none is its marker, where it stood. So where the list holds
             # panels no tab claims (two for three tabs): nothing says whose they are, and they stay as they stand
-            # - the list is never replaced whole over a panel inside it (KNOWN-ISSUES 466)
+            # - the list is never replaced whole over a panel inside it
             for t, (m, p) in zip(tabs, rows):
                 edits.add(t.start, t.end, "" if p is not None else m)
                 if p is not None:
@@ -613,7 +614,7 @@ HIDING = {"hidden", "invisible", "d-none", "is-hidden", "hide", "collapse", "col
 # a colour scheme, a hover, a sibling's state: `<variant>:hidden`, `<variant>:invisible`. defuddle drops every one, as
 # if it were `hidden`; such an element is shown at another width or in another state, and is the page's.
 # formula1.com's results name each driver `<span class="max-lg:hidden">Kimi</span> <span class="max-md:hidden">
-# Antonelli</span><span class="md:hidden">ANT</span>`: the table came without a name in it (KNOWN-ISSUES 462).
+# Antonelli</span><span class="md:hidden">ANT</span>`: the table came without a name in it.
 # An arbitrary variant (`[&_.x]:hidden`, `group-[.open]:hidden`) defuddle already keeps
 # A pseudo-element's variant (`md:before:hidden`, `after:hidden`) hides the ::before or ::after alone, and the element
 # is shown at every width; yet the elements defuddle has always dropped so are left as they are: on NZZ's article, 14
@@ -636,7 +637,7 @@ def variant_hidden(token):
 # The width a page is shown at: the browser tier's window. A page that writes a block twice for two widths - X's top bar
 # for a phone (`sm:hidden`) and for a desktop, Cumhuriyet's subtitle `lg:hidden` beside `hidden lg:block` - gave both to
 # defuddle when every conditional class went, and the text held them twice; on two Spiegel articles the words shown so
-# tipped the pick from trafilatura to defuddle (the review of 0.5.4's first part, M3; KNOWN-ISSUES 451)
+# tipped the pick from trafilatura to defuddle
 DESKTOP_WIDTH = 1280
 _SCREENS = {"sm": 640, "md": 768, "lg": 1024, "xl": 1280, "2xl": 1536}       # Tailwind's, each a least width
 
@@ -694,9 +695,9 @@ def _short_leaf(html, at, gts, lts, leaves):
     """Whether the element whose class value ends at `at` holds two words at most and no tag before its closing one: a
     name's short form beside its long ones (formula1.com's "ANT" for Kimi Antonelli, `md:hidden`). A desktop hides it,
     but page.md holds it, and a table without it read as another table to the block rule, which put page.md's copy
-    beside it; a block the page writes twice (a top bar, a subtitle) is no leaf (KNOWN-ISSUES 451). Decided once for
+    beside it; a block the page writes twice (a top bar, a subtitle) is no leaf. Decided once for
     each `>` (`leaves`): the class values of tags with no `>` of their own reach the same one, and its text was read
-    again for each - the square of them (the review of 0.5.4's third part, m1)."""
+    again for each - the square of them."""
     g = gts(at)
     if not g:
         return False
@@ -717,8 +718,8 @@ def _closed(html, attrs, closes, j):
 def class_values(html):
     """(start, end) of each tag's class value, its quotes included, in order: what
     `(<[a-z][^\\s/>]*\\s(?:[^>]*?\\s)?class\\s*=\\s*)("[^"]*"|'[^']*')` matched, in one pass (NextAt). Its lazy group
-    looked to the page's end from every tag with no `>` after it: 16 000 `<a ` held variants_shown 4.5 s (KNOWN-ISSUES
-    450). A tag's name runs to a space, a `/` or a `>`; its first ` class=` before its `>` whose quote closes is the one
+    looked to the page's end from every tag with no `>` after it: 16 000 `<a ` held variants_shown 4.5 s.
+    A tag's name runs to a space, a `/` or a `>`; its first ` class=` before its `>` whose quote closes is the one
     taken, the value to that quote (a `>` inside it allowed, as the pattern had it); the next tag is looked for past it.
     The ` class=`s are listed once and looked up by bisection (a `<` inside a tag asks again behind the last look), and
     each one's closing quote is looked for once: two values of one quote never overlap, and a value never closed is
@@ -865,7 +866,7 @@ def _sections(tree, src, page, edits, info):
         # a button that is a heading's is an accordion's (ARIA's pattern), whatever its region holds: a list of files
         # in one is the page's content (statistik.at's "Historische Daten", two .ods files), where a toggle that heads
         # no heading folding away a list of links is a menu - on 1 602 pages of the bench and the corpora, the 8 such
-        # regions in a heading were all content, the 49 others menus (KNOWN-ISSUES 339)
+        # regions in a heading were all content, the 49 others menus
         heading = b.parent if b.parent is not None and re.match(r"h[1-6]$", b.parent.tag) else None
         links = heading is not None and _link_share(src, region) >= 0.5
         if (_out_of_main(region) or region.tag in OUT_TAGS or region.get("role").lower() in OUT_ROLES
@@ -955,7 +956,7 @@ def _selects(tree, src, page, edits, info):
         real = [o for o, t in zip(opts, texts) if t and o.get("value") != "" and "disabled" not in o.attrs]
         if real and all(o.get("lang") or o.get("hreflang") for o in real):
             # a site's language switcher, every option a language by its own lang: the site's, not the page's, and
-            # out of both files - the WHO's "- Select language -" stood over a report's page (STRESS-FINDINGS 35);
+            # out of both files - the WHO's "- Select language -" stood over a report's page;
             # of the 22 selects marked on 95 saved pages with one, it alone is such
             edits.add(s.start, s.end, "")
             continue

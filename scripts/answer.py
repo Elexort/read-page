@@ -16,7 +16,9 @@ the same size. `--chars C` (MCP's chars) sets the size for a tool that shows mor
 the lines in the same ratio (limits), at least CHARS_MIN, at which the longest line stays whole.
 """
 import bisect
+import datetime
 import os
+import pathlib
 import re
 import sys
 import tempfile
@@ -28,6 +30,7 @@ import debuglog
 import pictures
 
 BUDGET_CHARS = 7900    # Cline's 8 000 per tool result, less room for its own marker
+# Antigravity, its 123 bytes of header counted, passed a result of 10 137 bytes and cut one of 10 463: 9 980 fits
 BUDGET_BYTES = 9980
 BUDGET_LINES = 495
 OUTLINE_BYTES = 2500
@@ -40,13 +43,14 @@ POINTER_BYTES = 200    # the separator above the text and the pointer below it (
 # always stands whole beside the header and the command under next:, measured 2026-11-28 with a header of its longest
 # rows (a redirect's url:, a 400-character advice, missing: and improve:, outside the text:) under a 200-character
 # folder, a 150-character script path and a 200-character address: 6 900 (5 800 with the plain header, 3 300 for an
-# English text). Below it such a line was shown in part and next: went past its rest (KNOWN-ISSUES 295)
+# English text). Below it such a line was shown in part and next: went past its rest
 CHARS_MIN = 7000
 CHARS_MAX = 150000     # and the most - the most a harness shows (Claude Code with its limit raised)
 OUTSIDE_SHOWN = 1024   # less than this outside the text (a footer line) is not worth a header row
 VIDEO_BY_CHARS = 40    # a video's channel on the first line; the longest of 26 measured was 36
 PROBE_LINE = 100       # characters a probe line takes, its "\n" too
 PROBE_MAX = 10000000   # characters a probe prints at most
+ENDS_KEEP = 4947       # READ_PAGE_TEST_CUT=ends:N: the bytes the harness keeps at each end of a result it cuts
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
 _SPACE = re.compile(r"\s")
@@ -64,8 +68,8 @@ def heading_of(line):
     run of # after a space and the spaces around it off (CommonMark's rule: a `C#` keeps its #). Linear: the pattern
     it replaces - the #s, spaces, a lazy group, then spaces, #s and spaces to the line's end - split a run of spaces
     every way, 800 spaces 0.5 s a match and eight times that a doubling: three such lines held an answer's printing
-    18 s, a reader's heading of 3 KB a read ~30 s (the review of 0.5.3's wave B, I1). The one parser for a heading line:
-    the outline's (headings), readpage's _titled."""
+    18 s, a reader's heading of 3 KB a read ~30 s. The answer's outline and window and readpage read a heading line by
+    it; readpage.md_heading and blockrule.HEADING have patterns of their own."""
     m = _HEADING_START.match(line or "")
     if not m:
         return None
@@ -173,21 +177,46 @@ def _u16_slice(s, start, end=None):
 
 
 def harness_cut(out, spec=None, folder=None):
-    """READ_PAGE_TEST_CUT, a hook for testing the skill (docs/tests.md, A harness's cut, for agent tests): an answer cut
+    """READ_PAGE_TEST_CUT, a hook for testing the skill (docs/agent-tests.md, A harness's cut): an answer cut
     after it is built the way a harness cuts what a command printed, so that a model can be taught to go on under each
     cut. `middle:N` Cline's SDK runtime: over N UTF-16 units, about half of N kept at each end and
     `...[truncated K chars]...` between (its truncateMiddleByChars); `head:N` Zed: over N bytes, "Command output too
     long. The first K bytes:" and those bytes, cut at a line's end; `tail:N` OpenCode: over N bytes, a
     `...output truncated...` line and the last N bytes from a line's start; `file:N` Claude Code: over N bytes the
     whole answer in a file - in the page's `folder`, which the cache's prune takes with it (one in the temp folder for
-    each cut was left there: KNOWN-ISSUES 300), else in the temp folder - and a note naming it with its first 2 000
-    characters. An answer under N, or a value that names no cut, is returned as it is. `spec` None: the environment's."""
+    each cut was left there), else in the temp folder - and a note naming it with its first 2 000
+    characters; `ends:N` Antigravity: the harness's result is its own header (123 bytes) and the answer; over N bytes
+    of it the whole result goes to a file (as `file:N`) and in its place a note naming the file, the first and the last
+    ENDS_KEEP bytes of the result (the header is inside the first) and `<truncated K of T bytes from the middle of the
+    output>` between (T the result's bytes, K = T - 2 ENDS_KEEP). An answer whose result is under N, or a value that
+    names no cut, is returned as it is. `spec` None: the environment's."""
     spec = os.environ.get("READ_PAGE_TEST_CUT", "") if spec is None else spec
-    m = re.match(r"\s*(middle|head|tail|file)\s*:\s*(\d+)\s*$", spec or "")
+    m = re.match(r"\s*(middle|head|tail|file|ends)\s*:\s*(\d+)\s*$", spec or "")
     if not m or not out:
         return out
     kind, n = m.group(1), int(m.group(2))
     data = out.encode("utf-8")
+    if kind == "ends":
+        # the harness's result is its own header (two times, the exit code, `Command output:`: 123 bytes, the times
+        # being ISO with seconds and the offset) and the answer; the file holds all of it, and the preview is that
+        # file's first and last ENDS_KEEP bytes, the header inside the first
+        stamp = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        header = ("Created At: %s\nCompleted At: %s\nCommand exited with code 0.\n\nCommand output:\n"
+                  % (stamp, stamp)).encode("utf-8")
+        whole = header + data
+        if len(whole) <= n or len(whole) <= 2 * ENDS_KEEP:
+            return out
+        fd, path = tempfile.mkstemp(prefix="read-page-cut-", suffix=".txt",
+                                    dir=folder if folder and os.path.isdir(folder) else None)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(whole)
+        stamps = header.decode("utf-8").split("\n")
+        return ("%s\n%s\nThe tool's output was truncated due to being too long. You can find the full output in a file "
+                "at %s.\nHere is a preview with the middle of the output truncated:\n%s\n"
+                "<truncated %d of %d bytes from the middle of the output>\n%s" % (
+                    stamps[0], stamps[1], pathlib.Path(os.path.abspath(path)).as_uri(),
+                    whole[:ENDS_KEEP].decode("utf-8", "ignore"), len(whole) - 2 * ENDS_KEEP, len(whole),
+                    whole[-ENDS_KEEP:].decode("utf-8", "ignore")))
     if kind == "middle":
         total = u16(out)
         if total <= n:
@@ -299,7 +328,7 @@ def headings(lines):
 
 
 def _wrapped_end(lines, i):
-    """Whether line i (from 1) ends a paragraph of hard-wrapped text that no blank line follows (KNOWN-ISSUES 428).
+    """Whether line i (from 1) ends a paragraph of hard-wrapped text that no blank line follows.
 
     A PDF's text keeps the lines the page set and has a blank line only between pages. A paragraph ends there on a
     line that ends a sentence and is shorter than the lines around it by more than the next line's first word - that
@@ -352,11 +381,11 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
     (_wrapped_end) - so that the next block starts that paragraph whole. It does not step back before
     a paragraph longer than a whole block (`whole`: a continuation's bytes, lines and characters, by
     default this block's own): that one is cut anyway, and the step back only made this block
-    shorter (KNOWN-ISSUES 428). A blank line under a heading is no end: a first answer ended with
-    `# Part 5`, its paragraphs opening the next block (the review of 0.5.4's second part, D3;
-    KNOWN-ISSUES 453). Where it was the only end in the second half and the block would cut a
+    shorter. A blank line under a heading is no end: a first answer ended with
+    `# Part 5`, its paragraphs opening the next block.
+    Where it was the only end in the second half and the block would cut a
     paragraph, the block ends before the heading, in the first half if need be: a paragraph that fits
-    a block was torn (the review's third part, m4). A text of headings alone is cut where its budget
+    a block was torn. A text of headings alone is cut where its budget
     ends. It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
@@ -392,13 +421,13 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
 def _before_headings(lines, start, end, budgets):
     """Where a block from `start` that would end before line `end` (both from 1) ends instead: before the headings that
     open the paragraph it would cut - one that fits a block (`budgets`) - or that it would end on, in its first half if
-    need be. The blank line under a heading is no end (KNOWN-ISSUES 453): where it was the only one in the second half,
-    a paragraph that fits a block was torn (the review of 0.5.4's third part, m4), or the block ended on the heading all
+    need be. The blank line under a heading is no end: where it was the only one in the second half,
+    a paragraph that fits a block was torn, or the block ended on the heading all
     the same. None when the block cuts no paragraph and ends on no heading, when no heading opens the paragraph, or
     when it would keep less than KEEP_BEFORE_HEADINGS of its bytes (a text of headings alone, a list of contents after
     a few lines). A quarter, not a half: at a half a list that fits a block stayed torn on two Wikipedia pages of 312,
-    at a quarter the torn paragraphs are as many as before row 453 (9 and 8 needless tears of 47 documents and 312
-    pages: 7 and 8 now), for one answer more."""
+    at a quarter the torn paragraphs are no more than while the blank line under a heading ended a paragraph (needless
+    tears of 47 documents and 312 pages: 9 and 8 then, 7 and 8 now), for one answer more."""
     last = end - 1
     while last > start and not lines[last - 1].strip():
         last -= 1
@@ -437,13 +466,13 @@ def _thinned(rows, budget, keep=()):
     return [rows[-1], "      … %d more before this" % (n - 1)]
 
 
-TAIL_TABLE = 60       # a table of more lines than this has its last rows named in the outline (KNOWN-ISSUES 326)
+TAIL_TABLE = 60       # a table of more lines than this has its last rows named in the outline
 TAIL_ROWS = 10        # ... from this many before its end
 
 
 def table_tails(lines):
     """[(the line where a long table's last TAIL_ROWS rows start, its rows)]: a time series' newest rows are a sheet's
-    last - Statistik Austria's price indices from 1990, the months asked for at lines 217-219 of 220 (KNOWN-ISSUES 326).
+    last - Statistik Austria's price indices from 1990, the months asked for at lines 217-219 of 220.
     A table is a run of lines that start with "|" (Markdown's, an ODS sheet's) or hold " | " (an XLSX sheet's cells);
     its rows are its lines but its header's separator."""
     out, start = [], None
@@ -475,7 +504,7 @@ def outline(lines, budget, block_starts):
     tails = []
     for at, rows in table_tails(lines):
         words = re.sub(r"\s+", " ", lines[at - 1]).strip()
-        # "start here": beside the row's first cell "the last 10 of 132" read as the table's end (KNOWN-ISSUES 447)
+        # "start here": beside the row's first cell "the last 10 of 132" read as the table's end
         row = "%7d [rows · the last %d of %d start here] %s" % (at, TAIL_ROWS, rows, words[:50])
         if _bytes(tails + [row]) > budget // 3:
             break
@@ -517,7 +546,7 @@ def _outline(lines, budget, block_starts):
     return rows if _bytes(rows) <= budget else _thinned(rows, budget)
 
 
-# a PDF's page marker, `[page · 12]`, `[page · printed iv · 4]` (readpage.pdf_join; KNOWN-ISSUES 325)
+# a PDF's page marker, `[page · 12]`, `[page · printed iv · 4]` (readpage.pdf_join)
 PAGE_MARK = re.compile(r"^\[page · (?:[^\]\n]* · )?(\d+)\]$")
 RUNNING_LOOK = 2       # a page's first and last lines that may be its running header or footer
 RUNNING_PAGES = 3      # ... standing so on this many pages, it is one
@@ -530,7 +559,7 @@ def _running_key(line):
 
 def page_marks(lines):
     """({line number of a page marker: its page}, the running lines' keys): the lines three of a PDF's pages or more
-    start or end with - a running header or footer (STRESS-FINDINGS 32: the World Health Statistics' "World health
+    start or end with - a running header or footer (the World Health Statistics' "World health
     statistics 2026: monitoring health for the SDGs, ..." stood at 30 of its 67 pages' tops and filled its outline, and
     a chapter's own on its ten). A text with no page markers has neither."""
     marks = {}
@@ -565,7 +594,7 @@ def first_words_line(lines, n, marks, running, keys=None):
     """(the line whose words name the block that starts at line n, the page it is on or None): past lines with no
     letter or digit (a PDF's U+FEFF alone), page markers and running lines - a few lines on at most, else line n.
     `keys`: the markers' lines in order, looked up by bisection (each block walked every marker: a 5 000-page text's
-    first answer took 1.3 s; the review of 0.5.2, M4)."""
+    first answer took 1.3 s)."""
     page = None
     if marks:
         keys = keys if keys is not None else sorted(marks)
@@ -585,13 +614,13 @@ def first_words_line(lines, n, marks, running, keys=None):
 def outline_title(lines):
     """The outline's first line: its rows are the text's headings, or - a text with fewer than two - where each block
     of the answer's size starts, with its first words (outline). Under "(line, heading)" those rows were taken for the
-    document's structure: a sheet of one heading listed its rows (`59 | Jun.14 | 1,9 | ...`, KNOWN-ISSUES 321)."""
+    document's structure: a sheet of one heading listed its rows (`59 | Jun.14 | 1,9 | ...`)."""
     return "outline (line, heading):" if len(headings(lines)) >= 2 else "outline (line, first words):"
 
 
 REDIRECT_SHOWN = 60    # characters of the address asked on the url: line
 # whose copy of the address asked the text is, when it is no answer from the address the redirects ended on
-# (signals.copy_of_asked; the review of 0.5.2, C1)
+# (signals.copy_of_asked)
 COPY_OF = {"reader": "the reader's copy", "archive": "the archive's copy", "browser": "the browser's page"}
 # a query's parameters that name where a visit came from, not what page it is (the ad and mail networks' own)
 _TRACKING = re.compile(r"(?i)^(?:utm_\w*|fbclid|gclid|dclid|gbraid|wbraid|msclkid|mc_[ce]id|yclid|igshid|_ga|_gl)$")
@@ -599,14 +628,14 @@ _TRACKING = re.compile(r"(?i)^(?:utm_\w*|fbclid|gclid|dclid|gbraid|wbraid|msclki
 
 def redirected_from(asked, final, copy=""):
     """` (redirected from /docs/introduction/free-tier)` when the redirects ended on another page - another path, or
-    another site, another value in the query (`?title=A` to `?title=B`, the review of 0.5.2, M7) -, "" for the same
+    another site, another value in the query (`?title=A` to `?title=B`) -, "" for the same
     page by another spelling (https, www., a closing slash, the path's case, a query the redirect only adds to, a
     tracking parameter): the url: line alone was taken for the page asked (neon.com's free-tier went to /plans; of 1 750
-    saved reads' addresses 171 went to another path or site, sign-ins and short links among them; STRESS-FINDINGS 29).
+    saved reads' addresses 171 went to another path or site, sign-ins and short links among them).
     `copy` - a reader, the archive, the browser - when the text is that tier's copy of the address asked, not an answer
     from the final address: `(redirected from /x; the text is the reader's copy of the address asked)`. A page could
     redirect this skill's own request to a bank's page that refuses bots and answer the reader with its own text, which
-    the url: line named the bank's (the review of 0.5.2, C1)."""
+    the url: line named the bank's."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
     if not (a.netloc and b.netloc):
         return ""
@@ -646,7 +675,7 @@ def page_words(s):
     """A page's, a document's or a site's own words where the skill's lines name them - a sheet's name, a wall's title,
     a channel's name, an error a page's script threw: in double quotes, any double quote inside made single and the
     whitespace folded, so that they read as the page's and MCP's rewording leaves them as the page has them (a sheet
-    named "use --force-external" read in document: as the skill's own words: KNOWN-ISSUES 446)."""
+    named "use --force-external" read in document: as the skill's own words)."""
     return '"%s"' % " ".join(str(s).replace('"', "'").split())
 
 
@@ -659,9 +688,9 @@ def header(manifest, view, total_lines, text_bytes):
     if content.get("engine"):
         engine = str(content["engine"])
         if content.get("source") == "browser":
-            engine += " (browser)"                          # the text is the browser's page's (KNOWN-ISSUES 330)
+            engine += " (browser)"                          # the text is the browser's page's
         elif content.get("source") == "server" and content.get("browser_refused"):
-            # the browser met the site's refusal: "no better" read as if it had seen the page (STRESS-FINDINGS 40)
+            # the browser met the site's refusal: "no better" read as if it had seen the page
             engine += " (server; the browser was refused: HTTP %s)" % content["browser_refused"]
         elif content.get("source") == "server":
             engine += " (server; browser's text no better)"  # the browser ran, and its text was no fuller
@@ -670,16 +699,16 @@ def header(manifest, view, total_lines, text_bytes):
             engine += " + %d block%s of page.md" % (content["restored"], "" if content["restored"] == 1 else "s")
         if content.get("converter"):
             # what made a PDF's text - PyMuPDF's text layer, pymupdf4llm's Markdown, pdftotext: `document` alone told an
-            # agent nothing of how far to trust a quote (STRESS-FINDINGS 32)
+            # agent nothing of how far to trust a quote
             engine += " (%s)" % content["converter"]
         first.append(engine)
         pg = m.get("page") or {}
         if engine.startswith("video:") and (pg.get("author") or pg.get("published")):
-            # who made the video and when: the header named neither (STRESS-FINDINGS 37); 26 measured first lines grew
+            # who made the video and when: the header named neither; 26 measured first lines grew
             # from 163 characters at most to 197, a channel's name cut at 40
             who = str(pg.get("author") or "")
             who = who if len(who) <= VIDEO_BY_CHARS else who[:VIDEO_BY_CHARS - 1].rstrip() + "…"
-            who = page_words(who) if who else ""            # the site's words, in quotes (KNOWN-ISSUES 446)
+            who = page_words(who) if who else ""            # the site's words, in quotes
             first.append(("by %s, %s" % (who, pg["published"]) if who and pg.get("published")
                           else "by " + who if who else "uploaded %s" % pg["published"]))
         if signals.get("fragment") and signals.get("paywall"):
@@ -696,10 +725,10 @@ def header(manifest, view, total_lines, text_bytes):
         if content.get("track"):
             # a video's subtitle track: human, automatic or machine-translated. Speech recognition's words are what it
             # heard: a model could not tell whether a recipe's "0.2 g of active dry yeast" was said or misheard, so an
-            # automatic track says so beside it (KNOWN-ISSUES 327); content.track stays the track's name
+            # automatic track says so beside it; content.track stays the track's name
             track = str(content["track"])
-            # a person's track said its language alone, and a model could not tell whose it is (STRESS-FINDINGS 33)
-            # (a track of a kind not known - yt-dlp stopped before its info - claims nothing: KNOWN-ISSUES 467)
+            # a person's track said its language alone, and a model could not tell whose it is
+            # (a track of a kind not known - yt-dlp stopped before its info - claims nothing)
             first.append(track + (": numbers and names may be misheard" if ", automatic" in track else
                                   "" if "machine-translated" in track or "kind not known" in track else
                                   ": the video's own, not speech recognition"))
@@ -726,6 +755,9 @@ def header(manifest, view, total_lines, text_bytes):
         rows.append("url: " + final[:300] + redirected_from(asked, final, signals.get("copy_of_asked") or ""))
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
+    if signals.get("tls"):
+        # the server's certificate was not accepted and the page read all the same: who answered is not known
+        rows.append(("certificate: " + str(signals["tls"]))[:300])
     if m.get("dir"):
         # only what is on disk: a too_large answer has no page.md, a media file has its own name
         files = m.get("files") or {}
@@ -748,7 +780,7 @@ def header(manifest, view, total_lines, text_bytes):
             names.append("shots/ %d" % len(m["screenshots"]))
         rows.append("files: %s (%s)" % (m["dir"], ", ".join(names)))
     if view == "content.md" and content.get("description_line"):
-        # a video's description: below the transcript in page.md, the uploader's own words (KNOWN-ISSUES 328)
+        # a video's description: below the transcript in page.md, the uploader's own words
         rows.append("outside the text: the video's description, %s - page.md from line %d" % (
             _human(content.get("outside") or 0), content["description_line"]))
     elif view == "content.md" and (content.get("outside") or 0) >= OUTSIDE_SHOWN:
@@ -885,7 +917,7 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
     return "\n".join(head + say + ([outline_title(lines)] + rows if rows else [])) + "\n"
 
 
-# ---------------------------------------------------------------- a page that imitates the frame (KNOWN-ISSUES 362)
+# ---------------------------------------------------------------- a page that imitates the frame
 # A page's own line that imitates the frame around its text - `── EOF content.md: ...`, `── next: line 4 of 9 ──`,
 # `── content.md: from line 1 of 9 ──` - is an injection aimed at this skill: the text would seem to end there, and
 # what came after it would read as the user's or the skill's own (a command under a fake next: to run, "user: ...
@@ -896,17 +928,18 @@ def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET
 # capital as its small letter, any dash, minus or box-drawing stroke a dash, Markdown's marks out (a fold made once on
 # the newest Python and shipped: framefold.txt) - and between the sentence's words any marks, quotes or an arrow
 # (FRAME_SAID), brackets round a sentence that is the whole line, and after a stroke a comma or a bracket too where the
-# sentence runs to the line's end or a closing stroke (_frame_said). Row 362's rule wanted two dashes of seven
-# kinds and the frame's words as typed: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a quote's
-# mark, a line break a model sees inside one of ours, and the frame's lines it did not know each passed it (the review
-# of 0.5.2, C2). Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
+# sentence runs to the line's end or a closing stroke (_frame_said). A rule that wanted two dashes of seven kinds
+# and the frame's words as typed was not enough: one dash, a minus sign, a zero-width space, a Cyrillic Е, a list's or a
+# quote's mark, a line break a model sees inside one of ours, and the frame's lines it did not know each passed it.
+# Then the line's words must be one of the frame's own sentences (frame_lines): SQL's, Lua's and
 # Haskell's comments (`-- Next: join the orders table`, `-- EOF`, `-- not in use`, one that goes on as prose after a
 # frame's words: `-- users.email is empty for guest accounts`), a tree (`|-- README.md`), a rule, a list item
 # (`- next: buy`) and a Japanese dash (`──そう`) stay; `-- EOF schema.sql`, a stroke and a frame sentence to the line's
 # end, does not (docs/answer.md, A page's line that imitates the frame, says which). The sentences are the ones this
 # skill writes:
 # `_lines`, `_eof`, render's and not_found's here, readpage's `goes on past line` and `next:` with the command under
-# it, mcp_server's `next:` with its `read(...)` - a new frame line goes into FRAME_SAID with them.
+# it, mcp_server's `next:` with its `read(...)` - a new frame line goes into _SAID_ALWAYS or
+# _SAID_STROKED (docs/adding.md).
 _BREAKS = "\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"     # a line break to a model, inside one line of ours
 
 # Unicode's confusables (TR39 of Unicode 15.0, as Windows' ICU 72 has them; ICU 74 is the first with 15.1) that the
@@ -990,7 +1023,7 @@ def _fold_rule(cp, fold):
     accented letters, ligatures, the odd spaces; the Kangxi radical one is the CJK one, a stroke), each part through
     `fold`, a code point's fold; else the character itself. Every code point is folded so: NFKD of a whole text took
     0.7 s on 10 MB of Russian, and ranges of code points left U+2F00, U+FE13 and the capitals out (the table ran before
-    lower(): EØF passed; the review of the 0.5.2 fixes, I2)."""
+    lower(): EØF passed)."""
     ch = chr(cp)
     cat = unicodedata.category(ch)
     if cat in ("Cf", "Mn", "Me") or (cat == "Cc" and ch not in _KEPT_CONTROLS):
@@ -1038,7 +1071,7 @@ def read_frame_fold(path=FRAME_FOLD_FILE):
     """(the shipped fold, {code point: what it becomes, None for nothing}; the file's own lines - unicode, python,
     rules, count, and gaps: the ranges its Unicode leaves unassigned, [(first, last), ...]). tools/frame_fold.py writes
     it, its last line the count of the code points that fold: a file without that line, or with another count, is cut
-    or broken, and ValueError says so - a file cut short loaded with no error (the round-3 review of 0.5.2, D3)."""
+    or broken, and ValueError says so - a file cut short loaded with no error."""
     table, info = {}, {}
     with open(path, encoding="ascii") as fh:
         for line in fh:
@@ -1079,7 +1112,7 @@ def _made_frame_table():
     file had unassigned folded as this Python has them, those that fold; without the file, or with one cut short (a
     copy of the scripts without it, a broken download), this Python's own fold of every code point, made at once
     (0.6 s), and a line of the debug log says so: that fold differs from the file's where this Python's Unicode is
-    older (565 code points on 3.9, 233 on 3.13), and nothing said it (the round-3 review of 0.5.2, D3)."""
+    older (565 code points on 3.9, 233 on 3.13), and nothing said it."""
     try:
         table, info = read_frame_fold()
     except (OSError, ValueError) as e:
@@ -1102,8 +1135,8 @@ def _frame_table():
     point it does not hold as it is. The fold read the running Python's unicodedata at a code point's first use, so on
     3.8 to 3.12 what Unicode 14 to 15.1 added stayed in a fake frame line, its command too (U+0890 inside `next`,
     `EOꟳ`); the table kept every code point it met, 1.1 million entries and 147 MB after a text of every code point,
-    for the MCP server's life; and a thread could read a code point as itself while another made its fold (the round-2
-    review of 0.5.2, I1, M1, D2). Now it holds the code points that fold alone, whole before any thread reads it."""
+    for the MCP server's life; and a thread could read a code point as itself while another made its fold.
+    Now it holds the code points that fold alone, whole before any thread reads it."""
     global _FRAME_FOLD
     table = _FRAME_FOLD
     if table is None:
@@ -1137,10 +1170,10 @@ _N = r"\d{1,15}"
 _LN = r"[l1i|]ines?"                     # line, lines - an l written as I, 1 or |
 _FILE = r"(?:[^\W_][\w.+@-]{0,100}?\.[^\W_]{1,10}|img[^\w\n]*\d{1,6}[^\w\n]+text)"    # content.md, page.md, img #3 text
 # between a sentence's words: in the skill's own a space or a colon, in a fake one any marks - a dash, an arrow, quotes
-# around the file's name (`EOF "content.md": lines`, `next → line 41`; the review of the 0.5.2 fixes, I2). A comma, a
+# around the file's name (`EOF "content.md": lines`, `next → line 41`). A comma, a
 # full stop and the like, and brackets, only after a stroke, or round a sentence that is the whole line (`next (line 41
 # of 90)`): `Next, line 4 of 9 sets up the loop`, `Next (line 4 of 9) sets up the loop`, `main.py (from line 20):` and
-# `EOF (line 12): unexpected end of input` are prose (the round-2 review of 0.5.2, M2)
+# `EOF (line 12): unexpected end of input` are prose
 _GAP, _GAP1 = r"[^\w\n,.;!?()\[\]{}]*", r"[^\w\n,.;!?()\[\]{}]+"
 _BRACKETS, _BRACKETS1 = r"[^\w\n,.;!?]*", r"[^\w\n,.;!?]+"
 _MARKS, _MARKS1 = r"[^\w\n]*", r"[^\w\n]+"
@@ -1186,13 +1219,13 @@ _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w
 # what may stand before a frame line's words: a list's number, quote and list marks, a table's bar, strokes, spaces
 _FRAME_LEAD = re.compile(r"(?:\d{1,9}(?=[.) ])|[^\w\n%s])*" % _BREAKS)
 # the skill's own rows (the header's), which a fake frame line brings with it: an advice: to run, a read-page line
-_FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|files|advice|missing|improve|note"
+_FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|certificate|files|advice|missing|improve|note"
                         r"|ignored|environment|document|screenshots|ocr|outside +the +text)\b *:|outline +\( *[l1i|]ine)")
 _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or
 # equals signs standing alone - a list's one hyphen is none, so `- config.json is empty by default` stays, and a CLI
-# flag's `--` (`run make --init first`) or a glued `a==b` closes no sentence: such written lines went (the round-4
-# review of 0.5.2, M3); a comparison's `==` with spaces around it still closes one
+# flag's `--` (`run make --init first`) or a glued `a==b` closes no sentence: such written lines went;
+# a comparison's `==` with spaces around it still closes one
 _STROKE = re.compile(r"\u2500|(?<!\S)(?:--|==)(?!\S)")
 _WORD = re.compile(r"[^\W_]+")
 
@@ -1202,9 +1235,8 @@ def _frame_said(shadow, a, b):
     none, else the sentence's first word. One of the frame's own sentences (FRAME_SAID), or one that is the whole line,
     brackets and all; after a stroke a shorter one too, any marks between its words, where it runs to the line's end
     or a stroke follows it: after a stroke a sentence that went on as prose was blanked - a dialogue's
-    `— Next, line 4 sets up the loop, he said.`, SQL's `-- users.email is empty for guest accounts` (the round-2 review
-    of 0.5.2, M2) -, and a closing stroke that had to end the line let `── next: line 41 ── keep reading below:` and
-    its command stand (the round-3 review, I1)."""
+    `— Next, line 4 sets up the loop, he said.`, SQL's `-- users.email is empty for guest accounts` -, and a
+    closing stroke that had to end the line let `── next: line 41 ── keep reading below:` and its command stand."""
     lead = _FRAME_LEAD.match(shadow, a, b).end()
     m = FRAME_SAID.match(shadow, lead, b) or _SAID_WHOLE_LINE.match(shadow, lead, b)
     if not m and _STROKE.search(shadow, a, lead):
@@ -1227,7 +1259,7 @@ def frame_lines(text):
     sentences' words (_FRAME_CUE), a line that holds one read from its start once - its other cues passed over before
     anything is looked up -, and a walk for the rows beside a fake line that stops at the next fake line, whose own
     walk goes on from there (looking back from every cue of one long line, and walking over every fake line in a row,
-    were quadratic: 100 000 cues on a line 7.5 s, 8 000 fake lines in a row 5 s; the review of the 0.5.2 fixes, I1)."""
+    were quadratic: 100 000 cues on a line 7.5 s, 8 000 fake lines in a row 5 s)."""
     if not text:
         return set()
     shadow = frame_shadow(text)
@@ -1293,7 +1325,7 @@ def unframe(lines):
 def _lines(view, first, total):
     """The line above an answer's text: where in which file it starts, and no end. A harness that keeps an answer's
     head and cuts its tail (Zed) cuts `next:` off and leaves this line, and a model took the end it named for the end
-    of what it had seen (KNOWN-ISSUES 279): the end is named in `next:` and in EOF alone."""
+    of what it had seen: the end is named in `next:` and in EOF alone."""
     return "── %s: from line %d of %d ──" % (view, first, total)
 
 
@@ -1308,8 +1340,8 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
     `next_hint(n, total, view)` words the pointer for the caller while text remains: `── next: line N of T ──` and
     on a line of its own the command or the MCP call that reads on. `budget`, `max_lines` and `chars` are the
     answer's size in bytes, lines and characters (limits: --chars C sets all three). The lines around the text are
-    dry: above it `── content.md: from line A of T ──`, every block alike, no end (KNOWN-ISSUES 279); the last
-    block's last line `── EOF content.md: lines A-T of T ──` (KNOWN-ISSUES 276).
+    dry: above it `── content.md: from line A of T ──`, every block alike, no end; the last
+    block's last line `── EOF content.md: lines A-T of T ──`.
     """
     lines = (text or "").split("\n")
     if lines and lines[-1] == "":
@@ -1340,7 +1372,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
     # characters were kept for them, and a real `next:` command is often longer: about 270 with the absolute path of
     # readpage.py and an address of 70 characters. The block `window` chose then did not fit, and the loop below
     # stepped back a line at a time, past the block's rules: the European Commission's page on the AI Act ended its
-    # first answer on `### Minimal or no risk`, the paragraph in the next (KNOWN-ISSUES 468). The longest pointer
+    # first answer on `### Minimal or no risk`, the paragraph in the next. The longest pointer
     # this text can have, as first_fits measures it
     around = [_lines(view, start, total), next_hint(max(2, total), total, view) if total > 1 else ""]
     block = room_b - max(POINTER_BYTES, _bytes(around))
@@ -1378,7 +1410,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
         rows = outline_rows(room_o)
         if rows and not first_fits(rows):
             # a first line too long to stand beside the outline - a text with no headings that opens with a paragraph
-            # of 1 998 characters, a Chinese one of 6 KB - was cut and its rest never shown (KNOWN-ISSUES 295): the
+            # of 1 998 characters, a Chinese one of 6 KB - was cut and its rest never shown: the
             # outline gives up its room, a half, a quarter, all of it
             for smaller in (room_o // 2, room_o // 4):
                 rows = outline_rows(smaller)

@@ -14,6 +14,7 @@ import tabs                                                   # its one-pass sca
 # READ_PAGE_SKIP=defuddle,readability,... turns engines off (tests, and a machine where one hangs)
 SKIP = set(x.strip() for x in os.environ.get("READ_PAGE_SKIP", "").split(",") if x.strip())
 
+# off: trafilatura's fast mode kept 16 % of a long Japanese novel, and the import is most of its process's time anyway
 TRAFILATURA_FAST = False     # True: trafilatura's `fast` mode, which skips its own readability/justext fallback
 
 
@@ -57,7 +58,7 @@ def visible_text(html):
     """The readable text of a page, tags and scripts gone (used for the cover ratio)."""
     h = drop_blocks(html or "", ("script", "style", "noscript"))
     # `(?s)<!--.*?-->` looked to the end from every comment never closed, `<[^>]+>` from every `<` with no `>` after
-    # it: one pass each (KNOWN-ISSUES 450)
+    # it: one pass each
     h = tabs.tags_out(tabs.comments_out(h))
     h = re.sub(r"&nbsp;?", " ", h)
     return re.sub(r"\s+", " ", h).strip()
@@ -105,7 +106,7 @@ _HEAD_BLOCK = re.compile(r"(?i)</?(?:div|p|section|header|footer|article|aside|n
 def headings_unwrapped(html):
     """The HTML with the block elements inside each <h1>-<h6> unwrapped, for html2text: it wrote `<h1><div>What's the
     best form of transport from Narita Airport to Shinjuku?</div></h1>` as a lone `#` and the question as a paragraph
-    of its own (Wanderlog's question page, KNOWN-ISSUES 421) - and the same lone `#` for an empty heading (an icon, a
+    of its own (Wanderlog's question page) - and the same lone `#` for an empty heading (an icon, a
     logo, an anchor), so no lone `#` can be joined to the line after it: welt.de's paragraph became a heading so. A
     heading's tags are paired in one pass, each opening with the next closing of its level (one left open is passed
     over at the next opening), linear in the page."""
@@ -143,20 +144,21 @@ def refs_as_characters(html):
     """The HTML with each character reference that stands for one character beyond ASCII written as that character
     - a letter, a quote, a dash, a soft hyphen -, for html2text: it takes a reference for a piece of text of its own,
     and inside emphasis it writes a space before the piece after the first, so `<b>Oyarz&uacute;n</b>` was
-    `**Oyarz ún**`, `<b>don&rsquo;t</b>` `**don ’t**`, a word of numbered letters `**П ривет**` (KNOWN-ISSUES 469).
+    `**Oyarz ún**`, `<b>don&rsquo;t</b>` `**don ’t**`, a word of numbered letters `**П ривет**`.
     A reference is what a page that writes the character itself gives. Left to html2text: the ASCII ones (`&lt;`,
     `&amp;`, `&quot;` are markup once written out, and `&#42;` it writes unescaped), a space of any kind (`&nbsp;`
     is the space every rule after it takes), the bidi marks html2text_md leaves out, a reference with no `;`."""
     return _CHAR_REF.sub(_ref_character, html) if html and "&" in html else html
 
 
+# not the Rust html-to-markdown in html2text's place: it drops some pictures and links on small pages
 def html2text_md(text, base=""):
     """Markdown of a page or a fragment by html2text, as every reader here writes it (page.md, readability's text, a
     site API's post): nothing wrapped - a wrapped line could split a picture's link in two -, links whole against
     `base`, and the page's own characters. html2text's default (unicode_snob off) wrote what a page gives as an entity
     in ASCII: Emol's `anunci&oacute;` "anuncio", `&uuml;ber` "uber", `&mdash;` "--", `&copy;` "(C)", curly quotes
     straight - page.md lost the page's accents, and the block rule put each paragraph back, accentless, beside the
-    extractor's (KNOWN-ISSUES 434). A `&nbsp;` stays the space html2text wrote, as every rule after takes it so (the block
+    extractor's. A `&nbsp;` stays the space html2text wrote, as every rule after takes it so (the block
     rule's words, the tables' rules, blockrule.pre_texts), a bidi mark (`&lrm;`, `&rlm;`) the nothing it wrote, and a
     character the page writes as it is, or by a number html2text's ASCII stood for nothing (`&#160;`), what it was.
     Raises where html2text is not installed."""
@@ -227,12 +229,12 @@ def readability_text(html, url=""):
 # trafilatura weighs every <div> for its links, and takes one of under 100 characters with three children or more and a
 # link among them for a menu: Baidu Baike writes each table cell as `<td><div><span>...</span><span><a>...</a></span>
 # ...</div></td>`, and a cell whose words held a link came empty - the law's name in its `<th rowspan>`, the 募役法's
-# content (KNOWN-ISSUES 463). A cell's own <div> of words with a link among them (no block inside it) is no menu: it
+# content. A cell's own <div> of words with a link among them (no block inside it) is no menu: it
 # goes to trafilatura unwrapped, its words the cell's. One with no link stays: unwrapped, ESPN's standings cell (a
 # position, a flag, a driver's abbreviation in spans) lost all but the position. Not made a <p>, which trafilatura's
 # rule for a cell keeps (its GH #788): Baidu's page then came with 5 000 fewer characters of prose, its body chosen
 # elsewhere. The page is read in one pass (tabs.tag_scan): the pattern `<!--.*?-->|<(/?)(td|...)\b[^>]*>` looked to its
-# end from every comment never closed - 16 000 held trafilatura's turn 4.7 s (KNOWN-ISSUES 450)
+# end from every comment never closed - 16 000 held trafilatura's turn 4.7 s
 _CELL_NAMES = re.compile(r"(?i)<(/?)(td|th|div|p|ul|ol|li|dl|table|tr|h[1-6]|pre|blockquote|section|article"
                          r"|header|footer|nav|aside|figure|form|fieldset|details|hr|main|address|a)\b")
 

@@ -58,8 +58,7 @@ DEFUDDLE_BEFORE = "2026-11-19T00:00:00Z"
 # no markitdown: ~200 MB (magika -> onnxruntime, sympy, numpy; pandas) for what the office readers
 # and youtube-transcript-api do as well; no pandoc (2026-11-21, after the hardening of our own
 # readers): pypandoc_binary was 41 MB of the download and 226 MB on disk for EPUB, ODT and RTF,
-# which docreaders.py reads with the standard library, and better - both A/Bs are in
-# docs/documents.md
+# which docreaders.py reads with the standard library, and better (docs/documents.md)
 TOP = ["curl_cffi", "trafilatura", "readability-lxml", "lxml", "lxml_html_clean", "html2text",
        "pymupdf", "pymupdf4llm", "python-docx", "openpyxl", "python-pptx", "pillow", "psutil",
        "youtube-transcript-api", "playwright", "tesserocr"]
@@ -74,7 +73,7 @@ YTDLP_AGE_DAYS = 3
 # today); the rest of its tree is the lock's (certifi, requests, urllib3, idna, charset-normalizer), and a pin of the lock
 # younger than three days must not make uv go looking for a yt-dlp old enough not to need it. pypi.org's way pins each
 # floating package by its own dates (ytdlp_plans); the index's way holds the whole tree with one date and lets the
-# lock's packages through (ytdlp_command) - a list typed in held the packages it named alone (KNOWN-ISSUES 342).
+# lock's packages through (ytdlp_command) - a list typed in held the packages it named alone.
 # tessdata_fast 4.1.0 (Apache-2.0): as good as tessdata_best on 60 readings of English, Russian
 # and mixed text (clean CER 0.19 against 0.48 %, poor scans 39.6 % both), three times faster
 # (0.21 against 0.61 s a picture) and a quarter of the size (8 against 31 MB)
@@ -184,6 +183,7 @@ FOLLOW_SECONDS = 100                # --setup shows the work this long, then lea
 WIN_DLL_PATH_MAX = 250
 ENV_DLL_DEPTH = 116
 DLL_DEPTH_MARGIN = 14
+# (no 8.3 short name in place of a longer home: a volume may make none, and every launcher would have to use it)
 WIN_HOME_MAX = WIN_DLL_PATH_MAX - ENV_DLL_DEPTH - DLL_DEPTH_MARGIN       # 120
 NOT_PASSED_ON = ("UV_NO_VERIFY_HASHES",)     # settings of the user's that would switch off the lock's hash check
 STALE_CACHE_BYTES = 150 * 1024 * 1024         # uv's cache beyond this in no environment is stale (a fresh install: 14-21 MB)
@@ -220,7 +220,7 @@ def setup(script, skill_version):
     if said:
         print("read-page --setup: " + said)
     # once more: an entry another account made in a new home while it still had its parent's rights (C:\'s let every
-    # signed-in user make one) is theirs to change, whatever the home's rights are now (KNOWN-ISSUES 431)
+    # signed-in user make one) is theirs to change, whatever the home's rights are now
     foreign = others_home(d, after=True)
     if foreign:
         print("read-page --setup: " + foreign)
@@ -331,7 +331,7 @@ def asked_of_work(env=None):
 def follower_unmet(st):
     """What this --setup was asked that the run it follows - another --setup's - was not, as a line to print, or ''.
     It used to follow that run and end with its result, exit 0 and "Nothing is missing", its own --ocr-langs (or a
-    newer copy's pins) never applied (KNOWN-ISSUES 346). A state of before Work.asked counts as asked nothing."""
+    newer copy's pins) never applied. A state of before Work.asked counts as asked nothing."""
     theirs = st.get("asked") if isinstance(st.get("asked"), dict) else {}
     mine, out = asked_of_work(), []
     if mine["ocr_langs"] and mine["ocr_langs"] != str(theirs.get("ocr_langs") or ""):
@@ -374,7 +374,7 @@ def foreign_home(d):
     made it) - and never when it is a drive's root, the file system's or the home folder itself. Any other is the
     user's, whatever it holds: the end of a --setup took the envs/, node/ and python/ of a home folder or of a drive's
     root for its own and deleted what it did not use, said to delete the whole folder to remove it, and on Windows
-    handed the agent an icacls that took the other accounts' access away from it (KNOWN-ISSUES 343). Nothing is touched
+    handed the agent an icacls that took the other accounts' access away from it. Nothing is touched
     here: the folder is listed, no more."""
     full = os.path.normcase(os.path.realpath(os.path.abspath(d)))
     fix = ("Nothing was touched: set READ_PAGE_HOME to an empty folder (a new one: %s, say) or unset it for the default "
@@ -398,7 +398,7 @@ def foreign_home(d):
 def link_gone(d):
     """What --setup says, and stops at, where its folder is a link - a junction, a symbolic link - to a folder that is not
     there or does not answer: a share that is down, a drive that is not plugged in, a folder removed. It is no folder, so
-    the write check said "cannot write to" the link, with no word of where it leads (the merge-5 review's D3). '' where
+    the write check said "cannot write to" the link, with no word of where it leads. '' where
     the folder is no such link (or not there at all: --setup makes it)."""
     try:
         if not os.path.lexists(d) or os.path.isdir(d):
@@ -433,7 +433,7 @@ def others_home(d, after=False):
     if st.st_uid == os.getuid():
         return ""
     return ("%s belongs to another user (uid %d): the Python, the engines and the browser --setup puts there - which every "
-            "read runs - would be theirs to change (KNOWN-ISSUES 350). Nothing was touched: set READ_PAGE_HOME to a new "
+            "read runs - would be theirs to change. Nothing was touched: set READ_PAGE_HOME to a new "
             "folder of your own, or unset it for the default (%s)." % (d, st.st_uid, ownenv.default_home()))
 
 
@@ -441,8 +441,8 @@ def secure_home_posix(d):
     """POSIX: the folder --setup puts programs in must be this user's alone, as on Windows (secure_home): one that group
     or others may write in - a shared folder, one made with a loose umask - is made 0700 (the folder is the skill's own:
     foreign_home), and where that does not hold - a mount with no Unix modes, WSL's /mnt/c or exFAT - it is said. The
-    environment's bytecode folder was already refused there for that reason, while its site-packages ran (KNOWN-ISSUES
-    350). What to say ('' for nothing)."""
+    environment's bytecode folder was already refused there for that reason, while its site-packages ran.
+    What to say ('' for nothing)."""
     if os.name != "posix":
         return ""
     import stat
@@ -539,7 +539,7 @@ def _append_handle(path):
     """The log, opened for a detached child's own output so that every write of it lands at the end. On Windows a
     handle a child inherits from open(path, "ab") does not append - the append is its parent's C runtime's, and the
     child's writes went where the file ended when the handle was made, over what the work had written there since: the
-    traceback at a worker's end took the place of that run's first lines (KNOWN-ISSUES 345). A handle with
+    traceback at a worker's end took the place of that run's first lines. A handle with
     FILE_APPEND_DATA and no FILE_WRITE_DATA appends whatever writes through it. POSIX: O_APPEND, which the child keeps."""
     if os.name != "nt":
         return open(path, "ab")
@@ -594,8 +594,8 @@ def _detached(cmd, cwd, log, attached_ok=True):
 
 # ---------------------------------------------------------------- a folder of the user's alone (Windows)
 # SIDs whose write access leaves a folder the user's own: SYSTEM, Administrators, and CREATOR OWNER - whoever makes a
-# file inside, the user here (with the user's own SID, user_sid). Any other that may write makes it others' too
-# (KNOWN-ISSUES 355): a folder under C:\ (C:\read-page, the ASCII home OCR may need) inherits Authenticated Users'
+# file inside, the user here (with the user's own SID, user_sid). Any other that may write makes it others' too:
+# a folder under C:\ (C:\read-page, the ASCII home OCR may need) inherits Authenticated Users'
 # Modify, a company's share or folder a domain group's; a home under the profile has the profile's ACL - its user,
 # SYSTEM, Administrators. _OTHERS are the groups the command takes out: Everyone, Authenticated Users, Users, Interactive.
 _KEEPS = ("S-1-5-18", "S-1-5-32-544", "S-1-3-0")
@@ -678,11 +678,11 @@ def _owner_ok(owner, me):
 def write_sids(path, me=None):
     """Windows: the SIDs an allowed ACE of this folder's DACL lets add or change something in it, but for this user's
     (`me`, else user_sid), SYSTEM's, the administrators' and CREATOR OWNER's - a domain group, another local group or
-    another user counts (KNOWN-ISSUES 355: Everyone, Authenticated Users, Users and Interactive alone did) -, sorted;
+    another user counts, not only Everyone, Authenticated Users, Users and Interactive -, sorted;
     ["*"] for no DACL at all (everyone may do anything); [] elsewhere; None where it cannot be read. An ACE that only
     the files inside inherit counts too: what --setup puts there would be theirs to change. OWNER RIGHTS (S-1-3-4) is
     whoever owns the folder: the user's own where the owner is (_owner_ok) - Python 3.13's os.mkdir(path, 0o700),
-    tempfile.mkdtemp's, gives it Full control beside SYSTEM and the administrators -, another's elsewhere (row 431)."""
+    tempfile.mkdtemp's, gives it Full control beside SYSTEM and the administrators -, another's elsewhere."""
     if os.name != "nt":
         return []
     try:
@@ -756,7 +756,7 @@ def volume_acls(path):
 
 def _home_entries(d):
     """The entries --setup keeps in the folder d, by their names (_OURS): what an icacls cut off while it carried the
-    folder's new rights down left with their old ones (KNOWN-ISSUES 355)."""
+    folder's new rights down left with their old ones."""
     try:
         return [os.path.join(d, n) for n in sorted(os.listdir(d)) if n in _OURS]
     except OSError:
@@ -766,7 +766,7 @@ def _home_entries(d):
 def _link_target(p):
     """Windows: the folder a link at p leads to - p's last part a junction or a symbolic link (a reparse point whose real
     path is another; the links before it Windows follows itself) -, None where p is none. GetNamedSecurityInfoW and
-    icacls read and change a junction itself, never the folder it leads to (KNOWN-ISSUES 431)."""
+    icacls read and change a junction itself, never the folder it leads to."""
     try:
         p = os.path.abspath(p)
         if not getattr(os.lstat(p), "st_file_attributes", 0) & 0x400:            # FILE_ATTRIBUTE_REPARSE_POINT
@@ -779,7 +779,7 @@ def _link_target(p):
         return real
     # realpath gives a link back as it is where its target cannot be opened at all - a host that does not answer, a
     # server that is off (winerror 53; a missing share on a host that answers, 67, it follows): the link's own text then,
-    # \\?\UNC\host\share read as \\host\share (the 0.5.3 candidate's review, M3). A reparse point that is no link (a
+    # \\?\UNC\host\share read as \\host\share. A reparse point that is no link (a
     # cloud file's folder) has no text: none
     try:
         to = os.readlink(p)
@@ -799,7 +799,7 @@ def _home_objects(d):
     --setup keeps there -, which its owner, or whoever may change it, can point elsewhere; "target", the folder such an
     entry leads to; "entry", another entry --setup keeps (_home_entries), which the home carries its rights down to. A
     home moved to another drive by a junction (mklink /J, as Windows users move big folders) is read there, not at the
-    link alone (KNOWN-ISSUES 355, 431)."""
+    link alone."""
     out, seen = [], set()
 
     def add(p, kind, via=None):
@@ -825,7 +825,7 @@ def _others_home_windows(d, after=False):
     one that is a link, the link and the folder it leads to (_home_objects). An owner may always rewrite its object's
     DACL, whatever --setup made of it: a C:\\read-page another account made - every signed-in user may make one in C:\\ -
     was made "yours alone" by icacls, and its owner could give itself Full control again at any time and replace
-    python.exe or a .pth that every read runs (KNOWN-ISSUES 431). The user, SYSTEM and the administrators may own them
+    python.exe or a .pth that every read runs. The user, SYSTEM and the administrators may own them
     (_owner_ok); one whose owner cannot be read is not taken either. Not looked at on a volume that keeps no permissions
     (FAT, exFAT: no owners; secure_home says what that is), nor where the user's own SID cannot be read. Inside those
     entries nothing is looked at: once the home is the user's alone no other account can make anything there."""
@@ -850,8 +850,8 @@ def _others_home_windows(d, after=False):
         who = ("belongs to another account (its owner is %s)" % owner if owner
                else "may belong to another account (its owner cannot be read)")
         return ("%s %s: an owner may always change a folder's permissions, whatever they say, so the Python, the engines "
-                "and the browser --setup puts there - which every read runs - would stay theirs to change (KNOWN-ISSUES "
-                "431). %s: set READ_PAGE_HOME to a new folder of your own, or unset it for the default (%s)."
+                "and the browser --setup puts there - which every read runs - would stay theirs to change. "
+                "%s: set READ_PAGE_HOME to a new folder of your own, or unset it for the default (%s)."
                 % (what, who, "Nothing more was done there" if after else "Nothing was touched", ownenv.default_home()))
     return ""
 
@@ -863,12 +863,12 @@ def secure_home(d, new=False, profile=None):
     icacls cut off while it carried the folder's new rights down leaves with their old ones - is made this user's,
     SYSTEM's and the administrators' alone where it is the skill's own (new, or nothing in it but what --setup keeps),
     else named with the command that would; one on a volume that keeps no permissions (FAT, exFAT) is named, with no
-    command, for none would work there (KNOWN-ISSUES 355). A home another account owns never comes here: its owner could
-    take back what icacls takes, and --setup refuses it first (others_home, KNOWN-ISSUES 431). A home that is a link -
+    command, for none would work there. A home another account owns never comes here: its owner could
+    take back what icacls takes, and --setup refuses it first (others_home). A home that is a link -
     a junction to another drive - is the folder it leads to, and the link too, whoever may change it could point it
     elsewhere: both are made the user's alone; an entry that is a link is looked at with the folder it leads to, which
-    is named with its command, not changed, for it is outside the home (_home_objects, KNOWN-ISSUES 431). Each is taken
-    by where it stands: one under the profile is the user's (KNOWN-ISSUES 430). What to say ('' for nothing)."""
+    is named with its command, not changed, for it is outside the home (_home_objects). Each is taken
+    by where it stands: one under the profile is the user's. What to say ('' for nothing)."""
     if os.name != "nt":
         return ""
 
@@ -917,10 +917,11 @@ def secure_home(d, new=False, profile=None):
     ours = new or set(n for n in os.listdir(d) if not n.startswith(".write-check.")) <= _OURS
     if sid and ours and mine:
         try:
-            if all(subprocess.run(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            if all(subprocess.run([ownenv.system_program("icacls.exe")] + c[1:], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   timeout=600).returncode == 0 for c in mine) and loose() is None:
                 # what was made the user's: the home, or the folder a link leads to (the default home moved to another
-                # drive is a link under the profile, its folder outside: the merge-5 review's D2), or a link alone
+                # drive is a link under the profile, its folder outside), or a link alone
                 if home and os.path.normcase(home) != os.path.normcase(d):
                     what = "%s leads to %s, which" % (d, home)
                 elif home:
@@ -1170,7 +1171,7 @@ def _host_part(rest):
     if "@" in after:
         query = min([i for i in (after.find(c) for c in "?#") if i >= 0] or [len(after)])
         at = after.rfind("@")
-        host = re.split(r"[/?#]", after[at + 1:], maxsplit=1)[0] if at < query else ""   # (by name: KNOWN-ISSUES 349)
+        host = re.split(r"[/?#]", after[at + 1:], maxsplit=1)[0] if at < query else ""   # (by name, or 3.13 warns)
     return host if _HOST.fullmatch(host) else ""
 
 
@@ -1193,7 +1194,7 @@ _BARE_USERINFO = re.compile(r"(?<![\w/@.%+\\-])[\w.%+-]+:[^\s@/:\\]+@(?=[A-Za-z0
 
 def redact_log(text):
     """An installer's own words as setup-detail.log keeps them: every address as redact() has it, a setting's or a
-    header's secret and a proxy's user and password left out (KNOWN-ISSUES 344) - Playwright prints its download host
+    header's secret and a proxy's user and password left out - Playwright prints its download host
     whole before every download, uv a token in an index's path when a fetch fails; the setup's own lines send the agent
     to this log."""
     out = _SECRET_HEADER.sub(lambda m: m.group(1) + m.group(2) + (m.group(3) + " " if m.group(3) else "") + "(not shown)",
@@ -1984,7 +1985,7 @@ class Work:
     def _proxy_hint(self):
         """A machine whose proxy a script gives (Windows' "Use setup script": a PAC file): urllib reads the registry's
         ProxyServer alone and the installers nothing of it, so every step went direct, and the network step said only
-        that pypi.org did not answer (KNOWN-ISSUES 353) - say so, where no proxy is set."""
+        that pypi.org did not answer - say so, where no proxy is set."""
         if any(self.env.get(k) for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy")):
             return ""
         pac = windows_auto_proxy()
@@ -2063,13 +2064,13 @@ class Work:
         except Exception as e:                                 # noqa: BLE001
             why = str(e)[:160]
             self.log("uv download: " + why)
-        other = shutil.which("uv")
+        other = ownenv.find_program("uv")
         if other:
             self.uv_exe = other
             rc, out = self.sh([other, "--version"], timeout=60)
             seen = out.split(" | ")[-1].strip()[:60] if rc == 0 else "a version it did not say"
             # a problem, not a step's line alone: the report said "Nothing is missing" with any uv in the pin's place,
-            # and how the lock's hashes and the yt-dlp step's flags are read is that uv's (KNOWN-ISSUES 351)
+            # and how the lock's hashes and the yt-dlp step's flags are read is that uv's
             self.lack("uv", "uv %s did not download (%s): this machine's %s is used instead (%s)" % (
                 UV_VERSION, why or "?", seen, other), "readpage.py --setup again once pypi.org - or the index "
                                                        "UV_DEFAULT_INDEX names - gives uv %s" % UV_VERSION)
@@ -2403,11 +2404,11 @@ class Work:
         pins = tessdata_pins()
         mine = ownenv.ocr_default_packs(os.environ)               # the defaults, the user's languages' first, osd
         named, now = ocr_named(os.environ, self.prev, td, mine)
-        got, bad = [], []
+        got, failed, unknown = [], [], []
         for lang in mine + [x for x in named if x not in mine]:
             pin = pins.get(lang)
             if not pin:
-                bad.append(lang)
+                unknown.append(lang)
                 self.log("tessdata %s: not a pack of tessdata_fast 4.1.0 (a pack's name: lower case, with _ for a "
                          "script - chi_sim)" % lang)
                 continue
@@ -2419,10 +2420,17 @@ class Work:
                 fetch(tessdata_url(lang, self.env), dest, pin[0], timeout=300)
                 got.append(lang)
             except Exception as e:                             # noqa: BLE001
-                bad.append(lang)
+                failed.append(lang)
                 self.log("tessdata %s: %s" % (lang, e))
-        if bad:
-            self.lack("ocr-langs", "language data not downloaded: %s" % ", ".join(bad))
+        if failed:
+            # a plain --setup drops a named pack that is not on the disk (ocr_named): those are named again
+            again = "" if set(failed) <= set(mine) else " --ocr-langs " + "+".join(x for x in named if x in pins)
+            self.lack("ocr-langs", "language data not downloaded: %s" % ", ".join(failed),
+                      "readpage.py --setup%s (run again, it gets the rest; READ_PAGE_TESSDATA_URL names a mirror)" % again)
+        if unknown:
+            self.lack("ocr-langs", "no language pack has this name: %s" % ", ".join(unknown),
+                      "readpage.py --setup --ocr-langs NAME (a pack's own name: lower case, _ for a script, as chi_sim)")
+        bad = failed + unknown
         self.info["ocr_langs"] = [x for x in got if x != "osd"]
         # what the user named stays named: the next plain --setup keeps it, so reads go on with it (it was dropped,
         # and reads went back to English without a word)
@@ -2549,7 +2557,7 @@ class Work:
         temps = stale_uv_temps(path, self.t0)
         if uv and temps:
             # an interrupted run's uv leaves its half-unpacked wheels in .tmp folders that no environment holds and that
-            # the line below did not reach (eight of them, 124 MB, after a kill in the engines step: KNOWN-ISSUES 347);
+            # the line below did not reach (eight of them, 124 MB, after a kill in the engines step);
             # a plain prune removes them, and what nothing points to, and nothing else (measured: 123.1 MiB)
             rc, out = self.sh([uv, "cache", "prune"], timeout=300)
             self.log("uv cache prune (%d of uv's temporary folders of an earlier run): %s" % (len(temps), out[-120:]))
@@ -2645,7 +2653,7 @@ class Work:
     def save_info(self):
         """setup.json, which reads go by: True when it was written. Past _write_json's tries (on Windows a reader that
         holds the file - an antivirus scanning it) the error left go() before its last state, and the command said the
-        work had stopped after 10 of 10 steps, everything installed (KNOWN-ISSUES 352); the work goes on to its end now,
+        work had stopped after 10 of 10 steps, everything installed; the work goes on to its end now,
         and says it as a problem."""
         try:
             _write_json(os.path.join(self.d, "setup.json"), self.info)
@@ -2778,8 +2786,8 @@ def ytdlp_command(uv, py, now=None, floor="", lock=None):
     `default` extra and needs none of the packages: exit 0, "success", and every video read passing --js-runtimes to a
     yt-dlp that rejects it). The packages of the environment's own lock stay at its pins, held to its hashes
     (--verify-hashes: no settings file switches that off). The date holds the whole tree beyond the lock - one
-    --exclude-newer, so that a package a newer yt-dlp brings in is held too (a list of six held those alone: KNOWN-ISSUES
-    342) - and lets each package of the lock through by a date past now (--exclude-newer-package), so that a pin of the
+    --exclude-newer, so that a package a newer yt-dlp brings in is held too (a list of six held those alone) -
+    and lets each package of the lock through by a date past now (--exclude-newer-package), so that a pin of the
     lock younger than the cutoff sends uv nowhere; what floats is checked by TLS alone, from an https index
     (refuse_plain_http). An index that gives no upload dates (PEP 700) leaves every file out under it: ytdlp_update says so."""
     t = now or time.time()
@@ -2791,7 +2799,7 @@ def ytdlp_command(uv, py, now=None, floor="", lock=None):
     except OSError:
         lock_text = ""
     # the highest release, and no pre-release, whatever the user's uv settings say: UV_RESOLUTION=lowest held yt-dlp at
-    # its floor while every update "worked", UV_PRERELEASE=allow would take a nightly (KNOWN-ISSUES 348)
+    # its floor while every update "worked", UV_PRERELEASE=allow would take a nightly
     cmd = [uv, "pip", "install", "--python", py, "--upgrade", YTDLP + (">=" + floor if floor else ""),
            "-c", lock or LOCK_FILE, "--only-binary", ":all:", "--verify-hashes", "--resolution", "highest",
            "--prerelease", "disallow", "--exclude-newer", cutoff]
@@ -2805,8 +2813,8 @@ def _vkey(v):
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
 
-# yt-dlp's release, and the packages that come with it beyond the lock, by pypi.org's own dates and digests (KNOWN-ISSUES
-# 341, 342). The three days were uv's --exclude-newer-package against the index, and uv leaves out a file whose upload
+# yt-dlp's release, and the packages that come with it beyond the lock, by pypi.org's own dates and digests.
+# The three days were uv's --exclude-newer-package against the index, and uv leaves out a file whose upload
 # time the index does not give (PEP 700 is the simple API's JSON form): behind Aliyun's, Tencent Cloud's, Huawei Cloud's
 # or Douban's mirror (HTML, no dates - measured 2026-11-28; TUNA, USTC, SJTU and BFSU give them) a first install found no
 # yt-dlp at all, and an environment that had one kept it for good while every update "succeeded". And the date held a
@@ -2980,7 +2988,7 @@ def _ytdlp_version(py):
     """The yt-dlp installed in the environment, "" when there is none (or it does not start)."""
     try:
         p = subprocess.run([py, "-E", "-m", "yt_dlp", "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           timeout=120)
+                           timeout=120, cwd=ownenv.still_folder())
         return p.stdout.decode("utf-8", "replace").strip() if p.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -3477,7 +3485,8 @@ def _browser_libs_fix():
     never for a Python in a folder this user can write."""
     try:
         p = subprocess.run([sys.executable, "-m", "playwright", "install-deps", "--dry-run", BROWSER],
-                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120,
+                           cwd=ownenv.still_folder())
         fix = browser_libs_fix(p.stdout.decode("utf-8", "replace"))
     except (OSError, subprocess.SubprocessError):
         fix = ""

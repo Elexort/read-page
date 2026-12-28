@@ -3,13 +3,13 @@
 
 usage: python -X utf8 readpage.py URL [--allow-external] [--force-external] [--alternate]
                                    [--download] [--deny-images] [--screenshots [N]]
-                                   [--refresh] [--clear-cookies] [--file content.md|page.md]
-                                   [--from N] [--chars C] [--json] [--dir DIR] [--caps]
+                                   [--refresh] [--file content.md|page.md]
+                                   [--from N] [--chars C] [--json] [--caps]
 
 Prints the answer (a header, then the text: whole when it fits the output budget - 7 900 characters,
 or C with --chars C -, else an outline, the first block and the line to go on from with --from); --json prints the manifest
 instead. Writes content.md, page.md, the raw response and manifest.json into the working
-folder (the per-URL cache entry, or --dir). Never returns a partial page
+folder (the per-URL cache entry). Never returns a partial page
 silently: it reports which engine produced the text, whether it may be only a fragment of the
 page, and what to try next.
 
@@ -96,7 +96,7 @@ elif not sys.pycache_prefix:
     _PYC = _pycache_home()
     if _PYC:
         sys.pycache_prefix = _PYC
-        os.environ.setdefault("PYTHONPYCACHEPREFIX", _PYC)     # the extractors' processes too
+        os.environ.setdefault("PYTHONPYCACHEPREFIX", _PYC)     # for yt-dlp and the like; -E children ignore it
     else:
         sys.dont_write_bytecode = True
         os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
@@ -127,8 +127,9 @@ from engines import (crude_text, html2text_full, readability_text,  # noqa: E402
                      trafilatura_text, visible_len, visible_text)
 
 SCHEMA = 1
-VERSION = "0.5.4"
-BUILD = 12         # bump when the manifest shape or the cache key changes
+VERSION = "0.5.5"
+BUILD = 12         # bump only when new code would read an old folder wrong (a new signal or flag does not need it):
+                   # it orphans every saved page
 CACHE_TTL = 900                    # a page answer is fresh for 15 minutes
 COOKIE_TTL = 6 * 3600             # a host's cookies live 6 hours; 2-24 h via READ_PAGE_COOKIE_HOURS
 _cookie_hours = os.environ.get("READ_PAGE_COOKIE_HOURS", "").strip()
@@ -151,12 +152,13 @@ SPOOL_INMEM = 8 * 1024 * 1024      # bodies up to this stay in memory, bigger on
 
 # Every step has its own bound, a fuse against a stuck tool: a stopwatch cannot tell a slow success
 # from a hang, but a step can. Above them the read's deadline (budget.py: 55 s for every read, the CLI
-# and MCP alike) gives each step the smaller of its bound and what is left. --download lifts the
-# bounds and the deadline on purpose.
+# and MCP alike) gives each step the smaller of its bound and what is left. What --download lifts of
+# this, and what it does not: docs/deadline.md.
 HTTP_CONNECT_TIMEOUT = 7.5         # TCP/TLS connect, one attempt
 HTTP_STEP_SECONDS = 45             # a fuse for the HTTP step; the read's deadline ends it first
 HTTP_RESERVE_TAILS = 2.3           # the HTTP step leaves the extraction and the tail 2.3 tails (14 s)
 HTTP_LOW_SPEED = (1024, 10)        # below 1 KB/s for 10 s in a row the transfer is cut, partial kept
+HTTP_SPEED_SPAN = 5                # the seconds that speed is taken over: libcurl's own (above_floor)
 HTTP_ATTEMPTS = 2                  # TLS fingerprints; a 3rd only if both answered a plain 403
 BROWSER_STEP_SECONDS = 25          # the browser step: launch, load, settle; a second browser only when one fails to start
 READER_SECONDS = 12                # one remote reader (Firecrawl, Jina), connect included
@@ -191,7 +193,8 @@ IMPERSONATIONS = ("chrome151", "firefox135", "safari184", "chrome124")   # HTTP_
 IMPERSONATIONS_MAC = ("safari184", "chrome151_macos", "firefox135", "chrome124")
 # curl_cffi's streamed request before 0.15 (0.12-0.14; 0.13 is the newest for Python 3.9) hands the transfer to its
 # pool and then adds a callback to it: a transfer that had ended by then ran the callback in the read's own thread,
-# which waited there for itself, for good (KNOWN-ISSUES 411). Such a curl_cffi is passed over (caps()).
+# which waited there for itself, for good. Such a curl_cffi is passed over (caps()).
+# Not a request without streaming for those: it keeps nothing of a slow or broken transfer and cannot --download.
 CFFI_STREAMS_FROM = (0, 15)
 CFFI_UNKNOWN = "(its version unknown)"      # what the answers name a curl_cffi by whose version nothing tells
 
@@ -200,8 +203,8 @@ def dist_version(mod):
     """The version of the package `import mod` loads, as the metadata beside it names it: a .dist-info's name, an
     .egg-info's (a setup.py install), or the Version in the PKG-INFO or METADATA of one whose name has none (a source
     tree's, `pip install -e`). Where two stand there, the lower: a stale one an interrupted upgrade left - a folder
-    lists them in its file system's order, NTFS sorted and ext4 by its hash, and the first one listed decided (the
-    0.5.3 candidate's review, M1). "" where none says. 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13,
+    lists them in its file system's order, NTFS sorted and ext4 by its hash, and the first one listed decided.
+    "" where none says. 0.7 ms - importlib.metadata costs 60 ms on Windows' Python 3.13,
     and reads the first one listed."""
     try:
         import importlib.util as u
@@ -251,9 +254,9 @@ def older_than(version, floor):
 
 def cffi_gate():
     """(usable, what the answers name it by when it is passed over) of the curl_cffi `import curl_cffi` loads: one
-    older than CFFI_STREAMS_FROM is passed over (KNOWN-ISSUES 411), and one whose version no metadata beside it tells
+    older than CFFI_STREAMS_FROM is passed over, and one whose version no metadata beside it tells
     too (CFFI_UNKNOWN) - curl_cffi's own __version__ is importlib.metadata's, so an importable one without its own is
-    no install whose version a read can vouch for (the 0.5.3 candidate's review, M1)."""
+    no install whose version a read can vouch for."""
     v = dist_version("curl_cffi")
     if not v or older_than(v, CFFI_STREAMS_FROM):
         return False, v or CFFI_UNKNOWN
@@ -308,7 +311,7 @@ SKIP = engines.SKIP           # READ_PAGE_SKIP: one set, shared with the extract
 # page often carries a menu: Tweakers 62 words, Taobao 123, Almasry Alyoum 173 of the probes).
 NOTFOUND_MARKERS = ("page not found", "not found", "404", "does not exist", "no longer available",
                     # a work its author took down: Nexus Mods' "The mod you were looking for was removed by its author",
-                    # 29 words (2026-11-29, STRESS-FINDINGS 24). English only, the one seen, and a marker: a short thread
+                    # 29 words (2026-11-29). English only, the one seen, and a marker: a short thread
                     # whose first lines say a reply was removed by its author is a page. Of 1 955 saved reads of the
                     # bench, the corpora and the stress rounds only the Nexus page says one
                     "removed by its author", "removed by the author", "deleted by its author", "deleted by the author")
@@ -470,10 +473,9 @@ _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿]")
 
 
 # a typographic apostrophe or quote is the ASCII one: the phrases are written with ', and titles and defuddle's and
-# trafilatura's texts carry ’ (html2text's too since row 434) - "We can’t find that page." was no soft 404, a title
-# "Verify you’re human" no wall (the review of 0.5.4's fourth part, m1)
+# trafilatura's texts carry ’ (html2text's too) - "We can’t find that page." was no soft 404, a title
+# "Verify you’re human" no wall
 # ... and the hyphen U+2010 and its non-breaking form U+2011 the ASCII "-" of "connectez-vous" and "404-fehler"
-# (the part-5 review of 0.5.4, D2)
 _QUOTES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "“": '"', "”": '"', "\u2010": "-", "\u2011": "-"})
 
 
@@ -543,11 +545,11 @@ def reader_says_gone(ext, notices, mark):
     """The marker by which a reader's copy says the page is not there ("" when it does not): its own title, first
     heading or lead, as a page is judged (soft_404_marker on text_page), or the server's own notice standing as a line
     of its own - a notice of a sentence also inside a short line. Jina's copy of Nexus Mods' removed mod was the
-    server's "The mod you were looking for was removed by its author" under the site's menus, 1 433 words
-    (STRESS-FINDINGS 24); a marker anywhere in the copy dropped a real article that said the leak "was not found until
-    the third beta", or gave a phone number with a 404 in it (the review of 0.5.2, I2). Not a line of a code block, nor
+    server's "The mod you were looking for was removed by its author" under the site's menus, 1 433 words;
+    a marker anywhere in the copy dropped a real article that said the leak "was not found until
+    the third beta", or gave a phone number with a 404 in it. Not a line of a code block, nor
     a heading after the copy's first: an article's section `## 404` under a stub titled "Error 404", or a command's
-    output `Not found` under one titled "Not Found", read not_found (the review of the 0.5.2 fixes, M1)."""
+    output `Not found` under one titled "Not Found", read not_found."""
     r_title, r_head, r_text = text_page(ext)
     said = soft_404_marker(r_title, r_head, r_text, words_of(ext))
     if said or not notices:
@@ -588,7 +590,7 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
     """Why this page is a wall ("" when it is not): what the server says without
     words first (a header, a challenge in the markup), then a phrase where a wall puts it. A 5xx answer's weak phrases
     ("Something went wrong", "Please wait") are the server's own error words, no wall's: a 500 so worded read
-    `blocked` and its advice offered a reader, not "Retry later" (KNOWN-ISSUES 426); a header, the markup or a strong
+    `blocked` and its advice offered a reader, not "Retry later"; a header, the markup or a strong
     phrase still make a 5xx a wall (Cloudflare's 503 "Just a moment..." has its markup, a "Checking your browser")."""
     h = {str(k).lower(): str(v or "").lower() for k, v in (headers or {}).items()}
     for name, value in WALL_HEADERS:
@@ -602,7 +604,7 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
     t, hd = fold(title), fold(heading)
     first, body = fold((text or "")[:200]), fold((text or "")[:2000])
 
-    def said(p):           # the page's own words where it said it, else the phrase - in quotes (KNOWN-ISSUES 446)
+    def said(p):           # the page's own words where it said it, else the phrase - quoted: not the skill's words
         return answer.page_words(next((x.strip() for x in (title, heading) if x and p in fold(x)), p)[:80])
 
     for p in _WALL_STRONG:
@@ -679,8 +681,8 @@ def write_text(path, text):
 def write_view(path, text):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
-    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines; KNOWN-ISSUES 362) -
-    looked for once the long lines are cut, since a cut can start a line with one (the review of 0.5.2, I1)."""
+    page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines) -
+    looked for once the long lines are cut, since a cut can start a line with one."""
     write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
 
 
@@ -708,15 +710,14 @@ def write_bytes(path, data):
 
 def trace(event, **kw):
     """One event of the read: in the debug log with READ_PAGE_DEBUG (debuglog.py, whole values),
-    and one greppable line on stderr with READ_PAGE_TRACE=1 (RP_LOG event=<name> k=v k=v)."""
-    if debuglog.enabled():
-        debuglog.log("event", name=str(event), **{k: (debuglog.mask_url(v) if k in ("url", "target", "final") else v)
-                                                  for k, v in kw.items()})
+    and one greppable line on stderr with READ_PAGE_TRACE=1 (RP_LOG event=<name> k=v k=v). An address is masked in
+    both (debuglog.mask)."""
+    debuglog.log("event", name=str(event), **kw)
     if not os.environ.get("READ_PAGE_TRACE"):
         return
     parts = ["RP_LOG", "event=" + str(event)]
     for k, v in kw.items():
-        s = str(v).replace("\n", " ").replace("\t", " ")[:120]
+        s = debuglog.mask(v).replace("\n", " ").replace("\t", " ")[:120]
         parts.append("%s=%s" % (k, s))
     sys.stderr.write(" ".join(parts) + "\n")
     sys.stderr.flush()
@@ -758,6 +759,8 @@ def cache_root():
     """
     base = os.environ.get("READ_PAGE_CACHE")
     if base:
+        if not os.path.isabs(base):
+            base = os.path.abspath(base)      # a program of PATH does not work in our current folder (run_tool)
         os.makedirs(base, mode=0o700, exist_ok=True)
         return base
     return _own_root()
@@ -928,8 +931,8 @@ def narrow_paths(ins, outs=()):
 def lib_paths(ins, outs=()):
     """narrow_paths for a library that takes a path as UTF-8 - PyMuPDF, and our readers' processes, which get it in
     JSON: under a POSIX locale of another code set (LC_ALL=zh_CN.GBK) a name outside ASCII is that code set's bytes,
-    which such a library cannot open (PyMuPDF: "Failed to open file", in Python's UTF-8 mode or not; KNOWN-ISSUES
-    175). Such an input is linked or copied under a name of ours into a folder whose path is ASCII; anywhere else -
+    which such a library cannot open (PyMuPDF: "Failed to open file", in Python's UTF-8 mode or not).
+    Such an input is linked or copied under a name of ours into a folder whose path is ASCII; anywhere else -
     Windows, a UTF-8 locale - nothing changes."""
     return _staged(ins, outs, ownenv.utf8_clean)
 
@@ -992,8 +995,9 @@ def _staged(ins, outs, fits):
     return new_ins, new_outs, done
 
 
-def run_tool(cmd, timeout=120):
-    """Run a converter. On Windows a .cmd/.bat needs cmd.exe (its arguments quoted for cmd, cmd_line); a
+def run_tool(cmd, timeout=120, cwd=None):
+    """Run a program found on PATH, its paths absolute: it works in `cwd`, else in a folder that holds nobody's settings
+    (ownenv.still_folder), never in the caller's. On Windows a .cmd/.bat needs cmd.exe (its arguments quoted for cmd, cmd_line); a
     real program gets an argv list, so a path with a quote or an ampersand can never become part of a
     command line."""
     first = str(cmd[0]).lower()
@@ -1001,12 +1005,13 @@ def run_tool(cmd, timeout=120):
         line = cmd_line(cmd)
         if line is None:
             return -1, b"", b"an argument cmd.exe cannot be given safely (a %, a quote or a line break)"
-        return run(line, timeout=timeout, shell=True)
-    return run([str(x) for x in cmd], timeout=timeout)
+        return run(line, timeout=timeout, shell=True, cwd=cwd or ownenv.still_folder())
+    return run([str(x) for x in cmd], timeout=timeout, cwd=cwd or ownenv.still_folder())
 
 
 def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None):
-    """Run a command; never raise on a non-zero exit.
+    """Run a command: (rc, stdout, stderr), both in bytes; never raise on a non-zero exit. An rc of -1: it timed out, or
+    was not started, and then stderr says why.
 
     The timeout has to bound the call for real: a browser or a converter that spawns children
     keeps the output pipe open, so `subprocess.run(timeout=)` can wait far past the timeout while
@@ -1054,7 +1059,7 @@ def kill_tree(p):
     """Kill the process and everything it started."""
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)],
+            subprocess.run([ownenv.system_program("taskkill.exe"), "/F", "/T", "/PID", str(p.pid)],
                            capture_output=True, timeout=10)
         else:
             os.killpg(os.getpgid(p.pid), 9)
@@ -1079,7 +1084,7 @@ def which(name):
 
 
 def _which(name):
-    p = shutil.which(name)
+    p = ownenv.find_program(name)
     if p and not foreign_binary(p):
         return p
     if p:
@@ -1101,11 +1106,12 @@ def _which(name):
     for d in dirs:
         for ext in exts:
             c = os.path.join(d, name + ext)
-            if d and os.path.isfile(c):
+            if os.path.isabs(d) and os.path.isfile(c):       # relative: a variable of the profile's is not set
                 return c
     return None
 
 
+# not Firefox or Safari: they dump no DOM in headless
 def browsers():
     """Every Chromium-family browser on this machine, in the order we would try them.
 
@@ -1118,7 +1124,7 @@ def browsers():
     out, seen = [], set()
 
     def add(name, path=None, channel=None, kind="path"):
-        if not path or not os.path.exists(path) or (kind == "path" and not os.path.isfile(path)):
+        if not path or not os.path.isabs(path) or not os.path.exists(path) or (kind == "path" and not os.path.isfile(path)):
             return
         if foreign_binary(path):
             return
@@ -1134,7 +1140,7 @@ def browsers():
 
     env = os.environ.get("READ_PAGE_CHROME")
     if env and os.path.isfile(env):
-        add("env", path=env)
+        add("env", path=os.path.abspath(env))
 
     if os.name == "nt":
         pf = os.environ.get("PROGRAMFILES", r"C:\Program Files")
@@ -1169,12 +1175,12 @@ def browsers():
         add("chrome-beta", mac("Google Chrome Beta"), channel="chrome-beta")
         add("chrome-canary", mac("Google Chrome Canary"), channel="chrome-canary")
     else:
-        add("chrome", first(shutil.which("google-chrome"), shutil.which("google-chrome-stable"),
+        add("chrome", first(ownenv.find_program("google-chrome"), ownenv.find_program("google-chrome-stable"),
                             "/opt/google/chrome/chrome"), channel="chrome")
-        add("edge", first(shutil.which("microsoft-edge"), shutil.which("microsoft-edge-stable"),
+        add("edge", first(ownenv.find_program("microsoft-edge"), ownenv.find_program("microsoft-edge-stable"),
                           "/opt/microsoft/msedge/msedge"), channel="msedge")
         for n in ("chromium", "chromium-browser", "brave-browser", "vivaldi", "opera", "yandex-browser"):
-            add(n, shutil.which(n))
+            add(n, ownenv.find_program(n))
         for n, p in (("chromium-snap", "/snap/bin/chromium"),
                      ("chrome-flatpak", "/var/lib/flatpak/exports/bin/com.google.Chrome"),
                      ("chromium-flatpak", "/var/lib/flatpak/exports/bin/org.chromium.Chromium")):
@@ -1265,7 +1271,7 @@ def _caps_key(d):
     import sysconfig
     parts = [sys.executable, sys.version, os.environ.get("PATH", ""), os.environ.get("PATHEXT", ""),
              os.environ.get("TESSDATA_PREFIX", ""), os.environ.get("READ_PAGE_OCR_LANGS", ""),
-             os.environ.get("READ_PAGE_SKIP", "")]
+             os.environ.get("READ_PAGE_SKIP", ""), "find_program"]      # the last: how a program is looked for
     dirs = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
     paths = sysconfig.get_paths()
     dirs += [paths.get("purelib") or "", paths.get("platlib") or ""]
@@ -1308,7 +1314,7 @@ def _caps_now():
     if libs["curl_cffi"]:
         ok, said = cffi_gate()
         if not ok:
-            libs["curl_cffi"] = False     # the HTTP step reads as without it (KNOWN-ISSUES 411)
+            libs["curl_cffi"] = False     # the HTTP step reads as without it
             passed["curl_cffi"] = said
     ocr_error = ""
     if libs["tesserocr"]:
@@ -1369,7 +1375,7 @@ def setup_rows(c):
     else:
         bfix = ""
     extractors = bool(cli.get("defuddle") or libs.get("trafilatura") or libs.get("readability"))
-    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use
     rows = [
         ("curl", bool(cli.get("curl")), os_install("curl"),
          "the last-resort fetch when nothing else answers"),
@@ -1534,27 +1540,36 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
             except OSError:
                 continue
         trace("cache.prune", dir=pages_root, keep_hours=keep)
-        drop_old_picture_stores()
+        prune_jars()
         prune_stages(os.path.join(cache_root(), "tmp"))      # what a killed read left staged
     except Exception as _dbg_e:                                          # noqa: BLE001
         debuglog.exc("cache prune", _dbg_e)
 
 
-def drop_old_picture_stores():
-    """0.4 kept every site's pictures for 7 days in hosts/<host>/assets. Pages share pictures by
-    hard links now, so an old store is only disk space; the host folder stays, it
-    holds the cookies."""
+JAR_FILES = re.compile(r"cookies\.(?:lock|json(?:\.\d+\.\d+\.tmp)?)$")      # _jar_write()'s, and the lock
+
+
+def prune_jars():
+    """Delete the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
+    none, and it is to be none on the disk too. A folder is a host's when its name is host_dir()'s and it holds the jar's files
+    alone: READ_PAGE_CACHE may name a folder of the user's, with a `hosts` of its own."""
     root = os.path.join(cache_root(), "hosts")
     try:
         names = os.listdir(root)
     except OSError:
         return
     for name in names:
-        shutil.rmtree(os.path.join(root, name, "assets"), ignore_errors=True)
+        d = os.path.join(root, name)
         try:
-            os.unlink(os.path.join(root, name, "assets.json"))
+            inside = os.listdir(d)
+            if not re.match(r"[0-9a-f]{16}$", name) or any(not JAR_FILES.match(x) for x in inside):
+                continue
+            # the newest of its files: a jar being written now has a new lock or a new temporary file beside it
+            newest = max([os.path.getmtime(os.path.join(d, x)) for x in inside] or [os.path.getmtime(d)])
         except OSError:
-            pass
+            continue
+        if now() - newest > COOKIE_TTL:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def mode_key(allow_external=False, alternate=False, download=False, shots=0):
@@ -1568,20 +1583,27 @@ def mode_key(allow_external=False, alternate=False, download=False, shots=0):
                             "d" if download else "-", "s%d" % shots if shots else "-")
 
 
+_ESCAPES = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
+
+
+def address_key(url):
+    """The address as a server is asked for it, its escapes in one case: the same for `/wiki/%e5%af%9b` and `/wiki/寛`,
+    which are one request. What only looks alike stays apart, for a server may tell it apart: `%2F` and `/`, `%3F` and
+    `?`, `+` and `%20` in a query."""
+    return _ESCAPES.sub(lambda m: m.group(0).upper(), intl.iri_to_uri(url))
+
+
 def page_dir(url):
     """pages/<host>-<key>: the pages of one site are found by their name, so a
-    picture one of them downloaded is linked, not fetched again."""
-    key = hashlib.sha1((url + "|" + str(BUILD)).encode()).hexdigest()[:16]
+    picture one of them downloaded is linked, not fetched again. An address and its own IRI are one page
+    (address_key), so the command under next: may name either."""
+    key = hashlib.sha1((address_key(url) + "|" + str(BUILD)).encode()).hexdigest()[:16]
     return os.path.join(cache_root(), "pages", pictures.folder_prefix(host_of(url)) + "-" + key)
 
 
-# outline.tsv and parts/ are 0.4 files: no longer written, still ours to clear from an old folder
-ARTEFACTS = ("content.md", "page.md", "manifest.json", "outline.tsv", "img", "parts", "shots",
-             "cookies.jar")
-
-
 def prune_unreferenced(workdir, manifest):
-    """After a re-read: delete our own files that the new manifest no longer references."""
+    """After a re-read: delete our own files that the new manifest no longer references. By the look of a name, so only
+    in a page's folder of the cache, where every file is a read's: `workdir` is never a folder of the user's."""
     keep = {"manifest.json", "content.md", "page.md"}
     for p in (manifest.get("files") or {}).values():
         # a list too: a scan's pages (page-01.png ...) went at every read of a file on this machine, which is a
@@ -1594,31 +1616,49 @@ def prune_unreferenced(workdir, manifest):
             keep.add(e["file"].replace("/", os.sep))
     for name in os.listdir(workdir):
         p = os.path.join(workdir, name)
-        # never guess by a `raw.*` mask: a user's own raw.txt is not ours to delete
-        ours = (name.startswith("page-") or name in ("outline.tsv", "_pdf.txt", "_doc.md")
-                or name.endswith(".part"))
+        ours = name.startswith("page-") or name in ("_pdf.txt", "_doc.md")
         if os.path.isfile(p) and ours and name not in keep and within(workdir, p):
             try:
                 os.unlink(p)
             except OSError:
                 pass
-    for sub in ("img", "parts"):
-        d = os.path.join(workdir, sub)
-        if not os.path.isdir(d):
-            continue
-        for name in os.listdir(d):
-            rel = (sub + "/" + name).replace("/", os.sep)
-            if rel in keep:
-                continue
+    img = os.path.join(workdir, "img")
+    for name in (os.listdir(img) if os.path.isdir(img) else []):
+        p = os.path.join(img, name)
+        # a .part is another read's at work, or dead_parts()' to take
+        if (os.path.join("img", name) not in keep and not name.endswith(".part")
+                and os.path.isfile(p) and within(workdir, p)):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
+
+_PART_PID = re.compile(r"\.(\d+)\.part$")
+
+
+def part_name(dest):
+    """The name a file of a page's folder has while it is written: it carries this process, so that a second read of
+    the page tells a file at work from a dead read's (dead_parts)."""
+    return "%s.%d.part" % (dest, os.getpid())
+
+
+def dead_parts(workdir):
+    """Delete what reads that were killed left half written in a page's folder. Two reads of one page can meet - one
+    that waited PAGE_LOCK_SECONDS goes on without the lock -, so a living process's file stays."""
+    for sub in ("", "img"):
+        d = os.path.join(workdir, sub) if sub else workdir
+        for name in (os.listdir(d) if os.path.isdir(d) else []):
+            m = _PART_PID.search(name)
             p = os.path.join(d, name)
-            if os.path.isfile(p) and within(workdir, p):
+            if name.endswith(".part") and within(workdir, p) and not (m and hostmem.alive(int(m.group(1)))):
                 try:
                     os.unlink(p)
                 except OSError:
                     pass
 
 
-PAGE_LOCK_SECONDS = 150    # the worst read is ~115 s; a second call for the same page waits for it
+PAGE_LOCK_SECONDS = 150    # above a read's 55 s (--download has no deadline): a second call for the page waits for it
 
 
 @contextlib.contextmanager
@@ -1698,44 +1738,6 @@ def within(root, path):
         return False
 
 
-def reset_dir(workdir):
-    """--refresh: the old answer must not survive, pictures included.
-
-    Only files this skill wrote are removed. A previous manifest names them; without one, only
-    the well-known artefact names go. `--dir` may point at a real folder with the user's own
-    `raw.txt` in it - that file is not ours and stays.
-    """
-    ours = set()
-    try:
-        old = json.load(open(os.path.join(workdir, "manifest.json"), encoding="utf-8"))
-        for p in (old.get("files") or {}).values():
-            if isinstance(p, str):
-                ours.add(os.path.basename(p))
-        for e in (old.get("images") or []):
-            if isinstance(e, dict) and e.get("file"):
-                ours.add(os.path.basename(e["file"]))
-        if isinstance(old.get("_raw_name"), str):
-            ours.add(os.path.basename(old["_raw_name"]))
-    except Exception:                                          # noqa: BLE001
-        pass
-    for name in ARTEFACTS:
-        p = os.path.join(workdir, name)
-        if os.path.isdir(p):
-            shutil.rmtree(p, ignore_errors=True)
-        elif os.path.exists(p):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
-    for name in list(ours) + ["_pdf.txt", "_doc.md"]:
-        p = os.path.join(workdir, name)
-        if os.path.isfile(p) and within(workdir, p):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
-
-
 # what a repeat within 15 minutes may be served from the cache: real answers only. A network
 # failure, a wall (often a rate limit), an error page or a stub may be gone a minute later
 CACHED_STATUSES = ("ok", "media_only", "not_found", "login_required")
@@ -1771,6 +1773,11 @@ def cached(url, refresh):
         return None
 
 
+def asked_as(manifest, url):
+    """A saved copy found under another spelling of its address (page_dir): `url.requested` is what this call asked."""
+    manifest["url"] = dict(manifest.get("url") or {}, requested=url)
+
+
 def stamp_read(manifest):
     """The 15 minutes count from the read or a 304, not from the last time a copy was shown: a
     cached answer, a --from block or a picture top-up must not keep an old copy fresh forever."""
@@ -1780,51 +1787,23 @@ def stamp_read(manifest):
 
 def store_cache(workdir, manifest, url):
     """Keep the artifacts for 15 minutes so a follow-up call (another question) is free."""
-    asked_into(manifest)                    # whoever got the address is in the copy kept too (KNOWN-ISSUES 448)
-    d = page_dir(url)
+    asked_into(manifest)                    # whoever got the address is in the copy kept too
     try:
-        os.makedirs(d, exist_ok=True)
-        prune_cache(os.path.dirname(d))
-        same = os.path.normcase(os.path.abspath(workdir)) == os.path.normcase(os.path.abspath(d))
+        os.makedirs(workdir, exist_ok=True)
+        prune_cache(os.path.dirname(workdir))
         rel = {}
         for k, p in (manifest.get("files") or {}).items():
             if isinstance(p, list):
                 # a list - a scan's pages, the screenshots in shots/ - each by its place in the folder (the list
                 # stopped the whole step with a TypeError: nothing was kept)
-                kept = []
-                for x in p:
-                    r = _cache_rel(workdir, x)
-                    if r and not same:
-                        os.makedirs(os.path.dirname(os.path.join(d, r)), exist_ok=True)
-                        shutil.copyfile(x, os.path.join(d, r))
-                    if r:
-                        kept.append(r)
-                rel[k] = kept
-                continue
-            if p and os.path.isfile(p):
-                base = os.path.basename(p)
-                if not same:
-                    shutil.copyfile(p, os.path.join(d, base))
-                rel[k] = base
-        img = os.path.join(workdir, "img")
-        if os.path.isdir(img) and not same:
-            # hardlink when the cache and the workdir share a volume: a picture-heavy page copies
-            # tens of megabytes, and the copy alone was 3-4 s of the answer (tomsguide, 30.10)
-            dest = os.path.join(d, "img")
-            os.makedirs(dest, exist_ok=True)
-            for name in os.listdir(img):
-                src_p, dst_p = os.path.join(img, name), os.path.join(dest, name)
-                if os.path.exists(dst_p):
-                    continue
-                try:
-                    os.link(src_p, dst_p)
-                except OSError:
-                    shutil.copyfile(src_p, dst_p)
+                rel[k] = [r for r in (_cache_rel(workdir, x) for x in p) if r]
+            elif p and os.path.isfile(p):
+                rel[k] = os.path.basename(p)
         manifest["_files"] = rel
         manifest["_raw_name"] = rel.get("raw", "raw.bin")
         stamp_read(manifest)
-        write_manifest(os.path.join(d, "manifest.json"), manifest)
-        store_final(d, manifest, url)
+        write_manifest(os.path.join(workdir, "manifest.json"), manifest)
+        store_final(workdir, manifest, url)
     except Exception as _dbg_e:                                         # noqa: BLE001
         debuglog.exc("cache write", _dbg_e)
 
@@ -1832,18 +1811,19 @@ def store_cache(workdir, manifest, url):
 def store_final(d, manifest, url):
     """The saved copy once more under the address its redirects ended on, its files linked: a read of that address,
     and a continuation, find it. neon.com's free-tier went to /plans, and a continuation of /plans read the page again
-    ("no saved copy", STRESS-FINDINGS 29). Not over a fresh copy of that address's own, not for a failure, and not
-    for a redirect to the home page, whose advice is the address asked's (row 260). Only the server's own answer there
+    ("no saved copy"). Not over a fresh copy of that address's own, not for a failure, and not
+    for a redirect to the home page, whose advice is the address asked's. Only the server's own answer there
     to this skill's request (`_text_url`), its redirects' or a meta refresh's - never a reader's or the archive's copy
     of the address asked, nor the browser's page, which may be anyone's: a page that redirected this skill's own
     request to a bank's page that refuses bots, and answered Jina with its own text, had that text served as the
-    bank's, `from cache`, for 15 minutes (the review of 0.5.2, C1). Where the browser landed its page's script said:
-    history.replaceState named any address of its site, a navigation once the DOM was taken any address at all (the
-    review of the 0.5.2 fixes, C1), and a meta refresh in a comment, which only the HTTP tier followed, made the
-    server's redirects end there too (the round-2 review, C1)."""
+    bank's, `from cache`, for 15 minutes. Where the browser landed its page's script said:
+    history.replaceState named any address of its site, a navigation once the DOM was taken any address at all,
+    and a meta refresh in a comment, which only the HTTP tier followed, made the
+    server's redirects end there too."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
-            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
+            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final
+            or (manifest.get("signals") or {}).get("tls")):          # who sent the read there is not known
         return
     d2 = page_dir(final)
     if os.path.normcase(os.path.abspath(d2)) == os.path.normcase(os.path.abspath(d)):
@@ -1866,7 +1846,7 @@ def store_final(d, manifest, url):
                 os.unlink(dst)                   # that address's own stale copy, the cache's file
             if not (rel.startswith("img" + os.sep) or (media and rel == media)):
                 # the texts and the raw file are written in place by the next read of either address: a link made a
-                # --refresh of the one rewrite the other's under its old manifest (the review of 0.5.2, M1). Pictures
+                # --refresh of the one rewrite the other's under its old manifest. Pictures
                 # go through a temporary name and os.replace, and a media file is the response itself: those stay links
                 shutil.copyfile(src, dst)
                 continue
@@ -1905,16 +1885,37 @@ def moved_files(files, src, dst):
 
 
 _COOKIE_STATS = {"sent": 0, "stored": 0}       # per run, reported as signals.cookies
-# per run: what each host's cookies were before this read touched them ("before": the names, by
-# the host a request went to; "disk": the jar's entries - value, expiry -, by the host whose jar it
-# is), the names this read stored that were not there ("new") and every name it stored ("set").
+# per run, by the host whose jar it is: the entries this read found there ("old": other reads', {(host, name): entry}),
+# which of them it sent ("sent"), what it stored itself ("set": {host: {name: entry}}) and what stood there under
+# those names, not its own ("under"). Every comparison is by value: MCP runs four reads at once on one jar, and what
+# another read has stored meanwhile is neither deleted nor overwritten.
+# "alone": the site is being asked without the old ones (without_old_cookies); "opened": by which means ("http",
+# "browser") a page so asked was no wall; "anew": by which it was asked so at all.
 # A wall's own cookies are not a session: they are neither kept nor blamed (drop_wall_cookies).
-_COOKIE_RUN = {"before": {}, "disk": {}, "new": {}, "set": {}}
+_COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False, "opened": set(),
+               "anew": set()}
+_COOKIE_LOCK = threading.RLock()
 
 
 def _cookie_run_reset():
-    for part in _COOKIE_RUN.values():
-        part.clear()
+    for k in ("old", "sent", "set", "under", "opened", "anew"):
+        _COOKIE_RUN[k].clear()
+    _COOKIE_RUN["alone"] = False
+
+
+def _own_cookie(host, name, e):
+    """Whether this entry of a host's jar is what this read stored there."""
+    mine = (_COOKIE_RUN["set"].get(host) or {}).get(name)
+    return bool(mine and e and mine.get("v") and mine["v"] == e.get("v"))
+
+
+def cookies_sent(jar):
+    """Note a request's cookies: that some went, and which of them were an earlier read's. Returns how many of those."""
+    _COOKIE_STATS["sent"] += 1
+    old = {(e.get("h") or "", name) for name, e in jar.items()
+           if (_COOKIE_RUN["old"].get((e.get("h") or "", name)) or {}).get("v") == e.get("v")}
+    _COOKIE_RUN["sent"].update(old)
+    return len(old)
 
 
 def host_of(url):
@@ -1931,11 +1932,6 @@ def host_dir(url):
     return os.path.join(cache_root(), "hosts", hashlib.sha1(host.encode()).hexdigest()[:16])
 
 
-def cookie_paths(url):
-    d = host_dir(url)
-    return os.path.join(d, "cookies.json"), os.path.join(d, "cookies.txt")
-
-
 def _host_chain(host):
     """The host and its parents, down to two labels. A cookie may be set one level up."""
     parts = [p for p in (host or "").split(".") if p]
@@ -1949,6 +1945,12 @@ def _domain_ok(host, dom):
     if not dom:
         return True
     return host == dom or host.endswith("." + dom)
+
+
+def _goes_to(host, e):
+    """Whether a jar's entry goes to this host: one that named a Domain also to its subdomains, one that named none
+    only to the host that set it."""
+    return _domain_ok(host, e["d"]) if e.get("d") else host == (e.get("h") or host)
 
 
 def _jar_read(host):
@@ -1990,27 +1992,42 @@ def _jar_write(host, jar):
         pass
 
 
+_STRANGER = threading.local()
+
+
+@contextlib.contextmanager
+def no_session(on=True):
+    """While it lasts (if `on`), this thread's requests take no stored cookie along and keep none they get: for an address
+    named by a server whose certificate was not accepted (signals.tls), which may name one where it listens itself.
+    From hop to hop of one request curl_cffi alone still carries what was set: plain curl and urllib have only the jar."""
+    before, _STRANGER.on = getattr(_STRANGER, "on", False), bool(on) or getattr(_STRANGER, "on", False)
+    try:
+        yield
+    finally:
+        _STRANGER.on = before
+
+
 def load_cookies(url):
-    """Every cookie that applies to this host: its own plus the ones set higher up."""
+    """Every cookie that applies to this host: its own plus the ones set higher up. Once the site is asked without the
+    old ones, only what this read got since."""
+    if getattr(_STRANGER, "on", False):
+        return {}
     host = host_of(url)
     jar = {}
     for h in _host_chain(host):
         for name, e in _jar_read(h).items():
-            if _domain_ok(host, e["d"] or e["h"]):
+            if _goes_to(host, e) and not (_COOKIE_RUN["alone"] and not _own_cookie(h, name, e)):
                 jar[name] = e
     out = {k: e for k, e in jar.items() if e["v"] and not (e["e"] and e["e"] < now())}
-    if host not in _COOKIE_RUN["before"]:
-        # the first look of this read at the host: what it holds from earlier reads
-        mine = set()
-        for h in _host_chain(host):
-            mine |= _COOKIE_RUN["new"].get(h, set())
-        _COOKIE_RUN["before"][host] = set(out) - mine
+    for name, e in out.items():
+        if not _own_cookie(e["h"], name, e):
+            _COOKIE_RUN["old"][(e["h"], name)] = dict(e)
     return out
 
 
 def had_session():
     """This read sent cookies that an earlier read had stored (not the ones it got on the way)."""
-    return any(_COOKIE_RUN["before"].values())
+    return bool(_COOKIE_RUN["sent"])
 
 
 def save_cookies(url, jar, set_from=None):
@@ -2020,7 +2037,7 @@ def save_cookies(url, jar, set_from=None):
     the names we have are replaced.
     """
     host = host_of(set_from or url)
-    if not host or not jar:
+    if not host or not jar or getattr(_STRANGER, "on", False):
         return
     try:
         os.makedirs(host_dir(host), exist_ok=True)
@@ -2031,12 +2048,13 @@ def save_cookies(url, jar, set_from=None):
     # 10 s: four processes saving 30 cookies each on two slow cores queued past 5 s
     with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
         disk = _jar_read(host)
-        # the jar's entries before this read's first save: a wall that re-sets or expires one of
+        # what stood under these names and was not this read's: a wall that re-sets or expires one of
         # them is undone (drop_wall_cookies), not only a name it brought
-        old = _COOKIE_RUN["disk"].setdefault(host, {k: dict(e) for k, e in disk.items()})
-        _COOKIE_RUN["new"].setdefault(host, set()).update(n for n in jar if n not in old)
-        _COOKIE_RUN["set"].setdefault(host, set()).update(jar)
+        mine, under = _COOKIE_RUN["set"].setdefault(host, {}), _COOKIE_RUN["under"].setdefault(host, {})
         for name, e in jar.items():
+            if name in disk and not _own_cookie(host, name, disk[name]):
+                under[name] = dict(disk[name])
+            mine[name] = dict(e)
             if not e.get("v") or (e.get("e") and e["e"] < now()):
                 disk.pop(name, None)
             else:
@@ -2050,33 +2068,76 @@ def save_cookies(url, jar, set_from=None):
 
 def drop_wall_cookies():
     """A read that ended at a wall keeps none of the cookies it got there: a challenge's own
-    cookie is no session, and on the next read it looked like a stale one (the advice said
-    --clear-cookies on 9 of 11 walled reads in a measured run, 2026-11-19). What the jars held before
+    cookie is no session, and on the next read it would look like a stale one (9 of 11 walled reads in a measured
+    run, 2026-11-19). What the jars held before
     stays as it was - its values too: a wall that re-set the session's own cookie (sid=good to
     sid=anon; Cloudflare's __cf_bm comes with every answer) or expired it had the last word
-    (2026-11-21). Only the names this read set are put back; another read's are left alone."""
-    for host, names in list(_COOKIE_RUN["set"].items()):
-        if not names:
-            continue
-        before = _COOKIE_RUN["disk"].get(host) or {}
+    (2026-11-21). Only what this read wrote is put back, and only where it still stands as written: another read's
+    is left alone."""
+    for host, mine in list(_COOKIE_RUN["set"].items()):
+        under = _COOKIE_RUN["under"].get(host) or {}
         try:
             with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
                 disk = _jar_read(host)
                 live = dict(disk)
-                for k in names:
-                    if k in before:
-                        live[k] = dict(before[k])     # the session as it was before the wall
+                for k, e in mine.items():
+                    # an entry it expired is one that is not there
+                    if k in disk and not _own_cookie(host, k, disk[k]) or k not in disk and e.get("v"):
+                        continue
+                    if k in under:
+                        live[k] = dict(under[k])      # the session as it was before the wall
                     else:
                         live.pop(k, None)             # the wall's own
-                if live == disk:
-                    continue
-                if live:
-                    _jar_write(host, live)
-                else:
-                    os.unlink(os.path.join(host_dir(host), "cookies.json"))
+                _jar_keep(host, disk, live)
         except Exception as _dbg_e:                                         # noqa: BLE001
             debuglog.exc("cookies: a wall's own dropped", _dbg_e)
+    _COOKIE_RUN["set"].clear()
+    _COOKIE_RUN["under"].clear()
     _COOKIE_STATS["stored"] = 0
+
+
+def _jar_keep(host, disk, live):
+    """`live` instead of `disk` as the host's jar, no file for an empty one. Under the jar's lock."""
+    if live == disk:
+        return
+    if live:
+        _jar_write(host, live)
+    else:
+        os.unlink(os.path.join(host_dir(host), "cookies.json"))
+
+
+def without_old_cookies(why):
+    """From now on the site is asked as at a first visit: a wall, or a sign-in, met with an earlier read's cookies can
+    be their doing. They stay on the disk until it is known whether the page opens without them (settle_session); what
+    the wall set goes now."""
+    with _COOKIE_LOCK:
+        if not _COOKIE_RUN["alone"]:
+            trace("cookies.anew", why=why[:120])
+            drop_wall_cookies()
+            _COOKIE_RUN["alone"] = True
+
+
+def settle_session(means, walled=False):
+    """The read's last word on the site's cookies. `means`: how the page's own text came, "http" or "browser" ("": it
+    did not). Asked so without the old ones, the page opened: those that were sent are deleted. It did not - the other
+    means met the wall, or this one had the old ones - or the read ended at a wall: the jar is as the read found it."""
+    with _COOKIE_LOCK:
+        opened = means in _COOKIE_RUN["opened"]
+        alone, _COOKIE_RUN["alone"] = _COOKIE_RUN["alone"], False
+        if not (alone and opened):
+            if alone or walled:
+                drop_wall_cookies()
+            return
+        for host in {h for h, _ in _COOKIE_RUN["sent"]}:
+            try:
+                with file_lock(os.path.join(host_dir(host), "cookies.lock"), seconds=10.0):
+                    disk = _jar_read(host)
+                    _jar_keep(host, disk, {
+                        k: e for k, e in disk.items() if (host, k) not in _COOKIE_RUN["sent"]
+                        or _own_cookie(host, k, e) or e["v"] != _COOKIE_RUN["old"][(host, k)]["v"]})
+            except Exception as _dbg_e:                                     # noqa: BLE001
+                debuglog.exc("cookies: old ones dropped", _dbg_e)
+        _COOKIE_RUN["sent"].clear()
 
 
 def cookie_header(jar):
@@ -2086,10 +2147,10 @@ def cookie_header(jar):
 def cookies_for_url(url):
     """What we may send to this exact URL (host, path and scheme checked)."""
     p = urllib.parse.urlparse(url)
-    return cookies_for(load_cookies(url), (p.hostname or ""), p.path or "/", p.scheme or "https")
+    return cookies_for(load_cookies(url), host_of(url), p.path or "/", p.scheme or "https")
 
 
-def pw_cookies(url):
+def pw_cookies(url, jar=None):
     """The site's stored cookies in the shape Playwright wants.
 
     A cookie that carried a Domain attribute goes in as `domain`, a host-only cookie as `url`:
@@ -2101,7 +2162,7 @@ def pw_cookies(url):
     scheme = p.scheme or "https"
     netloc = p.netloc or host                     # keep the port: a cookie url must match it
     out = []
-    for name, e in (cookies_for_url(url) or {}).items():
+    for name, e in (cookies_for_url(url) if jar is None else jar).items():
         dom = (e.get("d") or "").lstrip(".")
         if not dom and not host:
             continue
@@ -2109,8 +2170,9 @@ def pw_cookies(url):
         ck = {"name": name, "value": e.get("v") or "",
               "secure": bool(e.get("s")), "httpOnly": False}
         if dom:
-            # a Domain cookie: Playwright needs domain *and* path, and no url
-            ck["domain"] = dom
+            # a Domain cookie: Playwright needs domain *and* path, and no url; without the dot it is the domain's own
+            # host's alone, and a page on a subdomain did not get it
+            ck["domain"] = "." + dom
             ck["path"] = e.get("p") or "/"
         else:
             # host-only: Playwright takes it as a url, and then refuses a separate path
@@ -2122,10 +2184,16 @@ def pw_cookies(url):
 
 
 def save_browser_cookies(ctx, url):
-    """Cookies the browser tier set go back into the same per-host jar as the HTTP tiers. A session cookie comes as
+    """Cookies the browser tier set go back into the same per-host jars as the HTTP tiers: those of the address asked and
+    of the page it landed on, each in its own host's jar. The other sites the page loads things from set theirs
+    too, and none of those is kept. A session cookie comes as
     `expires: -1` from Playwright: it is stored as the HTTP tier stores one, `e` 0 - it read as "already expired", so a
-    step a browser passes with a session cookie set by its script never reached the HTTP tier (KNOWN-ISSUES 427)."""
-    jar = {}
+    step a browser passes with a session cookie set by its script never reached the HTTP tier."""
+    jars, hosts = {}, [host_of(url)]
+    try:
+        hosts += [host_of(p.url) for p in list(getattr(ctx, "pages", None) or [])[:1]]
+    except Exception as _dbg_e:                                  # noqa: BLE001
+        debuglog.exc("cookies: where the browser landed", _dbg_e)
     try:
         for c in ctx.cookies() or []:
             if not c.get("name"):
@@ -2133,21 +2201,25 @@ def save_browser_cookies(ctx, url):
             exp = int(float(c.get("expires") or 0))
             if exp > 0 and exp < now():                # already expired: do not store it
                 continue
-            dom = str(c.get("domain") or "")
-            jar[c["name"]] = {"v": c.get("value") or "",
-                              "d": dom.lstrip(".") if dom.startswith(".") else "",
-                              "e": exp if exp > 0 else 0, "p": c.get("path") or "/",
-                              "s": bool(c.get("secure")), "h": host_of(url)}
+            dom = str(c.get("domain") or "").lower()
+            e = {"v": c.get("value") or "", "d": dom.lstrip(".") if dom.startswith(".") else "",
+                 "e": exp if exp > 0 else 0, "p": c.get("path") or "/", "s": bool(c.get("secure")),
+                 "h": dom.strip(".[]")}
+            host = next((h for h in hosts if h and _goes_to(h, e)), "")
+            # what the context was given of an earlier read's is no news, and may be what is being left out
+            if host and not any((_COOKIE_RUN["old"].get((h, c["name"])) or {}).get("v") == e["v"]
+                                for h in _host_chain(host)):
+                jars.setdefault(host, {})[c["name"]] = dict(e, h=host)
     except Exception as _dbg_e:                                  # noqa: BLE001
         debuglog.exc("cookies: browser jar", _dbg_e)
         return 0
-    if jar:
+    for host, jar in jars.items():
         try:
-            save_cookies(url, jar, set_from=url)
+            save_cookies("http://%s/" % ("[%s]" % host if ":" in host else host), jar)
         except Exception as _dbg_e:                              # noqa: BLE001
             debuglog.exc("cookies: browser save", _dbg_e)
             return 0
-    return len(jar)
+    return sum(len(jar) for jar in jars.values())
 
 
 def cookies_for(jar, host, path="/", scheme="https"):
@@ -2156,7 +2228,7 @@ def cookies_for(jar, host, path="/", scheme="https"):
     for k, e in (jar or {}).items():
         if not e.get("v"):
             continue
-        if not _domain_ok(host, e.get("d") or e.get("h") or ""):
+        if not _goes_to(host, e):
             continue
         if not _path_ok(path, e.get("p") or "/"):
             continue
@@ -2196,6 +2268,8 @@ def read_netscape(path, host):
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
+                if line.startswith("#HttpOnly_"):
+                    line = line[10:]                 # curl's mark of a cookie no script may see: most sessions
                 if line.startswith("#") or not line.strip():
                     continue
                 f = line.rstrip("\n").split("\t")
@@ -2211,15 +2285,37 @@ def read_netscape(path, host):
     return jar
 
 
-def clear_cookies(url):
-    """Forget this site: the host's jar and the jars of its parents that may cover it."""
-    host = host_of(url)
-    for h in _host_chain(host):
-        for p in cookie_paths("http://" + h + "/"):
-            try:
-                os.unlink(p)
-            except OSError:
-                pass
+def set_cookies(headers, url):
+    """What a server's Set-Cookie lines set, in the jar's shape, for urllib, which keeps no jar: by RFC 6265 as the
+    curl channels read them. An expired one comes with no value, which deletes the name (save_cookies)."""
+    host, jar = host_of(url), {}
+    path = urllib.parse.urlparse(url).path or "/"
+    for line in (headers.get_all("Set-Cookie") if headers is not None else None) or []:
+        pair, *rest = line.split(";")
+        name, eq, value = (x.strip() for x in pair.partition("="))
+        if not name or not eq or re.search(r"[\x00-\x1f\x7f]", line):
+            continue
+        attrs = {}
+        for x in rest:
+            k, _, v = x.partition("=")
+            attrs[k.strip().lower()] = v.strip()
+        dom = attrs.get("domain", "").lstrip(".").lower()
+        if dom and (not _domain_ok(host, dom) or "." not in dom and dom != host):
+            continue                                    # another site's name, or a whole zone's
+        expires = 0
+        try:
+            if re.match(r"-?\d+$", attrs.get("max-age", "")):
+                expires = int(now()) + int(attrs["max-age"]) if int(attrs["max-age"]) > 0 else 1
+            elif attrs.get("expires"):
+                from http.cookiejar import http2time
+                when = http2time(attrs["expires"])
+                expires = max(1, int(when)) if when is not None else 0
+        except (ValueError, OverflowError):
+            expires = 0
+        jar[name] = {"v": "" if expires and expires < now() else value, "d": dom, "e": expires, "h": host,
+                     "p": attrs["path"] if attrs.get("path", "").startswith("/") else path[:path.rfind("/")] or "/",
+                     "s": "secure" in attrs}
+    return jar
 
 
 def load_manifest(workdir):
@@ -2233,7 +2329,7 @@ def load_manifest(workdir):
 def write_manifest(path, m):
     """manifest.json: UTF-8, or escaped where it holds a path whose bytes are no UTF-8 - a folder named in GBK
     under a POSIX locale of that code set is a str with lone surrogates in Python's UTF-8 mode, which a file of
-    UTF-8 cannot hold (the write failed, and the folder kept no manifest; KNOWN-ISSUES 175). The escapes read
+    UTF-8 cannot hold (the write failed, and the folder kept no manifest). The escapes read
     back as the same path."""
     text = json.dumps(m, ensure_ascii=False, indent=1)
     try:
@@ -2258,44 +2354,13 @@ def shown_paths(m):
 
 def clear_text_artifacts(workdir):
     """A re-read in the same folder: the old text must not survive, the files may."""
-    for name in ("content.md", "page.md", "outline.tsv"):
+    for name in ("content.md", "page.md"):
         p = os.path.join(workdir, name)
         if os.path.isfile(p):
             try:
                 os.unlink(p)
             except OSError:
                 pass
-    shutil.rmtree(os.path.join(workdir, "parts"), ignore_errors=True)
-
-
-def materialize(src, dst):
-    """A cache hit while --dir asked for a folder: copy our artefacts there and use it."""
-    os.makedirs(dst, exist_ok=True)
-    for name in ("content.md", "page.md", "manifest.json"):
-        p = os.path.join(src, name)
-        if os.path.isfile(p):
-            try:
-                shutil.copyfile(p, os.path.join(dst, name))
-            except OSError:
-                pass
-    for name in os.listdir(src):
-        if name.startswith("raw.") or name.startswith("page-"):
-            p = os.path.join(src, name)
-            if os.path.isfile(p):
-                try:
-                    shutil.copyfile(p, os.path.join(dst, name))
-                except OSError:
-                    pass
-    for sub in ("img", "parts", "shots"):         # shots/: the screenshots, which the cache keeps too
-        s, d = os.path.join(src, sub), os.path.join(dst, sub)
-        if os.path.isdir(s):
-            os.makedirs(d, exist_ok=True)
-            for name in os.listdir(s):
-                try:
-                    shutil.copyfile(os.path.join(s, name), os.path.join(d, name))
-                except OSError:
-                    pass
-    return dst
 
 
 # ---------------------------------------------------------------- fetching
@@ -2307,6 +2372,7 @@ def too_large_out(size, limit, what="file"):
                                                        human_bytes(int(limit or 0)))}
 
 
+WALL_CODES = (401, 403, 407, 419, 429, 451)      # a refusal by its code alone
 WALL_HEADER_NAMES = ("cf-mitigated", "x-vercel-mitigated", "x-amzn-waf-action", "retry-after", "server")
 
 
@@ -2342,7 +2408,7 @@ def spool_to_file(chunks, dest_dir, keep_in_mem=None, state=None):
     only the disk has one).
     """
     keep = SPOOL_INMEM if keep_in_mem is None else keep_in_mem
-    fd, path = tempfile.mkstemp(dir=dest_dir, suffix=".part")
+    fd, path = tempfile.mkstemp(dir=dest_dir, suffix=part_name(""))
     size, head, buf, on_disk, checked = 0, b"", [], False, 0
     fh = os.fdopen(fd, "wb")
     try:
@@ -2425,7 +2491,9 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
     With stream=True a (connect, read) tuple means "less than 1 byte a second for `read` s": a
     trickle never ends. So the read side is the speed floor instead - below 1 KB/s for 10 s in a
     row the transfer is cut and what arrived is kept - and the step's deadline bounds the rest
-    (the reading loop checks it). --download lifts both: "take whatever the URL serves".
+    (the reading loop checks it). libcurl's own floor, set here, ends a server that says nothing;
+    one that sends a little is above_floor()'s to cut, for from curl_cffi 0.17.1 on each chunk read
+    starts libcurl's 10 s anew. --download lifts both: "take whatever the URL serves".
     """
     cr = curl_cffi_requests()
     left = HTTP_STEP_SECONDS if deadline is None else max(1.0, deadline - now())
@@ -2447,8 +2515,117 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
         h["Accept-Language"] = lang
     h.update(headers or {})
     kw = {"curl_options": opts} if opts else {}
-    return cr.get(intl.iri_to_uri(url), impersonate=imp, timeout=timeout, allow_redirects=False, verify=verify,
-                  headers=h, stream=True, **kw)
+    roots, done = cffi_roots() if verify and url.lower().startswith("https:") else (None, lambda: None)
+    try:
+        return cr.get(intl.iri_to_uri(url), impersonate=imp, timeout=timeout, allow_redirects=False,
+                      verify=roots or verify, headers=h, stream=True, **kw)
+    finally:
+        done()
+
+
+def machine_roots():
+    """The root authorities that this Windows trusts for a server, as PEM, read once. Not its store "CA": that holds
+    intermediates, which Windows trusts through a root alone, while libcurl takes whatever its list holds for a root."""
+    if "pem" not in _ROOTS:
+        import ssl
+        ders = {der for der, form, use in ssl.enum_certificates("ROOT")
+                if form == "x509_asn" and (use is True or SERVER_AUTH in use)}
+        _ROOTS["pem"] = "".join(ssl.DER_cert_to_PEM_cert(der) for der in ders)
+    return _ROOTS["pem"]
+
+
+_ROOTS = {}
+SERVER_AUTH = "1.3.6.1.5.5.7.3.1"           # the use "a server's certificate" in a store's list
+
+
+def cffi_roots():
+    """(the file of authorities to give curl_cffi, None for its own choice; done(), which removes what was made).
+    A list named by REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE is taken alone, as requests and curl take it; one that
+    SSL_CERT_FILE names stands for curl_cffi's own. A variable that names no file is passed over: curl_cffi would take
+    it, and check nothing (curl's error 77). On Windows a list is made for each request:
+    - curl_cffi does not look at the machine's authorities there, where a company's proxy or an antivirus that opens TLS
+      has its root, and where curl.exe, urllib and the browser look: they are added. Not by libcurl's
+      CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate names, outside the read's
+      clock (16 s for one that hangs) and past hop_refused().
+    - It opens the file by a narrow path and is handed one in UTF-8 when Python is in UTF-8 mode, as a read is: under a
+      user name outside ASCII no list was found and no certificate could be checked."""
+    names = [os.environ.get(x) or "" for x in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE")]
+    files = [x if os.path.isfile(x) else "" for x in names]
+    alone = files[0] or files[1]
+    try:
+        import certifi                              # curl_cffi needs it: its own list
+        own = alone or files[2] or certifi.where()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("http: curl_cffi's list", e)
+        return None, lambda: None
+    as_is = (own if names != files else None), lambda: None
+    root = ascii_stage_root() if os.name == "nt" else ""
+    if not root or alone and own.isascii():
+        return as_is
+    pem = ""
+    if not alone:
+        try:
+            pem = machine_roots()
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("http: the machine's authorities", e)
+    stage = os.path.join(root, os.urandom(6).hex())
+    try:
+        with open(own, encoding="utf-8", errors="replace") as fh:
+            pem = fh.read() + "\n" + pem
+        prune_stages(root)
+        os.mkdir(stage, 0o700)
+        with open(os.path.join(stage, "roots.pem"), "w", encoding="utf-8") as fh:
+            fh.write(pem)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("http: the list of authorities", e)
+        _rmtree_own(stage)
+        return as_is
+    return os.path.join(stage, "roots.pem"), lambda: _rmtree_own(stage)
+
+
+def _curl_code(e):
+    """libcurl's number for a failed request, 0 when there is none: its words change with the TLS library and the
+    version, the number does not."""
+    code = getattr(e, "code", 0)
+    if isinstance(code, int) and code > 0:
+        return int(code)
+    m = re.search(r"curl: \((\d+)\)", str(e))
+    return int(m.group(1)) if m else 0
+
+
+def certificate_fault(e):
+    """What is wrong with a server's certificate, in words of ours (libcurl's may quote the certificate), "" for any
+    other failure: libcurl's 60 alone. A handshake spoilt on the way is a 35, a file of authorities that cannot be read
+    a 77: neither says anything of the certificate."""
+    if _curl_code(e) != 60:
+        return ""
+    said = str(e)
+    if re.search(r"(?i)subject name|does not match|common name", said):       # first: it quotes the host's name
+        return "it is another host's"
+    m = re.search(r"(?i)(?:verify result|certificate problem): ([^(.]*)", said)
+    said = m.group(1).lower() if m else ""
+    return ("it has expired" if "expired" in said else "it is not valid yet" if "not yet valid" in said
+            else "its issuer is not trusted here" if re.search("issuer|self.signed|first certificate|root", said)
+            else "it did not pass the check")
+
+
+def tls_spoilt(e):
+    """A TLS failure that is not the certificate's: the handshake (35), or a record after it (another number, with TLS
+    in its words). A timeout (28) is none: one is enough."""
+    code = _curl_code(e)
+    return code == 35 or code not in (0, 28, 60, 77) and bool(re.search(r"SSL|TLS", str(e)))
+
+
+def _cffi_ask(url, imp, accept, verify, download, headers, deadline):
+    """_cffi_get(), once more when TLS was spoilt on the way: a filter on the machine or the network breaks a handshake
+    now and then, and the next one passes. With the certificate's check as it was."""
+    try:
+        return _cffi_get(url, imp, accept, verify, download, headers, deadline=deadline)
+    except Exception as e:                                     # noqa: BLE001
+        if not tls_spoilt(e) or read_over() or deadline is not None and deadline - now() < 2:
+            raise
+        trace("http.tls_again", imp=imp, error=str(e)[:160], url=url)
+    return _cffi_get(url, imp, accept, verify, download, headers, deadline=deadline)
 
 
 def raw_header(headers, name):
@@ -2473,28 +2650,58 @@ def raw_header(headers, name):
         return str(v).strip().encode("utf-8")
 
 
-def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=None, deadline=None):
-    """GET with redirects followed by hand, so every hop can be checked for a private target.
+def _cffi_follow(url, imp, accept=None, download=False, headers=None, deadline=None):
+    """GET with redirects followed by hand, so every hop can be checked for a private target: (the response, its address,
+    what was wrong with a certificate on the way or "").
 
     Cookies set by one hop are sent to the next (many sites set a session cookie, then redirect).
     They live in the host folder for 6 hours and are reused by later runs. A cookie carries the
     Domain it was set for (or none: "this host only") and its own expiry; an empty value deletes
-    the name. --clear-cookies starts from an empty jar.
+    the name.
+
+    A public page may have a certificate this machine does not trust (Russian sites with the national CA; a company's
+    proxy that opens TLS). Reading public text is worth taking it without the check, and the answer says so
+    (note_tls). The check is left out for that host alone: the next one's certificate is checked again. Who answers is
+    then not known, so from there to the last hop the site's stored cookies stay here, those that come live in a jar of
+    this request alone, and no validator goes out.
     """
     cur, hops = url, 0
     jar = load_cookies(url)
+    unchecked, fault = set(), ""               # hosts asked without the check; what was wrong with the first one's
     while True:
-        hdrs = dict(headers or {}) if cur == url else {}
-        cur_p = urllib.parse.urlparse(cur)
-        sent = cookies_for(jar, host_of(cur), cur_p.path or "/", cur_p.scheme or "https")
-        if sent:
-            hdrs["Cookie"] = cookie_header(sent)
-            _COOKIE_STATS["sent"] += 1
+        here = host_of(cur)
         if deadline is not None and deadline - now() < 1:
             raise RuntimeError("the time for the page ran out")
-        r = _cffi_get(cur, imp, accept, verify, download, hdrs, deadline=deadline)
+        cur_p = urllib.parse.urlparse(cur)
+
+        def ask(verify):
+            hdrs = dict(headers or {}) if cur == url and not fault else {}
+            sent = cookies_for(jar, here, cur_p.path or "/", cur_p.scheme or "https")
+            if sent:
+                hdrs["Cookie"] = cookie_header(sent)
+            try:
+                r = _cffi_ask(cur, imp, accept, verify, download, hdrs, deadline)
+            except Exception as e:                             # noqa: BLE001
+                if sent and not fault and not certificate_fault(e):
+                    cookies_sent(sent)
+                raise
+            if sent and not fault:
+                cookies_sent(sent)
+            return r
+
         try:
-            fresh, here = {}, host_of(cur)
+            r = ask(here not in unchecked)
+        except Exception as e:                                 # noqa: BLE001
+            why = certificate_fault(e)
+            if not why or here in unchecked:
+                raise
+            trace("http.unverified", imp=imp, why=why, error=str(e)[:160], url=cur)
+            unchecked.add(here)
+            if not fault:
+                fault, jar = "%s (%s)" % (why, here[:80]), {}
+            r = ask(False)
+        try:
+            fresh = {}
             # curl_cffi iterates cookie *names*; the objects with Domain/Path/Secure live in .jar
             jar_obj = getattr(r.cookies, "jar", None)
             if jar_obj is not None:
@@ -2512,21 +2719,21 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
                 except (TypeError, ValueError):
                     exp = 0
                 fresh[name] = {"v": value or "",
-                               "d": dom if (dom and dom != here) else "",
+                               "d": dom,                   # "" when the server named no Domain
                                "e": exp if exp > 0 else 0,
                                "p": cpath or "/", "s": secure, "h": here}
                 if fresh[name]["v"]:
                     jar[name] = fresh[name]
                 else:
                     jar.pop(name, None)
-            if fresh:
+            if fresh and not fault:
                 save_cookies(url, fresh, set_from=cur)
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("cookies: save after a hop", _dbg_e)
         if r.status_code in (301, 302, 303, 307, 308):
             loc = intl.location(raw_header(r.headers, "location"))
             if not loc:
-                return r, cur
+                return r, cur, fault
             nxt = urllib.parse.urljoin(cur, loc)
             why = hop_refused(url, nxt)
             if why:
@@ -2534,12 +2741,74 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
             hops += 1
             if hops > MAX_REDIRECTS:
                 raise RuntimeError("more than %d redirects" % MAX_REDIRECTS)
+            if host_of(nxt) != here and not fault:
+                jar.update(load_cookies(nxt))           # the next host has a jar of its own
             cur = nxt
             continue
-        return r, cur
+        return r, cur, fault
 
 
-def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
+def note_tls(manifest, f, source="http"):
+    """signals.tls, which the answer's `certificate:` row shows: from the fetch whose answer the read goes on with.
+    Every place of read() that takes another fetch's answer calls it anew. `source`: whose the text is in the end; the
+    browser, a reader and the archive get the page by themselves, and a video's page gives only its cover."""
+    if f.get("tls"):
+        manifest["signals"]["tls"] = "not verified: %s; %s" % (
+            f["tls"], "the text may have been changed on the way" if source == "http" else
+            "the cover's address may have been changed on the way, not the text" if source == "video" else
+            "the server's own answer may have been changed on the way, this text is the %s's" % source)
+    else:
+        manifest["signals"].pop("tls", None)
+
+
+def above_floor(chunks, download, state, length=0, clock=time.monotonic):
+    """A body's chunks as they come, for every loop that reads one, until the server is under the speed floor
+    (HTTP_LOW_SPEED): then state["cut"] is "slow" and no more is asked. `length`: the body's Content-Length, 0 when not
+    known. --download has no floor.
+
+    A silent server gives this loop no turn: the client's own bound ends it (libcurl's floor, a socket's timeout).
+    - The rule is libcurl's, so that no server is cut which libcurl would have let through: the speed is that of the
+      last 5 s, and it has to stay low for 10 s in a row; libcurl looks once a second, hence the second more. A plain
+      "10 KB in 10 s" would cut one that sends 6 KB, then rests 8 s.
+    - The bytes are counted as the loop gets them, decoded, where libcurl counts them on the wire: a client does not
+      tell those of a transfer under way. Decoded they are more, so the mistake is to let a server through.
+    - The clock runs only while the server is waited for: the time a slow disk holds a chunk is not the server's.
+    - A cut waits for one more chunk that is slow itself: a server that is fast again (it had rested, or a decoder held
+      a block) goes on, and a body that ends there is whole. One that holds `length` bytes is whole too; of a
+      compressed one, or one of no known length, that cannot be told."""
+    if download:
+        yield from chunks
+        return
+    rate, patience = HTTP_LOW_SPEED
+    enough = rate * HTTP_SPEED_SPAN
+    # `recent`: the last chunks that hold `enough` bytes, `held` their sum; `fast`: until when the speed was met
+    waited, fast, got, held, recent, late = 0.0, 0.0, 0, 0, collections.deque(), False
+    chunks = iter(chunks)
+    while True:
+        t = clock()
+        chunk = next(chunks, None)
+        if chunk is None:
+            return
+        wait, n = clock() - t, len(chunk)
+        waited += wait
+        got += n
+        held += n
+        recent.append((waited, n))
+        while held - recent[0][1] >= enough:
+            held -= recent.popleft()[1]
+        if held >= enough:
+            if waited - recent[0][0] < HTTP_SPEED_SPAN:
+                fast = recent[0][0] + HTTP_SPEED_SPAN
+        elif got >= rate * waited:                 # the first seconds: the speed since the start
+            fast = got / rate
+        yield chunk
+        if late and n < rate * wait and got != length:
+            state["cut"] = "slow"
+            return
+        late = waited - fast >= patience + 1
+
+
+def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None, length=0):
     """Turn a streamed curl_cffi response into (bytes|b"", path, size, head, cut), honouring the cap.
 
     `cut` says why the transfer ended early, "" when it did not: "slow" (the server stopped
@@ -2549,12 +2818,12 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
     if not hasattr(r, "iter_content"):                 # a test double, or plain requests
         data = getattr(r, "content", b"") or b""
         return data, "", len(data), data[:512], ""
-    got, cut = 0, ""
+    got, cut, st = 0, "", {"cut": ""}
 
     def gen():
         nonlocal got, cut
         try:
-            for chunk in r.iter_content(65536):
+            for chunk in above_floor(r.iter_content(65536), download, st, length):
                 if not chunk:
                     continue
                 if limit is not None and got + len(chunk) > limit:
@@ -2569,7 +2838,6 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
             cut = cut_reason(str(e))
             return
 
-    st = {"cut": ""}
     body, path, size, head = spool_to_file(gen(), spool_dir, state=st)
     return body, path, size, head, cut or st["cut"]
 
@@ -2622,10 +2890,8 @@ def cut_reason(message):
     return "broken"
 
 
-def local_path(arg):
-    """An existing file on this machine named by a path or a file:// URL, else "". A path given as text in the
-    user's locale (an MCP client's) and a file:// URL's escapes are the file system's bytes where its locale is
-    not UTF-8 (KNOWN-ISSUES 175)."""
+def named_path(arg):
+    """The absolute path that a path or a file:// URL names, nothing asked of the disk; "" for none."""
     a = (arg or "").strip()
     if not a:
         return ""
@@ -2635,7 +2901,20 @@ def local_path(arg):
             # the escapes are the name's bytes on disk (local_url writes them so): a GBK name is no UTF-8
             a = (os.fsdecode(urllib.parse.unquote_to_bytes(raw)) if os.name != "nt"
                  else urllib.request.url2pathname(raw))
-        p = ownenv.fs_path(os.path.abspath(os.path.expanduser(a)))
+        return os.path.abspath(os.path.expanduser(a))
+    except (OSError, ValueError, IndexError):          # url2pathname("::") raises the last
+        return ""
+
+
+def local_path(arg):
+    """An existing file on this machine named by a path or a file:// URL, else "". A path given as text in the
+    user's locale (an MCP client's) and a file:// URL's escapes are the file system's bytes where its locale is
+    not UTF-8."""
+    a = named_path(arg)
+    if not a:
+        return ""
+    try:
+        p = ownenv.fs_path(a)
         return p if os.path.isfile(p) else ""
     except (OSError, ValueError):
         return ""
@@ -2663,7 +2942,7 @@ def file_like(name):
     """A bare name that names a file, not a site: no `/`, no `www.`, no scheme or port, and a file's extension
     (FILE_EXTS) - `README.md`, `report.zip`. A missing one was read as a host, `https://README.md`: from the wrong folder
     a request to whatever site holds that name - `.md`, `.py`, `.zip` are delegated TLDs - answered as the file, or a
-    DNS request naming it (KNOWN-ISSUES 298). A site so named is asked with its https://."""
+    DNS request naming it. A site so named is asked with its https://."""
     s = (name or "").strip()
     if not s or "/" in s or "\\" in s or ":" in s or s.lower().startswith("www."):
         return False
@@ -2682,7 +2961,7 @@ def read_local_file(path, workdir):
             with open(path, "rb") as fh:
                 out["body"] = fh.read()
         else:
-            spool = os.path.join(workdir, ".local.%d.part" % os.getpid())
+            spool = os.path.join(workdir, part_name(".local"))
             shutil.copyfile(path, spool)
             out["path"] = spool
         with open(path, "rb") as fh:
@@ -2706,13 +2985,16 @@ def http_deadline(download):
     return fuse if end is None else min(fuse, end)
 
 
-def fetch_http(url, download=False, workdir=None, validators=None):
+def fetch_http(url, download=False, workdir=None, validators=None, once=False):
     """One URL, one step: every attempt, fingerprint, fallback and the https upgrade share
     the time http_deadline() gives; what arrived by then is kept as partial. --download has no
-    bound."""
+    bound. `once`: one request alone, which leaves the browser its time (ANEW_LEAVES)."""
     t0 = now()
     deadline = http_deadline(download)
-    out = _fetch_http(url, download, workdir, validators, deadline)
+    if once and deadline is not None:
+        deadline = min(deadline, now() + budget.left(browser_reserve()) - ANEW_LEAVES)
+    out = (_fetch_once(url, download, workdir, deadline=deadline, once=True) if once
+           else _fetch_http(url, download, workdir, validators, deadline))
     cut = out.get("cut") or ""
     end = ("ok" if (out.get("body") or out.get("path") or out.get("not_modified") or out.get("too_large"))
            and not cut else
@@ -2724,6 +3006,67 @@ def fetch_http(url, download=False, workdir=None, validators=None):
                                        human_bytes(int(out.get("size") or 0)),
                                        (" " + str(out.get("error"))[:80]) if out.get("error") else ""))
     return out
+
+
+OPENED = ("ok", "media_only", "too_large")       # statuses of an address that gave what it holds
+_FRAME = ("script", "style", "template", "nav", "header", "footer", "aside")
+
+
+def shut_out(url, final, code, headers, html):
+    """Whether a page is a wall or a sign-in, told from its answer alone, before any extractor ran: "" or the reason.
+    Asked only of a read that sent an earlier read's cookies."""
+    if code in WALL_CODES:
+        return "HTTP %s" % code
+    # a sign-in with a menu around it is longer than the few words it is told by
+    bare, at = [], 0
+    for start, end, name, _closing in tabs.tag_scan(html, raw=_FRAME):
+        if name in _FRAME and start >= at:
+            bare, at = bare + [html[at:start]], end
+    bare = "".join(bare) + html[at:]
+    whole, main = visible_text(html), visible_text(bare)
+    state, why = login_state(html, main, code, final, url)
+    return (wall_signal(headers, html, title_of(html), first_heading(html), whole, words_of(whole), code)
+            or consent_gate(url, final) or (why if state in ("strong", "medium") else ""))
+
+
+def fetch_page(url, download=False, workdir=None, validators=None):
+    """fetch_http() for the page a read is about. A wall met with an earlier read's cookies is asked once more at once
+    without them, by one request, and the read goes on without them (settle_session has the rest): an old session keeps
+    a page shut that opens to a new visitor. A page that no old cookie went to is asked once."""
+    f = fetch_http(url, download, workdir, validators)
+    if not (_COOKIE_RUN["alone"] or had_session()) or f.get("not_modified") or not f.get("status") or f.get("tls") \
+            or getattr(_STRANGER, "on", False):
+        return f                             # the last two: no old cookie went to who answered
+    why = _shut_answer(url, f)
+    if _COOKIE_RUN["alone"]:
+        if not why:
+            _COOKIE_RUN["opened"].add("http")
+        return f
+    if not why:
+        return f
+    without_old_cookies(why)
+    if budget.left(browser_reserve()) < ANEW_LEAVES + 2:
+        return f                             # the browser, if it is to run, asks without them
+    _COOKIE_RUN["anew"].add("http")
+    again = fetch_http(url, download, workdir, once=True)
+    if not again.get("status"):
+        again = f                            # no answer the second time: the first stands
+    else:
+        if f.get("path") and os.path.exists(f["path"]):
+            os.unlink(f["path"])
+        if not again.get("tls") and not _shut_answer(url, again):
+            _COOKIE_RUN["opened"].add("http")
+    again["anew"] = True
+    return again
+
+
+ANEW_LEAVES = 12.0             # what the second request leaves the browser: its start and a slow page's load
+
+
+def _shut_answer(url, f):
+    body = body_bytes(f, 1000000)
+    html = smart_decode(body, f.get("ct"))[0] if looks_html(body) else ""
+    return shut_out(url, f.get("final"), f["status"], f.get("headers"), html)
 
 
 def _fetch_http(url, download, workdir, validators, deadline):
@@ -2783,8 +3126,8 @@ def opener(handler):
 
 
 def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
-    """The HTTP step with the standard library only: the same redirect checks, the same speed
-    floor (a socket that stays silent for 10 s) and the same step deadline as the curl channels."""
+    """The HTTP step with the standard library only: the same redirect checks and the same
+    step deadline and speed floor as the curl channels; a silent socket is cut by its own timeout."""
     limit = download_limit(download)
     cur, hops = url, 0
     out["engine"] = "http:urllib"
@@ -2799,9 +3142,9 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
         sent = cookies_for(load_cookies(cur), host_of(cur), p.path or "/", p.scheme or "https")
         if sent:
             headers["Cookie"] = cookie_header(sent)
-            _COOKIE_STATS["sent"] += 1
+            cookies_sent(sent)
         try:
-            # one socket timeout for the connect and for every read: silence for 10 s is the floor
+            # one socket timeout for the connect and for every read: a server silent for 10 s
             r = opener(_NoRedirect).open(urllib.request.Request(intl.iri_to_uri(cur), headers=headers),
                                     timeout=max(1.0, min(HTTP_LOW_SPEED[1], left)))
         except urllib.error.HTTPError as e:
@@ -2810,6 +3153,10 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             out["error"] = "%s: %s" % (type(e).__name__, str(e)[:160])
             break
         code = getattr(r, "code", None) or getattr(r, "status", 0) or 0
+        try:
+            save_cookies(cur, set_cookies(r.headers, cur))
+        except Exception as e:                     # noqa: BLE001
+            debuglog.exc("cookies: save after urllib", e)
         if code in (301, 302, 303, 307, 308):
             loc = intl.location(raw_header(r.headers, "Location"))
             r.close()
@@ -2838,10 +3185,8 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             got = 0
             read = getattr(r, "read1", None) or r.read
             try:
-                while True:
-                    chunk = read(65536)
-                    if not chunk:
-                        return
+                for chunk in above_floor(iter(lambda: read(65536), b""), download, state,
+                                         int(expected) if expected.isdigit() else 0):
                     if limit is not None and got + len(chunk) > limit:
                         return
                     got += len(chunk)
@@ -2879,7 +3224,7 @@ def refused_fingerprint(code):
     return bool(code) and 400 <= code < 500 and code not in (404, 410)
 
 
-def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=False, deadline=None):
+def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=False, deadline=None, once=False):
     limit = download_limit(download)
     spool_dir = workdir or cache_root()
     cond = {}
@@ -2889,12 +3234,12 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
     if v.get("last_modified"):
         cond["If-Modified-Since"] = v["last_modified"]
     out = {"engine": None, "status": None, "ct": "", "body": b"", "path": "", "size": 0,
-           "head": b"", "final": url, "error": "", "ms": 0}
+           "head": b"", "final": url, "error": "", "ms": 0, "tls": ""}
     t = now()
     # TLS impersonation is pointless (and slow to fail) on internal hosts: use plain curl there
     if (_CAPS_RUN.get("c") or caps())["libs"].get("curl_cffi") and not host_is_private(url) and not plain_only:
         try:
-            r, tries, failure, final = None, impersonations(), "", url
+            r, tries, failure, final, fault = None, impersonations()[:1 if once else None], "", url, ""
             codes = []
             for imp in tries:
                 if codes and deadline is not None and deadline - now() < 2:
@@ -2906,41 +3251,26 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 try:
                     # no custom User-Agent: curl_cffi already sends the browser's own headers, and a
                     # bot UA on top of a Firefox handshake is exactly what npm/medium rejected.
-                    r, final = _cffi_follow(url, imp, download=download, headers=cond, deadline=deadline)
+                    r, final, fault = _cffi_follow(url, imp, download=download, headers=cond, deadline=deadline)
                 except Exception as e:                       # noqa: BLE001
                     failure = "%s: %s" % (type(e).__name__, str(e)[:160])
                     trace("http.error", imp=imp, error=failure, url=url)
-                    # A public page may use a certificate this machine does not trust (Russian
-                    # sites with the national CA). Reading public text is worth taking it
-                    # unverified, and we say so in signals.tls.
-                    if re.search(r"(?i)certificate|SSL", failure):
-                        try:
-                            r, final = _cffi_follow(url, imp, verify=False, download=download, deadline=deadline,
-                                                    headers=cond)
-                            trace("http.unverified", imp=imp, status=r.status_code, url=url)
-                            if r.status_code == 406:
-                                r, final = _cffi_follow(url, imp, HTML_ACCEPT, verify=False, deadline=deadline,
-                                                        download=download)
-                            if not refused_fingerprint(r.status_code):
-                                out["tls_unverified"] = True
-                                break
-                        except Exception as e2:              # noqa: BLE001
-                            failure = "%s: %s" % (type(e2).__name__, str(e2)[:160])
                     # a fingerprint does not fix a dead connection: one timeout is enough
                     break
                 trace("http.attempt", imp=imp, status=r.status_code, url=url)
                 if r.status_code == 406:                     # the site refuses our Accept list
                     try:
-                        r, final = _cffi_follow(url, imp, HTML_ACCEPT, download=download, deadline=deadline)
+                        r, final, fault = _cffi_follow(url, imp, HTML_ACCEPT, download=download, deadline=deadline)
                         trace("http.accept", imp=imp, status=r.status_code, url=url)
                     except Exception as _dbg_e:                        # noqa: BLE001
                         debuglog.exc("http: 406 retry", _dbg_e)
                 codes.append(r.status_code)
-                if not refused_fingerprint(r.status_code) or imp == tries[-1]:
-                    break
+                if fault or not refused_fingerprint(r.status_code) or imp == tries[-1]:
+                    break                       # behind a proxy that opens TLS the site sees none of our fingerprints
             if r is None:
                 raise RuntimeError(failure or "curl_cffi refused every impersonation")
-            if r.status_code == 304:
+            out["tls"] = fault
+            if r.status_code == 304 and not fault:           # unasked: no validator goes to who is not known
                 out.update(engine="http:curl_cffi", status=304, ct=r.headers.get("content-type", ""),
                            not_modified=True, final=final, ms=int((now() - t) * 1000))
                 return out
@@ -2960,7 +3290,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                     out["error"] = why
                     out["final"] = final
                     return out
-            body, path, size, head, cut = _spool_curl_cffi(r, limit, download, spool_dir, deadline)
+            body, path, size, head, cut = _spool_curl_cffi(r, limit, download, spool_dir, deadline, known)
             try:
                 r.close()                   # a cut transfer leaves the connection open
             except Exception:                            # noqa: BLE001
@@ -2974,12 +3304,12 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             out.update(engine="http:curl_cffi", status=r.status_code,
                        ct=r.headers.get("content-type", ""), body=body, path=path,
                        size=size, head=head, final=final, partial=bool(cut), cut=cut, expected=known,
-                       etag=(r.headers.get("etag") or ""),
-                       last_modified=(r.headers.get("last-modified") or ""),
+                       etag="" if fault else (r.headers.get("etag") or ""),
+                       last_modified="" if fault else (r.headers.get("last-modified") or ""),
                        disposition=intl.header_bytes(raw_header(r.headers, "content-disposition")),
                        headers=wall_headers(r.headers))
             out["ms"] = int((now() - t) * 1000)
-            if refused_fingerprint(r.status_code) and r.status_code != 406:
+            if refused_fingerprint(r.status_code) and r.status_code != 406 and not once:
                 # every fingerprint was refused; a plain client is sometimes let in (Hacker News
                 # answers 419 to a browser's handshake and the page to curl): one plain attempt
                 alt = _fetch_once(url, download, workdir, validators, plain_only=True, deadline=deadline)
@@ -2994,6 +3324,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             return out
         except Exception as e:                                # noqa: BLE001
             debuglog.exc("http: curl_cffi", e)
+            out["tls"] = ""
             out["error"] = str(e)[:200]
             # A dead connection is not a fingerprint problem and plain curl would wait the same
             # timeout for the same answer. A TLS-level reset is different: another stack can pass.
@@ -3001,7 +3332,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                          r"connection refused|network is unreachable|redirect)", out["error"]):
                 out["ms"] = int((now() - t) * 1000)
                 return out
-    curl = which("curl") or which("curl.exe")
+    curl = which("curl.exe" if os.name == "nt" else "curl")     # no .cmd of its name: run_tool() refuses our `%`
     if curl:
         cur, hops, retried = url, 0, False
         while True:
@@ -3018,7 +3349,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 os.makedirs(stage, exist_ok=True)
             except OSError:
                 stage = cache_root()
-            dst = os.path.join(spool_dir, "dl-" + os.path.basename(stage) + ".part")
+            dst = os.path.join(spool_dir, part_name("dl-" + os.path.basename(stage)))
             if download and disk_low(stage):
                 # below the floor nothing starts (--max-filesize needs room to give)
                 if os.path.normcase(stage) != os.path.normcase(cache_root()):
@@ -3030,16 +3361,13 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             # curl gets only what may go to this hop: path and Secure are filtered here, not left
             # to curl's own jar reader
             cur_p = urllib.parse.urlparse(cur)
+            sent = cookies_for(load_cookies(cur), host_of(cur), cur_p.path or "/", cur_p.scheme or "https")
             try:
-                write_netscape(jar_path,
-                               cookies_for(load_cookies(cur), host_of(cur),
-                                           cur_p.path or "/", cur_p.scheme or "https"),
-                               host_of(cur))
+                write_netscape(jar_path, sent, host_of(cur))
             except OSError:
                 pass
-            if cookies_for(load_cookies(cur), host_of(cur), cur_p.path or "/",
-                           cur_p.scheme or "https"):
-                _COOKIE_STATS["sent"] += 1
+            if sent:
+                cookies_sent(sent)
             # http(s) only, whatever a server answers: curl itself also speaks file://, ftp://, ...
             cmd = [curl, "-sS", "--proto", "=http,https", "--proto-redir", "=http,https",
                    "--compressed", "--connect-timeout", "%.1f" % min(HTTP_CONNECT_TIMEOUT, max(1.0, left)),
@@ -3051,7 +3379,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             for k, v in cond.items():
                 cmd[-1:-1] = ["-H", "%s: %s" % (k, v)]
             if download:
-                # no read timeout at all: the flag means it; only the disk stops it
+                # no --max-time and no speed floor here (run() still ends curl after 120 s); the disk's room caps it
                 # (curl 8.4+ also stops a stream with no length at --max-filesize)
                 room = free_bytes(stage) - DISK_FLOOR
                 if room > 0:
@@ -3060,9 +3388,11 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 # the same bounds as curl_cffi: the speed floor, and what is left of the step
                 cmd[1:1] = ["--max-time", "%d" % max(1, int(left)), "--max-filesize", str(MAX_DOWNLOAD),
                             "--speed-limit", str(HTTP_LOW_SPEED[0]), "--speed-time", str(HTTP_LOW_SPEED[1])]
-            rc, so, se = run(cmd, cwd=stage)
+            rc, so, se = run_tool(cmd, cwd=stage)
             try:                                    # what the server set, back into the shared jar
                 back = read_netscape(jar_path, host_of(cur))
+                if rc == 0:                         # curl leaves out of its file a cookie the server expired
+                    back.update((k, {"v": ""}) for k in sent if k not in back)
                 if back:
                     save_cookies(url, back, set_from=cur)
             except OSError:
@@ -3215,7 +3545,7 @@ def note_charset(manifest, got):
 
 def _element_words(html, name):
     """(where, words) of the page's first <name> - its tags out, its entities read, its spaces folded - or (-1, ""): as
-    `(?is)<name[^>]*>(.*?)</name>` found it, in one look (tabs.first_element, KNOWN-ISSUES 450)."""
+    `(?is)<name[^>]*>(.*?)</name>` found it, in one look (tabs.first_element)."""
     got = tabs.first_element(html or "", name)
     if not got:
         return -1, ""
@@ -3238,7 +3568,7 @@ def front_matter(text):
     """A Markdown text's YAML front matter: (its title, the text after it). A site that answers with Markdown puts its
     page's title there (Nexus Mods: `title: Mod unavailable`), and defuddle.md does; the lines are no words of the text.
     The title line is split and stripped, not matched: a lazy group before `[ \\t]*$` backtracked over a padded title's
-    spaces - 32 000 took 2.2 s, three times a read (the merge review of 0.5.3, M4)."""
+    spaces - 32 000 took 2.2 s, three times a read."""
     m = _FRONT.match(text or "")
     if not m:
         return "", text or ""
@@ -3266,10 +3596,10 @@ MENUS_BEFORE_MIN = 8           # blocks of menus before the title's heading that
 def markdown_menus(text):
     """A site's own Markdown that is its whole page converted, menus first: cms.law's report answered text/markdown
     with a skip link, `## Main Navigation`, its menus and a list of regions - 399 lines - before `# Numbers and Figures`,
-    its front matter's title (STRESS-FINDINGS 44). The text starts at the first heading that says the title, when every
+    its front matter's title. The text starts at the first heading that says the title, when every
     block before it is a menu, a link, a heading or a few words - no paragraph, code, table or figure - and there are
     MENUS_BEFORE_MIN of them or more; the front matter stays on top, and page.md keeps the whole answer. Never so much
-    that less is left than went. Returns (text, info) as sitechrome.lead does (KNOWN-ISSUES 422)."""
+    that less is left than went. Returns (text, info) as sitechrome.lead does."""
     info = {"blocks": 0, "bytes": 0, "words": 0}
     title, rest = front_matter(text)
     if not title or len(rest) > blockrule.MAX_PAGE:
@@ -3282,8 +3612,8 @@ def markdown_menus(text):
     spans = blockrule.spans(rest)
     for n, (a, b) in enumerate(spans):
         block = rest[a:b]
-        # a heading line by answer's one parser, linear (a pattern with a lazy group before the closing spaces and #s
-        # held a read 30 s on a line of 3 200 spaces: the critical review, KNOWN-ISSUES 395 and 422)
+        # a heading line by answer's parser, linear (a pattern with a lazy group before the closing spaces and #s
+        # held a read 30 s on a line of 3 200 spaces)
         h = answer.heading_of(block) if "\n" not in block else None
         if h and h[0] <= 3 and plain(h[1]) == want:
             if n < MENUS_BEFORE_MIN:
@@ -3344,10 +3674,10 @@ _NOTE_TAG = re.compile(r"(?i)footnote|citation|noteref|biblioref")
 # defuddle takes a <span> that holds a picture for the picture's wrapper and puts the picture in its place, and the
 # span's words go with it: formula1.com's results hold a driver as `<span><span><img></span><span>Kimi</span>
 # <span>Antonelli</span></span>` and a team as `<span><span><img></span>Mercedes</span>`, and its tables came with a
-# picture in each cell and no name (KNOWN-ISSUES 462). Such a span goes to defuddle as a <font>, an inline element
+# picture in each cell and no name. Such a span goes to defuddle as a <font>, an inline element
 # its picture rule does not take: the words stay beside the picture, a span with a picture alone is still its wrapper.
 # The page is read in one pass (tabs.tag_scan): the pattern `<!--.*?-->|<(script|...)\b[^>]*>.*?</\1\s*>|...` looked to
-# its end from every comment or raw element never closed - 16 000 unclosed <noscript> held a read 8 s (KNOWN-ISSUES 450)
+# its end from every comment or raw element never closed - 16 000 unclosed <noscript> held a read 8 s
 _SPAN_RAW = ("script", "style", "template", "textarea", "noscript")
 _SPAN_NAMES = re.compile(r"(?i)<(/?)(span|img)\b")
 _NBSP = re.compile(r"(?i)&(?:nbsp|#160|#xa0);")
@@ -3358,7 +3688,7 @@ def image_spans_kept(html):
         return html
     # stack: [open tag's start, its end, a picture inside, words inside]. Only the innermost open span is marked, and a
     # span that closes hands its marks to the one around it: every open span marked at each run of words and each
-    # picture took the square of a page's unclosed spans (the review of 0.5.4's third part, m1)
+    # picture took the square of a page's unclosed spans
     stack, swaps, pos = [], [], 0
     for start, end, name, closing in tabs.tag_scan(html, _SPAN_RAW, _SPAN_NAMES):
         if stack and start > pos and _NBSP.sub(" ", html[pos:start]).strip():
@@ -3406,7 +3736,7 @@ def inline_ids_off(html):
 # diagram's words, so it becomes one line of them; one without labels (an icon) goes. A code block
 # keeps its markup: there an SVG is the example.
 # An <svg> is `<svg\b.*?</svg>` and a label `<text\b[^>]*>(.*?)</text>`, each read in one pass: the lazy groups looked to
-# the text's end from every one never closed (KNOWN-ISSUES 450)
+# the text's end from every one never closed
 _SVG_HEAD, _SVG_END = re.compile(r"(?i)<svg\b"), re.compile(r"(?i)</svg>")
 _SVG_LABEL_HEAD, _SVG_LABEL_END = re.compile(r"(?i)<text\b"), re.compile(r"(?i)</text>")
 _FENCE = re.compile(r"(?m)^[ \t]*(```|~~~)")
@@ -3461,14 +3791,14 @@ _OVER = threading.Event()                 # this read has ended (main()'s finall
 def read_over():
     """The read has ended: no helper process starts after it - a defuddle worker or CLI, an extractor's process, a
     layout model process - and a rescue tier it did not wait for stops at its next step. One that ran on started a
-    defuddle worker after defuddle_close() (KNOWN-ISSUES 409)."""
+    defuddle worker after defuddle_close()."""
     return _OVER.is_set()
 _TABS = {"last": None}                    # what the last extract() marked (tabs.py): its counts, its long panels
 
 
 # The public services this read sent the address to - a reader, the archive -, as each is asked: chain.tried named
 # the one whose answer the read weighed and nobody else, so a reader that failed before it and a tier started early
-# and never waited for had the address with no word of it in the manifest (KNOWN-ISSUES 448)
+# and never waited for had the address with no word of it in the manifest
 _ASKED = {"names": [], "gave": {}, "closed": False}
 _ASKED_LOCK = threading.Lock()
 _ASKED_MARK = re.compile(r":(?:failed|unused)$")
@@ -3538,10 +3868,9 @@ def defuddle_worker(wait=True):
     """Start this read's defuddle worker once, as early as possible: it loads while the HTTP
     request is in flight. The process starts in a thread (a Windows process start is 0.1 s the HTTP
     request need not wait for). wait=True returns the worker, None when defuddle is off, missing,
-    or not an install we recognise - or the read has ended (KNOWN-ISSUES 409). The look at the read's end and
+    or not an install we recognise - or the read has ended. The look at the read's end and
     the spawn are one step under _DD_LOCK, which defuddle_close() takes to look at the spawn: a tier that passed
-    read_over() just before the read ended spawned after defuddle_close() had looked, and nobody closed its worker
-    (the 0.5.3 candidate's review, D1)."""
+    read_over() just before the read ended spawned after defuddle_close() had looked, and nobody closed its worker."""
     with _DD_LOCK:
         if read_over():
             return None
@@ -3567,7 +3896,7 @@ def defuddle_worker(wait=True):
 
 
 def defuddle_close():
-    with _DD_LOCK:                 # after the read's end is set: no defuddle_worker() spawns past this look (D1)
+    with _DD_LOCK:                 # after the read's end is set: no defuddle_worker() spawns past this look
         t = _DD["spawn"]
     if t is not None:
         t.join(30)
@@ -3604,10 +3933,12 @@ def defuddle_start(html, workdir, url=""):
     if "defuddle" in SKIP:
         return _Done("", "off")
     if read_over():
-        return _Done("", "the read has ended")    # no CLI after it either (KNOWN-ISSUES 409)
+        return _Done("", "the read has ended")    # no CLI after it either
     # a class that hides under a condition alone (`md:hidden`) out first, and a span of words beside a picture kept as
     # such: defuddle drops the one as if it were hidden for good and puts the picture alone in the other's place, and
-    # formula1.com's results tables lost every driver's and team's name (KNOWN-ISSUES 462)
+    # formula1.com's results tables lost every driver's and team's name
+    # the page is not cleaned of its scripts first: defuddle's site extractors read inline ones (the New York Times'
+    # window.__preloadedData), and a cleaned page of that site lost a quarter of its text
     page = with_base(inline_ids_off(image_spans_kept(tabs.variants_shown(html))), url)
     w = defuddle_worker()
     if w and w.alive():
@@ -3651,7 +3982,7 @@ def in_child(name, html, url, seconds):
     """One engine of engines.py in a process of its own (xchild.py): (text, why). A process still
     working after `seconds` is killed, so a huge page costs the deadline, not minutes."""
     if read_over():
-        return "", "the read has ended"                # KNOWN-ISSUES 409
+        return "", "the read has ended"
     data = html.encode("utf-8", "replace")
     # -E -B as the model's process: a caller's PYTHONPATH stays out of the engines here too
     cmd = [sys.executable, "-E", "-B", "-X", "utf8",
@@ -3713,7 +4044,7 @@ def text_browser(html, workdir):
                 args = [exe, "-dump", "-nolist", "-assume_charset=utf-8", "-display_charset=utf-8", narrowed[0]]
             else:
                 args = [exe, "-dump", "-T", "text/html", "-I", "utf-8", "-O", "utf-8", narrowed[0]]
-            rc, so, se = run(args, timeout=budget.cap(60, floor=1.0))
+            rc, so, se = run_tool(args, timeout=budget.cap(60, floor=1.0))
             if rc == 0 and so.strip():
                 return so.decode("utf-8", "replace"), name
     finally:
@@ -3741,7 +4072,7 @@ def page_meta(html, url):
 
     if not html:
         return {}
-    mt = tabs.first_element(html, "title")          # `<title[^>]*>(.*?)</title>`, in one look (KNOWN-ISSUES 450)
+    mt = tabs.first_element(html, "title")          # `<title[^>]*>(.*?)</title>`, in one look
     if mt:
         out["title"] = clean(html[mt[1]:mt[2]], 300)
     ml = re.search(r"(?is)<html\b[^>]*\blang\s*=\s*[\"']([^\"']+)", html)
@@ -3865,7 +4196,7 @@ def huge_page(html, url, inner=None):
 
 # a tag's name is case-insensitive in ASCII alone, as a browser reads it: Python's IGNORECASE also folds U+017F to s and
 # U+0131, U+0130 to i, and `</scrıpt>` then matched a tag of the code's that its name was no key of (KeyError, a
-# read `error`: the merge review 2 of 0.5.3, M1)
+# read `error`)
 _NOSCRIPT_TAG = re.compile(r"(?ai)<(/?)noscript\b[^>]*>")
 # a <noscript> that holds a table, a list, code, a form or a picture is a fallback of the page's own; a heading may be
 # a note's own ("JavaScript is disabled" over its sentence: BBC's videos, Yahoo Japan's front page)
@@ -3882,8 +4213,8 @@ NOSCRIPT_OTHER_CHARS = 60      # ... and what it says of other things, a few wor
 def _noscript_code_out(inner):
     """A <noscript>'s inside without its <style> and <script> elements, each a space: an opening goes to the first
     closing of its name after it, and one never closed stays, as `(?is)<(style|script)\\b.*?</\\1\\s*>` had it - in one
-    scan, where the lazy group went to the inside's end for every opening never closed (8 000 took 1.3 s: the merge
-    review of 0.5.3, M4). The closings are listed once; a pointer for each name only moves on."""
+    scan, where the lazy group went to the inside's end for every opening never closed (8 000 took 1.3 s).
+    The closings are listed once; a pointer for each name only moves on."""
     closes = {"style": [], "script": []}
     for m in _NOSCRIPT_CODE_CLOSE.finditer(inner):
         closes[m.group(1).lower()].append((m.start(), m.end()))
@@ -3910,10 +4241,10 @@ def _noscript_note(inner):
     """The text of a <noscript>'s inside when it is a note that the page needs JavaScript, else "": it names
     JavaScript in any language, in 60 words or fewer, and says little of anything else; one that holds a picture or a
     frame (a lazy picture's fallback), a table, a list, code or a form, or figures beside its JavaScript sentences (a
-    chart's fallback: "This interactive chart requires JavaScript. The figures:" and its table - the critical review),
+    chart's fallback: "This interactive chart requires JavaScript. The figures:" and its table),
     runs long, holds the page's own words beside the sentence (bsky.app's profile: its name, handle and description)
     or a wall's words (Cloudflare's "Enable JavaScript and cookies to continue", which the status reads) is no note.
-    On wave C's 1 591 saved pages the rule finds the notes the first one did, 75 pages, and no other."""
+    On 1 591 saved pages the rule finds the notes the first one did, 75 pages, and no other."""
     if _NOSCRIPT_MEDIA.search(inner) or _NOSCRIPT_OWN.search(inner):
         return ""
 
@@ -3928,7 +4259,7 @@ def _noscript_note(inner):
         return ""
     other = "".join(p for p in re.split(r"[\n.!?。！？]+", text) if p.strip() and "javascript" not in p.lower())
     if re.search(r"\d", other):
-        return ""                                  # figures: a chart's fallback (the critical review)
+        return ""                                  # figures: a chart's fallback
     return text if len("".join(other.split())) <= NOSCRIPT_OTHER_CHARS else ""
 
 
@@ -3936,7 +4267,7 @@ def _noscripts(html):
     """(start, inside's start, inside's end, end) of each <noscript> of the page: its tags paired in one pass, an
     opening with the next closing, as a browser that runs scripts reads them (what stands between is text, another
     opening too) - linear in the page, where a lazy group to the closing tag scanned to the page's end for each opening
-    never closed (the critical review)."""
+    never closed."""
     out, opened = [], None
     for m in _NOSCRIPT_TAG.finditer(html or ""):
         if not m.group(1):
@@ -3959,7 +4290,7 @@ def noscript_notes(text, html, notes=None):
     """The text without its blocks that are the words of a <noscript> note that the page needs JavaScript ("This site
     requires Javascript in order to view all its content", Disqus's "Please enable JavaScript to view the comments"): a
     browser with scripts never shows a <noscript>, and the extractors kept the sentence in whole texts - 7 of 1 364
-    saved `ok` reads, NVIDIA's, AWS's docs, El País', a BBC video's (KNOWN-ISSUES 418, row 333). The extractors read
+    saved `ok` reads, NVIDIA's, AWS's docs, El País', a BBC video's. The extractors read
     the page as it came: taken out of the HTML before them, a Yahoo News page's note had tipped its pick to a text of
     36 words from one of 198. A block goes when its words are a note's and not the rest of the page's; never more than
     stays. Returns (text, info) as sitechrome.lead does."""
@@ -4071,7 +4402,7 @@ def extract(html, url, c, workdir, inner=None, want_all=False, page_html="", aft
             _DD["late"] = True
     dd = dd or ""
     # a table defuddle kept as HTML (one of its cells spans rows or columns) in the text's own table form, which the
-    # block rule knows for page.md's: its rows came back beside it, each price of a price table twice (KNOWN-ISSUES 338)
+    # block rule knows for page.md's: its rows came back beside it, each price of a price table twice
     dd = mdtable.tables(dd, base)
     cands = {}
     if dd.strip():
@@ -4224,13 +4555,13 @@ def pdf_shots(path, workdir, want):
     is scaled. `want` counts screens, like a page's; PNG, or JPEG q95 over 3.75 MB."""
     if want <= 0:
         return [], 0
-    with lib_path(path) as at:              # PyMuPDF takes the path as UTF-8 (KNOWN-ISSUES 175)
+    with lib_path(path) as at:              # PyMuPDF takes the path as UTF-8
         return _pdf_shots(at, workdir, want)
 
 
 def _pdf_shots(path, workdir, want):
     try:
-        pymupdf = pymupdf_quiet()           # MuPDF silent (310)
+        pymupdf = pymupdf_quiet()           # MuPDF silent
     except Exception as _dbg_e:                                     # noqa: BLE001
         debuglog.exc("pdf shots: import", _dbg_e)
         return [], 0
@@ -4310,8 +4641,8 @@ LOADING_WORDS = 150
 def loading_stub(text):
     """The loading message the text holds where its content goes, when little else is there; else "". The rest is
     counted as words_of counts it, Chinese and Japanese by character: by spaces a Chinese article of 1 690 characters
-    was 36 words, and a list's `加载中...` after it made it `empty` (KNOWN-ISSUES 290). Code is the page's text, not
-    its state: a line inside a fence (a tool's output, `Loading configuration...`) is no loading message (297)."""
+    was 36 words, and a list's `加载中...` after it made it `empty`. Code is the page's text, not
+    its state: a line inside a fence (a tool's output, `Loading configuration...`) is no loading message."""
     if not text or len(text) > 20000:
         return ""
     lines, outside, fence = [], [], False
@@ -4356,7 +4687,7 @@ def consent_gate(asked, final):
     `myprivacy.dpgmedia.nl/consent?...&callbackUrl=https%3A%2F%2Fwww.ad.nl%2Fprivacy-gate%2F...` for AD, NU.nl, Parool,
     RTL, Trouw, Volkskrant and Tweakers): a wall, named as one. The page comes after a choice this skill does not make
     (a cookie choice there; an OAuth server's or a study's consent is one too); 19 of the 24 saved reads that ended there
-    read `ok` with the gate's subscriptions and newsletters for text (KNOWN-ISSUES 420). The query names the page by an
+    read `ok` with the gate's subscriptions and newsletters for text. The query names the page by an
     address of its host (or a subdomain's: a host is compared as a host, "t.co" is not in "microsoft.com") or by its
     path, whole. The wall's reason, or ""."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
@@ -4399,7 +4730,7 @@ def shipped_state(html):
 
 def script_document(html, doc_from=None):
     """(html, drawn): the page with the document its script holds for a viewer to draw put where that viewer draws it
-    (lake.py: Aliyun's developer articles, a Lake document in a script string; KNOWN-ISSUES 334). `doc_from`: the HTML
+    (lake.py: Aliyun's developer articles, a Lake document in a script string). `doc_from`: the HTML
     with the script, when `html` is a copy without it (the browser's visible DOM)."""
     try:
         return lake.drawn(html, doc_from)
@@ -4467,6 +4798,8 @@ def guard_requests(ctx, url, text_only=False):
     return blocked
 
 
+ANEW_AFTER = 5.0               # a wall in a browser that carries an earlier read's cookies: left after so many seconds
+ANEW_SECONDS = 6.0             # ... and looked at once more without them when the step has so many left
 WALL_LOAD_SECONDS = 10.0       # a page HTTP met as a wall: at most this long to DOMContentLoaded
 
 
@@ -4578,17 +4911,29 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
     debuglog.log("decide", what="browser guard", mode="netguard" if guard else "request rule" if public else "none",
                  why=aside or "a public page", port=guard.port if guard else None)
 
-    def grab(page, t0, label):
+    def shut(page, status):
+        """Why the page as it stands is a wall or a sign-in ("" when it is none, or cannot be asked now)."""
+        try:
+            return shut_out(url, page.url, status, {}, page.content())
+        except Exception as _dbg_e:                            # noqa: BLE001
+            debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
+            return ""
+
+    def grab(page, t0, label, until=0.0, old=0):
+        # `until`: when it has to end. `old`: how many of an earlier read's cookies the page got: a wall is left
+        # after ANEW_AFTER seconds then, for a look without them, and not waited out - it passes by itself no
+        # sooner with an old session than without one
         # A timeout is not a failure: a page that paints slowly still has a DOM, and half a
         # page beats "empty". We keep it and flag `partial`. One budget per browser covers the
         # load and the settle rule (settle.py, measured on 67 sites on a fast machine and on a weak laptop).
         partial = False
-        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(browser_reserve())))
         t_page = now()
+        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(browser_reserve())),
+                       max(1.0, until - t_page) if until else 1e9)
         end = t_page + load_cap
         inflight = set()
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
-        files = []              # the page went on to a file: a step a browser passes first (PMC's, KNOWN-ISSUES 424)
+        files = []              # the page went on to a file: a step a browser passes first (PMC's)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
             page.on("requestfinished", lambda q: inflight.discard(q))
@@ -4633,6 +4978,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         waited = ""
         polls = late_polls = 0
         last_key, last_t = None, loaded
+        look_at = loaded + ANEW_AFTER if old else end
         had_text = False         # the page showed words once: a page they leave for nothing went on to a file
         while now() < end:
             page.wait_for_timeout(100)
@@ -4649,6 +4995,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             had_text = had_text or int(chars or 0) > 0
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
+            if not waited and t_poll > look_at:
+                look_at = t_poll + ANEW_AFTER / 2
+                if int(chars or 0) < 2000 and shut(page, status):
+                    waited = "a wall with old cookies"
             if debuglog.enabled():
                 # every change the settle rule saw: text, mount node, a challenge, the network
                 # going busy or quiet, a poll the page's scripts held back
@@ -4704,8 +5054,8 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         # the address the text is: where its document came from, the response of the main frame's last navigation as
         # the DOM was taken (its HTTP redirects done) - not the address the page names itself, which its script
         # chooses: history.replaceState names any address of its site, and a page that named itself its site's other
-        # page had its text named and saved as that page's (the review of the 0.5.2 fixes, C1; the round-2 review, C1,
-        # D3). None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
+        # page had its text named and saved as that page's.
+        # None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
         # the screenshots, a rename then -: the text may be the one document's and the address the other's. A fragment
         # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
         # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
@@ -4736,7 +5086,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                 debuglog.exc("browser: download cancel", _dbg_e)
             debuglog.log("browser", what="download", url=debuglog.mask_url(got_file["url"]), name=got_file["name"])
         # ... or the page's words went and nothing came instead: PMC's step page, read live on 2026-11-30, left an
-        # empty document and no download the browser told of, its cookie stored (KNOWN-ISSUES 424)
+        # empty document and no download the browser told of, its cookie stored
         emptied = bool(had_text and not got_file and not (inner or "").strip()
                        and not re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<[^>]+>", "", html or "").strip())
         return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
@@ -4787,33 +5137,53 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                     # screenshots: a laptop's window and reduced motion (screens.py)
                     # the locale is the browser's Accept-Language too (one tag: Chromium sends it in place of
                     # any header given beside it, and navigator.languages says the same)
-                    ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **(
-                        {"viewport": {"width": screens.SCREEN_W, "height": screens.SCREEN_H},
-                         "reduced_motion": "reduce"} if not text_only else {}))
-                    blocked = (guard_requests(ctx, url, text_only=text_only)
-                               if guard is None or b.get("kind") == "webkit" else [])
-                    try:                             # the session the HTTP tiers already hold
-                        ck = pw_cookies(url)
-                        if ck:
-                            ctx.add_cookies(ck)
-                            _COOKIE_STATS["sent"] += 1     # only once the context really has it
-                    except Exception as e:           # noqa: BLE001
-                        debuglog.exc("browser: cookies in", e)
-                        trace("browser.cookies.failed", error=str(e)[:120])
-                    page = ctx.new_page()
+                    def visit():
+                        ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **(
+                            {"viewport": {"width": screens.SCREEN_W, "height": screens.SCREEN_H},
+                             "reduced_motion": "reduce"} if not text_only else {}))
+                        blocked = (guard_requests(ctx, url, text_only=text_only)
+                                   if guard is None or b.get("kind") == "webkit" else [])
+                        old = 0
+                        try:                         # the session the HTTP tiers already hold
+                            jar = cookies_for_url(url)
+                            if jar:
+                                ctx.add_cookies(pw_cookies(url, jar))
+                                old = cookies_sent(jar)    # only once the context really has it
+                        except Exception as e:       # noqa: BLE001
+                            debuglog.exc("browser: cookies in", e)
+                            trace("browser.cookies.failed", error=str(e)[:120])
+                        return ctx, blocked, old, ctx.new_page()
+
+                    ctx, blocked, old, page = visit()
                     _BROWSER_UP.set()                # started: the HTTP pass's slower extractors go
                     if debuglog.enabled():
                         debuglog.log("browser", what="page open", name=b.get("name"), open_s=round(now() - t0, 2),
                                      guard=not host_is_private(url), cookies=bool(_COOKIE_STATS["sent"]))
                     try:
-                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]))
+                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old)
+                        if (old and not out["inside"] and not out["error_page"] and not out["download"]
+                                and step_end - now() > ANEW_SECONDS):
+                            why = shut_out(url, out["final"] or out["base"], out["status"], {}, out["html"])
+                            if why:
+                                # as fetch_page() does, in the browser that is open; the first page stands if this fails
+                                without_old_cookies(why)
+                                box["out"] = out
+                                first, (ctx, blocked, old, page) = ctx, visit()
+                                first.close()
+                                out = grab(page, t0, out["engine"], until=step_end)
+                                out["anew"] = True
+                        if _COOKIE_RUN["alone"] and "http" not in _COOKIE_RUN["anew"]:
+                            out["anew"] = True       # HTTP had no time left for it: this was the look without them
+                        if _COOKIE_RUN["alone"] and not old and not shut_out(
+                                url, out["final"] or out["base"], out["status"], {}, out["html"]):
+                            _COOKIE_RUN["opened"].add("browser")
                         out["blocked"] = list(blocked) + (
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
                             if guard is not None else [])
                         out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
                         if out.get("download") or out.get("emptied") or wall:
                             # the read asks the server for the file at once, with the cookie the page's step set;
-                            # a challenge's page too: the server is asked again with what it set (KNOWN-ISSUES 460)
+                            # a challenge's page too: the server is asked again with what it set
                             save_browser_cookies(ctx, url)
                         box["out"] = out
                         ready.set()                  # the read goes on; the browser closes here
@@ -4851,10 +5221,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
             debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
                          guard=guard is not None)
-            rc, so, se = run([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
-                              "--user-data-dir=" + profile] + via +
-                             ["--virtual-time-budget=8000", "--dump-dom", url],
-                             timeout=budget.cap(15, browser_reserve(), floor=1.0))
+            rc, so, se = run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
+                                   "--user-data-dir=" + profile] + via +
+                                  ["--virtual-time-budget=8000", "--dump-dom", url],
+                                  timeout=budget.cap(15, browser_reserve(), floor=1.0))
         finally:
             shutil.rmtree(profile, ignore_errors=True)
         if rc == 0 and so.strip():
@@ -4898,7 +5268,7 @@ def zip_subtype(src):
         return "pptx"
     # an archive's own `mimetype` says what it is - an OpenDocument file has one too, and was
     # taken for an EPUB before the value was read. Its first bytes are all of it (one that unpacked
-    # to gigabytes was read whole, KNOWN-ISSUES 133)
+    # to gigabytes was read whole)
     try:
         kind = zip_part(z, "mimetype", 256).decode("ascii", "replace").strip() if "mimetype" in names else ""
     except Exception:                                         # noqa: BLE001
@@ -4917,7 +5287,7 @@ def zip_subtype(src):
 # ---------------------------------------------------------------- an archive that does not open whole
 # zipfile reads an archive by its table of contents, which is at its end: a file cut short has none,
 # and one that is no ZIP at all has none either. Both were answered "no converter for this file
-# type", after a machine's markitdown had spent its 4 s on them (KNOWN-ISSUES 167). A cut or damaged
+# type", after a machine's markitdown had spent its 4 s on them. A cut or damaged
 # archive's members are read one after another from their own headers instead, and the whole ones
 # go into an archive of their own, which the readers take as they take any; a file that is no ZIP
 # is named for what it is. What one archive may unpack is capped as the readers' parts are, and so
@@ -5114,7 +5484,7 @@ class _ZipOut(object):
         if sheet:
             self.strings.extend(int(m.group(1)) for m in _SHARED_CELL.finditer(data))
         if name.endswith(".rels") or name in _PACKAGE_INDEX or name == _XL_STRINGS:
-            spill = "%s.%d.part" % (self.dest, len(self.held))
+            spill = part_name("%s.%d" % (self.dest, len(self.held)))
             with open(spill, "wb") as fh:
                 fh.write(data)
             self.held.append((name, spill))
@@ -5829,7 +6199,7 @@ _DOCX_WRAPS = ("hyperlink", "ins", "moveTo", "smartTag", "customXml", "sdt", "sd
 
 def docx_para(p, qn):
     """A python-docx paragraph's text with its formulas where they stand: python-docx's text holds no
-    m:oMath (a DOCX that is one formula read as nothing, KNOWN-ISSUES 165). Each formula is one line
+    m:oMath (a DOCX that is one formula read as nothing). Each formula is one line
     (docreaders.omml_text) in backticks, as an ODT's is; one that is a paragraph of its own is that
     paragraph. The runs and formulas inside a hyperlink, an insertion, a smart tag, a field or a
     content control are read where they stand. A paragraph with none of them and no formula is
@@ -5875,11 +6245,30 @@ class _XlsxLate(Exception):
     """The converter's time ran out in a sheet: the rows and the sheets after it are not read."""
 
 
+def one_line(text):
+    """A cell's text on one line, a space where a line of it ended: every table that office_fast() writes is a line a row,
+    and a header of 16 columns with breaks in its cells stood on 12 lines, where a model took the wrong column. A text
+    with no break is left as it is, its indent too, which in a workbook says what belongs to what."""
+    if text.isprintable():                     # no kind of line break in it: most cells, at C's speed
+        return text
+    lines = text.splitlines()
+    return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
+
+
+def office_row(cells):
+    """A row of a Word or PowerPoint table: its cells' texts joined by " | ", each on one line. A table of one column has
+    no columns to mix up and keeps its lines: in Word it is often a frame round a text, a whole letter, whose paragraphs
+    would run together."""
+    if len(cells) == 1:
+        return cells[0].strip()
+    return " | ".join(one_line(x).strip() for x in cells)
+
+
 def _xlsx_lines(ws, until, said):
     """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
     sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
     made each of its million rows 16 384 cells - minutes in this process, which nothing timed - and one that says less
-    than it holds (A1, which some writers put) was read up to that size (KNOWN-ISSUES 304). So the size is set aside
+    than it holds (A1, which some writers put) was read up to that size. So the size is set aside
     (reset_dimensions): a row is its own cells, a missing row none; a row with no value is passed over at C's speed;
     a row's cells past XLSX_WIDTH join its last one, as the ODS reader's do (`said` counts those rows); and the
     converter's clock (`until`, a now()) is looked at every XLSX_CLOCK_ROWS rows: past it _XlsxLate, `said` naming the
@@ -5913,6 +6302,7 @@ def _xlsx_lines(ws, until, said):
         cells = ["" if v is None else str(v) for v in row]
         if rest:
             cells[-1] = (cells[-1] + " " + rest).strip()
+        cells = [one_line(x) for x in cells]
         while cells and not cells[-1]:
             cells.pop()
         if cells:
@@ -6009,8 +6399,8 @@ def office_fast(path, sub, broke=None, until=None):
                                 blocks(box)
                     elif child.tag == w_tbl:
                         for row in Table(child, d).rows:
-                            parts.append(" | ".join("\n".join(docx_para(p, qn) for p in cell.paragraphs).strip()
-                                                    for cell in row.cells))
+                            parts.append(office_row(["\n".join(docx_para(p, qn) for p in cell.paragraphs)
+                                                     for cell in row.cells]))
                     elif child.tag == w_sdt:
                         content = child.find(qn("w:sdtContent"))
                         if content is not None:
@@ -6055,7 +6445,7 @@ def office_fast(path, sub, broke=None, until=None):
                         out.append(shape.text_frame.text)
                     if getattr(shape, "has_table", False) and shape.has_table:
                         for row in shape.table.rows:
-                            out.append(" | ".join(cell.text.strip() for cell in row.cells))
+                            out.append(office_row([cell.text for cell in row.cells]))
                     rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
                     if rid:                # a picture on the slide, where the slide has it
                         try:
@@ -6084,6 +6474,7 @@ def office_fast(path, sub, broke=None, until=None):
     return ""
 
 
+# Not 300 dpi, nor the scan's own resolution: OCR read real scans worse at both. Fraktur alone gained.
 OCR_RENDER_DPI = 150                    # a scanned page's picture for OCR
 _PYMUPDF_QUIET = []                     # MuPDF made silent, once a process (pymupdf_quiet)
 
@@ -6099,7 +6490,7 @@ class _Silent:
 
 
 def pymupdf_quiet():
-    """PyMuPDF with MuPDF silent (KNOWN-ISSUES 310). MuPDF wrote its errors on file descriptor 1, the answer's - a
+    """PyMuPDF with MuPDF silent. MuPDF wrote its errors on file descriptor 1, the answer's - a
     damaged PDF's "MuPDF error: format error: object is not a stream" stood before the answer's first line, and
     `--json` did not parse - and the MCP server's, its protocol, where an SVG with a broken picture made lines that
     are no JSON-RPC; on stderr they were lines a harness shows with the answer. MuPDF's errors and warnings are not
@@ -6129,7 +6520,7 @@ OCR_RENDER_PIXELS = 25000000            # a rendered page's pixels at most: a la
 def render_dpi(width_pt, height_pt, dpi=OCR_RENDER_DPI):
     """The resolution a page of these points is rendered at: `dpi`, or less where the page would be over
     OCR_RENDER_PIXELS - a page of 200 x 200 in, the size PDF allows, was 30 000 x 30 000 pixels at 150 dpi, 2.7 GB in
-    the read's own process (KNOWN-ISSUES 311), and is 25 dpi now; an A0 drawing is 127."""
+    the read's own process, and is 25 dpi now; an A0 drawing is 127."""
     px = max(1.0, width_pt / 72.0 * dpi) * max(1.0, height_pt / 72.0 * dpi)
     return dpi if px <= OCR_RENDER_PIXELS else max(1, int(dpi * (OCR_RENDER_PIXELS / px) ** 0.5))
 
@@ -6137,10 +6528,10 @@ def render_dpi(width_pt, height_pt, dpi=OCR_RENDER_DPI):
 def render_pdf_pages(path, workdir, pages=3, dpi=OCR_RENDER_DPI, which=None):
     """PNG of the first pages - or of the pages `which` names (1-based: a text PDF's scanned pages) -, for a model
     that can look. Returns the file paths. PyMuPDF opens the document by a path it takes as UTF-8, and the pictures
-    are written by Python, which writes any path (KNOWN-ISSUES 175). A large page at fewer dots an inch
+    are written by Python, which writes any path. A large page at fewer dots an inch
     (render_dpi)."""
     try:
-        pymupdf = pymupdf_quiet()           # MuPDF silent (310)
+        pymupdf = pymupdf_quiet()           # MuPDF silent
         with lib_path(path) as at:
             doc = pymupdf.open(at)
             out = []
@@ -6296,6 +6687,7 @@ OCR_ALONE = ("chi_sim", "chi_tra", "jpn", "frk")
 # pages both were 44-56, jpn 90-92. chi_sim reads a Han page first; under OCR_HAN_SURE chi_tra reads it too, and
 # under OCR_HAN_JAPANESE (no Chinese page's best reading was) jpn; a reading is kept when it is OCR_HAN_MARGIN more
 # confident than the best before it.
+# Not chi_sim+chi_tra at once: more characters wrong on a simplified page than with its own pack, at twice the time.
 OCR_HAN_SURE = 90
 OCR_HAN_JAPANESE = 70
 OCR_HAN_MARGIN = 3
@@ -6328,6 +6720,8 @@ OCR_VERTICAL_ELSE = (("jpn_vert", 0), ("chi_tra_vert", OCR_UNSURE), ("kor_vert",
 # most confident is kept (by OCR_HAN_MARGIN). Mean word confidence (2026-11-23): 180 horizontal pages read with their
 # own pack 42-95 - under 64 only where the reading itself is poor, 37-88 % CER -, English on 104 pages of another
 # script 12-54.
+# Not a script chosen by first reading a few lines with every pack: the packs' starts alone made that cost two to five
+# readings of the whole page.
 OCR_UNSURE_TRIES = 3
 OCR_SCRIPT_TAKEN = {"Latin": ("Fraktur", "Greek", "Han", "Cyrillic"), "Cyrillic": ("Latin", "Greek", "Thai"),
                     "Greek": ("Latin", "Cyrillic"), "Arabic": ("Hebrew",), "Hebrew": ("Arabic",),
@@ -6350,7 +6744,7 @@ def _ocr_plan(have, page_text="", script=None):
     the user's own packs of that script or of Latin beside it; a text in a Latin-script language (intl.latin_pack), its
     pack when here, English and the user's Latin-script packs; or the pack of the script OSD saw on a scan (`script`:
     its name and confidence; OCR_SCRIPT_PACKS, OCR_SCRIPT_TRUST), English beside it unless the pack reads alone
-    (OCR_ALONE); a scan OSD saw as Latin, English and the user's Latin-script packs (row 404: a pack of another alphabet
+    (OCR_ALONE); a scan OSD saw as Latin, English and the user's Latin-script packs (a pack of another alphabet
     read English in its letters). Where neither tells, English and the user's own packs
     (intl.locale_packs, and those --setup was named). Only packs this machine has are used. A pack the user named,
     the text called for or the script needs, and that is not here, is reported; the user's own are only wishes."""
@@ -6370,7 +6764,7 @@ def _ocr_plan(have, page_text="", script=None):
         # a page whose text is in a Latin-script language: its pack, when it is here (a wish, never reported), English
         # and the user's Latin-script packs, as a scan OSD saw as Latin; a page whose text calls for a script's pack,
         # the user's packs of that script or of Latin beside it - a pack of another alphabet beside English read the
-        # page's pictures in its letters (`Мах GDT_TS` with eng+rus, `ЛОВА` for TOBA with jpn+eng+rus: row 404)
+        # page's pictures in its letters (`Мах GDT_TS` with eng+rus, `ЛОВА` for TOBA with jpn+eng+rus)
         latin = "" if hint else intl.latin_pack(page_text)
         if hint:
             want = [hint, "eng"] + [x for x in own if _pack_script(x) in ("Latin", _pack_script(hint))]
@@ -6428,7 +6822,7 @@ def svg_text(path):
 
 
 # A picture in the user's own alphabet on a page in another (a Russian banner on an English page): the page's plan leaves
-# the user's pack out (row 404), so the picture's own script is asked of tesseract's OSD, from this many characters -
+# the user's pack out, so the picture's own script is asked of tesseract's OSD, from this many characters -
 # its own 50 told 2 of 20 one-line Russian pictures, 20 told 12 of them at Cyrillic's trust and took none of 20 English
 # or 20 Chinese ones for another script, 10 took Chinese ones for Cyrillic (2026-11-30). On 99 pictures of English
 # pages in the stress rounds' cache it told the user's other script at its trust once, a photo with no words.
@@ -6600,7 +6994,7 @@ def ocr_picture(path, page_text=""):
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(ln.rstrip() for ln in (best[1] or "").splitlines())).strip()
     info = {"engine": engine, "langs": "+".join(langs), "pass": best[2], "seconds": round(now() - t0, 2)}
     if told:
-        info["script"] = told                      # the picture's own script, which chose its packs (row 404)
+        info["script"] = told                      # the picture's own script, which chose its packs
     if lost:
         info["note"] = "no %s language data here: %s" % ("/".join(lost), ocr_pack_fix(lost))
     return text, info
@@ -6612,8 +7006,7 @@ def ocr_pack_fix(packs):
     shell runs as it is; a POSIX shell's `READ_PAGE_OCR_LANGS=... cmd` is no command in PowerShell or cmd)."""
     packs = [p for p in packs if p][:3]
     files = ", ".join("%s.traineddata" % p for p in packs)
-    if ownenv.problem("ocr-langs"):
-        return "%s: %s" % (files, ownenv.problem("ocr-langs"))
+    # not ownenv.problem(): what the last --setup lacked may be other packs than these
     if ownenv.gives("ocr-langs"):
         return "%s: %s --ocr-langs %s" % (files, SETUP, "+".join(["eng"] + [p for p in packs if p != "eng"]))
     return "%s into tessdata (github.com/tesseract-ocr/tessdata_fast), or READ_PAGE_OCR_LANGS" % files
@@ -7036,7 +7429,7 @@ def pandoc_md(exe, path, fmt, secs):
     """pandoc -> the Markdown an agent reads ("" when it fails). gfm keeps what Markdown cannot say
     as HTML; -raw_html instead turns a table with merged or multi-paragraph cells into "[TABLE]",
     its text gone (2026-11-19). So: gfm, lines unwrapped, then clean_pandoc()."""
-    rc, so, _se = run([exe, path] + (["-f", fmt] if fmt else []) + ["-t", "gfm", "--wrap=none"], timeout=secs)
+    rc, so, _se = run_tool([exe, os.path.abspath(path)] + (["-f", fmt] if fmt else []) + ["-t", "gfm", "--wrap=none"], timeout=secs)
     return clean_pandoc(so.decode("utf-8", "replace")) if rc == 0 and so.strip() else ""
 
 
@@ -7191,27 +7584,28 @@ def zip_text(path, c, workdir, broken=()):
 # as a table row with each cell its own: PyMuPDF's line-based find_tables() 2 % of the papers'
 # rows (9 % with refine) and 65 % of the printed ones, with tables made of figures (a sentence, a
 # letter a column); pdfplumber 0-17 % and thousands of rows that are no table; pymupdf4llm without
-# its layout model 2 %; with the model 68 % and 99 %. So the pages that look like they hold a
-# table go through that model (pdftables.py, in a process of its own), and its tables - its grid
-# filled with the page's own words - stand where the blocks they cover stood; the rest of the page
-# is PyMuPDF's text as before. Not find_tables() with the model switched on: its cells come out
-# scrambled there (610.01 as "61001 .", PyMuPDF 1.28.2).
+# its layout model 2 %; with the model and its own cells 68 % and 99 %. So the pages that look like
+# they hold a table go through that model (pdftables.py, in a process of its own), and its tables - its
+# grid filled with the page's own words, which makes it 74 % and 100 % - stand where the blocks they
+# cover stood; the rest of the page is PyMuPDF's text as before. Not find_tables() with the model
+# switched on: its cells come out scrambled there (610.01 as "61001 .", PyMuPDF 1.28.2).
 # The model's time: 10 s a read, all its documents together, of its own work - a process that gets a
-# fifth of a CPU has five times as long, as far as the read's deadline allows (KNOWN-ISSUES 237). Its
+# fifth of a CPU has five times as long, as far as the read's deadline allows. Its
 # pace is its own clock's (pdftables.py: its seconds at work over its CPU seconds, one a second at most
 # however many threads ran). Four reads at once on
 # a Celeron's budget held its load alone 11-14 s, with 2.3-2.4 s of CPU: at a fixed 10 s every page of
 # their tables came as text; one read at a time, and every read on a machine of its own, keeps 10 s.
+# Not all the time the read has left: a PDF of 200 pages then took 24-26 s.
 PDF_TABLES_SECONDS = 10
 PDF_TABLES_RESERVE = 1.5       # tails the step leaves the rest of the read, as the browser's does
 PDF_TABLES_SLOW = 1.1          # slowed less than this, the model keeps its 10 s: a CPU of its own read 1.00-1.01
 
 
-# KNOWN-ISSUES 242: a PDF's table pages are laid out by as many model processes as the CPUs and the memory hold, a
+# A PDF's table pages are laid out by as many model processes as the CPUs and the memory hold, a
 # page each from one queue (one process took GPT-3's 33 pages in 8.4 s here, 17.1 s on an N100's four cores). The
 # CPUs: 85 % of those the read may use, rounded half up - 1-3 all of them, from 4 one stays free for the system
 # ((17 * cpus + 10) // 20: 4 -> 3, 8 -> 7, 20 -> 17) - never more than the pages; each process's onnxruntime gets
-# the CPUs over the processes, 8 at most (pdftables.THREADS_CAP, KNOWN-ISSUES 281). The memory, the one guard: our
+# the CPUs over the processes, 8 at most (pdftables.THREADS_CAP). The memory, the one guard: our
 # processes together take at most 80 % of the free physical memory by what a process really uses (its peak working
 # set), and on Windows at most 80 % of the commit left by what it reserves (its private commit) - the commit limit is
 # the danger, past it every program's allocations fail -, within a job's or a cgroup's room too
@@ -7223,7 +7617,7 @@ PDF_TABLES_MEM_SHARE = 0.8
 # and 239-259 MB (2026-11-27, Windows here and on an emulated N100; 0.9 GB of commit before OpenBLAS's threads were
 # one). Linux charges a process's commit by its private writable mappings, touched or not (pdftables.own_memory):
 # 554 MB of VmData at GPT-3's last table page with 8 onnxruntime threads, 383 with one, its peak resident size 490
-# (2026-11-28, WSL, the lock's engines; KNOWN-ISSUES 314). A read takes the larger of these and what its processes say:
+# (2026-11-28, WSL, the lock's engines). A read takes the larger of these and what its processes say:
 # one grows over its pages. They hold for the onnxruntime and the layout model `--setup` installs; tests/environment.py
 # fails when scripts/setup-lock.txt names other versions.
 TABLES_PROC_RAM = 512 << 20
@@ -7231,7 +7625,7 @@ TABLES_PROC_COMMIT = (640 << 20) if sys.platform.startswith("linux") else 512 <<
 TABLES_PROC_MEASURED = {"onnxruntime": "1.20.1", "pymupdf4llm": "1.28.2", "pymupdf-layout": "1.28.2"}
 TABLES_NOTE = "tables-procs"   # .json and .lock in the cache root: every read's model processes, what each takes
 PDF_TABLES_CROWDED = 1.5       # their pace past which no more processes start: they wait for the CPU already
-# KNOWN-ISSUES 283: on a hybrid CPU Windows runs a program that is not in the foreground as background (EcoQoS) and
+# On a hybrid CPU Windows runs a program that is not in the foreground as background (EcoQoS) and
 # keeps its threads on the E-cores - an agent's read while its user works or plays in another app -, which no affinity
 # shows: GPT-3's read planned for 20 CPUs ran 8 model processes on 4 E-cores, 16.9-17.4 s (the pace 1.7). Where the
 # read's model processes say their working thread ran (pdftables.seen: after their imports, around each page, after
@@ -7240,6 +7634,7 @@ PDF_TABLES_CROWDED = 1.5       # their pace past which no more processes start: 
 # under EcoQoS Windows puts a working thread on a P-core now and then (1 place of 30 here); and every process's, not
 # the read's last few: in the foreground 17 processes on 20 CPUs have some on the E-cores (a quarter of the places), and
 # the last answers may all be theirs
+# The processes are not opted out of that throttling: the fast cores stay with the program the user has in front.
 PDF_TABLES_PLACES = 12         # places a process keeps, its last ones
 PDF_TABLES_PLACES_FEW = 6      # the fewest, of all the running processes', that tell
 PDF_TABLES_SLOW_SHARE = 0.9    # the share of them below the fastest class that tells
@@ -7247,8 +7642,8 @@ PDF_TABLES_PLACES_AGE = 20.0   # seconds a place counts - longer while its proce
 
 
 def tables_kept(pool=None):
-    """The CPUs the read's model processes really get where Windows keeps them off a hybrid CPU's fastest cores (KNOWN-
-    ISSUES 283): the logical CPUs of the classes their working threads were last on, when nine in ten of every running
+    """The CPUs the read's model processes really get where Windows keeps them off a hybrid CPU's fastest cores:
+    the logical CPUs of the classes their working threads were last on, when nine in ten of every running
     process's last places (TablesWorker.places: at least PDF_TABLES_PLACES_FEW of them all, none older than
     PDF_TABLES_PLACES_AGE unless its process is at a page still - a long page says nothing new, and its last places
     are where it is) are below the fastest class - the four E-cores of an i7-12700K, the E- and low-power cores of a
@@ -7287,7 +7682,7 @@ def tables_cpu_share(cpus):
     """85 % of the CPUs, rounded half up: 1-3 all of them, from 4 one free for the system. Logical CPUs:
     counted by physical cores (3 x 2 threads on four cores with HT) GPT-3's 33 pages took 11 % longer than
     by logical CPUs (7 x 1), 200 pages of a datasheet 39 % longer - a page's work is two thirds one thread
-    of Python, which an HT sibling runs better than a second onnxruntime thread (KNOWN-ISSUES 282)."""
+    of Python, which an HT sibling runs better than a second onnxruntime thread."""
     return max(1, (17 * max(1, int(cpus)) + 10) // 20)
 
 
@@ -7295,13 +7690,13 @@ def tables_pace(w=None, cores=True):
     """How many times longer than on a CPU of its own the read's model processes take: their seconds at
     work over their CPU seconds, all of them together, as they last said - or as the read's last ones
     did; 1 under PDF_TABLES_SLOW. Several processes are less the crowding they make among themselves
-    on few CPUs - their number and one over the CPUs, 1 at least (KNOWN-ISSUES 242, 288). That is the
+    on few CPUs - their number and one over the CPUs, 1 at least. That is the
     read's own, no other work's: two model processes on two E-cores wait 35-40 % of the time by each
     other alone, each pinned to a core or not (a pace of 1.50-1.61; one alone 1.07-1.08, two on two
     P-cores 1.09-1.10), and taken for other work it kept two slow cores' step 15-17 s instead of 10.
     The "one" is not the read's main thread, which works about 0.2 CPU s of such a step. `cores`: times
-    how much longer the slower cores Windows keeps the read on take than its fastest (KNOWN-ISSUES 283,
-    tables_speed): a CPU of their own is one of the machine's fastest, as for a read in the foreground."""
+    how much longer the slower cores Windows keeps the read on take than its fastest
+    (tables_speed): a CPU of their own is one of the machine's fastest, as for a read in the foreground."""
     live = [x for x in ([w] if w is not None else _TABLES["pool"]) if x is not None and x.work]
     slow = (max(1.0, sum(x.busy for x in live) / max(sum(x.work for x in live), 0.05)) if live
             else _TABLES["slow"])
@@ -7313,7 +7708,7 @@ def tables_pace(w=None, cores=True):
 
 def tables_speed(pool=None):
     """How many times a fastest core's time the read's model processes take on the slower cores Windows keeps them on
-    (KNOWN-ISSUES 283): hostmem.core_speed on the CPUs tables_speed_cpus names, once a read (_TABLES["speed"]); 1.0
+   : hostmem.core_speed on the CPUs tables_speed_cpus names, once a read (_TABLES["speed"]); 1.0
     where the places name no slower CPU."""
     cpus = tables_speed_cpus(pool)
     return hostmem.core_speed(*cpus) if cpus else 1.0
@@ -7323,7 +7718,7 @@ def tables_speed_cpus(pool=None):
     """The CPUs tables_speed measures, (fast ones, slow one), or None where the places name no slower CPU: the fastest
     class's physical cores, hostmem.CORE_SPEED_CORES at most, spread over them (a core other work holds, or the HT
     sibling of one, is slower: the fastest of them is the class's pace - four alone, all held by a user's work in
-    another app, read 1.03-1.14, the wave C review's M1), and a CPU of the slower class the places name most - the one
+    another app, read 1.03-1.14), and a CPU of the slower class the places name most - the one
     of that class the read's processes were on least, as a core they keep busy would be shared."""
     classes = hostmem.cpu_classes()
     if len(set(classes.values())) < 2:
@@ -7364,7 +7759,7 @@ def tables_note(change=None):
             was = len(entries)
             # (a model process ends with its read: an entry whose read has gone is gone; a pid is the same process
             # only with the start it had - Windows soon gives a pid to another, which kept a hold of 512 MB alive
-            # for as long as that one ran, KNOWN-ISSUES 316)
+            # for as long as that one ran)
             entries = [e for e in entries if hostmem.alive(int(e.get("pid") or 0), e.get("pid_at"))
                        and hostmem.alive(int(e.get("read") or 0), e.get("read_at"))]
             changed = change is not None and change(entries) is not False
@@ -7416,7 +7811,7 @@ def tables_fit(ram, commit, hold=False):
         trace("pdf.tables", memory=m["why"])           # a job's figure that did not answer: said once
     per = m.get("per")
     if per is not None and per < max(ram, commit):
-        # a job holds each process to less than one model process takes: one would die at its load (KNOWN-ISSUES 317)
+        # a job holds each process to less than one model process takes: one would die at its load
         _TABLES["per"] = per
         return 0
 
@@ -7429,7 +7824,7 @@ def tables_fit(ram, commit, hold=False):
             still_ram += max(0, max(TABLES_PROC_RAM, r) - (r if took else 0))
             still_commit += max(0, max(TABLES_PROC_COMMIT, c) - (c if took else 0))
         counts = []
-        # a Windows job's memory limit charges commit; a Linux cgroup's charges what is resident (KNOWN-ISSUES 314)
+        # a Windows job's memory limit charges commit; a Linux cgroup's charges what is resident
         job = os.name == "nt" and not os.environ.get("READ_PAGE_TEST_CGROUP")
         for free, each, still in ((m.get("phys"), ram, still_ram), (m.get("commit"), commit, still_commit),
                                   (m.get("room"), max(ram, commit) if job else ram,
@@ -7466,8 +7861,8 @@ def tables_unhold():
 PDF_TABLE_CAPTION = pdftables.CAPTION
 # a line that is one number; its thousands may be grouped by a space, a no-break or a thin one ("452 939", the SI's
 # and many statistics offices' way): IRENA's onshore wind and eight more of its 69 pages, tables the model lays out,
-# were not asked and stayed one cell a line, and no other page of the corpus's 38 PDFs (690 pages) is chosen by it
-# (KNOWN-ISSUES 322). A year beside a number ("2016 467 316") is no such number
+# were not asked and stayed one cell a line, and no other page of the corpus's 38 PDFs (690 pages) is chosen by it.
+# A year beside a number ("2016 467 316") is no such number
 PDF_TABLE_NUMBER = re.compile(r"(?m)^\s*[-+−–±$€£]?\s?\(?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\)?"
                               r"\s?[%‰KMBkmb]?\s*$")
 PDF_TABLE_NUMBERS = 12         # lines that are one short number: a table's cells, one a line
@@ -7526,7 +7921,7 @@ class TablesWorker:
     def __init__(self, threads=0):
         self.slow, self.busy, self.work, self.mem, self.page, self.ready = None, 0.0, 0.0, {}, None, False
         self.noted_ram = 0
-        self.places = []                         # [(when, logical CPU)]: where its working thread last ran (283)
+        self.places = []                         # [(when, logical CPU)]: where its working thread last ran
         popen_kw = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
         self.p = subprocess.Popen(tables_command(threads), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -7579,7 +7974,7 @@ class TablesWorker:
                     if isinstance(a.get("mem"), dict) and a["mem"]:
                         self.mem = a["mem"]
                     if isinstance(a.get("lp"), list) and a["lp"]:
-                        # where its working thread ran (KNOWN-ISSUES 283): its last places, a list put in whole (the
+                        # where its working thread ran: its last places, a list put in whole (the
                         # read's thread reads it as it stands)
                         t = now()
                         self.places = (self.places + [(t, cpu) for cpu in a["lp"][-PDF_TABLES_PLACES:]
@@ -7605,8 +8000,7 @@ class TablesWorker:
     def get(self, until):
         """This process's next answer by the moment `until` (tables_get). Another's that is still the
         read's waits aside and goes back to the queue after; one whose process has gone is dropped. (Put
-        back at once, it came out again at once: a loop 100 times a second while the wait lasted,
-        KNOWN-ISSUES 286.)"""
+        back at once, it came out again at once: a loop 100 times a second while the wait lasted.)"""
         aside = []
         try:
             while True:
@@ -7621,7 +8015,8 @@ class TablesWorker:
 
     def ended(self, seconds=2.0):
         """The thread that reads the process's answers has read their end: one still in the pipe when the
-        interpreter finalizes is row 405's crash (KNOWN-ISSUES 406). At once when the process has ended."""
+        interpreter finalizes can crash the read after its answer (seen on Windows).
+        At once when the process has ended."""
         if self.pump is not threading.current_thread():
             self.pump.join(seconds)
 
@@ -7664,7 +8059,7 @@ def tables_get(until):
 
 
 def tables_start(threads=0):
-    """One more model process for the read; None when it cannot start - or the read has ended (KNOWN-ISSUES 409)."""
+    """One more model process for the read; None when it cannot start - or the read has ended."""
     if read_over():
         return None
     try:
@@ -7698,7 +8093,7 @@ TABLES_CLOSE_SECONDS = 2.0     # the read's end: what its model processes get, t
 def tables_close(kill=False):
     """Every model process of the read goes (its end, or a step that killed them): each is told it has no more, they
     are waited for together, TABLES_CLOSE_SECONDS in all, and those still there are killed - one at a time, a process
-    still loading its model (it reads its requests only after) held the read's exit 2 s each (KNOWN-ISSUES 315)."""
+    still loading its model (it reads its requests only after) held the read's exit 2 s each."""
     pool = list(_TABLES["pool"])
     if not kill:
         for w in pool:
@@ -7761,7 +8156,7 @@ def _drawings(page):
 
 def pdf_tables(path, doc, pages):
     """The tables of the pages that look like they hold one, put into `pages` (each page's plain
-    text) in place, by as many model processes as the CPUs and the memory hold (KNOWN-ISSUES 242),
+    text) in place, by as many model processes as the CPUs and the memory hold,
     a page each from one queue in page order. The model has PDF_TABLES_SECONDS a read of its own
     work for all its documents - its processes' seconds side by side, as many times longer as they
     are slow by their pace together - within what the read has left, and all the time it needs in
@@ -7811,7 +8206,7 @@ def pdf_tables(path, doc, pages):
         per = _TABLES.pop("per", None)
         if per is not None and not pool:
             # a job's limit on each process is under what one model process takes: none starts, the first included
-            # (it died at its load, and the step's time went to starts), and the pages are named (KNOWN-ISSUES 317)
+            # (it died at its load, and the step's time went to starts), and the pages are named
             info["error"] = "a job holds each process here to %d MB, under the %d MB a model process takes" % (
                 per >> 20, max(TABLES_PROC_RAM, TABLES_PROC_COMMIT) >> 20)
             state["stop"] = "error"
@@ -7820,8 +8215,8 @@ def pdf_tables(path, doc, pages):
         def cores():
             """Whether Windows keeps the read's processes on a hybrid CPU's slower cores (tables_kept), taken once a step
             as soon as their places say it - two processes' load does, one process's load and first page - and with it
-            the time those cores need, once a read: the model's 10 s are a fastest core's (tables_pace, KNOWN-ISSUES
-            283). It was taken only where one more process was weighed, after a page laid out, and a read whose step
+            the time those cores need, once a read: the model's 10 s are a fastest core's (tables_pace).
+            It was taken only where one more process was weighed, after a page laid out, and a read whose step
             ended before that - a slow machine's load - never had the speed, nor said it."""
             kept = tables_kept()
             if kept and not state.get("kept"):
@@ -7854,7 +8249,7 @@ def pdf_tables(path, doc, pages):
                 # twice the processes that have laid a page out, at most: a load at a time per running process,
                 # so a crowding shows before the next ones start (16 started at once here took 24.4 s for GPT-3);
                 # and the CPUs as they are now - the slower cores alone of a hybrid CPU whose fastest Windows keeps
-                # the read off, as the places of the first processes' load and page say (KNOWN-ISSUES 283)
+                # the read off, as the places of the first processes' load and page say
                 proven = sum(1 for w in pool if getattr(w, "said", False))
                 have = tables_cpus()
                 cores()                            # (... and the time those cores need)
@@ -7872,8 +8267,7 @@ def pdf_tables(path, doc, pages):
             """A process ended: the page it was at goes to another once, then is named; one it had
             not begun goes back to the queue; one that could not get its memory gives its pages back.
             Two that end while their model loads start no more, as a page two end at is named: before,
-            one that ended while another ran had a new one started until the time was up (KNOWN-ISSUES
-            287)."""
+            one that ended while another ran had a new one started until the time was up."""
             if w in pool:
                 tables_stop(w, kill=True)
             state["deaths"] += 1
@@ -7984,7 +8378,7 @@ def pdf_tables(path, doc, pages):
                                        hold=True) == 0:
                     state["cap"], state["fit_at"] = len(pool), now() + 0.25
                     continue
-                have = tables_cpus()                       # (the CPUs as they are now: 283)
+                have = tables_cpus()                       # (the CPUs as they are now)
                 threads = pdftables.threads_for(max(1, have // max(min(plan, tables_cpu_share(have)), len(pool) + 1)))
                 w = tables_start(threads)
                 if w is None:
@@ -8036,7 +8430,7 @@ def pdf_tables(path, doc, pages):
         for w in list(pool):
             if w.pages or state["stop"] == "error" or not w.ready:
                 # still at a page: it goes, its pages named; one still loading its model, with no page, goes too - kept,
-                # it held the read's exit while it loaded (KNOWN-ISSUES 315)
+                # it held the read's exit while it loaded
                 named += [p + 1 for p in w.pages]
                 w.pages = []
                 tables_stop(w, kill=True)
@@ -8266,7 +8660,7 @@ def tables_advice(info):
 
 PDF_END_LOOK = 1024                     # a PDF's last bytes, where its %%EOF stands (where readers look for it)
 # a page's start in a PDF's text, in the grammar of the text's markers - the type, what more there is to say, the name
-# (its number) last: `[page · 12]`, `[page · printed iv · 4]` (KNOWN-ISSUES 325)
+# (its number) last: `[page · 12]`, `[page · printed iv · 4]`
 PDF_PAGE_MARK = re.compile(r"(?m)^\[page · (?:[^\]\n]* · )?\d+\]$")
 
 
@@ -8284,7 +8678,7 @@ def pdf_labels(doc):
 
 
 def pdf_join(pages, labels=None, says=None):
-    """A PDF's pages as one text, each page's start marked (KNOWN-ISSUES 325): the advice names a PDF's pages - its
+    """A PDF's pages as one text, each page's start marked: the advice names a PDF's pages - its
     tables left to the model, its scans - and an agent could find none of them in a text that held no page numbers
     (IRENA's capacity statistics, 14 039 lines), nor cite a figure's page. `[page · 12]` stands where the page starts,
     `[page · printed iv · 4]` where the page's own number (its label) is another, and `says` puts what more there is
@@ -8302,7 +8696,7 @@ def pdf_join(pages, labels=None, says=None):
 
 
 # A scanned page inside a text PDF: OCR ran only when the whole document averaged under 20 characters a page, so a
-# report's scanned appendix was never read (KNOWN-ISSUES 378). A page is a scan when its own text is a few characters -
+# report's scanned appendix was never read. A page is a scan when its own text is a few characters -
 # a stamp, a page number, the running header over the picture of a page - and a picture of the page's shape covers
 # much of it, sharp enough to be a scan's.
 PDF_SCAN_FEW = 200      # its own text under this many characters (GAO-24-107146's scanned tables: 122, its header)
@@ -8317,12 +8711,12 @@ PDF_SCAN_INK_DPI = 150  # paper is - covers this much at this many dots an inch 
 PDF_SCAN_TITLE = 18     # a scan bears no visible text this large over its picture: what stands there is an OCR layer
                         # (invisible: the library's mail, the complaint's exhibits) or a stamp - a running header, a
                         # court's ECF line, GPO's folio (4-12 points) -, where a slide shows its title over a photo
-                        # (28 points: a deck's slides were called scans; the review of 0.5.2, I4)
+                        # (28 points: a deck's slides were called scans)
 PDF_SCAN_WORDS = 10     # OCR's reading is the page's text when it has this many words, and twice the page's own
 PDF_OCR_SAYS = "recognized by OCR, may be misread"
 PDF_SCAN_LEFT = "a scan, not recognized"
 
-# A page's text layer that is no text (KNOWN-ISSUES 379): a font with no map from its codes to Unicode gives what its
+# A page's text layer that is no text: a font with no map from its codes to Unicode gives what its
 # codes are read as - U+FFFD, private-use glyphs, control characters (the glyphs' numbers), punctuation in the order
 # the glyphs were first used (`!"#$%&'()`), letters of the wrong script or at the wrong codes -, which was read as `ok`.
 # Measured 2026-11-29 on 2 093 pages of 50 good PDFs (the tables' corpus, reports, court filings, Russian legal acts)
@@ -8354,7 +8748,7 @@ def _script_of(ch):
 
 # one script as a language writes it: Japanese's kanji, hiragana, katakana, the prolonged mark (ー) and the iteration
 # mark (々) - a Japanese manual's paragraph with English terms was four scripts, LATIN 42 %, HIRAGANA 24 %, KATAKANA 18 %,
-# CJK 12 % of its letters, and its text layer was called broken (the review of 0.5.2, I3)
+# CJK 12 % of its letters, and its text layer was called broken
 _SCRIPT_KIN = {"HIRAGANA": "CJK", "KATAKANA": "CJK", "KATAKANA-HIRAGANA": "CJK", "IDEOGRAPHIC": "CJK"}
 
 
@@ -8388,10 +8782,10 @@ def _plainly_text(t):
 
 
 def pdf_garbled(text):
-    """Why this page's text layer is no text (KNOWN-ISSUES 379), or "": "unmapped glyphs", "codes in the order of
+    """Why this page's text layer is no text, or "": "unmapped glyphs", "codes in the order of
     use", "a code page read as WinAnsi", "letters at the wrong codes", "glyph numbers read as letters". Each distinct
     character is looked at once (its category, its script): a Cyrillic page of 6 000 characters took 4 ms, one name
-    lookup a letter (the review of 0.5.2, M4)."""
+    lookup a letter."""
     if _plainly_text(text or ""):
         return ""
     t = _GARBLE_RUNS.sub(lambda m: m.group(1) or m.group(2), text or "")
@@ -8425,6 +8819,7 @@ def pdf_garbled(text):
     return ""
 
 
+# Not a font mended from its own cmap, nor ftfy: neither mended a real broken file.
 def pdf_recode(text):
     """A page whose text is a legacy code page's bytes read as WinAnsi ("Ïðèâåò" for CP1251's Привет): (its
     text decoded again as that code page, the codec) by our own decoding of a page whose encoding is not said
@@ -8523,8 +8918,8 @@ PDF_BROKEN = "its text layer unreadable"
 
 
 def pdf_scans(path, doc, pages, workdir, name=""):
-    """A text PDF's pages that hold no text of their own: its scanned pages (pdf_scan_page, KNOWN-ISSUES 378) and the
-    pages whose text layer is no text (pdf_garbled, 379). A legacy code page read as WinAnsi is decoded again where
+    """A text PDF's pages that hold no text of their own: its scanned pages (pdf_scan_page) and the
+    pages whose text layer is no text (pdf_garbled). A legacy code page read as WinAnsi is decoded again where
     our decoding is sure of it (pdf_recode) - the exact repair; the rest are read as a scan's pages are: the first
     OCR_MAX_PAGES of them in page order rendered and OCRed side by side (ocr_pages), a page's text its reading where
     that has PDF_SCAN_WORDS words (a scan's: and twice the page's own, so a photo's few false words are not taken; a
@@ -8633,7 +9028,7 @@ def scans_advice(scans, broken=None):
 
 
 def pdf_broke(path, pages, why=""):
-    """What is wrong with a PDF that does not open whole (KNOWN-ISSUES 309): {"how": "cut" - it ends without its
+    """What is wrong with a PDF that does not open whole: {"how": "cut" - it ends without its
     %%EOF in its last PDF_END_LOOK bytes - or "damaged" - it ends as a PDF does and no page of it opens -, "pages":
     the pages that opened (None: not known, no PyMuPDF), "size", "reason": the line an answer gives}; None for one
     that ends as a PDF does and opened (or was not opened). `why`: what the opening said, when it failed."""
@@ -8656,8 +9051,8 @@ def pdf_broke(path, pages, why=""):
 def mupdf_said(event="pdf.mupdf"):
     """What MuPDF said of the document it just opened or failed to open - its errors and warnings, which pymupdf_quiet
     keeps off the answer - into the trace as `event`, its store emptied. A PDF that did not open says it too: an
-    older MuPDF (1.26) gives up on a PDF cut at half that 1.28 repairs, and its words say why (KNOWN-ISSUES 310). The
-    MCP server calls it after each SVG it renders: the store grew with each broken one for as long as it ran (320)."""
+    older MuPDF (1.26) gives up on a PDF cut at half that 1.28 repairs, and its words say why. The
+    MCP server calls it after each SVG it renders: the store grew with each broken one for as long as it ran."""
     try:
         import pymupdf
         said = pymupdf.TOOLS.mupdf_warnings()
@@ -8669,7 +9064,7 @@ def mupdf_said(event="pdf.mupdf"):
 
 def pdf_drawn(doc):
     """Does a page of this opened PDF hold a picture or a drawing, what a scan's page or a plan's is made of? A cut
-    file's page that opened with nothing on it holds neither (KNOWN-ISSUES 309). Not known: yes."""
+    file's page that opened with nothing on it holds neither. Not known: yes."""
     try:
         return any(page.get_images() or _drawings(page) for page in doc)
     except Exception as e:                                     # noqa: BLE001
@@ -8709,7 +9104,7 @@ def doc_text(path, kind, c, workdir, alternate=False, name=""):
     and no machine's pandoc or markitdown is asked about either: they read archives as zipfile does.
 
     PyMuPDF and our readers' processes take the path as UTF-8: a file under a name of another code set's bytes is
-    read through a link of ours (lib_path; KNOWN-ISSUES 175)."""
+    read through a link of ours (lib_path)."""
     with lib_path(path) as at:
         return _doc_text_at(at, kind, c, workdir, alternate, name)
 
@@ -8779,7 +9174,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
     sub = zip_subtype(path) if kind == "zip" else ""
     secs = budget.cap(CONVERTER_TIMEOUT, floor=1.0)
     if sub in ("docx", "xlsx", "pptx"):
-        # a workbook is read in this process: the converter's seconds bound it (KNOWN-ISSUES 304)
+        # a workbook is read in this process: the converter's seconds bound it
         until = None if budget.unlimited() else now() + secs
         fast = office_fast(path, sub, state["broke"], until)
         if len(fast.strip()) <= 5 and not state["broke"] and _OFFICE.get("damaged"):
@@ -8834,7 +9229,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
         if c["libs"].get("pymupdf"):
             text, pages = None, []
             try:
-                pymupdf = pymupdf_quiet()           # MuPDF silent (310)
+                pymupdf = pymupdf_quiet()           # MuPDF silent
                 doc = pymupdf.open(path)
                 pages = [p.get_text() for p in doc]
                 text = "\n\f\n".join(pages)
@@ -8842,7 +9237,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                 debuglog.exc("document: converter", e)
                 note = short_reason(e, 160)                   # (its end says what: "... as type pdf")
             mupdf_said()                                      # what MuPDF said of the file, opened or not: the trace's
-            # a PDF that does not open whole - one cut short ends without its %%EOF (KNOWN-ISSUES 309) - says so: it
+            # a PDF that does not open whole - one cut short ends without its %%EOF - says so: it
             # was `empty`, "no text in it", or a scan with no page to render, or `ok` with its last pages unsaid
             broken = pdf_broke(path, len(pages), "" if text is not None else note)
             if broken and not name:
@@ -8855,7 +9250,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                 if broken and not pdf_drawn(doc):
                     # a cut file's pages that opened with nothing on them, no picture, no drawing: no scan, nothing to
                     # render - MuPDF 1.26 opens the page tree in a PDF's first 200 bytes as its 8 empty pages, where
-                    # 1.28 opens none (KNOWN-ISSUES 309)
+                    # 1.28 opens none
                     return "", broken["reason"]
                 # a scan, with --alternate too: no layout tool finds text that is not there (its
                 # three words once stood for the document, and the pages were never read)
@@ -8881,7 +9276,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     trace("pdf.pymupdf4llm", error=str(e)[:120])
                 if md and len(" ".join(md).split()) * 2 >= len(text.split()):
                     tables_merge(minfo, name)
-                    says = pdf_scans(path, doc, md, workdir, name)        # its scanned pages too (378)
+                    says = pdf_scans(path, doc, md, workdir, name)        # its scanned pages too
                     if not name:
                         _PDF["converter"] = "pymupdf4llm" + (" + OCR" if pdf_ocr_read() else "")
                     return pdf_join(md, labels, says), ""
@@ -8916,7 +9311,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                         with _TABLES_LOCK:
                             _PDF["wanted"] = _PDF.get("wanted", 0) + wanted
             if text is not None:
-                # a scanned page inside the text PDF, OCRed as a scan's pages are (KNOWN-ISSUES 378)
+                # a scanned page inside the text PDF, OCRed as a scan's pages are
                 says = pdf_scans(path, doc, pages, workdir, name)
                 if not name and pdf_ocr_read():
                     _PDF["converter"] = "pymupdf + OCR"
@@ -8931,7 +9326,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
             outp = os.path.join(workdir, "_pdf.txt")
             pdf_in, pdf_out, pdf_done = narrow_paths([path], [outp])
             try:
-                run([c["cli"]["pdftotext"], "-enc", "UTF-8", pdf_in[0], pdf_out[0]], timeout=secs)
+                run_tool([c["cli"]["pdftotext"], "-enc", "UTF-8", pdf_in[0], pdf_out[0]], timeout=secs)
             finally:
                 pdf_done()
             if os.path.exists(outp):
@@ -8944,7 +9339,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
                     return text, note
                 if not name:
                     _PDF["converter"] = "pdftotext"
-                # pdftotext ends each page with a form feed: each page's start marked as PyMuPDF's are (325)
+                # pdftotext ends each page with a form feed: each page's start marked as PyMuPDF's are
                 parts = text.split("\f")
                 if len(parts) > 1 and not parts[-1].strip():
                     parts.pop()
@@ -9009,7 +9404,7 @@ def external_read(url, c, refresh=False):
     walled = ""                    # a paid reader that reached the page and met its wall
     for name in READERS:
         if read_over():
-            break                  # a tier the read did not wait for: no reader, no credit after it (KNOWN-ISSUES 409)
+            break                  # a tier the read did not wait for: no reader, no credit after it
         if name in no_key:
             continue
         if walled and name in KEY_NEEDED:
@@ -9023,7 +9418,7 @@ def external_read(url, c, refresh=False):
             notes.append("no time left for " + name)
             break
         if not asking("reader:" + name):
-            break                  # the read's manifest is written: nobody is asked after it (KNOWN-ISSUES 448)
+            break                  # the read's manifest is written: nobody is asked after it
         tried.append(name)
         seconds = min(READER_SECONDS, left)
         got = []
@@ -9051,7 +9446,7 @@ def external_read(url, c, refresh=False):
             notes.append("%s: the page answered it %s" % (name, st))
             if st in (404, 410):
                 break
-            if name in KEY_NEEDED and st in (401, 403, 407, 419, 429, 451):
+            if name in KEY_NEEDED and st in WALL_CODES:
                 walled = walled or name
             continue
         if why:
@@ -9090,16 +9485,16 @@ def _titled(text, title):
     """A reader's text with the page's title on top, unless the text's first heading already says it - the title, or
     the title with the site's name around it ("Article | Site"). A text whose first heading is another - lib.ru's
     section "## ПРОЗА, ПОЭЗИЯ" 2 925 characters in - lost the title "Lib.Ru: Библиотека Максима Мошкова", which only
-    Jina's envelope held (KNOWN-ISSUES 372)."""
+    Jina's envelope held."""
     title = re.sub(r"\s+", " ", str(title or "")).strip()
     if not title or not (text or "").strip():
         return text
     # the first heading line, by answer.heading_of: its pattern of a lazy group before optional spaces and #s split a
-    # run of spaces every way, ~30 s for 3 000 characters (the review of 0.5.3's wave B, I1)
+    # run of spaces every way, ~30 s for 3 000 characters
     h = answer.first_heading(text[:3000])
     if h:
         # by words: the heading holds half the title's words at least, and four fifths of its own are the title's - a
-        # substring let "Home", "News" or a glossary's "A" stand for the whole title (the review of 0.5.2, M3)
+        # substring let "Home", "News" or a glossary's "A" stand for the whole title
         first, t = _plain_heading(h[1]), _plain_heading(title)
         tw, fw = re.findall(r"\w+", t), re.findall(r"\w+", first)
         if fw and tw and (first == t or (2 * sum(1 for w in tw if w in fw) >= len(tw)
@@ -9125,11 +9520,11 @@ _MD_PICTURE = re.compile(r"!\[[^\]\n]*\]\([^)\n]*\)")
 def _says(head, name, loose=True):
     """Whether a text's first lines say a name: four fifths of its words are there (`loose`), or all its letters in a
     row (a Chinese headline stands in a text with no space or mark around it), or a line of them is the name that a
-    site's name stands around - it holds half the name's words, and four fifths of its own are the name's (row 372's
-    rule: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`). The lines as a reader sees them
+    site's name stands around - it holds half the name's words, and four fifths of its own are the name's (as _titled()
+    has it: Asahi's `## 見出し` under the title `見出し [東京都]：朝日新聞`). The lines as a reader sees them
     (_as_read): a link's address holds a page's slug, its headline's words - Folha's "Erramos?" link said its h1, and
-    Lobsters' and PEP 686's links their titles, and nothing went on top of texts that hold none (the review of 0.5.4's
-    fourth part, I1). A picture in Markdown goes whole, as its marker does."""
+    Lobsters' and PEP 686's links their titles, and nothing went on top of texts that hold none.
+    A picture in Markdown goes whole, as its marker does."""
     words = re.findall(r"\w+", (name or "").casefold())
     if not words:
         return False
@@ -9146,7 +9541,7 @@ def _says(head, name, loose=True):
     return False
 
 
-# a title's parts: `Headline | Site`, `Site: Section - Headline`, `Headline - Section · Site` (KNOWN-ISSUES 425)
+# a title's parts: `Headline | Site`, `Site: Section - Headline`, `Headline - Section · Site`
 _TITLE_SEP = re.compile("\\s+[|\\-–—:·»«/•~]+\\s+|\\s*\\|\\s*|\\s*::\\s*")
 _PAGE_PARTS = re.compile(r"(?i)<(/?)(header|article|main)(?=[\s>/])")
 
@@ -9155,7 +9550,7 @@ def _in_site_header(html, at):
     """Whether the place `at` of the page stands in a <header> and in no <article> or <main>: the site's header, where
     an h1 is its name or tagline (Lobsters' `<h1 id="logo">`, PEP 686's "Python Enhancement Proposals"). The tags are
     the parser's (tabs.tag_scan): a `<header` in a script's string, a comment or a template opened none, and a headline
-    after it gave way to the title (the review of 0.5.4's third part, D1)."""
+    after it gave way to the title."""
     depth = {"header": 0, "article": 0, "main": 0}
     for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _PAGE_PARTS, generic=False):
         if start >= at:
@@ -9172,7 +9567,7 @@ def _page_h1(html):
     """(where, words) of the page's first <h1> that is a tag of the page, or (-1, ""). One in a script's string, a
     comment, a template, a <noscript>, a <textarea> or the <title> is none: opec.org's search script builds an h1 in
     strings, the page has no other, and the script's own words stood on top of a press release - "# '; resultHtml +=
-    ' '; //resultHtml += ..." (KNOWN-ISSUES 464). The tags are the parser's (tabs.tag_scan), as _in_site_header's;
+    ' '; //resultHtml += ...". The tags are the parser's (tabs.tag_scan), as _in_site_header's;
     the words are the element's as _element_words reads them."""
     html = html or ""
     for start, _end, name, closing in tabs.tag_scan(html, _SPAN_RAW + ("title",), _H1_TAG, generic=False):
@@ -9183,7 +9578,7 @@ def _page_h1(html):
 
 
 def _is_part(name, part):
-    """Whether a name is a part of the title, by row 372's rule both ways: it holds half the part's words, and four
+    """Whether a name is a part of the title, by _titled()'s rule both ways: it holds half the part's words, and four
     fifths of its own are the part's."""
     own, named = _name_words(name), _name_words(part)
     return bool(own) and 2 * len(own & named) >= len(named) and 5 * len(own & named) >= 4 * len(own)
@@ -9191,7 +9586,7 @@ def _is_part(name, part):
 
 def page_title_on_top(text, html, url, title="", site=""):
     """An extractor's text with the page's headline on top when its first 30 lines say neither the page's <h1> nor its
-    title (KNOWN-ISSUES 425), and the line put there ("" when none). defuddle holds the title apart and leaves out an
+    title, and the line put there ("" when none). defuddle holds the title apart and leaves out an
     h1 outside the page's main part - Wanderlog's question was in no line, a news article began with its picture or
     its first paragraph -, trafilatura a dictionary page's word: 200 of 1 014 saved reads of the walls corpus. The h1
     is what the page shows; the title stands in when the page has none, when the h1 is the site's - the address's own
@@ -9199,10 +9594,10 @@ def page_title_on_top(text, html, url, title="", site=""):
     PEP 686), a tagline that shares no word with the title's first part and is not its last (crates.io's "The Rust
     community's crate registry" for serde, a section's "World") - unless it is the title's first part itself, or it
     shares no word with the title (a widget's heading: "Redakcja poleca:"). Nothing goes on top when the text says
-    the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`
-    (the review of 0.5.4's second part, m1). A title that is the site's name alone (og:site_name's, the address's
+    the title's first part: Node's fs page holds "## File system" of `File system | Node.js v26.13.0 Documentation`.
+    A title that is the site's name alone (og:site_name's, the address's
     words) is no title: Medium titles its articles "Medium", "# Medium" stood where an article's h1 belongs, and
-    "# wsj.com" on top of articles (the review of 0.5.4's fourth part, I1, measured)."""
+    "# wsj.com" on top of articles."""
     if not (text or "").strip():
         return text, ""
     at, h1 = _page_h1(html)
@@ -9263,7 +9658,7 @@ def _reader_call(endpoint, payload, headers, seconds, got, method="POST"):
     h.update(headers)
     req = urllib.request.Request(endpoint, data=data, headers=h, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=max(1.0, seconds)) as r:
+        with opener(siteapi.OwnHost).open(req, timeout=max(1.0, seconds)) as r:       # its key is its own host's
             read_into(r, got)
             return r.status, b"".join(got)
     except urllib.error.HTTPError as e:
@@ -9321,7 +9716,7 @@ _JINA_ENVELOPE = re.compile(r"\A\s*((?:[A-Z][\w ]{0,30}:[^\n]*\n+){1,12})Markdow
 
 def jina_body(txt):
     """Jina's answer without its envelope - the `Title:`, `URL Source:`, `Published Time:` and `Warning:` lines over
-    `Markdown Content:` -, and the title it names: content.md began with the envelope (STRESS-FINDINGS 38), and the
+    `Markdown Content:` -, and the title it names: content.md began with the envelope, and the
     title is the text's own heading now (_titled). A text without the envelope comes back as it is."""
     m = _JINA_ENVELOPE.match(txt or "")
     if not m:
@@ -9409,6 +9804,7 @@ WAYBACK_URL = "https://web.archive.org"
 READERS = ("firecrawl", "jina", "exa", "tavily", "defuddle.md")
 READER_KEYS = {"firecrawl": "FIRECRAWL_API_KEY", "jina": "JINA_API_KEY", "exa": "EXA_API_KEY",
                "tavily": "TAVILY_API_KEY"}
+# Firecrawl is not asked without a key: its keyless mode is capped by address and was refused where it was tried
 KEY_NEEDED = ("firecrawl", "exa", "tavily")
 STREAMED = ("jina", "defuddle.md")           # plain text: a part that arrived is still text
 READER_MIN_LEFT = 2                          # seconds left in the step that are worth a request
@@ -9419,7 +9815,8 @@ SITE_API_SECONDS = 10                        # a site's own API, then the ordina
 
 class Background:
     """fn(*a) in a thread from now on; result() waits for it (the rescue tiers start
-    together on HTTP's signals). fn bounds itself by the read's deadline."""
+    together on HTTP's signals), and raises fn's own error, or TimeoutError at the deadline, where bounded()
+    returns it. fn bounds itself by the read's deadline."""
 
     def __init__(self, fn, *a):
         self.box = {}
@@ -9461,7 +9858,7 @@ def empty_challenge(f):
     """The server's answer is a challenge's header with no body at all: AWS WAF's `x-amzn-waf-action: challenge` with
     HTTP 202 and 0 bytes to a client that did not ask for HTML first (EUR-Lex's ELI PDFs). There is no page to read and
     nothing a reader's copy should stand in for yet: a browser asks for HTML, gets the challenge's script, passes it,
-    and the server then sends the page or the file (STRESS-FINDINGS 50, KNOWN-ISSUES 460)."""
+    and the server then sends the page or the file."""
     if f.get("body") or f.get("path") or f.get("partial") or not f.get("status"):
         return False
     return bool(wall_signal(f.get("headers"), "", "", "", "", 0))
@@ -9471,7 +9868,7 @@ def challenge_step(url, f, c, workdir, download=False, shots=0, early=None):
     """A challenge with an empty body (empty_challenge): the browser takes it, its cookies go to the jar, and the server
     is asked once more with them. The server's new answer counts when it is no challenge any more - a document or a
     page, the HTTP tier then reads it as it reads any; else the browser's own page is the browser tier's to weigh. A
-    reader is asked only after this, as for any wall (KNOWN-ISSUES 460). Returns what browser_step returns."""
+    reader is asked only after this, as for any wall. Returns what browser_step returns."""
     if budget.left() < STEP_LEFT:
         return None, "no time left for a step a browser takes", None
     r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
@@ -9498,12 +9895,12 @@ def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challe
     """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
     PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
     PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
-    stored, got the 7.6 MB PDF (STRESS-FINDINGS 43). The step is a page of a few words with a script; the browser
+    stored, got the 7.6 MB PDF. The step is a page of a few words with a script; the browser
     loads it, and it was passed when the page went on to a download, or left its words for an empty document with no
     download the browser told of (PMC's, read live): the server is asked again with the browser's cookies, and its
     answer counts when it is the document. No person's step is taken - a challenge to solve, a form,
     a click stay what they are. Returns (the server's new answer or None, what was found, the browser's answer for the
-    browser tier to take instead of a second launch, or None) (KNOWN-ISSUES 424)."""
+    browser tier to take instead of a second launch, or None)."""
     if "browser" in SKIP or not (c.get("browsers") or []):
         return None, "", None
     if challenge:
@@ -9556,7 +9953,7 @@ def wayback(url):
     itself sometimes takes a minute, and two requests of 20 s each were 40 s. A snapshot that is
     still arriving when the time runs out is kept as it is (engine "archive:wayback:partial")."""
     if not asking("archive:wayback"):
-        return b"", "", "archive:wayback", "the read had ended"    # its manifest is written (KNOWN-ISSUES 448)
+        return b"", "", "archive:wayback", "the read had ended"    # its manifest is written
     snap_state = {"chunks": [], "ct": "", "ts": "", "enc": ""}
     secs = budget.cap(ARCHIVE_STEP_SECONDS, budget.tail() * 1.5, floor=1.0)   # its snapshot is extracted after
 
@@ -9568,7 +9965,7 @@ def wayback(url):
         if not rows:
             return b"", "", "never archived"
         if read_over():
-            return b"", "", "the read had ended"       # a tier the read did not wait for (KNOWN-ISSUES 409)
+            return b"", "", "the read had ended"       # a tier the read did not wait for
         ts, orig = rows[-1][0], rows[-1][1]
         snap = "%s/web/%sid_/%s" % (WAYBACK_URL, ts, intl.iri_to_uri(orig))
         req = urllib.request.Request(snap, headers={"Accept": ACCEPT, "User-Agent": UA})
@@ -9600,8 +9997,8 @@ def wayback(url):
 def unpacked(body, enc=""):
     """(the body as plain bytes, why not). Wayback's id_ mode hands an archived page as its site sent
     it - gzipped, as often as not, with or without a Content-Encoding header - and urllib unpacks
-    nothing: Crunchbase's copy was decoded as KOI8-R, and 199 KB of mojibake came back as `ok` (stage
-    9). gzip and deflate are unpacked, a cut stream as far as it goes; brotli or zstd without their
+    nothing: Crunchbase's copy was decoded as KOI8-R, and 199 KB of mojibake came back as `ok`.
+    gzip and deflate are unpacked, a cut stream as far as it goes; brotli or zstd without their
     modules, or a stream that is not what it says, is no text at all rather than the wrong text."""
     enc = (enc or "").strip().lower()
     gz = body[:2] == b"\x1f\x8b"
@@ -9641,7 +10038,7 @@ def archived_text(url, c, workdir):
     Returns (text, engine, page_text, html, timestamp, engine_or_reason)."""
     body, ct, aeng, ats = wayback(url)
     if read_over():
-        # the read ended while the archive answered: nothing is extracted for it (KNOWN-ISSUES 409)
+        # the read ended while the archive answered: nothing is extracted for it
         return "", "", "", "", "", "archive:wayback (the read had ended)"
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
@@ -9655,14 +10052,15 @@ def archived_text(url, c, workdir):
         write_bytes(path, body)
         text, _note = doc_text(path, kind, c, workdir)
         return text, "document", text, "", ats, aeng
-    html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too (KNOWN-ISSUES 334)
+    html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too
     text, eng, _cands, page = extract(html, url, c, workdir)
     return text, eng, page, html, ats, aeng
 
 
 # a video's own address, not every page of a video site: vimeo.com/about is a page
+_HOST_IS = r"(?i)^(?:https?://)?(?:[\w-]+\.)*"        # of this host or a subdomain: another site's address may hold it
 VIDEO_URL = re.compile(
-    r"(youtube\.com/(watch\?|shorts/|live/|embed/)|youtu\.be/[\w-]{6,}|"
+    _HOST_IS + r"(youtube\.com/(watch\?|shorts/|live/|embed/)|youtu\.be/[\w-]{6,}|"
     r"tiktok\.com/@[^/?#]+/video/\d+|vm\.tiktok\.com/\w+|"
     r"vimeo\.com/(\d+|channels/[^/?#]+/\d+|groups/[^/?#]+/videos/\d+)|player\.vimeo\.com/video/\d+|"
     r"(vk\.com|vkvideo\.ru)/(video|clip)-?\d+_\d+|"
@@ -9678,9 +10076,16 @@ METADATA_HOSTS = ("metadata.google.internal", "metadata.goog", "instance-data",
 SHARED_NETS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("192.0.0.0/24"))
 # The reader rule (url_has_secret), measured on 249 public URLs (1.2 % flagged) and 11 known
 # secret shapes (all caught): query keys that carry credentials, link-sharing places, opaque runs.
-SECRET_KEYS = re.compile(r"^(token|access_token|id_token|auth|auth_token|authorization|api_?key|apikey|key|"
-                         r"secret|client_secret|password|passwd|pwd|sig|signature|session|sessionid|sid|"
-                         r"x-amz-signature|x-goog-signature|sv|se)$", re.I)
+# Whole names, for a reader refused costs a page: the debug log's list (debuglog._CRED) looks for the same words
+# anywhere in a name, where `keyword` masked costs nothing. A word new to one list is looked at for the other.
+SECRET_KEYS = re.compile(r"^(token|(access|id|refresh|auth|oauth|api|session|login|reset|invite|user|bearer|security|"
+                         r"private|confirmation|verification|reset[_-]?password|password[_-]?reset)"
+                         r"[_-]?token|auth|auth_?key|authorization|api_?key|key|access_?key(_?id)?|"
+                         r"secret|client_?secret|password|passwd|pwd|sig|signature|session|session_?id|sid|"
+                         r"phpsessid|jsessionid|jwt|credentials?|oauth_verifier|"
+                         r"x-amz-(signature|credential|security-token)|x-goog-(signature|credential)|sv|se)$", re.I)
+# a sign-in's one-time value by these names, a country's or a bug's number as well: told by its look (_opaque)
+ONE_TIME_KEYS = re.compile(r"^(code|ticket)$", re.I)
 SHARED_PATH = re.compile(r"(?i)/(share|shared|invite|invitation|reset|magic|unsubscribe|confirm|verify|"
                          r"webhooks?|hooks|services)/[^/]{16,}")
 LINK_HOSTS = {"docs.google.com": r"^/(document|spreadsheets|presentation|forms)/d/",
@@ -9804,24 +10209,35 @@ def url_has_secret(url):
     Such a URL is read locally like any other; it only stays away from remote readers unless
     --force-external says it is safe to send. Narrow on purpose: credentials, a query key that
     names a credential, a link-sharing place, an opaque run of 32+ characters. A slug with a
-    digit (python3-tips, oauth2-server, Windows_11) is a slug.
+    digit (python3-tips, oauth2-server, Windows_11) is a slug. The #fragment, which readers get with the
+    address, is looked at the same way: OAuth answers with #access_token=..., and an app's route (#/reset?token=...)
+    is a path and a query of its own, one after another in some and percent-encoded in others: it is taken apart at
+    every mark. Any other fragment is a place on the page (#diff-<64 hex digits>).
     """
     p = urllib.parse.urlsplit(url or "")
     if p.username or p.password:
         return "credentials in the URL"
-    for k, _v in urllib.parse.parse_qsl(p.query, keep_blank_values=True):
-        if SECRET_KEYS.match(k):
+    route = p.fragment.partition("?")[0]
+    pairs = [x.partition("=") for x in re.split(r"[?&#;/!]", urllib.parse.unquote(p.fragment)) if "=" in x]
+    for k, v in urllib.parse.parse_qsl(p.query, True) + [(k, v) for k, _, v in pairs]:
+        if SECRET_KEYS.match(k) or ONE_TIME_KEYS.match(k) and _opaque(v):
             return "a %s= parameter" % k
     rule = LINK_HOSTS.get((p.hostname or "").lower())
     if rule and re.search(rule, p.path or ""):
         return "an unlisted link"
-    if SHARED_PATH.search(p.path or ""):
+    paths = [p.path or ""] + ([route] if route.lstrip("!").startswith("/") else [])
+    if any(SHARED_PATH.search(x) for x in paths):
         return "a sharing or reset link"
-    for seg in (p.path or "").split("/"):
+    for seg in "/".join(paths).split("/"):
         for run in re.findall(r"[A-Za-z0-9]{32,}", seg):
             if re.search(r"\d", run) and re.search(r"[A-Za-z]", run) and _entropy(run) >= 3.0:
                 return "an opaque token of %d characters" % len(run)
     return ""
+
+
+def _opaque(value):
+    """16 characters or more, letters and digits together: no word, no country, no number of a ticket."""
+    return len(value) >= 16 and bool(re.search(r"\d", value) and re.search(r"[A-Za-z]", value)) and " " not in value
 
 
 def _entropy(s):
@@ -9830,9 +10246,8 @@ def _entropy(s):
 
 
 def privacy_note(internal_why, secret_why, allow, force):
-    """The one line `privacy.why` says about public readers for this URL, in the advice's words (secret_beside): for an
-    address that may carry a secret, what --force-external does with it and that the choice is the user's - it said
-    "remote readers are not used" and "--force-external sends it anyway" (the merge review 3 of 0.5.3, D1)."""
+    """The one line `privacy.why` says about public readers for this URL, in the advice's words (flag_step): for an
+    address that may carry a secret, when --force-external is right, then what it does."""
     if internal_why:
         if allow or force:
             return ("%s refused: an internal host (%s) never goes to a public reader, which could "
@@ -9842,7 +10257,8 @@ def privacy_note(internal_why, secret_why, allow, force):
         if force:
             return ("sent by --force-external to public readers and the archive although the URL may carry a "
                     "secret (%s)" % secret_why)
-        warning = "--force-external sends it to public readers and the archive; ask the user first"
+        warning = ("if the page is for everyone, not one shared with a person or a team, --force-external sends it to public readers "
+                   "and the archive")
         if allow:
             return "--allow-external ignored: the URL may carry a secret (%s); %s" % (secret_why, warning)
         return "sensitive: the URL may carry a secret (%s); no public reader is asked - %s" % (secret_why, warning)
@@ -9896,6 +10312,8 @@ def browser_policy(host, port):
             return "", [form]                              # a public address literal
         except ValueError:
             pass
+    # no list is built in, for one made no read faster; nor does a read ask a filtering DNS, whose owner would see
+    # every host read
     blocklist = _test_blocklist()                          # READ_PAGE_TEST_BLOCKLIST, a measurement only
     if blocklist and netguard.listed(low, *blocklist):
         return "on the test block list", []
@@ -10067,8 +10485,7 @@ SUB_LIMIT = 16 * 1024 * 1024      # bytes of a subtitle file read: a ten-hour vi
 def subtitle_text(data):
     """A subtitle file's bytes as text: by its BOM (UTF-8, UTF-16, UTF-32), else UTF-8 (a character cut at the read's
     end is no reason to doubt it), else the guess a page's bytes get (smart_decode). yt-dlp writes a site's file as it
-    came: a UTF-16 SRT or ASS read as UTF-8 had no cue ("subtitles were empty"), a cp1251 one was U+FFFD throughout
-    (KNOWN-ISSUES 307)."""
+    came: a UTF-16 SRT or ASS read as UTF-8 had no cue ("subtitles were empty"), a cp1251 one was U+FFFD throughout."""
     for bom, codec in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be"),
                        (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
         if data.startswith(bom):
@@ -10083,13 +10500,57 @@ _VIDEO = {"kind": "", "advice": "", "fix": ""}     # what video_text() learned a
 
 
 def video_text(url, c, workdir):
+    """_video_text with a folder for what yt-dlp is given and gives beside the subtitles: the site's cookies, which
+    age-gated and members-only videos need, and the video's info, which repeats them for each format. Outside the
+    page's folder: that one's files are an answer's, which a user keeps and MCP's `read` gives to a model."""
+    jar = cookies_for_url(url)
+    try:
+        stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
+    except OSError as e:
+        debuglog.exc("video: a folder for yt-dlp", e)
+        return "", "", "no folder for yt-dlp's files: %s" % e
+    try:
+        extra = []
+        if jar:
+            try:
+                write_netscape(os.path.join(stage, "cookies.txt"), jar, host_of(url))
+                extra = ["--cookies", os.path.join(stage, "cookies.txt")]
+                cookies_sent(jar)
+            except OSError as e:
+                debuglog.exc("video: cookies for yt-dlp", e)
+        return _video_text(url, c, workdir, extra, stage)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def run_ytdlp(cmd, stage, timeout):
+    """yt-dlp with these arguments. Where it is a .cmd or .bat (a wrapper of the user's or a package's), cmd.exe has no
+    safe way for a `%`, which its templates and many an address hold: such a one is given a file in `stage` that holds
+    them all, so that no address stands on cmd.exe's command line. The option's name is the older one, which every
+    yt-dlp takes."""
+    if os.name == "nt" and str(cmd[0]).lower().endswith((".cmd", ".bat")):
+        import shlex
+        conf = os.path.join(stage, "arguments.txt")
+        try:
+            with open(conf, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("# coding: utf-8\n" + "\n".join(shlex.quote(str(a)) for a in cmd[1:]) + "\n")
+        except OSError as e:
+            return -1, b"", str(e).encode("utf-8", "replace")
+        # its own path stands on that line: where it holds a `%`, the name alone, from the folder
+        cmd = [cmd[0], "--config-location", conf if "%" not in conf else os.path.basename(conf)]
+        return run_tool(cmd, timeout=timeout, cwd=stage)
+    return run_tool(cmd, timeout=timeout)
+
+
+def _video_text(url, c, workdir, extra, stage):
     """Subtitle transcript via yt-dlp (works for YouTube, TikTok, VK, Vimeo, RuTube, ...): (text, title, note) -
     the note says why there is no text, or which track the text is (`en`, `fr, automatic`, `zh-Hans,
     machine-translated from en`). The user's languages are asked for, and the track the video speaks in
     (`<lang>-orig`, YouTube's speech recognition): YouTube offers a machine translation into every language,
     which is read only when the video has nothing else (pick_subtitle). A human track in the language the speaker
     uses is asked for once more when the first call brought only a machine's (own_tracks). Who made the video, when,
-    and what they wrote beside it go to _VIDEO["meta"] (video_meta)."""
+    and what they wrote beside it go to _VIDEO["meta"] (video_meta). `extra`: yt-dlp's flags for the session; `stage`:
+    the folder its info is written to."""
     _VIDEO.update(kind="", advice="", fix="", meta={})
     yt = c["cli"].get("yt-dlp")
     if not yt:
@@ -10097,16 +10558,6 @@ def video_text(url, c, workdir):
     asked = intl.sub_langs()
     langs = ",".join(asked)
     sub_arg = langs if os.environ.get("READ_PAGE_SUB_LANGS") else langs + ",.*-orig"
-    extra = []
-    jar = cookies_for_url(url)
-    if jar:                                   # age-gated and members-only videos need the session
-        ck = os.path.join(workdir, "cookies.txt")
-        try:
-            write_netscape(ck, jar, host_of(url))
-            extra = ["--cookies", ck]
-            _COOKIE_STATS["sent"] += 1
-        except OSError:
-            extra = []
     video_secs = budget.cap(VIDEO_TIMEOUT, floor=1.0)
     t_yt = now()
     node, ours = which("node"), os.environ.get("READ_PAGE_ENV") or ""
@@ -10124,32 +10575,24 @@ def video_text(url, c, workdir):
     # the video's info before its tracks: yt-dlp writes its info file after the last subtitle, and a video with a
     # recognition for each of twenty dubs was still fetching them when its time ran out. No info: nothing said which
     # track is the speaker's, the first by name was read - an English tutorial in an Arabic dub's recognition, called
-    # "the video's own" - and the title, the channel and the description were unknown (KNOWN-ISSUES 467). Printed
+    # "the video's own" - and the title, the channel and the description were unknown. Printed
     # at the `video` stage, the same info is on disk before the first track (4 s into a read whose tracks took 9 more)
-    early = os.path.join(workdir, EARLY_INFO)
-    try:
-        os.remove(early)                          # a stopped call's line: yt-dlp appends, and the last line is read
-    except OSError:
-        pass
+    early = os.path.join(stage, EARLY_INFO)
     # --no-playlist: an address that names a video and its playlist (`watch?v=X&list=PL...`, what sharing from a
     # playlist gives) is the video - yt-dlp walked the playlist, and the files were its first entry's, not X's.
     # yt-dlp reads -o and --print-to-file's file as output templates: a `%` of the folder's own name is `%%`
-    # (the review of 0.5.4's ninth part, m1 and its doubt; both older than row 467)
-    folder = workdir.replace("%", "%%")
+    folder, aside = workdir.replace("%", "%%"), stage.replace("%", "%%")
     head = [yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs", "--write-auto-subs",
             "--sub-langs", sub_arg, "--sub-format", SUB_FORMATS, "--write-info-json"]
-    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"), url]
-    rc, so, se = run(head + ["--print-to-file", "video:%()j", os.path.join(folder, EARLY_INFO)] + tail,
-                     timeout=video_secs)
+    tail = extra + ["-o", os.path.join(folder, "video.%(ext)s"),
+                    "-o", "infojson:" + os.path.join(aside, "video.%(ext)s"), url]
+    rc, so, se = run_ytdlp(head + ["--print-to-file", "video:%()j", os.path.join(aside, EARLY_INFO)] + tail, stage,
+                           video_secs)
     if rc not in (0, -1) and b"no such option" in (se or b"") and b"print-to-file" in (se or b""):
         # a yt-dlp older than the option stops at once with its usage: the call as it was
-        rc, so, se = run(head + tail, timeout=max(1.0, video_secs - (now() - t_yt)))
-    files = [f for f in os.listdir(workdir) if f != EARLY_INFO]
-    info = read_info(workdir, files) or early_info(early)
-    try:
-        os.remove(early)                          # 1.8 MB of a video's formats: read, never kept
-    except OSError:
-        pass
+        rc, so, se = run_ytdlp(head + tail, stage, max(1.0, video_secs - (now() - t_yt)))
+    files = os.listdir(workdir)
+    info = read_info(stage, os.listdir(stage)) or early_info(early)       # 1.8 MB of a video's formats: never kept
     _VIDEO["meta"] = video_meta(info)
     kinds = subtitle_kinds(info)
     spoken = spoken_language(info)
@@ -10162,9 +10605,9 @@ def video_text(url, c, workdir):
         own = own_tracks(info, kinds, asked, track_langs(files), human_only=bool(sub) and kind in ("", "auto"))
         left = video_secs - (now() - t_yt)
         if own and left > 3:
-            rc2, so2, se2 = run([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
+            rc2, so2, se2 = run_ytdlp([yt, "--skip-download", "--no-playlist", "--ignore-errors", "--write-subs",
                                  "--write-auto-subs", "--sub-langs", own, "--sub-format", SUB_FORMATS] + extra
-                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], timeout=max(1.0, left))
+                                + ["-o", os.path.join(folder, "video.%(ext)s"), url], stage, max(1.0, left))
             se = (se or b"") + b"\n" + (se2 or b"")
             files = os.listdir(workdir)
             got = pick_subtitle(files, own.split(",") + asked, kinds, spoken)
@@ -10195,7 +10638,7 @@ def video_text(url, c, workdir):
                                  "--refresh" % msg)
             return "", title, "the site refused the request for subtitles (%s)" % msg
         if why == "error":
-            # its words are the site's and yt-dlp's, not the skill's: in quotes (KNOWN-ISSUES 446)
+            # its words are the site's and yt-dlp's, not the skill's: in quotes
             _VIDEO.update(kind=why, advice="yt-dlp stopped with: %s; this video's subtitles are not known"
                           % answer.page_words(msg))
             return "", title, "yt-dlp stopped with: %s" % answer.page_words(msg)
@@ -10248,7 +10691,7 @@ VIDEO_DESCRIPTION = "## The video's description"     # its heading in page.md, b
 def video_meta(info):
     """Who made the video, when, and what they wrote beside it, from yt-dlp's info: {"by", "date", "description"}
     (empty strings where the info has none). The answer's first line names the first two, page.md holds the description
-    below the transcript (KNOWN-ISSUES 328): a recipe's figures, the links, the chapters - what an automatic track may
+    below the transcript: a recipe's figures, the links, the chapters - what an automatic track may
     have misheard. On 26 YouTube videos read by their subtitles (2026-11-29) every one had a channel and a date, 23 a
     description of 10 words or more (76 at the median, chapters in 12, links in 16), and 185 of the 255 numbers the
     descriptions held were in the transcripts too."""
@@ -10343,6 +10786,7 @@ def subtitle_kinds(d):
             continue
         names = [str(x.get("name") or "") for x in (fmts if isinstance(fmts, list) else []) if isinstance(x, dict)]
         # yt-dlp takes a language's own subtitles over its automatic ones
+        # "human" is the site's word for an uploader's track: it may be the speech recognition itself, uploaded as is
         out[str(lang)] = "auto" if names and all(_AUTO_NAME.search(n) for n in names) else "human"
     return out
 
@@ -10352,7 +10796,7 @@ def track_note(lang, kinds, known=True):
     zh-Hant)`, `zh-Hans, machine-translated from en`. Without the video's info (`known` False: yt-dlp was stopped
     before it wrote any) a track's kind is not known and is not claimed: a `-orig` track is YouTube's recognition
     of one audio track, the speaker's or a dub's; any other is `of a kind not known` (it was named as a person's
-    track, "the video's own": KNOWN-ISSUES 467)."""
+    track, "the video's own")."""
     kind = (kinds or {}).get(lang, "")
     name = lang[:-5] if lang.endswith("-orig") else lang
     if not known and not kind:
@@ -10389,7 +10833,7 @@ def pick_subtitle(files, langs, kinds=None, spoken=""):
         pos = want.index(low) if low in want else len(want) + (0 if low.endswith("-orig") else 1)
         if not kinds and low.endswith("-orig") and low[:-5] in want:
             # nothing known of the tracks (no info): the recognition in a language the reader asked for, before
-            # another's - `ar-orig` was read before `en-orig` for its name alone (KNOWN-ISSUES 467)
+            # another's - `ar-orig` was read before `en-orig` for its name alone
             pos = want.index(low[:-5]) + 0.5
         theirs = 0 if spoken and _base_lang(low[:-5] if low.endswith("-orig") else low) == _base_lang(spoken) else 1
         return tier, pos, theirs, lang
@@ -10434,7 +10878,7 @@ def own_tracks(d, kinds, asked, have=(), human_only=False):
 
 def youtube_id(url):
     """The 11-character id of a YouTube watch, short, embed, live or youtu.be address, or ""."""
-    m = re.search(r"(?i)(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
+    m = re.search(_HOST_IS + r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
     return m.group(1) if m else ""
 
 
@@ -10475,7 +10919,7 @@ def transcript_video(url, workdir):
 
     def stamp(t):
         return "%02d:%02d:%06.3f" % (int(t) // 3600, (int(t) % 3600) // 60, t % 60)
-    from html import escape                  # a cue's text escaped, as WebVTT asks (KNOWN-ISSUES 306)
+    from html import escape                  # a cue's text escaped, as WebVTT asks
     vtt = "WEBVTT\n\n" + "\n\n".join("%s --> %s\n%s" % (stamp(a), stamp(a + max(0.01, d)),
                                                         escape((t or "").replace("\n", " "), quote=False))
                                      for a, d, t in cues if (t or "").strip())
@@ -10492,7 +10936,7 @@ def markitdown_video(url, c):
     YouTube address, and only a transcript counts - the title and description alone are what the
     page itself gives."""
     exe = c["cli"].get("markitdown")
-    if not exe or not re.search(r"(?i)(youtube\.com|youtu\.be)/", url):
+    if not exe or not re.search(_HOST_IS + r"(youtube\.com|youtu\.be)/", url):
         return "", ""
     t_md, secs = now(), budget.cap(VIDEO_TIMEOUT, floor=1.0)
     rc, so, se = run_tool([exe, url], timeout=secs)
@@ -10514,7 +10958,7 @@ def gaps(c, ctx):
     libs, cli = c["libs"], c["cli"]
     fix = ownenv.fix                 # `readpage.py --setup` where it installs the engine here
     spec_m, spec_i, gen_m, gen_i = [], [], [], []
-    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use (KNOWN-ISSUES 411)
+    old = (c.get("passed") or {}).get("curl_cffi")      # installed, too old to use
     cffi_fix = fix("curl_cffi", "pip install -U curl_cffi" if old else "pip install curl_cffi")
     cffi_old = "curl_cffi %s passed over (before 0.15 its request can hang a read; 0.15 needs Python 3.10): " % old \
         if old else ""
@@ -10569,7 +11013,7 @@ def gaps(c, ctx):
                                % (ctx["pdf_tables"], "" if ctx["pdf_tables"] == 1 else "s",
                                   "s" if ctx["pdf_tables"] == 1 else "")})
     if ctx.get("blocked") and not any(c["keys"].get(READER_KEYS[n]) for n in KEY_NEEDED):
-        # the key alone read as a step to take: two agents of eight took it for a rule's breach (STRESS-FINDINGS 27)
+        # the key alone read as a step to take: two agents of eight took it for a rule's breach
         spec_i.append({"what": "blocked-pages", "fix": "FIRECRAWL_API_KEY: a paid service, the user's own key "
                                                        "(one credit a page)",
                        "gain": "pages no local engine can read (Stack Overflow class)"})
@@ -10665,14 +11109,13 @@ def save_media(f, workdir, kind):
     return take_body(f, os.path.join(workdir, server_file_name(workdir, stem, ext)))
 
 
-SERVICE_NAMES = ("content.md", "page.md", "manifest.json", "cookies.jar", "transcript.vtt",
-                 "stderr.log", "outline.tsv", "img", "shots", "parts")
+SERVICE_NAMES = ("content.md", "page.md", "manifest.json", "transcript.vtt",
+                 "stderr.log", "img", "shots")
 
 
 def server_file_name(workdir, stem, ext):
-    """A name a server chose (Content-Disposition) never replaces anything: not our own files,
-    not what the user keeps in --dir. Only our previous download of the same URL may be
-    replaced; anything else gets -2, -3 ..."""
+    """A name a server chose (Content-Disposition) never replaces another file of the page's folder. Only our
+    previous download of the same URL may be replaced; anything else gets -2, -3 ..."""
     ours = set()
     for v in (load_manifest(workdir).get("files") or {}).values():
         if isinstance(v, str):
@@ -10688,7 +11131,7 @@ def server_file_name(workdir, stem, ext):
         cand = "%s-%d%s" % (stem, n, ext)
 
 
-DOCX_NOTES = 8 * 1024 * 1024       # a docx's footnotes or endnotes, read up to this (KNOWN-ISSUES 133)
+DOCX_NOTES = 8 * 1024 * 1024       # a docx's footnotes or endnotes, read up to this: a member can unpack to gigabytes
 _W_T = re.compile(r"<w:t(?:\s[^<>]{0,8192})?>([^<]*)</w:t>")
 
 
@@ -10820,6 +11263,7 @@ def login_words(text):
     return len(_CJK.sub(" ", t).split()) + (cjk + 1) // 2
 
 
+# a title alone never makes a sign-in: an article on how to log in has such a title too
 def login_state(html, text, status, final, requested):
     """strong = definitely a wall, medium = very likely, weak = just a mention."""
     if status == 401:
@@ -10886,6 +11330,7 @@ def _ld_nodes(x, depth=0):
                 yield from _ld_nodes(v, depth + 1)
 
 
+# never by a class name (paywall, meteredContent, piano): free pages carry them too
 def paywall_signal(html):
     """Why a page says it is paywalled ("" when it does not): schema.org's `isAccessibleForFree: false`
     on a creative work in the page's JSON-LD or microdata, with the selectors of the hidden parts."""
@@ -10937,8 +11382,7 @@ _PAYWALL_PHRASES = tuple(fold(p) for p in PAYWALL_PHRASES)
 
 def reader_paywall(text):
     """Why a reader's text is a paywalled page's ("" when it shows no paywall): its prompt's words, quoted. Bloomberg's
-    article came through Jina as `ok` after the server's 403, its open part over "Save over 60% on unlimited access"
-    (STRESS-FINDINGS 25)."""
+    article came through Jina as `ok` after the server's 403, its open part over "Save over 60% on unlimited access"."""
     low = fold(text or "")
     said = next((p for p, f in zip(PAYWALL_PHRASES, _PAYWALL_PHRASES) if f in low), "")
     return "the reader's text shows a paywall (\"%s\")" % said if said else ""
@@ -10968,7 +11412,7 @@ _ONE_ATTR = re.compile(_ATTR)
 # the elements whose content the parser reads as text up to their own end tag (RCDATA, RAWTEXT; <noscript> as a browser
 # with scripts on reads it), each end tag's pattern; a <script> has its escapes (_script_end), <plaintext> no end. The
 # tokenizer lowercases ASCII alone, so the case is folded so (re.A): re.I folded `ſ` to s and `ı` to i, and
-# `</ſcript>` ended a script that no browser ends (the round-3 review of 0.5.2, M1)
+# `</ſcript>` ended a script that no browser ends
 _TEXT_ENDS = {name: re.compile(r"</%s(?=[\t\n\f\r />])" % name, re.I | re.A)
               for name in ("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "noscript")}
 _SCRIPT_STATES = (re.compile(r"<!--|</script(?=[\t\n\f\r />])", re.I | re.A),      # script data
@@ -11051,8 +11495,8 @@ def meta_refresh(html):
     element the parser reads as text (<script> by its escapes, <style>, <title>, <textarea>, <noscript> as a browser
     with scripts on reads it, <plaintext> to the end), a <select> (whose parser dropped it), or an attribute's value;
     the first whose content is a refresh. The HTTP tier's regex over the whole document followed one in a comment or a
-    <noscript>, and a page read as another page under its address - another site's with no browser (the round-2 review
-    of 0.5.2, C1; KNOWN-ISSUES 396). Approximated, against Chromium's own parse (the round-3 review, M1): foreign
+    <noscript>, and a page read as another page under its address - another site's with no browser.
+    Approximated, against Chromium's own parse: foreign
     content (an <svg>'s or a <math>'s <style> or <title> is markup there, and a meta in it breaks out), a CDATA section
     in HTML (a bogus comment to its first `>`), a <select>'s content, two refreshes (Chromium takes the later one whose
     delay is no longer), a <base> inside an <svg>, and a legacy entity before `=` in the address (`&copy=`, kept as
@@ -11263,7 +11707,14 @@ class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
         why = hop_refused("http://localhost/" if self.inside else req.full_url, newurl)
         if why:
             raise urllib.error.HTTPError(newurl, code, "redirect refused: " + why, headers, fp)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            # urllib copies every header to the next host: the cookies are made anew for it
+            new.remove_header("Cookie")
+            cj = cookie_header(cookies_for_url(newurl))
+            if cj:
+                new.add_header("Cookie", cj)
+        return new
 
 
 class _InsideRedirect(_CheckedRedirect):
@@ -11349,12 +11800,12 @@ def _fetch_image(ref, base, limit=MEDIA_LIMIT, allow_private=False, known=None):
 
 
 def fetch_pictures(refs, base, workdir, seconds=IMAGE_PHASE_SECONDS, limit=MEDIA_LIMIT,
-                   page_private=False, known=None, phase=None):
+                   page_private=False, known=None, phase=None, stranger=False):
     """{url: result} for every ref; a picture another page of this host already has comes from
     that page's folder ({"link": path}), the rest from the network in parallel.
     seconds=None (--download) waits for every picture; otherwise what is not done by then is
     {"why": "no time (N s)"}: the text comes first. N is the whole phase (`phase`), of which a
-    later round of a window has only the rest."""
+    later round of a window has only the rest. `stranger`: the page came past its certificate (no_session)."""
     out = {}
     try:
         near = pictures.siblings(os.path.join(cache_root(), "pages"), pictures.folder_prefix(host_of(base)),
@@ -11384,7 +11835,8 @@ def fetch_pictures(refs, base, workdir, seconds=IMAGE_PHASE_SECONDS, limit=MEDIA
             if stop.is_set():
                 continue
             t_img = time.monotonic()
-            res = _fetch_image(item, base, limit, page_private, known)
+            with no_session(stranger):
+                res = _fetch_image(item, base, limit, page_private, known)
             if debuglog.enabled():
                 got_ = res or {}
                 debuglog.log("picture", url="data:" if item[0].startswith("data:") else debuglog.mask_url(item[0][:300]),
@@ -11448,8 +11900,8 @@ def _picture_entry(n, url, alt, res, workdir, where, budget_left):
     same_file = bool(src) and os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(dest))
     k = 1
     while not same_file and os.path.exists(dest) and not _same_bytes(dest, data, src):
-        # another page read into the same --dir has its own 01-logo.png: a path an earlier
-        # answer printed keeps pointing at that picture, so this one gets -2 (the number stays)
+        # an earlier read of the page may have had another picture under this name: a path its answer
+        # printed keeps pointing at that picture, so this one gets -2 (the number stays)
         k += 1
         stem, dot_ext = os.path.splitext(pictures.file_name(n, alt, url, ext))
         rel = "%s-%d%s" % (stem, k, dot_ext)
@@ -11462,7 +11914,7 @@ def _picture_entry(n, url, alt, res, workdir, where, budget_left):
                                 != os.path.normcase(os.path.abspath(workdir))):
             e["reused"] = how                      # another page of this host had it
     else:
-        tmp = dest + ".part"
+        tmp = part_name(dest)
         with open(tmp, "wb") as fh:
             fh.write(data)
         os.replace(tmp, dest)
@@ -11495,8 +11947,8 @@ def _same_bytes(path, data, src):
 
 def tracking_pixel(res, workdir):
     """A 1x1 or 2x2 picture is a counter or a spacer: shown nowhere. So is an address that answers with nothing at all:
-    Bing's beacon in Jina's text of a Bloomberg article left `[img #2 · not downloaded: empty · Image 6] 0` (STRESS-
-    FINDINGS 35); of the pictures saved reads downloaded, the 4 that came back empty were all beacons (Bing's, Akamai's)."""
+    Bing's beacon in Jina's text of a Bloomberg article left `[img #2 · not downloaded: empty · Image 6] 0`;
+    of the pictures saved reads downloaded, the 4 that came back empty were all beacons (Bing's, Akamai's)."""
     if (res or {}).get("why") == "empty":
         return True
     head = (res or {}).get("data") or b""
@@ -11568,7 +12020,7 @@ def picture_phase(text, page_text, html, base, workdir, manifest, args, deny, kn
     # only --download comes here: every picture of the page, no time and no size limit
     t_pic = now()
     got = fetch_pictures([(u, a) for u, a, _w in want], base, workdir, seconds=None, limit=None,
-                         page_private=page_private, known=known)
+                         page_private=page_private, known=known, stranger=bool(sig.get("tls")))
     budget.record("pictures", t_pic, note="--download: %d" % len(want))
     private = sum(1 for u, _a, _w in want if str((got.get(u) or {}).get("why") or "").startswith("refused"))
     if private:
@@ -11663,7 +12115,7 @@ def window_pictures(workdir, manifest, url, view, start, public, chars=None, hin
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         _, nxt = answer.render(public, text, view, start or 1, hint or cli_next_for(
-            argparse.Namespace(url=url, dir=""), chars or answer.BUDGET_CHARS), **answer.limits(chars))
+            argparse.Namespace(url=url), chars or answer.BUDGET_CHARS), **answer.limits(chars))
         lines = text.split("\n")
         shown = "\n".join(lines[(start or 1) - 1:(nxt or len(lines) + 1) - 1])
         nums = {int(x) for x in re.findall(r"\[img #(\d+)", shown)} - asked
@@ -11689,7 +12141,8 @@ def _window_round(workdir, manifest, url, view, start, nums, files, seconds, pha
                         "file": e.get("prev_file") or ""} for e in todo if e.get("prev_file")}
     t_pic = now()
     got = fetch_pictures([(e["url"], e.get("alt") or "") for e in todo], base, workdir,
-                         seconds=seconds, page_private=bool(host_is_private(base)), known=known, phase=phase)
+                         seconds=seconds, page_private=bool(host_is_private(base)), known=known, phase=phase,
+                         stranger=bool((manifest.get("signals") or {}).get("tls")))
     late = sum(1 for e in todo if str((got.get(e["url"]) or {}).get("why") or "").startswith("no time"))
     private = sum(1 for e in todo if str((got.get(e["url"]) or {}).get("why") or "").startswith("refused"))
     if private:
@@ -11823,7 +12276,7 @@ RTF_PICTURES = "_rtf-pictures"      # the folder of a read where our RTF reader 
 
 
 def rtf_images(folder, workdir, left=None):
-    """The pictures our RTF reader wrote (docreaders' rtf-pict-NNNN.png and .jpg, KNOWN-ISSUES 166)
+    """The pictures our RTF reader wrote (docreaders' rtf-pict-NNNN.png and .jpg)
     as a document's pictures, in its order: into img/, an entry each for doc_pictures(), which puts
     each one's marker where the text names it. A tracking pixel is left out, and named in `left`
     (doc_pictures takes its link out); the folder goes. Each file is read for its own size: read
@@ -12105,8 +12558,8 @@ def quiet_stderr():
 def stacks_later():
     """READ_PAGE_TEST_STACKS_AFTER=<seconds>: a read still running that long after it began prints the stack of
     every thread to stderr (faulthandler.dump_traceback_later) - the test harness, which has to stop a read that did
-    not end and on Windows cannot ask a process for its stacks from outside, finds there where it sat (KNOWN-ISSUES
-    410). While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it, and no value of it
+    not end and on Windows cannot ask a process for its stacks from outside, finds there where it sat.
+    While a page is read stderr is the cache's stderr.log (quiet_stderr). A user never sets it, and no value of it
     fails a read: one faulthandler cannot hold (inf, 1e10, 49.7 days on Windows: OverflowError) arms nothing."""
     after = os.environ.get("READ_PAGE_TEST_STACKS_AFTER", "").strip()
     if not after:
@@ -12159,7 +12612,7 @@ DECORATION = re.compile("^[─━→←—–]+$")     # ──, →: an answer'
 
 def repeated_flags(argv, ap):
     """A flag that takes a value, given more than once: argparse takes the last without a word, and an agent that gave
-    `--from` twice could not tell which one its answer began at (STRESS-FINDINGS 36). The earlier ones, for the
+    `--from` twice could not tell which one its answer began at. The earlier ones, for the
     answer's ignored: line, each with the one used."""
     single = dict((s, a.dest) for a in ap._actions if isinstance(a, argparse._StoreAction)
                   for s in a.option_strings if s.startswith("--"))
@@ -12194,7 +12647,7 @@ def ignored_flags(extra, args, known):
             extra[extra.index(real[0])] = args.url
             args.url = real[0]
     notes, i = [], 0
-    # words of the locale's code set that UTF-8 mode held as lone surrogates are read in it (KNOWN-ISSUES 274)
+    # words of the locale's code set that UTF-8 mode held as lone surrogates are read in it
     extra = [ownenv.arg_text(x) for x in extra]
     while i < len(extra):
         tok = extra[i]
@@ -12221,7 +12674,7 @@ def ignored_flags(extra, args, known):
 
 
 def main(argv=None):
-    stacks_later()                         # a test harness's: where a read that did not end sat (KNOWN-ISSUES 410)
+    stacks_later()                         # a test harness's: where a read that did not end sat
     # no abbreviations: one name per action. A flag that is not ours does not stop the
     # read: the answer says it was left out (ignored_flags)
     ap = argparse.ArgumentParser(add_help=True, allow_abbrev=False)
@@ -12237,8 +12690,8 @@ def main(argv=None):
     ap.add_argument("--allow-external", dest="allow_external", action="store_true",
                     help="allow egress: public readers and archives may be used")
     ap.add_argument("--force-external", dest="force_external", action="store_true",
-                    help="use a reader even when the local text looks complete or the URL may carry a "
-                         "secret (implies --allow-external; an internal host is never sent)")
+                    help="use a reader even when the local text looks complete, or for a public page whose URL looks as "
+                         "if it carried a secret (implies --allow-external; an internal host is never sent)")
     ap.add_argument("--alternate", action="store_true",
                     help="re-read locally by other means: browser and every extractor, keep the best")
     ap.add_argument("--download", action="store_true",
@@ -12250,8 +12703,6 @@ def main(argv=None):
                          "(default 2), two glued into one 1280x1568 picture when Pillow or PyMuPDF is "
                          "there; nothing is scaled down")
     ap.add_argument("--refresh", action="store_true", help="ignore the 15-minute page cache")
-    ap.add_argument("--clear-cookies", dest="clear_cookies", action="store_true",
-                    help="forget this site's stored cookies before reading (they otherwise live 6 hours)")
     ap.add_argument("--file", default="", metavar="{content.md,page.md}",
                     help="which text to print: content.md (the text, default) or page.md (the whole page)")
     ap.add_argument("--from", dest="from_line", default="0", metavar="N",
@@ -12266,7 +12717,9 @@ def main(argv=None):
     ap.add_argument("--ocr", default="", metavar="N",
                     help="print the text drawn in picture N (the number on its marker) instead of the "
                          "page's text: for a model that cannot see pictures")
-    ap.add_argument("--dir", default="")
+    # 0.5.4 and before wrote the page's files there; still known here, so that its value is not taken for the address
+    ap.add_argument("--dir", nargs="?", const="", action="append", help=argparse.SUPPRESS)
+    ap.add_argument("--clear-cookies", dest="clear_cookies", action="store_true", help=argparse.SUPPRESS)    # as --dir
     ap.add_argument("--probe", default="", metavar="N",
                     help="for testing a harness, not for reading: print N characters of numbered lines and nothing "
                          "else, no network (what it shows of a command's output); probe:N read as an address is a "
@@ -12277,7 +12730,7 @@ def main(argv=None):
                          "and a character past U+FFFF, so the last line a tool shows says which of the three it counts")
     known = [s for a in ap._actions for s in a.option_strings if s.startswith("--")]
     raw = list(sys.argv[1:] if argv is None else argv)
-    # what stands after `--` is the address, as it is: the MCP server puts it there (KNOWN-ISSUES 291)
+    # what stands after `--` is the address, as it is: the MCP server puts it there
     cut = raw.index("--") if "--" in raw else len(raw)
     argv = [(typo_fixed(t.partition("=")[0], known) + t.partition("=")[1] + t.partition("=")[2])
             if t.startswith("--") else t for t in raw[:cut]] + raw[cut:]
@@ -12294,7 +12747,10 @@ def main(argv=None):
             sys.stdout.write(make(n))
             sys.stdout.flush()
             return 0
-    args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap)
+    args.ignored = ignored_flags(extra, args, known) + repeated_flags(argv[:cut], ap) + [
+        "--dir%s (gone: the page's files are in the folder that files: names - copy them from there)" % (" " + d[:80]).rstrip()
+        for d in args.dir or []] + [
+        "--clear-cookies (gone: a wall met with a site's old cookies is asked again without them)"] * args.clear_cookies
     # a value we cannot use is left out the same way: the read goes on with the default
     view = (args.file or "").strip().lower()
     view = {"page": "page.md", "content": "content.md", "text": "content.md"}.get(view, view)
@@ -12348,7 +12804,7 @@ def main(argv=None):
     try:
         return read(args)
     finally:
-        _OVER.set()                             # nothing of the read starts after this (KNOWN-ISSUES 409)
+        _OVER.set()                             # nothing of the read starts after this
         defuddle_close()                        # this read's worker ends with it
         tables_close()                          # and its layout model's process
         # a browser still closing saves the site's cookies; a hung one does not hold the exit
@@ -12367,7 +12823,7 @@ def probe_page(args, n, t0):
     outline, its block, `--from`, `--chars` and a quote - so a harness's tester sees what an answer of a size
     sends. No network; the text is the same every time, so a continuation reads it from the folder."""
     url = "probe:%d" % n
-    workdir = args.dir or page_dir(url)
+    workdir = page_dir(url)
     os.makedirs(workdir, exist_ok=True)
     prev = load_manifest(workdir) or {}
     content, page = os.path.join(workdir, "content.md"), os.path.join(workdir, "page.md")
@@ -12423,7 +12879,7 @@ def read(args):
         if c.get("ocr_error"):
             out["ocr_error"] = c["ocr_error"]      # tesserocr is installed and does not start
         old = (c.get("passed") or {}).get("curl_cffi")
-        if old:                                    # installed, and passed over (KNOWN-ISSUES 411)
+        if old:                                    # installed, and passed over
             out["passed"] = {"curl_cffi": "%s is passed over: before 0.15 its request can hang a read (0.15 needs "
                                           "Python 3.10) - %s" % (old, ownenv.fix("curl_cffi", "pip install -U curl_cffi"))}
         print(json.dumps(out, ensure_ascii=False, indent=1))
@@ -12443,7 +12899,7 @@ def read(args):
         url = local_url(local)
         scheme = "file"
     else:
-        url = ownenv.arg_text(url)              # an address typed in the locale's code set (KNOWN-ISSUES 274)
+        url = ownenv.arg_text(url)              # an address typed in the locale's code set
         scheme = (urllib.parse.urlparse(url).scheme or "").lower()
     if not local and not scheme and file_like(url):
         # a file's name with no file of it here, never a host: `README.md` from another folder was asked of the web
@@ -12467,12 +12923,12 @@ def read(args):
                      flags={k: (debuglog.mask_url(v) if k in ("url", "target") else v) for k, v in vars(args).items()
                             if v not in (None, False, "", 0, [])},
                      cache=cache_root(), machine=debuglog.environment())
+    workdir = page_dir(url)
     try:
-        lock_dir = args.dir or page_dir(url)
-        os.makedirs(lock_dir, exist_ok=True)
-        debuglog.bind(lock_dir, host_of(url))      # READ_PAGE_DEBUG: the log starts in the read's folder
+        os.makedirs(workdir, exist_ok=True)
+        debuglog.bind(workdir, host_of(url))       # READ_PAGE_DEBUG: the log starts in the read's folder
         t_lock = now()
-        hold_lock(os.path.join(lock_dir, ".lock"), PAGE_LOCK_SECONDS)
+        hold_lock(os.path.join(workdir, ".lock"), PAGE_LOCK_SECONDS)
         if now() - t_lock > 0.2:
             debuglog.log("decide", what="page lock", waited=round(now() - t_lock, 2),
                          why="another read of this page held its folder")
@@ -12480,23 +12936,23 @@ def read(args):
         debuglog.exc("page lock", e)
     if args.from_line and not args.refresh:
         # a continuation reads the copy the first answer came from: the page is not fetched again (only
-        # the block's pictures are, row 332) and the cache does not expire, so the line numbers it was
+        # the block's pictures are) and the cache does not expire, so the line numbers it was
         # given still point at the same text
-        saved = args.dir or page_dir(url)
-        prev = load_manifest(saved)
-        view = answer_view(prev, saved, args.file, True) if prev else ""
-        if prev and args.file and not os.path.isfile(os.path.join(saved, view)):
+        prev = load_manifest(workdir)
+        view = answer_view(prev, workdir, args.file, True) if prev else ""
+        if prev and args.file and not os.path.isfile(os.path.join(workdir, view)):
             # --file page.md on a read that has none (a PDF's, a document's): the read's own text goes on, said so -
-            # it went to a fresh read with every flag the command carried (KNOWN-ISSUES 442)
-            own = answer_view(prev, saved, "", True)
-            if os.path.isfile(os.path.join(saved, own)):
+            # it went to a fresh read with every flag the command carried
+            own = answer_view(prev, workdir, "", True)
+            if os.path.isfile(os.path.join(workdir, own)):
                 prev["advice"] = ("this read has no %s: its text is %s, which this answer goes on in" % (view, own)
                                   + ("; " + prev["advice"] if prev.get("advice") else ""))
                 args.file = view = own
-        if prev and os.path.isfile(os.path.join(saved, view)):
-            prev["dir"] = saved
+        if prev and os.path.isfile(os.path.join(workdir, view)):
+            prev["dir"] = workdir
             prev["cache"] = "hit"
-            return finish(saved, prev, t0, args)
+            asked_as(prev, url)
+            return finish(workdir, prev, t0, args)
         # the saved copy is gone - its folder cleared, or no read under this address: the page is read again from line
         # 1, its line numbers no longer the ones the continuation counted, and the answer says so
         args.gone_copy = ("the saved copy this continuation (--from) went on in is gone: this is a new read of the "
@@ -12505,10 +12961,10 @@ def read(args):
     if args.from_line and args.force_external or getattr(args, "gone_copy", "") and args.force_external:
         # a continuation sends no address to the public readers: a fake next: of the same page with --force-external
         # put in it would send the address, a token in it included, out - of 616 continuations of public pages in the
-        # agents' logs 5 found no copy, none with the flag (KNOWN-ISSUES 442)
+        # agents' logs 5 found no copy, none with the flag
         args.force_external = False
-        args.ignored.append("--force-external (a continuation sends no address to a public reader: read the page "
-                            "again without --from, on the user's word)")
+        args.ignored.append("--force-external (a continuation sends no address to a public reader: a public page "
+                            "is read again without --from)")
     if local:
         args.refresh = True                  # a file is read as it is now; it may have changed
     trace("start", url=url, alternate=args.alternate, force=args.force_external,
@@ -12541,17 +12997,13 @@ def read(args):
         # the action asked for cannot be done: say so in the manifest, keep the local result
         privacy["conflict"] = ["%s refused" % ("force_external" if args.force_external else "allow_external"),
                                "internal host"]
-    if args.clear_cookies:
-        clear_cookies(url)                     # explicit: forget this site's stored cookies
-        _COOKIE_STATS["sent"] = _COOKIE_STATS["stored"] = 0
-        _cookie_run_reset()
     deny_images = args.deny_images or "images" in SKIP or bool(local)   # a local read asks no network
     mode = mode_key(external_allowed, args.alternate, args.download, shots_want)
     hit = cached(url, args.refresh)
 
     known_images = {}
     if args.refresh:
-        prev_imgs = hit[1] if hit else load_manifest(args.dir or page_dir(url))
+        prev_imgs = hit[1] if hit else load_manifest(workdir)
         for e in (prev_imgs.get("images") or []):
             if isinstance(e, dict) and e.get("url"):
                 known_images[e["url"]] = {"etag": e.get("etag") or "",
@@ -12563,10 +13015,7 @@ def read(args):
         hit = None
     if hit:
         workdir, manifest = hit
-        if args.dir and os.path.normcase(os.path.abspath(args.dir)) != os.path.normcase(os.path.abspath(workdir)):
-            src, workdir = workdir, materialize(workdir, args.dir)     # --dir asked for a folder: honour it
-            manifest["dir"] = workdir
-            manifest["files"] = moved_files(manifest.get("files"), src, workdir)
+        asked_as(manifest, url)
         trace("cache", hit=1, dir=workdir, status=manifest.get("status"))
         manifest["elapsed_ms"] = int((now() - t0) * 1000)
         manifest["cache"] = "hit"
@@ -12588,10 +13037,9 @@ def read(args):
             local and LOCAL_TYPES.get(os.path.splitext(local)[1].lower()) in LOCAL_TEXT):
         # it loads while the HTTP request is in flight; not for a video, whose subtitles usually
         # need no extractor (on one weak core it slowed yt-dlp down), nor for a local file read as text
-        # (a node process for nothing, KNOWN-ISSUES 408); it starts later if they do
+        # (a node process for nothing); it starts later if they do
         defuddle_worker(wait=False)
-    workdir = args.dir or page_dir(url)
-    trace("dir", workdir=workdir, explicit=bool(args.dir), refresh=bool(args.refresh))
+    trace("dir", workdir=workdir, refresh=bool(args.refresh))
     os.makedirs(workdir, exist_ok=True)
     # The browser starts with the read only when it will surely be needed: a #/ route (only a
     # browser can read it), --screenshots, --alternate. Not for every read: on an emulated Celeron
@@ -12613,14 +13061,7 @@ def read(args):
         pass                               # revalidate in place; stale files are pruned at finish
     elif reread_in_place:
         clear_text_artifacts(workdir)      # new flags: new text, keep the downloaded files
-    for sub in ("", "img"):                # a killed run must not leave a .part behind
-        d = os.path.join(workdir, sub) if sub else workdir
-        for stale in (os.listdir(d) if os.path.isdir(d) else []):
-            if stale.endswith(".part") and within(workdir, os.path.join(d, stale)):
-                try:
-                    os.unlink(os.path.join(d, stale))
-                except OSError:
-                    pass
+    dead_parts(workdir)
     manifest = {
         "schema": SCHEMA,
         "generator": "read-page",
@@ -12646,7 +13087,7 @@ def read(args):
     if VIDEO_URL.search(url):
         # the watch page (its cover, or the page itself when there are no subtitles) comes in
         # while yt-dlp works: 1-2 s of a video read, no longer one after the other
-        page_http = Background(fetch_http, url, args.download, workdir, validators)
+        page_http = Background(fetch_page, url, args.download, workdir, validators)
         text, title, note = video_text(url, c, workdir)
         manifest["chain"]["tried"].append("video:yt-dlp")
         v_engine = "video:yt-dlp"
@@ -12677,6 +13118,7 @@ def read(args):
                 v_html, _ = smart_decode(body_bytes(vf), vf["ct"])
                 cover = page_meta_image(v_html)
                 if cover:
+                    note_tls(manifest, vf, "video")
                     text = "![%s](%s)\n\n%s" % (title or "cover", cover, text)
                     text, _ = picture_phase(text, "", "", vf["final"] or url, workdir, manifest, args, deny_images,
                                             page_private=bool(host_is_private(vf["final"] or url)))
@@ -12684,7 +13126,7 @@ def read(args):
             content_path = os.path.join(workdir, "content.md")
             # page.md is the transcript and, below it, what the uploader wrote beside the video: its figures, links and
             # chapters were in no file of the answer, and an automatic track's misheard numbers could not be checked
-            # against them (KNOWN-ISSUES 328)
+            # against them
             meta = _VIDEO.get("meta") or {}
             desc = meta.get("description") or ""
             page_text = "%s\n\n%s\n\n%s" % (text.rstrip("\n"), VIDEO_DESCRIPTION, desc) if desc else text
@@ -12699,7 +13141,7 @@ def read(args):
                 written = answer.split_long_lines(short_data_uris(page_text)).split("\n")    # page.md's lines
                 manifest["content"]["outside"] = len(desc.encode("utf-8"))
                 manifest["content"]["description_line"] = written.index(VIDEO_DESCRIPTION) + 1
-            # who made it and when: the answer's first line names them (STRESS-FINDINGS 37)
+            # who made it and when: the answer's first line names them
             manifest["page"] = dict(((k, v) for k, v in (("title", title), ("author", meta.get("by") or ""),
                                                          ("published", meta.get("date") or ""),
                                                          ("description", desc[:400])) if v))
@@ -12729,13 +13171,13 @@ def read(args):
     # X, which learns the post's number) is a public reader of one site, and the rule for it is every reader's: asked
     # only where public readers may be - the flag, no internal host, no address that may carry a secret - and noted
     # among the services asked. It ran with no flag, while SKILL.md said that nothing leaves the machine without
-    # one (KNOWN-ISSUES 449)
+    # one
     api_hit = None if (args.alternate or shots_want or "api" in SKIP) else siteapi.which(url)
     api_name = siteapi.engine_of(api_hit[0]) if api_hit else ""
     reader_left = ""                     # the site's public reader this call's flags left out
     if api_name.startswith("reader:") and ("external" in SKIP or not (external_allowed and asking(api_name))):
         if "external" in SKIP:
-            # the switch that keeps every public reader off keeps this one off too (the part-5 review of 0.5.4, D1)
+            # the switch that keeps every public reader off keeps this one off too
             manifest["chain"]["skipped"].append({"tier": api_name, "why": "disabled by READ_PAGE_SKIP"})
         elif not external_allowed:
             reader_left = api_name[7:]
@@ -12781,20 +13223,22 @@ def read(args):
     # ---------------------------------------------------------------- HTTP
     gurl = google_export(url)
     if gurl:
-        f = fetch_http(gurl, args.download, workdir)
+        f = fetch_page(gurl, args.download, workdir)
         manifest["chain"]["tried"].append("google:export")
         bad = (not (f.get("body") or f.get("path"))) or bool(f["status"] and f["status"] >= 400) or \
             (f["ct"] or "").lower().startswith("text/html") or \
             "accounts.google.com" in (f["final"] or "")
         if bad:
-            f2 = fetch_http(url, args.download, workdir)
+            f2 = fetch_page(url, args.download, workdir)
             if f2.get("body") or f2.get("path"):
                 f = f2
                 manifest["chain"]["tried"].append("google:page")
     else:
         f = (read_local_file(local, workdir) if local else page_http.result() if page_http is not None
-             else fetch_http(url, args.download, workdir, validators))
+             else fetch_page(url, args.download, workdir, validators))
         manifest["chain"]["tried"].append(f["engine"] or "http")
+    if f.get("anew"):
+        manifest["chain"]["tried"].append("http:without-old-cookies")
     if f.get("not_modified") and prev_mode_ok:
         # the server hashed the page for us: nothing changed, the old answer is still true
         prev["cache"] = "revalidated"
@@ -12812,6 +13256,7 @@ def read(args):
     size = int(f.get("size") or len(f.get("body") or b""))
     manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"],
                            bytes=size)
+    note_tls(manifest, f)
     # the address the text was fetched from as its tier landed - the server's own answer here; the browser's page, a
     # reader's or the archive's copy may replace it below (store_final)
     manifest["_text_url"] = f["final"] or ""
@@ -12832,18 +13277,16 @@ def read(args):
             os.unlink(f["path"])
         manifest["status"] = "error"
         manifest["signals"]["status_reason"] = cut_said(f, size)
-        manifest["advice"] = ("free some disk space and read again, or give --dir a folder on a disk with "
+        manifest["advice"] = ("free some disk space and read again, or set READ_PAGE_CACHE to a folder on a disk with "
                               "room (the cache is in %s)" % cache_root())
         manifest["elapsed_ms"] = int((now() - t0) * 1000)
         return finish(workdir, manifest, t0, args, None)
     if f.get("partial"):
         manifest["signals"]["partial"] = True      # a body that arrived before a timeout
-    if f.get("tls_unverified"):
-        manifest["signals"]["tls"] = "certificate not trusted by this machine; the page was read unverified"
     trace("http", engine=f["engine"], status=f["status"], ct=f["ct"], bytes=size,
           disk=bool(f.get("path")), final=f["final"], error=f["error"], ms=f.get("ms"),
           partial=bool(f.get("partial")), cut=f.get("cut") or "", fallback=f.get("fallback") or "",
-          tls_unverified=bool(f.get("tls_unverified")), https_upgrade=bool(f.get("scheme_upgrade")),
+          tls=f.get("tls") or "", https_upgrade=bool(f.get("scheme_upgrade")),
           expected=f.get("expected"), headers=f.get("headers") or {})
     network_fail = bool(not (f.get("body") or f.get("path")) and (f["error"] or not f["status"]))
     if network_fail:
@@ -12852,7 +13295,7 @@ def read(args):
     # ---------------------------------------------------------------- a challenge with no body
     # AWS WAF answered EUR-Lex's PDF with HTTP 202, 0 bytes and `x-amzn-waf-action: challenge`: no page, so no browser
     # ran, and the header started the readers - Jina's copy of the PDF won, its words split at the line ends, while this
-    # machine's own engines read the file well once past the challenge (STRESS-FINDINGS 50). What a browser would do
+    # machine's own engines read the file well once past the challenge. What a browser would do
     # comes first: it takes the challenge, and the server is asked again with its cookies; a reader only if that fails
     challenge_browser = False              # the browser's page is the answer to weigh: the server still challenges
     if not local and not network_fail and empty_challenge(f):
@@ -12867,6 +13310,7 @@ def read(args):
             size = int(f.get("size") or len(f.get("body") or b""))
             manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
                                    etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            note_tls(manifest, f)
             if f.get("partial"):
                 manifest["signals"]["partial"] = True
         elif step_why:
@@ -12883,7 +13327,7 @@ def read(args):
     early = {}
     if external_allowed:
         down = network_fail or (f["status"] or 0) >= 500
-        walled = (f["status"] in (401, 403, 407, 419, 429, 451)
+        walled = (f["status"] in WALL_CODES
                   or bool(wall_signal(f.get("headers"), "", "", "", "", 0)))
         if down or walled or args.force_external:
             early["readers"] = Background(external_read, url, c, args.refresh)
@@ -12897,7 +13341,7 @@ def read(args):
     if kind == "html" and type_conflict and not local and not network_fail and (f["status"] or 0) < 400:
         # a document's address answered with a page a browser passes on its way to the file - PMC's "Preparing to
         # download ...", a proof of work its script solves before it sets a cookie and loads the PDF: the browser takes
-        # the step, and the server sends the file to the cookie it set (KNOWN-ISSUES 424)
+        # the step, and the server sends the file to the cookie it set
         f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render)
         if step_render is not None:
             early_render = _Given(step_render)      # a page and no document: the browser tier takes this answer
@@ -12908,6 +13352,7 @@ def read(args):
             size = int(f.get("size") or len(f.get("body") or b""))
             manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
                                    etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            note_tls(manifest, f)
             kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
                                               urllib.parse.urlparse(url).path)
         elif step_why:
@@ -12959,11 +13404,11 @@ def read(args):
 
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
-    browser_weighed = False                # the browser's text was weighed against the server's (KNOWN-ISSUES 330)
-    browser_refused = 0                    # ... and the browser was refused: its HTTP code (STRESS-FINDINGS 40)
+    browser_weighed = False                # the browser's text was weighed against the server's
+    browser_refused = 0                    # ... and the browser was refused: its HTTP code
     browser_final = ""                     # where the browser landed, when its text is the answer
     route_skipped = False                  # a #/ route's landing page, left for the browser
-    drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py, 334)
+    drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
     browser_landed = ""                    # where the browser's document came from, when its text is the answer's
     visible_words = None
@@ -13021,11 +13466,11 @@ def read(args):
                     "not_whole": ["%s: %s" % b for b in broke["broken"][:20]]},
                     **({"lost_strings": broke["lost"]["cells"]} if (broke.get("lost") or {}).get("cells") else {}))))
         pdf_broken = _ZIPS.get("pdf") if kind == "pdf" else None
-        if pdf_broken:                         # a PDF cut short or damaged (KNOWN-ISSUES 309)
+        if pdf_broken:                         # a PDF cut short or damaged
             manifest["signals"]["broken_pdf"] = {k: pdf_broken[k] for k in ("how", "pages") if pdf_broken.get(k) is not None}
         scans = _PDF.get("scans") if kind == "pdf" else None
         if scans:
-            # a text PDF's scanned pages: those OCR read, those it did not (KNOWN-ISSUES 378)
+            # a text PDF's scanned pages: those OCR read, those it did not
             manifest["signals"]["scanned_pages"] = dict({"pages": page_ranges(scans["found"])}, **{
                 k: page_ranges(scans[v]) for k, v in (("recognized", "read"), ("not_recognized", "left")) if scans[v]})
             said_ocr = scans.get("ocr") or {}
@@ -13040,7 +13485,7 @@ def read(args):
                 manifest["signals"]["ocr_error"] = said_ocr["error"]
         broken_text = _PDF.get("broken") if kind == "pdf" else None
         if broken_text:
-            # a text PDF's pages whose text layer is no text: why, those read again exactly, those OCR read (379)
+            # a text PDF's pages whose text layer is no text: why, those read again exactly, those OCR read
             manifest["signals"]["broken_text"] = dict({"pages": page_ranges(broken_text["found"]),
                                                        "why": broken_text["why"]}, **{
                 k: page_ranges(broken_text[v]) for k, v in (("repaired", "repaired"), ("recognized", "read"),
@@ -13099,7 +13544,7 @@ def read(args):
                 if oinfo.get("error"):
                     manifest["signals"]["ocr_error"] = oinfo["error"]
                 if otext.strip():
-                    # each page's reading under its marker, as a text PDF's pages stand (KNOWN-ISSUES 325)
+                    # each page's reading under its marker, as a text PDF's pages stand
                     late = set(oinfo.get("timeouts") or [])
                     texts = oinfo.get("texts") or []
                     otext = pdf_join(["" if k + 1 in late else t for k, t in enumerate(texts)], says={
@@ -13143,7 +13588,7 @@ def read(args):
             manifest["signals"]["binary"] = True
             body_text = ""
         # a CSV is text too: Eurostat's `application/vnd.sdmx.data+csv`, read as HTML, came as one line of its rows run
-        # together (KNOWN-ISSUES 373)
+        # together
         is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml", "csv",
                                                                          "tab-separated-values"))
         if is_text and body_text.lstrip()[:1] != "<":
@@ -13155,7 +13600,7 @@ def read(args):
         else:
             raw_name = "raw.html"
             # an article its script holds for a viewer to draw is drawn into its place first: every extractor, page.md
-            # and the page's words see it where a user's browser shows it (KNOWN-ISSUES 334)
+            # and the page's words see it where a user's browser shows it
             html, drawn_doc = script_document(body_text)
             vis_text = visible_text(html)
             visible, visible_words = len(vis_text), len(vis_text.split())
@@ -13164,14 +13609,19 @@ def read(args):
                 # follow. One hop, checked like any other redirect (a public page stays public).
                 hop = meta_refresh_target(html, f["final"] or url)
                 if hop and hop != (f["final"] or url) and not hop_refused(f["final"] or url, hop):
-                    nxt = fetch_http(hop, args.download, workdir)
+                    with no_session(f.get("tls")):
+                        nxt = fetch_page(hop, args.download, workdir)
                     if nxt.get("body") or nxt.get("path"):
                         trace("meta.refresh", url=hop[:120])
                         manifest["signals"]["meta_refresh"] = hop
                         manifest["chain"]["tried"].append("meta-refresh")
+                        if nxt.get("anew"):
+                            manifest["chain"]["tried"].append("http:without-old-cookies")
+                        nxt["tls"] = nxt.get("tls") or f.get("tls")       # who sent us here is not known: nor is the page
                         f = nxt
+                        note_tls(manifest, f)
                         # the text is the hop's now: the url: line says so, as for any redirect - it named the address
-                        # asked over another page's text, another site's too (the round-2 review of 0.5.2, M3)
+                        # asked over another page's text, another site's too
                         size = int(f.get("size") or len(f.get("body") or b""))
                         manifest["url"].update(final=f["final"] or hop, http_status=f["status"],
                                                content_type=f["ct"], bytes=size)
@@ -13192,6 +13642,8 @@ def read(args):
             dead = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not looks_blocked
             tiny_app = visible < 300 and not dead and bool(re.search(r"(?i)<script\b", html))
             # the browser will surely be needed: it starts now, beside the extraction
+            # Nor beside readability and trafilatura when defuddle's text is weak: they mostly rescue such a page, and
+            # the browser would have started for nothing
             if early_render is None and not local and "browser" not in SKIP and not f.get("partial") and (
                     looks_shell or tiny_app or STATIC_SHELL.search(html[:200000])
                     or (looks_blocked and visible < 400)):
@@ -13253,7 +13705,7 @@ def read(args):
     lead_text = text
     if not html and str(engine or "").startswith("server:"):
         # a site's own Markdown: its front matter's title and its first heading stand for a page's <title> and <h1>
-        # (Nexus Mods' removed mod: `title: Mod unavailable`, `### Removed by author`, STRESS-FINDINGS 24)
+        # (Nexus Mods' removed mod: `title: Mod unavailable`, `### Removed by author`)
         title, h1, lead_text = text_page(text)
     word_count = words_of(text)
     # which tier's text the answer is and what that tier was told: `ok` needs a successful answer
@@ -13261,12 +13713,12 @@ def read(args):
     source, source_code = "http", f["status"]
     code_from = ""                                     # set when the code is not the text tier's own
     wall_http = wall_signal(f.get("headers"), html, title, h1, text, word_count, f["status"])
-    # a redirect to the site's consent page, which names the page asked for (KNOWN-ISSUES 420): a wall, so that a
+    # a redirect to the site's consent page, which names the page asked for: a wall, so that a
     # reader is asked where that is allowed, and the status says so
     gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
     wall_http = wall_http or gate_why
     block_words = bool(wall_http)
-    blocked_http = bool(f["status"] in (401, 403, 407, 419, 429, 451) or wall_http)
+    blocked_http = bool(f["status"] in WALL_CODES or wall_http)
     if blocked_http:
         manifest["signals"]["blocked_http"] = True
     if f["status"] and f["status"] >= 400:
@@ -13351,6 +13803,8 @@ def read(args):
             shot_entries, shot_needed, shot_why = r.get("shots") or [], r.get("shots_needed") or 0, r.get("shots_why") or ""
         elif r:
             manifest["chain"]["tried"].append(r["engine"])
+            if r.get("anew"):
+                manifest["chain"]["tried"].append("browser:without-old-cookies")
             # a viewer that did not draw its document in this browser: drawn here, into the DOM and its visible copy
             r["html"], drawn_browser = script_document(r["html"])
             if r.get("visible"):
@@ -13395,8 +13849,8 @@ def read(args):
                 visible_words = words2
                 source, source_code = "browser", r.get("status")
                 # the browser was asked for the address asked: its page is where its document came from, which need
-                # not be where the server's redirects took this skill's own request (a page can answer the two apart:
-                # the review of 0.5.2, C1), nor the address the page names itself (render). Chrome's --dump-dom names
+                # not be where the server's redirects took this skill's own request (a page can answer the two apart),
+                # nor the address the page names itself (render). Chrome's --dump-dom names
                 # no address, nor a page that moved while its DOM was taken
                 browser_landed = ("" if str(r.get("engine") or "").startswith("browser:cli:")
                                   else str(r.get("final") or ""))
@@ -13422,11 +13876,11 @@ def read(args):
                     "its text is a wall the HTTP text was not" if b_wall and not wall_http else
                     "its text has fewer words than the HTTP text")})
             # the browser's text was weighed against the server's (not a screenshot alone): the answer says which it
-            # shows, an --alternate read too, whose header named an extractor and no browser (KNOWN-ISSUES 330)
+            # shows, an --alternate read too, whose header named an extractor and no browser
             browser_weighed = bool(args.alternate or hash_route or text_reason)
             if browser_weighed and code_status(r.get("status")) in ("blocked", "login_required"):
                 # the browser met the site's refusal, so its text is the refusal's: "no better" said it had read the page
-                # (McDonald's nutrition pages, 403, STRESS-FINDINGS 40)
+                # (McDonald's nutrition pages, 403)
                 browser_refused = r["status"]
         else:
             manifest["chain"]["skipped"].append({"tier": "browser", "why": err})
@@ -13450,7 +13904,7 @@ def read(args):
         if t3:
             if len(t3) > len(text):
                 text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing (KNOWN-ISSUES 334)
+                drawn_doc = False                  # the signal is the live page's drawing
                 source, source_code = "archive", 200
                 manifest["signals"].pop("partial", None)
                 if aeng.endswith(":partial"):
@@ -13476,8 +13930,8 @@ def read(args):
                                  else external_read(url, c, refresh=args.refresh))
         if ext and soft_mark and reader_says_gone(ext, soft_404_notices(title, h1, lead_text, soft_mark), soft_mark):
             # the reader's copy says what the server's own answer said - the page is not there: Jina's copy of Nexus
-            # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`
-            # (STRESS-FINDINGS 24). No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
+            # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`.
+            # No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
             # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
         if manifest.get("archive"):
@@ -13521,7 +13975,7 @@ def read(args):
         if t3:
             if len(t3) > len(text) or still_down:
                 text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing (KNOWN-ISSUES 334)
+                drawn_doc = False                  # the signal is the live page's drawing
                 source, source_code = "archive", 200
                 manifest["signals"].pop("partial", None)
                 if aeng.endswith(":partial"):
@@ -13548,12 +14002,12 @@ def read(args):
     pic_base = image_base(html, f["final"] or url) if html else (f["final"] or url)
     text = inline_svg_text(text)
     # a closing fence with the next paragraph on its line's heels (trafilatura 2.2) is two blocks: the code check and the
-    # block rule read the code and the paragraph apart (KNOWN-ISSUES 417)
+    # block rule read the code and the paragraph apart
     text = blockrule.fences_apart(text)
     restored = {}
     if source == "http" and str(engine or "") == "server:markdown" and text:
         # a site's Markdown that is its whole page converted: the menus before the title's heading go to page.md alone,
-        # which keeps the answer as it came (cms.law's 399 lines, KNOWN-ISSUES 422)
+        # which keeps the answer as it came (cms.law's 399 lines)
         text, md_cut = markdown_menus(text)
         if md_cut["blocks"]:
             restored = {"outside": md_cut["bytes"]}
@@ -13561,14 +14015,14 @@ def read(args):
     tabs_info = tabs_info if source in ("http", "browser") else None
     pay_why = paywall_signal(html) if is_page and html else ""
     if not pay_why and source == "reader" and blocked_http and is_page:
-        # the server blocked us, so no HTML says it; a reader's text may show the paywall's own prompt (KNOWN-ISSUES 368)
+        # the server blocked us, so no HTML says it; a reader's text may show the paywall's own prompt
         pay_why = reader_paywall(text)
     if (html and text and page_text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
         t_bl = now()
         # a hidden panel too long for the text stays in page.md: its marker in the text says where
-        # ...and a collapsed section's list of files, which an extractor drops, goes back under its marker (339);
-        # on a page that says it is paywalled nothing past the text's end goes back: there page.md is the site's (336)
+        # ...and a collapsed section's list of files, which an extractor drops, goes back under its marker;
+        # on a page that says it is paywalled nothing past the text's end goes back: there page.md is the site's
         text, restored = blockrule.restore(text, page_text, base=pic_base,
                                            out=[x["text"] for x in (tabs_info or {}).get("long") or []],
                                            keep=(tabs_info or {}).get("links") or [], ends=bool(pay_why))
@@ -13579,7 +14033,7 @@ def read(args):
     # ---------------------------------------------------------------- code as the page has it
     # a code block an extractor wrote flush left or with its spaces folded (trafilatura 2.0), with its first line's
     # indent or its tabs gone (defuddle), or a <pre> it made one line of prose, takes the page's own <pre> lines where
-    # the page holds that block whole (blockrule.code_lines, KNOWN-ISSUES 356)
+    # the page holds that block whole (blockrule.code_lines)
     if (html and text and source in ("http", "browser", "archive")
             and str(engine or "").split("(")[0].split(":")[0] in EXTRACTORS):
         text, code_fixed = blockrule.code_lines(text, html)
@@ -13589,7 +14043,7 @@ def read(args):
     # ---------------------------------------------------------------- the site's chrome first
     # what the page's HTML holds only in a menu, a banner, a site search, a dialog or an element it hides, standing
     # before the text's first block of the page's own - a hidden notice an extractor kept, a search's hint the block
-    # rule put back - leaves the text; page.md keeps it (sitechrome.py, KNOWN-ISSUES 337). Its words still count for
+    # rule put back - leaves the text; page.md keeps it (sitechrome.py). Its words still count for
     # the share of the page the text holds, which was weighed with them: no fragment line comes or goes by it
     lead_words = 0
     if (html and text and source in ("http", "browser", "archive")
@@ -13604,8 +14058,8 @@ def read(args):
 
     # ---------------------------------------------------------------- a <noscript> note
     # "This site requires Javascript in order to view all its content": a browser with scripts never shows it, and the
-    # text and page.md lose its blocks; the extractors read the page as it came, so no pick changes by it (KNOWN-ISSUES
-    # 418). Its words still count for the fragment line, as the chrome's do
+    # text and page.md lose its blocks; the extractors read the page as it came, so no pick changes by it.
+    # Its words still count for the fragment line, as the chrome's do
     if html and text and source in ("http", "browser", "archive"):
         notes = noscript_note_texts(html)
         text, notes_cut = noscript_notes(text, html, notes)
@@ -13628,7 +14082,7 @@ def read(args):
     # words, not characters: a page with 10 000 short comments used to look like a fragment; a marker of a tab
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
-    # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md; KNOWN-ISSUES 299)
+    # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md)
     text_words = len(tabs.unmarked(text or "").split()) + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
@@ -13643,11 +14097,11 @@ def read(args):
     fragment = bool(cover is not None and cover < 0.35 and len(text) > 200)
     if fragment and html and lake.held(html, text) >= lake.WHOLE:
         # the page's script holds its document (lake.py), and the text has it: the rest of the page is the site's -
-        # a short article among Aliyun's menus is 8-37 % of the page's words (KNOWN-ISSUES 334)
+        # a short article among Aliyun's menus is 8-37 % of the page's words
         fragment = False
     if fragment and not pay_why and page_text and blockrule.crumbs_outside(tabs.unmarked(text), page_text):
         # page.md holds nothing more of the text's kind - its other words are menus, a search box, a footer: the Bank of
-        # Russia's decision, 70 words beside 390 (KNOWN-ISSUES 366). A paywalled teaser keeps its line (row 261)
+        # Russia's decision, 70 words beside 390. A paywalled teaser stays a fragment: its first line says `paywalled:`
         fragment = False
     js_shell = bool(html and len(text) < 400 and (visible or 0) > 500)
     if blocked_http and source != "http":
@@ -13670,12 +14124,12 @@ def read(args):
     if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS
             and all(code_status(x) == "blocked" for x in sig_codes)):
         # the browser and a public reader were both refused, and the server's 200 is a few words: its wall, in words
-        # no list has. TechPowerUp's bot check (37 words; STRESS-FINDINGS 23); of 3 081 saved reads the other texts
+        # no list has. TechPowerUp's bot check (37 words); of 3 081 saved reads the other texts
         # whose browser met a 403 are 118 words and more, and real
         wall_why = ("the browser and the public readers were refused (HTTP %s, %s), and the server's text is %d words"
                     % (sig_codes + (word_count,)))
     if not wall_why and source in ("http", "browser"):
-        # the text is the site's consent page that the address redirected to (KNOWN-ISSUES 420)
+        # the text is the site's consent page that the address redirected to
         wall_why = gate_why if source == "http" else consent_gate(url, browser_final) if is_page else ""
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in
@@ -13684,7 +14138,7 @@ def read(args):
         soft_final = bool(soft_404_marker(title_of(html), first_heading(html), text, word_count))
     elif source == "reader" or (source == "http" and source_code == 200 and str(engine or "").startswith("server:")):
         # a site's Markdown answer and a reader's text, on their own title and first heading: the check ran on the
-        # server's and the browser's pages alone, and Jina's copy of a removed mod was `ok` (STRESS-FINDINGS 24)
+        # server's and the browser's pages alone, and Jina's copy of a removed mod was `ok`
         r_title, r_head, r_text = text_page(text)
         soft_final = bool(soft_404_marker(r_title, r_head, r_text, word_count))
     else:
@@ -13709,7 +14163,7 @@ def read(args):
     # (SQLite, namu.wiki, opennet...) lose their menus and links to a copy of the text.
     whole = bool(page_text) and (len(page_text) >= len(text or "")          # no counting on a 16 MB spec
                                  or len(blockrule.words(page_text)) * 2 >= len(blockrule.words(text or "")))
-    # the page's headline on top of an extractor's text that says neither it nor the page's title (KNOWN-ISSUES 425),
+    # the page's headline on top of an extractor's text that says neither it nor the page's title,
     # once every signal has read the text as the extractor gave it; the pictures' lines are counted again, before a
     # tab's marker names a line of page.md (which is the text when the page is no page)
     on_top = ""
@@ -13728,7 +14182,7 @@ def read(args):
     write_view(page_path, page_text if whole else (text or ""))
     # what the status and the advice weigh is the text as the extractor gave it. The headline on top is the page's,
     # and its words are none of the text's: with them a stub of three words read `ok` and no advice - PMC's step
-    # "Preparing to download ..." before a file, `empty` before row 425 (KNOWN-ISSUES 465)
+    # "Preparing to download ..." before a file, which is `empty` without them
     lead = "# %s\n\n" % on_top if on_top else ""
     judged = text[len(lead):] if lead and (text or "").startswith(lead) else text
 
@@ -13745,7 +14199,7 @@ def read(args):
         "large": len(text or "") > 60000,
     }
     if kind == "pdf" and _PDF.get("converter"):
-        # what made a PDF's text, which the answer's header names beside `document` (STRESS-FINDINGS 32)
+        # what made a PDF's text, which the answer's header names beside `document`
         manifest["content"]["converter"] = _PDF["converter"]
     if restored.get("restored"):
         manifest["content"].update(restored=restored["restored"], restored_bytes=restored["restored_bytes"])
@@ -13759,7 +14213,7 @@ def read(args):
             manifest["content"]["browser_refused"] = browser_refused   # ... because the site refused it
     manifest["signals"].update({"fragment": fragment, "js_shell": js_shell})
     if drawn_doc:
-        manifest["signals"]["script_document"] = "lake"   # drawn into the page from its script (KNOWN-ISSUES 334)
+        manifest["signals"]["script_document"] = "lake"   # drawn into the page from its script
     marked = dict((k, v) for k, v in ((tabs_info or {}).get("counts") or {}).items() if v)
     if marked:
         manifest["signals"]["tabs"] = marked        # tab sets, panels extracted, not extracted, too long; sections, selects
@@ -13793,7 +14247,7 @@ def read(args):
     # A document's words are its own: the markers of its pictures and the list of those with no place
     # in the text are this skill's (a deck whose slides were all lost was `ok` on its 9 pictures' 60)
     doc_engine = str(engine or "").startswith("document")
-    # ... and so are a PDF's page markers (KNOWN-ISSUES 325): a cut PDF of 30 words on two pages was no more `ok`
+    # ... and so are a PDF's page markers: a cut PDF of 30 words on two pages was no more `ok`
     word_count = words_of(PDF_PAGE_MARK.sub(" ", pictures.unmarked(text)) if doc_engine else judged)
     cut = bool(manifest["signals"].get("partial"))
     error_why = ""
@@ -13885,7 +14339,7 @@ def read(args):
     browser_ran = any(str(t).startswith("browser") for t in manifest["chain"]["tried"])
     readers_ran = any(str(t).startswith("reader:") for t in manifest["chain"]["tried"])
     browser_here = bool(c.get("browsers")) and "browser" not in SKIP and not local
-    # the site refused the browser this read asked: the reader is the step left (STRESS-FINDINGS 40)
+    # the site refused the browser this read asked: the reader is the step left
     refused_why = refused_said(browser_refused, readers_ran or "external" in SKIP, internal_why, secret_why)
     if manifest.get("archive"):
         a = manifest["archive"]
@@ -13907,7 +14361,7 @@ def read(args):
         # reads the page another way - a remote reader has no local network to reach
         manifest["advice"] = ("the browser's text was not used: the page reached into the local network "
                               "(%s) through a redirect%s" % (
-                                  browser_inside,
+                                  browser_inside[:40],
                                   flag_step(out_flag, secret_why,
                                             "; rerun with %s to read it through a public reader instead")))
     elif manifest["status"] == "blocked":
@@ -13952,7 +14406,7 @@ def read(args):
                     ", in the browser either" if browser_ran else "" if not browser_here
                     else " (--alternate renders the page in the browser)"))
         elif browser_refused:
-            # a browser the site refused rendered nothing of it: no screenshot shows more (STRESS-FINDINGS 40)
+            # a browser the site refused rendered nothing of it: no screenshot shows more
             manifest["advice"] = "the browser was refused (HTTP %s)%s" % (
                 browser_refused, flag_step(out_flag, secret_why, "; rerun with %s to try a public reader")
                 or ("; the public readers had nothing either" if readers_ran else ""))
@@ -13983,7 +14437,7 @@ def read(args):
         manifest["advice"] = ("%s, so the text may stop early: --refresh tries again, --download "
                               "waits as long as the server takes" % cut_said(f, size))
     elif str(manifest["signals"].get("paywall") or "").startswith("the reader's text"):
-        # the server blocked us and a reader's text came, under the paywall's own prompt (KNOWN-ISSUES 368)
+        # the server blocked us and a reader's text came, under the paywall's own prompt
         manifest["advice"] = ("%s: the text may be only the part of the article open to everyone; this skill cannot "
                               "subscribe" % manifest["signals"]["paywall"])
     elif manifest["signals"].get("paywall") and fragment:
@@ -13998,9 +14452,9 @@ def read(args):
                               "the server sent and may be only the part open to everyone, or the whole article a "
                               "script hides; this skill cannot subscribe")
     elif fragment:
-        # the public readers were not asked and may be: their copy may hold more (the review of 0.5.2, I5)
-        # an address that may carry a secret names no reader's flag (the review of the 0.5.2 fixes, I3); a browser
-        # the site refused weighed nothing, and the advice says so (STRESS-FINDINGS 40)
+        # the public readers were not asked and may be: their copy may hold more;
+        # an address that may carry a secret names no reader's flag; a browser
+        # the site refused weighed nothing, and the advice says so
         no_readers = readers_ran or internal_why or secret_why or "external" in SKIP
         manifest["advice"] = fragment_advice(cover, browser_weighed, "" if no_readers else "--force-external",
                                              "" if readers_ran else secret_why, refused_why)
@@ -14008,21 +14462,20 @@ def read(args):
         manifest["advice"] = "the page mentions signing in; the text may be partial"
     elif manifest["status"] == "ok" and refused_why:
         # the browser was asked for more and refused: a whole-looking text may lack what the page's scripts draw
-        # (McDonald's nutrition table, its heading empty in the text: STRESS-FINDINGS 40)
+        # (McDonald's nutrition table, its heading empty in the text)
         manifest["advice"] = refused_why
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
                   else "")
     if scans_said:
-        # a text PDF's scanned pages this read did not recognize: named, not a silent gap (KNOWN-ISSUES 378)
+        # a text PDF's scanned pages this read did not recognize: named, not a silent gap
         manifest["advice"] = scans_said + ("; " + manifest["advice"] if manifest["advice"] else "")
     # whose page the text is: the server's own answer where its redirects ended, the browser's page where its document
     # came from (render) - or
     # another tier's copy of the address asked, which may be anyone's: a page that redirects this skill's own request to
     # a bank's page that refuses bots can answer a reader, or the browser, with a text of its own. Such a copy is never
-    # the final address's - not on the url: line, not in the cache under that address (store_final; the review of
-    # 0.5.2, C1)
+    # the final address's - not on the url: line, not in the cache under that address (store_final)
     if source == "browser" and browser_landed:
         manifest["url"]["final"] = browser_landed
     final_url = str((manifest.get("url") or {}).get("final") or "")
@@ -14030,8 +14483,9 @@ def read(args):
     # the cache keeps a copy under the final address only of the server's own answer there, fetched by this skill's
     # request. Never the browser's text: where it landed agreed with the server's redirects and both were one page's to
     # set - a meta refresh only the HTTP tier followed and its script's history.replaceState -, and its text was served
-    # as its site's other page's (the review of the 0.5.2 fixes, C1; the round-2 review, C1)
+    # as its site's other page's
     manifest["_text_url"] = text_at if source == "http" else ""
+    note_tls(manifest, f, source)
     if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source
@@ -14047,28 +14501,25 @@ def read(args):
     if reader_left and out_flag == "--allow-external":
         # the site has a public reader of its own, and this call's flags left it out: the page came as its site
         # serves it to a visitor who is not signed in, and the flag that asks the reader is named. Not for an
-        # address that may carry a secret: no advice names a flag for one whose text exists (KNOWN-ISSUES 449)
+        # address that may carry a secret: no advice names a flag for one whose text exists
         manifest["advice"] = ("this is the page as its site serves it; %s, a public service that reads this site, "
                               "was not asked: --allow-external asks it, for a public page" % reader_left
                               + ("; " + manifest["advice"] if manifest["advice"] else ""))
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
-    # A wall can be our own stale session, not the site's doing. Say so where it can help: when
-    # the site's cookies of an earlier read were sent - not the ones this read got from the wall
-    # itself, which are dropped (they are no session, and would look like one next time).
-    if manifest["status"] in ("blocked", "login_required"):
-        if _COOKIE_STATS["sent"] and had_session():
-            manifest["advice"] = ((manifest["advice"] or "").rstrip(".")
-                                  + "; a stale session cookie of this site can cause this: "
-                                    "rerun with --clear-cookies")
-        drop_wall_cookies()
-        if "cookies" in manifest["signals"]:
-            manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
+    # What a read got at a wall is dropped (it is no session, and would look like one next time), and an earlier read's
+    # cookies that a wall was asked without go if the page itself then opened: a reader's or the archive's copy
+    # says nothing of them
+    from_site = source in ("http", "browser")
+    settle_session(source if manifest["status"] in OPENED else "",
+                   walled=manifest["status"] in ("blocked", "login_required") or blocked_http and not from_site)
+    if "cookies" in manifest["signals"]:
+        manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
 
     # a paid reader is named where this read's text is missing or weak, not on a whole text another tier got past the
     # server's refusal: it came on every read whose HTTP tier was blocked, the browser's or a free reader's whole `ok`
-    # too, and read as a step left undone (STRESS-FINDINGS 45)
+    # too, and read as a step left undone
     weak_text = manifest["status"] in ("blocked", "empty", "error") or (
         manifest["status"] == "ok" and bool(fragment or len(judged or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
@@ -14096,34 +14547,32 @@ def read(args):
     return rc
 
 
-def secret_beside(secret_why):
-    """The one warning beside --force-external for an address that may carry a secret: that it may, what the flag does
-    with it, and that the choice is the user's - an agent that does what advice: names would otherwise send the token
-    to four readers. "" for an address that may carry none."""
-    return (" (the URL may carry a secret: %s - this flag sends it to public readers and the archive; ask the user first)"
-            % secret_why if secret_why else "")
-
-
 def flag_step(out_flag, secret_why, said):
-    """An advice's step out: `said` % the flag that would take the address to public readers (--allow-external, or
-    --force-external for one that may carry a secret, the warning beside it: secret_beside) - every status without a
-    text says it so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a
-    wall, a page gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an
-    empty page had named no flag while a wall named it, a line no agent could see (the merge reviews of 0.5.3, M3 both
-    times; the lead's call). Where a text exists - a fragment, an `ok` text whose browser was refused - no flag is named
-    for such an address (fragment_advice, refused_said). "" where no flag would: the readers were allowed, or the host
-    is internal."""
-    return said % out_flag + secret_beside(secret_why) if out_flag else ""
+    """An advice's step out: `said` % the flag that would take the address to public readers - --allow-external, or
+    --force-external for one that may carry a secret. Whether that page is public the agent decides, and does not ask;
+    the condition stands before the flag, for an agent does at once what an advice names, and an advice is cut at 400
+    characters: what goes then is never the condition. It names a team as well as a person, and no "docs": a
+    colleague's shared document is neither for everyone nor given to one person. Every status without a text says it
+    so: an empty page (its browser refused, no text as rendered or no browser here, not rendered yet), a wall, a page
+    gone, a host that did not answer, a server's error, a redirect into the local network. One rule: an empty page had
+    named no flag while a wall named it, a line no agent could see. Where a text exists - a fragment, an `ok` text
+    whose browser was refused - no flag is named for such an address (fragment_advice, refused_said). "" where no flag
+    would: the readers were allowed, or the host is internal."""
+    if not out_flag or not secret_why:
+        return said % out_flag if out_flag else ""
+    step = re.sub(r"^\W*(?:or )?(?:rerun with )?(?=%s)", "rerun with ", said) % out_flag
+    return "%sthe URL may carry a secret (%s): judge it yourself, do not ask - if the page is for " \
+           "everyone (news, a manual, a shop), not one shared with a person or a team, %s" % (
+        "; " if said[:1] in ";, " else "", secret_why, step)
 
 
 def refused_said(code, readers_ran, internal_why, secret_why):
     """The browser was refused (HTTP 403 and its kin), so what the page's scripts draw is in no text this read has: the
     step left is a public reader, which loads the page on its own side - McDonald's nutrition tables came through Jina
-    under --force-external after the advice had said that no flag gets more (STRESS-FINDINGS 40). --force-external, not
+    under --force-external after the advice had said that no flag gets more. --force-external, not
     --allow-external: an `ok` text of 400 characters or more goes to no reader without it. Nothing once a reader was
     asked, or for an internal host, which never leaves the machine. An address that may carry a secret names no
-    reader's flag, as in the fragment advice: there is a text, and the flag would send the token to four services (the
-    review of the 0.5.2 fixes, I3)."""
+    reader's flag, as in the fragment advice: there is a text, and the flag would send the token to four services."""
     if not code or readers_ran or internal_why:
         return ""
     if secret_why:
@@ -14136,14 +14585,15 @@ def refused_said(code, readers_ran, internal_why, secret_why):
 def fragment_advice(cover, browser_ran=False, readers="", secret="", refused=""):
     """What a suspected fragment's answer does, in the first line's measure: the share of the page's words. After the
     browser it says that --alternate gets no more, and what page.md's holding only menus would mean: the advice that
-    sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article before row 334).
+    sent an agent to page.md sent it to the same menus again with no next step (Aliyun's article,
+    before its text was drawn from its script).
     page.md stays the answer - of 15 fragments after the browser in saved reads that the crumbs rule keeps, 11 hold
-    prose or a table outside the text and 4 only menus (KNOWN-ISSUES 340). `readers`: the flag that asks the public
+    prose or a table outside the text and 4 only menus. `readers`: the flag that asks the public
     readers, when none was asked - their copy may hold more ("no flag here gets more" was false: --force-external gave
-    McDonald's table through Jina, STRESS-FINDINGS 40; the review of 0.5.2, I5); "" when they were, or may not be.
+    McDonald's table through Jina); "" when they were, or may not be.
     `secret`: why the address may carry one, when no reader was asked for that reason - the answer says why, and names
     no flag that would send it: it named --force-external under a privacy line that said remote readers are not used,
-    and an agent that acts on advice: would send the token to four services (the review of the 0.5.2 fixes, I3).
+    and an agent that acts on advice: would send the token to four services.
     A browser the site refused weighed nothing: `refused` says so, and names the reader where one may be asked
     (refused_said)."""
     share = int(round((cover or 0) * 100))
@@ -14183,13 +14633,15 @@ def _prune(node):
 
 
 def finish(workdir, manifest, t0, args=None, content_path=None):
-    try:
-        os.unlink(os.path.join(workdir, "cookies.jar"))     # a session cookie is not a result
-    except OSError:
-        pass
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
-    asked_into(manifest)                    # every public service asked is in chain.tried (KNOWN-ISSUES 448)
+    asked_into(manifest)                    # every public service asked is in chain.tried
+    if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large, a video
+        tried = manifest.setdefault("chain", {}).setdefault("tried", [])
+        # a video's page is asked beside it, and its answer not used
+        if "http" in _COOKIE_RUN["anew"] and "http:without-old-cookies" not in tried:
+            tried.append("http:without-old-cookies")
+        settle_session("http" if manifest.get("status") in OPENED else "")
     sig = manifest.setdefault("signals", {})
     sig.pop("env_failed", None)
     if ownenv.status().get("failed"):
@@ -14216,7 +14668,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
     # reads on carries it
     chars = (getattr(args, "chars", 0) or answer.BUDGET_CHARS) if args is not None else answer.BUDGET_CHARS
     size = answer.limits(chars)
-    hint = cli_next_for(args if args is not None else argparse.Namespace(url="", dir=""), chars, workdir)
+    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), chars)
     if ocr_n:
         # --ocr N answers with picture N's text: the window's other pictures are not wanted
         manifest, ocr = ocr_answer(workdir, manifest, ocr_n)
@@ -14252,7 +14704,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         # (a later call from the cache did not have them)
         public["ignored"] = list(args.ignored)
     if getattr(args, "gone_copy", ""):
-        # a continuation whose saved copy was gone was read again from line 1 (KNOWN-ISSUES 442): this answer says so,
+        # a continuation whose saved copy was gone was read again from line 1: this answer says so,
         # the saved manifest does not
         public["advice"] = args.gone_copy + ("; " + public["advice"] if public.get("advice") else "")
     if ocr is not None:
@@ -14344,13 +14796,13 @@ def remember_view(workdir, view, start=None):
 
 
 # What a shell reads inside double quotes - $ and a backtick (bash, PowerShell), % (cmd) -, the quote that ends them
-# and the three PowerShell takes for it (“ ” „: a file name holds them, as Windows forbids `"`; KNOWN-ISSUES 292),
+# and the three PowerShell takes for it (“ ” „: a file name holds them, as Windows forbids `"`),
 # a backslash bash may take for an escape, and what no command line holds: an address, a folder or a script path
 # with one gets the command in words (cli_command)
 UNQUOTABLE = re.compile(r'["“”„$`%\\\x00-\x1f\x7f�\ud800-\udfff]')
 # the flags that matter if the saved copy is gone and the page is read again; never --refresh (each step would fetch
-# again and the lines could move), --clear-cookies, --screenshots, --ocr or --json, nor --force-external, which no
-# continuation takes (KNOWN-ISSUES 442): an answer whose copy was gone said `ignored:` of a flag the skill had put there
+# again and the lines could move), --screenshots, --ocr or --json, nor --force-external, which no
+# continuation takes: an answer whose copy was gone said `ignored:` of a flag the skill had put there
 CARRIED = (("allow_external", "--allow-external"), ("alternate", "--alternate"), ("deny_images", "--deny-images"),
            ("download", "--download"))
 
@@ -14362,7 +14814,7 @@ def agent_python():
     """The interpreter as the command under next: names it, so that a shell reaches the one that ran the first
     process (ownenv.python_command): its name where PATH leads that name to it, else its plain path, else `py -X.Y`;
     the environment's child is handed it (READ_PAGE_PYTHON_NAME, ownenv.use: "-" for none), else this process's own.
-    "" when no shell could name it: the answer gives the words (KNOWN-ISSUES 293)."""
+    "" when no shell could name it: the answer gives the words."""
     handed = os.environ.get("READ_PAGE_PYTHON_NAME")
     key = (handed, sys.executable, os.environ.get("PATH", ""))
     if key not in _AGENT_PYTHON:                          # a PATH scan each time: an answer's every hint asked it
@@ -14380,7 +14832,7 @@ def slashed(path):
 def in_letters(path):
     """A path in the user's locale's letters, as an answer names it (ownenv.shown), for a command a shell of that
     locale runs as printed; "" when that shell could not give its bytes back - under zh_CN.GBK a name in UTF-8 bytes
-    that GBK does not read, which `shown` names by its UTF-8 (KNOWN-ISSUES 278). Elsewhere (a UTF-8 locale, Windows)
+    that GBK does not read, which `shown` names by its UTF-8. Elsewhere (a UTF-8 locale, Windows)
     the path as it is."""
     text = ownenv.shown(path)
     cs = ownenv.fs_codeset()
@@ -14393,19 +14845,12 @@ def in_letters(path):
     return text
 
 
-_ESCAPES = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
-
-
 def iri_form(address):
     """An address whose percent-escapes are all that stands between it and a shell (cmd reads `%` inside double quotes)
     as the IRI that asks for the very same thing: its escapes decoded - every one, else those of UTF-8 text and of a
     space alone - when intl.iri_to_uri makes the address of it again, the escapes' case aside; "" when none does
-    (`%2F`, `%25`, `%22` stand for what an IRI cannot say). KNOWN-ISSUES 294: every Wikipedia page outside English as
+    (`%2F`, `%25`, `%22` stand for what an IRI cannot say). Every Wikipedia page outside English as
     a browser copies it, and a query with a space, got the words under next:."""
-    def same(a, b):
-        up = lambda s: _ESCAPES.sub(lambda m: m.group(0).upper(), s)       # noqa: E731
-        return up(intl.iri_to_uri(a)) == up(intl.iri_to_uri(b))
-
     def text_and_spaces(m):
         raw = urllib.parse.unquote_to_bytes(m.group(0))
         out = []
@@ -14429,49 +14874,40 @@ def iri_form(address):
     except UnicodeDecodeError:
         pass
     for form in (whole, _ESCAPES.sub(text_and_spaces, address)):
-        if form and form != address and not UNQUOTABLE.search(form) and same(form, address):
+        if form and form != address and not UNQUOTABLE.search(form) and address_key(form) == address_key(address):
             return form
     return ""
 
 
-def cli_command(args, frm, chars, view, workdir=""):
+def cli_command(args, frm, chars, view):
     """The command that reads on, to run as it is printed in bash, PowerShell 5.1 and 7 and cmd: the interpreter by
     its name, -X utf8, the script by its absolute path and the address in double quotes, the flags that matter if
-    the page is read again (CARRIED, --dir), then --from N --chars C --file F. An address whose escapes alone stand in
-    the way is named as its IRI, with `--dir` of the page's folder (`workdir`): the continuation reads the saved copy
-    by its folder, under any name of the page (KNOWN-ISSUES 294). An address, a folder or a script path that a shell
-    would read inside double quotes gets the words: the same command with --from N --chars C --file F."""
+    the page is read again (CARRIED), then --from N --chars C --file F. An address whose escapes alone stand in the way
+    is named as its IRI, which has the same folder (page_dir). An address or a script path that a shell would read
+    inside double quotes gets the words: the same command with --from N --chars C --file F."""
     tail = "--from %d --chars %d --file %s" % (frm, chars, view)
     target = getattr(args, "target", None)                # read() sets it; "" when no shell could name it
     if target is None:
         target = str(getattr(args, "url", "") or "").strip()
     # paths in the user's locale's letters, as the files: line has them (in_letters): under zh_CN.GBK a folder's GBK
-    # bytes are lone surrogates in UTF-8 mode, which no answer prints - it stopped with an internal error (278)
-    folder = in_letters(slashed(args.dir)) if getattr(args, "dir", "") else ""
+    # bytes are lone surrogates in UTF-8 mode, which no answer prints - it stopped with an internal error
     script = in_letters(slashed(__file__))
     python = agent_python()                               # "" when no shell could reach the interpreter by a name
-    if target and UNQUOTABLE.search(target) and (folder or workdir) and re.match(r"(?i)https?://", target):
+    if target and UNQUOTABLE.search(target) and re.match(r"(?i)https?://", target):
         # a web address alone: a file's name is its bytes, `x%20y.html` no `x y.html`
-        iri = iri_form(target)
-        here = folder or in_letters(slashed(workdir))
-        if iri and here and not UNQUOTABLE.search(here):
-            target, folder = iri, here
-    if not target or not script or not python or (getattr(args, "dir", "") and not folder) \
-            or any(UNQUOTABLE.search(x) for x in (script, target, folder)):
+        target = iri_form(target) or target
+    if not target or not script or not python or any(UNQUOTABLE.search(x) for x in (script, target)):
         return "the same command with " + tail
     flags = [flag for key, flag in CARRIED if getattr(args, key, False)]
-    if folder:
-        flags.append('--dir "%s"' % folder)
     return '%s -X utf8 "%s" "%s" %s' % (python, script, target, " ".join(flags + [tail]))
 
 
-def cli_next_for(args, chars, workdir=""):
+def cli_next_for(args, chars):
     """How a CLI answer ends while text remains (answer.render's next_hint): where it goes on, and on a line of its
-    own the command that reads on, so that a model copies it whole (KNOWN-ISSUES 276). The file is named even when
-    it is the default: a continuation never depends on a guess. `workdir`: the page's folder, which the command
-    names for an address it gives as its IRI (cli_command)."""
+    own the command that reads on, so that a model copies it whole. The file is named even when
+    it is the default: a continuation never depends on a guess."""
     def hint(n, total, view):
-        return "── next: line %d of %d ──\n%s" % (n, total, cli_command(args, n, chars, view, workdir))
+        return "── next: line %d of %d ──\n%s" % (n, total, cli_command(args, n, chars, view))
     return hint
 
 

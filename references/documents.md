@@ -12,8 +12,7 @@ alone is never trusted. An archive names its own kind in its `mimetype` member: 
 
 **A file on this machine** goes through the same readers. The CLI takes a path or a `file://` URL, and nothing goes
 to the network: no reader, archive, browser or picture download. The file is copied, never moved. Over MCP only a
-file inside read-page's own folders is read (a page folder of its cache, or a folder with its manifest), checked
-after links are resolved.
+page's own file in its folder of the cache is read, checked after links are resolved.
 
 **A document behind a browser step.** Some document addresses answer first with a page that a browser passes before
 the file: PMC's supplementary PDFs answer "Preparing to download ...", a proof of work the page's script solves
@@ -114,6 +113,9 @@ file and a Strict OOXML package are read as the plain kind. When these readers g
   out. A row's cells past 1 024 columns are joined to its last, and `signals.document_note` counts those rows. The
   sheets have the converter's 10 s (none with `--download`): where the time runs out, the note names the sheet and the
   row, and what came before stands.
+
+In a table of any of the three a row is one line: a line break inside a cell is a space. A Word or PowerPoint table of
+one column, which is a frame round a text, keeps its lines.
 
 ## EPUB, ODT, ODS, ODP, RTF: the skill's own readers
 
@@ -235,7 +237,7 @@ table of contents alone: with no member in `not_whole`, it is all there); `parti
 arrived; `lost_strings`.
 
 **Its status.** A cut or damaged archive whose whole members hold under 40 words of their own is `error` - or
-`too_large`, when it was still arriving as its time ran out: `--download` has no time limit. More is `ok`. The
+`too_large`, when it was still arriving as its time ran out: `--download` has no deadline. More is `ok`. The
 skill's markers, a picture's marker and the list of pictures are not the document's words. The advice says
 how much was read - or that the whole members gave no text - and what gets the rest: a whole copy of a file on this
 machine; `--refresh` for a server's (the same bytes come back while the server's copy is cut); nothing when only its

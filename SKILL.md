@@ -12,8 +12,8 @@ description: >
 license: MIT
 compatibility: Any OS; Python 3.8+, stdlib core; `--setup` installs the engines on the user's yes.
 metadata:
-  version: "0.5.4"
-  updated: "2026-12-01"
+  version: "0.5.5"
+  updated: "2026-12-28"
 ---
 
 # read-page
@@ -97,9 +97,10 @@ code 0: an answer; 2: a wrong call.
 
 `--alternate` re-reads in the browser with every extractor, when neither the text nor `page.md`
 has what the page shows; not for a wall · `--force-external` uses a reader even for a text that
-looks complete; for a URL that may carry a secret, only on the user's yes - it sends the address to
-public readers · `--download` lifts size and time limits ·
-`--deny-images` · `--refresh` skips the 15-minute cache · `--clear-cookies` · `--dir DIR` ·
+looks complete; for a URL that may carry a secret, only if the page is for everyone (news, a manual, a shop),
+not one shared with a person or a team: judge it yourself, do not ask - it sends the address to public readers ·
+`--download` lifts size and time limits ·
+`--deny-images` · `--refresh` skips the 15-minute cache ·
 `--json` prints the manifest.
 
 ## When nothing works

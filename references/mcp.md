@@ -8,8 +8,9 @@ size, its limits and its rules are the CLI's ([answer.md](answer.md)); this file
 
 `python -X utf8 scripts/mcp_server.py`: stdio JSON-RPC, protocol `2025-06-18`, the standard library alone (no MCP SDK
 needed). After `readpage.py --setup` the server runs under the skill's own environment by itself, whatever Python the
-client starts it with, and so does every read it starts. A client that offers an older protocol version is answered
-with this one and may disconnect; a JSON-RPC batch is answered with an error (`-32600`).
+client starts it with, and so does every read it starts. Restart it after `--setup`, an update or a changed variable.
+A client that offers an older protocol version is answered with this one and may disconnect; a JSON-RPC batch is
+answered with an error (`-32600`).
 
 ```json
 {"mcpServers": {"read-page": {
@@ -47,12 +48,12 @@ site's words, an address or a path. The folder's `manifest.json` keeps the CLI's
 
 ```
 read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?, screenshots?,
-         inline_images?, refresh?, clear_cookies?, file?, from?, chars?, ocr?, probe?, probe_units?)
+         inline_images?, refresh?, file?, from?, chars?, ocr?, probe?, probe_units?)
 read(dir, file?, from=1, chars?, ocr?)
 ```
 
 - The arguments are the CLI's flags without dashes: `--allow-external` is `allow_external`, `--from` is `from`, and
-  so on. `inline_images` is the one argument the CLI does not have ([Pictures](#pictures)).
+  so on. `inline_images` is the one argument of `read_url` the CLI does not have ([Pictures](#pictures)).
 - `read_url(..., ocr=N)` answers with the text drawn in picture N, as `--ocr N` does, and
   `read(dir, file="img/...", ocr=true)` with a picture's text instead of the picture.
 - `probe` and `probe_units` are for testing a client, not for reading: README's [Proof](../README.md#proof) section
@@ -60,16 +61,16 @@ read(dir, file?, from=1, chars?, ocr?)
 - An argument outside the schema, or a value a tool cannot use (`from: -3`), does not refuse the call: it is left
   out, and the answer's `ignored:` line names it, as the CLI does with a flag that is not its own. A misspelled
   argument (`allow_externl`) is the one meant.
-- The CLI's `--dir` has no argument: a model's argument does not choose where the files are written. Nor have
-  `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the user's
-  yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and `--version`
-  (the server's `serverInfo.version`).
+- No argument chooses where the files are written: always the page's folder of the cache. The CLI's flags that have no
+  argument: `--json` (the folder's `manifest.json`, `read(dir, file="manifest.json")`), `--setup` and `--ocr-langs` (the
+  user's yes, in a shell), `--caps` and the setup report (`missing:` and `improve:` name what a read lacks), and
+  `--version` (the server's `serverInfo.version`).
 
 ## What read_url answers
 
 `read_url` answers with the text the CLI prints - a header, then the text whole, or an outline, the first block and
-the call that goes on. Only the line under `next:` differs, a read call, not a command, and the header's own rows
-name the tools' arguments (see above):
+the call that goes on. The line under `next:` differs, a read call, not a command; the header's own rows name
+the tools' arguments (see above); and notes on pictures and screens may stand after the text:
 
 ```
 read-page · ok · defuddle · content.md 24.7 KB, 389 lines · 1.9 s
@@ -159,7 +160,7 @@ What one answer may carry - the first limit reached cuts:
   call. The server stops a read still running at 58 s (none with `download`) and says so; if that read had already
   printed its answer and only its exit hung, the answer is what the call gets.
 - Calls run four at a time. Two calls for the same page do not write one folder at once: the second waits and gets
-  the cached answer.
+  the cached answer, if the first ends within the second's 58 s.
 - `notifications/cancelled` kills that call's process tree (the browser and curl it started too), and the call gets
   no answer, as the protocol asks; a call still waiting for a slot never starts.
 - A client that gives up on a call sooner: the instructions say to call once more - a read that ended meanwhile
@@ -168,11 +169,12 @@ What one answer may carry - the first limit reached cuts:
 
 ## What the server opens
 
-- `read(dir, ...)` accepts only a folder this skill wrote: an entry of the cache's `pages/` folder, or a folder
-  written with `--dir` that holds the skill's `manifest.json` (`generator: read-page`). Any other path - `C:\Windows`,
-  a home folder - is refused with a clear error, so a model under a page's influence cannot turn the tool into a
-  general file reader.
-- `read_url` takes a path or a `file://` URL only inside the same folders, checked after links are resolved; anything
+- `read(dir, ...)` accepts only a page's folder in the cache, the one on the answer's `files:` line. Any other path -
+  `C:\Windows`, a home folder, a copy of such a folder elsewhere, a network path - is refused with a clear error, so a
+  model under a page's influence cannot turn the tool into a general file reader. In such a folder it gives the page's
+  own files: the texts, `manifest.json`, `raw.*` or the file under its server's name, `img/`, `shots/`, a PDF's
+  `page-NN.png`, `transcript.vtt`.
+- `read_url` takes a path or a `file://` URL only of the same files, checked after links are resolved; anything
   else is refused with a pointer to the CLI, which reads any path.
 - An address that starts with `-` is refused ("an address or a path, not a flag"): a model's argument is never read
   as a flag.

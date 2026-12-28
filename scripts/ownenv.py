@@ -11,7 +11,6 @@ run imports it before the environment, if any, takes over.
 import json
 import os
 import re
-import shutil
 import sys
 import threading
 
@@ -33,7 +32,68 @@ def _size_note():
 
 
 SIZE_NOTE = _size_note()
+# the download in a round figure for every system, for the two texts a model reads before it asks its user: the MCP
+# server's instructions take it from here, and tests/contract.py holds SKILL.md to it
+SIZE_ROUND = "~0.5 GB"
 _STATUS = {"home": "", "used": False, "why": ""}   # what use() did, for the setup report and --caps
+
+
+# ---------------------------------------------------------------- the machine's programs
+def _own_entries(path):
+    """The entries of a PATH that name one folder wherever we stand: absolute ones. An empty entry, "." or "bin" is the
+    current folder or lies in it, and an agent's current folder is the project it works on, not the machine's."""
+    out = []
+    for p in path.split(os.pathsep):
+        bare = p.strip('"') if os.name == "nt" else p
+        if os.path.isabs(bare) and (os.name != "nt" or os.path.splitdrive(bare)[0]):
+            out.append(p)
+    return out
+
+
+def find_program(name):
+    """The full path of a program on PATH, None when there is none: shutil.which(), which on Windows looks in the
+    current folder before PATH, but of PATH's absolute entries alone. The one lookup of the skill's modules; only
+    `ps`, `vm_stat` and `defaults` of a POSIX system still go by name, for _own_path() has cleaned PATH by then."""
+    exts = [""]
+    if os.name == "nt":
+        exts = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        if any(name.lower().endswith(e.lower()) for e in exts):
+            exts = [""]
+    for folder in _own_entries(os.environ.get("PATH", os.defpath)):
+        for ext in exts:
+            p = os.path.join(folder.strip('"') if os.name == "nt" else folder, name + ext)
+            if os.path.exists(p) and os.access(p, os.X_OK) and not os.path.isdir(p):
+                return p
+    return None
+
+
+def system_program(name):
+    """A program of Windows itself (taskkill.exe) by its full path."""
+    return os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", name)
+
+
+def still_folder():
+    """A folder of the system's own, which only an administrator writes in, for a program to work in: some take
+    settings from their current folder (yt-dlp its yt-dlp.conf), and Python's -m its modules."""
+    return os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "") if os.name == "nt" else "/"
+
+
+def _own_path():
+    """The same rule for whatever this process starts and what that starts in turn: PATH without the entries that are
+    not the machine's, and on Windows the variable that keeps cmd.exe, and a library's own lookup, out of the
+    current folder."""
+    have = os.environ.get("PATH")
+    if have is not None:
+        own = os.pathsep.join(_own_entries(have))
+        if own != have or not own:             # to a POSIX exec an empty PATH is the current folder
+            os.environ["PATH"] = own or os.pathsep.join(_own_entries(os.defpath))
+    if os.name == "nt":
+        os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+        if not os.environ.get("COMSPEC"):
+            os.environ["COMSPEC"] = system_program("cmd.exe")
+
+
+_own_path()                                  # at the import: both front ends and --setup load this module first
 
 
 # ---------------------------------------------------------------- where it is
@@ -217,7 +277,7 @@ def ocr_default_packs(env=None):
 
 
 # ---------------------------------------------------------------- paths under a POSIX locale that is not UTF-8
-# KNOWN-ISSUES 175. Under LC_ALL=zh_CN.GBK a name outside ASCII is GBK bytes on disk. The skill runs in Python's UTF-8
+# Under LC_ALL=zh_CN.GBK a name outside ASCII is GBK bytes on disk. The skill runs in Python's UTF-8
 # mode (-X utf8: SKILL.md's command, its children, the environment's Python), where such bytes are a str with lone
 # surrogates: every file call takes them back to the same bytes, but a library that takes a path as UTF-8 (PyMuPDF,
 # tesserocr) cannot open it, a file of JSON cannot hold it, and the caller needs it in its own locale's letters.
@@ -296,9 +356,9 @@ def fs_path(s):
     """The other way: a path given as text - the `dir` of an answer, an MCP client's argument - as this process
     names it. It is taken only when it is there (a path that is there already, or none, comes back as it is): the
     text written in the locale's code set, then in UTF-8. A folder a process in UTF-8 mode made - the reader's child,
-    which the MCP server always starts with -X utf8; a --dir - has its name's UTF-8 bytes, and `shown` names it by them
+    which the MCP server always starts with -X utf8 - has its name's UTF-8 bytes, and `shown` names it by them
     when the code set does not read them: a server with no UTF-8 mode under zh_CN.GBK took that name back in GBK, a
-    folder that is not there, and answered an empty text, then "dir is not a directory" (KNOWN-ISSUES 278)."""
+    folder that is not there, and answered an empty text, then "dir is not a directory"."""
     cs = fs_codeset()
     if not cs or not isinstance(s, str) or s.isascii() or os.path.exists(s):
         return s
@@ -318,7 +378,7 @@ def ascii_path(p):
     account `Иван`) fails to open - and the OCR is silently dead. Such a path goes by its 8.3 short
     name, which is ASCII; "" when it has none (the volume makes no short names, or the path is not
     there). Elsewhere a path comes back as it is when its bytes are its UTF-8, the way tesserocr hands it on, and is
-    "" when they are not (a POSIX locale of another code set, KNOWN-ISSUES 175): such a folder is opened by its own
+    "" when they are not (a POSIX locale of another code set): such a folder is opened by its own
     name from its parent (tess_arg)."""
     p = str(p or "")
     if os.name != "nt":
@@ -515,20 +575,20 @@ def python_command(exe):
     interpreter's file; else its absolute path, in forward slashes, when it needs no quotes (PLAIN_PATH); else on
     Windows `py -X.Y` when the py launcher is on PATH; else "" - the answer then gives the words. The name alone, as
     until 2026-11-28, said `python` after a read started with `py -3.13` - python.org's installer puts py on PATH
-    and leaves `python` to the Store's alias, which answered "Python was not found" in every shell (KNOWN-ISSUES
-    293). An interpreter of no known file: "python"."""
+    and leaves `python` to the Store's alias, which answered "Python was not found" in every shell.
+    An interpreter of no known file: "python"."""
     exe = str(exe or "")
     if not exe:
         return "python"
     name = python_name(exe)
-    found = shutil.which(name)
+    found = find_program(name)
     if found and _same_file(found, exe):
         return name
     path = os.path.abspath(exe)
     path = path.replace("\\", "/") if os.name == "nt" else path
     if PLAIN_PATH.match(path):
         return path
-    if os.name == "nt" and shutil.which("py"):
+    if os.name == "nt" and find_program("py"):
         return "py -%d.%d" % sys.version_info[:2]
     return ""
 
@@ -561,12 +621,14 @@ def use(script, argv):
         _STATUS["why"] = "its Python is missing: run --setup again"
         return
     if any(meant_setup(a) for a in (argv[:argv.index("--")] if "--" in argv else argv)):
-        # (after `--` stands the address, never a flag: the MCP server puts it there, KNOWN-ISSUES 291)
+        # (after `--` stands the address, never a flag: the MCP server puts it there)
         _STATUS["why"] = "--setup works from outside it"
         return
     if os.environ.get("READ_PAGE_ENV_CHILD"):
         _STATUS["why"] = "a child of it, yet another Python"       # never a loop
         return
+    # The environment is entered by running again under its Python. Not a venv of the caller's: the pinned engines
+    # need 3.11 or newer, and a venv dies with its base. Not its packages on sys.path: the caller's would mix in.
     # -E: the caller's PYTHONPATH and PYTHONHOME stay out of our engines; -B keeps the one wish of
     # theirs -E would drop (PYTHONDONTWRITEBYTECODE: no .pyc anywhere)
     cmd = [py, "-E"] + (["-B"] if sys.dont_write_bytecode or os.environ.get("PYTHONDONTWRITEBYTECODE") else []) \
@@ -628,7 +690,7 @@ def _handshake_file():
     base = os.environ.get("TMPDIR") or os.environ.get("TEMP") or os.environ.get("TMP") or "/tmp"
     # a name of its own, made new: by the pid alone, in a shared /tmp, another user's file of that name made in advance
     # was opened, the child could not remove it (the sticky bit), and a read that worked was taken for a start that
-    # failed - and run again in the machine's Python (KNOWN-ISSUES 354)
+    # failed - and run again in the machine's Python
     path = os.path.join(base, "read-page-start-%d-%s" % (os.getpid(), os.urandom(6).hex()))
     try:
         os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
@@ -670,8 +732,8 @@ def _child(cmd):
     wait. We go into a job that closes with us first, so that everything below is born inside it: a
     harness that kills only this process does not leave the read, or what the read started, running.
     (The child put in the job after it started was late for a venv's launcher: it had already put the
-    real Python in a job of its own, and that one's children were in none that ended with us -
-    KNOWN-ISSUES 128.) A job around us nests: ours goes inside it. Where we cannot go into a job at all,
+    real Python in a job of its own, and that one's children were in none that ended with us.)
+    A job around us nests: ours goes inside it. Where we cannot go into a job at all,
     the child is put in one after it started, as it was."""
     import subprocess
     if os.name == "nt":

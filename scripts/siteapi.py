@@ -8,7 +8,7 @@ client that did not run its script with a cookie wall. PyPI, GitHub, arXiv and W
 fine the ordinary way. The APIs belong to the sites themselves (NCBI's E-utilities for PubMed):
 no key, no flag, engine `api:NAME`. One service is not its site's own - fxtwitter, which reads X's
 posts for whoever asks: OUTSIDE names it, its engine is `reader:fxtwitter`, and the read asks it only
-where a public reader may be asked (KNOWN-ISSUES 449); it learns the number of a public post. Any
+where a public reader may be asked; it learns the number of a public post. Any
 failure returns None and the ordinary path reads the page. JSON and XML become Markdown here.
 Standard library only.
 """
@@ -18,6 +18,7 @@ import json
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
@@ -47,7 +48,7 @@ FX_API = "https://api.fxtwitter.com"
 PM_API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 # The adapters whose service is not the site's own, and the service's name: a public reader of one site. Every
 # other adapter asks the site's own API. One rule for all of them, whatever the site: the address goes to nobody
-# but the site unless public readers may be asked (KNOWN-ISSUES 449)
+# but the site unless public readers may be asked
 OUTSIDE = {"x": "fxtwitter"}
 HN_COMMENTS = 30
 PM_AUTHORS = 40
@@ -93,6 +94,18 @@ def read(url, seconds=10):
     return got[0], engine_of(name), got[1]
 
 
+class OwnHost(urllib.request.HTTPRedirectHandler):
+    """A service that is asked with a key, or that alone may answer, redirects within its own host or not at all:
+    urllib copies every header to wherever a redirect points, `Authorization` and `x-api-key` too, https or not."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        upgraded = (a.scheme, b.scheme) == ("http", "https")
+        if a.hostname != b.hostname or not (upgraded or (a.scheme, a.port) == (b.scheme, b.port)):
+            raise urllib.error.HTTPError(newurl, code, "a redirect off the service's own host is refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def get_json(url, deadline, headers=None):
     left = max(1.0, deadline - time.time())
     req = urllib.request.Request(url, headers=dict({"User-Agent": UA, "Accept": "application/json",
@@ -106,7 +119,7 @@ def get_json(url, deadline, headers=None):
 
 def md(fragment):
     """An HTML fragment (a post, a comment) as Markdown: html2text when installed, as page.md's (engines.html2text_md:
-    the post's own letters, an `&oacute;` no "o" - KNOWN-ISSUES 434), else a strip."""
+    the post's own letters, an `&oacute;` no "o"), else a strip."""
     try:
         from engines import html2text_md
         return html2text_md(fragment or "").strip()
@@ -180,7 +193,7 @@ def tar_readme(url, deadline, limit=1024 * 1024):
         return ""
     import tarfile
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=max(1.0, deadline - time.time())) as r:
+    with urllib.request.build_opener(OwnHost).open(req, timeout=max(1.0, deadline - time.time())) as r:
         with tarfile.open(fileobj=r, mode="r|gz") as tf:
             for member in tf:
                 if time.time() > deadline:

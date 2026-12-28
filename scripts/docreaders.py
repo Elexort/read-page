@@ -119,7 +119,7 @@ class _Clock(object):
         return "; --download reads it whole" if 0 < done and spent / done <= PROMISE else ""
 
 
-LOST = "lost in the cut"     # tabs.STATE["cut"], which this module, the standard library alone, does not import
+LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
 SHEET_ROWS = 1048576         # a sheet's rows at most: past it no row is lost
 LOST_SHEETS = 50             # a cut workbook's lost sheets named one by one, then how many more (_cut_lost)
 SHEETS_AT_MOST = 10000       # a workbook's sheets at most (LibreOffice's own limit): a count past it is not believed
@@ -171,7 +171,7 @@ def read(path, kind, until=None, finish=None, pictures=None):
 def _named(names):
     """A document's own names (its parts', its members') where a note names them: each in double quotes, any double
     quote inside made single, so that they read as the document's words and MCP's rewording leaves them as they are
-    (KNOWN-ISSUES 446, as answer.page_words)."""
+    (as answer.page_words)."""
     return ", ".join('"%s"' % " ".join(str(n).replace('"', "'").split()) for n in names)
 
 
@@ -1678,7 +1678,7 @@ def _mathml(el):
 
 # ---------------------------------------------------------------- Office Math (OMML), a DOCX's formulas
 # python-docx's paragraphs hold no m:oMath, so a DOCX's formulas were lost (a DOCX that is one formula
-# read as nothing, KNOWN-ISSUES 165). A formula is read as one line, as an ODT's MathML is (_mathml):
+# read as nothing). A formula is read as one line, as an ODT's MathML is (_mathml):
 # a fraction a/b and (a+b)/(c-d), a power x^2 and e^(-x^2), an index x_i and C_(ij), a root √x,
 # √(x+1) and root(3, x), an n-ary operator with its limits ∑_(i=1)^n x_i, a matrix by its rows [a, b;
 # c, d] (in its delimiter's brackets when it stands alone in one), an accent on one letter as its
@@ -2551,7 +2551,7 @@ class _Body(ET.TreeBuilder):
         self.odt, self.stack, self.sheet, self.sheets, self.root = odt, [], None, False, None
         self.begun = []                        # the sheets begun: a cut names the others as lost (_cut_lost)
         # what the tree holds now, and each open element's count with what ended under it (0: not in the tree); past
-        # HELD a spreadsheet's tree keeps no more (KNOWN-ISSUES 312): what was open was built whole until it ended - a
+        # HELD a spreadsheet's tree keeps no more: what was open was built whole until it ended - a
         # row of 800 000 cells, 68 MB of XML in a 225 KB file, took 365 MB, and up to SHEET_BYTES 2.4-2.7 GB
         self.held, self.sizes, self.detached = 0, [], 0
         # the open row's cells so far, repeats counted, and the text of those past WIDTH, which leave the tree
@@ -2762,7 +2762,7 @@ def _cut_lost(zf, b, sheet):
     if settings:
         # the list's opening found once and its end once: a pattern that took what lies between them scanned the rest
         # of the file again from each opening with no end - 10.7 s for 398 KB, quadratic, and the readers' process
-        # was stopped with the workbook's text (KNOWN-ISSUES 313)
+        # was stopped with the workbook's text
         start = re.search(rb'config:name="Tables"\s*>', settings)
         end = settings.find(b"</config:config-item-map-named>", start.end()) if start else -1
         names = [html.unescape(n.decode("utf-8", "replace")) for n in re.findall(
@@ -2771,7 +2771,7 @@ def _cut_lost(zf, b, sheet):
     gone = [n for n in names if n not in seen]
     # settings.xml lists the sheets by name, not in the workbook's order: they all follow the last sheet that arrived,
     # and among themselves they have no order the file knows - said, when there are several. LOST_SHEETS of them are
-    # named, then how many more: a file's list made a marker of each, as many as it said (KNOWN-ISSUES 313)
+    # named, then how many more: a file's list made a marker of each, as many as it said
     out.extend(lost_marker("sheet", n, *(("order unknown",) if len(gone) > 1 else ())) for n in gone[:LOST_SHEETS])
     if len(gone) > LOST_SHEETS:
         out.append(lost_marker("sheet", "", "%d more" % (len(gone) - LOST_SHEETS)))
@@ -3761,7 +3761,8 @@ _PLAIN_TAG = re.compile(r"<[^<>]{0,%d}>" % TAG_MAX)
 
 def epub_plain(path, until=None):
     """An EPUB's words in its reading order, tags out, a paragraph at each block: the fallback when
-    epub_md() breaks as a whole. (text, note)."""
+    epub_md() breaks as a whole. It reads the parts through the same _markup(), so an error there breaks both.
+    (text, note)."""
     clock = _Clock(until)
     with zipfile.ZipFile(path) as z:
         zf = _Zip(z)

@@ -99,7 +99,7 @@ else the machine's own command.
 | `trafilatura`, `readability-lxml`, `html2text` | extraction in Python, and `page.md` |
 | `pymupdf`, `pymupdf4llm`, the office readers | PDF and its tables (the layout model, [documents.md](documents.md)), office documents, a plain ZIP; EPUB, ODT, ODS, ODP and RTF need nothing (the skill's own readers) |
 | `yt-dlp` | video transcripts |
-| Playwright and its `chromium-headless-shell` (or Patchright and a Chrome or Edge) | JavaScript rendering; with neither package, a Chrome on the machine still renders a page for its text |
+| Playwright and its `chromium-headless-shell` | JavaScript rendering (a Patchright you already have is used in its place); without it, a Chrome on the machine still renders a page for its text |
 | `pillow` | MCP `inline_images`: GIF, WebP, AVIF and BMP as PNG, pictures over 1 568 px scaled (PyMuPDF does SVG); screenshots glued two to a picture |
 | `tesserocr` (tesseract inside), or the `tesseract` command | scanned PDFs, `--ocr N` |
 | `FIRECRAWL_API_KEY`, `EXA_API_KEY`, `TAVILY_API_KEY` | the pages nothing local can read; any one of them, asked in that order |
@@ -144,6 +144,7 @@ fix:
 | Windows on ARM | `pymupdf-layout`, `tesserocr` | no PDF tables; no OCR but the machine's own `tesseract` |
 | Linux on musl, x64 | `pymupdf-layout`, `playwright` | no PDF tables; no browser (nothing else drives one), so JavaScript pages stay unread |
 | Linux on musl, arm64 | the same, and `pymupdf`, `tesserocr` | PDF text comes from `pdftotext`; no OCR but the machine's own `tesseract` |
+| macOS 14 and older | `tesserocr` | no OCR but the machine's own `tesseract` |
 
 Node on musl comes from PyPI's `nodejs-wheel-binaries`. The fix of a missing engine that is a program (OCR, PDF text)
 is the machine's own package - winget, brew, or apt, apk, dnf, zypper or pacman - with no `sudo` for root; for the

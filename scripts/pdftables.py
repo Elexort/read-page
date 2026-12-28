@@ -28,7 +28,7 @@ or added (187 and 277 before), 142 caption lines of 142 (137), the papers' rows 
 
     python -E -B -X utf8 pdftables.py --parent PID [--threads N]     requests on stdin, answers on stdout
 
-A read runs several of these at once, a page each from one queue (readpage.pdf_tables, KNOWN-ISSUES 242);
+A read runs several of these at once, a page each from one queue (readpage.pdf_tables);
 --threads is each one's share of the CPUs for onnxruntime. A page's answer has "mem", what the process takes
 (own_memory: its peak working set and private commit on Windows, its peak resident size elsewhere), from
 which the read counts how many more fit; one that ran out of memory says "nomem" and ends, and its page goes
@@ -43,9 +43,9 @@ Pages of a Markdown request are answered together, when its one call ends. Every
 {"tick": 1} every TICK seconds from the start, says the process's pace: "busy", its seconds since
 it started less those it waited for a request, and "work", its CPU seconds, at most one for each
 of those seconds however many threads ran - the read gives the model as much more time as it
-waits for the CPU (KNOWN-ISSUES 237). An answer has "lp" too where the OS says it (Windows): the logical CPUs its
+waits for the CPU. An answer has "lp" too where the OS says it (Windows): the logical CPUs its
 working thread ran on since the last answer (after its imports, around each page, after each onnxruntime run), from
-which the read tells that Windows keeps it on a hybrid CPU's slower cores (KNOWN-ISSUES 283). EOF on stdin, or the end
+which the read tells that Windows keeps it on a hybrid CPU's slower cores. EOF on stdin, or the end
 of the process PID, ends the process. -E keeps a caller's PYTHONPATH out (a folder of another
 Python's PyMuPDF cost every PDF its tables); READ_PAGE_TEST_MODEL_PATH, read here only, is the
 test suites' way in.
@@ -68,7 +68,7 @@ SPAN_GAP = 0.35        # of a word's height: two cells of a row whose words stan
 BOX_CUTS = True        # a table whose box runs through a word of the page is left as text
 CUT_LINES = True       # a line the column lines cut at a mere space, in a cell of two lines, is text
 SPLIT_ROWS = True      # two rows of the page in one row of the grid are two rows (split_rows)
-# KNOWN-ISSUES 323: a cell need not have a line beside every line of the anchor - each of its lines stands beside one
+# A cell need not have a line beside every line of the anchor - each of its lines stands beside one
 # (IRENA's "Djibouti Egypt": Djibouti's figures in the last columns alone); a cell of words must hold two of its
 # lines, the sign that the row is two rows of names (a mean over its deviation beside one name is not). The two rules
 # on the 111 tables, no time limit (2026-11-30): none worse; GPT-3's Table H.1 three pairs of rows and the WHO
@@ -78,7 +78,7 @@ SPLIT_ROWS_ALIGNED = True
 SPLIT_FIRST_ROW = True
 # ... neither rule takes an anchor whose later lines are all in parentheses - a value over its share ("1 234" over
 # "(12%)"), a year over its note's number ("2019" over "(1)"), a coefficient over its standard error: one row of the
-# page whose name or header wraps beside it (the 0.5.3 candidate's review, M2)
+# page whose name or header wraps beside it
 ASIDE = re.compile(r"^\(.*\)$")
 SPLIT_COLS = True      # columns of the page in one column of the grid are columns (split_cols)
 COL_EDGE = 1.0         # pt: the words of one column of the page share an edge (left, right or middle) this close
@@ -87,7 +87,7 @@ TICK = 0.5             # seconds between the words of the process's pace while n
 # onnxruntime's intra-op threads for one model process at most: the fewest within about 2 % of the best on GPT-3's 33
 # table pages in one process - 20 logical CPUs (8 P-cores with HT, 4 E-cores): 8 threads 8.07 s, 6 8.32 (+3 %), 10
 # 8.10, 20 8.21 s for 25 % more CPU than 8; 4 P-cores with HT: 8 threads 8.74 s, 4 9.02 (+3 %); 4 E-cores: 4 and 8
-# alike (2026-11-27, KNOWN-ISSUES 281). A page's work is two thirds one thread of Python, so threads buy little.
+# alike (2026-11-27). A page's work is two thirds one thread of Python, so threads buy little.
 THREADS_CAP = 8
 
 
@@ -99,7 +99,7 @@ SEEN_MOST = 24
 def seen():
     """Where the calling thread - the process's working one - runs now (hostmem.where), kept for the next answer: on a
     hybrid CPU Windows keeps a read that is not in the foreground on the E-cores (EcoQoS), which no affinity shows, and
-    the read plans its processes for the cores they get (readpage.tables_kept, KNOWN-ISSUES 283)."""
+    the read plans its processes for the cores they get (readpage.tables_kept)."""
     try:
         import hostmem
         lp = hostmem.where()
@@ -114,8 +114,7 @@ def cpus():
     """The CPUs this process may use: its affinity (Linux: a container's cpuset, taskset; Windows: its
     mask, which a job's affinity sets - `os.process_cpu_count()` ignores it there, 20 under a mask of
     4, 2026-11-21), else the machine's count - within a Linux cgroup's CPU quota, rounded up, which
-    the affinity does not show (hostmem.cgroup_cpus: a container given two CPUs of 32 counted 32,
-    KNOWN-ISSUES 284)."""
+    the affinity does not show (hostmem.cgroup_cpus: a container given two CPUs of 32 counted 32)."""
     n = _affinity_cpus()
     try:
         import hostmem
@@ -172,7 +171,7 @@ def calm_onnx(threads=0):
     spinning) a page of the layout model took 0.23 s and 2.4 s of CPU on 20 cores, but 4.5 s on
     four slow cores and 1.8 s (at most 2.5) on two; so set: 0.23, 0.51 and 0.32 s, a third of a
     CPU second (2026-11-19). The threads come from cpus(), or `threads` - the read's share of the
-    CPUs for each of its model processes (KNOWN-ISSUES 242). pymupdf.layout makes its sessions when
+    CPUs for each of its model processes. pymupdf.layout makes its sessions when
     it is imported, so this comes before that import. A class, not a function: the library names
     the type in its annotations. Returns why it could not ("" when it did)."""
     try:
@@ -187,6 +186,8 @@ def calm_onnx(threads=0):
         _read_page_calm = True
 
         def __init__(self, path, sess_options=None, **kw):
+            # The library sets its sessions up with the CPU arena off, and it stays off: on, the model was 9 % faster
+            # and took twice the memory.
             so = sess_options or ort.SessionOptions()
             try:
                 so.intra_op_num_threads = threads_for(threads)
@@ -209,7 +210,7 @@ def own_memory():
     """What this process takes, in bytes: {"ram": its peak working set, "commit": its private commit} on Windows
     (GetProcessMemoryInfo); on Linux its peak resident size and its private writable mappings, VmData and VmStk - what
     the kernel charges against its commit limit, touched or not, its threads' stacks among them: a process that said
-    401 MB took 1 238 of VmData with one set of engines, 554 against 490 with the lock's (KNOWN-ISSUES 314); on macOS,
+    401 MB took 1 238 of VmData with one set of engines, 554 against 490 with the lock's; on macOS,
     which has no commit limit, its peak resident size for both. {} when the OS will not say."""
     try:
         if os.name == "nt":
@@ -415,7 +416,7 @@ def _parallel(lines, grouped=False):
     """Are a cell's lines items of one kind - all numbers, or all with one last word ("Correct Answer
     ->" over "Incorrect Answer ->"), or one first word of phrases - rather than one text wrapped ("WiC"
     over "Accuracy", "Average number of" over "co-occurrences")? `grouped`: a number's thousands may be
-    grouped by spaces (KNOWN-ISSUES 323)."""
+    grouped by spaces."""
     if all(_numeric(t, grouped) for t in lines):
         return True
     words = [t.split() for t in lines]
@@ -425,8 +426,8 @@ def _parallel(lines, grouped=False):
 
 
 def split_rows(put, ys):
-    """The grid's row lines with one more where a row of the grid holds rows of the page (KNOWN-ISSUES
-    127: GPT-3's "LAMBADA LAMBADA | acc ppl | 68.0 8.63", its examples' "Correct Answer -> Incorrect
+    """The grid's row lines with one more where a row of the grid holds rows of the page
+    (GPT-3's "LAMBADA LAMBADA | acc ppl | 68.0 8.63", its examples' "Correct Answer -> Incorrect
     Answer ->" beside both answers). A row is split when one of its cells holds two lines or more that
     are items of one kind (_parallel) and every other cell has a line starting beside each of them -
     a cell's own text may wrap below its line; the new line runs under the last line that ends before
@@ -453,7 +454,7 @@ def split_rows(put, ys):
         # every cell with a line beside each line of the anchor (a cell's own text may wrap below its line)
         beside_each = r > 0 and all(all(any(abs(t[0] - top) <= 2.0 for t in v) for top in tops) for v in cells)
         if not beside_each:
-            # or, the rules of KNOWN-ISSUES 323, with an anchor whose later lines are not all in parentheses (ASIDE):
+            # or, by the looser rules (loose), with an anchor whose later lines are not all in parentheses (ASIDE):
             # each line of every cell beside a line of the anchor - an empty cell no bar - and a cell of words, the
             # row's names, holding two of them: two rows of names; a mean over its deviation beside one name is one row
             paired = [v for v in anchors if not all(ASIDE.match(t[2]) for t in v[1:])]
@@ -486,7 +487,7 @@ def _one_column(ws):
 
 def split_cols(put, xs):
     """The grid's column lines with more where a column of the grid holds columns of the page
-    (KNOWN-ISSUES 209: GPT-3's Table H.1, its 30 columns in the model's 14 - "54.7 62.8 67.4 70.9
+    (GPT-3's Table H.1, its 30 columns in the model's 14 - "54.7 62.8 67.4 70.9
     78.9" under "XL 2.7B 6.7B 13B 175B" in one cell). A column is cut at the gaps no word of its rows
     crosses, from its first row or from its second (a header over several columns - "Zero-Shot" -
     may cross them above the names), when that row has a word that is no number in every part,
@@ -724,7 +725,7 @@ def main():
     t0, cpu0 = time.time(), time.process_time()
     # numpy's OpenBLAS (onnxruntime and pymupdf.layout import numpy) commits a buffer of about 32 MB for
     # each thread it starts, a thread a CPU: 612 MB of a process's 731 MB of commit on 20 CPUs right after
-    # its load, never touched; on one thread 119 MB, and the pages take as long (2026-11-27, KNOWN-ISSUES 270)
+    # its load, never touched; on one thread 119 MB, and the pages take as long (2026-11-27)
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     args = sys.argv[1:]
     try:
