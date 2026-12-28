@@ -6825,8 +6825,7 @@ def ocr_pack_fix(packs):
     shell runs as it is; a POSIX shell's `READ_PAGE_OCR_LANGS=... cmd` is no command in PowerShell or cmd)."""
     packs = [p for p in packs if p][:3]
     files = ", ".join("%s.traineddata" % p for p in packs)
-    if ownenv.problem("ocr-langs"):
-        return "%s: %s" % (files, ownenv.problem("ocr-langs"))
+    # not ownenv.problem(): what the last --setup lacked may be other packs than these
     if ownenv.gives("ocr-langs"):
         return "%s: %s --ocr-langs %s" % (files, SETUP, "+".join(["eng"] + [p for p in packs if p != "eng"]))
     return "%s into tessdata (github.com/tesseract-ocr/tessdata_fast), or READ_PAGE_OCR_LANGS" % files

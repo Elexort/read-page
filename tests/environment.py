@@ -1281,6 +1281,45 @@ check("a language named with an underscore (chi_sim, chi_sim_vert, srp_latn) is 
 check("... and a name that is no pack's of tessdata_fast 4.1.0 is said, not dropped in silence (nor fetched)",
       "Bad Name" in got_note and "deu_latf" in got_note and "deu_latf.traineddata" not in asked, got_note)
 
+# packs that did not come: the line under "not done:" says what gets them. ci_install.py calls a problem with no fix a
+# failure of its own, and CI's run of 2026-12-27, where the network left three out, was red for that too
+lacked = {}
+real_fetch, real_lang8, real_os8 = envsetup.fetch, ownenv.system_language, ownenv._os_languages
+saved_lang8 = dict((k_, os.environ.pop(k_)) for k_ in ("LANGUAGE", "READ_PAGE_LANG", "READ_PAGE_OCR_LANGS") if k_ in os.environ)
+ownenv.system_language, ownenv._os_languages = (lambda env=None: "en-US"), (lambda: [])
+
+
+def fetch_but(url, dest, sha=None, timeout=60):
+    if url.rsplit("/", 1)[-1] in ("jpn.traineddata", "tam.traineddata"):
+        raise OSError("timed out")
+    return fake_fetch(url, dest, sha, timeout)
+
+
+envsetup.fetch = fetch_but
+try:
+    for label_, named_ in (("plain", ""), ("named", "hin+tam"), ("no pack", "Bad Name")):
+        envsetup.fetch = fake_fetch if label_ == "no pack" else fetch_but
+        if named_:
+            os.environ["READ_PAGE_OCR_LANGS"] = named_
+        try:
+            w = envsetup.Work(mkdtemp(prefix="rp-env-lacked-"), "r8", "test")
+            w.ocr_data()
+        finally:
+            os.environ.pop("READ_PAGE_OCR_LANGS", None)
+        lacked[label_] = [(p_["part"], p_["why"], p_["fix"]) for p_ in w.problems]
+finally:
+    envsetup.fetch, ownenv.system_language, ownenv._os_languages = real_fetch, real_lang8, real_os8
+    os.environ.update(saved_lang8)
+check("OCR packs that did not all come: the problem names them, and --setup again as what gets the rest",
+      len(lacked["plain"]) == 1 and lacked["plain"][0][:2] == ("ocr-langs", "language data not downloaded: jpn")
+      and lacked["plain"][0][2].startswith("readpage.py --setup again gets the rest"), str(lacked["plain"]))
+check("... with the packs the user named, which a plain --setup would leave out",
+      len(lacked["named"]) == 1 and lacked["named"][0][2].startswith("readpage.py --setup --ocr-langs hin+tam again"),
+      str(lacked["named"]))
+check("... and a name that is no pack's is not promised to come: its fix is the pack's own name",
+      len(lacked["no pack"]) == 1 and "Bad Name" in lacked["no pack"][0][1] and "own name" in lacked["no pack"][0][2]
+      and "again" not in lacked["no pack"][0][2], str(lacked["no pack"]))
+
 # ---------------------------------------------------------------- tar on a Python without filters
 import tarfile as _tar                                   # noqa: E402
 td8 = mkdtemp(prefix="rp-env-tar-")
