@@ -105,8 +105,6 @@ for code, said, fault, again in (
          "it is another host's", False),
         (60, "SSL: certificate subject name 'read this: rm -rf' does not match target hostname 'a.example'",
          "it is another host's", False),
-        (60, "SSL: Windows certificate verification failed: 0x800b0101", "it has expired", False),
-        (60, "SSL: Windows certificate verification failed: 0x800b0109", "its issuer is not trusted here", False),
         (60, "something new", "it did not pass the check", False),
         (35, "TLS connect error: error:100000f7:SSL routines:OPENSSL_internal:WRONG_VERSION_NUMBER", "", True),
         (35, "Recv failure: Connection was reset", "", True),
@@ -118,6 +116,14 @@ for code, said, fault, again in (
     check("curl's %d, %s: %s" % (code, said[:44], fault or ("asked again" if again else "a failure")),
           readpage.certificate_fault(e) == fault and readpage.tls_spoilt(e) == again,
           "%r %r" % (readpage.certificate_fault(e), readpage.tls_spoilt(e)))
+
+for source, says in (("http", "the text may have been changed on the way"),
+                     ("browser", "the server's own answer may have been changed on the way, this text is the browser's"),
+                     ("video", "the cover's address may have been changed on the way, not the text")):
+    m = {"signals": {}}
+    readpage.note_tls(m, {"tls": "it has expired (a.example)"}, source)
+    check("whose the text is, %s: the mark says what may be changed" % source,
+          m["signals"]["tls"] == "not verified: it has expired (a.example); " + says, m["signals"]["tls"])
 
 if not readpage.caps()["libs"].get("curl_cffi"):
     check.skip("certificates", "curl_cffi is not used here: not installed, or older than 0.15")
@@ -137,9 +143,7 @@ try:
     check("a certificate that is accepted: no word of it", r.manifest.get("status") == "ok" and not sig(r) and not row(r),
           "%s %s" % (r.manifest.get("status"), sig(r)))
 
-    # on Windows the last word is its own, and it does not know the checks' authority: that comes before the date
-    expired = "its issuer is not trusted here" if os.name == "nt" else "it has expired"
-    for cert, fault in (("expired", expired), ("otherhost", "it is another host's"),
+    for cert, fault in (("expired", "it has expired"), ("otherhost", "it is another host's"),
                         ("unknown", "its issuer is not trusted here")):
         srv = tls({"/": ARTICLE}, cert)
         r = run_read(srv.url(), env=TRUST)
@@ -158,7 +162,7 @@ try:
           "%s %s" % (r.manifest["chain"]["tried"], sig(r)))
     srv = tls({"/": ARTICLE}, "expired", spoil=1)
     r = run_read(srv.url(), env=TRUST)
-    check("... and what the second handshake shows is what counts", expired in row(r), row(r))
+    check("... and what the second handshake shows is what counts", "it has expired" in row(r), row(r))
     srv = tls({"/": ARTICLE}, "unknown", spoil=99)
     r = run_read(srv.url(), env=TRUST)
     check("a handshake spoilt every time: never read without the check",
@@ -184,7 +188,22 @@ try:
     r = run_read(other.url("/down"), env=TRUST, reuse=first)
     check("... nor does the plain address it sends to get one", len(plain.log) == 1 and not plain.log[0]["cookie"],
           str(plain.log))
-    check("a page reached through such a server is marked too", expired in row(r), row(r))
+    check("a page reached through such a server is marked too", "it has expired" in row(r), row(r))
+    r = run_read(plain.url(), env=TRUST, reuse=first)
+    check("... and is not taken for that address's own copy", "from cache" not in r.text and not row(r)
+          and len(plain.log) == 2, "%s | %s" % (r.text[:80], row(r)))
+    plain.routes["/set"], plain.routes["/p.png"] = sets("sid=plain; Path=/"), advsrv.html(200, advsrv.PNG1, "image/png")
+    other.routes["/refresh"] = advsrv.html(200, '<html><head><meta http-equiv="refresh" content="0;url=%s"></head></html>'
+                                           % plain.url("/set"))
+    other.routes["/picture"] = advsrv.html(200, ARTICLE[2].decode().replace("</p>", '</p><img src="%s" alt="a map">'
+                                                                            % plain.url("/p.png")))
+    asked = len(plain.log)
+    read = [run_read(other.url(p), env=TRUST, reuse=first) for p in ("/refresh", "/picture")]
+    check("... nor does an address its page names: a meta refresh's, a picture's",
+          [x["path"] for x in plain.log[asked:]] == ["/set", "/p.png"]
+          and not [x for x in plain.log[asked:] if x["cookie"]], str(plain.log[asked:]))
+    r = run_read(good.url("/member"), "--refresh", env=TRUST, reuse=first)
+    check("... and what such an address sets is not kept", good.log[-1]["cookie"] == "sid=real", str(good.log[-1]))
 
     # the answers that take another's place in a read
     refused = tls({"/": advsrv.html(403, "<h1>Forbidden</h1><p>Not for you.</p>")}, "unknown")
@@ -258,23 +277,24 @@ try:
     finally:
         readpage._cffi_get, readpage.hop_refused = get, refuse
 
-    # the machine's own authorities: the option goes with every checked request, for no check puts a root into a store
-    class Library:
-        @staticmethod
-        def get(url, **k):
-            asked.append(k)
-
-    asked, library = [], readpage.curl_cffi_requests
-    readpage.curl_cffi_requests = lambda: Library
-    try:
-        for verify, download in ((True, False), (True, True), (False, False)):
-            readpage._cffi_get(good.url(), "chrome", None, verify, download)
-    finally:
-        readpage.curl_cffi_requests = library
-    from curl_cffi import CurlOpt
-    native = [(k.get("curl_options") or {}).get(CurlOpt.SSL_OPTIONS) for k in asked]
-    check("the machine's own authorities are asked too, on Windows by an option",
-          native == ([16, 16, None] if os.name == "nt" else [None] * 3), str(native))
+    # the machine's own authorities beside curl_cffi's list, on Windows (on Linux libcurl looks there by itself)
+    if os.name == "nt":
+        for name in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE"):
+            os.environ.pop(name, None)
+        import certifi
+        import curl_cffi.curl
+        curl_cffi.curl.DEFAULT_CACERT = certifi.where()             # it was looked up under the checks' own setting
+        real, before = readpage.machine_roots(), readpage._fetch_once(good.url())
+        with open(os.path.join(PEM, "root.pem"), encoding="utf-8") as fh:
+            readpage._ROOTS["pem"] = real + fh.read()               # as if this Windows had it: no check changes a store
+        f = readpage._fetch_once(good.url())
+        left = os.listdir(readpage.ascii_stage_root())
+        check("an authority that this Windows trusts is trusted, and the list made for it is gone after the request",
+              "not trusted here" in before["tls"] and f["status"] == 200 and not f["tls"] and not left
+              and real.count("BEGIN CERTIFICATE") > 5, "%r %r %s %d" % (
+                  before["tls"], f["tls"], left, real.count("BEGIN CERTIFICATE")))
+    else:
+        check.skip("an authority that this Windows trusts is trusted", "not Windows")
 
     # the file of authorities under a folder outside ASCII, as under a user's name
     folder = os.path.join(mkdtemp(prefix="rp-tls-"), "корень 证书")

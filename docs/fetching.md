@@ -27,16 +27,17 @@ urllib, the browser and the pictures refuse such a server.
   words of ours. Any other TLS failure is asked once more with the check on (`tls_spoilt()`): a filter breaks a good
   site's handshake now and then.
 - From that host to the last hop no stored cookie and no validator goes out, not to a plain http address either, and
-  what comes is kept nowhere: a jar of that request alone. Of about 2 000 saved reads (2026-12-28) none had gone past a
+  what comes is kept nowhere: a jar of that request alone. The same for what the page itself names, a meta refresh and
+  the pictures: `no_session()`, for all three clients. Its text is not saved under the address its redirects ended on
+  (`store_final()`). Of about 2 000 saved reads (2026-12-28) none had gone past a
   certificate that was really bad. The price is paid behind a proxy that opens TLS and whose root this machine does not have:
   sites keep no session from read to read there, and a file behind a browser's step stays shut (EUR-Lex's PDF, read
   behind mitmproxy).
 - The result of a fetch carries the mark (`f["tls"]`), and each place of `read()` that goes on with another answer calls
   `note_tls()`.
-- Whom curl_cffi trusts: its own list and, by `CURLSSLOPT_NATIVE_CA` on Windows and by libcurl's own look into
-  `/etc/ssl/certs` on Debian, the machine's; on macOS the list alone. The option costs no time and leaves the fingerprint
-  as it was. On Windows that list could not be opened under a path outside ASCII, and every page was read unchecked:
-  `cffi_roots()` links it under an ASCII name.
+- Whom curl_cffi trusts: its own list and the machine's, on Windows by `cffi_roots()`, on Debian by libcurl's own look
+  into `/etc/ssl/certs`; on macOS the list alone. libcurl's option for it, `CURLSSLOPT_NATIVE_CA`, is not to be used:
+  Windows then asks the addresses that a certificate names, outside the read's clock and past `hop_refused()`.
 
 A slow server is cut in all three (`HTTP_LOW_SPEED`), but not by the same code:
 - one that sends a little, by `above_floor()`, the skill's own floor in the loops that read a body (curl_cffi, urllib).

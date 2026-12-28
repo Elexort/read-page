@@ -4,7 +4,7 @@
 
 root.pem is the authority a check tells the read to trust. The others are for 127.0.0.1 and localhost: good (the root's),
 expired, otherhost (made out to other.test), unknown (signed by itself). They are valid to 2126, `expired` aside. key.pem
-is the key of them all; it guards nothing, and tools/leak_scan.py names it. The root's own key is not kept.
+is the key of them all; it guards nothing: tools/leak_scan.py reports it as a private key, and that is no leak. The root's own key is not kept.
 """
 import datetime
 import ipaddress
