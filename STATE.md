@@ -6,15 +6,14 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress, since 2026-12-28, two agents at once:**
-  - two old faults that the checks met are mended before the pin (Opus, `high`; the worktree
-    `.claude/worktrees/tls-and-cells`, the branch `tls-and-cells`): a line break inside a table's cell, finding 1 of
-    `work/now/release-0.5.5/report.md`, and one that the lead's private notes name. The brief and the worker's state are
-    in `local/` too;
-  - the checks' other findings are put into the items of `ROADMAP.md`, and the report is cut to what the release needs
-    (the worker of the checks, in this checkout: the documents and `work/` alone).
+- **In progress, since 2026-12-28**: two old faults that the checks before 0.5.5 met are mended before the pin, by one
+  worker (Opus, `high`; the worktree `.claude/worktrees/tls-and-cells`, the branch `tls-and-cells`): a line break inside
+  a table's cell (EIA's workbook in `docs/sites.md`), and one that the lead's private notes name. The brief and the
+  worker's state are in `local/` too. Nothing else is at work.
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
-  gives it (`work/now/release-0.5.5/`).
+  gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
+- **GitHub's macOS**: its jobs of 2026-12-27 were started again on 2026-12-28 at 10:51 UTC (`gh run view 52115171024`),
+  only to see whether there is a machine now; the code there is the old one.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads` and `slow-server-cut`: both are done and merged. It goes out once its checks have passed:
@@ -33,8 +32,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **Accept both**: merge the mends into the local `dev`, then the bench once more on the new candidate, for the mends
-   touch how a page is fetched.
+1. **Accept both mends**: merge them into the local `dev`, then the bench once more on the new candidate, for they touch
+   how a page is fetched. EIA's workbook is read again and its row in `docs/sites.md` changed.
 2. **The release of 0.5.5**, by `docs/release.md` but for the order: the pin on the local `dev`, both full passes on the
    pinned tree (Windows, and Python 3.9 under WSL) with nothing else heavy on the machine, for another project's suites
    run on it now and then; then the push, CI and the release follow close upon one another, for from the push on the
