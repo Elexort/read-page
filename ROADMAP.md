@@ -325,6 +325,7 @@ read.
   that a script counts it and no model judges.
 - **The start**: the acceptance bench (`tools/bench/accept.py`) and the registry's pages as its cases.
 - **Owed before a row is next checked**: a dozen rows lack their whole address; four doubts need a live read.
+- **A trial beside other tools** (2026-12-28), with its figures, scripts and traps: `work/site-registry/measure/`.
 - Done when one run gives the count of pages read right, and a pin reads them again. The bench's design points, the
   rows and the doubts: `work/site-registry/start.md`.
 
