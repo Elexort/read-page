@@ -33,8 +33,8 @@ let plain requests in.
   reads of 27 ended at the site's captcha. They did not open another article's PDF.
 - booking.com: a second hotel in 3 to 4 s and not 10 to 14 (12 pairs of 12), but its text lacks what scripts draw, 14 to
   27 % of the words: the reviewers, the places nearby (`ROADMAP.md`, kept-cookies).
-- A trial shows this only on a day when the site can be passed: of 17 sites tried on 2026-12-27 nine stayed shut with
-  cookies and without, PMC among them, and EUR-Lex was closed for maintenance.
+- A trial shows this only on a day when the site can be passed: of 17 other sites tried on 2026-12-27 nine stayed shut
+  with cookies and without, PMC among them, and EUR-Lex was closed for maintenance.
 
 Other fetches have functions of their own: a page's pictures `picture_phase()`, a site's API `siteapi.get_text()`, a
 public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
