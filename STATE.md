@@ -6,18 +6,17 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress, since 2026-12-28, 12:55 UTC**: 0.5.5 is pinned on the local `dev`, a861e2e, and the lead runs both full
-  passes on that tree: Windows (three groups of suites at once, then `formats` alone: `pass-win-*` in
-  `local/release-0.5.5/`) and WSL, Python 3.9 (`pass-wsl39` there). A timing check that fails is run again alone. No other
-  heavy work on the machine meanwhile.
+- **0.5.5 is pinned on the local `dev`, a861e2e, and both full passes on that tree are green** (2026-12-28): 23 suites on
+  Windows (Python 3.13; three groups at once, `formats` alone), 21 under WSL (3.9). Skipped: what the other system has,
+  and the paid readers' live reads; asked with a made-up key, those three services answer the new code as they do 0.5.4.
+- **In progress**: `--setup` from nothing with the pinned code, on Windows and under WSL, each into a folder of its own,
+  then `environment`, `mcp_smoke`, `contract` and `browser_live` on it (`setup-win`, `setup-wsl` in
+  `local/release-0.5.5/`): nobody had run it since `safe-reads` changed how programs are looked for.
 - **The bench on the last candidate**, 08a92cb (the pin's `scripts/` but for the version): 71 of 71, one case on its
   second try, for the site walled this machine and Jina failed that once. Two handshakes broke and were asked again
   with the check on; no read went past a certificate. A cached read takes 0.6 s, as in 0.5.4.
 - **The two mends made just before the pin** are merged: a row of an office file's table is one line, and what a page
   gets whose certificate is not accepted (`docs/fetching.md`).
-- **On Windows, 68c0c45** (2026-12-28, the machine's filter off for 127.0.0.1): `timeouts`, `browser_live`, `fixes`,
-  `security`, `channel` and `formats` green, so what was red there with `slow-server-cut` was the filter's doing.
-  `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
 - **GitHub's macOS**: its two jobs were tried again on 2026-12-28 at 10:51 UTC and got no machine (`docs/ci.md`, Reading
@@ -33,10 +32,6 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   planned for it before is 0.5.6 and stays on hold (`ROADMAP.md`, The versions).
 - **The local `dev` is ahead of `origin/dev` and is not pushed until 0.5.5 is ready to go out**, documents included:
   since the merge of `safe-reads` its diff shows what is wrong in the version people have.
-- **The code**: accepted. The last full passes were on 25f1be7, before `slow-server-cut`: 22 of 23 suites on Windows
-  (Python 3.13; `browser_live` green when run alone), 20 of 21 under WSL (3.9; the red one mended since). With
-  `slow-server-cut` one pass in CI's shape under WSL (3.13, every library's newest release) was green, 21 suites. macOS
-  has not run: CI shows it.
 - **The documents** are those of the common rules of 2026-12-26: the move to them is over. The old texts are in git:
   `git show 2879afe:docs/<file>` before the last cut, `git show 74c2bb9:<file>` before the move.
 - **CI is red** since 2026-12-10 from the causes in `work/slow-server-cut/causes.md` alone; a red of any other check is
@@ -44,7 +39,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The passes' result**, then the check on a Mac as the developer decides (Waits for the developer).
+1. **The setups' result**, then the check on a Mac as the developer decides (Waits for the developer).
 2. **The list of what goes out** to the developer (Owed to the developer), and their word that it goes.
 3. **The release of 0.5.5**, by `docs/release.md` from its point 5 on: the leak scan, the push, CI, the release and the tag
    follow close upon one another, for from the push on the faults can be read. If CI is red then, it is settled with the
