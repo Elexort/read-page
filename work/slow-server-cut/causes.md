@@ -15,7 +15,8 @@ file of `scripts/` changed between them. The push of 2026-12-26 (b360eaf) failed
   paused while the caller holds a chunk and resumed by the next read, and resuming, in the library's own words, "also
   restarts libcurl's stall detection, the low speed timeout used for streams" (`requests/streams.py`, `_StreamBody`).
   So a server that sends a little every second never trips the floor, and only the step's whole time ends it.
-  `cut_reason()` then says `step` where it said `slow`: hence `ok` with a partial text.
+  `cut_reason()` then says `step` where it said `slow`. The `ok` is from the number of words, not from the reason: a cut
+  text under 40 words is an `error`, and 42 s of the trickle bring more.
 - A probe on Windows, the same options, a chunk a second, 30 s in all: 0.17.0 ended at 10.0 s ("Operation too slow"),
   0.17.1 at 30.0 s ("Operation timed out"), the betas 0.17.2b1 and 0.18.0b1 at 30.0 s too. A coming release is
   unlikely to bring the floor back by itself.

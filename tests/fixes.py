@@ -2531,13 +2531,15 @@ def main():
                 pass
         ver11 = mods.dist_version("curl_cffi") if hasattr(mods, "dist_version") else ""
         old11 = bool(gate11 and gate11(ver11, floor11))
-        old_tpe, old_caps = cffi_session.ThreadPoolExecutor, mods._CAPS_RUN.get("c")
+        # the race can be only where the session has a pool; from 0.17.1 on the read's own thread drives the transfer
+        old_tpe, old_caps = getattr(cffi_session, "ThreadPoolExecutor", None), mods._CAPS_RUN.get("c")
         old_pub = os.environ.get("READ_PAGE_TEST_PUBLIC_HOST")
         os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = "127.0.0.1"       # a public host: the curl_cffi step is taken
         got11 = {}
         try:
             caps11 = mods._CAPS_RUN["c"] = mods.caps(fresh=True)
-            cffi_session.ThreadPoolExecutor = AtOnce
+            if old_tpe is not None:
+                cffi_session.ThreadPoolExecutor = AtOnce
 
             def get11():
                 got11.update(mods._fetch_once("http://127.0.0.1:%d/at-once" % port11, workdir=tmp))
@@ -2545,7 +2547,8 @@ def main():
             t11.start()
             t11.join(30)
         finally:
-            cffi_session.ThreadPoolExecutor = old_tpe
+            if old_tpe is not None:
+                cffi_session.ThreadPoolExecutor = old_tpe
             mods._CAPS_RUN["c"] = old_caps
             if old_pub is None:
                 os.environ.pop("READ_PAGE_TEST_PUBLIC_HOST", None)
@@ -2557,9 +2560,9 @@ def main():
             with open(got11["path"], "rb") as f:
                 body = f.read()
         engine11 = got11.get("engine") or ""
-        check("curl_cffi %s: a read's HTTP step comes back with the page when every transfer ends before its "
-              "callback is added - %s" % (ver11 or "?", "curl_cffi passed over" if old11 else
-                                                             "curl_cffi's own"),
+        check("curl_cffi %s: a read's HTTP step comes back with the page%s - %s" % (
+                  ver11 or "?", " when every transfer ends before its callback is added" if old_tpe is not None else
+                  ", its session with no pool to race in", "curl_cffi passed over" if old11 else "curl_cffi's own"),
               not t11.is_alive() and body == body11
               and engine11 == ("http:curl" if old11 else "http:curl_cffi"),
               "%s, %s, %d of %d bytes" % ("came back" if not t11.is_alive() else "still waiting after 30 s",

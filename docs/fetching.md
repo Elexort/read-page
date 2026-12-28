@@ -20,6 +20,13 @@ address is not checked, for the user may ask for an internal page. To ask one mo
 in `read()`. The three differ in cookies, limits and more (`ROADMAP.md`, one-page-fetch): until they are one, a mend in
 one is looked for in the other two.
 
+A slow server is cut in all three (`HTTP_LOW_SPEED`), but not by the same code:
+- one that sends a little, by `above_floor()`, the skill's own floor in the loops that read a body (curl_cffi, urllib).
+  Do not take it out for libcurl's options: from curl_cffi 0.17.1 on each chunk read starts their 10 s anew, so a
+  trickle held a read for 42 s. A new loop that reads a page's body goes through it;
+- a silent one, where that loop gets no turn, by libcurl's options in `_cffi_get()` and by urllib's socket timeout;
+- the `curl` program by its own `--speed-limit`.
+
 The page a read is about is asked through `fetch_page()`: a wall met with an earlier read's cookies is asked once more
 without them, by one request, and `_render()` does the same in the browser it has open. The bookkeeping is
 `_COOKIE_RUN`: which cookies were there before, which of them went out, what this read wrote; it is by value, for four

@@ -62,7 +62,8 @@ What a moved pin can change beside itself:
 - The Node that runs defuddle and yt-dlp's JavaScript is the one in Playwright's wheel, which lags nodejs.org's: a Node
   security release comes with a move of the Playwright pin. Where that is months late, the way back is nodejs.org's Node
   (`NODE_VERSION`), today the fallback in `Work.node()`.
-- curl_cffi cannot move past 0.17.0 before `ROADMAP.md`, slow-server-cut, is mended.
+- curl_cffi: run `timeouts`, `channel` and `fixes` on the new version first. How it streams a body changed in 0.17.1, a
+  patch release, and with it what libcurl's bounds do (`docs/fetching.md`, HTTP).
 
 ## The frame fold
 

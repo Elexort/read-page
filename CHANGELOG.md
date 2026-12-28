@@ -18,6 +18,9 @@ What each version brought, a few lines each. The story of every change is in the
   under `ignored:`.
 - The MCP server opens a page's own files in its folder of the cache, and no others: not a copy of that folder
   elsewhere.
+- A server that sends a little every second is cut after 10 s below 1 KB/s again, also with curl_cffi 0.17.1 and with no
+  curl at all: such a page held a read for 42 s.
+- `--setup` that could not download every OCR language says which command gets the rest.
 - A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
   built, and what was measured, is in `docs/` on the `dev` branch.
