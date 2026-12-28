@@ -17,6 +17,7 @@ import os
 import shutil
 import signal
 import socketserver
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -193,16 +194,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
 
 
+class _TLS(socketserver.ThreadingTCPServer):
+    """The same server behind TLS. `spoil`: how many of its first connections get a plain-text answer in place of a
+    handshake, as a filter on the way that breaks one leaves it."""
+
+    def __init__(self, address, handler, cert, spoil):
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context.load_cert_chain(*(os.path.join(HERE, "tls", x + ".pem") for x in (cert, "key")))
+        self.spoil = spoil
+        super().__init__(address, handler)
+
+    def finish_request(self, request, client_address):
+        if self.spoil > 0:
+            self.spoil -= 1
+            request.recv(65536)
+            request.sendall(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
+            return
+        try:
+            with self.context.wrap_socket(request, server_side=True) as sock:
+                super().finish_request(sock, client_address)
+        except OSError:
+            pass                                 # a client that refuses the certificate goes away
+
+
 class Server:
-    def __init__(self, routes, host=PUBLIC):
+    def __init__(self, routes, host=PUBLIC, cert="", spoil=0):
         self.cls = type("H%d" % time.time_ns(), (Handler,), {"routes": routes, "log": []})
-        self.srv = socketserver.ThreadingTCPServer((host, 0), self.cls)
+        self.srv = (_TLS((host, 0), self.cls, cert, spoil) if cert
+                    else socketserver.ThreadingTCPServer((host, 0), self.cls))
+        self.scheme = "https" if cert else "http"
         self.srv.daemon_threads = True
         self.host, self.port = host, self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
     def url(self, path="/"):
-        return "http://%s:%d%s" % (self.host, self.port, path)
+        return "%s://%s:%d%s" % (self.scheme, self.host, self.port, path)
 
     @property
     def routes(self):
@@ -217,8 +243,10 @@ class Server:
         self.srv.server_close()
 
 
-def serve(routes, host=PUBLIC):
-    return Server(routes, host)
+def serve(routes, host=PUBLIC, cert="", spoil=0):
+    """A server of these routes; `cert`: over TLS, with that certificate of tests/tls (`good` is the root's there, which
+    a read trusts by REQUESTS_CA_BUNDLE)."""
+    return Server(routes, host, cert, spoil)
 
 
 def can_bind(host):

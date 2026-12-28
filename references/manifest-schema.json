@@ -330,7 +330,8 @@
           ]
         },
         "tls": {
-          "type": "string"
+          "type": "string",
+          "description": "the certificate of a server on the page's way was not accepted (expired, another host's, an issuer not trusted here), and the page was read without that check: what was wrong, the host, and whether the text itself may have been changed on the way; printed as the answer's `certificate:` line. Such a request carries no stored cookie, and nothing the server sets is kept"
         },
         "render_status": {
           "type": [

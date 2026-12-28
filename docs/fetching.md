@@ -20,6 +20,21 @@ address is not checked, for the user may ask for an internal page. To ask one mo
 in `read()`. The three differ in cookies, limits and more (`ROADMAP.md`, one-page-fetch): until they are one, a mend in
 one is looked for in the other two.
 
+A certificate that is not accepted is read past by curl_cffi alone, one host at a time, in `_cffi_follow()`; `curl`,
+urllib, the browser and the pictures refuse such a server.
+- Only the certificate's own fault leads there (`certificate_fault()`, libcurl's 60). It is told by libcurl's number, for
+  the words change with the version and the TLS library, and they may quote the certificate, so an answer says it in
+  words of ours. Any other TLS failure is asked once more with the check on (`tls_spoilt()`): a filter breaks a good
+  site's handshake now and then.
+- From that host to the last hop no stored cookie and no validator goes out, not to a plain http address either, and
+  what comes is kept nowhere: a jar of that request alone. Of about 2 000 saved reads (2026-12-28) none had gone past a
+  certificate that was really bad. The price is paid behind a proxy that opens TLS and whose root is not in curl_cffi's
+  own list: sites keep no session from read to read there, and a file behind a browser's step stays shut.
+- The result of a fetch carries the mark (`f["tls"]`), and each place of `read()` that goes on with another answer calls
+  `note_tls()`.
+- curl_cffi trusts its own list of authorities, not the machine's. On Windows it could not open that list under a path
+  outside ASCII, and every page was read unchecked: `cffi_roots()` links it under an ASCII name.
+
 A slow server is cut in all three (`HTTP_LOW_SPEED`), but not by the same code:
 - one that sends a little, by `above_floor()`, the skill's own floor in the loops that read a body (curl_cffi, urllib).
   Do not take it out for libcurl's options: from curl_cffi 0.17.1 on each chunk read starts their 10 s anew, so a
