@@ -19,12 +19,20 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gets whose certificate is not accepted (`docs/fetching.md`).
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
-- **GitHub's macOS**: its two jobs were tried again on 2026-12-28 at 10:51 UTC and got no machine (`docs/ci.md`, Reading
-  a run). macOS last ran our code on 2026-12-27 at 11:30 UTC, before the merge of `safe-reads`. What stands in for it
-  meanwhile: nine suites under Linux with the temp folder behind a link, as macOS has it (`security`, `contract`,
-  `mcp_smoke`, `channel`, `props`, `statuses`, `fixes`, `formats`, `environment`), on ea6ed38. All held but one check of
-  `environment`, red for the stand-in's own paths: `--setup` names the place where a link really leads, and on a Mac
-  that name holds the one the check looks for.
+- **The check on a Mac tries by itself, once an hour** (since 2026-12-28), in the public repository, where the Macs are
+  free: the branch `ci-mac` holds the pin's tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
+  `install.yml` run on a Mac, and the log says a suite's name and counts alone. A try asks for `macos-15`, `macos-26`
+  and `macos-15-intel`; the next one leaves out the kind (Apple's processor, Intel's) that was given. It ends with
+  both kinds given, or after 2027-01-31. All of it is made by `work/now/release-0.5.5/mac/`:
+  - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
+    so: the lead keeps it running in the background, and starts it again after a restart;
+  - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`;
+  - another tree (a mend, a new pin): `seal.sh make <commit> <new folder>`, `seal.sh push <folder>`: the old tries end;
+  - to stop it: `gh workflow disable mac.yml`. To be removed with the release: the branch, the secret `NEXT_KEY`, the
+    environment `mac-pause`, the workflow's runs, the key in `local/release-0.5.5/`.
+- **What stood in for a Mac before**: nine suites under Linux with the temp folder behind a link, as macOS has it, on
+  ea6ed38: all held but one check of `environment`, red for the stand-in's own paths. macOS itself last ran our code on
+  2026-12-27, before the merge of `safe-reads`.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads`, `slow-server-cut` and the two mends: all are done and merged. It goes out once its checks
@@ -39,13 +47,15 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The release of 0.5.5** by the developer's answer (below), by `docs/release.md` from its point 5 on: the leak scan
+1. **The Mac's result**: read it, mend what it shows, seal the mended tree anew. Green on a Mac with Apple's processor is
+   what the release waits for; Intel's is welcome, and if it alone comes, the developer is asked.
+2. **The release of 0.5.5** after it, by `docs/release.md` from its point 5 on: the leak scan
    (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
    push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
    names main's commit after the last commit of `dev`: that one is to say "0.5.5: closes vulnerabilities, please
    update". The pin bears the date 2026-12-28 in `SKILL.md` and `CHANGELOG.md`: if it goes out on another day, that
    commit corrects both. With CI green the item `slow-server-cut` is closed.
-2. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
+3. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
    the private folders that go with the release too; a line in `docs/release.md` on the order that a version about
    safety takes; then **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
 
