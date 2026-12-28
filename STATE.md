@@ -10,6 +10,9 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   worker (Opus, `high`; the worktree `.claude/worktrees/tls-and-cells`, the branch `tls-and-cells`): a line break inside
   a table's cell (EIA's workbook in `docs/sites.md`), and one that the lead's private notes name. The brief and the
   worker's state are in `local/` too. Nothing else is at work.
+- **On Windows, 68c0c45** (2026-12-28, the machine's filter off for 127.0.0.1): `timeouts`, `browser_live`, `fixes`,
+  `security`, `channel` and `formats` green, so what was red there with `slow-server-cut` was the filter's doing.
+  `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
 - **GitHub's macOS**: its jobs of 2026-12-27 were started again on 2026-12-28 at 10:51 UTC (`gh run view 52115171024`),
@@ -55,7 +58,4 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-- **AdGuard on the developer's machine** (asked on 2026-12-28): version 8.0 also filters the traffic between programs of
-  one machine, so the full pass on Windows cannot be trusted. They are asked to turn off "Filter localhost" in its
-  advanced settings and to say when it is done. Without it only GitHub's Windows run is left, after the push, when the
-  faults can already be read.
+Nothing.
