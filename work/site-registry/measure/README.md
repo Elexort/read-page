@@ -7,18 +7,23 @@ The skill: 0.5.5 (a5389c0). The machine: Windows 11, a home network.
 ## 1. The text chosen from saved HTML: WCXB, its held-out half
 
 [WCXB](https://github.com/Murrough-Foley/web-content-extraction-benchmark) (CC BY 4.0; arXiv 2605.21097): 2008 pages of seven
-kinds with the main text marked, 511 of them held out; 505 of those have a text. No heuristic of ours was tuned on it.
+kinds with the main text marked, 511 of them held out; 505 of those have a text. No heuristic of ours was tuned on it. 139 of the
+511 stand byte for byte in the practice half too: a rule tuned on that half is judged on the other 366 alone.
 Nothing is fetched: a page is a local file (no browser, no reader). Marks of Markdown and link targets are dropped alike for
 all. "Shown" is the file the answer shows: `page.md` on 17 pages, else `content.md`. In brackets: 95 % of a bootstrap.
 
 | Tool | loses over 20 % of the words | more extra than text | recall | F1 |
 |---|---|---|---|---|
 | read-page | 3.2 % (1.6-4.6) | 16.6 % (13.3-20.0) | 97.1 % | 83.2 |
-| Firecrawl Local 0.1.1 | 1.4 % (0.4-2.6) | 16.4 % (13.1-20.0) | 98.5 % | 81.7 |
-| defuddle | 13.1 % | 8.9 % | 90.8 % | 85.3 |
+| Firecrawl Local 0.1.1 | 1.4 % (0.4-2.4) | 14.7 % (11.7-17.8) | 98.5 % | 83.5 |
+| defuddle | 13.1 % | 7.7 % | 90.7 % | 86.4 |
 | trafilatura 2.2.0 | 19.2 % | 7.1 % | 88.3 % | 86.2 |
 | readability-lxml 0.9 | 29.9 % | 11.5 % | 75.9 % | 76.8 |
 
+- **Counted anew on 2026-12-29**: the first count left out the alt texts of our pictures and took those of Firecrawl Local and defuddle
+  for extra text (81.7 and 85.3). By the mended count Firecrawl Local and the skill are level (-0.3 for us, 95 % from -1.3 to +0.8); with
+  both texts read by a Markdown parser Firecrawl Local is ahead, 83.7 to 81.5 (-2.2, from -3.4 to -1.0). It keeps more of the text,
+  beyond chance under each way of counting.
 - The benchmark's own table for this half: rs-trafilatura 0.903 (Apache-2.0, by the benchmark's author), trafilatura 0.841,
   Resiliparse and dom-smoothie 0.817, Readability 0.736.
 - By kind, pages that lose over 20 % (ours / defuddle / trafilatura): article 0 / 3 / 4 %, product 0 / 33 / 26 %, forum

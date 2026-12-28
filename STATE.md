@@ -9,8 +9,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 - **0.5.5 is out** (2026-12-28, 19:29 UTC): `main` is 45d3725, the tag `v0.5.5` on it; the developer's installed copy is
   updated and linked into Claude Code and LM Studio. A new session of Claude Code lists the skill; LM Studio was not tried.
 - **CI** on 0.5.5's code was green on Windows and Linux but for one check of `channel` in GBK; on a slow Mac with Intel's
-  processor `formats` missed a bound of its own. Both are mended on `dev` after the release: the run of that push is to
-  be read.
+  processor `formats` missed a bound of its own. Both are mended on `dev` after the release, and that push was green on
+  Windows and Linux; its macOS jobs were given no machine: run them again before the next release.
 - GitHub is short of Macs: a macOS job "cancelled" with no steps was given no machine (`docs/ci.md`). Both kinds of Mac
   were green on 0.5.5 before it went out.
 - **The documents** are those of the common rules of 2026-12-26. The old texts are in git: `git show 2879afe:docs/<file>`
@@ -18,9 +18,10 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is in work
 
-- **Where the project goes** is being decided by the developer since 2026-12-28. The trial comparison with other tools that
-  read pages, its figures and its traps: `work/site-registry/measure/`. A wider research runs in the developer's `local/`; the
-  lead's private notes say who does what and what was asked.
+- **Where the project goes** is being decided by the developer since 2026-12-28. The research for it is finished: the trial
+  comparison with other tools that read pages is in `work/site-registry/measure/` (its first table was mended on
+  2026-12-29), the rest in the developer's `local/`. The lead's advice was given on 2026-12-29: the question, word for
+  word, and what each answer starts are in the lead's private notes.
 
 ## What is next
 

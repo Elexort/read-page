@@ -6,10 +6,12 @@ GT = {}
 for f in sorted(os.listdir(os.path.join(REPO, SPLIT, "ground-truth"))):
     d = json.load(open(os.path.join(REPO, SPLIT, "ground-truth", f), encoding="utf-8")); g = d.get("ground_truth") or {}
     if isinstance(g, str): g = json.loads(g)
+    if not (g.get("main_content") or "").strip(): continue  # six of the held-out half have no text to compare with
     GT[f[:-5]] = dict(main=g.get("main_content") or "", w=g.get("with") or [], wo=g.get("without") or [], t=ev.get_page_type(d))
-LINK = re.compile(r"!?\[([^\]]*)\]\((?:[^()\n]|\([^)\n]*\))*\)"); MARK = re.compile(r"^\s*\[(?:tab|section|select|img|video|audio|embed|iframe)\b[^\]]*\](?:\s*\S*\.\w{2,4})?\s*$", re.M)
+LINK = re.compile(r"!?\[([^\]]*)\]\((?:[^()\n]|\([^)\n]*\))*\)"); IMG = re.compile(r"!\[((?:[^\[\]]|\\.)*)\]\((?:[^()\n]|\([^)\n]*\))*\)")  # a picture goes with its alt text, for ours goes so too
+MARK = re.compile(r"^\s*\[(?:tab|section|select|img|video|audio|embed|iframe)\b[^\]]*\](?:\s*\S*\.\w{2,4})?\s*$", re.M)
 def plain(s):
-    s = MARK.sub(" ", s); s = re.sub(r"\[img #[^\]]*\]\s*\S*", " ", s)
+    s = MARK.sub(" ", s); s = re.sub(r"\[img #[^\]]*\]\s*\S*", " ", s); s = IMG.sub(" ", s)
     for _ in range(2): s = LINK.sub(r"\1", s)
     s = re.sub(r"<https?://[^>]*>|https?://\S+", " ", s); return re.sub(r"[*_`#>|\\~]+", " ", s)
 norm = lambda s: re.sub(r"\W+", " ", s.lower()).strip()
