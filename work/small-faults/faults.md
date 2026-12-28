@@ -19,6 +19,9 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
 - **`manifest.json`** is written in place (`write_manifest()`), and one read while it is written counts as "no saved
   copy" (read); MCP rewrites it without the lock (`remember_view()`). The mend: written whole or not at all
   (`replace_file()`), by one function, under the lock `store_final()` takes.
+- **MCP's `read` on a page's folder that is gone** (a page is kept for a day) answers only "dir is not a directory" (ran),
+  and a weak model may stop there. It is to say that the page was cleaned away and is read again by its address,
+  with `read_url`.
 - **One odd tag name** (`<ſcript>`) loses a whole EPUB: `docreaders._RAW_START` ignores case outside ASCII (`(?i)`
   where `readpage.py` has `(?ai)`; ran).
 - **A subtitle line of digits alone** drops the rest of its cue in `vtt_to_text()` (ran). `subtitles.py`'s reader does

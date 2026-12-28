@@ -62,6 +62,8 @@ What a moved pin can change beside itself:
 - The Node that runs defuddle and yt-dlp's JavaScript is the one in Playwright's wheel, which lags nodejs.org's: a Node
   security release comes with a move of the Playwright pin. Where that is months late, the way back is nodejs.org's Node
   (`NODE_VERSION`), today the fallback in `Work.node()`.
+- PyMuPDF has had no build for Intel Macs since 2.0 (2026-10-19); 1.28.2, the pinned one, is the last that has. `--setup`
+  installs ready builds alone, so past it an Intel Mac would lose what PyMuPDF does.
 - PyMuPDF 2.3 opens no SVG that holds a JPEG or a PNG cut short, where 2.2 left the picture out. None of the 6 315
   SVGs of the saved pages is lost by it (2026-12-28).
 - curl_cffi: run `timeouts`, `channel` and `fixes` on the new version first. How it streams a body changed in 0.17.1, a

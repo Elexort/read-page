@@ -54,7 +54,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      # on Intel the setup's part alone, as in CI: the newest PyMuPDF has no build for Intel Macs, and pip compiled it from
+      # source for over half an hour (2026-12-28); the version that --setup pins has one
       - name: install optional engines (as macos.yml)
+        if: ${{ !contains(matrix.os, 'intel') }}
         shell: bash
         run: |
           python -m pip install --quiet --disable-pip-version-check trafilatura html2text \
@@ -62,20 +65,21 @@ jobs:
 
       - name: decrypt the tree
         id: open
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           KEY: ${{ secrets.NEXT_KEY }}
         run: bash run.sh open
 
       - name: the offline suites and the browser suite (as macos.yml)
-        if: ${{ !cancelled() && steps.open.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.open.outcome == 'success' && !contains(matrix.os, 'intel') }}
         shell: bash
         env:
           KEY: ${{ secrets.NEXT_KEY }}
         run: bash run.sh plain
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.open.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.open.outcome == 'success' && !contains(matrix.os, 'intel') }}
         with:
           name: mac-out-${{ matrix.os }}-plain
           path: plain.bin

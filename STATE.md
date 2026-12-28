@@ -21,10 +21,12 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
 - **The check on a Mac tries by itself, once an hour** (since 2026-12-28), in the public repository, where the Macs are
   free: the branch `ci-mac` holds the pin's tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
-  `install.yml` run on a Mac, and the log says a suite's name and counts alone. Macs with Apple's processor (`macos-15`,
-  `macos-26`: one of them is enough) and with Intel's (`macos-15-intel`) are asked for by two chains of tries, each
-  till its kind was given, or till 2027-01-31. **The first Intel Mac was given at once** (14:15 UTC, run 52313016317):
-  its suites run, about 100 minutes. All of it is made by `work/now/release-0.5.5/mac/`:
+  `install.yml` run on a Mac (on Intel the latter alone, as CI does), and the log says a suite's name and counts alone.
+  Each kind of processor has a chain of tries of its own, till it was given or till 2027-01-31. **Now at work**
+  (14:40 UTC, 2026-12-28): Apple's, `macos-15` and `macos-26` of run 52313342348 and `macos-26` of run 52313016317, about
+  55 minutes each; Intel's is in the queue, run 52317728331. The Intel job of run 52313016317 is stuck in pip, which
+  compiles PyMuPDF there (the lead's step, not the skill's): not to be read. All of it is made by
+  `work/now/release-0.5.5/mac/`:
   - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
     so: the lead keeps it running in the background, and starts it again after a restart;
   - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`;
@@ -62,19 +64,17 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-- **How MCP opens files** (asked on 2026-12-28, after the list of what goes out in 0.5.5 was shown). They were told how it
-  works, by a run of both versions: a page of the server's own cache opens in both; a copy of its folder elsewhere and
-  a folder of another cache opened in 0.5.4 and do not in 0.5.5; a folder already cleaned away and a document of the
-  user's opened in neither. The options: (1) as in 0.5.5; (2) copies too, but only a page's own files of them; (3) the
-  folders that the user allows in the server's settings, for copies and for documents of their own. The lead's advice:
-  (1) in 0.5.5, and (3) as an item of its own after the release, for it alone brings something new. The question, word
-  for word: "Оставляем MCP в 0.5.5 как есть, а разрешённые папки делаем отдельной задачей после выпуска?" With a yes: an
-  item in `ROADMAP.md`, its place in the order agreed with them. With (2) or (3) in 0.5.5: a new pin, both passes again.
+- **May the lead publish at once when the run on a Mac is green?** Asked on 2026-12-28. They have seen the list of what
+  goes out and objected to nothing of it; they asked whether an Intel Mac's run would do. The lead's answer: for this
+  version it would, for the processor matters only to the engines' builds, whose versions have not changed since
+  `--setup` ran green on Macs with Apple's processor (2026-12-27); but Apple's run is at work, so it is waited for.
 - **Told to them on the same day**: the known weak places that 0.5.5 does not mend (the developer's private notes), of
   which `browser-guard` needs their choice when it is taken up.
 
 ## Decided by the developer on 2026-12-28
 
+- **MCP opens a page's own files in the server's cache alone, as in 0.5.5**; no folders that the user allows, no copies:
+  an agent that is to read other files is given a terminal (`docs/mcp.md`).
 - **0.5.5 is not released until it has been checked on a Mac**, however long GitHub takes to give one. No temporary private
   repository. The lead sets up tries that repeat by themselves in the public one, in such a way that nobody can read
   the version's code before it is out.

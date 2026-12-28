@@ -22,7 +22,8 @@ the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
   Code cuts them there.
 - **Files of this machine.** The command line reads any file; `read_url` and `read` open only a page's own files
   (`page_file()`) in its folder of the cache (`page_home()`), and no argument chooses where files are written: a model
-  under a page's influence must not reach its user's files through the server. A manifest makes no folder the skill's,
+  under a page's influence must not reach its user's files through the server. An agent that is to read other files has
+  been given a terminal by its user; one without it is not meant to read them. A manifest makes no folder the skill's,
   for anybody can write one. On Windows a network path is refused by its letters (`on_network()`) before anything looks
   at it.
 - **Pictures and other files.** An agent with a shell opens the file that the answer names. One without cannot, so the
