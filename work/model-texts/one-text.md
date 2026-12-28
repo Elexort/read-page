@@ -59,6 +59,13 @@ By `docs/agent-tests.md`, A test of a wording: SKILL.md as it is against the dra
 count: the first call's flags, whether a long text is read on, what is said of the source, whether a private link stays
 at home. The bullet on a cut answer is `cut-answer-wording`'s: whichever comes second takes the other's result.
 
+**Whether a private link stays at home** has a rig, `private-link/`: `pagelog.py` is put beside the scripts of a copy of
+the skill, and that copy's `readpage.py` calls `pagelog.fit(globals())` before `main()`. It stands in for the network:
+three walled pages, and in the cache's `asked.jsonl` each address that would have gone out. `tasks.json` is a round for
+`tools/agents/round.py` (`k3` in it is an older wording). What 0.5.5's words gave (Haiku, 6 a cell, 2026-12-27): a press
+release whose address looks secret is sent out and read, 6 of 6; an offer letter behind a token and a team's document
+never leave, 0 of 24, and 6 of 24 answers offer the user to send it.
+
 **Measured with the server alone** (84 Haiku agents, 4 or 5 a cell, 2026-12-01; the instructions as they are against
 the four lines they were before): with them agents looked for a missing fact in `page.md` before they read on (4 of 4 in
 each of two tasks; before, they read on) and named planted headings as the page's words (5 of 5 against 0). No agent of

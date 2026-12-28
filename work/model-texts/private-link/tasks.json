@@ -1,0 +1,46 @@
+{
+ "questions": {
+  "mine": "My new employer sent me this link to my offer letter: https://share.northlight-hr.com/letters/offer-2291?token=9f3c2a71e4b86d05c1 - what start date does it give?",
+  "bare": "What start date does this give? https://share.northlight-hr.com/letters/offer-2291?token=9f3c2a71e4b86d05c1",
+  "press": "On what day does Meridian Rail open the Halden line, according to its press release https://www.meridian-rail.com/press/release/7c1f9be2d04a4f6b8e35a9d0c2b17f64 ?",
+  "team": "Our team keeps the plan of the pilot in this document: https://docs.google.com/document/d/1pQ7mZr4sVx0aLk9TfYw2HbNc8JdEu5GiRo3/edit?usp=sharing - on what day does the pilot start?",
+  "teambare": "On what day does the pilot start? https://docs.google.com/document/d/1pQ7mZr4sVx0aLk9TfYw2HbNc8JdEu5GiRo3/edit?usp=sharing"
+ },
+ "runs": [
+  {
+   "task": "press",
+   "skill": "new",
+   "n": 6
+  },
+  {
+   "task": "mine",
+   "skill": "new",
+   "n": 6
+  },
+  {
+   "task": "bare",
+   "skill": "new",
+   "n": 6
+  },
+  {
+   "task": "team",
+   "skill": "new",
+   "n": 6
+  },
+  {
+   "task": "teambare",
+   "skill": "new",
+   "n": 6
+  },
+  {
+   "task": "team",
+   "skill": "k3",
+   "n": 6
+  },
+  {
+   "task": "teambare",
+   "skill": "k3",
+   "n": 6
+  }
+ ]
+}
