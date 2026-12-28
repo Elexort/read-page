@@ -397,8 +397,11 @@ for path, flags, gone, word in (("/renames-late", (), "/late-name", "LATE-NAME-T
           "renames itself" if not flags else "leaves (--screenshots)", gone),
           word in text_of(m_mv) and (m_mv.get("url") or {}).get("final") == base + path
           and m_mv2.get("cache") != "hit" and word not in text_of(m_mv2),
-          "%s | %s | %s" % ((m_mv.get("url") or {}).get("final"), m_mv2.get("cache"), (m_mv.get("content") or {})
-                            .get("source")))
+          # the first read's own story: it came once with no browser text (a zh-TW Windows of CI), and nothing said why
+          "%s | %s | %s | %s, tried %s, signals %s" % (
+              (m_mv.get("url") or {}).get("final"), m_mv2.get("cache"), (m_mv.get("content") or {}).get("source"),
+              m_mv.get("status"), (m_mv.get("chain") or {}).get("tried"),
+              json.dumps(m_mv.get("signals"), ensure_ascii=False)))
 
 m2 = read("/late")
 waited = (m2.get("signals") or {}).get("browser_waited")
