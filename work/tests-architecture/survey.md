@@ -39,7 +39,7 @@ has looked yet. How a suite is built today: `docs/tests.md` and `tests/harness.p
 ## Large scripts
 
 `environment.py` has 4 510 lines, `fixes.py` 2 443, of which one function is 2 251. No check runs alone; one uncaught
-error ends a suite with no count and hides all after it (`slow-server-cut`, 2, shows it); a patch restored by hand
+error ends a suite with no count and hides all after it (`fixes` on curl_cffi 0.17.1 did); a patch restored by hand
 leaks when a line between raises.
 
 ## Not reached by an offline suite

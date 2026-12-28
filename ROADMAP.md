@@ -8,9 +8,7 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
-- **The versions**, named here alone. **0.5.5** is `safe-reads` and `slow-server-cut`, and goes out as soon as they are
-  done (the developer's word of 2026-12-27); at its release the installed skill is linked into Claude Code and LM
-  Studio (`docs/release.md`, The order that has worked, 7). `kept-cookies` is taken up right after it. **0.5.6** is what
+- **The versions**, named here alone. **0.5.5** is out (2026-12-28). `kept-cookies` is taken up first. **0.5.6** is what
   was planned for 0.5.5 before: `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`, a narrow
   version by the developer's cut of 2026-12-06, with `goose-limits` beside them. They put it on hold on 2026-12-10: it
   goes on when they take it up and answer what its items mark as open with them. **0.5.7** is the other defects of
@@ -20,26 +18,11 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
 
-## safe-reads
-
-Faults in how a read treated files, cookies, keys, addresses and programs. All are mended, reviewed and merged into the
-local `dev`, which is not pushed before 0.5.5 goes out (`STATE.md`). What a user will notice: `CHANGELOG.md`,
-Unreleased.
-- Done when 0.5.5 is out. What came of it for later: `kept-cookies`.
-
-## slow-server-cut
-
-Two new releases on PyPI kept CI red since 2026-12-10, and one of them made reads worse: with curl_cffi 0.17.1 a server
-that sends a little every second held a read for 42 s. Mended, reviewed and merged into the local `dev`: the skill has a
-speed floor of its own (`above_floor()`), and the suites hold on the old and the new release of both libraries. Done
-when CI is green on every job after the push of 0.5.5; what it was red from: `work/slow-server-cut/causes.md`.
-
 ## kept-cookies
 
-After 0.5.5. A site's cookies are kept for 6 hours, and they earn it (`docs/fetching.md`, HTTP). One loss goes with
-them: where a site lets in only a browser, its first page has the browser's text and the next one, let in by the
-cookies, has plain HTTP's, without what scripts draw, and the answer does not say so (booking.com: 14 to 27 % of the
-words).
+A site's cookies are kept for 6 hours, and they earn it (`docs/fetching.md`, HTTP). One loss goes with them: where a
+site lets in only a browser, its first page has the browser's text and the next one, let in by the cookies, has plain
+HTTP's, without what scripts draw, and the answer does not say so (booking.com: 14 to 27 % of the words).
 - **The mend**, decided by the developer on 2026-12-28, one rule for every site: the next page is read the way the last
   one was got. The host's folder notes that a page's text was the browser's because HTTP met a wall; the site's next
   page then goes to the browser too, with the cookies. Where HTTP gave the text once the browser had passed the check
