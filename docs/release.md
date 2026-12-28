@@ -44,6 +44,21 @@ A pin does not wait for the developer's tests of the harnesses: what they find g
    follows it), and the pull of step 6 serves them all. The map in `CLAUDE.local.md` names the list of the machine's
    harnesses: look for ones installed since, and see that each names the skill among its own.
 
+## A version that closes vulnerabilities
+
+From the first push that holds a mend anyone can read what is wrong with the version that people have. So, beside the
+order above:
+
+- Nothing of it goes to GitHub before the release, documents included: `dev` stays local. What the faults are is written
+  in the developer's `local/` alone (`CLAUDE.md`, What is public).
+- What a pin needs is had on the local candidate: the bench, the stress round, both full passes, `--setup` from nothing
+  with the suites in it on Windows and under Linux, and a Mac of GitHub's on the encrypted tree (`docs/ci.md`, A version
+  that nobody may read yet).
+- On the developer's word the push, CI, `publish.py` and the tag follow close upon one another. The last commit of `dev`
+  names main's: "X.Y.Z: closes vulnerabilities, please update". A macOS job that was given no machine is not waited for.
+- CHANGELOG's section opens with the same words and tells of the faults no more than a user needs. Whether GitHub gets a
+  security advisory too, the developer decides.
+
 ## The tag and the release
 
 - A pinned version gets an annotated tag on main's commit; tags are set as whoever leads the work sees fit.

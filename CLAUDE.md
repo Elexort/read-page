@@ -66,7 +66,8 @@ How it is changed:
   - `docs/mcp.md`: how the MCP server is built and how it differs from the command line.
   - `docs/tests.md`: writing a check, running the suites, old code against new, the bench, what a test can miss.
   - `docs/agent-tests.md`: tests with small-model agents, the sandbox they run in.
-  - `docs/ci.md`: what GitHub runs and how a red run is read. `docs/release.md`: branches, versions, publishing.
+  - `docs/ci.md`: what GitHub runs, how a red run is read, a run on code that is not public yet. `docs/release.md`:
+    branches, versions, publishing.
   - `docs/sites.md`: the registry of pages that broke the skill; a row when one is read right.
   - `docs/marketing/cases.md`: cases that sell the skill; a line, with its source, when a change sells.
 - `CLAUDE.local.md` and `local/`: one machine's paths and traps, and what is private to the project; git-ignored.

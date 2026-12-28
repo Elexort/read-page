@@ -114,5 +114,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TRY: ${{ inputs.try }}
-          LAST_DAY: "2027-01-31"
+          LAST_DAY: set by seal.sh
         run: python3 again.py

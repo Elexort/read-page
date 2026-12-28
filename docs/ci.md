@@ -34,3 +34,22 @@ its `npx skills add` command from it.
   been short of Macs since November 2026, arm64 first, and gives a job up after 15 minutes in the queue while its status
   page is green; its staff expect more of them from January 2027 and the usual service over January and February
   (https://github.com/orgs/community/discussions/211885). Till then a run may take several tries, hours apart.
+
+## A version that nobody may read yet
+
+The code of a version that closes vulnerabilities is not on GitHub in the open before the version is out
+(`docs/release.md`), and the only Macs there are for a check are GitHub's. `tools/ci_sealed/seal.sh`, from the project's
+root in Git Bash, puts a commit's tree encrypted on the branch `ci-mac`. The workflow there runs what `macos.yml` and the
+`setup` job of `install.yml` run; its log, which anyone reads, says a suite's name and counts alone, and what the suites
+wrote comes back as an encrypted artifact.
+
+- `seal.sh make <commit> <new folder>`, `seal.sh push <folder>`, then `python -X utf8 tools/ci_sealed/watch.py` in the
+  background: it ends when a machine was given and its job has finished. A try that was given none starts the next by
+  itself after 45 minutes, for 30 days. One Mac of each kind of processor is enough.
+- A result: `gh run download <run> -D <folder>`, then `seal.sh read <folder>/<artifact>/plain.bin <out>` (`setup.bin` for
+  the setup's part). In it: `plain/offline/summary.txt`, `plain/browser/summary.txt`, `setup/ci-suites-.txt`, and each
+  suite's log.
+- On an Intel Mac the setup's part runs alone: pip compiles PyMuPDF there for over half an hour (`docs/setup.md`).
+- The lists `runners.json` and `suites.txt` say where and what; `RUNNERS` and `SUITES` stand in for them. GitHub's Linux
+  works too (tried), its Windows was not tried: with both, all of CI could be had before the push.
+- `seal.sh clean` once the version is out.
