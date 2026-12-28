@@ -19,23 +19,26 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gets whose certificate is not accepted (`docs/fetching.md`).
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
-- **The check on a Mac tries by itself, once an hour** (since 2026-12-28), in the public repository, where the Macs are
-  free: the branch `ci-mac` holds the pin's tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
+- **The pin is green on Macs with Apple's processor** (2026-12-28; three machines of GitHub's, macOS 15 and 26):
+  `--setup` from nothing in 34 to 46 s, every part of it works, the 22 suites are green in it. Without it the offline
+  suites and the browser's are green but for one check of `environment`, the test's own fault: it compared two spellings
+  of one path. Mended in f37dc36, which puts the suite into `macos.yml` too; f8ed0d2 lets three checks of the setup run
+  in CI, skipped there on every system till now. Both change tests alone and are green on Windows and under Linux: what
+  users install has not changed since the pin.
+- **How a Mac is had before the version is public** (since 2026-12-28), in the public repository, where the Macs are
+  free: the branch `ci-mac` holds a tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
   `install.yml` run on a Mac (on Intel the latter alone, as CI does), and the log says a suite's name and counts alone.
-  Each kind of processor has a chain of tries of its own, till it was given or till 2027-01-31. **Now at work**
-  (14:40 UTC, 2026-12-28): Apple's, `macos-15` and `macos-26` of run 52313342348 and `macos-26` of run 52313016317, about
-  55 minutes each; Intel's is in the queue, run 52317728331. The Intel job of run 52313016317 is stuck in pip, which
-  compiles PyMuPDF there (the lead's step, not the skill's): not to be read. All of it is made by
+  A chain of tries, one an hour, ends once a machine was given, or on 2027-01-31. **Still at work** (15:30 UTC,
+  2026-12-28): the mended `environment` alone, run 52325677014, whose key is `next-key-2.dpapi`; two Intel Macs with the
+  pin, runs 52317728331 and 52313016317, whose key is the default one. All of it is made by
   `work/now/release-0.5.5/mac/`:
   - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
     so: the lead keeps it running in the background, and starts it again after a restart;
-  - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`;
+  - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`
+    (`KEYFILE=local/release-0.5.5/<key>` before it for another key);
   - another tree (a mend, a new pin): `seal.sh make <commit> <new folder>`, `seal.sh push <folder>`: the old tries end;
   - to stop it: `gh workflow disable mac.yml`. To be removed with the release: the branch, the secret `NEXT_KEY`, the
     environment `mac-pause`, the workflow's runs, the key in `local/release-0.5.5/`.
-- **What stood in for a Mac before**: nine suites under Linux with the temp folder behind a link, as macOS has it, on
-  ea6ed38: all held but one check of `environment`, red for the stand-in's own paths. macOS itself last ran our code on
-  2026-12-27, before the merge of `safe-reads`.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads`, `slow-server-cut` and the two mends: all are done and merged. It goes out once its checks
@@ -50,9 +53,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The Mac's result**: read it, mend what it shows, seal the mended tree anew. Green on a Mac with Apple's processor is
-   what the release waits for; Intel's is welcome, and if it alone comes, the developer is asked.
-2. **The release of 0.5.5** after it, by `docs/release.md` from its point 5 on: the leak scan
+1. **The rest of the Macs' results**: read them when they come. The release does not wait for them.
+2. **The release of 0.5.5** on the developer's word, by `docs/release.md` from its point 5 on: the leak scan
    (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
    push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
    names main's commit after the last commit of `dev`: that one is to say "0.5.5: closes vulnerabilities, please
@@ -64,10 +66,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-- **May the lead publish at once when the run on a Mac is green?** Asked on 2026-12-28. They have seen the list of what
-  goes out and objected to nothing of it; they asked whether an Intel Mac's run would do. The lead's answer: for this
-  version it would, for the processor matters only to the engines' builds, whose versions have not changed since
-  `--setup` ran green on Macs with Apple's processor (2026-12-27); but Apple's run is at work, so it is waited for.
+- **May 0.5.5 go out now?** Asked on 2026-12-28, first as "at once when the run on a Mac is green?", then, with Apple's
+  Macs green, as it stands here. They have seen the list of what goes out and objected to nothing of it.
 - **Told to them on the same day**: the known weak places that 0.5.5 does not mend (the developer's private notes), of
   which `browser-guard` needs their choice when it is taken up.
 

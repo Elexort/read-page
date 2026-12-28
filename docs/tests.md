@@ -13,6 +13,8 @@ in a suite or a file is not where it was written. CI is in `docs/ci.md`, tests w
   also shown to give what the old one gave on random input.
 - It assumes no ASCII temp folder and no UTF-8 console: `text=True` has an `encoding`, and a check about an ASCII path
   makes one (`ascii_base()` in `tests/environment.py`).
+- Two paths are compared by their `realpath`: macOS's temp folder stands behind a link, and a framework build of Python,
+  python.org's for macOS, names itself by the real path.
 - A tool that starts reads drops the paid readers' keys (`tools/reader_keys.py`).
 - A read whose files are looked at gets a cache of its own (`READ_PAGE_CACHE`): `harness.page_folder(cache, url)` is
   where it left them.
