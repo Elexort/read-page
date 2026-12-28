@@ -15,6 +15,10 @@ def api(path):
     return json.loads(p.stdout) if p.returncode == 0 else None       # no network for a while: look again later
 
 
+def age(stamp):
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+
+
 def look(seen):
     runs = api("actions/runs?branch=ci-mac&event=workflow_dispatch&per_page=10")
     if runs is None:
@@ -24,14 +28,12 @@ def look(seen):
         for j in (api("actions/runs/%d/jobs" % r["id"]) or {}).get("jobs", []):
             if j["name"].startswith("suites (macos") and j["steps"] and j["status"] == "completed" and j["id"] not in seen:
                 return "GIVEN: %s, %s, job %d of run %d (%s)" % (j["name"], j["conclusion"], j["id"], r["id"], r["display_title"])
-    if runs and runs[0]["status"] == "completed":
-        ended = datetime.datetime.strptime(runs[0]["updated_at"], "%Y-%m-%dT%H:%M:%SZ")
-        if datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - ended > datetime.timedelta(minutes=20):
-            return "STOPPED: %s ended at %s and started no other" % (runs[0]["display_title"], runs[0]["updated_at"])
-        return ""
-    if runs and datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) \
-            - datetime.datetime.strptime(runs[0]["created_at"], "%Y-%m-%dT%H:%M:%SZ") > datetime.timedelta(hours=6):
-        return "STUCK: %s has gone on since %s" % (runs[0]["display_title"], runs[0]["created_at"])
+    going = [r for r in runs if r["status"] != "completed"]
+    for r in going:
+        if age(r["created_at"]) > datetime.timedelta(hours=6):
+            return "STUCK: %s has gone on since %s" % (r["display_title"], r["created_at"])
+    if runs and not going and age(max(r["updated_at"] for r in runs)) > datetime.timedelta(minutes=20):
+        return "STOPPED: %s was the last, and started no other" % runs[0]["display_title"]
     return ""
 
 

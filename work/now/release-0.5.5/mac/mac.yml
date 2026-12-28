@@ -1,5 +1,5 @@
 name: next version on macOS
-run-name: ${{ inputs.try && format('try {0}', inputs.try) || 'start' }}
+run-name: ${{ inputs.try && format('try {0} {1}', inputs.try, inputs.os) || 'start' }}
 
 # The next version's suites on a Mac before its code is published. Its tree lies in this branch encrypted (next.bin), the
 # key is a secret of the repository, and the log says a suite's name and counts alone. GitHub is short of Macs and gives a
@@ -35,7 +35,8 @@ jobs:
       - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run mac.yml --ref "$GITHUB_REF_NAME" -f os="$(cat runners.json)"
+        # each list of runners.json is tried by itself: a kind of Mac that was given does not hold up the other's tries
+        run: jq -c '.[]' runners.json | while read -r os; do gh workflow run mac.yml --ref "$GITHUB_REF_NAME" -f os="$os"; done
 
   suites:
     if: ${{ github.event_name == 'workflow_dispatch' }}

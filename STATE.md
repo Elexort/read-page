@@ -21,9 +21,10 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
 - **The check on a Mac tries by itself, once an hour** (since 2026-12-28), in the public repository, where the Macs are
   free: the branch `ci-mac` holds the pin's tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
-  `install.yml` run on a Mac, and the log says a suite's name and counts alone. A try asks for `macos-15`, `macos-26`
-  and `macos-15-intel`; the next one leaves out the kind (Apple's processor, Intel's) that was given. It ends with
-  both kinds given, or after 2027-01-31. All of it is made by `work/now/release-0.5.5/mac/`:
+  `install.yml` run on a Mac, and the log says a suite's name and counts alone. Macs with Apple's processor (`macos-15`,
+  `macos-26`: one of them is enough) and with Intel's (`macos-15-intel`) are asked for by two chains of tries, each
+  till its kind was given, or till 2027-01-31. **The first Intel Mac was given at once** (14:15 UTC, run 52313016317):
+  its suites run, about 100 minutes. All of it is made by `work/now/release-0.5.5/mac/`:
   - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
     so: the lead keeps it running in the background, and starts it again after a restart;
   - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`;
