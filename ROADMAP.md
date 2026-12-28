@@ -10,12 +10,12 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
 - **The versions**, named here alone. **0.5.5** is `safe-reads` and `slow-server-cut`, and goes out as soon as they are
   done (the developer's word of 2026-12-27); at its release the installed skill is linked into Claude Code and LM
-  Studio (`docs/release.md`, The order that has worked, 7). **0.5.6** is what was planned for 0.5.5 before:
-  `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`, a narrow version by the developer's cut
-  of 2026-12-06, with `goose-limits` beside them. They put it on hold on 2026-12-10: it goes on when they take it up and
-  answer what its items mark as open with them. **0.5.7** is the other defects of extraction: the six items from
-  `main-text-choice` to `arxiv-html-pass`, each change measured on the saved pages (`tools/measure.py`) before it is
-  adopted.
+  Studio (`docs/release.md`, The order that has worked, 7). `kept-cookies` is taken up right after it. **0.5.6** is what
+  was planned for 0.5.5 before: `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`, a narrow
+  version by the developer's cut of 2026-12-06, with `goose-limits` beside them. They put it on hold on 2026-12-10: it
+  goes on when they take it up and answer what its items mark as open with them. **0.5.7** is the other defects of
+  extraction: the six items from `main-text-choice` to `arxiv-html-pass`, each change measured on the saved pages
+  (`tools/measure.py`) before it is adopted.
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
@@ -46,10 +46,10 @@ After 0.5.5. A site's cookies are kept for 6 hours, and they earn it (`docs/fetc
 them: where a site lets in only a browser, its first page has the browser's text and the next one, let in by the
 cookies, has plain HTTP's, without what scripts draw, and the answer does not say so (booking.com: 14 to 27 % of the
 words).
-- **The mend**: the next page is read the way the last one was got. The host's folder notes that a page's text was the
-  browser's because HTTP met a wall; the site's next page then goes to the browser too, with the cookies. Where HTTP
-  gave the text once the browser had passed the check (EUR-Lex), and for a document, nothing changes.
-- **Open with the developer**: this mend, asked on 2026-12-28 (`STATE.md`).
+- **The mend**, decided by the developer on 2026-12-28, one rule for every site: the next page is read the way the last
+  one was got. The host's folder notes that a page's text was the browser's because HTTP met a wall; the site's next
+  page then goes to the browser too, with the cookies. Where HTTP gave the text once the browser had passed the check
+  (EUR-Lex), and for a document, nothing changes.
 - Judged by `work/kept-cookies/pairs.py`: Booking's second hotel has the words of a read without cookies, at about 11 s
   (14 without them, 3 to 4 today), and EUR-Lex's second page stays as quick as it is.
 

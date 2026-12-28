@@ -36,6 +36,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
    can be read. If CI is red then, or macOS gets no machine, it is settled with the developer at once what to do. The
    passes are on the pinned tree, on Windows and under Python 3.9, with nothing else heavy on the machine: another
    project's suites run on it now and then.
+3. **`kept-cookies`**, right after the release: the developer said yes to its rule on 2026-12-28.
 
 ## Owed to the developer
 
@@ -51,10 +52,4 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-The mend of what kept cookies lose (`ROADMAP.md`, kept-cookies), asked on 2026-12-28. No work waits for the answer. That
-cookies are kept is as good as settled: the developer remembered sites that need them, and a new trial found them
-(EUR-Lex, PMC; `docs/fetching.md`, HTTP). The question as it was put:
-
-> The cookies stay. The one loss is mended by a rule for every site: its next page is read the way the last one was got.
-> Booking's next hotels are then opened by the browser, whole, in about 11 s; EUR-Lex and all PDFs stay quick. To be
-> done after 0.5.5. Do we do it so?
+Nothing.
