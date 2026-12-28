@@ -1822,7 +1822,8 @@ def store_final(d, manifest, url):
     server's redirects end there too."""
     final = str((manifest.get("url") or {}).get("final") or "")
     if (not final.startswith(("http://", "https://")) or final == url or manifest.get("status") not in CACHED_STATUSES
-            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final):
+            or (manifest.get("signals") or {}).get("redirect_root") or manifest.get("_text_url") != final
+            or (manifest.get("signals") or {}).get("tls")):          # who sent the read there is not known
         return
     d2 = page_dir(final)
     if os.path.normcase(os.path.abspath(d2)) == os.path.normcase(os.path.abspath(d)):
@@ -1991,9 +1992,26 @@ def _jar_write(host, jar):
         pass
 
 
+_STRANGER = threading.local()
+
+
+@contextlib.contextmanager
+def no_session(on=True):
+    """While it lasts (if `on`), this thread's requests take no stored cookie along and keep none they get: for an address
+    named by a server whose certificate was not accepted (signals.tls), which may name one where it listens itself.
+    From hop to hop of one request curl_cffi alone still carries what was set: plain curl and urllib have only the jar."""
+    before, _STRANGER.on = getattr(_STRANGER, "on", False), bool(on) or getattr(_STRANGER, "on", False)
+    try:
+        yield
+    finally:
+        _STRANGER.on = before
+
+
 def load_cookies(url):
     """Every cookie that applies to this host: its own plus the ones set higher up. Once the site is asked without the
     old ones, only what this read got since."""
+    if getattr(_STRANGER, "on", False):
+        return {}
     host = host_of(url)
     jar = {}
     for h in _host_chain(host):
@@ -2019,7 +2037,7 @@ def save_cookies(url, jar, set_from=None):
     the names we have are replaced.
     """
     host = host_of(set_from or url)
-    if not host or not jar:
+    if not host or not jar or getattr(_STRANGER, "on", False):
         return
     try:
         os.makedirs(host_dir(host), exist_ok=True)
@@ -2497,8 +2515,117 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
         h["Accept-Language"] = lang
     h.update(headers or {})
     kw = {"curl_options": opts} if opts else {}
-    return cr.get(intl.iri_to_uri(url), impersonate=imp, timeout=timeout, allow_redirects=False, verify=verify,
-                  headers=h, stream=True, **kw)
+    roots, done = cffi_roots() if verify and url.lower().startswith("https:") else (None, lambda: None)
+    try:
+        return cr.get(intl.iri_to_uri(url), impersonate=imp, timeout=timeout, allow_redirects=False,
+                      verify=roots or verify, headers=h, stream=True, **kw)
+    finally:
+        done()
+
+
+def machine_roots():
+    """The root authorities that this Windows trusts for a server, as PEM, read once. Not its store "CA": that holds
+    intermediates, which Windows trusts through a root alone, while libcurl takes whatever its list holds for a root."""
+    if "pem" not in _ROOTS:
+        import ssl
+        ders = {der for der, form, use in ssl.enum_certificates("ROOT")
+                if form == "x509_asn" and (use is True or SERVER_AUTH in use)}
+        _ROOTS["pem"] = "".join(ssl.DER_cert_to_PEM_cert(der) for der in ders)
+    return _ROOTS["pem"]
+
+
+_ROOTS = {}
+SERVER_AUTH = "1.3.6.1.5.5.7.3.1"           # the use "a server's certificate" in a store's list
+
+
+def cffi_roots():
+    """(the file of authorities to give curl_cffi, None for its own choice; done(), which removes what was made).
+    A list named by REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE is taken alone, as requests and curl take it; one that
+    SSL_CERT_FILE names stands for curl_cffi's own. A variable that names no file is passed over: curl_cffi would take
+    it, and check nothing (curl's error 77). On Windows a list is made for each request:
+    - curl_cffi does not look at the machine's authorities there, where a company's proxy or an antivirus that opens TLS
+      has its root, and where curl.exe, urllib and the browser look: they are added. Not by libcurl's
+      CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate names, outside the read's
+      clock (16 s for one that hangs) and past hop_refused().
+    - It opens the file by a narrow path and is handed one in UTF-8 when Python is in UTF-8 mode, as a read is: under a
+      user name outside ASCII no list was found and no certificate could be checked."""
+    names = [os.environ.get(x) or "" for x in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE")]
+    files = [x if os.path.isfile(x) else "" for x in names]
+    alone = files[0] or files[1]
+    try:
+        import certifi                              # curl_cffi needs it: its own list
+        own = alone or files[2] or certifi.where()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("http: curl_cffi's list", e)
+        return None, lambda: None
+    as_is = (own if names != files else None), lambda: None
+    root = ascii_stage_root() if os.name == "nt" else ""
+    if not root or alone and own.isascii():
+        return as_is
+    pem = ""
+    if not alone:
+        try:
+            pem = machine_roots()
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("http: the machine's authorities", e)
+    stage = os.path.join(root, os.urandom(6).hex())
+    try:
+        with open(own, encoding="utf-8", errors="replace") as fh:
+            pem = fh.read() + "\n" + pem
+        prune_stages(root)
+        os.mkdir(stage, 0o700)
+        with open(os.path.join(stage, "roots.pem"), "w", encoding="utf-8") as fh:
+            fh.write(pem)
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("http: the list of authorities", e)
+        _rmtree_own(stage)
+        return as_is
+    return os.path.join(stage, "roots.pem"), lambda: _rmtree_own(stage)
+
+
+def _curl_code(e):
+    """libcurl's number for a failed request, 0 when there is none: its words change with the TLS library and the
+    version, the number does not."""
+    code = getattr(e, "code", 0)
+    if isinstance(code, int) and code > 0:
+        return int(code)
+    m = re.search(r"curl: \((\d+)\)", str(e))
+    return int(m.group(1)) if m else 0
+
+
+def certificate_fault(e):
+    """What is wrong with a server's certificate, in words of ours (libcurl's may quote the certificate), "" for any
+    other failure: libcurl's 60 alone. A handshake spoilt on the way is a 35, a file of authorities that cannot be read
+    a 77: neither says anything of the certificate."""
+    if _curl_code(e) != 60:
+        return ""
+    said = str(e)
+    if re.search(r"(?i)subject name|does not match|common name", said):       # first: it quotes the host's name
+        return "it is another host's"
+    m = re.search(r"(?i)(?:verify result|certificate problem): ([^(.]*)", said)
+    said = m.group(1).lower() if m else ""
+    return ("it has expired" if "expired" in said else "it is not valid yet" if "not yet valid" in said
+            else "its issuer is not trusted here" if re.search("issuer|self.signed|first certificate|root", said)
+            else "it did not pass the check")
+
+
+def tls_spoilt(e):
+    """A TLS failure that is not the certificate's: the handshake (35), or a record after it (another number, with TLS
+    in its words). A timeout (28) is none: one is enough."""
+    code = _curl_code(e)
+    return code == 35 or code not in (0, 28, 60, 77) and bool(re.search(r"SSL|TLS", str(e)))
+
+
+def _cffi_ask(url, imp, accept, verify, download, headers, deadline):
+    """_cffi_get(), once more when TLS was spoilt on the way: a filter on the machine or the network breaks a handshake
+    now and then, and the next one passes. With the certificate's check as it was."""
+    try:
+        return _cffi_get(url, imp, accept, verify, download, headers, deadline=deadline)
+    except Exception as e:                                     # noqa: BLE001
+        if not tls_spoilt(e) or read_over() or deadline is not None and deadline - now() < 2:
+            raise
+        trace("http.tls_again", imp=imp, error=str(e)[:160], url=url)
+    return _cffi_get(url, imp, accept, verify, download, headers, deadline=deadline)
 
 
 def raw_header(headers, name):
@@ -2523,28 +2650,58 @@ def raw_header(headers, name):
         return str(v).strip().encode("utf-8")
 
 
-def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=None, deadline=None):
-    """GET with redirects followed by hand, so every hop can be checked for a private target.
+def _cffi_follow(url, imp, accept=None, download=False, headers=None, deadline=None):
+    """GET with redirects followed by hand, so every hop can be checked for a private target: (the response, its address,
+    what was wrong with a certificate on the way or "").
 
     Cookies set by one hop are sent to the next (many sites set a session cookie, then redirect).
     They live in the host folder for 6 hours and are reused by later runs. A cookie carries the
     Domain it was set for (or none: "this host only") and its own expiry; an empty value deletes
     the name.
+
+    A public page may have a certificate this machine does not trust (Russian sites with the national CA; a company's
+    proxy that opens TLS). Reading public text is worth taking it without the check, and the answer says so
+    (note_tls). The check is left out for that host alone: the next one's certificate is checked again. Who answers is
+    then not known, so from there to the last hop the site's stored cookies stay here, those that come live in a jar of
+    this request alone, and no validator goes out.
     """
     cur, hops = url, 0
     jar = load_cookies(url)
+    unchecked, fault = set(), ""               # hosts asked without the check; what was wrong with the first one's
     while True:
-        hdrs = dict(headers or {}) if cur == url else {}
-        cur_p = urllib.parse.urlparse(cur)
-        sent = cookies_for(jar, host_of(cur), cur_p.path or "/", cur_p.scheme or "https")
-        if sent:
-            hdrs["Cookie"] = cookie_header(sent)
-            cookies_sent(sent)
+        here = host_of(cur)
         if deadline is not None and deadline - now() < 1:
             raise RuntimeError("the time for the page ran out")
-        r = _cffi_get(cur, imp, accept, verify, download, hdrs, deadline=deadline)
+        cur_p = urllib.parse.urlparse(cur)
+
+        def ask(verify):
+            hdrs = dict(headers or {}) if cur == url and not fault else {}
+            sent = cookies_for(jar, here, cur_p.path or "/", cur_p.scheme or "https")
+            if sent:
+                hdrs["Cookie"] = cookie_header(sent)
+            try:
+                r = _cffi_ask(cur, imp, accept, verify, download, hdrs, deadline)
+            except Exception as e:                             # noqa: BLE001
+                if sent and not fault and not certificate_fault(e):
+                    cookies_sent(sent)
+                raise
+            if sent and not fault:
+                cookies_sent(sent)
+            return r
+
         try:
-            fresh, here = {}, host_of(cur)
+            r = ask(here not in unchecked)
+        except Exception as e:                                 # noqa: BLE001
+            why = certificate_fault(e)
+            if not why or here in unchecked:
+                raise
+            trace("http.unverified", imp=imp, why=why, error=str(e)[:160], url=cur)
+            unchecked.add(here)
+            if not fault:
+                fault, jar = "%s (%s)" % (why, here[:80]), {}
+            r = ask(False)
+        try:
+            fresh = {}
             # curl_cffi iterates cookie *names*; the objects with Domain/Path/Secure live in .jar
             jar_obj = getattr(r.cookies, "jar", None)
             if jar_obj is not None:
@@ -2569,14 +2726,14 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
                     jar[name] = fresh[name]
                 else:
                     jar.pop(name, None)
-            if fresh:
+            if fresh and not fault:
                 save_cookies(url, fresh, set_from=cur)
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("cookies: save after a hop", _dbg_e)
         if r.status_code in (301, 302, 303, 307, 308):
             loc = intl.location(raw_header(r.headers, "location"))
             if not loc:
-                return r, cur
+                return r, cur, fault
             nxt = urllib.parse.urljoin(cur, loc)
             why = hop_refused(url, nxt)
             if why:
@@ -2584,11 +2741,24 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
             hops += 1
             if hops > MAX_REDIRECTS:
                 raise RuntimeError("more than %d redirects" % MAX_REDIRECTS)
-            if host_of(nxt) != host_of(cur):
+            if host_of(nxt) != here and not fault:
                 jar.update(load_cookies(nxt))           # the next host has a jar of its own
             cur = nxt
             continue
-        return r, cur
+        return r, cur, fault
+
+
+def note_tls(manifest, f, source="http"):
+    """signals.tls, which the answer's `certificate:` row shows: from the fetch whose answer the read goes on with.
+    Every place of read() that takes another fetch's answer calls it anew. `source`: whose the text is in the end; the
+    browser, a reader and the archive get the page by themselves, and a video's page gives only its cover."""
+    if f.get("tls"):
+        manifest["signals"]["tls"] = "not verified: %s; %s" % (
+            f["tls"], "the text may have been changed on the way" if source == "http" else
+            "the cover's address may have been changed on the way, not the text" if source == "video" else
+            "the server's own answer may have been changed on the way, this text is the %s's" % source)
+    else:
+        manifest["signals"].pop("tls", None)
 
 
 def above_floor(chunks, download, state, length=0, clock=time.monotonic):
@@ -2864,8 +3034,9 @@ def fetch_page(url, download=False, workdir=None, validators=None):
     without them, by one request, and the read goes on without them (settle_session has the rest): an old session keeps
     a page shut that opens to a new visitor. A page that no old cookie went to is asked once."""
     f = fetch_http(url, download, workdir, validators)
-    if not (_COOKIE_RUN["alone"] or had_session()) or f.get("not_modified") or not f.get("status"):
-        return f
+    if not (_COOKIE_RUN["alone"] or had_session()) or f.get("not_modified") or not f.get("status") or f.get("tls") \
+            or getattr(_STRANGER, "on", False):
+        return f                             # the last two: no old cookie went to who answered
     why = _shut_answer(url, f)
     if _COOKIE_RUN["alone"]:
         if not why:
@@ -2883,7 +3054,7 @@ def fetch_page(url, download=False, workdir=None, validators=None):
     else:
         if f.get("path") and os.path.exists(f["path"]):
             os.unlink(f["path"])
-        if not _shut_answer(url, again):
+        if not again.get("tls") and not _shut_answer(url, again):
             _COOKIE_RUN["opened"].add("http")
     again["anew"] = True
     return again
@@ -3063,12 +3234,12 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
     if v.get("last_modified"):
         cond["If-Modified-Since"] = v["last_modified"]
     out = {"engine": None, "status": None, "ct": "", "body": b"", "path": "", "size": 0,
-           "head": b"", "final": url, "error": "", "ms": 0}
+           "head": b"", "final": url, "error": "", "ms": 0, "tls": ""}
     t = now()
     # TLS impersonation is pointless (and slow to fail) on internal hosts: use plain curl there
     if (_CAPS_RUN.get("c") or caps())["libs"].get("curl_cffi") and not host_is_private(url) and not plain_only:
         try:
-            r, tries, failure, final = None, impersonations()[:1 if once else None], "", url
+            r, tries, failure, final, fault = None, impersonations()[:1 if once else None], "", url, ""
             codes = []
             for imp in tries:
                 if codes and deadline is not None and deadline - now() < 2:
@@ -3080,41 +3251,26 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                 try:
                     # no custom User-Agent: curl_cffi already sends the browser's own headers, and a
                     # bot UA on top of a Firefox handshake is exactly what npm/medium rejected.
-                    r, final = _cffi_follow(url, imp, download=download, headers=cond, deadline=deadline)
+                    r, final, fault = _cffi_follow(url, imp, download=download, headers=cond, deadline=deadline)
                 except Exception as e:                       # noqa: BLE001
                     failure = "%s: %s" % (type(e).__name__, str(e)[:160])
                     trace("http.error", imp=imp, error=failure, url=url)
-                    # A public page may use a certificate this machine does not trust (Russian
-                    # sites with the national CA). Reading public text is worth taking it
-                    # unverified, and we say so in signals.tls.
-                    if re.search(r"(?i)certificate|SSL", failure):
-                        try:
-                            r, final = _cffi_follow(url, imp, verify=False, download=download, deadline=deadline,
-                                                    headers=cond)
-                            trace("http.unverified", imp=imp, status=r.status_code, url=url)
-                            if r.status_code == 406:
-                                r, final = _cffi_follow(url, imp, HTML_ACCEPT, verify=False, deadline=deadline,
-                                                        download=download)
-                            if not refused_fingerprint(r.status_code):
-                                out["tls_unverified"] = True
-                                break
-                        except Exception as e2:              # noqa: BLE001
-                            failure = "%s: %s" % (type(e2).__name__, str(e2)[:160])
                     # a fingerprint does not fix a dead connection: one timeout is enough
                     break
                 trace("http.attempt", imp=imp, status=r.status_code, url=url)
                 if r.status_code == 406:                     # the site refuses our Accept list
                     try:
-                        r, final = _cffi_follow(url, imp, HTML_ACCEPT, download=download, deadline=deadline)
+                        r, final, fault = _cffi_follow(url, imp, HTML_ACCEPT, download=download, deadline=deadline)
                         trace("http.accept", imp=imp, status=r.status_code, url=url)
                     except Exception as _dbg_e:                        # noqa: BLE001
                         debuglog.exc("http: 406 retry", _dbg_e)
                 codes.append(r.status_code)
-                if not refused_fingerprint(r.status_code) or imp == tries[-1]:
-                    break
+                if fault or not refused_fingerprint(r.status_code) or imp == tries[-1]:
+                    break                       # behind a proxy that opens TLS the site sees none of our fingerprints
             if r is None:
                 raise RuntimeError(failure or "curl_cffi refused every impersonation")
-            if r.status_code == 304:
+            out["tls"] = fault
+            if r.status_code == 304 and not fault:           # unasked: no validator goes to who is not known
                 out.update(engine="http:curl_cffi", status=304, ct=r.headers.get("content-type", ""),
                            not_modified=True, final=final, ms=int((now() - t) * 1000))
                 return out
@@ -3148,8 +3304,8 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             out.update(engine="http:curl_cffi", status=r.status_code,
                        ct=r.headers.get("content-type", ""), body=body, path=path,
                        size=size, head=head, final=final, partial=bool(cut), cut=cut, expected=known,
-                       etag=(r.headers.get("etag") or ""),
-                       last_modified=(r.headers.get("last-modified") or ""),
+                       etag="" if fault else (r.headers.get("etag") or ""),
+                       last_modified="" if fault else (r.headers.get("last-modified") or ""),
                        disposition=intl.header_bytes(raw_header(r.headers, "content-disposition")),
                        headers=wall_headers(r.headers))
             out["ms"] = int((now() - t) * 1000)
@@ -3168,6 +3324,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             return out
         except Exception as e:                                # noqa: BLE001
             debuglog.exc("http: curl_cffi", e)
+            out["tls"] = ""
             out["error"] = str(e)[:200]
             # A dead connection is not a fingerprint problem and plain curl would wait the same
             # timeout for the same answer. A TLS-level reset is different: another stack can pass.
@@ -6088,6 +6245,25 @@ class _XlsxLate(Exception):
     """The converter's time ran out in a sheet: the rows and the sheets after it are not read."""
 
 
+def one_line(text):
+    """A cell's text on one line, a space where a line of it ended: every table that office_fast() writes is a line a row,
+    and a header of 16 columns with breaks in its cells stood on 12 lines, where a model took the wrong column. A text
+    with no break is left as it is, its indent too, which in a workbook says what belongs to what."""
+    if text.isprintable():                     # no kind of line break in it: most cells, at C's speed
+        return text
+    lines = text.splitlines()
+    return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
+
+
+def office_row(cells):
+    """A row of a Word or PowerPoint table: its cells' texts joined by " | ", each on one line. A table of one column has
+    no columns to mix up and keeps its lines: in Word it is often a frame round a text, a whole letter, whose paragraphs
+    would run together."""
+    if len(cells) == 1:
+        return cells[0].strip()
+    return " | ".join(one_line(x).strip() for x in cells)
+
+
 def _xlsx_lines(ws, until, said):
     """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
     sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
@@ -6126,6 +6302,7 @@ def _xlsx_lines(ws, until, said):
         cells = ["" if v is None else str(v) for v in row]
         if rest:
             cells[-1] = (cells[-1] + " " + rest).strip()
+        cells = [one_line(x) for x in cells]
         while cells and not cells[-1]:
             cells.pop()
         if cells:
@@ -6222,8 +6399,8 @@ def office_fast(path, sub, broke=None, until=None):
                                 blocks(box)
                     elif child.tag == w_tbl:
                         for row in Table(child, d).rows:
-                            parts.append(" | ".join("\n".join(docx_para(p, qn) for p in cell.paragraphs).strip()
-                                                    for cell in row.cells))
+                            parts.append(office_row(["\n".join(docx_para(p, qn) for p in cell.paragraphs)
+                                                     for cell in row.cells]))
                     elif child.tag == w_sdt:
                         content = child.find(qn("w:sdtContent"))
                         if content is not None:
@@ -6268,7 +6445,7 @@ def office_fast(path, sub, broke=None, until=None):
                         out.append(shape.text_frame.text)
                     if getattr(shape, "has_table", False) and shape.has_table:
                         for row in shape.table.rows:
-                            out.append(" | ".join(cell.text.strip() for cell in row.cells))
+                            out.append(office_row([cell.text for cell in row.cells]))
                     rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
                     if rid:                # a picture on the slide, where the slide has it
                         try:
@@ -11623,12 +11800,12 @@ def _fetch_image(ref, base, limit=MEDIA_LIMIT, allow_private=False, known=None):
 
 
 def fetch_pictures(refs, base, workdir, seconds=IMAGE_PHASE_SECONDS, limit=MEDIA_LIMIT,
-                   page_private=False, known=None, phase=None):
+                   page_private=False, known=None, phase=None, stranger=False):
     """{url: result} for every ref; a picture another page of this host already has comes from
     that page's folder ({"link": path}), the rest from the network in parallel.
     seconds=None (--download) waits for every picture; otherwise what is not done by then is
     {"why": "no time (N s)"}: the text comes first. N is the whole phase (`phase`), of which a
-    later round of a window has only the rest."""
+    later round of a window has only the rest. `stranger`: the page came past its certificate (no_session)."""
     out = {}
     try:
         near = pictures.siblings(os.path.join(cache_root(), "pages"), pictures.folder_prefix(host_of(base)),
@@ -11658,7 +11835,8 @@ def fetch_pictures(refs, base, workdir, seconds=IMAGE_PHASE_SECONDS, limit=MEDIA
             if stop.is_set():
                 continue
             t_img = time.monotonic()
-            res = _fetch_image(item, base, limit, page_private, known)
+            with no_session(stranger):
+                res = _fetch_image(item, base, limit, page_private, known)
             if debuglog.enabled():
                 got_ = res or {}
                 debuglog.log("picture", url="data:" if item[0].startswith("data:") else debuglog.mask_url(item[0][:300]),
@@ -11842,7 +12020,7 @@ def picture_phase(text, page_text, html, base, workdir, manifest, args, deny, kn
     # only --download comes here: every picture of the page, no time and no size limit
     t_pic = now()
     got = fetch_pictures([(u, a) for u, a, _w in want], base, workdir, seconds=None, limit=None,
-                         page_private=page_private, known=known)
+                         page_private=page_private, known=known, stranger=bool(sig.get("tls")))
     budget.record("pictures", t_pic, note="--download: %d" % len(want))
     private = sum(1 for u, _a, _w in want if str((got.get(u) or {}).get("why") or "").startswith("refused"))
     if private:
@@ -11963,7 +12141,8 @@ def _window_round(workdir, manifest, url, view, start, nums, files, seconds, pha
                         "file": e.get("prev_file") or ""} for e in todo if e.get("prev_file")}
     t_pic = now()
     got = fetch_pictures([(e["url"], e.get("alt") or "") for e in todo], base, workdir,
-                         seconds=seconds, page_private=bool(host_is_private(base)), known=known, phase=phase)
+                         seconds=seconds, page_private=bool(host_is_private(base)), known=known, phase=phase,
+                         stranger=bool((manifest.get("signals") or {}).get("tls")))
     late = sum(1 for e in todo if str((got.get(e["url"]) or {}).get("why") or "").startswith("no time"))
     private = sum(1 for e in todo if str((got.get(e["url"]) or {}).get("why") or "").startswith("refused"))
     if private:
@@ -12939,6 +13118,7 @@ def read(args):
                 v_html, _ = smart_decode(body_bytes(vf), vf["ct"])
                 cover = page_meta_image(v_html)
                 if cover:
+                    note_tls(manifest, vf, "video")
                     text = "![%s](%s)\n\n%s" % (title or "cover", cover, text)
                     text, _ = picture_phase(text, "", "", vf["final"] or url, workdir, manifest, args, deny_images,
                                             page_private=bool(host_is_private(vf["final"] or url)))
@@ -13076,6 +13256,7 @@ def read(args):
     size = int(f.get("size") or len(f.get("body") or b""))
     manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"],
                            bytes=size)
+    note_tls(manifest, f)
     # the address the text was fetched from as its tier landed - the server's own answer here; the browser's page, a
     # reader's or the archive's copy may replace it below (store_final)
     manifest["_text_url"] = f["final"] or ""
@@ -13102,12 +13283,10 @@ def read(args):
         return finish(workdir, manifest, t0, args, None)
     if f.get("partial"):
         manifest["signals"]["partial"] = True      # a body that arrived before a timeout
-    if f.get("tls_unverified"):
-        manifest["signals"]["tls"] = "certificate not trusted by this machine; the page was read unverified"
     trace("http", engine=f["engine"], status=f["status"], ct=f["ct"], bytes=size,
           disk=bool(f.get("path")), final=f["final"], error=f["error"], ms=f.get("ms"),
           partial=bool(f.get("partial")), cut=f.get("cut") or "", fallback=f.get("fallback") or "",
-          tls_unverified=bool(f.get("tls_unverified")), https_upgrade=bool(f.get("scheme_upgrade")),
+          tls=f.get("tls") or "", https_upgrade=bool(f.get("scheme_upgrade")),
           expected=f.get("expected"), headers=f.get("headers") or {})
     network_fail = bool(not (f.get("body") or f.get("path")) and (f["error"] or not f["status"]))
     if network_fail:
@@ -13131,6 +13310,7 @@ def read(args):
             size = int(f.get("size") or len(f.get("body") or b""))
             manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
                                    etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            note_tls(manifest, f)
             if f.get("partial"):
                 manifest["signals"]["partial"] = True
         elif step_why:
@@ -13172,6 +13352,7 @@ def read(args):
             size = int(f.get("size") or len(f.get("body") or b""))
             manifest["url"].update(final=f["final"], http_status=f["status"], content_type=f["ct"], bytes=size,
                                    etag=f.get("etag") or "", last_modified=f.get("last_modified") or "")
+            note_tls(manifest, f)
             kind, type_conflict = detect_kind(f.get("head") or body_bytes(f, 512), f["ct"],
                                               urllib.parse.urlparse(url).path)
         elif step_why:
@@ -13428,14 +13609,17 @@ def read(args):
                 # follow. One hop, checked like any other redirect (a public page stays public).
                 hop = meta_refresh_target(html, f["final"] or url)
                 if hop and hop != (f["final"] or url) and not hop_refused(f["final"] or url, hop):
-                    nxt = fetch_page(hop, args.download, workdir)
+                    with no_session(f.get("tls")):
+                        nxt = fetch_page(hop, args.download, workdir)
                     if nxt.get("body") or nxt.get("path"):
                         trace("meta.refresh", url=hop[:120])
                         manifest["signals"]["meta_refresh"] = hop
                         manifest["chain"]["tried"].append("meta-refresh")
                         if nxt.get("anew"):
                             manifest["chain"]["tried"].append("http:without-old-cookies")
+                        nxt["tls"] = nxt.get("tls") or f.get("tls")       # who sent us here is not known: nor is the page
                         f = nxt
+                        note_tls(manifest, f)
                         # the text is the hop's now: the url: line says so, as for any redirect - it named the address
                         # asked over another page's text, another site's too
                         size = int(f.get("size") or len(f.get("body") or b""))
@@ -14301,6 +14485,7 @@ def read(args):
     # set - a meta refresh only the HTTP tier followed and its script's history.replaceState -, and its text was served
     # as its site's other page's
     manifest["_text_url"] = text_at if source == "http" else ""
+    note_tls(manifest, f, source)
     if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source

@@ -755,6 +755,9 @@ def header(manifest, view, total_lines, text_bytes):
         rows.append("url: " + final[:300] + redirected_from(asked, final, signals.get("copy_of_asked") or ""))
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
+    if signals.get("tls"):
+        # the server's certificate was not accepted and the page read all the same: who answered is not known
+        rows.append(("certificate: " + str(signals["tls"]))[:300])
     if m.get("dir"):
         # only what is on disk: a too_large answer has no page.md, a media file has its own name
         files = m.get("files") or {}
@@ -1216,7 +1219,7 @@ _FRAME_CUE = re.compile(r"e[o0]f[^\w\n]*(?:[o0]f[^\w\n]+)?%s|%s[^\w\n]*\d|is[^\w
 # what may stand before a frame line's words: a list's number, quote and list marks, a table's bar, strokes, spaces
 _FRAME_LEAD = re.compile(r"(?:\d{1,9}(?=[.) ])|[^\w\n%s])*" % _BREAKS)
 # the skill's own rows (the header's), which a fake frame line brings with it: an advice: to run, a read-page line
-_FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|files|advice|missing|improve|note"
+_FRAME_ROW = re.compile(r"(?:read[-\u2500]?page +[·|\u2500-]|(?:url|reason|certificate|files|advice|missing|improve|note"
                         r"|ignored|environment|document|screenshots|ocr|outside +the +text)\b *:|outline +\( *[l1i|]ine)")
 _BREAK_IN = re.compile("[%s]" % _BREAKS)
 # a stroke before a frame line's words: a dash or box line that is no hyphen (frame_shadow's \u2500), or two hyphens or

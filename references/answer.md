@@ -35,6 +35,7 @@ Then a row each, when there is something to say:
 |---|---|
 | `url:` | where the read ended when a redirect led elsewhere ([Redirects](#redirects-and-whose-copy-the-text-is)) |
 | `reason:` | the rule behind any status but `ok` |
+| `certificate:` | the server's certificate was not accepted and the page was read all the same (below) |
 | `files:` | the page's folder and what is in it |
 | `outside the text:` | what only `page.md` has ([What made the text](#what-made-the-text)) |
 | `ignored:` | a flag or a value that was left out, and why ([Exit code](#exit-code-and-flags-that-are-not-read-pages)) |
@@ -47,6 +48,12 @@ Then a row each, when there is something to say:
 | `improve:` | what would make this read better: a tool, or a paid reader's key |
 | `note:` | a continuation had to read the page again, so its lines may have moved ([Going on](#going-on---from)) |
 
+- `certificate: not verified: it has expired (host); the text may have been changed on the way` (`signals.tls`): a
+  public page is read past a certificate that this machine does not accept - expired, another host's, or of an issuer it
+  does not trust, as a national authority's or that of a proxy that opens TLS and whose root is not installed - but who
+  answered is then not known. Such a request carries none of the site's stored cookies, and none that it sets is kept.
+  Where the text came from the browser, a reader or the archive in the end, which get the page by themselves, the row
+  says so. A failure of the connection is never taken for the certificate's.
 - `document:` is what a document's reader says of what it left out or could not read: parts that do not unpack, a
   table cut at its caps, pictures past its limit or in a format no browser shows, its time run out, its own error
   (`signals.document_note`). `missing:` is what this machine lacks, never that.
@@ -506,6 +513,8 @@ all pages of the host.
 - An old session can keep a page shut: a wall or a sign-in met with cookies of an earlier read is asked once more
   without them (`http:without-old-cookies` or `browser:without-old-cookies` in `chain.tried`). The page opened - those
   cookies are deleted; it did not - they stay. `signals.cookies` counts what was sent and what is stored.
+- A server whose certificate was not accepted (the `certificate:` line) gets none of them, and those it sets are not
+  kept.
 - A wall's own cookies are no session: a read that ends `blocked` or `login_required` does not keep the ones it got
   there.
 - Every local engine shares that one jar - the HTTP tiers, the pictures, the headless browser (so a JavaScript login

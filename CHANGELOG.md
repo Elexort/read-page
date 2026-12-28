@@ -8,6 +8,10 @@ What each version brought, a few lines each. The story of every change is in the
   page's folder, copy it to keep it. A page is one page under its address in plain letters and with %-escapes.
 - A cookie and a reader's key go only to the host they belong to, over a redirect too. An address that carries a token
   in its `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
+- A page whose certificate is not accepted is still read, and the answer now says so in a `certificate:` line. Such a
+  server gets none of the site's cookies and leaves none. A connection that broke is asked again with the certificate
+  checked. On Windows certificates are checked under a user name outside ASCII too, and by the machine's own list of
+  authorities, a company's proxy among them.
 - A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
 - yt-dlp installed as a `.cmd` reads every video address, one with an `&` or a `%` in it too.
 - A read starts the machine's own programs alone, those of the absolute entries of `PATH`, and yt-dlp takes no settings
@@ -20,6 +24,8 @@ What each version brought, a few lines each. The story of every change is in the
   elsewhere.
 - A server that sends a little every second is cut after 10 s below 1 KB/s again, also with curl_cffi 0.17.1 and with no
   curl at all: such a page held a read for 42 s.
+- A row of a table in an Excel, Word or PowerPoint file is one line: a line break inside a cell is a space, so a header
+  of many columns stays above its figures.
 - `--setup` that could not download every OCR language says which command gets the rest.
 - A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
