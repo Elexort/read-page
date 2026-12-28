@@ -1,7 +1,7 @@
 # The wording of a cut answer: the lead's plan of the measurement
 
 What the item `cut-answer-wording` of `ROADMAP.md` changes in `SKILL.md`, and how each change is measured before the
-lead brings it to the maintainer (their word of 2026-12-05: a middle gap with `EOF` under it is called a cut; how the
+lead brings it to the developer (their word of 2026-12-05: a middle gap with `EOF` under it is called a cut; how the
 line above the text shows a cut-out middle is settled by the measurement).
 
 ## What the blind test showed
@@ -49,7 +49,7 @@ Each against the old wording and the new; the third also against the line above 
 
 ### Stage 1: the first counts (2026-12-10; counted by script, the pilot read by hand)
 
-Sonnet at `high`, 8 asks a cell (the answers in the maintainer's `local/cut-answer-wording/cells-sonnet`, Haiku's
+Sonnet at `high`, 8 asks a cell (the answers in the developer's `local/cut-answer-wording/cells-sonnet`, Haiku's
 first ones in `cells-haiku` beside it):
 
 | Question | A (as it is) | S (size) | C (size and cut) |
@@ -60,12 +60,12 @@ first ones in `cells-haiku` beside it):
 | `cut` | `--from` words, 7 900: 8/8 | 8/8 | 8/8 |
 
 Haiku keeps the default in `next` and in `known` under every wording, A included: the fault does not show on it. After
-a cut it searches the saved file or runs `--from`. Its run was stopped partway (1-3 asks a cell) when the maintainer
+a cut it searches the saved file or runs `--from`. Its run was stopped partway (1-3 asks a cell) when the developer
 put the item on hold; it goes on with the same cells, repeats and seed.
 
 So far: the fault of the blind test shows on Sonnet in `next`, and S and C both mend it; C keeps the raise where the
 limit is known and S loses it in 2 of 8. The answers behind the counts are still to be read (blind). On which model a
-wording is measured is decided case by case, with no rule (the maintainer, 2026-12-26); here the fault shows on Sonnet
+wording is measured is decided case by case, with no rule (the developer, 2026-12-26); here the fault shows on Sonnet
 alone, so the lead's proposal stands: the main measurement on Sonnet, and on Haiku only that nothing gets worse.
 
 ## Stage 2: real reads in the sandbox (`tools/agents/round.py`; the models as above)
@@ -75,7 +75,7 @@ the new kind of `READ_PAGE_TEST_CUT` (`ends:10137`) and under Cline's
 `middle:8000`; old and new copies of the skill, five agents a cell. Counted: the first read's `--chars`, the answers
 that came back cut, whether the fact was found and right, the calls and the tokens.
 
-## What goes to the maintainer
+## What goes to the developer
 
 The wording that measured best, beside the old one, with the counts of both stages; the line above the text only if it
 was measured.

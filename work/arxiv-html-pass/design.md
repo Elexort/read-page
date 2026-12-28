@@ -1,7 +1,7 @@
 # One pass for arXiv's HTML papers
 
 LaTeXML makes them all. The papers are the arXiv rows of `docs/sites.md`, each with what a read must give; the blind
-test that raised it is in the maintainer's `local/blind-test-2026-12-03.zip`, to be read when the item is taken up.
+test that raised it is in the developer's `local/blind-test-2026-12-03.zip`, to be read when the item is taken up.
 Measured on the saved pages before it is adopted.
 
 **The pass, before the extractors**:
@@ -12,7 +12,7 @@ Measured on the saved pages before it is adopted.
 **With it, later**: a note taken out of the title (2611.09802: `…Coding AgentsThanks`), and `span.ltx_p` read as a
 paragraph.
 
-**Open with the maintainer**: the rules for a listing, a note and `span.ltx_p` know one generator's class names; a
+**Open with the developer**: the rules for a listing, a note and `span.ltx_p` know one generator's class names; a
 thing made for one site or generator needs their word first. The lead recommends yes for arXiv, much read in research
 tasks, in a module of its own and measured.
 

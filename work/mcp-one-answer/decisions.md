@@ -1,6 +1,6 @@
 # One answer for both front ends: what is agreed, and what goes with it
 
-Agreed with the maintainer on 2026-12-27. The code is as it was before: nothing here is done yet.
+Agreed with the developer on 2026-12-27. The code is as it was before: nothing here is done yet.
 
 ## The design
 

@@ -1,13 +1,12 @@
 # read-page: the project's rules and its map
 
 read-page is a skill for AI agents: one command reads a web page or a document and answers with its text and with proof
-of what was obtained. "The maintainer" is the project's owner, whom the common rules call the user; "a user" here is
-whoever has installed the skill.
+of what was obtained. "A user" here is whoever has installed the skill.
 
 ## What is public
 
 - The repository is public: whatever lies in it, `STATE.md`, `work/` and commit messages included, anyone may read. A
-  fault that could be turned against a user is described in the maintainer's `local/` alone until it is mended; the
+  fault that could be turned against a user is described in the developer's `local/` alone until it is mended; the
   public files name its item of the roadmap and say no more.
 - A push to `dev` publishes nothing. A push to `main` is a release: users install and update the skill from it. A tag
   starts nothing. More: `docs/release.md`, `docs/ci.md`.
@@ -18,24 +17,24 @@ What the skill is:
 - **It suits everyone.** It has to work for any agent, on any system and in any shell, a weak model included. It is not
   fitted to one program or one machine.
 - **A general solution is better than a particular one.** A change for the sake of one site is avoided where it can be:
-  look for a rule that helps other pages too. Where nothing but a case of its own will do, the maintainer decides.
+  look for a rule that helps other pages too. Where nothing but a case of its own will do, the developer decides.
 - **The MCP server and the command line differ as little as can be by default**: they work alike, give the same result
-  and, where possible, use the same code. There may be differences, but each is agreed with the maintainer explicitly
+  and, where possible, use the same code. There may be differences, but each is agreed with the developer explicitly
   and written down in `docs/mcp.md`.
 - **An advice is given only where the agent or the user decides.** Where the skill can work out the one next step by
   itself, it takes that step in the same read, while the time lasts, and does not spend a turn of the model on advice.
 - **The quality of a read comes before its speed.** A speed-up that makes a read worse may be taken when it gains many
-  times more than it loses, both are measured and the maintainer agrees. A loss that the answer does not tell will not
+  times more than it loses, both are measured and the developer agrees. A loss that the answer does not tell will not
   do: the skill promises to say what it obtained.
 - **A change must not make reading worse.** If it alters what a read gives, the old code is compared with the new on the
-  saved pages (`docs/tests.md`). Where something got worse, mend it or discuss it with the maintainer.
+  saved pages (`docs/tests.md`). Where something got worse, mend it or discuss it with the developer.
 - **What `README.md` promises is kept.** Its section What it promises is the contract with the users: before you change
-  what the skill does, see that the contract holds. To change a promise is the maintainer's decision.
+  what the skill does, see that the contract holds. To change a promise is the developer's decision.
 
 How it is changed:
 - **Before a commit** run the suites that the change touches, and the lint. A full pass is for a release; after a push
   to `dev` CI runs every suite but the one that asks other people's services, for a failure there may be theirs.
-- **`main` and the maintainer's installed copy change only by the release of a version**, on the maintainer's word. What
+- **`main` and the developer's installed copy change only by the release of a version**, on the developer's word. What
   a release needs: `docs/release.md`.
 - **The skill's environment is changed through `readpage.py --setup` alone.** A setup made for a test goes into an empty
   folder (`READ_PAGE_HOME`), removed afterwards.
@@ -48,7 +47,7 @@ How it is changed:
 
 ## The map
 
-- `STATE.md`: what is in work and what waits for the maintainer. `ROADMAP.md`: planned and postponed work.
+- `STATE.md`: what is in work and what waits for the developer. `ROADMAP.md`: planned and postponed work.
   `ARCHITECTURE.md`: given with this file. `CHANGELOG.md`: a line under "Unreleased" when a user will notice a change.
   `SECURITY.md`: how a vulnerability is reported.
 - **What a user installs**: `SKILL.md`; `references/`, details for an agent that uses the skill; `README.md`, the skill

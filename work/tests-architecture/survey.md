@@ -56,6 +56,6 @@ leaks when a line between raises.
 - One rule for "green" and one list of suites, which the rest reads (`engine-architecture`, 5).
 - Old suites are moved over as they are touched. Moving all: L but mechanical, six suites, two of them over 2 400
   lines. That the tests are refactored is decided; it brings a user nothing, so how much is moved at once is settled
-  with the maintainer in the plan, after the critic.
+  with the developer in the plan, after the critic.
 - Until then: a new check goes into its subject's suite through the harness, and nothing is copied from the six old
   ones.

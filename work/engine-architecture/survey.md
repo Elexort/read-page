@@ -136,7 +136,7 @@ no plan of the whole.
   `subtitles.py`'s reader.
 - **Finding the proxy**: `small-faults`.
 - **The next step for the agent**, **lists kept by hand**: 4 and 5 above.
-- Five more touch what a read keeps and sends: the maintainer's private notes.
+- Five more touch what a read keeps and sends: the developer's private notes.
 
 ## 7. Differences that are justified
 

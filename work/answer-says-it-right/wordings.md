@@ -40,7 +40,7 @@ through the others by it too:
 - **An empty page with no script.** The advice names `--alternate`, though the read has just found that a browser cannot
   change such a page (`chain.skipped`: "no script on the page"). The mend: say that the page has no text.
 
-## Open with the maintainer
+## Open with the developer
 
 They put the talk off to this item. Both stand as an earlier lead chose them, and the lead would leave both.
 

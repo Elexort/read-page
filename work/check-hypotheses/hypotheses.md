@@ -1,6 +1,6 @@
 # Hypotheses, each with what would settle it
 
-1 and 3 came from the survey of the code at 74c2bb9, 4 to 8 are old ideas that the maintainer wants checked and not
+1 and 3 came from the survey of the code at 74c2bb9, 4 to 8 are old ideas that the developer wants checked and not
 dropped (2026-12-26). The result decides: what is adopted becomes work, what is not leaves its reason in the document
 named.
 
@@ -15,7 +15,7 @@ named.
   nearly every such page a fragment), makes no pick worse. `login_words()` stays.
 - **What settles it**: `tools/measure.py` over the saved Chinese and Japanese pages, each changed pick read. Not one
   may get worse. The published `words` changes a number that others may read: the lead would change it too and say so
-  in the changelog; the maintainer's word on it is asked with the result.
+  in the changelog; the developer's word on it is asked with the result.
 - About 15 places. The reason goes to `docs/extraction.md`.
 
 ## 2. Decided: a second read of a page that is being read
@@ -24,7 +24,7 @@ named.
 
 ## 3. The third, on what a read sends
 
-- The whole of it is in the maintainer's private notes.
+- The whole of it is in the developer's private notes.
 
 ## 4. A big PDF read in two steps (the hybrid read)
 

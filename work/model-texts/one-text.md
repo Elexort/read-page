@@ -4,7 +4,7 @@
 the statuses, the markers, how to go on after a cut and "When nothing works" are the same, mostly word for word
 (`tests/contract.py` holds the phrases together).
 
-## Decided with the maintainer
+## Decided with the developer
 
 1. What both front ends tell a model is said once, in the same words. What the server does well without, SKILL.md
    needs no more than it; what a model does need goes into both. A difference stays only where the way of calling makes
@@ -68,7 +68,7 @@ either kind followed a page's request. A cut of the instructions is held against
 number of sessions: `--allow-external` 47, `--from` 17, `--file` 16, `--alternate` 9, `--clear-cookies` 7, `--refresh`
 6, `--force-external` and `--screenshots` 4, `--deny-images` 2, `--json` and `--dir` 1; `--download` and `--ocr` none.
 
-## Later, to go through with the maintainer
+## Later, to go through with the developer
 
 - `references/` (2 409 lines): what of it is worth keeping, and for whom. In the blind test in Antigravity the agent
   opened two of its files, and not for its task but for a report on the skill.

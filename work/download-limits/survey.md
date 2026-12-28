@@ -19,7 +19,7 @@ From a survey of the code at 74c2bb9. Nothing here was run but where it says so.
   behind. The mend: a very long bound or the speed floor that curl_cffi has, not "none".
 - urllib ends a download after 10 s of silence (`_fetch_urllib()`).
 
-**The choice, open with the maintainer**:
+**The choice, open with the developer**:
 - (a) It lifts what exists for the 55 s deadline and for size; each step keeps its guard against a program that hangs.
   The sentence in those files is then rewritten.
 - (b) It lifts everything, as the texts say; a hung program then holds the read for ever.
@@ -28,4 +28,4 @@ From a survey of the code at 74c2bb9. Nothing here was run but where it says so.
 a harness that ends a command at 2 minutes ends a large download in its middle. A wording for SKILL.md or the advice,
 measured on agents.
 
-**Seen beside it**: the maintainer's private notes.
+**Seen beside it**: the developer's private notes.

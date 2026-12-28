@@ -1,7 +1,7 @@
 # What the marketer starts from
 
 Candidates that the lead noted on 2026-11-28; none is checked, and nothing here is a claim until it is measured. What
-the maintainer accepted is in `ROADMAP.md` (`marketer`, `toward-release`).
+the developer accepted is in `ROADMAP.md` (`marketer`, `toward-release`).
 
 ## Audiences
 
@@ -43,5 +43,5 @@ and the date.
 
 ## What could be counted
 
-Stars, installs, issues, mentions, the bench's numbers: the marketer proposes what to track and how, the maintainer
+Stars, installs, issues, mentions, the bench's numbers: the marketer proposes what to track and how, the developer
 decides.

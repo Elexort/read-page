@@ -2,7 +2,7 @@
 
 They wait for the answer to one question: may shared helpers go into one or two new files of `scripts/`? `readpage.py`
 is what no module may import, so each module makes its own, and a fault mended in one copy stays in the others: at
-least six cases were found. The maintainer thinks one public function or class may do. The price of a file is known:
+least six cases were found. The developer thinks one public function or class may do. The price of a file is known:
 some harnesses list every file of the skill to the agent, about 30 files for some 500 tokens.
 
 From a survey of the code at 74c2bb9. Until the answer: use the way that `ARCHITECTURE.md` names, and where a module
@@ -13,7 +13,7 @@ cannot reach it, say so in the report instead of writing a third.
 Eight `urlopen` calls: `_reader_call()`, two in the archive's `wayback()`, three in `siteapi.py` (`get_json()`,
 `tar_readme()`, `get_text()`), two in `envsetup.py`. Pictures have a client of their own (`_fetch_image()`).
 
-- What differs: gzip (two), the User-Agent (three), what is kept of a body that broke off, and what the maintainer's
+- What differs: gzip (two), the User-Agent (three), what is kept of a body that broke off, and what the developer's
   private notes name.
 - `envsetup.py`'s are meant: it runs before anything is installed. That `siteapi.py` is a pure module is meant too.
 - Proposed: one small client in a module of the standard library (one User-Agent, gzip, a broken body said) for the

@@ -1,6 +1,6 @@
 # The registry's new structure: what it starts from
 
-The two sketches, the maintainer's and the lead's, are in `ROADMAP.md`; the structure is discussed before it is made.
+The two sketches, the developer's and the lead's, are in `ROADMAP.md`; the structure is discussed before it is made.
 
 ## The registry's pages as cases of the acceptance bench
 

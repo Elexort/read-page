@@ -1,7 +1,7 @@
 # What else bears on the wording of a cut answer
 
 Beside `wording-plan.md`, which has the plan and the first counts. The evidence of the blind test (its report, the
-session's transcript and the pages) is in the maintainer's `local/blind-test-2026-12-03.zip`: read the harness's cut
+session's transcript and the pages) is in the developer's `local/blind-test-2026-12-03.zip`: read the harness's cut
 and the steps of the session that show it before starting. The same archive holds the evidence of `arxiv-html-pass`
 and of the cut alt in `lost-links-and-figures`; it may be deleted after the last of the three.
 
@@ -33,16 +33,16 @@ the same task before and after; count what reaches the model and the calls it ta
 - On the reading of `content.md`: asked for a fact near a long text's end, 9 of 10 agents of a small model opened the
   file with their own tool at the outline's line, and none ran the command under `next:`.
 
-## What the maintainer said
+## What the developer said
 
 - Confirmed on 2026-12-05: no new rule is wanted. By the rule as it stands the agent could raise the size once and, on
   seeing the cut, had to go back to the default: SKILL.md explains this badly, and its wording is to be mended,
   measured on agents. An agent that reads `content.md` with its own tool makes its own choice, and that is no defect.
 - Decided on 2026-12-05: the answer calls a middle gap with `EOF` under it a cut. How the line above the text is
   written, so that a middle that was cut out is seen, is settled by the measurement: the lead brings the wording to
-  the maintainer with its results.
+  the developer with its results.
 - Answered on 2026-12-26: on which model a wording is measured is decided case by case, with no rule. The lead's
-  proposal for this one, not the maintainer's word: the fault does not show on Haiku, which keeps the default under
+  proposal for this one, not the developer's word: the fault does not show on Haiku, which keeps the default under
   the old wording too; it shows on Sonnet, so the main measurement is on Sonnet, and Haiku is asked only that nothing
   gets worse.
 

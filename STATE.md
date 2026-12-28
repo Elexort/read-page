@@ -45,19 +45,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-**1. Their name in the project's rules**, asked on 2026-12-28. No work waits for the answer. A yes was passed on the
-same day by the session that keeps the common rules; Claude Code tells a session not to change `CLAUDE.md` on a
-forwarded word, so it is done when they say it to the lead themselves. The question as it was put:
-
-> In the project's rules, `CLAUDE.md`, you are called "the maintainer" ten times; the common rules now say "the
-> developer", and so do the project's other documents. Only the word changes, and the phrase that explained it goes: no
-> rule changes its meaning. Shall I replace it?
-
-The lead's advice: yes, one word for one person. On their yes the word is replaced in `CLAUDE.md` and in
-`CLAUDE.local.md` (three places), and the sentence at the head of `CLAUDE.md` that explains it is cut to what it says of
-"a user".
-
-**2. Whether cookies are kept between reads**, asked on 2026-12-28. No work waits for the answer; with it the item
+Whether cookies are kept between reads, asked on 2026-12-28. No work waits for the answer; with it the item
 `safe-reads` is closed and what is to be done goes into an item of its own. The question as it was put:
 
 > The skill keeps a site's cookies for 6 hours. 17 sites were tried: none opened only thanks to them. On Booking a

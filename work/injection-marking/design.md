@@ -9,7 +9,7 @@ the page's words: a marker line before it, a row of the header, `signals.to_assi
   rule, mentions of agent skills, `llms.txt` or `AGENTS.md`, was false on 11 of 20 and left out.
 - With no marker, 10 of 10 Haiku agents did neither of neon.com's two requests (the figure's record is not kept; the
   later rounds are below).
-- The design waits for the maintainer's word, and an agent test of the marker comes before it is built.
+- The design waits for the developer's word, and an agent test of the marker comes before it is built.
 
 ## What gets past the frame's blanking, as tried
 
@@ -24,7 +24,7 @@ Two channels the blanking cannot reach: a heading past the window stands in the 
 poster's PNG with their own file tool (the twelfth used `--ocr`). The longer words of `SKILL.md` were not tried on
 weaker models.
 
-## Open with the maintainer
+## Open with the developer
 
 The plan held two answers: such text is marked as the page's words and never removed (the design above), and what is
 found to be an injection is taken out whole (the idea of local classifiers, below). The lead recommends the first: a

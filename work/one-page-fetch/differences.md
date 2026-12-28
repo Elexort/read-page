@@ -20,7 +20,7 @@ their number are the same in all three. These are not:
 | a dropped connection | goes on to curl | one more try (exit codes 52, 56) | none |
 | compressed body | yes | yes | asks for none |
 
-Other differences are in the maintainer's private notes.
+Other differences are in the developer's private notes.
 
 - **Meant**: that the clients are unlike (fingerprints, machines without packages), and the one unverified try (the
   comments in `_fetch_once()`). For the other rows no comment, test or document gives a reason; each mend so far went
