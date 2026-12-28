@@ -2559,42 +2559,57 @@ try:
         check("what MuPDF says of that PDF reaches no stderr either - not the read's stderr log, not stderr with "
               "READ_PAGE_TRACE - and the trace keeps it (it was lines there, which harnesses show with the answer)",
               bool(words) and not loud, "%s | trace: %s" % (loud[:3], traced[:1]))
-        svg = os.path.join(tmpc, "broken-picture.svg")
-        with open(svg, "wb") as fh:
-            fh.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><image width="40" height="40" '
-                     b'href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ"/></svg>')
+        # an outer picture: every MuPDF leaves it out with a word and draws the rest. One cut short (a JPEG here) was
+        # left out so too up to PyMuPDF 2.2; 2.3 opens no such SVG
+        svg, broken, torn = (os.path.join(tmpc, n) for n in ("outer-picture.svg", "broken-picture.svg", "torn.svg"))
+        for path, href in ((svg, b"https://example.com/a.png"),
+                           (broken, b"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ")):
+            with open(path, "wb") as fh:
+                fh.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><image width="40" '
+                         b'height="40" href="' + href + b'"/></svg>')
+        with open(torn, "wb") as fh:
+            fh.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><g><circle cx="2')
         # the server renders it RENDERS times in one process, as it runs for hours: what MuPDF said of each render is in
         # the trace (READ_PAGE_TRACE: RP_LOG lines on the server's stderr, its log), and what MuPDF's warnings store
-        # still holds comes back after the KEPT mark - the store grew by ~270 bytes a broken SVG for as long as the
+        # still holds comes back after the KEPT mark - the store grew by ~270 bytes such an SVG for as long as the
         # server ran, nothing read it. libjpeg's own warning ("Corrupt JPEG data: ..."), which the C
         # library writes on stderr itself, no setting of PyMuPDF reaches: the server's stderr is its log
         renders = 200
         code = ("import sys, json; sys.path.insert(0, %r); import mcp_server, pymupdf; "
                 "got = [mcp_server.inline_image(%r)[1:2] for _ in range(%d)]; "
-                "sys.stderr.write(chr(10) + 'KEPT ' + json.dumps([got[0], len(set(got)), pymupdf.TOOLS.mupdf_warnings()]))"
-                % (os.path.dirname(SCRIPT), svg, renders))
+                "sys.stderr.write(chr(10) + 'KEPT ' + json.dumps([got[0], len(set(got)), pymupdf.TOOLS.mupdf_warnings()]"
+                " + [mcp_server.inline_image(p)[1] for p in (%r, %r)] + [pymupdf.TOOLS.mupdf_warnings()]))"
+                % (os.path.dirname(SCRIPT), svg, renders, broken, torn))
         child = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, timeout=120,
                                env=dict(os.environ, READ_PAGE_TRACE="1"))
         before, _, kept = child.stderr.decode("utf-8", "replace").rpartition("\nKEPT ")
         try:
-            mime, kinds, store = json.loads(kept)
+            mime, kinds, store, broken_got, torn_got, store_after = json.loads(kept)
         except ValueError:
-            mime, kinds, store = [], 0, None
+            mime, kinds, store, broken_got, torn_got, store_after = [], 0, None, "", "", None
         lines = before.splitlines()
-        traced = [x.split(" said=", 1)[1] for x in lines if x.startswith("RP_LOG event=svg.mupdf ") and " said=" in x]
+        traced = [x.split(" said=", 1)[1] for x in lines if x.startswith("RP_LOG event=svg.mupdf ") and " said=" in x
+                  and "example.com/a.png" in x]
         words = [w.strip() for w in (traced[0].split(" | ") if traced else []) if len(w.strip()) >= 12]
         loud = [x.strip() for x in lines if not x.startswith("RP_LOG") and (x.strip().startswith("MuPDF")
                                                                             or any(w in x for w in words))]
-        check("the MCP server makes an SVG with a broken picture a PNG, and what MuPDF said of it reaches neither "
+        check("the MCP server makes an SVG with an outer picture a PNG, and what MuPDF said of it reaches neither "
               "its stdout, its protocol, nor its stderr (MuPDF's errors were lines there): the trace keeps it",
               child.returncode == 0 and child.stdout == b"" and mime == ["image/png"] and bool(words) and not loud,
               "%r | %s | stderr: %s" % (child.stdout[:120], loud[:3],
                                         " / ".join(x.strip() for x in lines if x.strip())[-160:]))
         check("the MCP server empties MuPDF's warnings store after each render: %d renders of that SVG in one "
-              "process leave it empty, each render's words traced (it grew with each broken SVG for as long as the "
+              "process leave it empty, each render's words traced (it grew with each such SVG for as long as the "
               "server ran)" % renders, child.returncode == 0 and kinds == 1 and store == "" and len(traced) == renders,
               "kinds of answer %r, the store holds %s, %d renders traced" % (
                   kinds, "nothing" if store == "" else "%d lines" % len((store or "").splitlines()), len(traced)))
+        # said in the picture's place; no word of it on stdout, whichever way this PyMuPDF takes a broken picture
+        refused = "the SVG did not render ("
+        check("an SVG that does not open says so and leaves the server's stdout empty; one with a picture cut short is "
+              "a PNG or says so too (PyMuPDF 2.3 opens none)",
+              child.returncode == 0 and child.stdout == b"" and str(torn_got).startswith(refused)
+              and (broken_got == "image/png" or str(broken_got).startswith(refused)) and store_after == "",
+              "torn: %s | a cut picture: %s | %r" % (torn_got, broken_got, child.stdout[:80]))
     except ImportError:
         check.skip("MuPDF's messages", "pymupdf is not installed here")
 
