@@ -28,12 +28,15 @@ urllib, the browser and the pictures refuse such a server.
   site's handshake now and then.
 - From that host to the last hop no stored cookie and no validator goes out, not to a plain http address either, and
   what comes is kept nowhere: a jar of that request alone. Of about 2 000 saved reads (2026-12-28) none had gone past a
-  certificate that was really bad. The price is paid behind a proxy that opens TLS and whose root is not in curl_cffi's
-  own list: sites keep no session from read to read there, and a file behind a browser's step stays shut.
+  certificate that was really bad. The price is paid behind a proxy that opens TLS and whose root this machine does not have:
+  sites keep no session from read to read there, and a file behind a browser's step stays shut (EUR-Lex's PDF, read
+  behind mitmproxy).
 - The result of a fetch carries the mark (`f["tls"]`), and each place of `read()` that goes on with another answer calls
   `note_tls()`.
-- curl_cffi trusts its own list of authorities, not the machine's. On Windows it could not open that list under a path
-  outside ASCII, and every page was read unchecked: `cffi_roots()` links it under an ASCII name.
+- Whom curl_cffi trusts: its own list and, by `CURLSSLOPT_NATIVE_CA` on Windows and by libcurl's own look into
+  `/etc/ssl/certs` on Debian, the machine's; on macOS the list alone. The option costs no time and leaves the fingerprint
+  as it was. On Windows that list could not be opened under a path outside ASCII, and every page was read unchecked:
+  `cffi_roots()` links it under an ASCII name.
 
 A slow server is cut in all three (`HTTP_LOW_SPEED`), but not by the same code:
 - one that sends a little, by `above_floor()`, the skill's own floor in the loops that read a body (curl_cffi, urllib).

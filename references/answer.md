@@ -50,7 +50,7 @@ Then a row each, when there is something to say:
 
 - `certificate: not verified: it has expired (host); the text may have been changed on the way` (`signals.tls`): a
   public page is read past a certificate that this machine does not accept - expired, another host's, or of an issuer it
-  does not trust, as a national authority's or that of a company's proxy that opens TLS - but who answered is then not
+  does not trust, as a national authority's or that of a proxy that opens TLS and whose root is not installed - but who answered is then not
   known. Such a request carries none of the site's stored cookies, and none that it sets is kept. Where the text came
   from the browser, a reader or the archive in the end, the row says so: they check certificates themselves. A failure of
   the connection is never taken for the certificate's.

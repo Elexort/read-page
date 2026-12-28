@@ -10,7 +10,8 @@ What each version brought, a few lines each. The story of every change is in the
   in its `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
 - A page whose certificate is not accepted is still read, and the answer now says so in a `certificate:` line. Such a
   server gets none of the site's cookies and leaves none. A connection that broke is asked again with the certificate
-  checked. On Windows certificates are checked under a user name outside ASCII too.
+  checked. On Windows certificates are checked under a user name outside ASCII too, and by the machine's own list of
+  authorities, a company's proxy among them.
 - A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
 - yt-dlp installed as a `.cmd` reads every video address, one with an `&` or a `%` in it too.
 - A read starts the machine's own programs alone, those of the absolute entries of `PATH`, and yt-dlp takes no settings

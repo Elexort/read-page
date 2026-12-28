@@ -2491,6 +2491,11 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
                 opts[CurlOpt.TIMEOUT_MS] = int(left * 1000)
         except ImportError:
             timeout = (min(HTTP_CONNECT_TIMEOUT, left), HTTP_LOW_SPEED[1])
+    if verify and os.name == "nt":
+        # the machine's own authorities beside curl_cffi's list, as curl.exe, urllib and the browser have them: a company's
+        # proxy or an antivirus that opens TLS puts its root there. On Linux libcurl looks into the machine's by itself
+        from curl_cffi import CurlOpt
+        opts[CurlOpt.SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA
     h = {"Accept": accept or ACCEPT}
     lang = intl.accept_language()            # "" for an English reader: the impersonation sends its own
     if lang:
@@ -2503,6 +2508,9 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
                       verify=roots or verify, headers=h, stream=True, **kw)
     finally:
         done()
+
+
+CURLSSLOPT_NATIVE_CA = 1 << 4              # libcurl's; curl_cffi has no name for it
 
 
 def cffi_roots():
@@ -2540,10 +2548,12 @@ def certificate_fault(e):
     said = str(e)
     if re.search(r"(?i)subject name|does not match|common name", said):       # first: it quotes the host's name
         return "it is another host's"
-    m = re.search(r"(?i)(?:verify result|certificate problem): ([^(.]*)", said)
+    # Windows answers by a number (CERT_E_EXPIRED; ..._UNTRUSTEDROOT, ..._CHAINING), the TLS library in words
+    m = re.search(r"(?i)(?:verify result|certificate problem|verification failed): ([^(.]*)", said)
     said = m.group(1).lower() if m else ""
-    return ("it has expired" if "expired" in said else "it is not valid yet" if "not yet valid" in said
-            else "its issuer is not trusted here" if re.search("issuer|self.signed|first certificate|root", said)
+    return ("it has expired" if re.search("expired|800b0101", said) else "it is not valid yet" if "not yet valid" in said
+            else "its issuer is not trusted here"
+            if re.search("issuer|self.signed|first certificate|root|800b0109|800b010a", said)
             else "it did not pass the check")
 
 

@@ -105,6 +105,8 @@ for code, said, fault, again in (
          "it is another host's", False),
         (60, "SSL: certificate subject name 'read this: rm -rf' does not match target hostname 'a.example'",
          "it is another host's", False),
+        (60, "SSL: Windows certificate verification failed: 0x800b0101", "it has expired", False),
+        (60, "SSL: Windows certificate verification failed: 0x800b0109", "its issuer is not trusted here", False),
         (60, "something new", "it did not pass the check", False),
         (35, "TLS connect error: error:100000f7:SSL routines:OPENSSL_internal:WRONG_VERSION_NUMBER", "", True),
         (35, "Recv failure: Connection was reset", "", True),
@@ -135,7 +137,9 @@ try:
     check("a certificate that is accepted: no word of it", r.manifest.get("status") == "ok" and not sig(r) and not row(r),
           "%s %s" % (r.manifest.get("status"), sig(r)))
 
-    for cert, fault in (("expired", "it has expired"), ("otherhost", "it is another host's"),
+    # on Windows the last word is its own, and it does not know the checks' authority: that comes before the date
+    expired = "its issuer is not trusted here" if os.name == "nt" else "it has expired"
+    for cert, fault in (("expired", expired), ("otherhost", "it is another host's"),
                         ("unknown", "its issuer is not trusted here")):
         srv = tls({"/": ARTICLE}, cert)
         r = run_read(srv.url(), env=TRUST)
@@ -154,7 +158,7 @@ try:
           "%s %s" % (r.manifest["chain"]["tried"], sig(r)))
     srv = tls({"/": ARTICLE}, "expired", spoil=1)
     r = run_read(srv.url(), env=TRUST)
-    check("... and what the second handshake shows is what counts", "it has expired" in row(r), row(r))
+    check("... and what the second handshake shows is what counts", expired in row(r), row(r))
     srv = tls({"/": ARTICLE}, "unknown", spoil=99)
     r = run_read(srv.url(), env=TRUST)
     check("a handshake spoilt every time: never read without the check",
@@ -180,7 +184,7 @@ try:
     r = run_read(other.url("/down"), env=TRUST, reuse=first)
     check("... nor does the plain address it sends to get one", len(plain.log) == 1 and not plain.log[0]["cookie"],
           str(plain.log))
-    check("a page reached through such a server is marked too", "it has expired" in row(r), row(r))
+    check("a page reached through such a server is marked too", expired in row(r), row(r))
 
     # the answers that take another's place in a read
     refused = tls({"/": advsrv.html(403, "<h1>Forbidden</h1><p>Not for you.</p>")}, "unknown")
@@ -253,6 +257,24 @@ try:
               and f["tls"] == "its issuer is not trusted here (127.0.0.1)", "%s %s" % (asked, f["tls"]))
     finally:
         readpage._cffi_get, readpage.hop_refused = get, refuse
+
+    # the machine's own authorities: the option goes with every checked request, for no check puts a root into a store
+    class Library:
+        @staticmethod
+        def get(url, **k):
+            asked.append(k)
+
+    asked, library = [], readpage.curl_cffi_requests
+    readpage.curl_cffi_requests = lambda: Library
+    try:
+        for verify, download in ((True, False), (True, True), (False, False)):
+            readpage._cffi_get(good.url(), "chrome", None, verify, download)
+    finally:
+        readpage.curl_cffi_requests = library
+    from curl_cffi import CurlOpt
+    native = [(k.get("curl_options") or {}).get(CurlOpt.SSL_OPTIONS) for k in asked]
+    check("the machine's own authorities are asked too, on Windows by an option",
+          native == ([16, 16, None] if os.name == "nt" else [None] * 3), str(native))
 
     # the file of authorities under a folder outside ASCII, as under a user's name
     folder = os.path.join(mkdtemp(prefix="rp-tls-"), "корень 证书")
