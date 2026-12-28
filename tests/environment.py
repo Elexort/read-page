@@ -1312,9 +1312,9 @@ finally:
     os.environ.update(saved_lang8)
 check("OCR packs that did not all come: the problem names them, and --setup again as what gets the rest",
       len(lacked["plain"]) == 1 and lacked["plain"][0][:2] == ("ocr-langs", "language data not downloaded: jpn")
-      and lacked["plain"][0][2].startswith("readpage.py --setup again gets the rest"), str(lacked["plain"]))
+      and lacked["plain"][0][2].startswith("readpage.py --setup (run again, it gets the rest"), str(lacked["plain"]))
 check("... with the packs the user named, which a plain --setup would leave out",
-      len(lacked["named"]) == 1 and lacked["named"][0][2].startswith("readpage.py --setup --ocr-langs hin+tam again"),
+      len(lacked["named"]) == 1 and lacked["named"][0][2].startswith("readpage.py --setup --ocr-langs hin+tam (run again"),
       str(lacked["named"]))
 check("... and a name that is no pack's is not promised to come: its fix is the pack's own name",
       len(lacked["no pack"]) == 1 and "Bad Name" in lacked["no pack"][0][1] and "own name" in lacked["no pack"][0][2]

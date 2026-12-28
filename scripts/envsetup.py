@@ -2426,10 +2426,10 @@ class Work:
             # a plain --setup drops a named pack that is not on the disk (ocr_named): those are named again
             again = "" if set(failed) <= set(mine) else " --ocr-langs " + "+".join(x for x in named if x in pins)
             self.lack("ocr-langs", "language data not downloaded: %s" % ", ".join(failed),
-                      "readpage.py --setup%s again gets the rest (READ_PAGE_TESSDATA_URL names a mirror)" % again)
+                      "readpage.py --setup%s (run again, it gets the rest; READ_PAGE_TESSDATA_URL names a mirror)" % again)
         if unknown:
             self.lack("ocr-langs", "no language pack has this name: %s" % ", ".join(unknown),
-                      "readpage.py --setup --ocr-langs with a pack's own name: lower case, _ for a script (chi_sim)")
+                      "readpage.py --setup --ocr-langs NAME (a pack's own name: lower case, _ for a script, as chi_sim)")
         bad = failed + unknown
         self.info["ocr_langs"] = [x for x in got if x != "osd"]
         # what the user named stays named: the next plain --setup keeps it, so reads go on with it (it was dropped,
