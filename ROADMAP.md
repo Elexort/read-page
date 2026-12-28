@@ -29,16 +29,10 @@ Unreleased.
 
 ## slow-server-cut
 
-Two new releases on PyPI keep CI red since 2026-12-10. curl_cffi 0.17.1 no longer cuts a server that sends a little
-every second: a read of one takes 42 s, not 11, and answers `ok` with a partial text, not `error`. It reaches whoever
-has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
-- **The engine**: a speed floor of the skill's own in the loop that reads the body (`_cffi_get()`,
-  `_spool_curl_cffi()`), reported as `slow`, off for `--download`. Pinning CI to 0.17.0 would hide what people get.
-- **A test's race**: `tests/fixes.py` patches a name that 0.17.1 has not: force the race only where the name exists.
-- **PyMuPDF 2.3** refuses a whole SVG for one broken picture in it: `tests/formats.py` takes a picture that both
-  versions leave out, and it is decided whether the MCP server tries such an SVG again without its pictures.
-- Done when the three suites pass on the old and the new release of each library, and CI is green on every job. The
-  causes, the probes and one red that did not come back: `work/slow-server-cut/causes.md`.
+Two new releases on PyPI kept CI red since 2026-12-10, and one of them made reads worse: with curl_cffi 0.17.1 a server
+that sends a little every second held a read for 42 s. Mended, reviewed and merged into the local `dev`: the skill has a
+speed floor of its own (`above_floor()`), and the suites hold on the old and the new release of both libraries. Done
+when CI is green on every job after the push of 0.5.5; what it was red from: `work/slow-server-cut/causes.md`.
 
 ## kept-cookies
 
