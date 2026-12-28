@@ -62,9 +62,16 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-- **The list of what goes out in 0.5.5** was shown to them on 2026-12-28. They asked about one line of it: how MCP opens
-  the pages of the cache alone, when that is in the way and how else it could be. The lead answers with the options;
-  their choice may change the pin.
+- **How MCP opens files** (asked on 2026-12-28, after the list of what goes out in 0.5.5 was shown). They were told how it
+  works, by a run of both versions: a page of the server's own cache opens in both; a copy of its folder elsewhere and
+  a folder of another cache opened in 0.5.4 and do not in 0.5.5; a folder already cleaned away and a document of the
+  user's opened in neither. The options: (1) as in 0.5.5; (2) copies too, but only a page's own files of them; (3) the
+  folders that the user allows in the server's settings, for copies and for documents of their own. The lead's advice:
+  (1) in 0.5.5, and (3) as an item of its own after the release, for it alone brings something new. The question, word
+  for word: "Оставляем MCP в 0.5.5 как есть, а разрешённые папки делаем отдельной задачей после выпуска?" With a yes: an
+  item in `ROADMAP.md`, its place in the order agreed with them. With (2) or (3) in 0.5.5: a new pin, both passes again.
+- **Told to them on the same day**: the known weak places that 0.5.5 does not mend (the developer's private notes), of
+  which `browser-guard` needs their choice when it is taken up.
 
 ## Decided by the developer on 2026-12-28
 
