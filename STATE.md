@@ -17,8 +17,10 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
 - **GitHub's macOS**: its two jobs were tried again on 2026-12-28 at 10:51 UTC and got no machine (`docs/ci.md`, Reading
   a run). macOS last ran our code on 2026-12-27 at 11:30 UTC, before the merge of `safe-reads`. What stands in for it
-  under Linux: suites with the temp folder behind a link, as macOS has it: `security`, `contract`, `mcp_smoke`,
-  `channel` and `props` are green so; `statuses`, `fixes`, `formats` and `environment` are being run.
+  meanwhile: nine suites under Linux with the temp folder behind a link, as macOS has it (`security`, `contract`,
+  `mcp_smoke`, `channel`, `props`, `statuses`, `fixes`, `formats`, `environment`), on ea6ed38. All held but one check of
+  `environment`, red for the stand-in's own paths: `--setup` names the place where a link really leads, and on a Mac
+  that name holds the one the check looks for.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads` and `slow-server-cut`: both are done and merged. It goes out once its checks have passed:
@@ -63,6 +65,6 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 - **How 0.5.5 is checked on a Mac** (asked on 2026-12-28), for GitHub has too few machines and from the push on the faults
   can be read. (1) A temporary private repository under the developer's account: the Mac jobs are tried there until they
   get a machine, before anything is public; about 1.7 dollars a run of the 12 a month that a free plan includes; the
-  developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). (2) Publish once Windows
-  and Linux are green, the Mac after it: faster, but a fault of the Mac alone would reach its users. (3) Push and wait for
-  the Mac: not advised. The lead's advice: (1). Until the answer nothing is created.
+  developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). (2) Publish once
+  Windows and Linux are green, the Mac after it: faster, but a fault of the Mac alone would reach its users. (3) Push
+  and wait for the Mac: not advised. The lead's advice: (1). Until the answer nothing is created.
