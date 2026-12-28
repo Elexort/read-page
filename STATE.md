@@ -15,8 +15,10 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
-- **GitHub's macOS**: its jobs of 2026-12-27 were started again on 2026-12-28 at 10:51 UTC (`gh run view 52115171024`),
-  only to see whether there is a machine now; the code there is the old one.
+- **GitHub's macOS**: its two jobs were tried again on 2026-12-28 at 10:51 UTC and got no machine (`docs/ci.md`, Reading
+  a run). macOS last ran our code on 2026-12-27 at 11:30 UTC, before the merge of `safe-reads`. What stands in for it
+  under Linux: suites with the temp folder behind a link, as macOS has it: `security`, `contract`, `mcp_smoke`,
+  `channel` and `props` are green so; `statuses`, `fixes`, `formats` and `environment` are being run.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads` and `slow-server-cut`: both are done and merged. It goes out once its checks have passed:
@@ -58,4 +60,9 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-Nothing.
+- **How 0.5.5 is checked on a Mac** (asked on 2026-12-28), for GitHub has too few machines and from the push on the faults
+  can be read. (1) A temporary private repository under the developer's account: the Mac jobs are tried there until they
+  get a machine, before anything is public; about 1.7 dollars a run of the 12 a month that a free plan includes; the
+  developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). (2) Publish once Windows
+  and Linux are green, the Mac after it: faster, but a fault of the Mac alone would reach its users. (3) Push and wait for
+  the Mac: not advised. The lead's advice: (1). Until the answer nothing is created.

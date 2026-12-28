@@ -29,5 +29,8 @@ its `npx skills add` command from it.
 - A failed job: `gh run view <id> --log-failed`, once the whole run is done. For a finished job of a run still
   going: `gh api --allow-escape-sequences repos/<owner>/<repo>/actions/jobs/<id>/logs`. `install.yml` also leaves
   the artifacts `install-logs-*` (setup.log, setup-detail.log, setup.json, each suite's log).
-- A macOS arm64 job "cancelled" with no steps was never given a runner: run it again
-  (`gh run rerun <id> --failed`); it is not the code.
+- A macOS job "cancelled" with no steps was never given a runner: run it again (`gh run rerun <id> --failed`); it is
+  not the code. The job's annotations say so (`gh api repos/<owner>/<repo>/check-runs/<job id>/annotations`). GitHub has
+  been short of Macs since November 2026, arm64 first, and gives a job up after 15 minutes in the queue while its status
+  page is green; its staff expect more of them from January 2027 and the usual service over January and February
+  (https://github.com/orgs/community/discussions/211885). Till then a run may take several tries, hours apart.
