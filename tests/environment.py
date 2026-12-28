@@ -1153,6 +1153,7 @@ def no_write(path, mode="r", *a, **k):                 # a read-only folder: not
 
 import builtins                                          # noqa: E402
 builtins.open = no_write
+home_before = os.environ.get("READ_PAGE_HOME")
 os.environ["READ_PAGE_HOME"] = ro
 buf = io.StringIO()
 try:
@@ -1161,6 +1162,8 @@ try:
 finally:
     builtins.open = real_open
     os.environ.pop("READ_PAGE_HOME", None)
+    if home_before is not None:              # the checks below look there for a uv (uv_here)
+        os.environ["READ_PAGE_HOME"] = home_before
 check("--setup in a folder it cannot write to says so at once, and exits 1",
       rc_ro == 1 and "cannot write to" in buf.getvalue(), buf.getvalue().replace("\n", " | ")[:140])
 
