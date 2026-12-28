@@ -43,7 +43,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
    (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
    push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
    names main's commit after the last commit of `dev`: that one is to say "0.5.5: closes vulnerabilities, please
-   update". With CI green the item `slow-server-cut` is closed.
+   update". The pin bears the date 2026-12-28 in `SKILL.md` and `CHANGELOG.md`: if it goes out on another day, that
+   commit corrects both. With CI green the item `slow-server-cut` is closed.
 2. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
    the private folders that go with the release too; a line in `docs/release.md` on the order that a version about
    safety takes; then **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
@@ -57,6 +58,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 - **How 0.5.5 is checked on a Mac** (asked on 2026-12-28), for GitHub has too few machines and from the push on the
   faults can be read. (1) A temporary private repository under the developer's account: the Mac jobs are tried there
   until they get a machine, before anything is public; about 1.7 dollars a run of the 12 a month that a free plan
-  includes; the developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). (2) Push
+  includes; the developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). How: the
+  pin's tree with `macos.yml` alone in `.github/workflows/`, for the other workflows start on a push too and would spend
+  that money; pushed over SSH as `dev`, then `gh run rerun <id> --failed` until a machine comes. (2) Push
   now, CI on Windows and Linux (some 40 minutes), publish, the Mac after it: faster, but a fault of the Mac alone would
   reach its users. The lead's advice: (1). Until the answer nothing is created or pushed.
