@@ -281,9 +281,6 @@ try:
     if os.name == "nt":
         for name in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE"):
             os.environ.pop(name, None)
-        import certifi
-        import curl_cffi.curl
-        curl_cffi.curl.DEFAULT_CACERT = certifi.where()             # it was looked up under the checks' own setting
         real, before = readpage.machine_roots(), readpage._fetch_once(good.url())
         with open(os.path.join(PEM, "root.pem"), encoding="utf-8") as fh:
             readpage._ROOTS["pem"] = real + fh.read()               # as if this Windows had it: no check changes a store
@@ -293,8 +290,30 @@ try:
               "not trusted here" in before["tls"] and f["status"] == 200 and not f["tls"] and not left
               and real.count("BEGIN CERTIFICATE") > 5, "%r %r %s %d" % (
                   before["tls"], f["tls"], left, real.count("BEGIN CERTIFICATE")))
+        os.environ["SSL_CERT_FILE"] = os.path.join(PEM, "good.pem")
+        f = readpage._fetch_once(good.url())
+        check("... beside a list that SSL_CERT_FILE names too", f["status"] == 200 and not f["tls"], f["tls"])
+        os.environ.pop("SSL_CERT_FILE")
+        import ssl
+        roots = {der for der, _f, _u in ssl.enum_certificates("ROOT")}
+        between = [der for der, _f, _u in ssl.enum_certificates("CA") if der not in roots]
+        check("an intermediate certificate of this Windows is not taken for an authority",
+              not [der for der in between if ssl.DER_cert_to_PEM_cert(der) in real], "%d of them" % len(between))
+
+        def broken():
+            raise OSError("no store")
+        kept, readpage.machine_roots = readpage.machine_roots, broken
+        path, done = readpage.cffi_roots()
+        check("a store that cannot be read leaves curl_cffi's own list", os.path.getsize(path or "") > 100000, str(path))
+        done()
+        readpage.machine_roots = kept
     else:
         check.skip("an authority that this Windows trusts is trusted", "not Windows")
+
+    gone = {"REQUESTS_CA_BUNDLE": os.path.join(PEM, "no-such.pem"), "SSL_CERT_FILE": os.path.join(PEM, "root.pem")}
+    r = run_read(good.url(), env=dict(TRUST, **gone))
+    check("a variable that names no file is passed over: certificates are checked by the next list",
+          "http:curl_cffi" in r.manifest["chain"]["tried"] and not sig(r), "%s %s" % (r.manifest["chain"]["tried"], sig(r)))
 
     # the file of authorities under a folder outside ASCII, as under a user's name
     folder = os.path.join(mkdtemp(prefix="rp-tls-"), "корень 证书")
@@ -303,6 +322,25 @@ try:
     r = run_read(good.url(), env=dict(TRUST, REQUESTS_CA_BUNDLE=os.path.join(folder, "root.pem")))
     check("the authorities' file under a name outside ASCII: certificates are checked",
           "http:curl_cffi" in r.manifest["chain"]["tried"] and not sig(r), "%s %s" % (r.manifest["chain"]["tried"], sig(r)))
+
+    # the two clients that stand in for curl_cffi, one after another: neither sends nor keeps
+    plain.routes["/jar"], plain.routes["/own"] = sets("sid=plain; Path=/"), sets("sid=real; Path=/")
+    os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
+    real_which = readpage.which
+    for client in ("http:curl", "http:urllib"):
+        if client == "http:urllib":
+            readpage.which = lambda name, *a, **k: None if name.startswith("curl") else real_which(name, *a, **k)
+        elif not real_which("curl"):
+            check.skip("no_session(): %s" % client, "no curl")
+            continue
+        readpage._fetch_once(plain.url("/own"), plain_only=True)           # outside it the client keeps what is set
+        with readpage.no_session():
+            f = readpage._fetch_once(plain.url("/jar"), plain_only=True)
+        sent = plain.log[-1]["cookie"]
+        kept = (readpage.load_cookies(plain.url()).get("sid") or {}).get("v")
+        check("no_session(): %s sends no stored cookie and keeps none" % client,
+              f["engine"] == client and f["status"] == 200 and not sent and kept == "real", "%s %r %r" % (f["engine"], sent, kept))
+    readpage.which = real_which
 finally:
     for srv in servers:
         srv.close()

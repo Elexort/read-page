@@ -1998,7 +1998,8 @@ _STRANGER = threading.local()
 @contextlib.contextmanager
 def no_session(on=True):
     """While it lasts (if `on`), this thread's requests take no stored cookie along and keep none they get: for an address
-    named by a server whose certificate was not accepted (signals.tls), which may name one where it listens itself."""
+    named by a server whose certificate was not accepted (signals.tls), which may name one where it listens itself.
+    From hop to hop of one request curl_cffi alone still carries what was set: plain curl and urllib have only the jar."""
     before, _STRANGER.on = getattr(_STRANGER, "on", False), bool(on) or getattr(_STRANGER, "on", False)
     try:
         yield
@@ -2523,11 +2524,11 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
 
 
 def machine_roots():
-    """The authorities that this Windows trusts for a server, as PEM, read once: those urllib takes
-    (ssl.create_default_context()), listed without loading them."""
+    """The root authorities that this Windows trusts for a server, as PEM, read once. Not its store "CA": that holds
+    intermediates, which Windows trusts through a root alone, while libcurl takes whatever its list holds for a root."""
     if "pem" not in _ROOTS:
         import ssl
-        ders = {der for store in ("ROOT", "CA") for der, form, use in ssl.enum_certificates(store)
+        ders = {der for der, form, use in ssl.enum_certificates("ROOT")
                 if form == "x509_asn" and (use is True or SERVER_AUTH in use)}
         _ROOTS["pem"] = "".join(ssl.DER_cert_to_PEM_cert(der) for der in ders)
     return _ROOTS["pem"]
@@ -2538,36 +2539,47 @@ SERVER_AUTH = "1.3.6.1.5.5.7.3.1"           # the use "a server's certificate" i
 
 
 def cffi_roots():
-    """(the file of authorities to give curl_cffi, None for its own; done(), which removes it). Needed on Windows alone:
-    - curl_cffi has its own list there and not the machine's, where a company's proxy or an antivirus that opens TLS has
-      its root, and where curl.exe, urllib and the browser look. The two are put together, but a list the user named is
-      taken alone. Not by libcurl's CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate
-      names, outside the read's clock (16 s for one that hangs) and past hop_refused().
+    """(the file of authorities to give curl_cffi, None for its own choice; done(), which removes what was made).
+    A list named by REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE is taken alone, as requests and curl take it; one that
+    SSL_CERT_FILE names stands for curl_cffi's own. A variable that names no file is passed over: curl_cffi would take
+    it, and check nothing (curl's error 77). On Windows a list is made for each request:
+    - curl_cffi does not look at the machine's authorities there, where a company's proxy or an antivirus that opens TLS
+      has its root, and where curl.exe, urllib and the browser look: they are added. Not by libcurl's
+      CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate names, outside the read's
+      clock (16 s for one that hangs) and past hop_refused().
     - It opens the file by a narrow path and is handed one in UTF-8 when Python is in UTF-8 mode, as a read is: under a
-      user name outside ASCII no list was found (curl's error 77) and no certificate could be checked."""
-    none = None, lambda: None
-    if os.name != "nt":
-        return none
-    from curl_cffi import curl as cc
-    named = [os.environ.get(x) for x in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE")]
-    own = named[0] or named[1] or getattr(cc, "DEFAULT_CACERT", "") or ""
-    root = ascii_stage_root()
-    if not os.path.isfile(own) or not root or any(named) and own.isascii():
-        return none
+      user name outside ASCII no list was found and no certificate could be checked."""
+    names = [os.environ.get(x) or "" for x in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE")]
+    files = [x if os.path.isfile(x) else "" for x in names]
+    alone = files[0] or files[1]
+    try:
+        import certifi                              # curl_cffi needs it: its own list
+        own = alone or files[2] or certifi.where()
+    except Exception as e:                                     # noqa: BLE001
+        debuglog.exc("http: curl_cffi's list", e)
+        return None, lambda: None
+    as_is = (own if names != files else None), lambda: None
+    root = ascii_stage_root() if os.name == "nt" else ""
+    if not root or alone and own.isascii():
+        return as_is
+    pem = ""
+    if not alone:
+        try:
+            pem = machine_roots()
+        except Exception as e:                                 # noqa: BLE001
+            debuglog.exc("http: the machine's authorities", e)
     stage = os.path.join(root, os.urandom(6).hex())
     try:
         with open(own, encoding="utf-8", errors="replace") as fh:
-            pem = fh.read()
-        if not any(named):
-            pem += "\n" + machine_roots()
+            pem = fh.read() + "\n" + pem
         prune_stages(root)
         os.mkdir(stage, 0o700)
         with open(os.path.join(stage, "roots.pem"), "w", encoding="utf-8") as fh:
             fh.write(pem)
     except Exception as e:                                     # noqa: BLE001
-        debuglog.exc("http: the machine's authorities", e)
+        debuglog.exc("http: the list of authorities", e)
         _rmtree_own(stage)
-        return none
+        return as_is
     return os.path.join(stage, "roots.pem"), lambda: _rmtree_own(stage)
 
 
