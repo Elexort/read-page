@@ -6,11 +6,15 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress**: the acceptance bench on the new candidate, 08a92cb, run by the lead in two parts at once: the logs
-  `bench2-bench.log` and `bench2-holdout.log` in `local/release-0.5.5/`. It stood at 71 of 71 before the last mends.
-- **The two mends made just before the pin** are merged (2026-12-28): a row of an office file's table is one line, and
-  what a page gets whose certificate is not accepted (`docs/fetching.md`). Checked: 17 suites under WSL (3.13 and 3.9),
-  `channel` and `formats` on Windows, two rounds of review; the last small change (`office_row()`) by `formats` alone.
+- **In progress, since 2026-12-28, 12:55 UTC**: 0.5.5 is pinned on the local `dev`, a861e2e, and the lead runs both full
+  passes on that tree: Windows (three groups of suites at once, then `formats` alone: `pass-win-*` in
+  `local/release-0.5.5/`) and WSL, Python 3.9 (`pass-wsl39` there). A timing check that fails is run again alone. No other
+  heavy work on the machine meanwhile.
+- **The bench on the last candidate**, 08a92cb (the pin's `scripts/` but for the version): 71 of 71, one case on its
+  second try, for the site walled this machine and Jina failed that once. Two handshakes broke and were asked again
+  with the check on; no read went past a certificate. A cached read takes 0.6 s, as in 0.5.4.
+- **The two mends made just before the pin** are merged: a row of an office file's table is one line, and what a page
+  gets whose certificate is not accepted (`docs/fetching.md`).
 - **On Windows, 68c0c45** (2026-12-28, the machine's filter off for 127.0.0.1): `timeouts`, `browser_live`, `fixes`,
   `security`, `channel` and `formats` green, so what was red there with `slow-server-cut` was the filter's doing.
   `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.
@@ -40,13 +44,14 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The bench's result**: a case that fails is read again, and with the installed 0.5.4.
-2. **The release of 0.5.5**, by `docs/release.md` but for the order: the pin on the local `dev`, both full passes on the
-   pinned tree (Windows, and Python 3.9 under WSL) with nothing else heavy on the machine, for another project's suites
-   run on it now and then; then the push, CI and the release follow close upon one another, for from the push on the
-   faults can be read. If CI is red then, or macOS gets no machine, it is settled with the developer at once what to do.
-   With CI green the item `slow-server-cut` is closed.
-3. **`kept-cookies`**, right after the release: the developer said yes to its rule on 2026-12-28.
+1. **The passes' result**, then the check on a Mac as the developer decides (Waits for the developer).
+2. **The list of what goes out** to the developer (Owed to the developer), and their word that it goes.
+3. **The release of 0.5.5**, by `docs/release.md` from its point 5 on: the leak scan, the push, CI, the release and the tag
+   follow close upon one another, for from the push on the faults can be read. If CI is red then, it is settled with the
+   developer at once what to do. With CI green the item `slow-server-cut` is closed.
+4. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and the
+   private folders that go with the release too; a line in `docs/release.md` on the order that a version about safety
+   takes; then **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
 
 ## Owed to the developer
 
