@@ -276,8 +276,9 @@ def cmd_report(a):
     print("clients that refused the proxy's certificate: %s" % (
         ", ".join("%s x%d" % kv for kv in sorted(refused.items())) or "none"))
     for host, n in sorted(refused.items()):
-        # the read's own library (curl_cffi) has CA bundle of its own - on Windows and Linux the system's store is looked
-        # into as well - and falls back to an unverified retry for a public page; an installer that refuses the certificate is what this job is for
+        # the read's own library (curl_cffi) has a CA bundle of its own - on Windows and Linux the system's store is
+        # looked into as well - and falls back to an unverified retry for a public page; an installer that refuses the
+        # certificate is what this job is for
         if host and host not in ("example.com", "www.example.com"):
             bad.append("a client refused the certificate for %s (x%d): it does not use the system's store" % (host, n))
     if errors:

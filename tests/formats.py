@@ -1880,6 +1880,7 @@ try:
     # model took the next column's figures)
     head = ["Period", "Petroleum\nLiquids", "Other \r\n\n Gas\n", "Hydro\vPower"]
     want = "Period | Petroleum Liquids | Other Gas | Hydro Power"
+    letter = "Dear reader,\nthe goods have come."
     tmpl = mkdtemp(prefix="rp-lines-")
 
     def in_docx(p):
@@ -1888,6 +1889,8 @@ try:
         for cell, text in zip(d.add_table(rows=1, cols=4).rows[0].cells, head):
             cell.text = text.replace("\r", "").replace("\v", "\n")        # python-docx writes a break for each
         d.tables[0].rows[0].cells[0].add_paragraph("")                   # and a paragraph of its own
+        d.add_table(rows=1, cols=1).cell(0, 0).text = letter.split("\n")[0]
+        d.tables[1].cell(0, 0).add_paragraph(letter.split("\n")[1])
         d.save(p)
 
     def in_xlsx(p):
@@ -1901,9 +1904,11 @@ try:
         from pptx import Presentation
         from pptx.util import Inches
         pr = Presentation()
-        t = pr.slides.add_slide(pr.slide_layouts[6]).shapes.add_table(1, 4, Inches(1), Inches(1), Inches(6), Inches(1))
+        shapes = pr.slides.add_slide(pr.slide_layouts[6]).shapes
+        t = shapes.add_table(1, 4, Inches(1), Inches(1), Inches(6), Inches(1))
         for i, text in enumerate(head):
             t.table.cell(0, i).text = text.replace("\r", "")
+        shapes.add_table(1, 1, Inches(1), Inches(3), Inches(6), Inches(1)).table.cell(0, 0).text = letter
         pr.save(p)
 
     for sub, make in (("docx", in_docx), ("xlsx", in_xlsx), ("pptx", in_pptx)):
@@ -1918,6 +1923,9 @@ try:
         if sub == "xlsx":
             check("... a cell without one keeps its indent, and one of breaks alone is empty",
                   got[-1] == "   Coal, its indent kept | 1", repr(got[-1]))
+        else:
+            check("... a table of one column, a frame round a text, keeps its lines", letter in "\n".join(got),
+                  repr(got[-4:]))
 
     # ------------------------------------------------ a plain archive: its files and their text
     tmpz = mkdtemp(prefix="rp-zip-")

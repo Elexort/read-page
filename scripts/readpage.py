@@ -6255,6 +6255,15 @@ def one_line(text):
     return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
 
 
+def office_row(cells):
+    """A row of a Word or PowerPoint table: its cells' texts joined by " | ", each on one line. A table of one column has
+    no columns to mix up and keeps its lines: in Word it is often a frame round a text, a whole letter, whose paragraphs
+    would run together."""
+    if len(cells) == 1:
+        return cells[0].strip()
+    return " | ".join(one_line(x).strip() for x in cells)
+
+
 def _xlsx_lines(ws, until, said):
     """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
     sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
@@ -6390,8 +6399,8 @@ def office_fast(path, sub, broke=None, until=None):
                                 blocks(box)
                     elif child.tag == w_tbl:
                         for row in Table(child, d).rows:
-                            parts.append(" | ".join(one_line("\n".join(docx_para(p, qn) for p in cell.paragraphs))
-                                                    .strip() for cell in row.cells))
+                            parts.append(office_row(["\n".join(docx_para(p, qn) for p in cell.paragraphs)
+                                                     for cell in row.cells]))
                     elif child.tag == w_sdt:
                         content = child.find(qn("w:sdtContent"))
                         if content is not None:
@@ -6436,7 +6445,7 @@ def office_fast(path, sub, broke=None, until=None):
                         out.append(shape.text_frame.text)
                     if getattr(shape, "has_table", False) and shape.has_table:
                         for row in shape.table.rows:
-                            out.append(" | ".join(one_line(cell.text).strip() for cell in row.cells))
+                            out.append(office_row([cell.text for cell in row.cells]))
                     rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
                     if rid:                # a picture on the slide, where the slide has it
                         try:

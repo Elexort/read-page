@@ -114,7 +114,8 @@ file and a Strict OOXML package are read as the plain kind. When these readers g
   sheets have the converter's 10 s (none with `--download`): where the time runs out, the note names the sheet and the
   row, and what came before stands.
 
-In a table of any of the three a row is one line: a line break inside a cell is a space.
+In a table of any of the three a row is one line: a line break inside a cell is a space. A Word or PowerPoint table of
+one column, which is a frame round a text, keeps its lines.
 
 ## EPUB, ODT, ODS, ODP, RTF: the skill's own readers
 

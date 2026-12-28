@@ -269,8 +269,8 @@ table: in the bare form a `|` in a cell is not escaped, and one sheet is a table
 - **Open with the developer**: the form. They expect one everywhere, and want it thought through and discussed first.
 - **First the measurement**: how a small model reads each form a table can take, wide sheets among them, and what each
   costs in tokens.
-- Escaping `|` needs no choice. Judged by the measurement, and by `tests/formats.py`. The
-  places, the lead's proposal and its costs: `work/table-form/survey.md`.
+- Escaping `|` needs no choice. Judged by the measurement, and by `tests/formats.py`. The places, the lead's proposal
+  and its costs: `work/table-form/survey.md`.
 
 ## download-limits
 
