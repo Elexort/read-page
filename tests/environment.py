@@ -119,9 +119,12 @@ def compiled():
 pyc_before = compiled()
 c = caps(base)
 env = c.get("env") or {}
+# by the folders' real paths: a framework build of Python (python.org's for macOS) names itself by the real path of its
+# folder, and macOS's temp folder stands behind a link
 check("a run goes on under the environment's Python", env.get("used") is True
-      and os.path.normcase(os.path.dirname(env.get("python") or "")) == os.path.normcase(bindir),
-      "%s %s" % (env.get("python"), c.get("error", "")))
+      and os.path.normcase(os.path.realpath(os.path.dirname(env.get("python") or "")))
+      == os.path.normcase(os.path.realpath(bindir)),
+      "%s %s %s" % (env.get("used"), env.get("python"), c.get("error", "")))
 check("its programs come first on PATH", os.path.normcase(os.path.dirname((c.get("cli") or {}).get("yt-dlp") or ""))
       == os.path.normcase(bindir), str((c.get("cli") or {}).get("yt-dlp")))
 check("no compiled module lands beside the skill's scripts", compiled() == pyc_before,

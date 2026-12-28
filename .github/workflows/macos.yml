@@ -115,6 +115,11 @@ jobs:
         shell: bash
         run: python -X utf8 tests/setup_audit.py
 
+      - name: the skill's own environment (a fake one; --setup offline and while another runs)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python -X utf8 tests/environment.py
+
       - name: office fixtures (docx/xlsx/pptx)
         if: ${{ !cancelled() }}
         shell: bash
