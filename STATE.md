@@ -6,13 +6,11 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress**: the lead accepts the mends of two old faults that the checks before 0.5.5 met (the branch
-  `tls-and-cells`, its worktree of the same name; brief, state and the second review in `local/tls-and-cells/`): a line
-  break inside a table's cell, and one that the lead's private notes name. The worker is done, its report read, the diff
-  of `scripts/` too. The lead's own addition lies uncommitted in that worktree: a Word or PowerPoint table of one column
-  keeps its lines (`office_row()`). Left: `formats` green on it (Windows, being run), the commit, the merge into the
-  local `dev`, the lines for `ARCHITECTURE.md` and `docs/adding.md`, EIA's row in `docs/sites.md` (read right on the
-  branch), the worktree and the branch removed.
+- **In progress**: the acceptance bench on the new candidate, 08a92cb, run by the lead in two parts at once: the logs
+  `bench2-bench.log` and `bench2-holdout.log` in `local/release-0.5.5/`. It stood at 71 of 71 before the last mends.
+- **The two mends made just before the pin** are merged (2026-12-28): a row of an office file's table is one line, and
+  what a page gets whose certificate is not accepted (`docs/fetching.md`). Checked: 17 suites under WSL (3.13 and 3.9),
+  `channel` and `formats` on Windows, two rounds of review; the last small change (`office_row()`) by `formats` alone.
 - **On Windows, 68c0c45** (2026-12-28, the machine's filter off for 127.0.0.1): `timeouts`, `browser_live`, `fixes`,
   `security`, `channel` and `formats` green, so what was red there with `slow-server-cut` was the filter's doing.
   `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.
@@ -26,9 +24,9 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   that name holds the one the check looks for.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
-- **0.5.5** is `safe-reads` and `slow-server-cut`: both are done and merged. It goes out once its checks have passed:
-  the developer has given their word (2026-12-27). What was planned for it before is 0.5.6 and stays on hold
-  (`ROADMAP.md`, The versions).
+- **0.5.5** is `safe-reads`, `slow-server-cut` and the two mends: all are done and merged. It goes out once its checks
+  have passed: the developer has given their word (2026-12-27; they were told of the two mends on 2026-12-28). What was
+  planned for it before is 0.5.6 and stays on hold (`ROADMAP.md`, The versions).
 - **The local `dev` is ahead of `origin/dev` and is not pushed until 0.5.5 is ready to go out**, documents included:
   since the merge of `safe-reads` its diff shows what is wrong in the version people have.
 - **The code**: accepted. The last full passes were on 25f1be7, before `slow-server-cut`: 22 of 23 suites on Windows
@@ -42,8 +40,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **Accept both mends**: merge them into the local `dev`, then the bench once more on the new candidate, for they touch
-   how a page is fetched. EIA's workbook is read again and its row in `docs/sites.md` changed.
+1. **The bench's result**: a case that fails is read again, and with the installed 0.5.4.
 2. **The release of 0.5.5**, by `docs/release.md` but for the order: the pin on the local `dev`, both full passes on the
    pinned tree (Windows, and Python 3.9 under WSL) with nothing else heavy on the machine, for another project's suites
    run on it now and then; then the push, CI and the release follow close upon one another, for from the push on the
