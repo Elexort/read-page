@@ -2591,19 +2591,21 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
         return r, cur
 
 
-def above_floor(chunks, download, state, clock=time.monotonic):
+def above_floor(chunks, download, state, length=0, clock=time.monotonic):
     """A body's chunks as they come, for every loop that reads one, until the server is under the speed floor
-    (HTTP_LOW_SPEED): then state["cut"] is "slow" and no more is asked. --download has no floor.
+    (HTTP_LOW_SPEED): then state["cut"] is "slow" and no more is asked. `length`: the body's Content-Length, 0 when not
+    known. --download has no floor.
 
     A silent server gives this loop no turn: the client's own bound ends it (libcurl's floor, a socket's timeout).
     - The rule is libcurl's, so that no server is cut which libcurl would have let through: the speed is that of the
-      last 5 s, and it has to stay low for 10 s in a row. A plain "10 KB in 10 s" would cut one that sends 6 KB, then
-      rests 8 s.
+      last 5 s, and it has to stay low for 10 s in a row; libcurl looks once a second, hence the second more. A plain
+      "10 KB in 10 s" would cut one that sends 6 KB, then rests 8 s.
     - The bytes are counted as the loop gets them, decoded, where libcurl counts them on the wire: a client does not
-      tell those of a transfer under way. Decoded they are more, so the mistake is to let a server through; and a
-      decoder may hold a block for seconds, so the chunk that ends a slow stretch is counted before it is judged.
+      tell those of a transfer under way. Decoded they are more, so the mistake is to let a server through.
     - The clock runs only while the server is waited for: the time a slow disk holds a chunk is not the server's.
-    - A cut waits for one chunk more: a body whose last chunk came late is whole, not cut."""
+    - A cut waits for one more chunk that is slow itself: a server that is fast again (it had rested, or a decoder held
+      a block) goes on, and a body that ends there is whole. One that holds `length` bytes is whole too; of a
+      compressed one, or one of no known length, that cannot be told."""
     if download:
         yield from chunks
         return
@@ -2617,10 +2619,11 @@ def above_floor(chunks, download, state, clock=time.monotonic):
         chunk = next(chunks, None)
         if chunk is None:
             return
-        waited += clock() - t
-        got += len(chunk)
-        held += len(chunk)
-        recent.append((waited, len(chunk)))
+        wait, n = clock() - t, len(chunk)
+        waited += wait
+        got += n
+        held += n
+        recent.append((waited, n))
         while held - recent[0][1] >= enough:
             held -= recent.popleft()[1]
         if held >= enough:
@@ -2629,13 +2632,13 @@ def above_floor(chunks, download, state, clock=time.monotonic):
         elif got >= rate * waited:                 # the first seconds: the speed since the start
             fast = got / rate
         yield chunk
-        if late:
+        if late and n < rate * wait and got != length:
             state["cut"] = "slow"
             return
-        late = waited - fast >= patience
+        late = waited - fast >= patience + 1
 
 
-def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
+def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None, length=0):
     """Turn a streamed curl_cffi response into (bytes|b"", path, size, head, cut), honouring the cap.
 
     `cut` says why the transfer ended early, "" when it did not: "slow" (the server stopped
@@ -2650,7 +2653,7 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
     def gen():
         nonlocal got, cut
         try:
-            for chunk in above_floor(r.iter_content(65536), download, st):
+            for chunk in above_floor(r.iter_content(65536), download, st, length):
                 if not chunk:
                     continue
                 if limit is not None and got + len(chunk) > limit:
@@ -3011,7 +3014,8 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             got = 0
             read = getattr(r, "read1", None) or r.read
             try:
-                for chunk in above_floor(iter(lambda: read(65536), b""), download, state):
+                for chunk in above_floor(iter(lambda: read(65536), b""), download, state,
+                                         int(expected) if expected.isdigit() else 0):
                     if limit is not None and got + len(chunk) > limit:
                         return
                     got += len(chunk)
@@ -3130,7 +3134,7 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                     out["error"] = why
                     out["final"] = final
                     return out
-            body, path, size, head, cut = _spool_curl_cffi(r, limit, download, spool_dir, deadline)
+            body, path, size, head, cut = _spool_curl_cffi(r, limit, download, spool_dir, deadline, known)
             try:
                 r.close()                   # a cut transfer leaves the connection open
             except Exception:                            # noqa: BLE001

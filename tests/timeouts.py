@@ -103,7 +103,7 @@ class SlowArchive(Slow):
             pass
 
 
-def arrivals(mod, sends, hold=0.0, download=False):
+def arrivals(mod, sends, hold=0.0, download=False, length=0):
     """What readpage.above_floor() makes of a body that comes as `sends`, [(seconds since the last one, bytes)], on a
     clock of its own; the loop holds each chunk for `hold` s. Returns (its cut, the seconds till then, chunks taken)."""
     clock, state, taken = [0.0], {"cut": ""}, 0
@@ -113,7 +113,7 @@ def arrivals(mod, sends, hold=0.0, download=False):
             clock[0] += wait
             yield b"x" * n
 
-    for _chunk in mod.above_floor(body(), download, state, clock=lambda: clock[0]):
+    for _chunk in mod.above_floor(body(), download, state, length, clock=lambda: clock[0]):
         taken += 1
         clock[0] += hold
     return state["cut"], round(clock[0], 1), taken
@@ -232,8 +232,6 @@ try:
     sig = r.manifest.get("signals") or {}
     check("a trickle (22 bytes a second for 150 s) ends within 25 s", dt < 25 and sig.get("partial") is True,
           "%.1f s, partial=%s, %s" % (dt, sig.get("partial"), r.manifest.get("status")))
-    check("... as an error: the server was cut as slow, not by the read's time", r.manifest.get("status") == "error",
-          "%s: %s" % (r.manifest.get("status"), sig.get("status_reason")))
     r, dt = timed(run_read, s.public.url("/stall"))
     sig = r.manifest.get("signals") or {}
     check("a stall after half a page ends within 20 s, the half is kept",
@@ -243,25 +241,35 @@ try:
     # the floor is the skill's own, in the loop that reads a body: curl_cffi 0.17.1 starts libcurl's anew with each
     # chunk read, and urllib has none
     mod = module()
-    no_curl = mod.caps()
-    no_curl["libs"]["curl_cffi"] = False
-    mod.caps, real_which = (lambda: no_curl), mod.which
-    mod.which = lambda name: None if "curl" in str(name) else real_which(name)
-    f, dt = timed(mod._fetch_once, s.public.url("/trickle"), workdir=mkdtemp(prefix="rp-floor-"),
-                  deadline=time.time() + 30)
-    check("the same trickle through urllib is cut as slow, what came is kept",
-          f.get("engine") == "http:urllib" and f.get("cut") == "slow" and f.get("partial") is True
-          and b"drip" in (f.get("body") or b"") and dt < 20,
-          "%.1f s, %s, cut=%r, %d bytes" % (dt, f.get("engine"), f.get("cut"), f.get("size") or 0))
+    for urllib_alone in (False, True):
+        if urllib_alone:
+            no_curl = mod.caps()
+            no_curl["libs"]["curl_cffi"] = False
+            mod.caps, real_which = (lambda: no_curl), mod.which
+            mod.which = lambda name: None if "curl" in str(name) else real_which(name)
+        f, dt = timed(mod._fetch_once, s.public.url("/trickle"), workdir=mkdtemp(prefix="rp-floor-"),
+                      deadline=time.time() + 30)
+        check("the trickle through %s is cut as slow, not by the step's time, and what came is kept" % (
+                  "urllib" if urllib_alone else "the first client here"),
+              (f.get("engine") == "http:urllib") is urllib_alone and f.get("cut") == "slow" and f.get("partial") is True
+              and b"drip" in (f.get("body") or b"") and dt < 20,
+              "%.1f s, %s, cut=%r, %d bytes" % (dt, f.get("engine"), f.get("cut"), f.get("size") or 0))
     for what, sends, kw, cut, till in (
-            ("22 bytes a second", [(1, 22)] * 60, {}, "slow", 13),
-            ("900 bytes a second", [(1, 900)] * 60, {}, "slow", 13),
-            ("fast, then 22 bytes a second", [(0.01, 65536)] * 50 + [(1, 22)] * 60, {}, "slow", 19),
+            ("22 bytes a second", [(1, 22)] * 60, {}, "slow", 14),
+            ("900 bytes a second", [(1, 900)] * 60, {}, "slow", 14),
+            ("fast, then 22 bytes a second", [(0.01, 65536)] * 50 + [(1, 22)] * 60, {}, "slow", 20),
             ("2 KB a second", [(1, 2048)] * 60, {}, "", None),
             ("6 KB, then 8 s of rest, again and again: libcurl lets it through", [(8, 6144)] * 8, {}, "", None),
             ("4 s of 100 bytes a second, then fast", [(1, 100)] * 4 + [(0.1, 65536)] * 50, {}, "", None),
             ("a block that a decoder held for 14 s, 2 KB/s on the wire", [(14, 28672)] * 4, {}, "", None),
-            ("a whole body whose last chunk came at 12 s", [(0, 300), (6, 300), (6, 300)], {}, "", None),
+            # each of these three holds one condition of the floor: taken out, that case is cut
+            ("6 KB, 15.5 s of nothing much, 6 KB: libcurl looks once a second",
+             [(0, 6144)] + [(0.5, 9)] * 31 + [(0.1, 6144)], {}, "", None),
+            ("16.5 s of nothing much, then fast in small pieces",
+             [(0, 6144)] + [(5.5, 9)] * 3 + [(0.001, 1448)] * 40, {}, "", None),
+            ("a whole body of 14 slow parts, by its length", [(0, 75)] + [(1, 75)] * 13, {"length": 1050}, "", None),
+            ("a whole body whose last chunk came at 12 s, its length unknown",
+             [(0, 300), (6, 300), (6, 300)], {}, "", None),
             ("a fast server and a disk that holds each chunk for 3 s", [(0.01, 2048)] * 20, {"hold": 3}, "", None),
             ("22 bytes a second on --download", [(1, 22)] * 60, {"download": True}, "", None)):
         got = arrivals(mod, sends, **kw)

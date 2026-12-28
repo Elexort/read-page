@@ -490,10 +490,10 @@ One policy for the CLI and MCP.
   reader's text, the OCR pages that finished. `--download` has no deadline, but a transfer through the `curl` program
   (no `curl_cffi`, an internal host, every fingerprint refused) still ends at 120 s, one through Python's own urllib
   at 10 s of silence, and yt-dlp, OCR, the browser, the readers and the archive keep their own bounds.
-- Each step keeps its own bound inside the 55 s: HTTP until 14 s before the deadline (a server below 1 KB/s for 10 s in
-  a row, or silent for 10 s, is cut, `partial`, whichever client asks; never on `--download`); a site's API 10 s; the browser 25 s, its page's load 20 s of it, one browser; the
-  readers 20 s, 12 s each; the archive 20 s; converters 10 s; OCR 30 s for 3 pages at once; the pictures 6 s, the
-  text's first. The last 6 s are always kept for the pictures and the answer.
+- Each step keeps its own bound inside the 55 s: HTTP until 14 s before the deadline (a server below 1 KB/s for 10 s
+  in a row is cut, `partial`, whichever client asks; not on `--download`); a site's API 10 s; the browser 25 s, its
+  page's load 20 s of it, one browser; the readers 20 s, 12 s each; the archive 20 s; converters 10 s; OCR 30 s for 3
+  pages at once; the pictures 6 s, the text's first. The last 6 s are always kept for the pictures and the answer.
 
 ## Cookies
 
