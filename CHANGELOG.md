@@ -4,32 +4,25 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
-- A read writes and deletes files only in its own folder of the cache. `--dir` is gone: the `files:` line names the
-  page's folder, copy it to keep it. A page is one page under its address in plain letters and with %-escapes.
-- A cookie and a reader's key go only to the host they belong to, over a redirect too. An address that carries a token
-  in its `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
-- A page whose certificate is not accepted is still read, and the answer now says so in a `certificate:` line. Such a
-  server gets none of the site's cookies and leaves none. A connection that broke is asked again with the certificate
-  checked. On Windows certificates are checked under a user name outside ASCII too, and by the machine's own list of
-  authorities, a company's proxy among them.
-- A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
-- yt-dlp installed as a `.cmd` reads every video address, one with an `&` or a `%` in it too.
+## 0.5.5 - 2026-12-28
+
+- This version closes vulnerabilities of 0.5.4 and earlier versions: please update. They are in what a read does with
+  files, programs, cookies, keys and certificates.
+- A read writes and deletes files only in its own folder of the cache, and over MCP only a page's own files open there.
+  `--dir` is gone: the `files:` line names the page's folder, copy it to keep it.
 - A read starts the machine's own programs alone, those of the absolute entries of `PATH`, and yt-dlp takes no settings
   from the folder the agent works in.
-- For an address that may carry a secret an advice says first that `--force-external` is for a public page; the agent
-  decides whether it is one, and does not ask you.
-- Over MCP a switch sent as a word is taken for what it says: `"false"` is a no, `"true"` a yes, anything else is named
-  under `ignored:`.
-- The MCP server opens a page's own files in its folder of the cache, and no others: not a copy of that folder
-  elsewhere.
-- A server that sends a little every second is cut after 10 s below 1 KB/s again, also with curl_cffi 0.17.1 and with no
-  curl at all: such a page held a read for 42 s.
-- A row of a table in an Excel, Word or PowerPoint file is one line: a line break inside a cell is a space, so a header
-  of many columns stays above its figures.
-- `--setup` that could not download every OCR language says which command gets the rest.
-- A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
-- The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is
-  built, and what was measured, is in `docs/` on the `dev` branch.
+- A cookie and a reader's key go only to the host they belong to, over a redirect too. An address with a token in its
+  `#fragment` goes to no public reader by `--allow-external` alone, as one with a token in its query.
+- A page whose certificate is not accepted is still read, but with no cookie, and a `certificate:` line of the answer
+  says so. A connection that broke is asked again with the certificate checked. On Windows the machine's own list of
+  authorities counts too, a company's proxy among them.
+- For an address that may carry a secret the advice says when it may be sent out, and the agent decides by itself.
+- Over MCP a switch sent as a word is taken for what it says: `"false"` is a no.
+- A wall met with a site's old cookies is asked again without them, in the same read. `--clear-cookies` is gone.
+- A server that only trickles is cut after 10 s below 1 KB/s again: with curl_cffi 0.17.1 it held a read for 42 s.
+- A header of many columns in an Excel, Word or PowerPoint table stays on one line above its figures.
+- The reference files are less than half as long: they keep what a user of the skill acts on.
 
 ## 0.5.4 - 2026-12-01
 
