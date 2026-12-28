@@ -6,10 +6,13 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress, since 2026-12-28**: two old faults that the checks before 0.5.5 met are mended before the pin, by one
-  worker (Opus, `high`; the worktree `.claude/worktrees/tls-and-cells`, the branch `tls-and-cells`): a line break inside
-  a table's cell (EIA's workbook in `docs/sites.md`), and one that the lead's private notes name. The brief and the
-  worker's state are in `local/` too. Nothing else is at work.
+- **In progress**: the lead accepts the mends of two old faults that the checks before 0.5.5 met (the branch
+  `tls-and-cells`, its worktree of the same name; brief, state and the second review in `local/tls-and-cells/`): a line
+  break inside a table's cell, and one that the lead's private notes name. The worker is done, its report read, the diff
+  of `scripts/` too. The lead's own addition lies uncommitted in that worktree: a Word or PowerPoint table of one column
+  keeps its lines (`office_row()`). Left: `formats` green on it (Windows, being run), the commit, the merge into the
+  local `dev`, the lines for `ARCHITECTURE.md` and `docs/adding.md`, EIA's row in `docs/sites.md` (read right on the
+  branch), the worktree and the branch removed.
 - **On Windows, 68c0c45** (2026-12-28, the machine's filter off for 127.0.0.1): `timeouts`, `browser_live`, `fixes`,
   `security`, `channel` and `formats` green, so what was red there with `slow-server-cut` was the filter's doing.
   `formats` was run alone: with other suites beside it two timing checks of its PDF model fail.

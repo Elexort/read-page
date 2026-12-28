@@ -1,7 +1,7 @@
 # Hypotheses, each with what would settle it
 
-1 and 3 came from the survey of the code at 74c2bb9, 4 to 8 are old ideas that the developer wants checked and not
-dropped (2026-12-26). The result decides: what is adopted becomes work, what is not leaves its reason in the document
+1 came from the survey of the code at 74c2bb9, 4 to 8 are old ideas that the developer wants checked and not dropped
+(2026-12-26). The result decides: what is adopted becomes work, what is not leaves its reason in the document
 named.
 
 ## 1. Chinese and Japanese pages' words are better counted by characters
@@ -22,9 +22,9 @@ named.
 
 - It went to `ROADMAP.md`, mcp-one-answer.
 
-## 3. The third, on what a read sends
+## 3. Decided: a page read past its certificate gets no cookie
 
-- The whole of it is in the developer's private notes.
+- Adopted in 0.5.5: `docs/fetching.md` has the rule and what it costs behind a proxy that opens TLS.
 
 ## 4. A big PDF read in two steps (the hybrid read)
 
