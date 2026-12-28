@@ -22,6 +22,9 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
 - **MCP's `read` on a page's folder that is gone** (a page is kept for a day) answers only "dir is not a directory" (ran),
   and a weak model may stop there. It is to say that the page was cleaned away and is read again by its address,
   with `read_url`.
+- **A Playwright that is installed but cannot be imported** (a broken install) ends the browser's step with "cannot import
+  playwright.sync_api" (ran): `_render()` does not go on to Chrome's `--dump-dom`, which it takes where no library is
+  installed. The same in 0.5.4. The mend: on a failed import the next library, then `--dump-dom`.
 - **One odd tag name** (`<ſcript>`) loses a whole EPUB: `docreaders._RAW_START` ignores case outside ASCII (`(?i)`
   where `readpage.py` has `(?ai)`; ran).
 - **A subtitle line of digits alone** drops the rest of its cue in `vtt_to_text()` (ran). `subtitles.py`'s reader does

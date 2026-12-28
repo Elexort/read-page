@@ -9,6 +9,7 @@ only with a Referer. Requests land in each server's in-memory log.
 """
 import base64
 import os
+import pathlib
 import sys
 import tempfile
 import threading
@@ -128,7 +129,8 @@ class Servers:
                 "/img/literal-probe.png": (200, {"Content-Type": "image/png"}, PNG1),
             })
         self.guarded.routes["/guarded.png"] = _guarded
-        file_url = "file:///" + self.file_target.replace("\\", "/")
+        # as a server writes it: percent-encoded, for a header holds no name outside Latin-1 (a temp folder in Chinese)
+        file_url = self.file_url = pathlib.Path(self.file_target).as_uri()
         seen = set()
         lock = threading.Lock()
 

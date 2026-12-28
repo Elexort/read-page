@@ -31,11 +31,13 @@ SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
 
 
 def module():
-    """A fresh in-process readpage with the test switch on."""
+    """A fresh in-process readpage with the test switch on, a read's 55 s before it: the clock is the process's, and a
+    fetch after an earlier read's has run out (a slow machine) says so and keeps nothing."""
     os.environ["READ_PAGE_TEST_PUBLIC_HOST"] = PUBLIC
     spec = importlib.util.spec_from_file_location("rp_sec_%d" % len(sys.modules), SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    mod.budget.start()
     return mod
 
 
@@ -55,12 +57,11 @@ def leaked(r, marker):
 
 
 s = advsrv.start()
-file_url = "file:///" + s.file_target.replace("\\", "/")
 if s.private:
     s.private.routes.update({
-        "/to-file": advsrv.redirect(file_url),
+        "/to-file": advsrv.redirect(s.file_url),
         "/img-file": advsrv.html(200, advsrv.page("Intranet", "<article><h1>Intranet</h1><p>" + advsrv.EN
-                                                  + "</p><img src='%s'></article>" % file_url)),
+                                                  + "</p><img src='%s'></article>" % s.file_url)),
         "/wall": advsrv.html(403, advsrv.page("Attention Required!", "<h1>Attention Required!</h1>"
                                               "<p>Just a moment...</p>")),
         "/refpage": advsrv.html(200, advsrv.page("Intranet doc", "<article><h1>Intranet</h1><p>" + advsrv.EN
@@ -81,14 +82,19 @@ try:
         """The HTTP tier followed a redirect to the disk (a later browser page may hide the text)."""
         return ((r.manifest.get("url") or {}).get("final") or "").lower().startswith("file:")
 
+    def refused_file(r):
+        """The read was sent to the disk and refused: without it a server that sent nothing would pass."""
+        return "a redirect points at file:" in str((r.manifest.get("signals") or {}).get("network", ""))
+
     for path in ("/redir-file", "/f/abc123def456gh"):
         r = run_read(s.public.url(path))
-        check("%s: the local file stays local" % path, not leaked(r, LOCAL) and not reached_file(r),
+        check("%s: the local file stays local" % path, not leaked(r, LOCAL) and not reached_file(r) and refused_file(r),
               "%s %s" % (r.manifest.get("status"), (r.manifest.get("signals") or {}).get("network", ""))[:70])
     if s.private:
         r = run_read(s.private.url("/to-file"))
         check("a private page redirecting to file:// is refused too",
-              not leaked(r, LOCAL) and not reached_file(r), str(r.manifest.get("status")))
+              not leaked(r, LOCAL) and not reached_file(r) and refused_file(r),
+              "%s %s" % (r.manifest.get("status"), (r.manifest.get("signals") or {}).get("network", ""))[:70])
         r = run_read(s.private.url("/img-file"))
         check("<img src=file://> is never read, even on a private page", not leaked(r, LOCAL),
               "%d pictures" % len(r.manifest.get("images") or []))
