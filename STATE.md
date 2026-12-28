@@ -6,76 +6,45 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **0.5.5 is pinned on the local `dev`, a861e2e, and both full passes on that tree are green** (2026-12-28): 23 suites on
-  Windows (Python 3.13; three groups at once, `formats` alone), 21 under WSL (3.9). Skipped: what the other system has,
-  and the paid readers' live reads; asked with a made-up key, those three services answer the new code as they do 0.5.4.
-- **`--setup` from nothing with the pinned code** ended well on both systems (2026-12-28): 1 min 43 s under WSL, 2 min
-  9 s on Windows, `10/10 check` in each. On it `environment`, `mcp_smoke` and `contract` are green on both,
-  `browser_live` on Windows; under WSL a page drawn by scripts was read by hand.
-- **The bench on the last candidate**, 08a92cb (the pin's `scripts/` but for the version): 71 of 71, one case on its
-  second try, for the site walled this machine and Jina failed that once. Two handshakes broke and were asked again
-  with the check on; no read went past a certificate. A cached read takes 0.6 s, as in 0.5.4.
-- **The two mends made just before the pin** are merged: a row of an office file's table is one line, and what a page
-  gets whose certificate is not accepted (`docs/fetching.md`).
-- **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
-  gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
-- **The pin is green on Macs of both kinds** (2026-12-28; GitHub's: three with Apple's processor, macOS 15 and 26, and
-  one with Intel's, macOS 15): `--setup` from nothing in 34 to 59 s, every part of it works, the 22 suites are green in
-  it. Without it, on Apple's, the offline suites and the browser's are green but for one check of `environment`, the
-  test's own fault: it compared two spellings of one path. Mended in f37dc36, which puts the suite into `macos.yml`
-  too; f8ed0d2 lets three checks of the setup run in CI, skipped there on every system till now. Both change tests alone
-  and are green on Windows and under Linux: what users install has not changed since the pin.
-- **How a Mac is had before the version is public** (since 2026-12-28), in the public repository, where the Macs are
-  free: the branch `ci-mac` holds a tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
-  `install.yml` run on a Mac (on Intel the latter alone, as CI does), and the log says a suite's name and counts alone.
-  A chain of tries, one an hour, ends once a machine was given, or on 2027-01-31. **Still at work** (15:45 UTC,
-  2026-12-28): the mended `environment` alone, whose key is `next-key-2.dpapi`: its first try, run 52325677014, was
-  given no Mac, the next starts by itself at about 16:26 UTC; and the Intel job of run 52313016317, the pin without
-  `--setup`, which is not waited for. All of it is made by
-  `work/now/release-0.5.5/mac/`:
-  - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
-    so: the lead keeps it running in the background, and starts it again after a restart;
-  - a result: `gh run download <run> -D <folder>`, then `bash .../mac/seal.sh read <folder>/<artifact>/plain.bin <out>`
-    (`KEYFILE=local/release-0.5.5/<key>` before it for another key);
-  - another tree (a mend, a new pin): `seal.sh make <commit> <new folder>`, `seal.sh push <folder>`: the old tries end;
-  - to stop it: `gh workflow disable mac.yml`. To be removed with the release: the branch, the secret `NEXT_KEY`, the
-    environment `mac-pause`, the workflow's runs, the key in `local/release-0.5.5/`.
-- **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
-  comments; it changes with the next version, its README too.
-- **0.5.5** is `safe-reads`, `slow-server-cut` and the two mends: all are done and merged. It goes out once its checks
-  have passed: the developer has given their word (2026-12-27; they were told of the two mends on 2026-12-28). What was
-  planned for it before is 0.5.6 and stays on hold (`ROADMAP.md`, The versions).
-- **The local `dev` is ahead of `origin/dev` and is not pushed until 0.5.5 is ready to go out**, documents included:
-  since the merge of `safe-reads` its diff shows what is wrong in the version people have.
+- **0.5.5 is going out**, by the developer's word of 2026-12-28 ("Да, выпускай"). The steps, each with the way to see
+  whether it is done:
+  1. `dev` is pushed: `git log -1 origin/dev` is the commit "0.5.5: closes vulnerabilities, please update".
+  2. CI on that commit: `tests.yml` and `install.yml` green on Windows and Linux. A macOS job that was given no machine
+     is not waited for, both kinds of Mac were green before the push. A red one: stop, and write to the developer.
+  3. `python tools/publish.py --push --install ~/.agents/skills/read-page`: `git log -1 origin/main`. Until it has run
+     nothing is committed on `dev`: it names main's commit after dev's last, and a push would cancel CI's run.
+  4. The annotated tag `v0.5.5`, "read-page 0.5.5", on main's commit, pushed.
+  5. The installed skill linked into Claude Code and LM Studio (`docs/release.md`, The order that has worked, 7).
+  6. What goes with the release: What is next, 1.
+- **What it was checked by** (2026-12-28), on the pin a861e2e, since which only tests and documents have changed: both
+  full passes (23 suites on Windows with Python 3.13, 21 under WSL with 3.9); `--setup` from nothing and the suites in
+  it on Windows, under WSL, on three Macs with Apple's processor and one with Intel's; the bench, 71 of 71, and the
+  stress round, 8 of 8, on the candidates before it (`work/now/release-0.5.5/report.md`). The one check red on the
+  Macs, two spellings of one path in `environment`, was the test's own fault, mended in f37dc36.
+- **How a Mac was had before the version was public**: the branch `ci-mac` holds a tree encrypted, its workflow runs what
+  `macos.yml` and the `setup` job of `install.yml` run on a Mac, and the log says a suite's name and counts alone. It
+  is made by `work/now/release-0.5.5/mac/` (`seal.sh`, its head tells how; `watch.py` tells what came of the tries).
+  A try for the mended `environment` alone repeats itself once an hour, till a Mac is given: not waited for.
 - **The documents** are those of the common rules of 2026-12-26: the move to them is over. The old texts are in git:
   `git show 2879afe:docs/<file>` before the last cut, `git show 74c2bb9:<file>` before the move.
-- **CI is red** since 2026-12-10 from the causes in `work/slow-server-cut/causes.md` alone; a red of any other check is
-  new. On 2026-12-27 GitHub had no machine for the macOS jobs, tried again and again.
+- **CI was red** from 2026-12-10 on, from the causes in `work/slow-server-cut/causes.md` alone; they are mended in 0.5.5,
+  so a red is new. GitHub is short of Macs (`docs/ci.md`).
 
 ## What is next
 
-1. **The mended `environment` on a Mac**: read it when it comes. The release does not wait for it.
-2. **The release of 0.5.5** on the developer's word, by `docs/release.md` from its point 5 on: the leak scan
-   (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
-   push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
-   names main's commit after the last commit of `dev`: that one is to say "0.5.5: closes vulnerabilities, please
-   update". The pin bears the date 2026-12-28 in `SKILL.md` and `CHANGELOG.md`: if it goes out on another day, that
-   commit corrects both. With CI green the item `slow-server-cut` is closed.
-3. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
-   the private folders that go with the release too; a line in `docs/release.md` on the order that a version about
-   safety takes; then **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
+1. **After the release**: `safe-reads` leaves `ROADMAP.md`, and `slow-server-cut` with its folder once CI is green;
+   `work/now/release-0.5.5/` and the private folders that go with the release are deleted, with their lines on the map;
+   off GitHub go the branch `ci-mac`, the secret `NEXT_KEY`, the environment `mac-pause` and the workflow's runs.
+   `docs/release.md` gets the order that a version about safety takes, the check on a Mac before the push with it.
+2. **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
+3. What was planned for 0.5.5 before is 0.5.6 and stays on hold (`ROADMAP.md`, The versions).
 
 ## Waits for the developer
 
-- **May 0.5.5 go out now?** Asked on 2026-12-28, first as "at once when the run on a Mac is green?", then, with Apple's
-  Macs green, as it stands here. They have seen the list of what goes out and objected to nothing of it.
-- **Told to them on the same day**: the known weak places that 0.5.5 does not mend (the developer's private notes), of
-  which `browser-guard` needs their choice when it is taken up.
+- Nothing. Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
+  of which `browser-guard` needs their choice when it is taken up.
 
 ## Decided by the developer on 2026-12-28
 
 - **MCP opens a page's own files in the server's cache alone, as in 0.5.5**; no folders that the user allows, no copies:
   an agent that is to read other files is given a terminal (`docs/mcp.md`).
-- **0.5.5 is not released until it has been checked on a Mac**, however long GitHub takes to give one. No temporary private
-  repository. The lead sets up tries that repeat by themselves in the public one, in such a way that nobody can read
-  the version's code before it is out.
