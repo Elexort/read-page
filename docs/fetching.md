@@ -25,10 +25,16 @@ without them, by one request, and `_render()` does the same in the browser it ha
 `_COOKIE_RUN`: which cookies were there before, which of them went out, what this read wrote; it is by value, for four
 reads may share one jar. `settle_session()` ends it. A page that no old cookie went to is asked once.
 
-What keeping cookies between reads gives (2026-12-27): booking.com's second hotel page comes by HTTP in 3 s with the
-first one's cookies, and by the browser in 10 s without them (8 pairs of 8), but the HTTP text lacks what scripts draw,
-14 to 27 % of the words, the summary of the guests' reviews among them. On 16 other sites it changed nothing, and no
-page was found that opens only thanks to them.
+What keeping cookies between reads gives (2026-12-28): a site checks the browser once, and the cookies it leaves then
+let plain requests in.
+- EUR-Lex: a PDF in 3.3 s and not 6, a judgment's page in 1.5 s and not 5 to 6, the same text byte for byte (4 pairs
+  of 4).
+- PMC: an article's PDF opened at once with the cookies left by a read of its supplement (one case); without any, 24
+  reads of 27 ended at the site's captcha. They did not open another article's PDF.
+- booking.com: a second hotel in 3 to 4 s and not 10 to 14 (12 pairs of 12), but its text lacks what scripts draw, 14 to
+  27 % of the words: the reviewers, the places nearby (`ROADMAP.md`, kept-cookies).
+- A trial shows this only on a day when the site can be passed: of 17 sites tried on 2026-12-27 nine stayed shut with
+  cookies and without, PMC among them, and EUR-Lex was closed for maintenance.
 
 Other fetches have functions of their own: a page's pictures `picture_phase()`, a site's API `siteapi.get_text()`, a
 public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.

@@ -39,6 +39,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Owed to the developer
 
+- In `CHANGELOG.md` the section of 0.5.5 opens with a line that this version mends faults of safety, so that people
+  update: the developer's word of 2026-12-28, in place of a notice on GitHub.
 - Before 0.5.5 is published, a list of what goes out. It names what they have not been told yet:
   - over MCP a page's folder opens only in the cache; a copy of it elsewhere does not, which `docs/mcp.md` used to
     allow;
@@ -49,17 +51,10 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-Whether cookies are kept between reads, asked on 2026-12-28. No work waits for the answer; with it the item
-`safe-reads` is closed and what is to be done goes into an item of its own. The question as it was put:
+The mend of what kept cookies lose (`ROADMAP.md`, kept-cookies), asked on 2026-12-28. No work waits for the answer. That
+cookies are kept is as good as settled: the developer remembered sites that need them, and a new trial found them
+(EUR-Lex, PMC; `docs/fetching.md`, HTTP). The question as it was put:
 
-> The skill keeps a site's cookies for 6 hours. 17 sites were tried: none opened only thanks to them. On Booking a
-> second hotel is read in 3 seconds and not in 10, but its text is 14 to 27 % shorter: the summary of the guests'
-> reviews, for one, is missing.
-> 1. Keep them and mend the loss (the lead's advice). Where a site lets in nobody but the browser, its next pages are
->    opened by the browser too, now with the cookies. The text is then no poorer than without cookies, but the gain in
->    speed goes. To be done after 0.5.5.
-> 2. Keep them as it is. Faster, but the text is poorer, and the answer does not say so.
-> 3. Keep none. The code is simpler, but 17 sites are too few to rule out that one case in a thousand.
-
-Behind it: the developer wants the skill to read as many sites as it can, and would keep the cookies if they help even
-in one case of a thousand, since they cost an agent no turn. The numbers: `docs/fetching.md`.
+> The cookies stay. The one loss is mended by a rule for every site: its next page is read the way the last one was got.
+> Booking's next hotels are then opened by the browser, whole, in about 11 s; EUR-Lex and all PDFs stay quick. To be
+> done after 0.5.5. Do we do it so?

@@ -19,6 +19,11 @@ alone.
   2026-12-27 with the wording test's stand-in network; the cause was not looked for.
 - **pypi.org/project/requests** without its slash reads `blocked`, "Client Challenge", while the address with it reads
   whole: the cause by hand.
+- **A page that does not exist, behind a wall that the browser passes, reads `ok`**: booking.com's
+  `/hotel/de/adlon-kempinski.html` answers HTTP 202 with a check, the browser passes it and gets the site's 404 page,
+  and the answer is `ok` with 118 words of the site's own (2 reads of 2, 2026-12-28). With an earlier read's cookies
+  the same address answers 404 and reads `not_found`. The manifest keeps the first answer's 202, so the code of the
+  page the browser ended on seems not to be weighed; the cause was not looked for.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's
   "Redirecting... Loading" in the browser (`empty`), and truevalue.com answers HTTP 406, no browser tried.
 

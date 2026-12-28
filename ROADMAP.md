@@ -25,9 +25,7 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 Faults in how a read treated files, cookies, keys, addresses and programs. All are mended, reviewed and merged into the
 local `dev`, which is not pushed before 0.5.5 goes out (`STATE.md`). What a user will notice: `CHANGELOG.md`,
 Unreleased.
-- **Open with the developer**: whether cookies are kept between reads. The question, the numbers and the lead's advice:
-  `STATE.md`.
-- Done when that is settled and 0.5.5 is out.
+- Done when 0.5.5 is out. What came of it for later: `kept-cookies`.
 
 ## slow-server-cut
 
@@ -41,6 +39,19 @@ has it from pip; `--setup` is pinned at 0.17.0 and cannot move past it.
   versions leave out, and it is decided whether the MCP server tries such an SVG again without its pictures.
 - Done when the three suites pass on the old and the new release of each library, and CI is green on every job. The
   causes, the probes and one red that did not come back: `work/slow-server-cut/causes.md`.
+
+## kept-cookies
+
+After 0.5.5. A site's cookies are kept for 6 hours, and they earn it (`docs/fetching.md`, HTTP). One loss goes with
+them: where a site lets in only a browser, its first page has the browser's text and the next one, let in by the
+cookies, has plain HTTP's, without what scripts draw, and the answer does not say so (booking.com: 14 to 27 % of the
+words).
+- **The mend**: the next page is read the way the last one was got. The host's folder notes that a page's text was the
+  browser's because HTTP met a wall; the site's next page then goes to the browser too, with the cookies. Where HTTP
+  gave the text once the browser had passed the check (EUR-Lex), and for a document, nothing changes.
+- **Open with the developer**: this mend, asked on 2026-12-28 (`STATE.md`).
+- Judged by `work/kept-cookies/pairs.py`: Booking's second hotel has the words of a read without cookies, at about 11 s
+  (14 without them, 3 to 4 today), and EUR-Lex's second page stays as quick as it is.
 
 ## model-texts
 
