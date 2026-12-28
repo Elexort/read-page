@@ -51,15 +51,12 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-- **The list of what goes out in 0.5.5** was shown to them on 2026-12-28, with what they had not been told before: over
-  MCP a copy of a page's folder does not open; yt-dlp takes no settings from the agent's folder; an entry of `PATH`
-  with a bare `~` is left out; the words that tell an agent when an address that may carry a secret can be sent out.
-  An objection changes the pin.
-- **How 0.5.5 is checked on a Mac** (asked on 2026-12-28), for GitHub has too few machines and from the push on the
-  faults can be read. (1) A temporary private repository under the developer's account: the Mac jobs are tried there
-  until they get a machine, before anything is public; about 1.7 dollars a run of the 12 a month that a free plan
-  includes; the developer deletes it afterwards, for the lead's login may not. No machine within a day: (2). How: the
-  pin's tree with `macos.yml` alone in `.github/workflows/`, for the other workflows start on a push too and would spend
-  that money; pushed over SSH as `dev`, then `gh run rerun <id> --failed` until a machine comes. (2) Push
-  now, CI on Windows and Linux (some 40 minutes), publish, the Mac after it: faster, but a fault of the Mac alone would
-  reach its users. The lead's advice: (1). Until the answer nothing is created or pushed.
+- **The list of what goes out in 0.5.5** was shown to them on 2026-12-28. They asked about one line of it: how MCP opens
+  the pages of the cache alone, when that is in the way and how else it could be. The lead answers with the options;
+  their choice may change the pin.
+
+## Decided by the developer on 2026-12-28
+
+- **0.5.5 is not released until it has been checked on a Mac**, however long GitHub takes to give one. No temporary private
+  repository. The lead sets up tries that repeat by themselves in the public one, in such a way that nobody can read
+  the version's code before it is out.
