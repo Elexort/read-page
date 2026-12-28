@@ -350,7 +350,11 @@ try:
     argv_zh = shlex.split(rows_zh[-1]) if len(rows_zh) > 1 and rows_zh[-2].startswith("── next: line ") else []
     check("CLI: read with the cache in a folder named in Chinese, the files: line names the page's folder, and the "
           "command under next: can be printed",
-          rc == 0 and argv_zh and folder and os.path.normcase(os.path.normpath(files_zh)) == os.path.normcase(folder)
+          rc == 0 and argv_zh and folder
+          # by the bytes a shell of this locale makes of the line: told -X utf8, this suite makes its folders in UTF-8, and
+          # the answer names them as the locale reads those bytes
+          and os.path.normcase(os.path.normpath(files_zh)).encode(ownenv_zh.fs_codeset() or "utf-8", "surrogateescape")
+          == os.fsencode(os.path.normcase(folder))
           and not any("\ud800" <= c <= "\udfff" for c in files_zh + rows_zh[-1]),
           "rc %s, %r | %s" % (rc, files_zh[-32:], rows_zh[0][:60]))
     n_zh = int(re.match(r"── next: line (\d+)", rows_zh[-2]).group(1)) if argv_zh else 0

@@ -897,10 +897,12 @@ check("... and a page's own file is read by its path", not bad and "THE-RAW" in 
 
 # --- the programs a read starts are the machine's own, those of an absolute entry of PATH -----------------------------
 # The stand-ins only leave a mark. NoDefaultCurrentDirectoryInExePath, which some shells set (Claude Code's do), decides a
-# lookup by itself: it is taken out, so that what is seen is the skill's own
+# lookup by itself: it is taken out, so that what is seen is the skill's own. Their text is ASCII and names a folder by a
+# variable: cmd.exe reads a file in the console's code page, which may not hold a profile's or a temp folder's name
 SCRIPTS = os.path.dirname(SCRIPT)
 here_ = mkdtemp(prefix="rp-sec-here-")
 marks = mkdtemp(prefix="rp-sec-marks-")
+os.environ.update(RP_SEC_MARKS=marks, RP_SEC_PY=sys.executable)
 NAMES = ("yt-dlp", "defuddle", "markitdown", "pandoc", "pdftotext", "curl", "tesseract", "lynx", "w3m", "node", "uv",
          "google-chrome", "chromium", "python", "python3", "env")
 
@@ -908,8 +910,8 @@ NAMES = ("yt-dlp", "defuddle", "markitdown", "pandoc", "pdftotext", "curl", "tes
 def stand_program(folder, name, mark):
     path = os.path.join(folder, name + (".cmd" if os.name == "nt" else ""))
     with open(path, "w", encoding="ascii", newline="\r\n" if os.name == "nt" else "\n") as fh:
-        fh.write(("@echo x> \"%s\"\n@exit /b 1\n" if os.name == "nt" else "#!/bin/sh\necho x > '%s'\nexit 1\n")
-                 % os.path.join(marks, mark))
+        fh.write(("@echo x> \"%%RP_SEC_MARKS%%\\%s\"\n@exit /b 1\n" if os.name == "nt" else
+                  "#!/bin/sh\necho x > \"$RP_SEC_MARKS/%s\"\nexit 1\n") % mark)
     os.chmod(path, 0o755)
     return path
 
@@ -929,7 +931,7 @@ if os.name == "nt":                          # a bare taskkill would be this one
     shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "whoami.exe"), os.path.join(here_, "taskkill.exe"))
 for n in ("json.py", "yt_dlp.py", "playwright.py"):
     with open(os.path.join(here_, n), "w", encoding="ascii") as fh_:
-        fh_.write("open(%r, 'w').close()\n" % os.path.join(marks, "module-" + n))
+        fh_.write("open(%a, 'w').close()\n" % os.path.join(marks, "module-" + n))
 own_bin = mkdtemp(prefix="rp-sec-bin-")
 stand_program(own_bin, "w3m", "own-w3m")
 bare_env = {k: v for k, v in os.environ.items() if k.lower() not in ("nodefaultcurrentdirectoryinexepath", "path")}
@@ -995,14 +997,13 @@ subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1
 said_ = [m for m in marked() if m != "own-w3m"]
 check("... nor a video", not said_, str(said_))
 
-# a program of PATH works in a folder that holds no settings of anybody's: some read theirs from the current folder
-seen_at = stand_program(own_bin, "yt-dlp", "ran-yt-dlp")
-with open(seen_at, "a" if os.name != "nt" else "w", encoding="ascii") as fh_:
-    if os.name == "nt":
-        fh_.write("@cd> \"%s\"\n@exit /b 1\n" % os.path.join(marks, "cwd"))
-if os.name != "nt":
-    with open(seen_at, "w", encoding="ascii") as fh_:
-        fh_.write("#!/bin/sh\npwd > '%s'\nexit 1\n" % os.path.join(marks, "cwd"))
+# a program of PATH works in a folder that holds no settings of anybody's: some read theirs from the current folder. This one
+# leaves a file where it works; its own words of the folder are for the detail alone, in the console's code page
+seen_at = os.path.join(own_bin, "yt-dlp" + (".cmd" if os.name == "nt" else ""))
+with open(seen_at, "w", encoding="ascii", newline="\r\n" if os.name == "nt" else "\n") as fh_:
+    fh_.write("@cd> \"%RP_SEC_MARKS%\\cwd\"\n@echo x> worked-here\n@exit /b 1\n" if os.name == "nt" else
+              "#!/bin/sh\npwd > \"$RP_SEC_MARKS/cwd\"\necho x > worked-here\nexit 1\n")
+os.chmod(seen_at, 0o755)
 subprocess.run([sys.executable, "-B", "-X", "utf8", SCRIPT, "https://vimeo.com/1", "--refresh"], cwd=here_,
                env=dict(bare_env, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9"),
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
@@ -1013,7 +1014,7 @@ except OSError:
     cwd_ = ""
 marked()
 check("... and the machine's own yt-dlp does not work in the caller's folder",
-      cwd_ and os.path.normcase(os.path.realpath(cwd_)) != os.path.normcase(os.path.realpath(here_)), cwd_ or "it did not run")
+      cwd_ and not os.path.exists(os.path.join(here_, "worked-here")), cwd_ or "it did not run")
 
 # yt-dlp as a .cmd (a wrapper of the user's or a package's) is given each argument as it is
 if os.name == "nt":
@@ -1027,7 +1028,7 @@ if os.name == "nt":
                   "open(%r, 'a', encoding='utf-8').write(json.dumps(a) + '\\n')\n" % os.path.join(marks, "args"))
     ytcmd = os.path.join(wrap, "yt-dlp.cmd")
     with open(ytcmd, "w", encoding="ascii", newline="\r\n") as fh_:
-        fh_.write("@\"%s\" -X utf8 \"%s\" %%*\n" % (sys.executable, os.path.join(wrap, "real.py")))
+        fh_.write("@\"%RP_SEC_PY%\" -X utf8 \"%~dp0real.py\" %*\n")
     for address in ("https://vimeo.com/1?a=b&echo x> \"%s\"" % os.path.join(marks, "second"), "https://vimeo.com/1?t=10s&x=%2F'q'",
                     "https://vimeo.com/1&whoami", "https://vimeo.com/%PATH%"):
         v_dir2 = mkdtemp(prefix="rp-sec-v&%d-")
@@ -1049,7 +1050,7 @@ if os.name == "nt":
     # a browser that is a .cmd is started without a library, and is given the address as an argument alone
     chrome_ = os.path.join(wrap, "chrome.cmd")
     with open(chrome_, "w", encoding="ascii", newline="\r\n") as fh_:
-        fh_.write("@echo x> \"%s\"\n@echo ^<html^>^<body^>hello words^</body^>^</html^>\n" % os.path.join(marks, "chrome"))
+        fh_.write("@echo x> \"%RP_SEC_MARKS%\\chrome\"\n@echo ^<html^>^<body^>hello words^</body^>^</html^>\n")
     libs_ = ("playwright", "playwright.sync_api", "patchright", "patchright.sync_api")
     kept_ = {n: sys.modules.get(n) for n in libs_}
     sys.modules.update(dict.fromkeys(libs_))
