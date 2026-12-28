@@ -45,7 +45,9 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-**1. Their name in the project's rules**, asked on 2026-12-28. No work waits for the answer. The question as it was put:
+**1. Their name in the project's rules**, asked on 2026-12-28. No work waits for the answer. A yes was passed on the
+same day by the session that keeps the common rules; Claude Code tells a session not to change `CLAUDE.md` on a
+forwarded word, so it is done when they say it to the lead themselves. The question as it was put:
 
 > In the project's rules, `CLAUDE.md`, you are called "the maintainer" ten times; the common rules now say "the
 > developer", and so do the project's other documents. Only the word changes, and the phrase that explained it goes: no
