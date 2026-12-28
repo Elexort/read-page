@@ -158,6 +158,7 @@ HTTP_CONNECT_TIMEOUT = 7.5         # TCP/TLS connect, one attempt
 HTTP_STEP_SECONDS = 45             # a fuse for the HTTP step; the read's deadline ends it first
 HTTP_RESERVE_TAILS = 2.3           # the HTTP step leaves the extraction and the tail 2.3 tails (14 s)
 HTTP_LOW_SPEED = (1024, 10)        # below 1 KB/s for 10 s in a row the transfer is cut, partial kept
+HTTP_SPEED_SPAN = 5                # the seconds that speed is taken over: libcurl's own (above_floor)
 HTTP_ATTEMPTS = 2                  # TLS fingerprints; a 3rd only if both answered a plain 403
 BROWSER_STEP_SECONDS = 25          # the browser step: launch, load, settle; a second browser only when one fails to start
 READER_SECONDS = 12                # one remote reader (Firecrawl, Jina), connect included
@@ -2472,7 +2473,9 @@ def _cffi_get(url, imp, accept=None, verify=True, download=False, headers=None, 
     With stream=True a (connect, read) tuple means "less than 1 byte a second for `read` s": a
     trickle never ends. So the read side is the speed floor instead - below 1 KB/s for 10 s in a
     row the transfer is cut and what arrived is kept - and the step's deadline bounds the rest
-    (the reading loop checks it). --download lifts both: "take whatever the URL serves".
+    (the reading loop checks it). libcurl's own floor, set here, ends a server that says nothing;
+    one that sends a little is above_floor()'s to cut, for from curl_cffi 0.17.1 on each chunk read
+    starts libcurl's 10 s anew. --download lifts both: "take whatever the URL serves".
     """
     cr = curl_cffi_requests()
     left = HTTP_STEP_SECONDS if deadline is None else max(1.0, deadline - now())
@@ -2588,6 +2591,50 @@ def _cffi_follow(url, imp, accept=None, verify=True, download=False, headers=Non
         return r, cur
 
 
+def above_floor(chunks, download, state, clock=time.monotonic):
+    """A body's chunks as they come, for every loop that reads one, until the server is under the speed floor
+    (HTTP_LOW_SPEED): then state["cut"] is "slow" and no more is asked. --download has no floor.
+
+    A silent server gives this loop no turn: the client's own bound ends it (libcurl's floor, a socket's timeout).
+    - The rule is libcurl's, so that no server is cut which libcurl would have let through: the speed is that of the
+      last 5 s, and it has to stay low for 10 s in a row. A plain "10 KB in 10 s" would cut one that sends 6 KB, then
+      rests 8 s.
+    - The bytes are counted as the loop gets them, decoded, where libcurl counts them on the wire: a client does not
+      tell those of a transfer under way. Decoded they are more, so the mistake is to let a server through; and a
+      decoder may hold a block for seconds, so the chunk that ends a slow stretch is counted before it is judged.
+    - The clock runs only while the server is waited for: the time a slow disk holds a chunk is not the server's.
+    - A cut waits for one chunk more: a body whose last chunk came late is whole, not cut."""
+    if download:
+        yield from chunks
+        return
+    rate, patience = HTTP_LOW_SPEED
+    enough = rate * HTTP_SPEED_SPAN
+    # `recent`: the last chunks that hold `enough` bytes, `held` their sum; `fast`: until when the speed was met
+    waited, fast, got, held, recent, late = 0.0, 0.0, 0, 0, collections.deque(), False
+    chunks = iter(chunks)
+    while True:
+        t = clock()
+        chunk = next(chunks, None)
+        if chunk is None:
+            return
+        waited += clock() - t
+        got += len(chunk)
+        held += len(chunk)
+        recent.append((waited, len(chunk)))
+        while held - recent[0][1] >= enough:
+            held -= recent.popleft()[1]
+        if held >= enough:
+            if waited - recent[0][0] < HTTP_SPEED_SPAN:
+                fast = recent[0][0] + HTTP_SPEED_SPAN
+        elif got >= rate * waited:                 # the first seconds: the speed since the start
+            fast = got / rate
+        yield chunk
+        if late:
+            state["cut"] = "slow"
+            return
+        late = waited - fast >= patience
+
+
 def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
     """Turn a streamed curl_cffi response into (bytes|b"", path, size, head, cut), honouring the cap.
 
@@ -2598,12 +2645,12 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
     if not hasattr(r, "iter_content"):                 # a test double, or plain requests
         data = getattr(r, "content", b"") or b""
         return data, "", len(data), data[:512], ""
-    got, cut = 0, ""
+    got, cut, st = 0, "", {"cut": ""}
 
     def gen():
         nonlocal got, cut
         try:
-            for chunk in r.iter_content(65536):
+            for chunk in above_floor(r.iter_content(65536), download, st):
                 if not chunk:
                     continue
                 if limit is not None and got + len(chunk) > limit:
@@ -2618,7 +2665,6 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None):
             cut = cut_reason(str(e))
             return
 
-    st = {"cut": ""}
     body, path, size, head = spool_to_file(gen(), spool_dir, state=st)
     return body, path, size, head, cut or st["cut"]
 
@@ -2907,7 +2953,7 @@ def opener(handler):
 
 def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
     """The HTTP step with the standard library only: the same redirect checks and the same
-    step deadline as the curl channels, but no speed floor: a socket is cut only when silent for 10 s."""
+    step deadline and speed floor as the curl channels; a silent socket is cut by its own timeout."""
     limit = download_limit(download)
     cur, hops = url, 0
     out["engine"] = "http:urllib"
@@ -2924,7 +2970,7 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             headers["Cookie"] = cookie_header(sent)
             cookies_sent(sent)
         try:
-            # one socket timeout for the connect and for every read: silence for 10 s is the floor
+            # one socket timeout for the connect and for every read: a server silent for 10 s
             r = opener(_NoRedirect).open(urllib.request.Request(intl.iri_to_uri(cur), headers=headers),
                                     timeout=max(1.0, min(HTTP_LOW_SPEED[1], left)))
         except urllib.error.HTTPError as e:
@@ -2965,10 +3011,7 @@ def _fetch_urllib(url, download, spool_dir, cond, deadline, out, t):
             got = 0
             read = getattr(r, "read1", None) or r.read
             try:
-                while True:
-                    chunk = read(65536)
-                    if not chunk:
-                        return
+                for chunk in above_floor(iter(lambda: read(65536), b""), download, state):
                     if limit is not None and got + len(chunk) > limit:
                         return
                     got += len(chunk)
