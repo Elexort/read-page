@@ -19,18 +19,19 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   gets whose certificate is not accepted (`docs/fetching.md`).
 - **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
   gives it (`work/now/release-0.5.5/report.md`). Their other findings are in the items of `ROADMAP.md`.
-- **The pin is green on Macs with Apple's processor** (2026-12-28; three machines of GitHub's, macOS 15 and 26):
-  `--setup` from nothing in 34 to 46 s, every part of it works, the 22 suites are green in it. Without it the offline
-  suites and the browser's are green but for one check of `environment`, the test's own fault: it compared two spellings
-  of one path. Mended in f37dc36, which puts the suite into `macos.yml` too; f8ed0d2 lets three checks of the setup run
-  in CI, skipped there on every system till now. Both change tests alone and are green on Windows and under Linux: what
-  users install has not changed since the pin.
+- **The pin is green on Macs of both kinds** (2026-12-28; GitHub's: three with Apple's processor, macOS 15 and 26, and
+  one with Intel's, macOS 15): `--setup` from nothing in 34 to 59 s, every part of it works, the 22 suites are green in
+  it. Without it, on Apple's, the offline suites and the browser's are green but for one check of `environment`, the
+  test's own fault: it compared two spellings of one path. Mended in f37dc36, which puts the suite into `macos.yml`
+  too; f8ed0d2 lets three checks of the setup run in CI, skipped there on every system till now. Both change tests alone
+  and are green on Windows and under Linux: what users install has not changed since the pin.
 - **How a Mac is had before the version is public** (since 2026-12-28), in the public repository, where the Macs are
   free: the branch `ci-mac` holds a tree encrypted, its workflow runs what `macos.yml` and the `setup` job of
   `install.yml` run on a Mac (on Intel the latter alone, as CI does), and the log says a suite's name and counts alone.
-  A chain of tries, one an hour, ends once a machine was given, or on 2027-01-31. **Still at work** (15:30 UTC,
-  2026-12-28): the mended `environment` alone, run 52325677014, whose key is `next-key-2.dpapi`; two Intel Macs with the
-  pin, runs 52317728331 and 52313016317, whose key is the default one. All of it is made by
+  A chain of tries, one an hour, ends once a machine was given, or on 2027-01-31. **Still at work** (15:45 UTC,
+  2026-12-28): the mended `environment` alone, whose key is `next-key-2.dpapi`: its first try, run 52325677014, was
+  given no Mac, the next starts by itself at about 16:26 UTC; and the Intel job of run 52313016317, the pin without
+  `--setup`, which is not waited for. All of it is made by
   `work/now/release-0.5.5/mac/`:
   - what happened: `python -X utf8 work/now/release-0.5.5/mac/watch.py --once`. Without `--once` it waits and then says
     so: the lead keeps it running in the background, and starts it again after a restart;
@@ -53,7 +54,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The rest of the Macs' results**: read them when they come. The release does not wait for them.
+1. **The mended `environment` on a Mac**: read it when it comes. The release does not wait for it.
 2. **The release of 0.5.5** on the developer's word, by `docs/release.md` from its point 5 on: the leak scan
    (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
    push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
