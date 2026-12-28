@@ -198,9 +198,12 @@ try:
     other.routes["/picture"] = advsrv.html(200, ARTICLE[2].decode().replace("</p>", '</p><img src="%s" alt="a map">'
                                                                             % plain.url("/p.png")))
     asked = len(plain.log)
-    read = [run_read(other.url(p), env=TRUST, reuse=first) for p in ("/refresh", "/picture")]
+    # --download too: without an extractor that keeps a picture's link only it asks for one
+    for args in (["/refresh"], ["/picture"], ["/picture", "--refresh", "--download"]):
+        run_read(other.url(args[0]), *args[1:], env=TRUST, reuse=first)
+    paths = [x["path"] for x in plain.log[asked:]]
     check("... nor does an address its page names: a meta refresh's, a picture's",
-          [x["path"] for x in plain.log[asked:]] == ["/set", "/p.png"]
+          paths[:1] == ["/set"] and "/p.png" in paths
           and not [x for x in plain.log[asked:] if x["cookie"]], str(plain.log[asked:]))
     r = run_read(good.url("/member"), "--refresh", env=TRUST, reuse=first)
     check("... and what such an address sets is not kept", good.log[-1]["cookie"] == "sid=real", str(good.log[-1]))
