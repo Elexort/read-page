@@ -29,10 +29,10 @@ urllib, the browser and the pictures refuse such a server.
 - From that host to the last hop no stored cookie and no validator goes out, not to a plain http address either, and
   what comes is kept nowhere: a jar of that request alone. The same for what the page itself names, a meta refresh and
   the pictures: `no_session()`, for all three clients. Its text is not saved under the address its redirects ended on
-  (`store_final()`). Of about 2 000 saved reads (2026-12-28) none had gone past a
-  certificate that was really bad. The price is paid behind a proxy that opens TLS and whose root this machine does not have:
-  sites keep no session from read to read there, and a file behind a browser's step stays shut (EUR-Lex's PDF, read
-  behind mitmproxy).
+  (`store_final()`). Of about 2 000 saved reads (2026-12-28) 11 had gone unchecked, and one of them had a cookie to send;
+  the 6 whose cause a log tells met a broken handshake, not a bad certificate. The price is paid behind a proxy that
+  opens TLS and whose root this machine does not have: sites keep no session from read to read there, and a file behind
+  a browser's step stays shut (EUR-Lex's PDF, read behind mitmproxy).
 - The result of a fetch carries the mark (`f["tls"]`), and each place of `read()` that goes on with another answer calls
   `note_tls()`.
 - Whom curl_cffi trusts: its own list and the machine's, on Windows by `cffi_roots()`, on Debian by libcurl's own look
