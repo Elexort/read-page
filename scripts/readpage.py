@@ -6191,6 +6191,16 @@ class _XlsxLate(Exception):
     """The converter's time ran out in a sheet: the rows and the sheets after it are not read."""
 
 
+def one_line(text):
+    """A cell's text on one line, a space where a line of it ended: every table that office_fast() writes is a line a row,
+    and a header of 16 columns with breaks in its cells stood on 12 lines, where a model took the wrong column. A text
+    with no break is left as it is, its indent too, which in a workbook says what belongs to what."""
+    if text.isprintable():                     # no kind of line break in it: most cells, at C's speed
+        return text
+    lines = text.splitlines()
+    return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
+
+
 def _xlsx_lines(ws, until, said):
     """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
     sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
@@ -6229,6 +6239,7 @@ def _xlsx_lines(ws, until, said):
         cells = ["" if v is None else str(v) for v in row]
         if rest:
             cells[-1] = (cells[-1] + " " + rest).strip()
+        cells = [one_line(x) for x in cells]
         while cells and not cells[-1]:
             cells.pop()
         if cells:
@@ -6325,8 +6336,8 @@ def office_fast(path, sub, broke=None, until=None):
                                 blocks(box)
                     elif child.tag == w_tbl:
                         for row in Table(child, d).rows:
-                            parts.append(" | ".join("\n".join(docx_para(p, qn) for p in cell.paragraphs).strip()
-                                                    for cell in row.cells))
+                            parts.append(" | ".join(one_line("\n".join(docx_para(p, qn) for p in cell.paragraphs))
+                                                    .strip() for cell in row.cells))
                     elif child.tag == w_sdt:
                         content = child.find(qn("w:sdtContent"))
                         if content is not None:
@@ -6371,7 +6382,7 @@ def office_fast(path, sub, broke=None, until=None):
                         out.append(shape.text_frame.text)
                     if getattr(shape, "has_table", False) and shape.has_table:
                         for row in shape.table.rows:
-                            out.append(" | ".join(cell.text.strip() for cell in row.cells))
+                            out.append(" | ".join(one_line(cell.text).strip() for cell in row.cells))
                     rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
                     if rid:                # a picture on the slide, where the slide has it
                         try:

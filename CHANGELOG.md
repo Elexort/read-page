@@ -24,6 +24,8 @@ What each version brought, a few lines each. The story of every change is in the
   elsewhere.
 - A server that sends a little every second is cut after 10 s below 1 KB/s again, also with curl_cffi 0.17.1 and with no
   curl at all: such a page held a read for 42 s.
+- A row of a table in an Excel, Word or PowerPoint file is one line: a line break inside a cell is a space, so a header
+  of many columns stays above its figures.
 - `--setup` that could not download every OCR language says which command gets the rest.
 - A session is kept by whichever tier read the page, and the browser gets the cookies of the whole site.
 - The reference files are less than half as long: they keep what a user of the skill acts on. How the skill is

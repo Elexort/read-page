@@ -11,7 +11,8 @@ this machine (`read_local_file()`) takes the same converters. A new format: `doc
 
 - PDF: PyMuPDF, else `pdftotext`.
 - DOCX, PPTX, XLSX: `office_fast()` (python-docx, python-pptx, openpyxl), in the read's process. Their tables come as
-  lines of cells joined by ` | `, the other readers' as Markdown tables (`ROADMAP.md`, table-form).
+  lines of cells joined by ` | `, a row a line whatever breaks its cells hold (`one_line()`), the other readers' as
+  Markdown tables (`ROADMAP.md`, table-form).
 - EPUB, ODT, ODS, ODP, RTF: `scripts/docreaders.py`, started by `own_doc()`.
 - A plain ZIP: `zip_text()`, its members through the same converters, one level deep.
 - An office file these get no text from: a machine's own pandoc (`clean_pandoc()`), then its markitdown.

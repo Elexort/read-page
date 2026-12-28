@@ -265,12 +265,11 @@ marks set aside when the block rule looks for a kept paragraph. The papers are m
 ## table-form
 
 One form for the tables of every document. Word, Excel and PowerPoint give bare `a | b` lines, all others a Markdown
-table: in the bare form a `|` in a cell is not escaped and a cell of two paragraphs breaks its row, and one sheet is a
-table as `.ods` and loose lines as `.xlsx`.
+table: in the bare form a `|` in a cell is not escaped, and one sheet is a table as `.ods` and loose lines as `.xlsx`.
 - **Open with the developer**: the form. They expect one everywhere, and want it thought through and discussed first.
 - **First the measurement**: how a small model reads each form a table can take, wide sheets among them, and what each
   costs in tokens.
-- Escaping `|` and joining a cell's lines needs no choice. Judged by the measurement, and by `tests/formats.py`. The
+- Escaping `|` needs no choice. Judged by the measurement, and by `tests/formats.py`. The
   places, the lead's proposal and its costs: `work/table-form/survey.md`.
 
 ## download-limits
