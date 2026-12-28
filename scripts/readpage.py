@@ -2542,7 +2542,8 @@ def cffi_roots():
     """(the file of authorities to give curl_cffi, None for its own choice; done(), which removes what was made).
     A list named by REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE is taken alone, as requests and curl take it; one that
     SSL_CERT_FILE names stands for curl_cffi's own. A variable that names no file is passed over: curl_cffi would take
-    it, and check nothing (curl's error 77). On Windows a list is made for each request:
+    it, and check nothing (curl's error 77). A list whose path is not UTF-8 (a POSIX locale of another code set) is given
+    by lib_paths(): curl_cffi takes a path as UTF-8. On Windows a list is made for each request:
     - curl_cffi does not look at the machine's authorities there, where a company's proxy or an antivirus that opens TLS
       has its root, and where curl.exe, urllib and the browser look: they are added. Not by libcurl's
       CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate names, outside the read's
@@ -2558,6 +2559,9 @@ def cffi_roots():
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("http: curl_cffi's list", e)
         return None, lambda: None
+    if not ownenv.utf8_clean(own):
+        given, _outs, done = lib_paths([own])
+        return given[0], done
     as_is = (own if names != files else None), lambda: None
     root = ascii_stage_root() if os.name == "nt" else ""
     if not root or alone and own.isascii():

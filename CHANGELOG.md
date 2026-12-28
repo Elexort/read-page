@@ -4,6 +4,9 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
+  `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
+
 ## 0.5.5 - 2026-12-28
 
 - This version closes vulnerabilities of 0.5.4 and earlier versions: please update. They are in what a read does with
