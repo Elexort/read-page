@@ -10,9 +10,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   Windows (Python 3.13; three groups at once, `formats` alone), 21 under WSL (3.9). Skipped: what the other system has,
   and the paid readers' live reads; asked with a made-up key, those three services answer the new code as they do 0.5.4.
 - **`--setup` from nothing with the pinned code** ended well on both systems (2026-12-28): 1 min 43 s under WSL, 2 min
-  9 s on Windows, `10/10 check` in each. On it `environment`, `mcp_smoke` and `contract` are green under WSL (a page
-  drawn by scripts read there by hand, too), the first two on Windows; `contract` and `browser_live` still run there
-  (`local/release-0.5.5/setup-win`).
+  9 s on Windows, `10/10 check` in each. On it `environment`, `mcp_smoke` and `contract` are green on both,
+  `browser_live` on Windows; under WSL a page drawn by scripts was read by hand.
 - **The bench on the last candidate**, 08a92cb (the pin's `scripts/` but for the version): 71 of 71, one case on its
   second try, for the site walled this machine and Jina failed that once. Two handshakes broke and were asked again
   with the check on; no read went past a certificate. A cached read takes 0.6 s, as in 0.5.4.
@@ -40,13 +39,12 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The last two suites on the fresh Windows setup.**
-2. **The release of 0.5.5** by the developer's answer (below), by `docs/release.md` from its point 5 on: the leak scan
+1. **The release of 0.5.5** by the developer's answer (below), by `docs/release.md` from its point 5 on: the leak scan
    (clean on 2026-12-28 up to the pin), the push, CI, the release and the tag follow close upon one another, for from the
    push on the faults can be read. If CI is red then, it is settled with the developer at once what to do. `publish.py`
    names main's commit after the last commit of `dev`: that one is to say "0.5.5: closes vulnerabilities, please
    update". With CI green the item `slow-server-cut` is closed.
-3. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
+2. **After it**: `safe-reads` and `slow-server-cut` leave `ROADMAP.md` with their folders, `work/now/release-0.5.5/` and
    the private folders that go with the release too; a line in `docs/release.md` on the order that a version about
    safety takes; then **`kept-cookies`**: the developer said yes to its rule on 2026-12-28.
 
