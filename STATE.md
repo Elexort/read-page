@@ -6,7 +6,9 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **Nothing is in progress**: no agent and no run is at work. On 2026-12-28 the work goes over to a new lead.
+- **In progress: `slow-server-cut`**, since 2026-12-28, by one agent (Opus, `high`) that is in charge of the whole
+  piece. Its worktree is `.claude/worktrees/slow-server-cut`, its branch `slow-server-cut`, cut from the local `dev`;
+  the brief and its own `state.md` are in `work/slow-server-cut/` there. Nothing else is at work.
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads`, which is done, and `slow-server-cut`, and goes out as soon as that is done too: the
@@ -26,12 +28,14 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **`slow-server-cut`**, by one worker, on the local `dev`. CI cannot help it, for nothing is pushed: the three suites
-   are run here on the old and the new release of each library, a venv for each, on Windows and in WSL. At its end both
-   full passes.
+1. **Accept `slow-server-cut`**: the list of changed files, the floor in the loops that read a body, the table of the
+   servers' shapes, the review's findings that were turned down, the pass that stands for CI. Then merge it into the
+   local `dev`, remove its worktree and branch, close the item in `ROADMAP.md`.
 2. **The release of 0.5.5**, by `docs/release.md` but for the order: the bench, the stress round and the passes run on
    the local candidate; then the push, CI and the release follow close upon one another, for from the push on the faults
-   can be read. If CI is red then, or macOS gets no machine, it is settled with the developer at once what to do.
+   can be read. If CI is red then, or macOS gets no machine, it is settled with the developer at once what to do. The
+   passes are on the pinned tree, on Windows and under Python 3.9, with nothing else heavy on the machine: another
+   project's suites run on it now and then.
 
 ## Owed to the developer
 
