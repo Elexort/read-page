@@ -116,7 +116,9 @@ it is whole, a file there has the name that `part_name()` gives.
 **A page over HTTP.** `fetch_http()`: one deadline, every redirect checked, one dict as the result, no exception for a
 failed network; `fetch_page()` for the page a read is about, for it asks again without old cookies at a wall. A loop
 that reads a page's body goes through `above_floor()`, which cuts a server that only trickles: a library's own bound may
-not. The three clients inside, and the functions of the other fetches: `docs/fetching.md`.
+not. A page read past its server's certificate has the reason in the result's `tls`: a place of `read()` that goes on
+with another fetch's answer calls `note_tls()`, and what such a page names is asked inside `no_session()`. The three
+clients inside, and the functions of the other fetches: `docs/fetching.md`.
 
 **What may leave the machine.** `external_allowed` in `read()` is the one decision whether a public service may get the
 address: `host_is_private()` forbids it for good, `url_has_secret()` until `--force-external`, and no variable grants

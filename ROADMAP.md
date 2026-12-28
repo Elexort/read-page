@@ -171,7 +171,8 @@ the copies came to differ, which differences are meant), then the plan, then the
 one loop (redirects, the address check, cookies, limits, the result) over three small senders. Its first step is worth
 doing alone: one reader of a body, which says when the limit was passed or the transfer broke. Done when each row
 where the three differ is either gone or has its reason beside it, and a test for each client holds it. The rows, the
-services asked past this door, the cost: `work/one-page-fetch/differences.md`.
+services asked past this door, the cost: `work/one-page-fetch/differences.md`; one row more is in the developer's
+private notes.
 
 ## tests-architecture
 
@@ -290,13 +291,12 @@ their own bound, and every other keeps it.
 
 ## check-hypotheses
 
-Seven changes to be decided by a check, not by opinion: each has what would settle it, and is adopted or dropped by
-the result. Two are the lead's on behaviour: Chinese and Japanese words counted by characters; one that is in the
-developer's private notes. Five
-are old ideas that the lead proposed to drop and the developer wants checked: a PDF read in two steps (the hybrid
-read); the skill opening a page's tabs itself; Lightpanda or the system's Chrome for a bare Linux; a neural engine and
-preprocessing for OCR; MDX containers unwrapped in a site's own Markdown. They are independent of each other. Each
-with its evidence and its check: `work/check-hypotheses/hypotheses.md`.
+Six changes to be decided by a check, not by opinion: each has what would settle it, and is adopted or dropped by the
+result. One is the lead's on behaviour: Chinese and Japanese words counted by characters. Five are old ideas that the
+lead proposed to drop and the developer wants checked: a PDF read in two steps (the hybrid read); the skill opening a
+page's tabs itself; Lightpanda or the system's Chrome for a bare Linux; a neural engine and preprocessing for OCR; MDX
+containers unwrapped in a site's own Markdown. They are independent of each other. Each with its evidence and its
+check: `work/check-hypotheses/hypotheses.md`.
 
 ## browser-driver
 

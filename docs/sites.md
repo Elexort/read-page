@@ -169,7 +169,7 @@ a capability. How many of the first are read right is the project's measure of i
 | ONS, the consumer price inflation reference tables (the XLSX of the dataset page above) | the marker of a long sheet's last rows names the sheet's notes | the marker at the newest rows of numbers | not yet | 0.5.4 |
 | `www.bis.org/publications/202509-commentary-otc-derivatives` | the body twice: paragraphs taken for footnotes | each paragraph once; eight footnotes | not yet | 0.5.4 |
 | `www.bis.org/statistics/rpfx25_fx_annex.pdf` | `ok · document(20260327233802) · archive copy of 2026-03-27`: the date twice, no converter | `document (pymupdf) · archive copy of 2026-03-27`; `ok`, with advice that the live page is gone: the archive's copy is the text | not yet | 0.5.4 |
-| `www.eia.gov/electricity/monthly/xls/table_1_01.xlsx` | the head's cells hold line breaks, so 16 columns stood on 12 lines: an agent took hydro's column for nuclear | the head on one line, `Period \| Coal \| Petroleum Liquids \| …`, `Nuclear` the seventh cell, over October 2026's 60574 | not yet | 0.5.5 |
+| `www.eia.gov/electricity/monthly/xls/table_1_01.xlsx` | the head's cells hold line breaks, so 16 columns stood on 12 lines: an agent took hydro's column for nuclear | the head on one line, `Period \| Coal \| Petroleum Liquids \| …`, `Nuclear` the seventh cell, over October 2026's 60574 | read right | 0.5.5 |
 
 ## Video
 
