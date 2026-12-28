@@ -6,8 +6,15 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
-- **In progress: the checks before 0.5.5**, by one agent (Opus, `high`), since 2026-12-28: the acceptance bench and the
-  stress round on the local candidate. Its brief, state and report: `work/now/release-0.5.5/`. Nothing else is at work.
+- **In progress, since 2026-12-28, two agents at once:**
+  - two old faults that the checks met are mended before the pin (Opus, `high`; the worktree
+    `.claude/worktrees/tls-and-cells`, the branch `tls-and-cells`): a line break inside a table's cell, finding 1 of
+    `work/now/release-0.5.5/report.md`, and one that the lead's private notes name. The brief and the worker's state are
+    in `local/` too;
+  - the checks' other findings are put into the items of `ROADMAP.md`, and the report is cut to what the release needs
+    (the worker of the checks, in this checkout: the documents and `work/` alone).
+- **The bench and the stress round before 0.5.5** are done, on 7d4467b: 71 of 71 and 8 of 8, no text worse than 0.5.4
+  gives it (`work/now/release-0.5.5/`).
 - **0.5.4** is released: pinned, published, tagged. `main` has stood since 2026-12-05 at 0.5.4 with later texts and
   comments; it changes with the next version, its README too.
 - **0.5.5** is `safe-reads` and `slow-server-cut`: both are done and merged. It goes out once its checks have passed:
@@ -26,7 +33,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is next
 
-1. **The checks' findings**: sort each one (mended before the pin, an item of `ROADMAP.md`, or turned down).
+1. **Accept both**: merge the mends into the local `dev`, then the bench once more on the new candidate, for the mends
+   touch how a page is fetched.
 2. **The release of 0.5.5**, by `docs/release.md` but for the order: the pin on the local `dev`, both full passes on the
    pinned tree (Windows, and Python 3.9 under WSL) with nothing else heavy on the machine, for another project's suites
    run on it now and then; then the push, CI and the release follow close upon one another, for from the push on the
@@ -38,7 +46,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 - In `CHANGELOG.md` the section of 0.5.5 opens with a line that this version mends faults of safety, so that people
   update: the developer's word of 2026-12-28, in place of a notice on GitHub.
-- Before 0.5.5 is published, a list of what goes out. It names what they have not been told yet:
+- Before 0.5.5 is published, a list of what goes out, the two mends in it. It names what they have not been told yet:
   - over MCP a page's folder opens only in the cache; a copy of it elsewhere does not, which `docs/mcp.md` used to
     allow;
   - yt-dlp takes no settings from the folder the agent works in (those of the home folder stay), and an entry of `PATH`
@@ -48,4 +56,7 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Waits for the developer
 
-Nothing.
+- **AdGuard on the developer's machine** (asked on 2026-12-28): version 8.0 also filters the traffic between programs of
+  one machine, so the full pass on Windows cannot be trusted. They are asked to turn off "Filter localhost" in its
+  advanced settings and to say when it is done. Without it only GitHub's Windows run is left, after the push, when the
+  faults can already be read.
