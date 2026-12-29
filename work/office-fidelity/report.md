@@ -11,8 +11,7 @@ times (7 clear, 7 slight), theirs 0, no difference 6. On ten other files 0.5.5 h
 - What this does not say: many of the reasons are what 0.5.5 had already (a sheet's name, a slide's number, a picture at
   its place), and theirs lacks. Against 0.5.5 the gain is in the table below, not in these twenty pairs.
 - One reader gave the choice of pair 08 under the wrong letter (its reasons described our text); the pair was read anew
-  by another, which chose ours. Four Sonnet readers, five pairs each, one reading a pair but
-  for that one.
+  by another, which chose ours. Four Sonnet readers had five pairs each.
 - "Nobody has looked at them": as part of the pool they were drawn from they had been through bulk runs (number formats,
   the reviewer's comparison of words). Nobody had read a text of theirs. Two of the six .docx are near-identical forms.
 - What theirs has and ours has not, all of it named by the readers as slight or a matter of looks: line breaks inside a
@@ -43,7 +42,9 @@ times (7 clear, 7 slight), theirs 0, no difference 6. On ten other files 0.5.5 h
 - Automatic numbers of paragraphs: 247 equal to LibreOffice's, none different, 6 not found by the check, for they are
   typed by hand in the file.
 - The 47 headings "missing" in docx: numbered clauses of one contract set in a heading's style (kept as paragraphs with
-  their number, see below) and one style of its own with no level. **Why 11 titles in odp are missed was not looked at.**
+  their number, see below) and one style of its own with no level. The
+  11 titles in odp: ten slides of a bilingual deck have two title boxes, and the second stands as text; one title is over
+  200 characters and stays a paragraph.
 - Time: the 114 reads together 258 s before, 219 s after; the slowest 11.6 s before, 4.6 s after.
 - On the twenty new files the same count: docx headings 0 -> 29 of 30, notes 0 -> 16 of 16, links 11 -> 14 of 14; pptx
   titles 0 -> 33 of 33; odp 0 -> 13 of 13; xlsx cells as shown 68,516 -> 71,822 of 77,934, none wrong (the rest: 5,364
@@ -139,8 +140,7 @@ by joining the pieces with a space (a tab or two spaces at the cut would become 
 - `office-fidelity`: remove; done.
 - New, `superscripts`: a raised figure that changes a number or a word is marked in Word, PowerPoint, ODF and RTF (row 19
   of `work/office-fidelity/measure/report.md`; five places in one deck of twenty new files). The form is to be decided.
-- New or under `small-faults`: page headers and footers once, without page numbers (row 20); the 11 titles missed in odp;
-  a second alternative text of one picture.
+- New or under `small-faults`: page headers and footers once, without page numbers (row 20); a second alternative text of one picture.
 - `table-form`: a row whose first cell is empty begins with ` | ` (above).
 - `lost-links-and-figures`: its sentence on hidden sheets and numbers "is done in `office-fidelity`" now refers to what is
   in the code (`docs/documents.md`).
