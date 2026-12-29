@@ -4806,11 +4806,11 @@ def consent_gate(asked, final):
 
 def same_gate(was, now_html):
     """Whether a page is the consent page `was` (both HTML), for a browser that does not say where it landed: it has its
-    title, or most of its words where it has enough of them to tell (a script may have changed the title)."""
+    title, or most of its different words where these are enough to tell (a script may have changed the title)."""
     title = title_of(was)
     words = set(re.findall(r"\w{3,}", visible_text(was).lower()))
     held = words & set(re.findall(r"\w{3,}", visible_text(now_html).lower()))
-    return bool(title and title == title_of(now_html)) or (len(words) >= 20 and len(held) >= 0.7 * len(words))
+    return bool(title and title == title_of(now_html)) or (len(words) >= 8 and len(held) >= 0.7 * len(words))
 
 
 THIN_APP_STATE = 40000
