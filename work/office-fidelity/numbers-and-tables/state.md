@@ -1,12 +1,8 @@
 # State: numbers-and-tables
 
-In progress (one worker, in charge of the piece). Order: tables (part 2), raised figures (1), NUL (3), setup (4), review, report.
-
-- Part 2, the cause found: on x5's page 5 the layout model calls Table III and the bar chart right under it one box of class
-  `picture`; `page_tables()` takes boxes of class `table` alone. Next: count how often a captioned table gets no table on the set
-  of about 60 PDFs, then a rule.
-- Scratch: the session's scratchpad, `numbers-and-tables/`: `set/` the PDFs, `layout/` the model's answers kept, `boxes.py`.
-- Done in the code (uncommitted at first): `pdftables.captioned()` (a table found by its caption and rulings; a box cut at a caption),
-  `docreaders.raised()` the one rule for raised figures, used by every office reader and by `pdftables.page_text()`; NUL out in `doc_text()`.
-- Numbers so far: 63 PDFs, 1,289 pages: 487 -> 497 tables, no word lost, CPU the same; raised figures: 222 office files, all raised
-  figures seen; powers of ten in 10 papers against ar5iv: none missing.
+- All four parts are done and committed; one review (Opus) done, its findings mended, the second look is asked for.
+- Left: the second look; WSL's `--setup` in `~/nt-setup-new` (then delete the folder and `/tmp/nt-cache`); merge `dev`; the touched
+  suites and the lint after it; the leak scan; `report.md`; the last message.
+- Numbers for the report: 82 PDFs, 1,577 pages: 588 -> 600 tables, no word lost, CPU 771 -> 781 s; papers' rows whole 652 -> 664 of 889
+  (73 -> 75 %), printed 248 of 250 both; whole reads of x5 and p4 +3 %; 222 office files: words the same but for `^`; `--setup` on
+  Windows: 54 -> 49 packages, 1.2 MB of download and 6 MB on disk less, engines' step 1,969 and 1,996 s on a slow network: no gain in time.

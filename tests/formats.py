@@ -274,6 +274,12 @@ def pieces(pg, x, y, *said):
         x += pymupdf.get_text_length(text, fontsize=size)
 
 
+def pymupdf_page():
+    import pymupdf
+    _PDFS.append(pymupdf.open())
+    return _PDFS[-1].new_page()
+
+
 def ruled_pdf(path):
     """Two tables with rulings and one without: the first under its caption, whose second row has a raised figure, the
     second over it; between them a sentence that begins as a caption does."""
@@ -821,7 +827,7 @@ try:
         ruled_pdf(ruled)
         model_grid, asked = pt.model_grid, []
 
-        def drawn(_page, box, _words):
+        def drawn(_page, box, _words, _picture):
             asked.append([round(v) for v in box])
             rows = [y for top in (130, 300) for y in (top, top + 16, top + 36, top + 52, top + 72)]
             return [box[0], 190, 310, box[2]], [y for y in rows if box[1] - 2 <= y <= box[3] + 2]
@@ -850,12 +856,28 @@ try:
         if importlib.util.find_spec("pymupdf4llm") and importlib.util.find_spec("onnxruntime"):
             got_g = subprocess.run([sys.executable, "-X", "utf8", "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
                                     "import pdftables, pymupdf4llm, pymupdf\npg = pymupdf.open(sys.argv[2])[0]\n"
-                                    "print('GRID', pdftables.model_grid(pg, (72, 130, 400, 202), pg.get_text('words')))",
+                                    "print('GRID', pdftables.model_grid(pg, (72, 130, 400, 202), pg.get_text('words'), []))",
                                     os.path.dirname(SCRIPT), ruled], capture_output=True, text=True, timeout=120)
             check("the layout model's own part for grids is where it is looked for, and sees three columns in a box of the page",
                   got_g.stdout.partition("GRID ([")[2].partition("]")[0].count(",") == 3, got_g.stdout[-300:] + got_g.stderr[-500:])
         else:
             check.skip("the layout model's own part for grids", "pymupdf4llm or onnxruntime is not installed here")
+        nums = pymupdf_page()
+        for y, row in ((100, [("The town has 2106 people, see England12", 10, 0)]), (120, [("106", 10, 0)]), (140, [("10", 10, 0), ("6", 6, 4)]),
+                       (160, [("106", 10, 0)]), (180, [("See England", 10, 0), ("1", 6, 4)])):
+            pieces(nums, 72, y, *row)
+        check("the sign goes to the figure that is raised, not to the same digits before it on the page",
+              pt.page_text(nums).split("\n")[:5] == ["The town has 2106 people, see England12", "106", "10^6", "106", "See England^1"],
+              repr(pt.page_text(nums)))
+        rows_r = [[y, 72, 480] for y in (110, 126, 186, 290, 350)]
+        cap_r, cells_r = (72, 92, 200, 101), [(x, y, x + 40, y + 9) for y in (113, 130, 146, 162) for x in (76, 220, 380)]
+        prose_r = [(72, y, 470, y + 9) for y in (200, 212, 224, 236, 248, 260, 272)]
+        check("a table found by its rulings ends before prose, though the next frame has rulings of the same width",
+              pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r) == (72, 110, 480, 186),
+              str(pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r)))
+        said_w = [[(i * 30, 0, i * 30 + 27, 10, w, 0, 0, i) for i, w in enumerate(t.split())]
+                  for t in ("the rows are discussed below here", "DenseNet-121 25.02 / 23.61 7.71")]
+        check("... and a row of cells that stand close is no prose", [pt.one_text(x) for x in said_w] == [True, False], "")
         words_u = du[0].get_text("words")
         lines_u = {}
         for w in words_u:

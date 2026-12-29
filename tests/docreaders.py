@@ -701,6 +701,7 @@ RAISED = (          # {what is raised}; as it is read
     ("England{1,5} and", "England^1,5 and"), ("word.{12} Next", "word.^12 Next"), ("**bold**{2}", "**bold**^2"), ("mc{2}", "mc^2"),
     ("Smith {1}, Jones {2}", "Smith ^1, Jones ^2"), ("the {14}C", "the ^14C"), ("\u8aac\u660e{1}", "\u8aac\u660e^1"), ("Total{ 1}", "Total ^1"),
     ("2{3}3{2}", "2^(3)3^2"), ("10{1/2}", "10^(1/2)"), ("word{1)}", "word^1)"),
+    ("10{*6*} K", "10^6 K"), ("Hepatitis B{2,3}", "Hepatitis B^2,3"), ("(a / b){2/3}", "(a / b)^(2/3)"),
     # as a line has them without a sign: a unit's power, a letter's, a sign's; what is no figure; a figure with nothing before it
     ("5 m{3}", "5 m3"), ("km{2}", "km2"), ("\u043a\u043c{2}", "\u043a\u043c2"), ("x{2}", "x2"), ("s{-1}", "s-1"), ("Ca{2+}", "Ca2+"), ("1{st}", "1st"),
     ("1{er}", "1er"), ("word{\\*}", "word\\*"), ("{1} Source", "1 Source"), ("a\n{4} b", "a\n4 b"), ("a | {3} x", "a | 3 x"), ("Note: {1} x", "Note: 1 x"),
@@ -713,6 +714,10 @@ md, note = docreaders.read(odt("raised.odt", '<text:p>10<text:span text:style-na
                                '</text:span>, 5 km<text:span text:style-name="U">2</text:span></text:p>',
                                RAISES % ("U", "super 58%") + RAISES % ("D", "sub 58%")), "odt")
 check("odt: a raised figure is told from the number it stands at, a lowered one is as it was", md == "10^6 K in CO2, 5 km2", repr(md))
+SIGNS = "<text:p>%s</text:p>" % '<text:span text:style-name="U">%s</text:span> The authors contributed equally</text:p><text:p>'
+md, note = docreaders.read(odt("signs.odt", SIGNS % "#" + SIGNS % "+" + SIGNS % "-" + SIGNS % "&gt;", RAISES % ("U", "super 58%")), "odt")
+check("odt: a raised sign that begins a line is escaped as any other: no heading, list or quote of it",
+      [ln[:3] for ln in md.split("\n\n") if ln] == ["\\# ", "\\+ ", "\\- ", "\\> "], repr(md))
 md, note = docreaders.read(rtf("raised.rtf", b"{\\rtf1\\ansi 10{\\super 6} K, 10{\\up6\\fs16 -3} and England\\super 1\\nosupersub  has {\\b 7}{\\sub 2}; "
                                b"3{\\super\\plain 4}\\par}"), "rtf")
 check("rtf: the same, by \\super and by \\up", md == "10^6 K, 10^-3 and England^1 has **7**2; 34", repr(md))

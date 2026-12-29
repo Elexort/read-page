@@ -41,7 +41,8 @@ A PDF that is not whole: `pdf_broke()`, `pdf_advice()`. One cut in transit is no
 A caption mends what the model takes wrongly (`pdftables.captioned()`): a table it saw as a part of the chart under it, or
 not at all, is found by its caption and the rulings with the same ends; a box with a caption inside it is two tables. The
 grid of such a box comes from the model's own part for grids (`model_grid()`), reached inside pymupdf.layout 1.28: when
-that pin moves, `tests/formats.py` fails if the part is no longer there. A table without rulings is not looked for.
+that pin moves, `tests/formats.py` fails if the part is no longer there (under a Python that has pymupdf4llm: CI's has
+not). A table without rulings is not looked for.
 
 ### Judging a change of the tables
 
@@ -63,8 +64,10 @@ as a note's number (`England^1`), and none where a line is usually written witho
   reader does the same; a web page's `<sup>` does not go through it yet.
 - A PDF says it only by its look: MuPDF's flag on a span, taken where the span is also smaller than its line
   (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. On ten arXiv papers every power of
-  ten that ar5iv's HTML has is told so, and none more.
-- Not looked at: a Word run raised by `w:position`, an Excel cell whose whole font is raised, a CSS class of an EPUB.
+  ten that ar5iv's HTML has is told so, and none more. The page's text and its look are walked line by line together
+  (`write_raised()`): the digits alone stand in many places.
+- Not looked at: a Word run raised by `w:position`, an Excel cell whose whole font is raised, a CSS class of an EPUB,
+  a `<sup>` inside code, and `--alternate`, whose Markdown is pymupdf4llm's own.
 
 ## A NUL in a text
 

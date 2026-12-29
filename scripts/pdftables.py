@@ -70,6 +70,9 @@ CAPTION = re.compile(r"(?mi)^\s*(?:(?:table|tab\.|таблица|табл\.)\s*[
 SENTENCE = re.compile(r"(?:[-.\u2013]\w{1,3})?\s+[a-z\u0430-\u044f\u0451]")      # what follows the number where a sentence begins so: Table 8 shows
 CONTENTS = re.compile(r"(?:\. ?){4}\d*$|^\d+$")      # how a line of a list of tables ends: dots, a page's number
 CAPTION_GAP = 40       # pt: the widest gap between a caption and its table, and between two lines of a table
+RULINGS_MOST = 400     # a page with more pieces of line than this is a drawing, and no table is looked for by its rulings
+PLAIN_WORD = re.compile(r"[^\W\d_]+\W*$")
+PROSE_WIDE = 0.6       # of a table's width: lines this wide, one under the other with no gap of a column in them, are prose
 SPAN_GAP = 0.35        # of a word's height: two cells of a row whose words stand this close are one
 BOX_CUTS = True        # a table whose box runs through a word of the page is left as text
 CUT_LINES = True       # a line the column lines cut at a mere space, in a cell of two lines, is text
@@ -281,31 +284,35 @@ RAISED_SIZE = 0.9      # of the line's largest letters: what MuPDF calls raised 
 
 
 def raised_lines(blocks):
-    """The lines of a page with a figure that is raised in them, by the look of their letters (the blocks of PyMuPDF's
-    "dict"): [((block, line), the line as PyMuPDF has it, the line as docreaders.raised() has it)]."""
+    """The lines of a page (the blocks of PyMuPDF's "dict"), each as PyMuPDF has it and as docreaders.raised() has it, by
+    the look of its letters: [((block, line), the one, the other)]."""
     out = []
     for b in blocks:
         for n, ln in enumerate(b.get("lines") or []):
             spans = ln["spans"]
-            if not any(s["flags"] & 1 for s in spans):
-                continue
-            size = max([s["size"] for s in spans if not s["flags"] & 1 and s["text"].strip()] or [0])
-            flat = "".join(s["text"] for s in spans)
-            line = docreaders.raised_figures("".join(
-                docreaders.up(s["text"]) if s["flags"] & 1 and s["size"] < RAISED_SIZE * size else s["text"] for s in spans))
-            if line != flat:
-                out.append(((b.get("number"), n), flat, line))
+            flat = line = "".join(s["text"] for s in spans)
+            if any(s["flags"] & 1 for s in spans):
+                size = max([s["size"] for s in spans if not s["flags"] & 1 and s["text"].strip()] or [0])
+                line = docreaders.raised_figures("".join(
+                    docreaders.up(s["text"]) if s["flags"] & 1 and s["size"] < RAISED_SIZE * size else s["text"] for s in spans))
+            out.append(((b.get("number"), n), flat, line))
     return out
 
 
-def write_raised(text, raised):
-    """A text of the page with its lines written as raised_lines() has them."""
-    out, at = [], 0
-    for _key, flat, line in raised:
-        k = text.find(flat, at)
-        if k >= 0:
-            out += [text[at:k], line]
-            at = k + len(flat)
+def write_raised(text, lines):
+    """A text of the page with its lines written as raised_lines() has them. Each line is looked for where the one before it
+    ends, for a figure alone ("6", "106") stands in many; `slack`: how far that may be out, for a line that PyMuPDF writes
+    otherwise in the text (a combining sign, an empty line)."""
+    if all(flat == line for _key, flat, line in lines):
+        return text
+    out, at, slack = [], 0, 4
+    for _key, flat, line in lines:
+        k = text.find(flat, at, at + slack + len(flat)) if flat else -1
+        if k < 0:
+            slack += len(flat) + 4
+            continue
+        out += [text[at:k], line]
+        at, slack = k + len(flat), 4
     return "".join(out) + text[at:]
 
 
@@ -614,6 +621,15 @@ def caption_row(bl, n):
     return row if row in ([n], [n, n + 1]) and _around(bl[row[-1]])[0] >= one[0] else []
 
 
+def caption_rest(bl, n):
+    """The lines of a block that go on with the caption before line n: each alone on its height."""
+    out = []
+    while n < len(bl) and alone(bl, n):
+        out.append(n)
+        n += 1
+    return out
+
+
 def says_more(ln):
     """Is a line that begins as a caption does a sentence of the text ("Table 8 summarizes the results")?"""
     text = " ".join(w[4] for w in ln)
@@ -640,27 +656,32 @@ def rulings(page):
             out.append(one)
             level.append(one)
         one[1], one[2] = min(one[1], x0), max(one[2], x1)
+        if len(out) > RULINGS_MOST:
+            return []
     return [r for r in out if r[2] - r[1] >= 40]
 
 
-def _beside(cap, box):
-    """Does the box of a table stand under the caption (1), over it (-1), or neither (0)?"""
-    if min(cap[2], box[2]) <= max(cap[0], box[0]):
-        return 0
-    return 1 if -5 <= box[1] - cap[3] <= CAPTION_GAP else -1 if -5 <= cap[1] - box[3] <= CAPTION_GAP else 0
-
-
 def bare_captions(caps, boxes):
-    """The captions with no table of the model's: neither under them nor, when no other caption has it, over them."""
-    used = {next((k for k, b in enumerate(boxes) if _beside(c, b) > 0), None) for c in caps}
-    return [c for c in caps if not any(_beside(c, b) > 0 or _beside(c, b) < 0 and k not in used
-                                       for k, b in enumerate(boxes))]
+    """The captions with no table of the model's: a box right under a caption or right over it is its table, the nearest
+    pair first, one box a caption."""
+    pairs = []
+    for c, cap in enumerate(caps):
+        for k, box in enumerate(boxes):
+            if min(cap[2], box[2]) > max(cap[0], box[0]):
+                pairs += [(gap, c, k) for gap in (box[1] - cap[3], cap[1] - box[3]) if -5 <= gap <= CAPTION_GAP]
+    has, of = set(), set()
+    for _gap, c, k in sorted(pairs):
+        if c not in has and k not in of:
+            has.add(c)
+            of.add(k)
+    return [cap for c, cap in enumerate(caps) if c not in has]
 
 
-def ruled_box(cap, caps, lines, rules):
+def ruled_box(cap, caps, lines, rules, prose=()):
     """The box of the table that a caption names, by its rulings: two or more that end at the same places on both sides,
-    from the first under the caption to the last before other text, another caption or a gap - or over the caption, the
-    same way up. None where no such rulings stand by it."""
+    from the first under the caption to the last before a gap, another caption or prose (two lines or more of `prose`,
+    the page's lines with no gap of a column in them) - or over the caption, the same way up. None where no such rulings
+    stand by it."""
     best = None
     for way in (1, -1):
         def ahead(a, b):
@@ -681,7 +702,9 @@ def ruled_box(cap, caps, lines, rules):
                 """Is there no gap in the text between two heights?"""
                 at = a
                 for t0, t1 in text:
-                    if ahead(at, t1) > 0 and ahead(t0, b) > 0:
+                    if ahead(t0, b) <= 0:
+                        break
+                    if ahead(at, t1) > 0:
                         if ahead(at, t0) > CAPTION_GAP:
                             return False
                         at = t1
@@ -690,9 +713,12 @@ def ruled_box(cap, caps, lines, rules):
             if ahead(start, first[0]) > stop or not reached(start, first[0]) or between and (
                     way < 0 or any(ahead(a[1], b[0]) < -3 for a, b in zip(between, between[1:]))):
                 continue                          # (a caption's own lines may stand between, one under the other: no rows)
+            wide = [ahead(start, (ln[1] + ln[3]) / 2.0) for ln in prose
+                    if min(ln[2], x1) - max(ln[0], x0) >= PROSE_WIDE * (x1 - x0)]
             last = first
             for r in same[1:]:
-                if ahead(start, r[0]) > stop or not reached(last[0], r[0]):
+                if ahead(start, r[0]) > stop or not reached(last[0], r[0]) or sum(
+                        1 for d in wide if ahead(start, last[0]) < d < ahead(start, r[0])) > 1:
                     break
                 last = r
             top, end = sorted((first[0], last[0]))
@@ -714,17 +740,27 @@ def cut_box(box, caps, lines):
     return parts if len(parts) > 1 else [box]
 
 
-def model_grid(page, box, words):
+def one_text(ln):
+    """Is a line prose: words more than numbers, and no gap of a column - wider than the letters are high - between them?"""
+    row = sorted(ln, key=lambda w: w[0])
+    return 2 * sum(1 for w in row if PLAIN_WORD.match(w[4])) > len(row) > 3 and all(
+        b[0] - a[2] <= a[3] - a[1] for a, b in zip(row, row[1:]))
+
+
+def model_grid(page, box, words, drawn):
     """The grid that the layout model's own part for grids sees in a box of the page: (columns, rows), None when it sees none.
-    That part is reached inside pymupdf.layout 1.28; where it is not there (an error), the caller goes on without."""
+    That part is reached inside pymupdf.layout 1.28; where it is not there (an error), the caller goes on without. `drawn`: a
+    list that keeps the page's picture from one box to the next."""
     import numpy
     import pymupdf
     if not _GRIDS:
         _GRIDS.append(next(m.table_grid_extractor for m in (getattr(c.cell_contents, "_model", None)
                                                              for c in pymupdf._get_layout.__closure__) if m is not None))
-    pix = page.get_pixmap()
-    picture = numpy.frombuffer(pix.samples, dtype=numpy.uint8).reshape(pix.height, pix.width, pix.n)
-    x0, y0, x1, y1 = max(0, box[0]), max(0, box[1]), min(pix.width, box[2]), min(pix.height, box[3])
+    if not drawn:
+        pix = page.get_pixmap()
+        drawn.append(numpy.frombuffer(pix.samples, dtype=numpy.uint8).reshape(pix.height, pix.width, pix.n))
+    picture = drawn[0]
+    x0, y0, x1, y1 = max(0, box[0]), max(0, box[1]), min(picture.shape[1], box[2]), min(picture.shape[0], box[3])
     inside = [(w[0] - x0, w[1] - y0, w[2] - x0, w[3] - y0) for w in words
               if x0 <= (w[0] + w[2]) / 2.0 <= x1 and y0 <= (w[1] + w[3]) / 2.0 <= y1]
     if not inside or x1 - x0 < 10 or y1 - y0 < 10:
@@ -739,15 +775,18 @@ def captioned(page, found, words, dirs, of_block, notes):
     """The model's tables [(box, grid)] with what the captions of the page say more: a table that the model took for a part of
     a picture (a table right over a chart) or did not see, found by its rulings (ruled_box), and two that it took for one,
     apart (cut_box). Of 590 tables of 80 PDFs seven had no box and three boxes held two (2026-12-29)."""
-    caps = [_around([w for m in row for w in bl[m]]) for bl in of_block.values() for n, ln in enumerate(bl)
+    if page.rotation:                             # (the picture is turned, the words' places are not)
+        return found
+    caps = [_around([w for m in row + caption_rest(bl, row[-1] + 1) for w in bl[m]])
+            for bl in of_block.values() for n, ln in enumerate(bl)
             for row in [caption_row(bl, n)] if row and not CONTENTS.search(ln[-1][4]) and not says_more(ln)]
     if not caps:
         return found
     lines = [_around(ln) for bl in of_block.values() for ln in bl]
-    out = []
+    out, drawn = [], []
     for box, grid in found:
         parts = cut_box(box, caps, lines)
-        grids = [model_grid(page, part, words) for part in parts] if len(parts) > 1 else [None]
+        grids = [model_grid(page, part, words, drawn) for part in parts] if len(parts) > 1 else [None]
         if all(grids):
             out += zip(parts, grids)
             notes.append("a box cut at a caption")
@@ -755,12 +794,13 @@ def captioned(page, found, words, dirs, of_block, notes):
             out.append((box, grid))
     bare = bare_captions(caps, [box for box, _grid in out])
     rules = rulings(page) if bare else []
+    prose = [_around(ln) for bl in of_block.values() for ln in bl if one_text(ln)] if rules else []
     for cap in bare if rules else ():
-        box = ruled_box(cap, caps, lines, rules)
+        box = ruled_box(cap, caps, lines, rules, prose)
         if box is None or box_cuts(words, box, dirs) or any(
                 min(box[2], b[2]) > max(box[0], b[0]) and min(box[3], b[3]) > max(box[1], b[1]) for b, _grid in out):
             continue
-        grid = model_grid(page, box, words)
+        grid = model_grid(page, box, words, drawn)
         if grid:
             out.append((box, grid))
             notes.append("a table found by its caption and rulings")
@@ -805,10 +845,12 @@ def page_tables(doc, i):
     lines = defaultdict(list)                     # a block's lines: (block, line) -> its words
     for w in words:
         lines[(w[5], w[6])].append(w)
-    raised = raised_lines(looks)
-    for key, _flat, line in raised:
-        as_said = line.split()
-        if len(as_said) == len(lines.get(key) or ()):
+    raised, in_block = raised_lines(looks), defaultdict(list)
+    for r in raised:
+        in_block[r[0][0]].append(r)
+    for key, flat, line in raised:
+        as_said = line.split() if line != flat else ()
+        if as_said and len(as_said) == len(lines.get(key) or ()):
             lines[key] = [w + (t,) for w, t in zip(lines[key], as_said)]
     of_block = defaultdict(list)
     for key in sorted(lines):
@@ -829,8 +871,7 @@ def page_tables(doc, i):
         # a line - a row is several lines side by side: VGG's Tables 3, 4 and 9)
         cut = next((n for n, ws in enumerate(bl) if CAPTION.match(" ".join(w[4] for w in ws))), len(bl))
         end = cut + max(1, len(caption_row(bl, cut))) if cut < len(bl) else cut
-        while end < len(bl) and alone(bl, end):
-            end += 1
+        end += len(caption_rest(bl, end))
         ws = [w for ln in bl[:cut] + bl[end:] for w in ln]
         if not ws:
             continue
@@ -883,7 +924,7 @@ def page_tables(doc, i):
     for b in blocks:
         k = owner.get(b[5])
         if k not in tables:
-            out.append(write_raised(b[4], [r for r in raised if r[0][0] == b[5]]))
+            out.append(write_raised(b[4], in_block.get(b[5]) or []))
             continue
         out.append(before.get(b[5], ""))
         if k not in done:

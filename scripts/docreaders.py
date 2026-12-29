@@ -273,6 +273,7 @@ UP, UP_END = "\x02", "\x03"
 _UPS = re.compile("\x02[^\x02\x03]*\x03(?:\x02[^\x02\x03]*\x03)*")
 _FIGURE = re.compile(r"[-+\u2010-\u2015\u2212]?\s?\d(?:[\d\s.,;:/*+\\\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_])){0,40}$"
                      r"|\d{1,3}[)\]]$")
+_MARKED = re.compile(r"(?:[\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of
 _SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"
 _UNIT = re.compile(r"(?i)(?:[kcdmn\u00b5\u03bc]?m|dam|ft|in|yd|mi|sec|min|[ксдмн]м|мкм|сек|мин)$")
 _ITEM = re.compile(r"\s*\d{1,9}[.)]$")                   # a list's own number
@@ -280,9 +281,10 @@ _AFTER = frozenset(".,;:!?)]}%‰\"'”’»›…®™©。、，）」』")   
 
 
 def up(t):
-    """A raised piece of a document's text, marked for raised_figures(); the spaces at its ends stay outside."""
+    """A raised piece of a document's text, marked for raised_figures(); the spaces at its ends stay outside. What can be no
+    part of a figure (a word, a picture, a "#") stays as it is, and is escaped as any text."""
     core = t.strip()
-    if not core:
+    if not core or not _MARKED.match(core):
         return t
     at = t.index(core)
     return t[:at] + UP + core.replace(UP, "").replace(UP_END, "") + UP_END + t[at + len(core):]
@@ -295,6 +297,8 @@ def raised(before, piece, after=""):
     a power of a unit or of a letter (km2, x2), a power or a charge with a sign after letters (s-1, Ca2+), and one with
     nothing before it (a note's own text)."""
     figure = piece.strip()
+    look = re.match(r"([*~]+)(\d.*?)\1$", figure)        # an italic figure: its sign says enough
+    figure = look.group(2) if look else figure
     near = before.rstrip("*~")
     word = near.rstrip("*~ \u00a0\u2009\u202f")
     apart = word != near
@@ -306,7 +310,7 @@ def raised(before, piece, after=""):
         while n and (word[n - 1].isalpha() or unicodedata.category(word[n - 1])[0] == "M"):
             n -= 1
         letters = word[n:]
-        if not letters or len(letters) == 1 and letters < "⺀" and not apart or figure[0] in _SIGNS or figure[-1] in _SIGNS or \
+        if not letters or len(letters) == 1 and letters < "⺀" and not apart and "," not in figure or figure[0] in _SIGNS or figure[-1] in _SIGNS or \
                 figure in ("2", "3", "4") and _UNIT.match(letters):
             return piece
     if "/" in figure or last.isdigit() and after[:1].isdigit():      # (2³ beside 3² is no 2^33^2)
@@ -388,9 +392,9 @@ def _escape(t, lists=True):
         return ""
     t = re.sub(r"(?m)^(#{1,6})(?=[ \t]|$)", r"\\\1", t)
     if lists:
-        t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
+        t = re.sub(r"(?m)^(\x02?)([-+*])(?=\x03?[ \t])", r"\1\\\2", t)
         t = re.sub(r"(?m)^(\x02?\d{1,9}\x03?)([.)])(?=\x03?[ \t])", r"\1\\\2", t)
-    t = re.sub(r"(?m)^([=-]+)[ \t]*$", r"\\\1", t)
+    t = re.sub(r"(?m)^(\x02?)([=-]+\x03?)[ \t]*$", r"\1\\\2", t)
     return _apart(re.sub(r"(?m)^>", r"\\>", t))
 
 
