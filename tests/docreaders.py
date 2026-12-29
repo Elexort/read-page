@@ -664,6 +664,12 @@ check("rtf: a footnote at the end, a hyperlink as a link, an inside link as its 
       "See[^1]" in md and "[^1]: RTF-NOTE text." in md and "[the site](https://example.org/r)" in md
       and "inside" in md and "_Toc1" not in md, "")
 check("rtf: \\binN data jumped over, braces in it and all", "after x" in md, repr(md[-60:]))
+md, note = docreaders.read(rtf("signs.rtf", b"{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fcharset0 Arial;}{\\f1\\fcharset2 Symbol;}"
+                               b"{\\f2\\fcharset2 Wingdings;}}3,9{\\field{\\*\\fldinst SYMBOL 180 \\\\f \"Symbol\" \\\\s 12}{\\fldrslt}}10 "
+                               b"{\\field{\\*\\fldinst SYMBOL 0x6d \\\\f \"Symbol\"}{\\fldrslt {\\f1 m}}}g "
+                               b"{\\f1 a\\'b3b} {\\f2\\'e0} {\\field{\\*\\fldinst SYMBOL 65 \\\\f \"Arial\"}} end\\par}"), "rtf")
+check("rtf: a sign of the Symbol font, in a SYMBOL field or typed, is its character, once",
+      md == "3,9\u00d710 \u03bcg \u03b1\u2265\u03b2 \u2192 A end", repr(md))
 md, note = docreaders.read(rtf("garbage.rtf", b"{\\rtf1 " + bytes(range(256)) * 400 + b"}"), "rtf")
 check("rtf: binary data after {\\rtf1 is not taken for text",
       md == "" and note.startswith("not text"), repr(note))
@@ -945,63 +951,21 @@ epub("parts.epub", [("p%05d.xhtml" % k, "<p>part %d</p>" % k) for k in range(200
 (md, note), secs = timed(docreaders.read, path("parts.epub"), "epub", time.time() - 1)
 check("a book out of time stops at once, and does not promise --download for 0 parts read",
       secs < 2 and "time ran out" in note and "--download" not in note, "%.2fs %r" % (secs, note))   # 0.38 s on a macOS Intel runner
-TYPES = ('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-         '<Override PartName="/word/document.xml" ContentType="%s"/></Types>')
-
-
-def package(types, rels):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("[Content_Types].xml", types)
-        z.writestr("_rels/.rels", rels)
-        z.writestr("word/document.xml", '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"/>')
-    return buf.getvalue()
-
-
-REL = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="%s"/>' \
-      '</Relationships>'
-dotx = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
-               REL % "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument")
-got = zipfile.ZipFile(io.BytesIO(readpage.office_plain(dotx, "docx"))).read("[Content_Types].xml")
-check("office: a template's main part is given the plain type (python-docx refused .dotx/.docm)",
-      b"wordprocessingml.document.main+xml" in got and b"template" not in got, got[-120:])
-strict = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
-                 REL % "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument")
-z = zipfile.ZipFile(io.BytesIO(readpage.office_plain(strict, "docx")))
-check("office: Strict OOXML's namespaces become the transitional ones",
-      b"schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" in z.read("_rels/.rels")
-      and b"schemas.openxmlformats.org/wordprocessingml/2006/main" in z.read("word/document.xml"), "")
-plain = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
-                REL % "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument")
-check("office: a plain package is left byte for byte", readpage.office_plain(plain, "docx") is plain, "")
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    for i in zipfile.ZipFile(io.BytesIO(dotx)).infolist():
-        z.writestr(i.filename, zipfile.ZipFile(io.BytesIO(dotx)).read(i))
-    z.writestr("word/media/big.png", b"\x00" * (60 << 20))
-got, secs, peak = peak_alloc(readpage.office_plain, buf.getvalue(), "docx")
-check("a template's 60 MB picture is not unpacked to give python-docx the plain type (it was, and zipped again)",
-      peak < 20 and b"document.main+xml" in zipfile.ZipFile(io.BytesIO(got)).read("[Content_Types].xml"),
-      "%.2fs, %.0f MB" % (secs, peak))
-
 # the archive's background read (archived_text -> doc_text) wrote the read's own word on a broken archive
 seen = {}
 
 
 def other_thread():
     readpage._ZIPS["read"] = {"how": "cut"}
-    readpage._OFFICE["missing"] = "python-docx"
     seen["other"] = readpage._ZIPS.get("read")
 
 
 readpage._ZIPS.clear()
-readpage._OFFICE.clear()
 worker = __import__("threading").Thread(target=other_thread)
 worker.start()
 worker.join()
-check("another thread's broken archive and office state are its own, not the read's (they were shared)",
-      readpage._ZIPS.get("read") is None and not readpage._OFFICE.get("missing") and seen.get("other"),
-      "%r %r" % (readpage._ZIPS.get("read"), readpage._OFFICE.get("missing")))
+check("another thread's broken archive is its own, not the read's (they were shared)",
+      readpage._ZIPS.get("read") is None and seen.get("other"), "%r" % readpage._ZIPS.get("read"))
 
 # an archive's parts are read with a size cap of their own
 buf = io.BytesIO()
@@ -1011,12 +975,6 @@ with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
 got, secs, peak = peak_alloc(readpage.zip_subtype, buf.getvalue())
 check("an archive's mimetype that unpacks to 60 MB is read up to its first bytes", got == "epub" and peak < 10,
       "%s %.2fs, %.0f MB" % (got, secs, peak))
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("word/document.xml", "<w:document/>")
-    z.writestr("word/footnotes.xml", "<w:footnotes><w:t>" + "n" * (60 << 20) + "</w:t></w:footnotes>")
-got, secs, peak = peak_alloc(readpage.docx_notes, buf.getvalue())
-check("a docx's footnotes that unpack to 60 MB are read up to a cap", peak < 50, "%.2fs, %.0f MB" % (secs, peak))
 
 # ------------------------------------------------ the CLI: these readers, with a machine's own pandoc there or not
 for name, fact in (("book.epub", "ENDNOTE-TEXT"), ("doc.odt", "ODT-NOTE"), ("doc.rtf", "RTF-NOTE"),
@@ -1374,7 +1332,7 @@ check("cli: an RTF's pictures are in img/, each its marker where it stands (none
       and "[img #3 · 40x30" in text.split("Floating.")[0] and not os.path.isdir(os.path.join(r.dir, "_rtf-pictures")),
       "%s %r" % (files, text[:200]))
 
-# ------------------------------------------------ OMML, read in the read's own process (python-docx's)
+# ------------------------------------------------ OMML
 from xml.etree import ElementTree as ET  # noqa: E402
 OM = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 

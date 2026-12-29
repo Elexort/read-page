@@ -97,7 +97,7 @@ else the machine's own command.
 | `curl_cffi` | a browser's TLS fingerprint (npm, Medium, Reddit), better charset handling |
 | `defuddle` (Node) | the best main-content extraction (1.5-3x more text on docs sites) |
 | `trafilatura`, `readability-lxml`, `html2text` | extraction in Python, and `page.md` |
-| `pymupdf`, `pymupdf4llm`, the office readers | PDF and its tables (the layout model, [documents.md](documents.md)), office documents, a plain ZIP; EPUB, ODT, ODS, ODP and RTF need nothing (the skill's own readers) |
+| `pymupdf`, `pymupdf4llm` | PDF and its tables (the layout model, [documents.md](documents.md)); DOCX, XLSX, PPTX, EPUB, ODT, ODS, ODP, RTF and a plain ZIP need nothing (the skill's own readers) |
 | `yt-dlp` | video transcripts |
 | Playwright and its `chromium-headless-shell` | JavaScript rendering (a Patchright you already have is used in its place); without it, a Chrome on the machine still renders a page for its text |
 | `pillow` | MCP `inline_images`: GIF, WebP, AVIF and BMP as PNG, pictures over 1 568 px scaled (PyMuPDF does SVG); screenshots glued two to a picture |

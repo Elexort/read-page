@@ -26,7 +26,7 @@ person - a challenge to solve, a click, a form - is not such a page: it stays wh
 |---|---|---|
 | PDF with a text layer | `pymupdf`, else `pdftotext` | the text layer, each page's start marked; tables as Markdown ([PDF](#pdf)) |
 | PDF, scanned | OCR | the first three pages ([Scanned pages and OCR](#scanned-pages-and-ocr)) |
-| DOCX, PPTX, XLSX | `python-docx`, `python-pptx`, `openpyxl` | the document in its own order ([Office files](#office-files-docx-pptx-xlsx)) |
+| DOCX, PPTX, XLSX | the skill's own readers, nothing to install | the document in its own order, its links, notes and charts' figures, numbers as the cells show them ([Office files](#office-files-docx-pptx-xlsx)) |
 | EPUB, ODT, ODS, ODP, RTF | the skill's own readers, nothing to install | headings, lists, tables, notes ([below](#epub-odt-ods-odp-rtf-the-skills-own-readers)) |
 | a plain ZIP | the skill | its list of files, then the text of up to 30 of them ([Archives](#archives)) |
 | an archive cut, damaged, or no ZIP | the skill | what its whole members hold; what was lost, said where it was lost |
@@ -97,30 +97,48 @@ within 4 % (a tax form's 14 % more).
 
 ## Office files: DOCX, PPTX, XLSX
 
-Read by `python-docx`, `python-pptx` and `openpyxl` (0.17-0.4 s a document). A `.docm`, `.dotx`, `.ppsx` or `.potx`
-file and a Strict OOXML package are read as the plain kind. When these readers give nothing, a machine's own
-`pandoc`, then its `markitdown`, are tried; `--setup` installs neither.
+Read with Python's standard library alone, in a process of their own: nothing to install. A `.docm`, `.dotx`, `.ppsx` or
+`.potx` file and a Strict OOXML package are read as the plain kind. A part that breaks is named and the rest is read; a
+reader that breaks gives the plain text. When there is no text at all, a machine's own `pandoc`, then its `markitdown`,
+are tried; `--setup` installs neither.
 
 - **What the file hides or leaves open is told.** A hidden sheet is read and marked at its heading, `[sheet · hidden in
-  the file · Draft]`; so is a hidden slide, `[slide · hidden in the file · 3]`. A DOCX's reviewer comments are left out and
-  its tracked changes read as accepted; the answer's `document:` line counts both.
+  the file · Draft]`; so are a hidden slide, `[slide · hidden in the file · 3]`, hidden columns at their sheet's heading,
+  `[columns · hidden in the file · C-D · Data]`, and hidden rows where they stand, `[rows · hidden in the file · the next
+  2 · Data]` (in a sheet with more than 100 such places once, at its heading). The reviewers' comments of a DOCX or a PPTX
+  and a DOCX's hidden words are left out, its tracked changes read as accepted; the answer's `document:` line counts them.
+- **A link** outside the file is `[its words](address)`; where the words are the address, the words alone.
+- **A chart** is the table of figures stored with it: `[chart · its stored figures · axes: Year, % · its title]`, then a
+  row for each category, the names of the series at the head. A DOCX has it after its paragraph, a PPTX where the slide has it; an XLSX's charts are
+  left out, for their figures are its cells. A chart gives 200 rows, a note says how many more there are. One with no
+  figures in the file is `[chart · not read · its title]`. A SmartArt diagram is the list of its texts.
+- **A file inside the file** (an attached PDF, a workbook) is named, not read: `[file · not read · Excel.Sheet.12 ·
+  ppt/embeddings/book.xlsx]`.
 - **The old formats** (`.doc`, `.xls`, `.ppt`) are named, not read: the answer is `empty`, and `advice` says what a copy
   has to be saved as.
 - **DOCX**: the document in its own order, with its tables, the text of its content controls (forms, templates) and
   of a text box after its anchor; the text and formulas inside a hyperlink, a tracked insertion, a smart tag, a field
-  or a content control (a tracked deletion stays out); footnotes and endnotes after the text, under `Notes`. A formula
+  or a content control (a tracked deletion stays out); a footnote or an endnote is `[^1]` where it is called and `[^1]:
+  its text` after the text, numbered in the order of the calls. A form's box is ☒ or ☐. A formula
   is one line in backticks where it stands, a group of more than one character in parentheses, as an ODT's formula is:
   `(a+b)/(c−d)`, `e^(−x^2)`, `C_(ij)`, `√(x+1)`, `root(3, x)`, `∑_(i=1)^n x_i`, `[a, b; c, d]`, `x̂`,
   `lim_(n→∞) a_n`.
 - **PPTX**: `## Slide N: its title`, then its shapes' text (not the slide's number), its groups and tables, its pictures where the slide has them, and
   `notes: ` with the speaker notes.
-- **XLSX**: each sheet `## its name`, then its rows, a row's cells joined by ` | ` and its trailing empty cells left
-  out. A row's cells past 1 024 columns are joined to its last, and `signals.document_note` counts those rows. The
+- **XLSX**: each sheet `## its name`, then its rows, a row's cells joined by ` | `, its trailing empty cells and empty
+  rows left out. A number is as its cell shows it (`3.3%`, `1,234.50`, `(12)`), a date as `2021-01-31`, a time as `18:00`; under a
+  format of an uncommon shape (fractions, conditions of its own) it is the stored number. A cell's comment is a
+  note of its cell, `1997 [^1]` in the cell and `[^1]: its text` after the sheet's rows. A formula is its stored result, and
+  one with none is empty and counted. A row's cells past 1 024 columns are joined to its last, and `signals.document_note` counts those rows. The
   sheets have the converter's 10 s (none with `--download`): where the time runs out, the note names the sheet and the
   row, and what came before stands.
 
-In a table of any of the three a row is one line: a line break inside a cell is a space. A Word or PowerPoint table of
-one column, which is a frame round a text, keeps its lines.
+In a table of any of the three a row is one line: a line break inside a cell is a space, a `|` of its own is `\|`, and a
+merged cell's text stands once, the places it covers empty. A Word or PowerPoint table of one column, which is a frame
+round a text, keeps its paragraphs. A row too long for a line goes on in the next, `[row · goes on from column 41]`.
+
+Not read: headers and footers, a page's layout, colours, and the headings, lists and automatic numbers of Word, which
+stand as plain paragraphs.
 
 ## EPUB, ODT, ODS, ODP, RTF: the skill's own readers
 
@@ -158,18 +176,18 @@ document's own text is escaped for Markdown.
 | What | Limit |
 |---|---|
 | one part of an archive, unpacked | 32 MB |
-| a spreadsheet's `content.xml` | 512 MB, read as it unpacks, a row at a time |
-| a text's or a presentation's `content.xml` | 32 MB |
+| a spreadsheet's `content.xml` | 512 MB, read as it unpacks, a row at a time; an XLSX's sheet 1 GB, its strings 256 MB |
+| a text's or a presentation's `content.xml` | 32 MB; a DOCX's `document.xml`, a PPTX's slide 64 MB |
 | an archive, all its parts | 128 MB |
 | an RTF | 128 MB; its pictures 1 000, 32 MB each, 128 MB in all |
 | one table's grid | 250 000 cells, spans and repeats included; a text's table 20 000 rows |
 | all of a document's tables | 1 000 000 cells |
-| an ODS sheet | 2 000 000 cells it stores, a workbook 4 000 000; what repeats copy, 250 000 a sheet and 1 000 000 a workbook |
+| a sheet (ODS, XLSX) | 2 000 000 cells it stores, a workbook 4 000 000; what repeats copy, 250 000 a sheet and 1 000 000 a workbook |
 | a row | 1 024 columns: the cells past it are joined to its last |
 | the text of a table's cells | 32 MB a table, 128 MB a document, a repeated cell counted as often as it repeats |
 | a tag | 8 KB |
 | nesting | 100 deep; deeper is read as text |
-| time | 10 s for all the read's EPUB, ODT, ODS, ODP and RTF documents together; none with `--download` |
+| time | 10 s for all the read's documents but PDF together; none with `--download` |
 | memory | 2 GB, where the OS holds a process to it: Linux and Windows, not macOS |
 
 What a limit cuts is said in `signals.document_note`, the answer's `document:` line: a table cut at its caps, a part

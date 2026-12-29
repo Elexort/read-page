@@ -191,7 +191,8 @@ outline (an answer from line 1 has it) keep theirs.
 
 No line of `content.md` or `page.md` is longer than 1 998 characters: a longer one is cut after its last sentence end
 that fits, else at a space, else exactly at the limit, and every piece is kept - so a file tool that stops at 2 000
-still sees every word.
+still sees every word. A table's row (cells joined by ` | `) is cut between two cells, and its next line begins with the
+number of the cell it goes on from: `[row · goes on from column 41] `; `in column 41`, where one cell alone is longer than a line.
 
 ## Statuses
 
@@ -588,7 +589,8 @@ A page shows one tab of a set and folds its other panels and sections away; the 
 state it is in, with markers of one grammar - the type, the state, what more there is to say, the name last. The
 pictures' markers have it too, and so do a cut workbook's (`[rows · lost in the cut · 54-78954 · Third]`,
 `[sheet · lost in the cut · Fourth]`), what the author of a workbook or a deck hid (`[sheet · hidden in the file · Draft]`,
-`[columns · hidden in the file · C, F-H · Data]`, `[slide · hidden in the file · 3]`) and a PDF's pages' (`[page · 12]`,
+`[columns · hidden in the file · C, F-H · Data]`, `[slide · hidden in the file · 3]`), a chart and a file inside an Office
+document (`[chart · its stored figures · its title]`, `[file · not read · …]`) and a PDF's pages' (`[page · 12]`,
 `[page · recognized by OCR, may be misread · 22]`; [documents.md](documents.md)).
 
 ```

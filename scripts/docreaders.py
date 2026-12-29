@@ -122,6 +122,8 @@ class _Clock(object):
 
 LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
 UNSEEN = "hidden in the file"    # tabs.STATE["unseen"]'s: a sheet, rows, columns or a slide whoever opens the file does not see
+UNREAD = "not read"              # tabs.STATE["unread"]'s: a file inside the document, a chart whose figures it does not hold
+STORED = "its stored figures"    # tabs.STATE["stored"]'s: a chart's figures as the file last kept them
 RANGES = 20                  # runs of hidden rows or columns named one by one, then how many more (ranges_said)
 SHEET_ROWS = 1048576         # a sheet's rows at most: past it no row is lost
 LOST_SHEETS = 50             # a cut workbook's lost sheets named one by one, then how many more (_cut_lost)
@@ -185,6 +187,8 @@ def read(path, kind, until=None, finish=None, pictures=None):
             return epub_md(path, until, finish)
         if kind in ("odt", "ods", "odp"):
             return odt_md(path, until, finish, cut=how == "cut")
+        if kind in ("docx", "pptx", "xlsx"):
+            return _beside("officexml").read(path, kind, until, finish, pictures)
         if kind == "rtf":
             with open(path, "rb") as fh:            # read(n) sets n bytes aside first: no more than the file has
                 data = fh.read(min(os.fstat(fh.fileno()).st_size, RTF_BYTES) + 1)
@@ -219,11 +223,36 @@ def _join(*notes):
     return "; ".join(n for n in notes if n)
 
 
-def _int(s, default=0):
+def _int(s, default=0, base=10):
     try:
-        return int(s)
+        return int(s, base)
     except (TypeError, ValueError):
         return default
+
+
+# ---------------------------------------------------------------- the fonts of signs
+
+# What the bytes of the Symbol font are (Adobe's table): from 0x20, from 0xA0, from 0xF1
+_SYMBOL_FONT = (
+    (0x20, " !∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_‾αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼"),
+    (0xA0, "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…⏐⎯↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊〈®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪"),
+    (0xF1, "〉∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭"))
+_DINGBATS = {"wingdings": {0x6C: "\u25cf", 0x6E: "\u25a0", 0x6F: "\u2610", 0x71: "\u2610", 0xA1: "\u25cb", 0xA7: "\u25aa",
+                           0xA8: "\u2610", 0xD8: "\u27a2", 0xDF: "\u2190", 0xE0: "\u2192", 0xE1: "\u2191", 0xE2: "\u2193",
+                           0xF0: "\u21e8", 0xFB: "\u2717", 0xFC: "\u2713", 0xFD: "\u2612", 0xFE: "\u2611"},
+             "wingdings 2": {0x50: "\u2713", 0x51: "\u2612", 0x52: "\u2611", 0xA3: "\u2610"}}
+
+
+def symbol(font, code):
+    """The character a sign of a font of signs stands for: Symbol, Wingdings. "" for a sign this does not know. A sign of
+    any other font is its own character."""
+    font = (font or "").strip().lower()
+    n = code - 0xF000 if 0xF000 <= code <= 0xF0FF else code
+    if font in _DINGBATS:
+        return _DINGBATS[font].get(n, "")
+    if font == "symbol":
+        return next((chars[n - at] for at, chars in _SYMBOL_FONT if 0 <= n - at < len(chars)), "")
+    return chr(n) if 0x20 <= n < 0xD800 and n == code else ""
 
 
 # ---------------------------------------------------------------- Markdown
@@ -3041,7 +3070,7 @@ class _Rtf(object):
         self.body = _Sink("body")
         self.st = [self.body, 1, None, False, False, False, False, 0, None, 0, 0, False, self.body, None]
         self.stack = []
-        self.fonts, self.styles, self.list_ids, self.lists = {}, {}, {}, {}
+        self.fonts, self.names, self.styles, self.list_ids, self.lists = {}, {}, {}, {}, {}
         self.ansi, self.deff = "cp1252", None
         self.pend, self.skip_uc, self.high = bytearray(), 0, 0
         self.notes, self.counters = [], {}               # counters: list -> {level: the last number}
@@ -3246,7 +3275,9 @@ class _Rtf(object):
     def fonttbl(self, a, b):
         cur = None
         for m in _RTF_TOKEN.finditer(self.s, a, b):
-            w = m.group(1)
+            w, name = m.group(1), m.group(6)
+            if name and ";" in name and cur is not None:       # (what stands before the name has no ";")
+                self.names.setdefault(cur, name.partition(";")[0].strip().lower())
             if w == "f":
                 cur = _int(m.group(2))
                 self.fonts.setdefault(cur, None)
@@ -3309,6 +3340,14 @@ class _Rtf(object):
         f = self.st[_FONT]
         return self.fonts.get(f if f is not None else self.deff) or self.ansi
 
+    def signs(self, codes):
+        """The text of bytes in a font of signs: in Symbol an "m" is a mu."""
+        f = self.st[_FONT]
+        name = self.names.get(f if f is not None else self.deff, "")
+        if name == "symbol" or name in _DINGBATS:
+            return "".join(symbol(name, x) or _SYMBOL.get(x, "") for x in codes)
+        return "".join(_SYMBOL.get(x, chr(x)) for x in codes)
+
     def lead_open(self, cp):
         """Does the pending run of bytes end with the first byte of a two-byte character?"""
         b, i = self.pend, 0
@@ -3323,7 +3362,7 @@ class _Rtf(object):
             return
         cp = self.cp()
         b, self.pend = bytes(self.pend), bytearray()
-        t = "".join(_SYMBOL.get(x, chr(x)) for x in b) if cp == "symbol" else b.decode(cp, "replace")
+        t = self.signs(b) if cp == "symbol" else b.decode(cp, "replace")
         self.emit(t)
 
     def text(self, t):
@@ -3341,10 +3380,10 @@ class _Rtf(object):
             self.flush()
             if not t:
                 return
-        if not t.isascii():                             # 8-bit text in the file: its code page's
-            cp = self.cp()
-            t = "".join(_SYMBOL.get(ord(x), x) for x in t) if cp == "symbol" else \
-                t.encode("latin-1").decode(cp, "replace")
+        if self.cp() == "symbol":
+            t = self.signs([ord(x) for x in t])
+        elif not t.isascii():                           # 8-bit text in the file: its code page's
+            t = t.encode("latin-1").decode(self.cp(), "replace")
         self.emit(t)
 
     def emit(self, t):
@@ -3641,6 +3680,15 @@ class _Rtf(object):
     def field_end(self, rec):
         start = rec["start"]
         inst = "".join(rec["inst"]).strip()
+        sign = re.match(r"(?i)SYMBOL\s+(0x[0-9a-f]{1,4}|\d{1,5})\b(.*)", inst, re.S)
+        if sign and (start is None or len(start[0].runs) <= start[1]):      # no result beside it: the sign is the text
+            font = re.search(r'(?i)\\f\s*"([^"]*)"', sign.group(2))
+            code = _int(sign.group(1), 0, 0)
+            if font and font.group(1).strip().lower() in ("symbol",) + tuple(_DINGBATS):
+                self.emit(symbol(font.group(1), code))
+            elif re.search(r"(?i)\\u\b", sign.group(2)) or code < 0x80:
+                self.emit(symbol("", code))
+            return
         if not start or not re.match(r"(?i)HYPERLINK\b", inst) or re.search(r"\\l\b", inst):
             return
         sink, i, par = start
@@ -3880,6 +3928,8 @@ def plain(path, kind, until=None):
         return epub_plain(path, until)
     if kind in ("odt", "ods", "odp"):
         return odf_plain(path, PART_BYTES, until)
+    if kind in ("docx", "pptx", "xlsx"):
+        return _beside("officexml").plain(path, kind, until)
     with open(path, "rb") as fh:
         return rtf_plain(fh.read(min(os.fstat(fh.fileno()).st_size, RTF_BYTES))), ""
 

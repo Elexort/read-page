@@ -126,9 +126,6 @@ check("empty machine + a document: a document reader is asked for",
 m, i, text = gaps_for(mod, empty, {"kind_doc": False})
 check("empty machine + an EPUB or ODT (our readers'): no document reader is asked for",
       "documents" not in m and "documents" not in i, text[:90])
-m, i, text = gaps_for(mod, empty, {"office_lib": "python-docx"})
-check("empty machine + a DOCX whose library is not here: that library is named, not pymupdf",
-      "documents" in m and "python-docx" in text and "pymupdf" not in text, text[:120])
 d = mkdtemp(prefix="audit-doc-")
 import zipfile  # noqa: E402
 with zipfile.ZipFile(os.path.join(d, "book.epub"), "w") as z:

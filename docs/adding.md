@@ -121,8 +121,7 @@ for then it is a public reader and needs the user's consent. Then `references/an
 - **A page's visible text**: `engines.visible_text()`.
 - **Markdown**: a code fence by `blockrule.fence_after()` on the stripped line, or `blockrule.spans()` for all of them,
   by CommonMark's rule, not by a toggle on three backticks as in `answer.headings()`. A heading: `answer.heading_of()`.
-- **A table from rows of cells**: `docreaders.md_table()`; in `office_fast()` a row is `office_row()`, and a cell's
-  text on one line `one_line()`.
+- **A table from rows of cells**: `docreaders.md_table()`; in `officexml.py` a row is `row_line()`.
 - **A page's bytes**: `smart_decode()`; an encoding a page declares: `intl.codec_of()`.
 - **The user's languages**: `intl.user_langs()`.
 - **An address**: `intl.iri_to_uri()` before it is asked; `host_of()` for its host as a key.

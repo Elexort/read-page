@@ -358,6 +358,9 @@ def hung(o, ps, kind, res, detail, urls, answer):
     res["notes"] = tied(o["notes"], ps, detail, "notes " + kind); res["comments"] = tied(o["comments"], ps, detail, "comments")
     for k in ("boxes", "charts", "headers", "footers", "deleted", "inserted", "hidden", "alts"):
         res[k] = rate(has(s) for s in o[k]); detail[k + " lost"] = [s[:160] for s in o[k] if has(s) is False][:10]
+    # a chart's words: its names may stand in another order than in its XML
+    n = {t for x in o["charts"] for t in toks(x)} - set(toks(" ".join(out)))
+    res["charts"] = rate(not (set(toks(x)) & n) for x in o["charts"]); detail["charts lost"] = [x[:160] for x in o["charts"] if set(toks(x)) & n][:10]
     # speaker notes: there, and under their slide (after its first words, before the next slide's)
     sl = collections.defaultdict(list)
     for b in o["blocks"]:
@@ -470,6 +473,9 @@ def sameday(val, b):
         return norm(val) == norm(b)
     if m:
         return (d + datetime.timedelta(milliseconds=500)).strftime("%Y%m%d") == "".join(m.group(1, 2, 3))
+    m = re.search(r"^(\d{4})-(\d\d)$", b)                      # a month, under a format that shows no day
+    if m:
+        return d.strftime("%Y%m") == "".join(m.groups())
     m = re.search(r"^(\d+):(\d\d)(?::(\d\d))?", b)
     return bool(m) and abs((d - DAY).total_seconds() - int(m.group(1)) * 3600 - int(m.group(2)) * 60 - int(m.group(3) or 0)) < 61
 
@@ -489,6 +495,7 @@ def lo_sheets(folder, names):
 
 
 def sheets(o, ps, kind, res, detail, md, answer, lo, way=""):
+    whole = md
     data = lo_sheets(lo, [s["name"] for s in o["sheets"] if s["type"] == "worksheet"]); st = collections.Counter(); hid = collections.Counter(); ex = collections.defaultdict(list)
     secs, cur = [], None
     names = {key(s["name"]) or s["name"].strip(): s["name"] for s in o["sheets"]}
@@ -501,7 +508,7 @@ def sheets(o, ps, kind, res, detail, md, answer, lo, way=""):
     secs, cur, first = [], None, []
     how = form(way, "xlsx") if kind == "xlsx" else ""
     if how == "md":                                                           # what the reader adds to a cell: a comment's mark, a link's address
-        md = re.sub(r"(?m) ?\[\^\d+\](?= ?\||$)", "", md); md = re.sub(r"\[([^\[\]\n]*)\]\(<?[a-z]+:[^\s()]*>?\)", r"\1", md); md = re.sub(r"(?m)^\[(?:sheet|rows|columns)[^\]\n]*\]$", "", md)
+        md = re.sub(r"(?m) ?\[\^\d+\](?= ?\||$)", "", md); md = re.sub(r"\[([^\[\]\n]*)\]\(<?[a-z]+:[^\s()]*>?\)", r"\1", md); md = re.sub(r"(?m)^\[(?:sheet|rows|columns)[^\]\n]*\]$", "", md); md = re.sub(r"[ ]?\n\[row · goes on (?:from|in) column \d+\] ", " ", md)
     for ln in md.split("\n"):
         n = clean(ln[3:]).strip() if ln.startswith("## ") else None
         if n is not None and (key(n) or n) in names and names[key(n) or n] not in dict(secs):
@@ -526,7 +533,7 @@ def sheets(o, ps, kind, res, detail, md, answer, lo, way=""):
             continue
         st["sheets"] += 1
         if hidden:
-            hid["hidden sheets"] += 1; hid["hidden sheets given"] += bool(got); hid["hidden sheets told"] += ("[sheet · hidden in the file · %s]" % s["name"].strip()) in md
+            hid["hidden sheets"] += 1; hid["hidden sheets given"] += bool(got); hid["hidden sheets told"] += ("[sheet · hidden in the file · %s]" % s["name"].strip()) in whole
         if got is None:
             st["sheets absent" + (" (hidden)" if hidden else "")] += 1
             if not hidden:
@@ -589,7 +596,7 @@ def sheets(o, ps, kind, res, detail, md, answer, lo, way=""):
         if len(G) > len(used):
             ex["rows not matched"] += [" | ".join(r)[:120] for k, r in enumerate(G) if k not in used][:5]
         st["merges"] += len(s["merges"])
-    st["sheets with hidden rows or columns told"] = len({x for x in re.findall(r"(?m)^\[(?:rows|columns) · hidden in the file · [^\n]* · ([^\n]*)\]$", md)})
+    st["sheets with hidden rows or columns told"] = len({x for x in re.findall(r"(?m)^\[(?:rows|columns) · hidden in the file · [^\n]* · ([^\n]*)\]$", whole)})
     has = Has([t for p in ps for t in toks(ptext(p))])
     res["comments"] = rate(has(t) for s in o["sheets"] for _, t in s["comments"]); res["boxes"] = rate(has(t) for s in o["sheets"] for t in s["boxes"]); res["charts"] = rate(has(t) for t in o["charts"]); res["headers"] = rate(has(t) for t in o["headers"])
     res["sheets"] = dict(st); res["hidden"] = dict(hid); detail["cells"] = dict(ex)

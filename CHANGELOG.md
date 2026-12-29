@@ -10,6 +10,11 @@ What each version brought, a few lines each. The story of every change is in the
   no text to read. These formats are still not read.
 - Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
   are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
+- Word, Excel and PowerPoint files need nothing installed, and more of them is read: numbers as the cells show them (`3.3%`,
+  not `0.0333`), links' addresses, notes tied to their places, charts' figures, SmartArt, comments on cells. A file inside
+  the file is named.
+- A table's row too long for a line of the answer is cut between two cells, and says from which column it goes on.
+- Signs of the Symbol font in an RTF (×, →, Greek letters) are read.
 
 ## 0.5.5 - 2026-12-28
 

@@ -1010,8 +1010,17 @@ try:
           len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(out) == words, str([len(x) for x in out]))
     row = "| " + " | ".join("cell %d holds some words" % i for i in range(200)) + " |"
     out = answer.split_long_lines(row).split("\n")
-    check("a table row longer than 1 998 is cut too, nothing lost",
-          len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(out) == row, str([len(x) for x in out]))
+    mark = re.compile(r"^\[row · goes on (from|in) column (\d+)\] ")
+    check("a table row longer than 1 998 is cut between its cells, each piece after the first with the column it goes on "
+          "from, nothing lost",
+          len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(mark.sub("", x) for x in out) == row
+          and all(mark.match(x) and mark.match(x).group(1) == "from"
+                  and mark.sub("", x).startswith("cell %d holds" % (int(mark.match(x).group(2)) - 1)) for x in out[1:]),
+          str([x[:60] for x in out]))
+    out = answer.split_long_lines("a | b | " + "word " * 900 + "| d | e").split("\n")
+    check("... a cell longer than a line is cut inside, and that is said; the next cell's number is right",
+          any(x.startswith("[row · goes on in column 3] word") for x in out) and out[-1].endswith("| d | e")
+          and all(len(x) <= 1998 for x in out), str([x[:60] for x in out]))
     smile = "😀" * 3000
     out = answer.split_long_lines(smile).split("\n")
     check("four-byte characters: at most 6 000 bytes a line, nothing lost",

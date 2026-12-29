@@ -12,11 +12,16 @@
 - `|` in a cell is `\|`; a row starting with `#` is escaped. Number formats: plain shapes only, else the stored value; ISO dates.
 
 ## Where it stands
-- [x] stage 0: measure/ + baseline `before` (56a45ec) for all kinds
-- [ ] A: code and tests done, suites docreaders 172 ok, formats green; docs edited; left: README, docs/documents.md, `after-a` pass, lint, commit
-- [ ] B: officexml.py begun (number formats, Book); Word, Deck not written; not wired into `office_fast`
-- [ ] C  [ ] twenty unseen files  [ ] report
-- Owed: index in the corpus folder; adapt check/n.py, check/odd.py, ten.py, marks.py to the final code.
+- [x] stage 0 (56a45ec); [x] A (6d1e2b4)
+- [ ] B: code, tests (`tests/office.py` is new), docs done; measured (`after-b`); left: the Opus review of the change since 6d1e2b4's parent and the re-review of what it changes
+- [ ] C: headings, lists, automatic numbers (rows 14, 16; 18 and 21 are done in B); then row 15 if small; whether the three Office libraries leave the environment
+- [ ] twenty unseen files, the blind reading  [ ] report
+- Owed: an index in the corpus folder; adapt check/n.py, ten.py, marks.py to the final code; ARCHITECTURE.md's lines (docreaders, officexml, `office_fast`).
+
+## For the report
+- Figures before -> after-b: docx links 66 -> 115 of 115, pictures placed 34 -> 48 of 48, notes tied 0 -> 20 of 20, charts 16 -> 36 of 37 (the last a scorer's artefact); pptx titles 0 -> 134 of 136, links 37 -> 90 of 91, charts 2 -> 12 of 12; xlsx cells as shown 278,742 of 357,998 -> 352,541 of 361,419, the rest dates in ISO (7,838), 1e-06 where LibreOffice writes zeros (1,036), 4 text (a link, an error's name); wrong 1,974 -> 0, in another column 7,124 -> 0; hidden sheets told 0 -> 12 of 12. rtf words 2 more, nothing else moved. odt, ods as in A.
+- Found on the way: a date format with no year ("1-2" typed as a range that Excel made a date) is given as the whole date; the sheet Dogs of xlsx-zen-por-be5122 has 94 runs of hidden rows, each marked.
+- `tests/formats.py` as committed in A crashed at a sheet's name openpyxl refuses; mended in B.
 
 ## Added by the lead on 2026-12-29 (after the brief): the blind reading at the very end
 - Once, with the finished code, on the twenty files nobody has looked at (the same twenty): pairs of our text and `light` (Firecrawl's `anydoc`, run as `run_ways.py` of `M` does; kit copied to `O/kit/joined`), order random, names hidden, judged by `reader` agents (Sonnet, medium, 4-5 pairs each) who may say "no difference"; the task worded as for `ten.py` (`reading-1.md`, `reading-2.md` of `M`), neutrally. The files are drawn before anyone knows how either way reads them.

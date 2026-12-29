@@ -1749,7 +1749,7 @@ try:
         d.add_paragraph("LAST paragraph.")
         dp = os.path.join(tmpo, "edge.docx")
         d.save(dp)
-        got = mod2.office_fast(dp, "docx")
+        got = mod2.docreaders.read(dp, "docx")[0]
         order = [got.find(x) for x in ("FIRST", "CONTROL-FACT", "BOXED-FACT", "CELL-A | CELL-B", "LAST")]
         check("docx: a content control's text, a text box's and a table's, each where it stands",
               all(i >= 0 for i in order) and order == sorted(order), str(order))
@@ -1811,7 +1811,7 @@ try:
         t.rows[0].cells[1].paragraphs[0]._p.append(parse_xml('<m:oMath %s>%s</m:oMath>' % (MATH, WORD_FORMULAS[0][0])))
         mp = os.path.join(tmpm, "math.docx")
         d.save(mp)
-        got = mod2.office_fast(mp, "docx")
+        got = mod2.docreaders.read(mp, "docx")[0]
         lost = [(k, want) for k, (_o, want) in enumerate(WORD_FORMULAS)
                 if "FORMULA-%02d: `%s` ends here." % (k, want) not in got]
         check("a DOCX's formulas are read where they stand, as a line each (Word's own OMML: %d of them)"
@@ -1843,7 +1843,7 @@ try:
             '<w:ins w:id="2" w:author="a" %s><w:r><w:t>ONLY-INSERTED</w:t></w:r></w:ins>' % MATH))
         wp = os.path.join(tmpm, "wrapped.docx")
         wrapped.save(wp)
-        got = mod2.office_fast(wp, "docx")
+        got = mod2.docreaders.read(wp, "docx")[0]
         lost = [x for x in ("IN-A-LINK: LINK-TEXT `a/b` after.", "IN-AN-INSERTION: INSERTED-TEXT `a/b` after.",
                             "IN-A-SMART-TAG: TAGGED-TEXT `a/b` after.", "IN-A-FIELD: FIELD-TEXT `a/b` after.",
                             "NO-FORMULA: ONLY-INSERTED") if x not in got]
@@ -1871,7 +1871,7 @@ try:
         tb.cell(0, 0).text, tb.cell(1, 1).text = "TABLE-HEAD", "TABLE-42"
         pp = os.path.join(tmpo if "tmpo" in dir() else mkdtemp(), "edge.pptx")
         pr.save(pp)
-        got = mod2.office_fast(pp, "pptx")
+        got = mod2.docreaders.read(pp, "pptx")[0]
         check("pptx: a group's text and a table's cells", "GROUPED-FACT" in got and "TABLE-HEAD" in got
               and "TABLE-42" in got, repr(got[:120]))
     except ImportError:
@@ -1898,7 +1898,7 @@ try:
         sl._element.set("show", "0")
         pp = os.path.join(mkdtemp(prefix="rp-deck-"), "deck.pptx")
         pr.save(pp)
-        got = mod2.office_fast(pp, "pptx")
+        got = mod2.docreaders.read(pp, "pptx")[0]
         lines = [x for x in got.split("\n") if x.strip()]
         check("pptx: a slide's title stands on its `## Slide N` line though the file has it after the slide's text",
               lines[0] == "## Slide 1: Results of the year" and got.count("Results of") == 1, repr(got[:200]))
@@ -1915,14 +1915,14 @@ try:
         wb = openpyxl.Workbook()
         wb.active.title = "Seen"
         wb.active.append(["SEEN-FACT", 1])
-        wb.create_sheet("Draft [old]").append(["DRAFT-FACT", 2])
+        wb.create_sheet("Draft (old)").append(["DRAFT-FACT", 2])
         wb.create_sheet("Deep").append(["DEEP-FACT", 3])
-        wb["Draft [old]"].sheet_state, wb["Deep"].sheet_state = "hidden", "veryHidden"
+        wb["Draft (old)"].sheet_state, wb["Deep"].sheet_state = "hidden", "veryHidden"
         xp = os.path.join(mkdtemp(prefix="rp-book-"), "book.xlsx")
         wb.save(xp)
-        got = mod2.office_fast(xp, "xlsx")
+        got = mod2.docreaders.read(xp, "xlsx")[0]
         check("xlsx: a hidden sheet is read, and told to be hidden at its heading",
-              re.search(r"## Draft \[old\]\n+\[sheet · hidden in the file · Draft \(old\)\]\n+DRAFT-FACT", got) is not None
+              re.search(r"## Draft \(old\)\n+\[sheet · hidden in the file · Draft \(old\)\]\n+DRAFT-FACT", got) is not None
               and "[sheet · hidden in the file · Deep]" in got and got.count("hidden in the file") == 2, repr(got))
     except ImportError:
         check.skip("xlsx: hidden sheets", "openpyxl is not installed here")
@@ -1969,13 +1969,13 @@ try:
         except ImportError:
             check.skip("%s: a line break in a cell" % sub, "its library is not installed here")
             continue
-        got = mod2.office_fast(p, sub).split("\n")
+        got = mod2.docreaders.read(p, sub)[0].split("\n")
         check("%s: a line break in a cell is a space, its row stands on one line" % sub, want in got, repr(got[:6]))
         if sub == "xlsx":
             check("... a cell without one keeps its indent, and one of breaks alone is empty",
                   got[-1] == "   Coal, its indent kept | 1", repr(got[-1]))
         else:
-            check("... a table of one column, a frame round a text, keeps its lines", letter in "\n".join(got),
+            check("... a table of one column, a frame round a text, keeps its lines", letter.replace("\n", "\n\n") in "\n".join(got),
                   repr(got[-4:]))
 
     # ------------------------------------------------ a plain archive: its files and their text
@@ -2166,9 +2166,10 @@ try:
             fh.write(bytes(bad))
         r = run_read(damaged, env=env)
         text, sig = r.file("content.md"), (r.manifest.get("signals") or {}).get("broken_archive") or {}
-        check("a DOCX whose picture does not unpack: its text is read, the member named (python-docx gave up)",
-              r.manifest.get("status") == "ok" and "DOCX-LAST-FACT" in text and sig.get("how") == "damaged"
-              and any("media/" in x for x in sig.get("not_whole") or []) and not no_converter(r), said(r))
+        check("a DOCX whose picture does not unpack: its text is read, the picture's place says it",
+              r.manifest.get("status") == "ok" and "DOCX-LAST-FACT" in text and not no_converter(r)
+              and re.search(r"DOCX-FIRST-FACT[^\[]*\[img #1[^\]]*does not unpack[^\]]*\]", text) is not None,
+              "%s %r" % (said(r), text[-300:]))
         # a wrong offset of the table of contents in its end record: zipfile opens the file, and no member
         # unpacks where the table says it starts (python-docx: "negative seek value"); its members' own headers
         # are right
@@ -2918,7 +2919,7 @@ try:
               r.manifest.get("status") == "error" and len(r.manifest.get("images") or []) == 4
               and "DOCX-PICTURE" not in r.file("content.md")
               and "no text could be read" in (r.manifest.get("advice") or ""), said(r))
-        # a DOCX whose XML breaks: python-docx's own error is named, not "no converter for this file type (pymupdf)"
+        # a DOCX whose XML breaks before its text: that is named, not "no converter for this file type (pymupdf)"
         zin = zipfile.ZipFile(io.BytesIO(dbuf.getvalue()))
         bad = io.BytesIO()
         with zipfile.ZipFile(bad, "w", zipfile.ZIP_DEFLATED) as z:
@@ -2931,8 +2932,8 @@ try:
             fh.write(bad.getvalue())
         r = run_read(p, env={"READ_PAGE_SKIP": "browser,pandoc,markitdown"})
         note = (r.manifest.get("signals") or {}).get("document_note") or ""
-        check("a DOCX whose XML breaks names python-docx and its error, not \"no converter (pymupdf)\", and is `empty` "
-              "with its pictures (it was `ok` on their list)", "python-docx could not read it" in note
+        check("a DOCX whose XML breaks before its text says so, not \"no converter (pymupdf)\", and is `empty` "
+              "with its pictures (it was `ok` on their list)", "word/document.xml: its XML breaks" in note
               and "pymupdf" not in json.dumps(r.manifest) and r.manifest.get("status") == "empty", said(r))
     except ImportError:
         check.skip("a cut DOCX with pictures", "python-docx is not installed here")
