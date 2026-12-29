@@ -179,7 +179,7 @@ instructions carry its procedure in the tools' terms, and an answer's own lines 
 google docs/sheets/slides  -> export endpoint (docx/xlsx/pptx)      # the page itself is a JS shell
 video                      -> yt-dlp subtitles + thumbnails         # YouTube, TikTok, VK, Vimeo, RuTube, Dailymotion, Twitch, OK.ru
 site API                   -> Stack Exchange, npm, Hacker News, PubMed      # the site's own API, no flag; a failure reads the page
-a site's public reader     -> X via fxtwitter (the post number only)        # a public service: with --allow-external, as every reader
+a site's public reader     -> X via fxtwitter (the post number only)        # the post, its thread and replies; a public service: with --allow-external, as every reader
 single file                -> magic > content-type > extension      # media_only / too_large
 http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects checked per hop; curl, then urllib)
    -> server markdown/json/text -> as is

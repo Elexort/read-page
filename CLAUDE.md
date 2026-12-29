@@ -56,7 +56,7 @@ How it is changed:
 - `tests/`: the suites. `tools/`: publishing, CI's jobs, the instruments run by hand. `work/`: working papers.
 - `docs/`: how the project is built; not installed, so nothing in `references/` links to it.
   - `docs/adding.md`: every place where a new flag, signal, reader, adapter, format, component or suite is named.
-  - `docs/fetching.md`: HTTP, redirects, the browser and its guard, public readers, site adapters, the archive.
+  - `docs/fetching.md`: HTTP, redirects, the browser and its guard, discussions, readers, site adapters, the archive.
   - `docs/extraction.md`: which code shapes the text and in what order; hidden text; tabs, sections, selects.
   - `docs/answer.md`: the answer's size, the lines around the text, the saved copy, lines that imitate the skill's.
   - `docs/callers.md`: how the limits of the programs that call the skill are measured (`tools/callers/`).

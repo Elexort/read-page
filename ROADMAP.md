@@ -51,12 +51,11 @@ its own for it, neither a measured size kept nor a name given by the agent (the 
 
 What a Word, Excel or PowerPoint file holds beside its words comes through. The three portions that the developer approved
 on 2026-12-29 are done: the skill's own reader, `docs/documents.md`; how it was measured, `work/office-fidelity/`.
-- **Left, open with the developer: raised figures.** A superscript is written flat, so 10⁶ K reads as "106 K": a wrong
-  number told as right, five times in one deck of twenty files. The mend: `^` before a raised digit that joins a digit
-  (`10^6`) and before a note's figure after a word, as formulas have it already; `m3` and `1st` stay. Some eight lines in
-  each of five readers.
-- **Then**: whether python-docx, openpyxl and python-pptx leave the environment, which nothing in `scripts/` uses now
-  (open with the developer; the places are in the report there). Page headers and footers once, without page numbers.
+- **In work** (`work/office-fidelity/numbers-and-tables/`, approved on 2026-12-29): raised figures, for a superscript is
+  written flat and 10⁶ K reads as "106 K", a wrong number told as right: `10^6`, while `m3` and `1st` stay; python-docx,
+  openpyxl and python-pptx leave the environment, for nothing in `scripts/` uses them; a PDF's table that comes one cell a
+  line.
+- **Then**: page headers and footers once, without page numbers.
 
 ## kept-cookies
 
@@ -394,7 +393,8 @@ marks it today.
 
 After `converter-structure`. Words, table cells and code snippets keep the form they have on the page: names run
 together (`Kimi AntonelliANT`), toolbar words beside a fence, a snippet as one line, a table made of ARIA roles as
-bare paragraphs, a four-backtick block that spoils the outline. Judged by its pages reading as `docs/sites.md` says,
+bare paragraphs, a four-backtick block that spoils the outline (so does an odd ``` inside indented code:
+`answer.headings()` goes by a toggle). Judged by its pages reading as `docs/sites.md` says,
 and by the saved pages. The defects with their pages: `work/words-and-code-form/defects.md`.
 
 ## dropped-content
@@ -416,6 +416,17 @@ the first change here. Judged by `tests/statuses.py` and by the saved pages: no 
 for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`. One more: a wall whose
 own text is over 400 characters never goes to the browser (`weak_http` in `read()`), though the comment above it says
 that every wall does: Reddit's gate, 548 bytes.
+
+## more-discussions
+
+Threads of X, Hacker News and Stack Exchange come whole, with names (`docs/fetching.md`, Discussions). Left:
+- **Bluesky and Mastodon**, if the developer wants them: each has an open API of its own and takes one request
+  (`getPostThread`; `statuses/ID` and `statuses/ID/context`), some 40 lines over `scripts/threads.py`. Bluesky is known by
+  its address; a Mastodon server may be any host, so its adapter needs a sign in the page or the address's shape
+  (`/@name/NUMBER`).
+- A very long text with two or three headings: its outline names those alone, not where each piece starts
+  (`answer._outline()`).
+- On X a reply's own replies are given by their number and address: to have them is a request each.
 
 ## pictures-and-embeds
 

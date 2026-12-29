@@ -308,6 +308,22 @@ Alert - and this takes nothing for being hidden: a tab's, a collapsed section's 
 under its marker. A video's `outside the text:` row is the uploader's description, below the transcript in `page.md`
 from the line it names.
 
+## A discussion
+
+A question on Stack Exchange, an item of Hacker News and a post on X come with every message that the service gives, each
+under a line of its own:
+
+```
+**#12 yreg** · 2026-01-10 20:49 · reply to #11 netruk44
+## #15 · Answer by Mysticial · 2012-06-27 13:56 · 35299 votes · accepted · edited 2024-03-04
+```
+
+The number is the message's place on the page (on X, by likes), the time is UTC, votes and likes stand where the site shows
+them. `reply to #11 netruk44` names whom it answers; `reply to the question` (`the story`, `the post`) is a message to the
+thread's own post. Where the site counts more than came, both numbers are in the text: `120 of 340 comments`; a thread cut
+by the read's time is `partial` on the first line too. A reply on X with replies of its own that are not here says how
+many and names its address. When the address names one answer or comment, that one stands first.
+
 ## A fragment, a paywall
 
 `maybe a fragment: the text is 12% of the page's words` after the engine is not a status: `content.cover`, the
@@ -324,7 +340,7 @@ only where the text may be a fragment; `content.cover` keeps it for every read.
 
 `partial` on the first line means the transfer was cut (a timeout, a broken connection): the text may stop early,
 and the advice says how much arrived - of how much, where the server said (`the server stopped sending after 12K of
-195K`) - and how to get the rest. What arrived is left as it came: a cut JSON is not closed with brackets.
+195K`) - and how to get the rest. A discussion so cut says in its text how many messages came, of how many. What arrived is left as it came: a cut JSON is not closed with brackets.
 
 The rest may also be elsewhere, and the advice says it: "still loading when the browser's time ran out" - the page's
 scripts were not done, `--refresh` tries again; "the site gives this page in parts" - a thread, a list of releases -
@@ -480,7 +496,7 @@ What `--allow-external` governs is whom the skill asks to read a page. A site's 
 - A public Google Doc, Sheet or deck is read through its export endpoint (docx, xlsx, pptx), because the page itself
   is a JavaScript shell.
 - A question on Stack Overflow or another Stack Exchange site, an npm package, a Hacker News item and a PubMed record
-  are read through the site's own API (engine `api:NAME`). If the API fails, the page is read as usual.
+  are read from the site's own service (engine `api:NAME`). If it fails, the page is read as usual.
 - A post on X goes through fxtwitter, a public reader of it, only with `--allow-external` (engine
   `reader:fxtwitter`), and fxtwitter gets only the post's number.
 - The pictures an answer downloads come from their own hosts, which get the site's origin as `Referer`, not the
@@ -524,7 +540,8 @@ One policy for the CLI and MCP.
   (no `curl_cffi`, an internal host, every fingerprint refused) still ends at 120 s, one through Python's own urllib
   at 10 s of silence, and yt-dlp, OCR, the browser, the readers and the archive keep their own bounds.
 - Each step keeps its own bound inside the 55 s: HTTP until 14 s before the deadline (a server below 1 KB/s for 10 s
-  in a row is cut, `partial`, whichever client asks; not on `--download`); a site's API 10 s; the browser 25 s, its
+  in a row is cut, `partial`, whichever client asks; not on `--download`); a site's API 10 s, a
+  long discussion that has begun to come 20 s; the browser 25 s, its
   page's load 20 s of it, one browser; the readers 20 s, 12 s each; the archive 20 s; converters 10 s; OCR 30 s for 3
   pages at once; the pictures 6 s, the text's first. The last 6 s are always kept for the pictures and the answer.
 

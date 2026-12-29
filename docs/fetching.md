@@ -100,6 +100,30 @@ A read presents itself as a browser (curl_cffi's TLS, a headless browser) and go
 fingerprint, stealth frameworks and captcha solving are turned down: they exist to defeat protections. A wall gets an
 honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
 
+## Discussions
+
+Stack Exchange, Hacker News and X are read by `siteapi.py`, every message that the service gives, and written in the one
+form of `scripts/threads.py`, whose docstring says why it is numbers and names and not nesting.
+
+- **Hacker News: the site's own page**, not an API. One request has the whole tree (`indent` is the depth), in the page's
+  order, with no paging even at 9 400 comments. The site's API (`_hn_items()`) takes a request a comment, so it is asked
+  only when the page is refused. Algolia's gives the tree in one request too, but it is one more host that learns what is
+  read, has no order of the page, and calls people by the names they had before a rename (226 of 1 269 comments in two old
+  threads; the site's API does the same).
+- The site sends a long page slowly: 2 500 comments in 10 s, 9 400 in 34. So a thread that has begun to come has
+  `SITE_THREAD_SECONDS`, and what had come by then is the answer, `signals.partial`, with its number in the text.
+- **Stack Exchange: one request with a filter made once** (`SE_FILTER`; `/filters/create` makes another, a filter never
+  expires). An address has 300 requests a day without a key. `site=` takes a site's host name as it is, so a new site of
+  the network needs no name of its own, only the pattern.
+- **X: fxtwitter's `/2/conversation/ID`**, some 30 replies a page by likes, the cursor of one page asking for the next, 2 to
+  4 s each. It gives the replies to the post, seldom the replies to those: a message says how many it has and its address.
+  X counts more replies than anyone is shown (38 of 47, 240 of 276 with every page read).
+- The conversation gets 7 of the site's 10 s, the post alone what is left, so a hanging conversation does not cost the post.
+- Hacker News' text has no heading but its title: with fewer than two an outline lists where each piece starts, by its first
+  message. On Stack Exchange the outline is the answers, their own headings put two levels lower.
+- A service's own count stands beside ours wherever they differ ("38 of the 47"); an address of one answer or comment puts
+  that message first.
+
 ## Readers
 
 - Whether an address may go out is decided once, in `read()` (`ARCHITECTURE.md`, What may leave the machine). A key in
