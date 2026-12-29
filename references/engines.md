@@ -41,7 +41,8 @@ A `curl_cffi` older than 0.15 is passed over, for its request could hold the rea
 The readers form one chain: Firecrawl, Jina, Exa, Tavily, defuddle.md. A reader that needs a key and has none is
 skipped, so without keys it is Jina, then defuddle.md.
 
-- The first answer with real text ends the chain. A wall, a text under 300 characters and 40 words, the service's
+- The first answer with real text ends the chain. A wall, the site's sign-in page (given only where no reader had
+  more), a text under 300 characters and 40 words, the addresses of its pictures and links not counted, the service's
   own error (402, 429) or no answer in 12 s moves on; a 404 or 410 the reader saw ends it, since every reader would
   see it.
 - A paid reader that reached the page and met its wall (or saw a 401, 403, 407, 419, 429 or 451) ends the paid

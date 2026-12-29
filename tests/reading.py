@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import advsrv                                                # noqa: E402
-from harness import PUBLIC, SCRIPT, Checks, info_path, run_read, mkdtemp         # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, info_path, run_read, mkdtemp, serve         # noqa: E402
 
 check = Checks()
 H = {"Content-Type": "text/html; charset=utf-8"}
@@ -162,6 +162,164 @@ try:
     check("such a rescue comes from the cache for a minute, then the live page is asked again",
           m2.get("cache") == "hit" and m3.get("cache") != "hit" and len(archived) == n0 + 1,
           "%s then %s, archive asked %d more" % (m2.get("cache"), m3.get("cache"), len(archived) - n0))
+
+    # ------------------------------------------------ a page that is gone is looked for in the archive in the same read
+    # an address that now goes to the site's home page read `ok` with that page, a line of advice beside it: an agent
+    # had to find the archive by itself (a magazine's old article)
+    HOME = page("The Site | News of today", "HOME-TEXT " + EN)
+    ART = "ARTICLE-OF-OLD " + EN.replace("Reading", "Printing")
+    gone = {"/": HOME, "/shell": page("The Site", "Post isn't available. The link may be broken, or the profile may have been removed."),
+            "/404-long": page("Not here", "ERROR-PAGE " + EN + EN)}
+    hs = serve({"/": (200, H, HOME.encode()), "/story": (301, {"Location": "/"}, b""),
+                "/en-us/index.html": (301, {"Location": "/"}, b""),
+                "/soft": (200, H, gone["/shell"].encode()), "/404-long": (404, H, gone["/404-long"].encode()),
+                "/walled": (403, H, b"<h1>Forbidden</h1>")})
+
+    def asked_archive(copy, reader=("", "reader:jina", None, "no text"), stamp="20130827203200"):
+        """A module whose archive answers `copy` (HTML; "" for none) and whose readers answer `reader`."""
+        m_ = module()
+        m_.asked = []
+        m_.external_read = lambda url, c, refresh=False: (m_.asked.append("reader"), reader)[1]
+        m_.wayback = lambda url: (m_.asked.append("archive"),
+                                  (copy.encode(), "text/html", "archive:wayback", stamp) if copy
+                                  else (b"", "", "archive:wayback", "never archived"))[1]
+        return m_
+
+    try:
+        g = asked_archive(page("Life with Half a Brain", ART))
+        m, text = inproc(g, [hs.url("/story"), "--allow-external"])
+        adv = m.get("advice") or ""
+        check("a redirect to the home page is a page gone: the same read answers with the archive's copy of it",
+              m.get("status") == "ok" and "ARTICLE-OF-OLD" in text and "HOME-TEXT" not in text
+              and (m.get("archive") or {}).get("timestamp") == "20130827203200" and g.asked == ["archive"],
+              "%s | %s | %r" % (m.get("status"), g.asked, text[:80]))
+        check("... and says that the live page is gone, where its address goes, and the copy's date",
+              "gone" in adv and "home page" in adv and "2013-08-27" in adv and "--refresh" not in adv, adv)
+        g = asked_archive(page("Life with Half a Brain", ART))
+        m, text = inproc(g, [hs.url("/story")])
+        check("... not without the flag: nobody is asked, the home page is the text, and the advice names the flag",
+              not g.asked and "HOME-TEXT" in text and "--allow-external" in (m.get("advice") or "")
+              and "home page" in m["advice"], "%s | %s" % (g.asked, m.get("advice")))
+        g = asked_archive(page("Life with Half a Brain", ART))
+        m, text = inproc(g, [hs.url("/story?token=0123456789abcdef0123456789abcdef"), "--allow-external"])
+        check("... nor for an address that may carry a secret, whose flag is not named either",
+              not g.asked and "HOME-TEXT" in text and "external" not in (m.get("advice") or ""),
+              "%s | %s" % (g.asked, m.get("advice")))
+        bad = []
+        for what, copy in (("the home page of its day", page("The Site | News of today", "Other news. " + ART)),
+                           ("the home page under another title", page("Welcome", "HOME-TEXT " + EN)),
+                           ("a notice that the page is not there", page("Page not found", "Sorry.")),
+                           ("a sign-in", page("The Site", "Please log in to continue.")),
+                           ("a wall", page("Just a moment...", "Verify you are human")), ("", "")):
+            g = asked_archive(copy)
+            m, text = inproc(g, [hs.url("/story"), "--allow-external"])
+            if (m.get("status"), "HOME-TEXT" in text, bool(m.get("archive"))) != ("ok", True, False) \
+                    or "archive was asked" not in (m.get("advice") or ""):
+                bad.append("%s: %s | %s" % (what or "no copy", m.get("status"), m.get("advice")))
+        check("... an archived copy that is itself the home page, a notice, a sign-in or a wall is not taken, and the "
+              "advice says what the archive had", not bad, "; ".join(bad))
+        g = asked_archive(page("Life with Half a Brain", ART))
+        m, text = inproc(g, [hs.url("/en-us/index.html"), "--allow-external"])
+        check("... a home page by another name is no page gone: the archive is not asked",
+              not g.asked and "HOME-TEXT" in text and "home page" not in (m.get("advice") or ""), str(g.asked))
+        check("... nor is a page that has a host of its own now (youtube.com/about goes to about.youtube)",
+              not g.lands_on_root("https://www.youtube.com/about", "https://about.youtube/")
+              and g.lands_on_root("https://a.example/about", "https://b.example/")
+              and g.lands_on_root("https://a.example/2009/story.html", "https://www.a.example/"), "")
+
+        g = asked_archive(page("A short page", "SHORT-COPY " + EN[:400]))
+        m, text = inproc(g, [hs.url("/404-long"), "--allow-external"])
+        check("a 404 whose error page is longer than the archived page gives the archived page",
+              m.get("status") == "ok" and "SHORT-COPY" in text, "%s | %r" % (m.get("status"), text[:60]))
+        g = asked_archive("")
+        m, text = inproc(g, [hs.url("/404-long"), "--allow-external"])
+        check("... and with no copy the advice says that the archive was asked and has none",
+              m.get("status") == "not_found" and "archive was asked: it has no copy" in (m.get("advice") or ""),
+              "%s | %s" % (m.get("status"), m.get("advice")))
+        g = asked_archive(page("The post", ART))
+        m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
+        check("a page that only its words call gone (HTTP 200) is looked for in the archive too",
+              m.get("status") == "ok" and "ARTICLE-OF-OLD" in text and "archive" in g.asked,
+              "%s | %s | %s" % (m.get("status"), g.asked, m.get("advice")))
+        g = asked_archive("")
+        m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
+        check("... and is not_found when the archive has none", m.get("status") == "not_found", str(m.get("status")))
+
+        # a reader's copy of a sign-in page read `ok`: Instagram's, X's (Jina, 2026-12-28)
+        SIGNIN = ("# Login \u2022 Photos\n\n![Image 1](https://x.test/a.png)\n\n# See everyday moments.\n\n## Log into "
+                  "Photos\n\nMobile number, username or email\n\nPassword\n\nLog in\n\n[Forgot password?](https://x.test/"
+                  "reset/?next=https%3A%2F%2Fx.test%2Fwalled)\n\nEnglish Deutsch Fran\u00e7ais Italiano")
+        g = asked_archive("", (SIGNIN, "reader:jina", 200, g.reader_text_why(SIGNIN, "", "https://x.test/walled")))
+        m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
+        check("a public reader's copy of the site's sign-in page is login_required, and the reason names it",
+              m.get("status") == "login_required"
+              and "sign-in page" in str((m.get("signals") or {}).get("status_reason")),
+              "%s | %s" % (m.get("status"), (m.get("signals") or {}).get("status_reason")))
+        g = asked_archive("", (SIGNIN, "reader:jina", 200, g.reader_text_why(SIGNIN, "", "https://x.test/walled")))
+        m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
+        check("... and does not take the place of the site's own word that the page is not there",
+              m.get("status") == "not_found" and "Post isn't available" in text, "%s | %r" % (m.get("status"), text[:80]))
+        X = ("# Post\n\n## Log in or sign up for X\n\nSee what\u2019s happening\n\n[Continue with phone](https://x.test/i/web?"
+             "mode=signup&redirect_after_login=%2Fjack%2Fstatus%2F20)\n")
+        why = lambda t, u: g.reader_text_why(t, "", u)                                  # noqa: E731
+        check("... X's too, by its own words and the link back",
+              why(X, "https://x.test/jack/status/20").startswith(g.SIGNIN_COPY), why(X, "https://x.test/jack/status/20"))
+        post = "# A walk in the hills\n\n" + "We walked for nine hours and saw two eagles over the lake. " * 5
+        box = "\n\n## Log in to comment\n\n[Log in](https://x.test/login?next=%2Fwalks%2Fhills)\n"
+        howto = "# How to log in\n\n" + "Open the form, type the name you chose and press the button below it. " * 4
+        cases = {"a post with a sign-in box under it": (post + box, "https://x.test/walks/hills"),
+                 "an article on how to log in": (howto, "https://x.test/help/login"),
+                 "a post under the site's own menu": ("[Log in](https://x.test/login?next=%2Fwalks%2Fhills)\n\n" + post,
+                                                      "https://x.test/walks/hills")}
+        wrong = ["%s: %s" % (k, why(*v)) for k, v in cases.items() if why(*v)]
+        check("... none of these is one: a sign-in box under a post, an article on signing in, a menu's link",
+              not wrong, "; ".join(wrong))
+        data = "# Photos\n\n![Image](data:image/png;base64,%s)\n" % ("iVBORw0KGgo" * 60)
+        check("a reader's copy that is two pictures under the site's name holds no text: their data is not words",
+              why(data, "https://x.test/p/1") == "returned too little", why(data, "https://x.test/p/1"))
+        # ---- a reader's copy says whose it is and what such a copy lacks: agents took it for the page
+        COPY = "# The board\n\n" + "READER-TEXT " + EN
+        g = asked_archive("", (COPY, "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
+        adv = m.get("advice") or ""
+        check("a public reader's copy says that it is one, why, what it often lacks, and where the rest may be",
+              m.get("status") == "ok" and "HTTP 403" in adv and "public reader's copy (jina)" in adv and "comments, tables" in adv
+              and "https://web.archive.org/web/" + hs.url("/walled") in adv and len(adv) < 400, adv)
+        g = asked_archive("", (COPY + "\n\nRead 541 comments\n\nAbout us\n\nTerms of use\n", "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
+        check("... the comments that the copy counts and does not hold are named with their number",
+              "without the page's 541 comments" in (m.get("advice") or ""), m.get("advice"))
+        thread = "\n\n".join("Reader %d wrote on Monday that the road was closed again for the third time." % n for n in range(12))
+        said = {"3 comments and their text": (COPY + "\n\n## 3 Comments\n\n" + thread, 0),
+                "Comments (12)": (COPY + "\n\nComments (12)\n\nFooter", 12), "30 commentaires": (COPY + "\n\n30 commentaires\n", 30),
+                "1,204 comments": (COPY + "\n\n1,204 comments\n\n" + thread, 1204), "1 comment": (COPY + "\n\n1 comment\n", 0),
+                "a number in prose": ("The law drew 900 comments. " + EN, 0), "none": (COPY, 0)}
+        wrong = ["%s: %s" % (k, g.comments_missing(t)) for k, (t, n) in said.items() if g.comments_missing(t) != n]
+        check("... a count under which the comments stand is no gap, nor is a number in a paragraph", not wrong, "; ".join(wrong))
+        g = asked_archive("", (COPY + "\n\nWant to continue reading?\n\nAlready a member? [Sign in](https://x.test/in)", "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
+        check("... a membership prompt in the copy is a paywall's", "already a member" in (m.get("advice") or ""), m.get("advice"))
+        m, text = inproc(asked_archive(""), [hs.url("/"), "--allow-external"])
+        check("... a page of the site's own has no such line", "reader" not in (m.get("advice") or ""), m.get("advice"))
+
+        # the chain goes on past it, and gives it where nobody had more
+        answers = {"jina": (SIGNIN, 200, why(SIGNIN, "https://x.test/walled")),
+                   "defuddle.md": ("# The page\n\n" + EN, 200, "")}
+        for k in list(g.READER_CALLS):
+            g.READER_CALLS[k] = (lambda k_: lambda url, key, secs, refresh, got: answers[k_])(k)
+        for key in ("FIRECRAWL_API_KEY", "EXA_API_KEY", "TAVILY_API_KEY"):
+            os.environ.pop(key, None)
+        first = module()
+        first.READER_CALLS.update(g.READER_CALLS)
+        first.budget.start(first.budget.SECONDS)
+        got = first.external_read("https://x.test/walled", first.caps())
+        answers["defuddle.md"] = ("", 200, "returned too little")
+        alone = first.external_read("https://x.test/walled", first.caps())
+        check("the next reader is asked past a sign-in page; where none has more, it is what the readers had",
+              got[1] == "reader:defuddle.md" and alone[1] == "reader:jina" and alone[3].startswith(first.SIGNIN_COPY),
+              "%s | %s %s" % (got[1], alone[1], alone[3]))
+    finally:
+        hs.close()
 
     # ------------------------------------------------ a video site's ordinary page is a page
     mod3 = module()

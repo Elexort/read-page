@@ -108,3 +108,19 @@ honest status and a legitimate way on: a public reader, the archive, the site's 
   through `siteapi.OwnHost`, which stays on the host, and `_CheckedRedirect` makes a picture's cookies anew for each
   host.
 - Firecrawl, Exa and Tavily charge a credit for an error too (a 403, a 404), so each is asked at most once a read.
+- A reader's copy may be the site's sign-in page: `signin_copy()` tells it, by two signs together. Neither a heading nor
+  a link back is enough alone: of 4 292 saved reads the rule took none that was read right.
+- What a copy lacks is not seen in it, so the advice says it of every one (`reader_copy_said()`; 78 of 2 800 saved reads
+  are such copies). Looked for and turned down on 19 copies whose page's own HTML had come too (2026-12-29): tables or a
+  comment count in that HTML with none in the copy. A wall's HTML has neither. What copies of one page did lack, by hand:
+  Jina's a table that defuddle.md's and the page have; both free readers' the comments that the archive's has.
+
+## A page that is gone
+
+A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page
+(`lands_on_root()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
+home page, after them for words alone.
+- One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
+  comes by itself. Of 31 saved copies 29 were the page.
+- `archived_copy_why()` turns away a copy that is itself a notice, a wall, a sign-in or the home page of its day.
+- Of 3 881 saved addresses 16 ended on a home page, one of them the page asked for under a host of its own.

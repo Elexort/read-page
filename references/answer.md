@@ -226,11 +226,14 @@ What each status covers:
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
-  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407.
+  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407. A public reader's copy
+  of the sign-in page counts too, known by its heading and by links that lead back to the page asked for: `reason:`
+  says that the reader was sent there.
 - `not_found`: a 404, or a soft 404 - a 200 page that says it is not there, in 20 languages, in its title or
   heading, or with few words. The browser's page counts, and so do a site's Markdown answer and a reader's text, by
   their front matter's title and first heading. A reader's copy that says the same is no rescue. With
-  `--allow-external` the archive was tried.
+  `--allow-external` the archive was asked in the same read, and `advice:` says what it had: with a copy the answer is
+  that copy, `ok`.
 - `empty`: an app shell, an error stub or a binary body; an old Office file (`.doc`, `.xls`, `.ppt`), which may hold text
   that this skill does not read: `advice` says what a copy of it has to be saved as; a document with no word of its own; a file named as an
   archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message
@@ -258,6 +261,10 @@ status.
 The first line's engine says what made the text. `reader:NAME` and `archive copy` are a public service's copy of the
 page; any other engine ran on this machine.
 
+- `reader:NAME`: `advice:` says why the page's own text did not come and what such a copy often lacks - comments, tables,
+  folded parts - and names the archive's address, whose copy is the page's whole HTML of an older day. Comments that
+  the copy counts and does not hold are named with their number. That a copy lacks a thing does not show that the page
+  does.
 - `defuddle`, `trafilatura` and the other extractors: this machine's reading of the page the server sent.
 - `(browser)` after the engine: the text is this machine's headless browser's rendering of the page (`--alternate`,
   or a page its scripts build).
@@ -331,7 +338,7 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `paywalled: the rest of the article is not in the page` in place of `maybe a fragment`, and the answer shows
   `content.md`, with no `next:` line leading on through the menus.
 - A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it
-  ("already a subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted,
+  ("already a subscriber", "already a member", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted,
   with an advice.
 
 ## Redirects, and whose copy the text is
@@ -343,9 +350,11 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `?title=B`) is another page.
 - A meta refresh's hop is said so too (`signals.meta_refresh`). The refresh followed is one a browser follows: none
   inside a comment, a `<noscript>`, a `<template>` or a script.
-- A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is `ok` with an
-  advice that says so - the page asked for may be gone or moved - and `signals.redirect_root`. The home page by
-  another name (`/index.html`, `/home`, `/en/`) is no such case.
+- A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is a page gone:
+  with `--allow-external` the archive is asked in the same read, and its copy of the page is the text. Without the flag,
+  or with no copy there, it is `ok` with the home page's text, `signals.redirect_root`, and an advice that says so.
+  The home page by another name (`/index.html`, `/home`, `/en/`) is no such case, nor is a page that has a host of its
+  own now (`youtube.com/about` goes to `about.youtube`).
 - A reader's or the archive's copy of the address asked may be anyone's, so the `url:` line says whose copy it is,
   `(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`).
 - A read of the address a redirect ended at finds the same saved copy, a continuation too, when the text is the

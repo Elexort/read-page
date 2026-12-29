@@ -47,6 +47,9 @@ a capability. How many of the first are read right is the project's measure of i
 | `www.fedlex.admin.ch/eli/cc/2022/491/en` (and `/de`) | `ok`, 205 words: a notice in five languages that the site needs JavaScript; no browser tried | the act, about 99 KB, by the browser on the first read; the title `Federal Act on Data Protection`, its words apart | not yet | 0.5.5 |
 | `ratings.fide.com/top.phtml?list=men` | `ok`, "284 words": one heading, twelve `[tab · loads on click, not extracted]` and pictures; no browser tried | the table of 100 players under `[tab · shown · STANDARD TOP PLAYERS]` on the first read, its last rows named "of 100" | not yet | 0.5.5 |
 | `www.reuters.com/technology/` | `login_required`, "this page needs an account": the site's HTTP 401 to a client that is no browser, "Please enable JS and disable any ad blocker" | `blocked`, the wall named; no advice about an account | not yet | 0.5.5 |
+| an old article of a magazine whose address goes to the site's home page (question n2) | `ok`, the home page's text, the archive left to the agent | the archive's copy of the article, its date in the first line | read right | dev |
+| an Instagram post that is not there (question n1) | `ok` through a reader: the site's sign-in form, or its name over two pictures | `not_found`, "Post isn't available"; `login_required` where only the sign-in form comes | read right | dev |
+| a post whose comments the question is about, its site behind a wall (question w1) | `ok` through a reader, the article without its 12 comments and no word of them | the advice says that comments may be missing and names the archive's address, whose copy has them; `blocked` where the readers are refused too | read right | dev |
 
 ## An article's text: what is kept and what is dropped
 

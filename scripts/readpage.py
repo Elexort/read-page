@@ -321,7 +321,8 @@ NOTFOUND_PHRASES = (
     # en
     "page cannot be found", "page can't be found", "page could not be found", "page you requested",
     "page you are looking for", "page you're looking for", "this page doesn't exist", "this page isn't available",
-    "we couldn't find that page", "we can't find that page",
+    "we couldn't find that page", "we can't find that page", "post isn't available", "link may be broken",
+    "link you followed may be broken",
     # ru, uk
     "страница не найдена", "страница не существует", "страницы не существует", "страницы нет", "такой страницы нет",
     "запрашиваемая страница не найдена", "запрашиваемой страницы не существует", "ошибка 404",
@@ -4733,7 +4734,12 @@ def lands_on_root(asked, final):
     if not b.netloc or (b.path or "/") != "/" or b.query:
         return False
     path = (a.path or "/").rstrip("/")
-    return bool(path) and not re.match(r"(?i)^/((index|default|home|start|main)(\.\w+)?|[a-z]{2}([-_][a-z]{2})?)$", path)
+    if not path or re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2})?)?(/(index|default|home|start|main)(\.\w+)?)?$", path):
+        return False
+    # the page asked for that has a host of its own is no page gone: youtube.com/about goes to about.youtube
+    last = re.match(r"(?i)^(?:/[a-z]{2}(?:[-_][a-z]{2})?)?/([^/]+)$", path)
+    name = re.sub(r"[\W_]+", "", urllib.parse.unquote(last.group(1)).lower()) if last else ""
+    return not (len(name) > 3 and name in [re.sub(r"[\W_]+", "", h) for h in b.netloc.lower().split(":")[0].split(".")])
 
 
 # a consent gate's host or path: myprivacy.dpgmedia.nl/consent, consent.example.com, /privacy-gate/, /cookiewall
@@ -9178,6 +9184,7 @@ def external_read(url, c, refresh=False):
     notes, tried, status, spare = [], [], None, None
     no_key = [n for n in READERS if n in KEY_NEEDED and not os.environ.get(READER_KEYS[n])]
     walled = ""                    # a paid reader that reached the page and met its wall
+    signin = None                  # the first reader's copy that is the site's sign-in page: given where nobody had more
     for name in READERS:
         if read_over():
             break                  # a tier the read did not wait for: no reader, no credit after it
@@ -9210,7 +9217,7 @@ def external_read(url, c, refresh=False):
             part = b"".join(list(got)).decode("utf-8", "replace")
             if name in STREAMED and spare is None:
                 part = streamed_text(name, part)
-                if not reader_text_why(part):
+                if not reader_text_why(part, url=url):
                     spare = (part, name)
             answered("reader:" + name, False)
             notes.append("%s: %s" % (name, str(e)[:80] or type(e).__name__))
@@ -9227,27 +9234,77 @@ def external_read(url, c, refresh=False):
             continue
         if why:
             notes.append("%s: %s" % (name, why))
-            if name in KEY_NEEDED and why.startswith("reached a wall"):
+            if name in KEY_NEEDED and why.startswith("reached a "):
                 walled = walled or name
+            if why.startswith(SIGNIN_COPY) and signin is None:
+                signin = (text, name, why)
             continue
         return text, "reader:" + name, st or 200, ""
     if spare:
         answered("reader:" + spare[1], True)       # what it had sent when its time ran out is the text to weigh
         return (spare[0], "reader:" + spare[1], 200,
                 "cut: %s was still sending after %d s; the text may stop early" % (spare[1], READER_SECONDS))
+    if signin:
+        return signin[0], "reader:" + signin[1], 200, signin[2]
     if no_key:
         notes.append("no key for " + ", ".join(no_key))
     return "", "reader:" + ("/".join(tried) or "none"), status, "; ".join(notes)[:400]
 
 
-def reader_text_why(text, title=""):
-    """Why a reader's answer is not the page's text, or "" when it is (a reader that met the
-    page's wall sends the wall)."""
+def reader_text_why(text, title="", url=""):
+    """Why a reader's answer is not the text of the page at `url`, or "" when it is (a reader that met the
+    page's wall sends the wall, one that met its sign-in page sends that)."""
     wall = wall_signal({}, "", title or "", "", text or "", words_of(text or ""))
     if wall:
         return "reached a wall: " + wall
-    if len((text or "").strip()) < 300 and words_of(text or "") < 40:
+    # without the pictures' and links' addresses: defuddle.md's copy of a walled Instagram post was the site's name over
+    # two pictures written out as data, and their base64 counted as its words
+    words = words_of(_as_read(text))
+    signin = signin_copy(text, url) if words >= 5 else ""
+    if signin:
+        return SIGNIN_COPY + signin
+    if words < 5 or (len((text or "").strip()) < 300 and words < 40):
         return "returned too little"
+    return ""
+
+
+SIGNIN_COPY = "reached a sign-in page: "        # how reader_text_why's reason for one begins
+_LINK_TEXT = re.compile(r"!?\[[^\[\]\n]*\]\x00")          # a link or a picture whose address became a \x00
+
+
+def signin_copy(text, url):
+    """What shows that a reader's copy is the site's sign-in page and not the page at `url` ("" when nothing does). Its
+    HTML, where login_state sees a password field, did not come with it. A sentence of LOGIN_PHRASES on a short text
+    tells it, as on a page of the server's own; else two signs together: a heading of sign-in words with next to nothing
+    above it, and a link that leads back to the page asked for once signed in (`?next=%2Fp%2FCZs...`), on a text that is
+    short once its links are out (a footer's list of languages and legal pages is most of Instagram's). A heading alone
+    is no sign: an article on how to log in has one, and so has the box over a post's comments."""
+    own = _LINK_ADDRESS.sub("]\x00", text or "")
+    own = _LINK_TEXT.sub(" ", _LINK_TEXT.sub("", own))               # twice: a picture that is a link
+    if login_words(own) >= LOGIN_FORM_WORDS:
+        return ""
+    state, why = login_state("", _as_read(text), 200, "", "")
+    if state == "medium":
+        return why
+    above = 0
+    for line in own.split("\n"):
+        h = answer.heading_of(line)
+        if h and any(p in fold(h[1]) for p in _LOGIN_HINTS):
+            break
+        above += login_words(line)
+        if above >= 20:
+            return ""
+    else:
+        return ""
+    path = urllib.parse.urlsplit(url or "").path.rstrip("/").lower()
+    if len(path) < 2:
+        return ""
+    for m in _LINK_ADDRESS.finditer(text or ""):
+        query = m.group(0).partition("?")[2]
+        for _ in range(3):                             # the address to go back to, encoded once, twice, three times
+            query = urllib.parse.unquote(query)
+        if path in query.lower():
+            return "the heading \"%s\" over links that lead back to the page asked for" % h[1].strip()[:60]
     return ""
 
 
@@ -9456,7 +9513,7 @@ def _firecrawl(url, key, seconds, refresh, got):
     if st and st >= 400:
         return "", st, ""
     md = data.get("markdown") or ""
-    return _titled(md, meta.get("title")), st, reader_text_why(md, meta.get("title"))
+    return _titled(md, meta.get("title")), st, reader_text_why(md, meta.get("title"), url)
 
 
 def _jina(url, key, seconds, refresh, got):
@@ -9484,7 +9541,7 @@ def _jina(url, key, seconds, refresh, got):
     if m:
         return "", int(m.group(1)), ""
     body, title = jina_body(txt)
-    return _titled(body, title), 200, reader_text_why(body, title)
+    return _titled(body, title), 200, reader_text_why(body, title, url)
 
 
 _JINA_ENVELOPE = re.compile(r"\A\s*((?:[A-Z][\w ]{0,30}:[^\n]*\n+){1,12})Markdown Content:[ \t]*\n?")
@@ -9527,7 +9584,7 @@ def _exa(url, key, seconds, refresh, got):
         return "", None, "no text (%s)" % (err.get("tag") or "error")
     res = (d.get("results") or [{}])[0] or {}
     text = res.get("text") or ""
-    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"))
+    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"), url)
 
 
 def _tavily(url, key, seconds, refresh, got):
@@ -9541,7 +9598,7 @@ def _tavily(url, key, seconds, refresh, got):
     if not text.strip():
         fail = (d.get("failed_results") or [{}])[0] or {}
         return "", None, "no text (%s)" % re.sub(r"\s+", " ", str(fail.get("error") or "nothing returned"))[:60]
-    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"))
+    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"), url)
 
 
 def _defuddle_md(url, key, seconds, refresh, got):
@@ -9552,7 +9609,7 @@ def _defuddle_md(url, key, seconds, refresh, got):
     if code >= 400:
         return "", None, "the service answered %s" % code
     title, txt = front_matter(body.decode("utf-8", "replace"))     # YAML front matter: the title is worth keeping
-    return _titled(txt, title), 200, reader_text_why(txt, title)
+    return _titled(txt, title), 200, reader_text_why(txt, title, url)
 
 
 def read_into(r, chunks, size=16384):
@@ -9811,17 +9868,18 @@ def unpacked(body, enc=""):
 def archived_text(url, c, workdir):
     """The archive's copy through the same type detection as a live answer: a PDF or an
     office file goes to the document readers, only HTML is decoded and extracted.
-    Returns (text, engine, page_text, html, timestamp, engine_or_reason)."""
+    Returns (text, engine, page_text, html, timestamp, engine_or_reason); with no text, the timestamp's place says why
+    there is none, as wayback()'s does."""
     body, ct, aeng, ats = wayback(url)
     if read_over():
         # the read ended while the archive answered: nothing is extracted for it
         return "", "", "", "", "", "archive:wayback (the read had ended)"
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
-        return "", "", "", "", "", ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
+        return "", "", "", "", ats, ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
     kind, _ = detect_kind(body[:512], ct, urllib.parse.urlparse(url).path)
     if kind in ("pdf", "zip") and aeng.endswith(":partial"):
-        return "", "", "", "", "", "archive:wayback (the archived document was cut by the time bound)"
+        return "", "", "", "", "cut by the time bound", "archive:wayback (the archived document was cut by the time bound)"
     if kind in ("pdf", "zip"):
         sub = zip_subtype(body) if kind == "zip" else "pdf"
         path = os.path.join(workdir, "archive.%s" % (sub if sub != "other" else "zip"))
@@ -9831,6 +9889,59 @@ def archived_text(url, c, workdir):
     html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too
     text, eng, _cands, page = extract(html, url, c, workdir)
     return text, eng, page, html, ats, aeng
+
+
+ARCHIVE_WORDS = 40             # an archived copy of so many words is a page, though the live error page is longer
+
+
+def archived_copy_why(text, html, home=None):
+    """Why an archived copy is not the page that is gone ("" when it is): it says itself that the page is not there, it
+    is a wall or a sign-in, or - `home`, the (text, HTML) of the site's home page the live address now goes to - that
+    home page as it was. Of 31 saved copies one was a "Page Not Found" the site had sent with code 200."""
+    words = words_of(text)
+    title, head = (title_of(html), first_heading(html)) if html else text_page(text)[:2]
+    if words < 5:
+        return "its copy has no text"
+    if soft_404_marker(title, head, text, words):
+        return "its copy says the page is not there too"
+    if wall_signal({}, html, title, head, text, words):
+        return "its copy is a wall"
+    if login_state(html, text, 200, "", "")[0] in ("strong", "medium"):
+        return "its copy is a sign-in page"
+    if home:
+        lines = [n for n in (_notice(line) for line in text.split("\n")) if len(n) >= 40]
+        live = set(_notice(line) for line in home[0].split("\n"))
+        if (title and fold(title) == fold(title_of(home[1])) and fold(head) == fold(first_heading(home[1]))
+                or lines and 2 * sum(1 for n in lines if n in live) > len(lines)):
+            return "its copy is the home page too"
+    return ""
+
+
+def archive_answer(url, c, workdir, early, manifest, live, why, home=None):
+    """The archive's copy in place of a page that is gone, or whose host is down (`why`, for the manifest): ((text,
+    engine, page_text, html, visible characters, visible words), "") with the manifest's rows filled, or (None, what the
+    archive had instead) - `live`, the text the read has now, stays. One step of a read: it may take 20 s."""
+    got = early.pop("archive").result() if "archive" in early else archived_text(url, c, workdir)
+    text, eng, page, html, ats, aeng = got
+    manifest["chain"]["tried"].append(aeng)
+    if not text:
+        never = "never archived" in str(ats)
+        return None, "it has no copy" if never else "it gave no copy this time (%s)" % (str(ats)[:60] or "no text in it")
+    none = archived_copy_why(text, html, home)
+    if not none and live.strip() and words_of(text) < ARCHIVE_WORDS and len(text) <= len(live):
+        none = "its copy has only %d words" % words_of(text)
+    if debuglog.enabled():
+        debuglog.log("decide", what="archived copy", take=not none, why=none, words=words_of(text), timestamp=str(ats))
+    if none:
+        return None, none
+    manifest["signals"].pop("partial", None)
+    if aeng.endswith(":partial"):
+        manifest["signals"]["partial"] = True             # the snapshot was cut, kept as is
+    manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
+                           "url": "https://web.archive.org/web/%s/%s" % (ats, url), "why": why}
+    manifest["signals"]["archived"] = str(ats)
+    seen = visible_text(html) if html else text
+    return (text, eng + "(" + str(ats) + ")", page, html, len(seen), len(seen.split())), ""
 
 
 # a video's own address, not every page of a video site: vimeo.com/about is a page
@@ -11116,7 +11227,7 @@ def paywall_signal(html):
 # newsletters) are. A menu's "Become a subscriber" is no prompt either: free pages of the same sites carry it
 PAYWALL_PHRASES = (
     "already a subscriber", "are you a subscriber", "subscribe to read", "subscribe to continue", "subscribe to unlock",
-    "available exclusively to", "subscribers only", "unlimited access",
+    "available exclusively to", "subscribers only", "unlimited access", "already a member", "want to continue reading",
     "réservé aux abonné", "réservée aux abonné", "déjà abonné", "la suite est réservée",
     "já é assinante", "já sou assinante", "exclusivo para assinantes", "acesso ilimitado",
     "riservato agli abbonati", "sei già abbonato", "hai già un abbonamento",
@@ -11132,6 +11243,40 @@ def reader_paywall(text):
     low = fold(text or "")
     said = next((p for p, f in zip(PAYWALL_PHRASES, _PAYWALL_PHRASES) if f in low), "")
     return "the reader's text shows a paywall (\"%s\")" % said if said else ""
+
+
+# "541 comments", "Comments (30)", in a line of a copy; the languages are those of the prompts above
+_COMMENTS = r"(?:comments?|kommentare?|commentaires?|comentarios|coment\u00e1rios|commenti|reacties|\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\w{0,3})"
+COMMENT_COUNT = re.compile(r"(?i)\b(\d{1,3}(?:[ ,.\u00a0]?\d{3})?)\s{1,3}%s\b|\b%s\s{0,3}[(:]\s{0,3}(\d{1,5})\b" % (_COMMENTS, _COMMENTS))
+
+
+def comments_missing(text):
+    """The number of comments a copy of a page says the page has, when the copy does not hold them (0 when it names
+    none or they may be there): fewer than eight words a comment stand below the line that counts them - The New York
+    Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires"."""
+    lines = _as_read(text).split("\n")
+    for i, line in enumerate(lines):
+        m = COMMENT_COUNT.search(line) if len(line) <= 200 else None
+        if m:
+            n = int(re.sub(r"\D", "", m.group(1) or m.group(2)))
+            if n >= 3 and words_of("\n".join(lines[i + 1:])) < 8 * n:
+                return n
+    return 0
+
+
+def reader_copy_said(text, engine, own_why, url, nameable):
+    """The advice beside a public reader's copy: whose it is and why, what such a copy lacks, and where the rest may be.
+    It read `ok` and no more: asked for a table's cell or for a comment that was not in the copy, agents took a number
+    beside it or called the page silent on it. What this copy lacks is said where the copy tells it; the rest is what
+    such copies left out when they were compared with their pages (docs/fetching.md). The archive's address is named for
+    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day."""
+    n = comments_missing(text)
+    where = "https://web.archive.org/web/" + url.split("#")[0]
+    return "%sthe text is a public reader's copy (%s)%s. If what you need is not in it, it may still be on the page%s" % (
+        own_why + "; " if own_why else "", engine.split(":", 1)[-1],
+        " without the page's %d comments; tables and folded parts may be missing too" % n if n else
+        ", and such a copy often lacks comments, tables and folded parts",
+        ": read %s (the archive's copy, maybe older)" % where if nameable and len(where) <= 200 else "")
 
 
 def google_export(url):
@@ -13072,15 +13217,18 @@ def read(args):
     # tools start together instead of one after another - readers and the archive took 20 s each
     # in a row. Only on signals that make sure they are used: a dead host or a 5xx (readers and
     # the archive), a wall's status or header (readers, beside the browser), a 404 (the archive;
-    # a reader then only confirms, and only with --refresh), --force-external (readers).
+    # a reader then only confirms, and only with --refresh), a redirect to the site's home page (the archive: the page
+    # is as gone as one behind a 404, and a reader would be sent home too), --force-external (readers).
     early = {}
+    went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and lands_on_root(url, f["final"])
+                     and not consent_gate(url, f["final"]))
     if external_allowed:
         down = network_fail or (f["status"] or 0) >= 500
         walled = (f["status"] in WALL_CODES
                   or bool(wall_signal(f.get("headers"), "", "", "", "", 0)))
         if down or walled or args.force_external:
             early["readers"] = Background(external_read, url, c, args.refresh)
-        if down or f["status"] in (404, 410):
+        if down or f["status"] in (404, 410) or (went_home and not walled):
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -13644,38 +13792,41 @@ def read(args):
         manifest["chain"]["tried"].append("extract:" + (engine or "none"))
         manifest["candidates"] = [{"engine": k, "chars": len(v)} for k, v in cands.items()]
 
+    # ---------------------------------------------------------------- a page that is gone
+    # the server's code or words say it, or the browser's page does once its scripts have drawn it (a shell to the
+    # server), or the address goes to the site's home page
+    if source == "browser":
+        soft_mark = (soft_404_marker(title_of(html), first_heading(html), text, words_of(text))
+                     if source_code in (200, None) else "")
+        went_home = bool(browser_landed and lands_on_root(url, browser_landed) and not consent_gate(url, browser_landed))
+    gone_code = f["status"] if f["status"] in (404, 410) else source_code if source_code in (404, 410) else None
+    if gone_code or soft_mark:
+        manifest["signals"]["soft_404"] = True
+    if soft_mark and external_allowed and "archive" not in early:
+        early["archive"] = Background(archived_text, url, c, workdir)      # beside the readers, which are asked first
+
     # ---------------------------------------------------------------- archive first for dead pages
     # a 404 is not a wall: the archived copy is free and usually right, a reader would cost a credit
-    archive_tried = False                  # one archive step per run: it may take 20 s
-    if (manifest["signals"].get("soft_404") and external_allowed and f["status"] in (404, 410)):
-        archive_tried = True
-        t3, eng3, page3, a_html, ats, aeng = (early.pop("archive").result() if "archive" in early
-                                              else archived_text(url, c, workdir))
-        manifest["chain"]["tried"].append(aeng)
-        if t3:
-            if len(t3) > len(text):
-                text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing
-                source, source_code = "archive", 200
-                manifest["signals"].pop("partial", None)
-                if aeng.endswith(":partial"):
-                    manifest["signals"]["partial"] = True     # the snapshot was cut, kept as is
-                vis3 = visible_text(a_html) if a_html else t3
-                visible, visible_words = len(vis3), len(vis3.split())
-                manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
-                                       "url": "https://web.archive.org/web/%s/%s" % (ats, url),
-                                       "why": "the live page answered %s" % (f["status"] or "nothing")}
-                manifest["signals"]["archived"] = str(ats)
+    archive_said = ""                      # what the archive had in place of a copy: asked once a read, it may take 20 s
+    if external_allowed and (gone_code or went_home and (source == "browser" or not blocked_http)):
+        took, archive_said = archive_answer(
+            url, c, workdir, early, manifest, text, "the live page answered %s" % gone_code if gone_code
+            else "the live address goes to the site's home page", None if gone_code else (text, html))
+        if took:
+            text, engine, page_text, html, visible, visible_words = took
+            drawn_doc = False                  # the signal is the live page's drawing
+            source, source_code = "archive", 200
 
     # ---------------------------------------------------------------- external
+    signin_why = ""                        # the text is a reader's copy of the site's sign-in page: by what it is known
     # A host that did not answer, or answered 5xx, goes to the readers and then the archive when
     # that is allowed: a reader's own copy or the archive often has the page (dmoz.org is
     # dead, Jina still has it; lib.ru was down and readable). The readers' step is bounded (20 s),
     # so the minute velosite.ru once cost is no longer a risk.
     server_down = bool(network_fail or (f["status"] or 0) >= 500)
     want_external = external_allowed and (
-        server_down or blocked_http or block_words or len(text) < 400 or
-        manifest["signals"].get("soft_404") or args.force_external)
+        server_down or blocked_http or block_words or (len(text) < 400 and not went_home) or
+        gone_code or soft_mark or args.force_external)
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
                                  else external_read(url, c, refresh=args.refresh))
@@ -13685,6 +13836,11 @@ def read(args):
             # No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
             # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
+        signin_why = enote[len(SIGNIN_COPY):] if ext and (enote or "").startswith(SIGNIN_COPY) else ""
+        if signin_why and (soft_mark or word_count >= 5 and not (blocked_http or block_words)):
+            # the reader was sent to the site's sign-in page: the text only where this machine has none of its own, or a
+            # wall's words. Instagram's "Post isn't available" says more than its sign-in form
+            ext, signin_why = "", ""
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
             # now. 404/410 there confirms the archive is all there is, and we say so.
@@ -13717,26 +13873,16 @@ def read(args):
 
     # ---------------------------------------------------------------- archive
     still_down = server_down and source == "http"          # no reader rescued it
-    if (external_allowed and not archive_tried and not manifest["signals"].get("archived")
-            and ((manifest["signals"].get("soft_404") and (f["status"] in (404, 410) or len(text) < 1000))
-                 or still_down)):
-        t3, eng3, page3, a_html, ats, aeng = (early.pop("archive").result() if "archive" in early
-                                              else archived_text(url, c, workdir))
-        manifest["chain"]["tried"].append(aeng)
-        if t3:
-            if len(t3) > len(text) or still_down:
-                text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing
-                source, source_code = "archive", 200
-                manifest["signals"].pop("partial", None)
-                if aeng.endswith(":partial"):
-                    manifest["signals"]["partial"] = True     # the snapshot was cut, kept as is
-                vis3 = visible_text(a_html) if a_html else t3
-                visible, visible_words = len(vis3), len(vis3.split())
-                manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
-                                       "url": "https://web.archive.org/web/%s/%s" % (ats, url),
-                                       "why": "the live page answered %s" % (f["status"] or "nothing")}
-                manifest["signals"]["archived"] = str(ats)
+    if source == "reader":
+        soft_mark = soft_404_marker(*text_page(text), words=words_of(text))     # the page behind a wall is gone
+    if external_allowed and not archive_said and not manifest.get("archive") and (soft_mark or still_down):
+        took, archive_said = archive_answer(
+            url, c, workdir, early, manifest, "" if still_down else text,
+            "the live page says it is not there" if soft_mark else "the live page answered %s" % (f["status"] or "nothing"))
+        if took:
+            text, engine, page_text, html, visible, visible_words = took
+            drawn_doc = False
+            source, source_code = "archive", 200
 
     if source in ("reader", "archive") and server_down:
         # the text is a rescue because the live page did not answer, or answered 5xx, which may be
@@ -13981,6 +14127,8 @@ def read(args):
 
     # ---------------------------------------------------------------- login
     state, why = login_state(html, judged, f["status"], f["final"], url)
+    if signin_why and source == "reader":
+        state, why = "medium", "the public reader was sent to the site's sign-in page (%s)" % signin_why
     trace("login", state=state or "-", why=why)
     if state == "weak":
         manifest["signals"]["login_hint"] = why
@@ -14038,7 +14186,8 @@ def read(args):
         # 3 200-character navigation frame, and the listing fallback happily extracted it.
         # With a working archive copy the page *is* readable, and `archive` says where it came from.
         manifest["status"] = "not_found"
-    elif soft_final or (manifest["signals"].get("soft_404") and word_count < SOFT_404_WORDS):
+    elif soft_final or (manifest["signals"].get("soft_404") and word_count < SOFT_404_WORDS
+                        and not manifest.get("archive")):
         manifest["status"] = "not_found"
     elif by_code == "error":
         manifest["status"] = "error"
@@ -14072,7 +14221,7 @@ def read(args):
         "error": error_why or "the host did not answer",
         "login_required": "a login was detected: " + (why or "account wall"),
         "blocked": wall_why or "HTTP %s from the %s" % (source_code, SOURCE_NAMES.get(code_from or source, source)),
-        "not_found": ("HTTP %s" % f["status"]) if f["status"] in (404, 410)
+        "not_found": ("HTTP %s" % gone_code) if gone_code
                      else "the text says the page is not there",
         "empty": (("%s, which this skill does not read" % binary_what if binary_what else "binary body") if manifest["signals"].get("binary") else
                   broke["reason"] if broke else
@@ -14102,8 +14251,10 @@ def read(args):
         live = (a.get("checked_live") or {}).get("result")
         # "gone" only for a 404/410: a page that did not answer, or answered 5xx, may be back in a
         # minute, and the agent should know --refresh asks it (runoob "gone" after a timeout)
-        gone = f["status"] in (404, 410)
-        state = ("is gone (HTTP %s)" % f["status"] if gone else "did not answer" if network_fail
+        gone = bool(gone_code or went_home)
+        state = ("is gone (HTTP %s)" % gone_code if gone_code
+                 else "is gone (its address goes to the site's home page)" if went_home
+                 else "did not answer" if network_fail
                  else "says it is not there (\"%s\")" % soft_mark if soft_mark
                  else "answered HTTP %s" % (f["status"] or "?"))
         manifest["advice"] = ("the live page %s; this text is the %s archive copy of %s%s%s"
@@ -14139,7 +14290,8 @@ def read(args):
     elif manifest["status"] == "login_required":
         manifest["advice"] = "this page needs an account; this skill cannot sign in"
     elif manifest["status"] == "not_found":
-        manifest["advice"] = ("the page is gone; the archive was tried" if external_allowed else
+        manifest["advice"] = ("the page is gone" + ("; the web archive was asked: " + archive_said if archive_said else "")
+                              if external_allowed else
                               "the page is gone" + flag_step(out_flag, secret_why, "; rerun with %s to try the "
                                                                                    "archive"))
     elif broke:
@@ -14200,6 +14352,12 @@ def read(args):
         # the server blocked us and a reader's text came, under the paywall's own prompt
         manifest["advice"] = ("%s: the text may be only the part of the article open to everyone; this skill cannot "
                               "subscribe" % manifest["signals"]["paywall"])
+    elif manifest["status"] == "ok" and source == "reader":
+        manifest["advice"] = reader_copy_said(
+            text, engine, "the host did not answer" if network_fail else
+            "the server answered HTTP %s" % f["status"] if server_down else
+            "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "")
+            if blocked_http or block_words else "", url, not (secret_why or internal_why))
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all
@@ -14254,6 +14412,9 @@ def read(args):
         manifest["signals"]["redirect_root"] = final_url
         manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
                               "or moved, and the text is the home page's" % final_url[:160]
+                              + ("; the web archive was asked for the page: " + archive_said if archive_said else
+                                 "" if secret_why else
+                                 flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive"))
                               + ("; " + manifest["advice"] if manifest["advice"] else ""))
     if video_advice:
         # why the video gave no subtitles comes first: what follows is only what its page says

@@ -25,6 +25,10 @@ What each version brought, a few lines each. The story of every change is in the
 - Signs of the Symbol font in an RTF (×, →, Greek letters) are read.
 - Without `--setup`, with an extractor of one's own (npm's `defuddle`, `pip install trafilatura`) and no html2text, a page came
   twice: its whole text, menus included, stood before the article.
+- A page that is gone is looked for in the web archive in the same read, where `--allow-external` allows it, also when its
+  address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
+- A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
+- A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
 - A page that is a captcha alone is `blocked`, in whatever language its words are: Reddit's "Prove your humanity" was `ok`.
 - A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
   with an error on it.
