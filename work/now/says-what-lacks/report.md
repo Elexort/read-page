@@ -31,7 +31,9 @@ No new status, flag, row, signal or service, and no change of README's promises.
 
 ## How it was checked
 
-- **Suites**: SUITES
+- **Suites**: after the merge of `dev` and the last fix, all with 0 failed: `reading` 129, `statuses` 129, `sources` 111, `contract` 309, `formats` 212,
+  `fixes` 230, `security` 123, `images` 56, `props` 85, `browser_live` 50, `mcp_parallel` 30, `mcp_smoke` 44, `channel` 56, `timeouts` 33. ruff and vermin
+  (3.8) are clean. Not run: `environment`, `deadline`, `docreaders`, `office`, `callers`, `sources_live` and the other suites. New checks: 52, most in `tests/reading.py`, each rule with its false alarms.
 - **Saved pages**: 260 read as files with old and new code (the new at e673186, before the reviews' fixes): the same status, text and advice on
   all. A file has no redirect and no reader, so this shows the text's path alone. The two older rules that the fixes touched (paywall data, not-found
   words) were then compared on all 1 543 saved pages at the final code: no difference.
@@ -62,7 +64,7 @@ No new status, flag, row, signal or service, and no change of README's promises.
   its site and is sent home by mistake gets an old copy, which the advice says.
 - `advice` is put together in about six places of `read()`, none of which knows the final length. Two of the review's faults came from it. `fitted()`
   mends the lines with an address; one helper that takes the parts by weight would end it. Debt, older than this work.
-- `formats` had a check of the CPU's cores and one of the tables' clock fail under the machine's load, a different one in each run.
+- `formats` failed one check in each of two earlier runs under the machine's load (the tables' clock, then the measure of the CPU's cores); the last run is clean.
 
 ## A mistake of mine
 
