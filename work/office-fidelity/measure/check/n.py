@@ -11,7 +11,7 @@ for i in F:
         if m: idx[sq(m.group(2))].append((m.group(1) or "").strip())
         idx[sq(l)].append("")
     c=collections.Counter(); ex=[]
-    for l in rd("new",i).split("\n"):
+    for l in rd(sys.argv[3],i).split("\n"):
         m=re.match(r"^\s*(?:#{1,6} |- )?((?:\\?\(?[\w]{1,5}(?:\\?\.\w{1,3})*\\?[.)]?))\s+(.*)$",l)
         if not m or not re.match(r"^\s*(#|-|\d+[.)])",l): continue
         num=m.group(1).replace("\\",""); 

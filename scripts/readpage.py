@@ -8918,7 +8918,8 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
     secs = budget.cap(CONVERTER_TIMEOUT, floor=1.0)
     if sub in OFFICE:
         md, note = office_doc(path, sub, state["broke"], workdir)
-        again = _mend(path, workdir, state) if "could not be unpacked" in note else None
+        # (a damaged member may show as broken XML before its checksum is reached)
+        again = _mend(path, workdir, state) if "could not be unpacked" in note or "its XML breaks" in note else None
         if again:
             md, note = office_doc(again, sub, state["broke"], workdir)
         if md.strip():

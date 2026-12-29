@@ -26,7 +26,7 @@ TEXT_CHARS = 128 * 1024 * 1024     # the text of all of a workbook's rows
 HANGS = 100000                     # links and comments of one sheet that are tied to its cells
 TAIL_BYTES = 16 * 1024 * 1024      # what of a sheet's XML after its rows is looked at for links
 HIDDEN_RUNS = 100                  # runs of hidden rows marked where they stand; a sheet with more says it at its heading
-LINK_PARAGRAPHS = 20               # paragraphs one link's field may go on over: one that nothing ends would take the rest
+LINK_PARAGRAPHS = 20               # paragraphs one link's field may go on over
 CHART_ROWS = 200                   # categories of one chart given; how many more is said
 CHART_CELLS = 2000                 # the cells of one chart's table
 POINTS = 2000                      # texts of one diagram
@@ -600,7 +600,7 @@ class Word(object):
 
     def __init__(self, pkg):
         self.pkg, self.clock, self.part = pkg, pkg.clock, pkg.main
-        self.notes, self.label, self.hidden, self.celled, self.carried = [], {}, 0, False, []
+        self.notes, self.label, self.hidden, self.celled, self.carried, self.ended = [], {}, 0, False, [], set()
 
     def text(self):
         root = self.pkg.xml(self.part, BODY_BYTES)
@@ -609,6 +609,7 @@ class Word(object):
             return "", "the document's text could not be read"
         out, said = [], []
         try:
+            self.pair(body)
             for block in self.blocks(body, 0):
                 out.append(block)
             for block in self.note_defs():
@@ -621,6 +622,16 @@ class Word(object):
         if self.hidden:
             said.append("%d hidden word(s) left out" % self.hidden)
         return "\n\n".join(out), dr._join(*said)
+
+    def pair(self, story):
+        """The fields of a text that have an end: only of these is it known which words are the link's."""
+        self.carried, self.ended, begun = [], set(), []
+        for x in story.iter(W + "fldChar"):
+            kind = x.get(W + "fldCharType")
+            if kind == "begin":
+                begun.append(x)
+            elif kind == "end" and begun:
+                self.ended.add(begun.pop())
 
     @staticmethod
     def draft(body):
@@ -649,6 +660,7 @@ class Word(object):
                 roots[kind] = (part, dict((n.get(W + "id"), n) for n in root) if root is not None else {})
             self.part, box = roots[kind]
             if nid in box:
+                self.pair(box[nid])
                 got = dr._note_def(self.label[kind, nid], list(self.blocks(box[nid], 0)))
                 if got:
                     yield got
@@ -714,18 +726,24 @@ class Word(object):
                 row += [""] * (self.span(val(own, "gridSpan"), 1) - 1)
             rows.append(row)
             width = max(width, len(row))
-        self.carried = []
         for row in rows:
             if width == 1:
                 for tc in row:
-                    for block in self.blocks(tc, depth + 1) if tc is not None and tc != "" else ():
+                    for block in self.cell(tc, depth + 1):
                         yield block
                 continue
             was, self.celled = self.celled, True
-            cells = [x if x == "" else "" if x is None else " ".join(self.blocks(x, depth + 1)) for x in row]
+            cells = [" ".join(self.cell(x, depth + 1)) for x in row]
             self.celled = was
             if any(x.strip() for x in cells):
                 yield row_line(cells)
+
+    def cell(self, tc, depth):
+        """The blocks of a table's cell; none of one that another covers. No link's field goes on past it."""
+        self.carried = []
+        for block in self.blocks(tc, depth) if tc is not None and tc != "" else ():
+            yield block
+        self.carried = []
 
     def span(self, n, least):
         """How many columns a cell takes, held to WIDTH and to what one document's tables may hold."""
@@ -740,9 +758,9 @@ class Word(object):
     def inline(self, el, after, depth):
         """A paragraph's text in order. What stands apart from its line - a text box, a chart - goes to `after`."""
         # `fields`: the open ones, each [its code, where its result begins, whether its code goes on, the paragraphs it has
-        # passed]; `coded`: how many are in their code; `linked`: where the last link was put
+        # passed, whether it has an end]; `coded`: how many are in their code; `linked`: where the last link was put
         out, math, coded, linked = [], [False], [0], [-1]
-        fields, self.carried = [[code, 0, False, n + 1] for code, n in self.carried], []
+        fields, self.carried = [[code, 0, False, n + 1, True] for code, n in self.carried], []
 
         def add(t, link=False):
             if t and not coded[0]:                         # (a field's code may hold other fields' results)
@@ -758,6 +776,21 @@ class Word(object):
                 out[at:] = [dr._link("".join(out[at:]), href)]
                 linked[0] = at
 
+        def turn(ch):
+            """A field's begin, the end of its code, its end."""
+            kind = ch.get(W + "fldCharType")
+            if kind == "begin":
+                fields.append(["", len(out), True, 0, ch in self.ended])
+                coded[0] += 1
+                self.form(ch, fields, out)
+            elif kind == "separate" and fields:
+                coded[0] -= fields[-1][2]
+                fields[-1][1:3] = [len(out), False]
+            elif kind == "end" and fields:
+                code, at, open_ = fields.pop()[:3]
+                coded[0] -= open_
+                linked_from(at, field_link(code))
+
         def walk(node, depth):
             if depth > dr.DEPTH:
                 add(dr._esc("".join(x.text or "" for x in node.iter(W + "t"))))
@@ -768,7 +801,9 @@ class Word(object):
                 if t == W + "t":
                     add(dr._esc(ch.text or ""))
                 elif t in _GONE:
-                    continue
+                    if t == W + "del" or t == W + "moveFrom":  # (a field's end may be all that was deleted)
+                        for x in ch.iter(W + "fldChar"):
+                            turn(x)
                 elif t == W + "r":
                     pr = ch.find(W + "rPr")
                     if pr is not None and on(pr, "vanish"):
@@ -795,18 +830,7 @@ class Word(object):
                         add(" ".join(said))
                         math[0] = True
                 elif t == W + "fldChar":
-                    kind = ch.get(W + "fldCharType")
-                    if kind == "begin":
-                        fields.append(["", len(out), True, 0])
-                        coded[0] += 1
-                        self.form(ch, fields, out)
-                    elif kind == "separate" and fields:
-                        coded[0] -= fields[-1][2]
-                        fields[-1][1:3] = [len(out), False]
-                    elif kind == "end" and fields:
-                        code, at, open_, _n = fields.pop()
-                        coded[0] -= open_
-                        linked_from(at, field_link(code))
+                    turn(ch)
                 elif t == W + "instrText":
                     if fields and len(fields[-1][0]) < dr.TAG_MAX:
                         fields[-1][0] += ch.text or ""
@@ -833,8 +857,8 @@ class Word(object):
                 else:
                     walk(ch, depth + 1)
         walk(el, depth)
-        for code, at, open_, n in reversed(fields):        # a link over several paragraphs: each has its words' address
-            href = "" if open_ or n >= LINK_PARAGRAPHS else field_link(code)
+        for code, at, open_, n, ended in reversed(fields):     # a link over several paragraphs: each has its words' address
+            href = "" if open_ or not ended or n >= LINK_PARAGRAPHS else field_link(code)
             if href:
                 linked_from(at, href)
                 self.carried = [(code, n)]
@@ -867,6 +891,7 @@ class Word(object):
                     continue
                 if x.tag == W + "txbxContent":
                     after.extend(self.blocks(x, depth + 1))
+                    self.carried = []
                     continue
                 if x.tag == WP + "docPr" or x.tag.endswith("}cNvPr"):
                     alt, href = alt_of(x, alt), clicked(self.pkg, self.part, x) or href
@@ -894,6 +919,7 @@ class Deck(object):
     def __init__(self, pkg):
         self.pkg, self.clock, self.comments, self.hidden = pkg, pkg.clock, 0, 0
         self.runs_link = False                             # whether the shape in hand has a link of its own words
+        self.unread = 0
 
     def text(self):
         pkg, out, said = self.pkg, [], []
@@ -915,12 +941,15 @@ class Deck(object):
             said.append("%d hidden shape(s) read with the others" % self.hidden)
         if self.comments:
             said.append("%d reviewer comment(s) left out" % self.comments)
+        if self.unread and self.unread == n:
+            return "", dr._join("none of its slides could be read", *said)
         return "\n\n".join(x for x in out if x), dr._join(*said)
 
     def slide(self, n, part, out):
         """A slide's blocks, added to `out` one by one: what came before the time ran out stands."""
         root = self.pkg.xml(part) if part else None
         if root is None:
+            self.unread += 1
             out += [dr.slide_heading(n, ""), dr.state_marker("slide", dr.UNREAD, "%d" % n)]
             return
         self.part, title = part, None
@@ -1183,7 +1212,7 @@ class Rows(Stream):
         self.book, self.line, self.marks, self.links = book, line, marks, links
         self.at, self.col, self.hidden, self.wide, self.unkept = 0, 0, False, 0, 0
         self.cells, self.attrs, self.value, self.inline, self.formula, self.aside = None, None, None, None, "", 0
-        self.hid_columns, self.filled = [], set()
+        self.hid_columns, self.filled, self.whole = [], set(), False      # `whole`: its last row was read
 
     def lighter(self, chunk):
         """Without the empty cells and rows, at C's speed: a sheet of 31 000 cells had 85 MB of them, 45 s of parsing."""
@@ -1232,6 +1261,8 @@ class Rows(Stream):
             if self.cells is not None:
                 self.row()
             self.cells = None
+        elif n == "sheetData":
+            self.whole = True
         elif n == "t":
             if self.inline is not None and not self.aside:
                 self.inline.append(self.kept())
@@ -1312,6 +1343,7 @@ class Book(object):
         self.out, self.said, self.labels, self.chars, self.late = [], [], 0, 0, False
         self.strings, self.formats, self.late_days = [], [], False
         self.no_string, self.no_format = 0, 0          # cells whose string, whose format the file does not hold
+        self.unread = 0                                # sheets of which nothing, or not all, was read
 
     def string(self, v):
         try:
@@ -1385,6 +1417,8 @@ class Book(object):
                                           "count of days")):
             if n:
                 self.said.append(words % n)
+        if self.unread and not self.chars and not self.labels:     # (its sheets' names alone are no text of it)
+            return "", dr._join("none of its sheets could be read", *self.said)
         return "\n".join(x for x in self.out if x is not None), "; ".join(self.said)
 
     def in_order(self, sheets):
@@ -1435,6 +1469,7 @@ class Book(object):
             out.append(text)
         rows, comments, why = None, [], ""
         if not self.pkg.zf.name(part):
+            self.unread += 1
             out.append(dr.state_marker("sheet", dr.UNREAD, name))
             return
         try:
@@ -1452,7 +1487,9 @@ class Book(object):
                 TEXT_CHARS >> 20, dr._named([name]), rows.at))
         if rows is None:
             return
-        if why and not self.lost:                          # (a cut workbook's sheet says what the cut took)
+        if why and not rows.whole:
+            self.unread += 1
+        if why and not rows.whole and not self.lost:       # (a cut workbook's sheet says what the cut took)
             out.append(dr.state_marker("rows", dr.UNREAD, name, "%d-?" % (rows.at + (rows.cells is None))))
         for label, where, text in comments:
             place = "" if where not in rows.marks else "(%s%d) " % (dr.column_name(where[1]), where[0])

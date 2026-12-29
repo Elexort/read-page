@@ -137,7 +137,7 @@ are tried; `--setup` installs neither.
 
 In a table of any of the three a row is one line: a line break inside a cell is a space, a `|` of its own is `\|`, and a
 merged cell's text stands once, the places it covers empty. A Word or PowerPoint table of one column, which is a frame
-round a text, keeps its paragraphs. A row too long for a line goes on in the next, `[row · goes on from column 41]`.
+round a text, keeps its paragraphs. A row among others that is too long for a line goes on in the next, `[row · goes on from column 41]`.
 
 Not read: headers and footers, a page's layout, colours, and the headings, lists and automatic numbers of Word, which
 stand as plain paragraphs.

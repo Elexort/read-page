@@ -193,6 +193,24 @@ check("... a cell's \"-\" and \">\" are no list and no quote; a note whose text 
 (md, note), secs = timed(text_of, docx("spaces.docx", "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(p('<w:r><w:t xml:space="preserve">a%sb</w:t></w:r>' % (
     " " * 300000))), tc("2"))), "docx", time.time() + 20)
 check("docx: a run of 300 000 spaces in a cell costs no more than its length", md.endswith("b | 2") and secs < 3, "%.1f s %r" % (secs, note))
+END = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+md, note = text_of(docx("unended.docx", "".join((
+    p(opened), p("Not the link's."), "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(p(opened)), tc("12.5")), p("after the table"),
+    p(opened, '<w:del w:id="1" w:author="a">%s</w:del>' % END), p("next"), p(opened), p('<w:r><w:footnoteReference w:id="1"/></w:r>'))),
+    {"word/footnotes.xml": '<w:footnotes %s><w:footnote w:id="1">%s</w:footnote></w:footnotes>' % (NS, p("Note"))},
+    rels=[("", "F1", "footnotes", "footnotes.xml", False)]), "docx")
+check("docx: a link's field with no end puts its address on no words; one whose end is in deleted text has it",
+      md == "one\n\nNot the link's.\n\none | 12.5\n\nafter the table\n\n[one](https://example.org/long)\n\nnext\n\none\n\n[^1]\n\n[^1]: Note", repr(md))
+md, note = text_of(docx("across.docx", "".join((
+    "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(p(opened)), tc(p("12.5", END))), p(opened), "".join(p("w%d" % i) for i in range(30)), p("z", END)))), "docx")
+check("... no field's link goes past its cell, nor over more than 20 paragraphs",
+      md.startswith("[one](https://example.org/long) | 12.5\n\n[one](") and "[w18](" in md and "\n\nw19\n\n" in md and md.endswith("w29\n\nz"), repr(md))
+deep_runs = "<w:smartTag>" * 220 + r("DEEPWORD") + "</w:smartTag>" * 220
+clicked_ = (PIC % "Logo").replace('descr="Logo"/>', 'descr="Logo"><a:hlinkClick r:id="L1"/></wp:docPr>')
+md, note = text_of(docx("deep.docx", p(deep_runs) + p(clicked_), rels=[("", "P1", "image", "media/a.png", False),
+                                                                    ("", "L1", "hyperlink", "https://example.org/x", True)]), "docx")
+check("docx: words nested too deep to be looked into are given; a picture that is a link itself has the address",
+      md == "DEEPWORD\n\n[![Logo](word/media/a.png)](https://example.org/x)", repr(md))
 nest = "".join('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>HYPERLINK "http://e.org/%d"</w:instrText></w:r><w:r><w:fldChar '
                'w:fldCharType="separate"/></w:r>%s' % (i, r("w" * 20)) for i in range(20000)) + '<w:r><w:fldChar w:fldCharType="end"/></w:r>' * 20000
 (md, note), secs = timed(text_of, docx("fields.docx", p(nest)), "docx", time.time() + 30)
@@ -443,7 +461,7 @@ whole = xlsx("whole.xlsx", [("A", "", "", row(1, c("A1", "0", "s"), c("B1", "441
              ["yyyy-mm-dd"], ["<t>word</t>"])
 rels_ = "xl/_rels/workbook.xml.rels"
 md, note = text_of(without(whole, "w1.xlsx", [rels_]), "xlsx")
-check("xlsx: with no list of its parts each sheet says it is not read", md == "## A\n[sheet · not read · A]\n## B\n[sheet · not read · B]", repr(md))
+check("xlsx: a workbook of which no sheet was read has no text, and says why", (md, note) == ("", "none of its sheets could be read"), "%r %r" % (md, note))
 md, note = text_of(without(whole, "w2.xlsx", ["xl/worksheets/sheet1.xml"]), "xlsx")
 check("... a sheet whose part is missing says so", md == "## A\n[sheet · not read · A]\n## B\n7", repr(md))
 with zipfile.ZipFile(whole) as z:
@@ -458,6 +476,10 @@ with zipfile.ZipFile(whole) as z:
 md, note = text_of(without(whole, "w5.xlsx", put=[("xl/worksheets/sheet1.xml", torn)]), "xlsx")
 check("... a sheet whose XML breaks says from which row it is not read, by its name",
       "\n3\n[rows · not read · 3-? · A]\n## B" in md and note.startswith('sheet "A": its XML breaks'), "%r %r" % (md, note))
+md, note = text_of(without(whole, "w6.xlsx", put=[("xl/worksheets/sheet1.xml", torn.replace(b"</row><row r=\"2\">", b"</row></sheetData><x>"))]), "xlsx")
+check("... one that breaks after its last row has them all", "not read" not in md and "its XML breaks" in note, "%r %r" % (md, note))
+md, note = text_of(without(pptx("lone.pptx", [("", sp(["LOST"]))]), "d0.pptx", ["ppt/slides/slide9.xml"]), "pptx")
+check("pptx: a presentation of which no slide was read has no text, and says why", (md, note) == ("", "none of its slides could be read"), "%r %r" % (md, note))
 md, note = text_of(without(deck, "d1.pptx", ["ppt/slides/slide9.xml"]), "pptx")
 check("pptx: a slide whose part is missing keeps its number", md.startswith("## Slide 1\n\n[slide · not read · 1]\n\n## Slide 2"), repr(md))
 md, _n = text_of(xlsx("mac.xlsx", [("S", "", "", row(1, c("A1", "42735", style=1)), "")], ["yyyy-mm-dd"], book='<workbookPr date1904="1"/>'), "xlsx")
@@ -542,5 +564,23 @@ for path, name, part, status, held in (
           got.manifest.get("status") == status and sig.get("how") == "damaged" and any(part in x for x in sig.get("not_whole") or [])
           and "damaged" in (got.manifest.get("advice") or "") and held in got.file("content.md"),
           "%s %r %r" % (got.manifest.get("status"), sig, got.file("content.md")[-200:]))
+
+# a damaged part that is not packed shows as broken XML before its checksum is reached
+stored = os.path.join(TMP, "stored.xlsx")
+big = xlsx("big.xlsx", [("A", "", "", row(1, c("A1", "A sheet whose words were read. " * 12, "inlineStr")), ""),
+                        ("B", "", "", "".join(row(i, c("A%d" % i, "%d" % (i + 6))) for i in range(1, 9000)), "")])
+with zipfile.ZipFile(big) as z, zipfile.ZipFile(stored, "w") as to:
+    for n_ in z.namelist():
+        to.writestr(n_, z.read(n_))
+with open(stored, "rb") as fh:
+    data = fh.read()
+with open(stored, "wb") as fh:
+    fh.write(data.replace(b'><v>7<', b'><<>7<'))
+got = run_read(stored, env=env)
+check("cli: one whose XML breaks by the damage too", "its XML breaks" in str(got.manifest) and got.manifest.get("status") == "ok" and ((got.manifest.get("signals") or {}).get("broken_archive") or {}).get("how") == "damaged"
+      and "[rows · not read · 1-? · B]" in got.file("content.md"), "%s %r" % (got.manifest, got.file("content.md")))
+got = run_read(without(whole, "none.xlsx", [rels_]), env=env)
+check("cli: a workbook none of whose sheets could be read is `empty`, not its sheets' names", got.manifest.get("status") == "empty"
+      and "none of its sheets" in str(got.manifest), repr(got.manifest))
 
 sys.exit(check.done())

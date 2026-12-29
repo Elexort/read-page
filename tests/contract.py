@@ -1026,6 +1026,11 @@ try:
     out = answer.split_long_lines("Name | Notes | Last\n\nAnn | " + "word " * 700 + "| LAST").split("\n")
     check("... a row of three cells too", len(out) == 4 and out[3].startswith("[row · goes on in column 2] word")
           and out[3].endswith("| LAST"), str([x[:60] for x in out]))
+    lone = "a | " + "word " * 500 + "| c"
+    check("... one whose neighbour is a bare separator, or stands past the skill's marker; a line alone is no row",
+          all("[row · goes on" in answer.split_long_lines(x) for x in (
+              lone + "\n|---|---|", "x | y\n[rows · hidden in the file · the next one · A]\n" + lone))
+          and "[row" not in answer.split_long_lines("[a](b)\n" + lone + "\nWords."))
     prose = "Of P( A | B ) and `ls | grep a | wc -l | sort` and P( B | A ). " + "word " * 700
     out = answer.split_long_lines("Before.\n\n" + prose + "\n\nThe `a | b` after.")
     check("... a paragraph with a | of its own is no row", "[row" not in out and len(out.split("\n")) > 5, out[:200])

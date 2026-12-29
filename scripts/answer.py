@@ -312,15 +312,17 @@ def _has_cells(line):
 
 
 def _is_row(lines, i):
-    """Whether line i is a table's row: it has cells, and so has the line before it or after it (a blank one passed over).
-    A paragraph with a "|" of its own stands among lines that have none."""
+    """Whether line i is a table's row: it has cells, and so has the line before it or after it, a few blank ones and the
+    skill's markers passed over. A paragraph with a "|" of its own stands among lines that have none."""
     if not _has_cells(lines[i]):
         return False
     for step in (-1, 1):
-        k = i + step
-        k += step if 0 <= k < len(lines) and not lines[k].strip() else 0
-        if 0 <= k < len(lines) and _has_cells(lines[k]):
-            return True
+        for k in range(i + step, i + 5 * step, step):
+            line = lines[k].strip() if 0 <= k < len(lines) else "-"
+            if line and not (line[0] == "[" and line[-1] == "]" and " \u00b7 " in line):
+                if line[0] == "|" or _has_cells(line):
+                    return True
+                break
     return False
 
 
