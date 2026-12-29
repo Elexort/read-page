@@ -875,6 +875,19 @@ try:
     check("an empty page with no browser to render it: --alternate is not offered, a reader is",
           m.get("status") == "empty" and "--alternate" not in adv and "--allow-external" in adv, adv)
 
+    # ------------------------------------------------ JSON-LD holds any type anywhere: a read does not end on it
+    for i, (author, date, want) in enumerate((('[["Ann Lee", "Bo Ray"]]', '"2026-01-02"', ("Ann Lee", "2026-01-02")),
+                                              ('{"name": ["", "Ann Lee"]}', '["2026-01-02"]', ("Ann Lee", "2026-01-02")),
+                                              ('[{"name": {"@value": "Ann Lee"}}]', '20260102', ("Ann Lee", None)),
+                                              ('7', '{}', (None, None)), ('[[[[[["deep"]]]]]]', 'null', (None, None)))):
+        pub["/ld-%d" % i] = (200, H, page("Story %d" % i, EN, "<script type='application/ld+json'>{\"@type\": \"NewsArticle\", "
+                                          "\"headline\": [\"Story\"], \"author\": %s, \"datePublished\": %s}</script>" % (author, date)).encode("utf-8"))
+        m, text = inproc(module(), [s.public.url("/ld-%d" % i)])
+        pg = m.get("page") or {}
+        check("JSON-LD with the author %s and the date %s: the page is read, and they are named or left out" % (author, date),
+              m.get("status") == "ok" and "harder than it looks" in text and (pg.get("author"), pg.get("published")) == want,
+              "%s | %s" % (m.get("status"), json.dumps(pg)[:160]))
+
     # ------------------------------------------------ a thin app page goes to the browser by itself
     # 2026-11-19, 168 pages measured: four gave under 200 words while shipping 40 KB+ of data
     # for their own scripts (soundcloud 50 words, aliexpress 79, ivi 163, a GitHub issue 118), and

@@ -4066,6 +4066,18 @@ def _ld_objects(node, acc):
             _ld_objects(v, acc)
 
 
+def _ld_text(v, depth=0):
+    """The words of a JSON-LD value, "" when it has none: a page writes a string, a list or an object wherever
+    schema.org asks for one of them (NPR: a list in a list for the author). Of a list, the first that has words."""
+    if isinstance(v, str):
+        return v.strip()
+    if isinstance(v, dict):
+        v = [v.get("name"), v.get("@value")]
+    if isinstance(v, list) and depth < 4:
+        return next(filter(None, (_ld_text(x, depth + 1) for x in v[:20])), "")
+    return ""
+
+
 def page_meta(html, url):
     """Who/what/when, straight from the page, so a citation does not need a second request."""
     out = {"title": "", "description": "", "canonical": "", "author": "",
@@ -4107,16 +4119,9 @@ def page_meta(html, url):
             except Exception:                                 # noqa: BLE001
                 continue
         for it in acc:
-            a = it.get("author")
-            if isinstance(a, list) and a:
-                a = a[0]
-            if isinstance(a, dict):
-                a = a.get("name")
-            out["title"] = out["title"] or clean(it.get("headline") or it.get("name") or "")
-            out["author"] = out["author"] or clean(a or "")
-            out["published"] = out["published"] or clean(it.get("datePublished")
-                                                          or it.get("dateModified") or "")
-            out["description"] = out["description"] or clean(it.get("description") or "")
+            for key, names in (("title", ("headline", "name")), ("author", ("author",)),
+                               ("published", ("datePublished", "dateModified")), ("description", ("description",))):
+                out[key] = out[key] or clean(next(filter(None, (_ld_text(it.get(n)) for n in names)), ""))
     if not out["canonical"]:
         out["canonical"] = url
     return dict((k, v) for k, v in out.items() if v)

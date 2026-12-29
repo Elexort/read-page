@@ -6,6 +6,8 @@ What each version brought, a few lines each. The story of every change is in the
 
 - On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
   `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
+- A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
+  with an error on it.
 
 ## 0.5.5 - 2026-12-28
 
