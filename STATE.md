@@ -21,18 +21,20 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 The project goes on: the developer's decision of 2026-12-29. No change is begun before its parameter, today's value and
 its aim are named; what is plainly worse than elsewhere is proved by a measurement, agreed with the developer and mended.
 
-- **`page-text`**, before all else: a trial outside the project finds which changes make the text of a page better before
-  blind judges, and how large each is. Then its list goes to the developer. Beside it a comparison of agents' answers to
-  52 questions about real pages is being read for where the skill did worse. Both are in the developer's `local/`; who
-  does what is in the lead's private notes.
-- **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. The lead owes it the
-  size of a long page's first piece, which the comparison above measures.
+- **`page-text`**, before all else: the trial outside the project is over and met the bar of `ROADMAP.md` before two judges
+  (60 new pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages
+  F1 87.1, 0.5.5 86.5, Firecrawl 85.2). The plan of building it here waits for the developer. Meanwhile two measurements
+  that the plan needs whatever the answer: what a user without `--setup` gets, today and by the new way; and threads,
+  hidden text and complex tables, which the trial hardly touched. Reports, briefs and figures: the developer's `local/`.
+- **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. A page that
+  fits the calling program goes whole; the first piece of a longer one stays as it is today (measured, told to it).
 - **`office-fidelity`**, portions A to C: a worker (Opus) on the branch `office-fidelity`, task
   `work/office-fidelity/brief.md`.
 
 ## What is next
 
-1. The report of the trial: the changes that `page-text` needs go to the developer for approval.
+1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
+   branch of its own; the built code is asked the bar's question anew, on pages nobody has read.
 2. Accepting the two branches: merge into `dev` one after the other, the suites after each.
 3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
    `work/kept-cookies/next-page/brief.md`).
@@ -40,5 +42,9 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 ## Waits for the developer
 
+- Asked on 2026-12-29: whether the new way of making a page's text is built here by the plan told to them, one way for
+  everyone being the lead's advice; and with it four mends that the 52 questions showed (the browser under Chrome's usual
+  name and before outside copies; discussions of X, Hacker News and Stack Exchange whole, with names; what is missing
+  from a text said plainly; a PDF's table that came one cell a line).
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.
