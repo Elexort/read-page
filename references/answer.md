@@ -288,8 +288,8 @@ page; any other engine ran on this machine.
   ([Video](#video)).
 
 `chain.tried` in `manifest.json` names every public service that was asked, one entry a service in the order asked,
-whoever made the text: `reader:jina` is a reader whose text the read weighed - asked beside the browser at a wall's
-first sign, it stands there though the browser's text won -, `reader:jina:failed` one that gave none (an error, a
+whoever made the text: `reader:jina` is a reader whose text the read weighed - at a wall the browser is tried first, and
+a reader is asked only where it did not get the page -, `reader:jina:failed` one that gave none (an error, a
 wall, too little, no answer in its time), `reader:jina:unused` and `archive:wayback:unused` a service whose answer the
 read did not wait for or weigh (the archive a down host starts beside the readers). Nobody is asked once the manifest
 is written.
@@ -542,6 +542,8 @@ all pages of the host.
 - An old session can keep a page shut: a wall or a sign-in met with cookies of an earlier read is asked once more
   without them (`http:without-old-cookies` or `browser:without-old-cookies` in `chain.tried`). The page opened - those
   cookies are deleted; it did not - they stay. `signals.cookies` counts what was sent and what is stored.
+- Where only the browser got a page past a site's check, the site's next pages go to it too, with the cookies the check
+  left, for as long as they are kept: by them alone the server would send a page without what its scripts draw.
 - A server whose certificate was not accepted (the `certificate:` line) gets none of them, and those it sets are not
   kept.
 - A wall's own cookies are no session: a read that ends `blocked` or `login_required` does not keep the ones it got

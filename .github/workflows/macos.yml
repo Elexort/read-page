@@ -70,6 +70,11 @@ jobs:
         shell: bash
         run: python -X utf8 tests/timeouts.py
 
+      - name: browser_start (how the browser is started and named, a page Chrome printed is kept)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python -X utf8 tests/browser_start.py
+
       - name: deadline (55 s a read, defuddle worker, extractors that can be stopped, huge pages, warm MCP)
         if: ${{ !cancelled() }}
         shell: bash

@@ -4,6 +4,16 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- This version closes a weakness of 0.5.5 and earlier versions in how the headless browser is started: please update.
+- More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
+  usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
+  Where the site sends a visitor to its consent page, the browser keeps its own name: some of them give it the article.
+- At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
+  machine (it takes Playwright, which `--setup` brings: a Chrome started without it cannot tell a page from a refusal).
+- Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what
+  their scripts draw (the reviewers and the places nearby on a hotel's page).
+- Without Playwright, a page that Chrome had printed was lost when Chrome did not exit in time.
+- The advice to install a browser's library names Playwright.
 - Discussions come whole, with who said what, when, and to whom: a Stack Exchange question with every answer and comment
   (it was 10 answers, no comment, no date), a Hacker News item with its whole tree (it was 30 comments, no reply), a post on X
   with the thread around it and the replies (`--allow-external`, as before). What did not come is said: "120 of 340

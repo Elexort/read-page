@@ -280,8 +280,8 @@ each under its own caption (`screens 1-2 of 14 · 1280x1568 · 191K`).
   `If-None-Match`/`If-Modified-Since` for the page *and every picture*, so an unchanged page costs
   a `304` and zero bytes.
 - **Arbitration, not guesswork.** Candidates are scored `words + 2 × headings`, so a structured
-  article beats a slightly longer bag of leftovers; the browser runs only when the text is a shell
-  or a fragment.
+  article beats a slightly longer bag of leftovers; the browser runs only when the text is a shell,
+  a fragment or a wall, or the site's last page was read by it past a wall.
 - **One vocabulary.** Eight statuses (`ok`, `blocked`, `login_required`, `not_found`, `empty`,
   `media_only`, `too_large`, `error`), each with a reason — so a caller can decide, and a test can
   assert.

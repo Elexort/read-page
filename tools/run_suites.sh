@@ -42,7 +42,7 @@ die() {
 }
 
 OFFLINE="reading sources blocks images speed mcp_parallel timeouts deadline formats statuses security contract props \
-fixes channel callers callers_stand office_fixtures docreaders office mcp_smoke setup_audit environment cjk"
+fixes channel callers callers_stand office_fixtures docreaders office mcp_smoke setup_audit environment browser_start cjk"
 LIVE="browser_live sources_live"
 # what CI's offline job installs, as pip name:module: keep in step with tests.yml's "install optional engines"
 ENGINES="trafilatura:trafilatura html2text:html2text pymupdf:fitz python-docx:docx openpyxl:openpyxl \
