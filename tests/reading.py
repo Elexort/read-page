@@ -248,14 +248,21 @@ try:
         # the parts of the page it lands on are named last, whole or not at all
         hs.routes["/moved"] = (200, H, page("The new home", "NEW-HOME " + EN, '<link rel="next" href="/moved/page/2/">').encode())
         bad = []
-        for n in (0, 40, 80, 120, 160):
-            g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://%s.example/" % ("a" * 60))
+        for k, n in [(k, n) for k in (1, 20, 40, 60) for n in (1, 40, 100, 150)]:
+            g.fetch_http = lambda url, *a, **kw: dict(fetch(url, *a, **kw), final="https://%s.example/" % ("a" * k))   # noqa: B023
             g.next_part = lambda html, text, url: "https://%s.example/page/2" % ("b" * n)      # noqa: B023
-            m, text = inproc(g, [hs.url("/moved"), "--refresh"])
+            m, text = inproc(g, [hs.url("/moved?" + "q" * (2 * k)), "--refresh", "--allow-external"])
             adv = m.get("advice") or ""
-            if len(adv) > 400 or ("the next is" in adv) != adv.endswith(".example/page/2") or "in parts" not in adv:
-                bad.append("%d: %s" % (n, adv))
+            if len(adv) > 400 or ("the next is" in adv) != adv.endswith(".example/page/2") \
+                    or "the next is" in adv and "one of them: the next is" not in adv:
+                bad.append("%d %d: %s" % (k, n, adv))
         check("... and what names the next part stands last, its address whole or left out", not bad, "; ".join(bad)[:600])
+        bad = []
+        for n in range(0, 400, 7):                      # an advice of any length before it
+            said = g.reader_copy_said("x", "reader:jina", "w" * n, "https://x.test/a", True, before="v" * 60)
+            if len(said) + 62 > 400 and "web.archive.org" in said:
+                bad.append(str(n))
+        check("... nor is the archive's address in a reader's advice cut by a line that goes before it", not bad, ", ".join(bad))
         g = asked_archive("")
 
         def broken(url, c, workdir):

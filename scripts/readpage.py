@@ -11484,11 +11484,11 @@ def next_part(html, text, url):
     return ""
 
 
-def fitted(said, more, between=""):
+def fitted(said, more, before=""):
     """An advice with `more` after it where the whole stays under answer.ADVICE_CHARS, else as it was: an address cut
-    short still looks like one."""
-    both = said + (between if said else "") + more
-    return both if len(both) <= answer.ADVICE_CHARS else said
+    short still looks like one. `before`: what is still to be put in front of it, with a "; "."""
+    both = said + more
+    return both if len(both) + (len(before) + 2 if before else 0) <= answer.ADVICE_CHARS else said
 
 
 def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said):
@@ -11505,7 +11505,7 @@ def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive
     return "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "") if refused else ""
 
 
-def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
+def reader_copy_said(text, engine, own_why, url, nameable, paywall="", before=""):
     """The advice beside a public reader's copy: whose it is and why, what such a copy lacks, and where the rest may be.
     It read `ok` and no more: asked for a table's cell or for a comment that was not in the copy, agents took a number
     beside it or called the page silent on it. What this copy lacks is said where the copy tells it; the rest is what
@@ -11522,7 +11522,7 @@ def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
         ", maybe the part open to everyone alone, often without comments and tables" if paywall else
         ", and such a copy often lacks comments, tables and folded parts")
     step = ": read %s (the archive's copy, maybe older)" % where
-    return fitted(said, step) if nameable and not paywall else said
+    return fitted(said, step, before) if nameable and not paywall else said
 
 
 def google_export(url):
@@ -14623,7 +14623,8 @@ def read(args):
     elif manifest["status"] == "ok" and source == "reader":
         manifest["advice"] = reader_copy_said(
             text, engine, copy_why(f, network_fail, server_down, gate_why, blocked_http or block_words, went_home, archive_said),
-            url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""))
+            url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
+            video_advice or "")
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all
@@ -14687,7 +14688,8 @@ def read(args):
         if archive_said:
             went += "; the web archive was asked for the page: " + archive_said
         elif external_allowed and not secret_why and not internal_why:
-            went = fitted(went, "; an older copy of it may be at https://web.archive.org/web/%s (the web archive)" % url.split("#")[0])
+            went = fitted(went, "; an older copy of it may be at https://web.archive.org/web/%s (the web archive)" % url.split("#")[0],
+                          video_advice or "")
         elif not secret_why:
             went += flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive")
         manifest["advice"] = went + ("; " + manifest["advice"] if manifest["advice"] else "")
@@ -14705,8 +14707,10 @@ def read(args):
         # last of all: the lines above go before it, and its address has to come whole
         part = next_part(html, text, f["final"] or url)
         if part:
-            manifest["advice"] = fitted(fitted(manifest["advice"] or "", "the site gives this page in parts, and this is one "
-                                               "of them", "; "), ": the next is " + part)
+            had = manifest["advice"] or ""
+            parts = ("; " if had else "") + "the site gives this page in parts, and this is one of them"
+            whole = fitted(had, parts + ": the next is " + part)
+            manifest["advice"] = whole if whole != had else fitted(had, parts)
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
