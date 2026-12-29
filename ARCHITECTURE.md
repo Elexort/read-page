@@ -40,7 +40,8 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 | `tabs.py` | markers of tabs, sections, selects; also the one-pass HTML scans the other modules use |
 | `pictures.py`, `mdtable.py` | picture markers and names; an HTML table to Markdown |
 | `subtitles.py`, `lake.py`, `siteapi.py` | subtitles to text; Yuque's documents to HTML; a site's own API |
-| `docreaders.py` | EPUB, ODT, ODS, ODP, RTF with the standard library, in a process with limits |
+| `docreaders.py` | EPUB, ODT, ODS, ODP, RTF with the standard library, in a process with limits; the door to `officexml` |
+| `officexml.py` | Word, Excel, PowerPoint from their XML: numbers as shown, links, notes, lists, charts, what is hidden |
 | `pdftables.py`, `hostmem.py` | the PDF layout model's process; free memory and CPU classes |
 | `netguard.py`, `settle.py`, `screens.py` | the browser's guard proxy; when a page is done; screenshots |
 

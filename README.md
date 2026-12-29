@@ -188,7 +188,7 @@ http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects chec
    -> signals: status, chars, cover = text words / visible words, fragment, block markers, login level
 headless browser (one, 20 s for load and settle by a measured rule; another only if it fails to start)
 readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx
-documents: pymupdf (a layout model for a PDF's tables) / office readers / our EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
+documents: pymupdf (a layout model for a PDF's tables) / our Office, EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
 ```
 
 Every read ends by 55 s, the CLI and MCP alike (MCP harnesses cancel a call at about 60 s), and
@@ -353,11 +353,12 @@ one thing: a video read in the environment looks for a newer yt-dlp every three 
 | `trafilatura`, `readability-lxml`, `html2text` | second opinions and the full-page fallback | 2.2.0, 0.9, 2025.4.15 |
 | headless Chromium | JavaScript pages, hash routes, late mounts | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
 | `pymupdf`, `pymupdf4llm` | PDF text, its tables as tables (a small layout model, on the pages that look like they hold one), and the scanned-PDF path | 1.28.2 |
+| our Word, Excel and PowerPoint readers | text, headings, nested lists with their numbers, tables, links, notes, comments on cells, charts' figures, SmartArt, numbers as the cells show them, what the file hides | built in: `scripts/officexml.py`, the standard library alone, in a process of its own |
 | our EPUB, ODT, ODS, ODP and RTF readers | headings, nested lists, tables with merged cells, notes, links, pictures where they stand (an RTF's too), code, formulas (ODT), a sheet's table, its text boxes and its cells' comments, a slide's text and notes (ODS, ODP), code pages (RTF); against pandoc on 52 files they lost nothing it kept, and kept the endnotes, headings, tables and non-Latin RTF it lost | built in: `scripts/docreaders.py`, the standard library alone, in a process of its own (pandoc left `--setup` on 2026-11-21) |
 | `youtube-transcript-api` | a YouTube transcript when yt-dlp has none | 1.2.5 |
 | OCR | scanned PDFs (3 pages a document) and `--ocr N` | tesseract 5.5.4 in `tesserocr` 2.13 with `tessdata_fast` 4.1.0, each pack SHA256 pinned: the ten languages with the most web text (`eng rus chi_sim chi_tra jpn kor deu fra spa por`) and four scripts English reads as nothing (`ara ell tha heb`), 27.4 MiB, the vertical packs of Chinese, Japanese and Korean and Fraktur's (`jpn_vert chi_tra_vert chi_sim_vert kor_vert frk`, 13.7 MiB), the packs of the user's own languages beside them, and `osd` (10.1 MiB), which tells each scanned page's script and which way up it lies, so that the page is turned upright and read with its own pack - a page printed in columns with a vertical one, a page whose script OSD is unsure of with the likeliest scripts' packs, the surest reading kept; `--setup --ocr-langs eng+hin` names more |
 | `yt-dlp` | video subtitles and thumbnails | not pinned: the newest release that has been out three days by pypi.org's dates, each file held to pypi.org's SHA256, looked for again every three days by a video read |
-| `pillow`, `psutil`, `python-docx`, `openpyxl`, `python-pptx` | pictures for MCP, Office files | pinned in `scripts/setup-lock.txt` with all 54 packages |
+| `pillow`, `psutil` | pictures for MCP, free memory | pinned in `scripts/setup-lock.txt` with all 54 packages (`python-docx`, `openpyxl`, `python-pptx` among them, which nothing uses now) |
 
 What `--setup` cannot do, it says, with this OS's command: OCR on Windows on ARM and macOS 14 or
 older (no `tesserocr` build: `winget`/`brew install tesseract`), the browser's system libraries on a
@@ -370,7 +371,7 @@ os-release). Measured by a real install on every runner GitHub gives a public re
 | Machine | `--setup` leaves out | What still reads |
 |---|---|---|
 | Linux with glibc (x64, arm64), Windows x64, macOS 15 and newer (arm64, Intel) | nothing; a bare Linux lacks the browser's system libraries, and the report names them | everything |
-| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, the office readers, EPUB, ODT, ODS, ODP and RTF; `winget install` of tesseract gives OCR |
+| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, Office files, EPUB, ODT, ODS, ODP and RTF; `winget install` of tesseract gives OCR |
 | Alpine and other musl Linux, x64 | the browser (no Playwright build), PDF tables | everything else; Node comes from PyPI there |
 | musl Linux, arm64 | the same, and PyMuPDF (PDF text then comes from `pdftotext`), OCR | `apk add poppler-utils tesseract-ocr` |
 | macOS 14 and older | OCR (`tesserocr` needs macOS 15; not run in CI: GitHub retired its macOS 14 runners) | `brew install tesseract` |
@@ -566,7 +567,7 @@ It says so, and says what to do:
 | `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; archive or reader may have it (`advice` says which flag) |
 | `login_required` | a login marker was found; this skill does not log in |
 | `not_found` | a real `404`/`410`, or a soft-404 page |
-| `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`) |
+| `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`); an old Office file (`.doc`, `.xls`, `.ppt`), which is named, not read |
 | `media_only` | the URL is a file; it was saved, not parsed |
 | `too_large` | over the size limit, or a document or media file still arriving when its time ran out (`--download` lifts both); the bytes are on disk as `raw.*` |
 | `error` | the host did not answer, the transfer broke after a stub, the server answered 4xx/5xx (its own page is kept as the text), or an archive is cut or damaged and its whole members hold under 40 words, or a PDF is cut or damaged and the pages that opened hold under 40; the reason is in `status_reason` |

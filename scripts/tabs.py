@@ -39,7 +39,10 @@ from html import unescape
 from html.parser import HTMLParser
 
 STATE = {"shown": "shown", "hidden": "hidden, but extracted", "missing": "loads on click, not extracted",
-         "cut": "lost in the cut"}         # the last: a cut workbook's rows and sheets (readpage._xlsx_cut, docreaders)
+         "cut": "lost in the cut",         # a cut workbook's rows and sheets (officexml, docreaders)
+         "unseen": "hidden in the file",   # a sheet, rows, columns or a slide its author hid (docreaders.UNSEEN)
+         "unread": "not read",             # a file inside a document, a chart with no figures (docreaders.UNREAD)
+         "stored": "its stored figures"}   # a chart's, as the file last kept them (docreaders.STORED)
 TOO_LONG = "%s, too long for here: page.md from line %s"
 PANEL_LIMIT = 4096          # bytes of a hidden panel's text; the largest of the 34 pages measured was 3.4 KB
 MAX_HTML = 3 * 1024 * 1024  # readpage.HUGE_HTML's figure, but scripts and styles count here

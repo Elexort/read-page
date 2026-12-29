@@ -6,6 +6,16 @@ What each version brought, a few lines each. The story of every change is in the
 
 - On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
   `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
+- An old Office file (`.doc`, `.xls`, `.ppt`) is named for what it is, with what to save it as: the answer said there was
+  no text to read. These formats are still not read.
+- Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
+  are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
+- Word, Excel and PowerPoint files need nothing installed, and more of them is read: numbers as the cells show them (`3.3%`,
+  not `0.0333`), headings, lists with the numbers the document shows, links' addresses, notes tied to their places, charts'
+  figures, SmartArt, comments on cells. A file inside the file is named.
+- A table's row too long for a line of the answer is cut between two cells, and says from which column it goes on.
+- An empty column of a form's table in an ODT or an RTF stands, and a cell's list items are told apart.
+- Signs of the Symbol font in an RTF (×, →, Greek letters) are read.
 - A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
   with an error on it.
 

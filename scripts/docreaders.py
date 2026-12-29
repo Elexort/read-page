@@ -34,6 +34,7 @@ elements."""
 import bisect
 import codecs
 import html
+import importlib
 import json
 import os
 import posixpath
@@ -120,6 +121,12 @@ class _Clock(object):
 
 
 LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
+FORM_COLUMNS = 63                  # of a text's table as wide as Word makes one; a wider one lays a page out
+BULLET = "\u2022 "                 # of a list's item in a table's cell, which has no room for a list
+UNSEEN = "hidden in the file"    # tabs.STATE["unseen"]'s: a sheet, rows, columns or a slide whoever opens the file does not see
+UNREAD = "not read"              # tabs.STATE["unread"]'s: a file inside the document, a chart whose figures it does not hold
+STORED = "its stored figures"    # tabs.STATE["stored"]'s: a chart's figures as the file last kept them
+RANGES = 20                  # runs of hidden rows or columns named one by one, then how many more (ranges_said)
 SHEET_ROWS = 1048576         # a sheet's rows at most: past it no row is lost
 LOST_SHEETS = 50             # a cut workbook's lost sheets named one by one, then how many more (_cut_lost)
 SHEETS_AT_MOST = 10000       # a workbook's sheets at most (LibreOffice's own limit): a count past it is not believed
@@ -128,23 +135,63 @@ SHEETS_AT_MOST = 10000       # a workbook's sheets at most (LibreOffice's own li
 def lost_marker(kind, name, *props):
     """What a cut archive lost, where it was lost, in the grammar of every marker (tabs.marker): its type, its
     state, what more there is to say, its name last - `[rows · lost in the cut · 54-? · Third]`."""
+    return state_marker(kind, LOST, name, *props)
+
+
+def state_marker(kind, state, name, *props):
+    """A marker of any state, in the same grammar: `[sheet · hidden in the file · Draft]`."""
     name = re.sub(r"\s+", " ", (name or "").replace("[", "(").replace("]", ")").replace("·", "-")).strip()
     name = name if len(name) <= 200 else name[:199].rstrip() + "…"
-    return "[%s]" % " · ".join([kind, LOST] + [p for p in props if p] + ([name] if name else []))
+    return "[%s]" % " · ".join([kind, state] + [p for p in props if p] + ([name] if name else []))
 
 
-def read(path, kind, until=None, finish=None, pictures=None):
+def ranges_said(runs, name=str):
+    """[(first, last)] in order as "3-5, 9", RANGES of them at most; `name` writes one end (a column's letters)."""
+    said = ["%s-%s" % (name(a), name(b)) if b > a else name(a) for a, b in runs[:RANGES]]
+    return ", ".join(said) + (" and %d more ranges" % (len(runs) - RANGES) if len(runs) > RANGES else "")
+
+
+def add_run(runs, a, b):
+    """The numbers a-b, past the last ones of `runs`, added to it."""
+    if runs and runs[-1][1] >= a - 1:
+        runs[-1] = (runs[-1][0], max(b, runs[-1][1]))
+    else:
+        runs.append((a, b))
+
+
+def column_name(n):
+    """A column's letters: 1 is A, 28 AB."""
+    out = ""
+    while n > 0:
+        n, k = divmod(n - 1, 26)
+        out = chr(65 + k) + out
+    return out
+
+
+TITLE_CHARS = 200            # a slide's title longer than this is a paragraph of the slide, not its heading
+
+
+def slide_heading(n, title):
+    """`## Slide 4: Results`: the title on the slide's own line, for the file may hold it after other text of the slide."""
+    title = " ".join(title.split())
+    return "## Slide %d%s" % (n, ": " + title if title else "")
+
+
+def read(path, kind, until=None, finish=None, pictures=None, lost=None):
     """(markdown, note) of an EPUB, an OpenDocument file (ODT, ODS, ODP) or an RTF file; ("", why)
     when it gives no text. A part or an element that breaks loses that part, and the note names it;
     a reader that breaks as a whole leaves the document's plain text (its words in order, no
     tables), and says so. `pictures`: a folder an RTF's pictures are written to (rtf_md). KIND "ods+cut":
-    the copy of an archive cut in its content.xml, whose break is the cut (odt_md names what it lost)."""
+    the copy of an archive cut in its content.xml, whose break is the cut (odt_md names what it lost). `lost`: a
+    file that says what a cut workbook lost (officexml.read())."""
     kind, _plus, how = kind.partition("+")
     try:
         if kind == "epub":
             return epub_md(path, until, finish)
         if kind in ("odt", "ods", "odp"):
             return odt_md(path, until, finish, cut=how == "cut")
+        if kind in ("docx", "pptx", "xlsx"):
+            return _beside("officexml").read(path, kind, until, finish, lost)
         if kind == "rtf":
             with open(path, "rb") as fh:            # read(n) sets n bytes aside first: no more than the file has
                 data = fh.read(min(os.fstat(fh.fileno()).st_size, RTF_BYTES) + 1)
@@ -179,11 +226,36 @@ def _join(*notes):
     return "; ".join(n for n in notes if n)
 
 
-def _int(s, default=0):
+def _int(s, default=0, base=10):
     try:
-        return int(s)
+        return int(s, base)
     except (TypeError, ValueError):
         return default
+
+
+# ---------------------------------------------------------------- the fonts of signs
+
+# What the bytes of the Symbol font are (Adobe's table): from 0x20, from 0xA0, from 0xF1
+_SYMBOL_FONT = (
+    (0x20, " !∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_‾αβχδεφγηιϕκλμνοπθρστυϖωξψζ{|}∼"),
+    (0xA0, "€ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…⏐⎯↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊〈®©™∑⎛⎜⎝⎡⎢⎣⎧⎨⎩⎪"),
+    (0xF1, "〉∫⌠⎮⌡⎞⎟⎠⎤⎥⎦⎫⎬⎭"))
+_DINGBATS = {"wingdings": {0x6C: "\u25cf", 0x6E: "\u25a0", 0x6F: "\u2610", 0x71: "\u2610", 0xA1: "\u25cb", 0xA7: "\u25aa",
+                           0xA8: "\u2610", 0xD8: "\u27a2", 0xDF: "\u2190", 0xE0: "\u2192", 0xE1: "\u2191", 0xE2: "\u2193",
+                           0xF0: "\u21e8", 0xFB: "\u2717", 0xFC: "\u2713", 0xFD: "\u2612", 0xFE: "\u2611"},
+             "wingdings 2": {0x50: "\u2713", 0x51: "\u2612", 0x52: "\u2611", 0xA3: "\u2610"}}
+
+
+def symbol(font, code):
+    """The character a sign of a font of signs stands for: Symbol, Wingdings. "" for a sign this does not know. A sign of
+    any other font is its own character."""
+    font = (font or "").strip().lower()
+    n = code - 0xF000 if 0xF000 <= code <= 0xF0FF else code
+    if font in _DINGBATS:
+        return _DINGBATS[font].get(n, "")
+    if font == "symbol":
+        return next((chars[n - at] for at, chars in _SYMBOL_FONT if 0 <= n - at < len(chars)), "")
+    return chr(n) if 0x20 <= n < 0xD800 and n == code else ""
 
 
 # ---------------------------------------------------------------- Markdown
@@ -241,14 +313,20 @@ def _para(s):
     return _escape(_lines(s))
 
 
-def _escape(t):
+def _escape(t, lists=True):
+    """`lists`: a list's sign its author typed is escaped too."""
     if not t:
         return ""
     t = re.sub(r"(?m)^(#{1,6})(?=[ \t]|$)", r"\\\1", t)
-    t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
-    t = re.sub(r"(?m)^(\d{1,9})([.)])(?=[ \t])", r"\1\\\2", t)
+    if lists:
+        t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
+        t = re.sub(r"(?m)^(\d{1,9})([.)])(?=[ \t])", r"\1\\\2", t)
     t = re.sub(r"(?m)^([=-]+)[ \t]*$", r"\\\1", t)
-    t = re.sub(r"(?m)^>", r"\\>", t)
+    return _apart(re.sub(r"(?m)^>", r"\\>", t))
+
+
+def _apart(t):
+    """A picture kept apart from the words around it."""
     if "![" not in t:
         return t
     t = re.sub(r"(%s)(?=\w)" % _PIC, r"\1 ", t)
@@ -382,9 +460,10 @@ def _list(items):
     return sep.join(_indent(sep.join(blocks), m, " " * len(m)) for m, blocks in items)
 
 
-def md_table(rows, clock=None):
+def md_table(rows, clock=None, whole=False):
     """Rows of cell texts as a Markdown table, the first row its head; None when fewer than two
-    columns have text (such rows read better as paragraphs), "" when nothing is left."""
+    columns have text (such rows read better as paragraphs), "" when nothing is left. `whole`: a column with no text
+    between two others stays, as in a form; a sheet and a page's layout have hundreds."""
     out = []
     for r in rows:
         if clock is not None:
@@ -398,12 +477,20 @@ def md_table(rows, clock=None):
     keep = [j for j in range(width) if any(j < len(r) and r[j] for r in out)]
     if len(keep) < 2:
         return None
+    if whole and keep[-1] - keep[0] < FORM_COLUMNS:
+        keep = range(keep[0], keep[-1] + 1)
     lines = ["| " + " | ".join(r[j] if j < len(r) else "" for j in keep) + " |" for r in out]
     return "\n".join([lines[0], "|" + " --- |" * len(keep)] + lines[1:])
 
 
-def _table_blocks(rows, clock=None):
-    md = md_table(rows, clock)
+def cell_line(parts):
+    """A cell's paragraphs as its one line. A bullet tells its items apart, so one alone goes without."""
+    parts = [p for p in parts if p]
+    return parts[0][len(BULLET):] if len(parts) == 1 and parts[0].startswith(BULLET) else " ".join(parts)
+
+
+def _table_blocks(rows, clock=None, whole=False):
+    md = md_table(rows, clock, whole)
     if md is None:                     # one column: its cells as paragraphs
         return [p for p in (_para(c) for r in rows for c in r) if p]
     return [md] if md else []
@@ -476,21 +563,23 @@ def machine_cjk():
     return {"zh": "gb18030", "ja": "cp932", "ko": "cp949"}.get(lang[:2], "")
 
 
+def _beside(name):
+    """A module of this folder: this process, started with -I, does not have the folder on its path by itself. This module
+    is the process's main one, and what it loads finds it under its own name, not read a second time."""
+    sys.modules.setdefault("docreaders", sys.modules[__name__])
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.append(here)
+    return importlib.import_module(name)
+
+
 def _intl():
-    """intl, of this folder and of the standard library alone: this process, started with -I, does not have the
-    folder on its path by itself (a bare `import intl` failed every EPUB whose parts declare their encoding).
-    None where it cannot be imported."""
+    """intl, of this folder and of the standard library alone (a bare `import intl` failed every EPUB whose parts declare
+    their encoding). None where it cannot be imported."""
     try:
-        import intl
+        return _beside("intl")
     except ImportError:
-        here = os.path.dirname(os.path.abspath(__file__))
-        if here not in sys.path:
-            sys.path.append(here)
-        try:
-            import intl
-        except ImportError:
-            return None
-    return intl
+        return None
 
 
 def _common_share(text, codec):
@@ -1635,6 +1724,8 @@ O_NOTE, O_NBODY = _o("text:note"), _o("text:note-body")
 O_TABLE, O_ROW, O_CELL, O_COVERED = (_o("table:" + x) for x in ("table", "table-row", "table-cell",
                                                                   "covered-table-cell"))
 O_ROWS = (_o("table:table-header-rows"), _o("table:table-rows"), _o("table:table-row-group"))
+O_COLUMN, O_VISIBILITY = _o("table:table-column"), _o("table:visibility")
+O_COLUMNS = (_o("table:table-header-columns"), _o("table:table-columns"), _o("table:table-column-group"))
 O_FRAME, O_IMAGE, O_TEXTBOX, O_DRAW_A = (_o("draw:" + x) for x in ("frame", "image", "text-box", "a"))
 O_OBJECT, O_OBJECT_OLE = _o("draw:object"), _o("draw:object-ole")
 O_TITLE, O_DESC = _o("svg:title"), _o("svg:desc")
@@ -1983,8 +2074,9 @@ class _OdfStyles(object):
                     d["italic"] = it in ("italic", "oblique")
                 if p.get(_o("style:font-name")):
                     d["font"] = p.get(_o("style:font-name"))
-            elif p.tag == _o("style:table-properties") and p.get(_o("table:display")) == "false":
-                d["hidden"] = True                     # a sheet no one opening the workbook sees
+            elif p.tag == _o("style:table-properties") and p.get(_o("table:display")) == "false" or \
+                    p.tag == _o("style:drawing-page-properties") and p.get(_o("presentation:visibility")) == "hidden":
+                d["hidden"] = True                     # a sheet or a slide no one opening the file sees
         self.st[(s.get(_o("style:family")), name)] = d
 
     def list_style(self, s):
@@ -2061,8 +2153,19 @@ class _Odt(object):
                     out.extend(self.sheet_blocks(sheet))
                 elif box.tag == O_SLIDE_BODY and ch.tag == O_PAGE:
                     slide += 1
-                    out.append("## Slide %d" % slide)
-                    out.extend(self.blocks_of([k for k in ch if k.tag != O_SLIDE_NOTES], 1))
+                    kids, title = [k for k in ch if k.tag != O_SLIDE_NOTES], ""
+                    at = next((i for i, k in enumerate(kids) if k.tag == O_FRAME
+                               and k.get(_o("presentation:class")) == "title"), None)
+                    if at is not None:
+                        said = self.blocks_of([kids[at]], 1)
+                        words = _heading(1, " ".join(_one_line(b) for b in said))[2:]
+                        if len(words) <= TITLE_CHARS and "![" not in words and not any(_is_list(b) for b in said):
+                            title = words
+                            del kids[at]
+                    out.append(slide_heading(slide, title))
+                    if self.s.get("drawing-page", ch.get(_o("draw:style-name")), "hidden"):
+                        out.append(state_marker("slide", UNSEEN, "%d" % slide))
+                    out.extend(self.blocks_of(kids, 1))
                     for notes in (k for k in ch if k.tag == O_SLIDE_NOTES):
                         said = " ".join(_one_line(b) for b in self.blocks_of(list(notes), 2) if b)
                         if said:
@@ -2099,7 +2202,8 @@ class _Odt(object):
         body = [b for b in sheet.shapes + rows + said if b]
         if not body:
             return []
-        return [_heading(2, _esc(_one_line(sheet.name or "Sheet %d" % self.sheet_no)))] + body
+        name = sheet.name or "Sheet %d" % self.sheet_no
+        return [_heading(2, _esc(_one_line(name)))] + sheet.unseen(name) + body
 
     def plain(self, el):
         """What is past DEPTH: its words as one paragraph."""
@@ -2360,7 +2464,11 @@ class _Odt(object):
                 t = _bi(_one_line(self.inline(ch, pend, base, depth)), base[0], base[1])
                 parts.append(t)
                 parts.extend(_one_line(b) for b in pend)
-            elif tag in (O_LIST, O_ITEM, O_LHEAD, O_TABLE, O_ROW, O_CELL) + O_ROWS or tag == _o("text:section"):
+            elif tag == O_LIST:                              # (a cell has no room for a list: its items on the line)
+                for it in ch:
+                    said = self.cell(it, depth + 1) if it.tag in (O_ITEM, O_LHEAD) else ""
+                    parts.append((BULLET if it.tag == O_ITEM else "") + said if said else "")
+            elif tag in (O_ITEM, O_LHEAD, O_TABLE, O_ROW, O_CELL) + O_ROWS or tag == _o("text:section"):
                 parts.append(self.cell(ch, depth + 1))
             elif sheet is not None and tag == O_ANNOTATION:
                 said = " ".join(_one_line(b) for b in self.blocks_of(
@@ -2377,7 +2485,7 @@ class _Odt(object):
                     parts.extend(_one_line(b) for b in blocks)
             elif isinstance(tag, str) and tag not in _ODF_SKIP:
                 parts.append(_one_line(_esc(_space(_flat_text(ch)))))
-        return " ".join(p for p in parts + marks if p)
+        return cell_line(parts + marks)
 
 
 class _Grid(object):
@@ -2485,7 +2593,7 @@ class _Grid(object):
             clock.sheet_cells += len(self.rows) * self.width
             clock.copies += self.copies
         clock.table_bytes += self.bytes
-        return _table_blocks(self.rows, None if finishing else clock)
+        return _table_blocks(self.rows, None if finishing else clock, self.sheet is None)
 
 
 class _Sheet(object):
@@ -2495,7 +2603,8 @@ class _Sheet(object):
     named "'file:///C:/...'#$Sheet1"; Excel's hold values alone, 556 of them in one workbook); its
     grid; its shapes' blocks, a text box's paragraphs, a shape's text and a picture, whether on its
     page (table:shapes) or in a cell; its comments, each with its label."""
-    __slots__ = ("odt", "el", "name", "hidden", "linked", "grid", "shapes", "comments", "at", "open_at")
+    __slots__ = ("odt", "el", "name", "hidden", "linked", "grid", "shapes", "comments", "at", "open_at", "columns",
+                 "hid_rows", "hid_columns")
 
     def __init__(self, odt, el):
         self.odt, self.el = odt, el
@@ -2507,9 +2616,33 @@ class _Sheet(object):
         # the rows that ended, their repeats counted (the row a cut came in: `open_at`): a cut sheet says
         # from which row it lost them (odt_md)
         self.at, self.open_at = 0, 0
+        self.columns = 0                       # columns declared so far; the hidden ones, and the hidden rows with text, as runs
+        self.hid_rows, self.hid_columns = [], []
 
     def cache(self):
         return self.linked and self.hidden
+
+    def column(self, el, d=0):
+        """A table:table-column, or a group of them: which are hidden."""
+        if el.tag != O_COLUMN:
+            for k in el if d < DEPTH else ():
+                self.column(k, d + 1)
+            return
+        n = min(max(_int(el.get(_o("table:number-columns-repeated")), 1), 1), SHEET_ROWS)
+        if el.get(O_VISIBILITY) in ("collapse", "filter"):
+            add_run(self.hid_columns, self.columns + 1, self.columns + n)
+        self.columns += n
+
+    def unseen(self, name):
+        """What of the sheet whoever opens the workbook does not see, as markers for its heading: the sheet itself, else its
+        hidden rows and columns that hold text (many a workbook hides the empty columns at its right)."""
+        if self.hidden:
+            return [state_marker("sheet", UNSEEN, name)]
+        width = self.grid.width
+        cols = [(a, min(b, width)) for a, b in self.hid_columns if a <= width]
+        cols = [(a, b) for a, b in cols if any(any(r[a - 1:b]) for r in self.grid.rows)]
+        out = [state_marker("columns", UNSEEN, name, ranges_said(cols, column_name))] if cols else []
+        return ([state_marker("rows", UNSEEN, name, ranges_said(self.hid_rows))] if self.hid_rows else []) + out
 
     def child(self, ch):
         """One of the sheet's own elements: a row, rows, its shapes, its link to another file."""
@@ -2522,15 +2655,21 @@ class _Sheet(object):
             self.row(ch)
         elif tag in O_ROWS:
             self.grid.walk(ch, 1)
+        elif tag == O_COLUMN or tag in O_COLUMNS:
+            self.column(ch)
         elif tag == O_SHAPES:
             self.shapes.extend(self.odt.blocks_of(list(ch), 2))
 
     def row(self, r, extra=None):
-        self.at += min(max(_int(r.get(_o("table:number-rows-repeated")), 1), 1), SHEET_ROWS)
+        n = min(max(_int(r.get(_o("table:number-rows-repeated")), 1), 1), SHEET_ROWS)
+        self.at += n
         if self.cache():
             return
+        held = len(self.grid.rows)
         try:
             self.grid.row(r, extra)
+            if len(self.grid.rows) > held and r.get(O_VISIBILITY) in ("collapse", "filter"):
+                add_run(self.hid_rows, self.at - n + 1, self.at)
         except (Late, MemoryError):
             raise
         except Exception as e:                                 # noqa: BLE001  (this row, not the sheet)
@@ -2953,7 +3092,7 @@ class _Rtf(object):
         self.body = _Sink("body")
         self.st = [self.body, 1, None, False, False, False, False, 0, None, 0, 0, False, self.body, None]
         self.stack = []
-        self.fonts, self.styles, self.list_ids, self.lists = {}, {}, {}, {}
+        self.fonts, self.names, self.styles, self.list_ids, self.lists = {}, {}, {}, {}, {}
         self.ansi, self.deff = "cp1252", None
         self.pend, self.skip_uc, self.high = bytearray(), 0, 0
         self.notes, self.counters = [], {}               # counters: list -> {level: the last number}
@@ -3158,7 +3297,9 @@ class _Rtf(object):
     def fonttbl(self, a, b):
         cur = None
         for m in _RTF_TOKEN.finditer(self.s, a, b):
-            w = m.group(1)
+            w, name = m.group(1), m.group(6)
+            if name and ";" in name and cur is not None:       # (what stands before the name has no ";")
+                self.names.setdefault(cur, name.partition(";")[0].strip().lower())
             if w == "f":
                 cur = _int(m.group(2))
                 self.fonts.setdefault(cur, None)
@@ -3221,6 +3362,14 @@ class _Rtf(object):
         f = self.st[_FONT]
         return self.fonts.get(f if f is not None else self.deff) or self.ansi
 
+    def signs(self, codes):
+        """The text of bytes in a font of signs: in Symbol an "m" is a mu."""
+        f = self.st[_FONT]
+        name = self.names.get(f if f is not None else self.deff, "")
+        if name == "symbol" or name in _DINGBATS:
+            return "".join(symbol(name, x) or _SYMBOL.get(x, "") for x in codes)
+        return "".join(_SYMBOL.get(x, chr(x)) for x in codes)
+
     def lead_open(self, cp):
         """Does the pending run of bytes end with the first byte of a two-byte character?"""
         b, i = self.pend, 0
@@ -3235,7 +3384,7 @@ class _Rtf(object):
             return
         cp = self.cp()
         b, self.pend = bytes(self.pend), bytearray()
-        t = "".join(_SYMBOL.get(x, chr(x)) for x in b) if cp == "symbol" else b.decode(cp, "replace")
+        t = self.signs(b) if cp == "symbol" else b.decode(cp, "replace")
         self.emit(t)
 
     def text(self, t):
@@ -3253,10 +3402,10 @@ class _Rtf(object):
             self.flush()
             if not t:
                 return
-        if not t.isascii():                             # 8-bit text in the file: its code page's
-            cp = self.cp()
-            t = "".join(_SYMBOL.get(ord(x), x) for x in t) if cp == "symbol" else \
-                t.encode("latin-1").decode(cp, "replace")
+        if self.cp() == "symbol":
+            t = self.signs([ord(x) for x in t])
+        elif not t.isascii():                           # 8-bit text in the file: its code page's
+            t = t.encode("latin-1").decode(self.cp(), "replace")
         self.emit(t)
 
     def emit(self, t):
@@ -3553,6 +3702,15 @@ class _Rtf(object):
     def field_end(self, rec):
         start = rec["start"]
         inst = "".join(rec["inst"]).strip()
+        sign = re.match(r"(?i)SYMBOL\s+(0x[0-9a-f]{1,4}|\d{1,5})\b(.*)", inst, re.S)
+        if sign and (start is None or len(start[0].runs) <= start[1]):      # no result beside it: the sign is the text
+            font = re.search(r'(?i)\\f\s*"([^"]*)"', sign.group(2))
+            code = _int(sign.group(1), 0, 0)
+            if font and font.group(1).strip().lower() in ("symbol",) + tuple(_DINGBATS):
+                self.emit(symbol(font.group(1), code))
+            elif re.search(r"(?i)\\u\b", sign.group(2)) or code < 0x80:
+                self.emit(symbol("", code))
+            return
         if not start or not re.match(r"(?i)HYPERLINK\b", inst) or re.search(r"\\l\b", inst):
             return
         sink, i, par = start
@@ -3657,7 +3815,7 @@ def _flat_md(blocks, clock):
             elif b[0] == "h":
                 out.append(_heading(b[1], b[2]))
             elif b[0] == "t":
-                out.extend(_table_blocks(b[1], clock))
+                out.extend(_table_blocks(b[1], clock, True))
     except Late:
         clock.cut("the time ran out while the document was written: what follows is missing")
     return "\n\n".join(o for o in ("\n".join(x) if isinstance(x, list) else x for x in out) if o)
@@ -3792,6 +3950,8 @@ def plain(path, kind, until=None):
         return epub_plain(path, until)
     if kind in ("odt", "ods", "odp"):
         return odf_plain(path, PART_BYTES, until)
+    if kind in ("docx", "pptx", "xlsx"):
+        return _beside("officexml").plain(path, kind, until)
     with open(path, "rb") as fh:
         return rtf_plain(fh.read(min(os.fstat(fh.fileno()).st_size, RTF_BYTES))), ""
 
@@ -3876,23 +4036,23 @@ def _limit_memory(nbytes):
 
 
 def main(argv):
-    """python docreaders.py KIND PATH [UNTIL [KILL [PICTURES]]]: one document (KIND: epub, odt, ods, odp,
-    rtf; "ods+cut" and the like: the copy of an archive cut in its content.xml, read()), as JSON on stdout
+    """python docreaders.py KIND PATH [UNTIL [KILL [PICTURES [LOST]]]]: one document (KIND: epub, odt, ods, odp,
+    rtf, docx, pptx, xlsx; "ods+cut" and the like: the copy of an archive cut in its content.xml, read()), as JSON on stdout
     ({"md", "note", "limit"}: limit, whether its memory is held - false where
     the OS holds none, or where holding it failed, which readpage's trace then says).
     UNTIL is when the reading stops (a time.time(); 0: no limit), KILL when readpage.py kills this
     process: what was read is written by the middle of the two. PICTURES: the folder an RTF's
-    pictures are written to."""
+    pictures are written to. LOST: the file that says what a cut workbook lost."""
     kind, path = argv[0], argv[1]
     until = float(argv[2]) if len(argv) > 2 and float(argv[2]) > 0 else None
     kill = float(argv[3]) if len(argv) > 3 and float(argv[3]) > 0 else None
-    pictures = argv[4] if len(argv) > 4 and argv[4] else None
+    pictures, lost = [argv[n] if len(argv) > n and argv[n] else None for n in (4, 5)]
     finish = until + (kill - until) / 2 if until is not None and kill is not None and kill > until else None
     limited = _limit_memory(MEMORY)
     slow = os.environ.get("READ_PAGE_TEST_DOC_SLEEP")          # the test suites' stand-in for a slow document
     if slow:
         time.sleep(float(slow))
-    md, note = read(path, kind, until, finish, pictures)
+    md, note = read(path, kind, until, finish, pictures, lost)
     sys.stdout.buffer.write(json.dumps({"md": md, "note": note, "limit": bool(limited)},
                                        ensure_ascii=False).encode("utf-8", "replace"))
     sys.stdout.buffer.flush()

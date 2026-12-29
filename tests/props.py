@@ -4,7 +4,7 @@ single-file endpoints, size limits, login walls, Google export mapping, docx not
 and docx images.
 
 Runs entirely offline: a local HTTP server serves generated pages and files, and the
-few network-shaped functions (google_export, docx_notes) are called in-process.
+few network-shaped functions (google_export) are called in-process.
 
     python -X utf8 tests/props.py
 """
@@ -123,34 +123,8 @@ def jpeg(w=64, h=48):
 
 
 def docx_bytes(body_text, footnote, media_png):
-    """A real DOCX (python-docx writes the skeleton), then a footnote and a picture are added.
-
-    The body comes from python-docx so the fast path reads it; footnotes and media are appended
-    as package parts, exactly as Word and Google Docs store them.
-    """
+    """A DOCX of one paragraph that calls a footnote, and a picture that no paragraph places."""
     import zipfile
-    try:
-        import docx as _docx
-        d = _docx.Document()
-        d.add_paragraph(body_text)
-        base = io.BytesIO()
-        d.save(base)
-        parts = {}
-        with zipfile.ZipFile(io.BytesIO(base.getvalue())) as z:
-            for name in z.namelist():
-                parts[name] = z.read(name)
-        parts["word/footnotes.xml"] = (
-            '<?xml version="1.0"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-            '<w:footnote w:id="1"><w:p><w:r><w:t>%s</w:t></w:r></w:p></w:footnote></w:footnotes>'
-            % footnote).encode("utf-8")
-        parts["word/media/image1.png"] = media_png
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for name, data in parts.items():
-                z.writestr(name, data)
-        return out.getvalue()
-    except Exception:
-        pass
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml",
@@ -162,7 +136,12 @@ def docx_bytes(body_text, footnote, media_png):
                    '</Relationships>')
         z.writestr("word/document.xml",
                    '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-                   '<w:body><w:p><w:r><w:t>%s</w:t></w:r></w:p></w:body></w:document>' % body_text)
+                   '<w:body><w:p><w:r><w:t>%s</w:t></w:r>'
+                   '<w:r><w:footnoteReference w:id="1"/></w:r></w:p></w:body></w:document>' % body_text)
+        z.writestr("word/_rels/document.xml.rels",
+                   '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                   '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" '
+                   'Target="footnotes.xml"/></Relationships>')
         z.writestr("word/footnotes.xml",
                    '<?xml version="1.0"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
                    '<w:footnote w:id="1"><w:p><w:r><w:t>%s</w:t></w:r></w:p></w:footnote></w:footnotes>' % footnote)
@@ -533,7 +512,7 @@ def main():
     dtext = open((md.get("files") or {}).get("content") or os.devnull, encoding="utf-8").read()
     check("docx: ok", rc11 == 0 and md.get("status") == "ok", str(md.get("status")))
     check("docx: body text", "Тело документа" in dtext, dtext[:60].replace("\n", " "))
-    check("docx: footnote text is read", "footnotes.xml" in dtext, dtext[-80:].replace("\n", " "))
+    check("docx: footnote text is read, tied to its place", "[^1]: Сноска из footnotes.xml" in dtext, dtext[-80:].replace("\n", " "))
     dimgs = md.get("images") or []
     check("docx: picture extracted to img/", bool(dimgs) and os.path.isfile(
         os.path.join(page_folder(docx_dir, mock + "/doc.docx"), dimgs[0]["file"].replace("/", os.sep))), str(dimgs[:1]))

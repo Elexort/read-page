@@ -259,6 +259,9 @@ def _limit(line):
     return min(len(line), LINE_CHARS)
 
 
+_CELL_END = re.compile(r"(?:(?<=\s)|^)\|(?=\s|$)")          # between two cells of a row, or after its last ("\\|" is a cell's own)
+
+
 def _cut_at(line, limit):
     """Where a too long line is cut: after the last sentence end that fits, else at the last
     space, else exactly at the limit. Leading indentation is never a piece of its own."""
@@ -274,6 +277,55 @@ def _cut_at(line, limit):
     return end or limit
 
 
+def _row_pieces(line):
+    """A table's row as lines that fit, each after the first with the column it goes on from: cut after the last cell
+    that fits, or inside a cell that is longer than a line itself."""
+    column, head, at, n = 1, "", 0, len(line)
+    while _too_long(head + line[at:at + LINE_CHARS + 1]):
+        limit = at + _limit(head + line[at:at + LINE_CHARS]) - len(head)
+        ends = [m.end() for m in _CELL_END.finditer(line, at if head else 1, limit + 1) if m.end() <= limit]
+        cut = 0
+        if ends:
+            # the next cell goes whole to the next line, when one line takes it
+            nxt = _CELL_END.search(line, ends[-1], ends[-1] + LINE_CHARS + 1)
+            stop = nxt.end() if nxt else min(n, ends[-1] + LINE_CHARS + 1)
+            cut = ends[-1] if not _too_long(line[ends[-1]:stop]) else 0
+        if not cut:
+            cut = at + _cut_at(line[at:limit + 1], limit - at)
+        whole = bool(ends) and cut <= ends[-1]
+        cut = ends[-1] if whole else cut
+        column += sum(1 for x in ends if x <= cut)
+        yield head + line[at:cut].rstrip()
+        while cut < n and line[cut].isspace():
+            cut += 1
+        at, head = cut, "[row · goes on %s column %d] " % ("from" if whole else "in", column)
+    if at < n:
+        yield head + line[at:]
+
+
+_CODE_SPAN = re.compile(r"`{1,3}[^`]*`{1,3}")
+
+
+def _has_cells(line):
+    """Whether a " | " stands in the line outside its code (`ls | wc -l`)."""
+    return _CELL_END.search(_CODE_SPAN.sub("`", line) if "`" in line else line, 1) is not None
+
+
+def _is_row(lines, i):
+    """Whether line i is a table's row: it has cells, and so has the line before it or after it, a few blank ones and the
+    skill's markers passed over. A paragraph with a "|" of its own stands among lines that have none."""
+    if not _has_cells(lines[i]):
+        return False
+    for step in (-1, 1):
+        for k in range(i + step, i + 5 * step, step):
+            line = lines[k].strip() if 0 <= k < len(lines) else "-"
+            if line and not (line[0] == "[" and line[-1] == "]" and " \u00b7 " in line):
+                if line[0] == "|" or _has_cells(line):
+                    return True
+                break
+    return False
+
+
 def split_long_lines(text):
     """Lines longer than LINE_CHARS (or LINE_BYTES) become several; nothing is dropped.
 
@@ -281,11 +333,18 @@ def split_long_lines(text):
     rest of a long line. Such a line is usually how the site lays its text out (one paragraph,
     a table row, a code line), so every piece is kept: the cut only replaces the whitespace at
     the cut, if any, with a line break. Markdown reads the pieces of a paragraph as one paragraph.
+    A table's row is cut between its cells, and its next line says which column it goes on from: cut
+    inside a cell, the rest read as a row of its own, its values under the wrong columns.
     """
-    out = []
-    for line in (text or "").split("\n"):
+    out, fence, lines = [], False, (text or "").split("\n")
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
         if not _too_long(line):
             out.append(line)
+            continue
+        if not fence and _is_row(lines, i):
+            out.extend(_row_pieces(line))
             continue
         while _too_long(line):
             cut = _cut_at(line, _limit(line))
@@ -824,8 +883,9 @@ def header(manifest, view, total_lines, text_bytes):
 
 
 # an element's marker, `[tab · hidden, but extracted · 6.0 KB, ... · Go]`: its type, then its state, what more
-# there is to say, its name last (tabs.py, a cut workbook's rows and sheets, a PDF's pages)
-ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet|page) · ([^\]\n]*)\]")
+# there is to say, its name last (tabs.py, a long row's next line (_row_pieces), a workbook's rows, columns and sheets, a
+# deck's slides, a chart, a PDF's pages)
+ELEMENT = re.compile(r"\[(tab|section|select|row|rows|columns|sheet|slide|chart|file|page) · ([^\]\n]*)\]")
 
 
 def _plain(s):

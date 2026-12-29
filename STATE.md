@@ -28,14 +28,16 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   hidden text and complex tables, which the trial hardly touched. Reports, briefs and figures: the developer's `local/`.
 - **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. A page that
   fits the calling program goes whole; the first piece of a longer one stays as it is today (measured, told to it).
-- **`office-fidelity`**, portions A to C: a worker (Opus) on the branch `office-fidelity`, task
-  `work/office-fidelity/brief.md`.
+- **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
+  `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
+  theirs 0, equal 6. What is left of it is in `ROADMAP.md` and waits for the developer.
 
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read.
-2. Accepting the two branches: merge into `dev` one after the other, the suites after each.
+2. Accepting the branch `caller-size`: its worker first takes `dev` into it, for both changed `answer.split_long_lines()`.
+   After it, by the lead: a marker where a long line of code or data is cut, as a table's row has now.
 3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
    `work/kept-cookies/next-page/brief.md`).
 4. The version all this goes out with is named with the developer.
@@ -46,5 +48,7 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   everyone being the lead's advice; and with it four mends that the 52 questions showed (the browser under Chrome's usual
   name and before outside copies; discussions of X, Hacker News and Stack Exchange whole, with names; what is missing
   from a text said plainly; a PDF's table that came one cell a line).
+- To be asked with the report on Office files: raised figures (10⁶ reads as "106") mended before the next version; the three
+  libraries for Office files, which nothing uses now, taken out of `--setup`.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.

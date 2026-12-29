@@ -52,11 +52,14 @@ are measured by real runs where what is known is old or thin, and checked again 
 
 ## office-fidelity
 
-What a Word, Excel or PowerPoint file holds beside its words comes through: numbers as the sheet shows them, table rows
-that are not cut inside a cell, links' addresses, notes at their place, charts, headings and lists, and a word on what is
-hidden, commented or not read. Measured on 114 files, with a prototype of the mends; three portions of it approved by
-the developer on 2026-12-29. The task: `work/office-fidelity/brief.md`. The form of a table is not touched
-(`table-form`).
+What a Word, Excel or PowerPoint file holds beside its words comes through. The three portions that the developer approved
+on 2026-12-29 are done: the skill's own reader, `docs/documents.md`; how it was measured, `work/office-fidelity/`.
+- **Left, open with the developer: raised figures.** A superscript is written flat, so 10⁶ K reads as "106 K": a wrong
+  number told as right, five times in one deck of twenty files. The mend: `^` before a raised digit that joins a digit
+  (`10^6`) and before a note's figure after a word, as formulas have it already; `m3` and `1st` stay. Some eight lines in
+  each of five readers.
+- **Then**: whether python-docx, openpyxl and python-pptx leave the environment, which nothing in `scripts/` uses now
+  (open with the developer; the places are in the report there). Page headers and footers once, without page numbers.
 
 ## kept-cookies
 
@@ -247,7 +250,7 @@ defects with their pages: `work/converter-structure/defects.md`.
 File links, pictures' words and a workbook's numbers that a page has and the answer loses.
 - **A workbook's sheet that no user can show** (`veryHidden`) goes to `page.md` under a `[sheet · hidden]` marker, not
   into the text (BIS's FX tables: 1.79 MB of an add-in's XML after 55 KB of tables); the header names the converter. How
-  hidden sheets are told and numbers shown is done in `office-fidelity`.
+  hidden sheets are told and numbers shown: `docs/documents.md`.
 - **A link to a file classed as a button** is dropped by defuddle (`btn-`): ONS's consumer price inflation dataset has
   no XLSX link under "Latest version". Give it to defuddle without the class, or let the block rule put back a file
   link the text lacks.
@@ -290,12 +293,13 @@ marks set aside when the block rule looks for a kept paragraph. The papers are m
 ## table-form
 
 One form for the tables of every document. Word, Excel and PowerPoint give bare `a | b` lines, all others a Markdown
-table: in the bare form a `|` in a cell is not escaped, and one sheet is a table as `.ods` and loose lines as `.xlsx`.
+table: one sheet is a table as `.ods` and loose lines as `.xlsx`, and in the bare form a row whose first cell is empty
+begins with ` | `, which a Markdown reader takes for the row's border, so its cells move one column to the left.
 - **Open with the developer**: the form. They expect one everywhere, and want it thought through and discussed first.
 - **First the measurement**: how a small model reads each form a table can take, wide sheets among them, and what each
   costs in tokens.
-- Escaping `|` needs no choice. Judged by the measurement, and by `tests/formats.py`. The places, the lead's proposal
-  and its costs: `work/table-form/survey.md`.
+- Judged by the measurement, and by `tests/formats.py` and `tests/office.py`. The places, the lead's proposal and its
+  costs: `work/table-form/survey.md`.
 
 ## download-limits
 

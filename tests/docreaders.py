@@ -373,6 +373,24 @@ check("odt: a picture with its title, a text box's text after its paragraph, a f
       "![ODT PICTURE](Pictures/p.png)" in md and "CAPTION-TEXT" in md and "`x over 2 = FORMULA`" in md
       and "ObjectReplacements" not in md, "")
 
+CELL_ = "<table:table-cell>%s</table:table-cell>"
+ITEMS_ = "<text:list>%s</text:list>"
+md, note = docreaders.read(odt("form.odt", "<table:table>%s</table:table>" % "".join(
+    "<table:table-row>%s</table:table-row>" % "".join(CELL_ % x for x in row_) for row_ in (
+        ("<text:p>Name</text:p>", "", "<text:p>Owner</text:p>", ""),
+        (ITEMS_ % "<text:list-item><text:p>one</text:p></text:list-item><text:list-item><text:p>two</text:p></text:list-item>", "",
+         ITEMS_ % "<text:list-item><text:p>alone</text:p></text:list-item>", "")))), "odt")
+check("odt: a form's empty column stands between the two it parts; a cell's list items are told apart",
+      md == "| Name |  | Owner |\n| --- | --- | --- |\n| \u2022 one \u2022 two |  | alone |", repr(md))
+
+md, note = docreaders.read(odt("cells.odt", "<table:table><table:table-row>%s%s</table:table-row></table:table>" % (
+    CELL_ % (ITEMS_ % ("<text:list-item><text:h>Head</text:h><table:table><table:table-row>%s%s</table:table-row></table:table></text:list-item><text:list-item>"
+                       "<text:p>- typed</text:p></text:list-item>" % (CELL_ % "<text:p>t1</text:p>", CELL_ % "<text:p>t2</text:p>"))), CELL_ % "<text:p>x</text:p>")), "odt")
+check("odt: a heading and a table in an item of a cell's list are their words", md.startswith("| \u2022 Head t1 t2 \u2022 - typed | x |"), repr(md))
+md, note = docreaders.read(odt("wide.odt", "<table:table><table:table-row>%s%s%s</table:table-row></table:table>" % (
+    CELL_ % "<text:p>a</text:p>", '<table:table-cell table:number-columns-repeated="60"/>' * 2, CELL_ % "<text:p>b</text:p>")), "odt")
+check("odt: a table wider than a form keeps the columns with text alone", md.startswith("| a | b |"), repr(md[:80]))
+
 # ------------------------------------------------ ODS and ODP, as LibreOffice writes them
 NS_PRES = NS + (' xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"')
 
@@ -430,13 +448,24 @@ ODP_BODY = (
     '</draw:page></office:presentation>')
 p = odf("deck.odp", "application/vnd.oasis.opendocument.presentation", ODP_BODY)
 md, note = docreaders.read(p, "odp")
-at = [md.find(x) for x in ("## Slide 1", "SLIDE-ONE-TITLE", "- first point\n- second point",
+at = [md.find(x) for x in ("## Slide 1: SLIDE-ONE-TITLE\n", "- first point\n- second point",
                            "![THE CHART](Pictures/chart.png)", "notes: SPEAKER-NOTE text.", "## Slide 2")]
 check("odp: a slide a heading, its title, its list, its picture, then its notes",
       min(at) >= 0 and at == sorted(at), "%s %r %r" % (at, md[:200], note))
 check("odp: a table in a frame is a table; a shape's and a group's text are kept",
       "| CELL-A | CELL-B |" in md and "| CELL-C | CELL-D |" in md and "SHAPE-TEXT" in md and "GROUPED-TEXT" in md,
       repr(md[-160:]))
+
+p = odf("late-title.odp", "application/vnd.oasis.opendocument.presentation", "", raw=(
+    '<?xml version="1.0" encoding="UTF-8"?><office:document-content %s office:version="1.3"><office:automatic-styles>'
+    '<style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties '
+    'presentation:visibility="hidden"/></style:style></office:automatic-styles><office:body><office:presentation>'
+    '<draw:page draw:style-name="dp1"><draw:frame><draw:text-box><text:p>TEXT-FIRST</text:p></draw:text-box></draw:frame>'
+    '<draw:frame presentation:class="title"><draw:text-box><text:p>LATE</text:p><text:p>TITLE</text:p></draw:text-box>'
+    '</draw:frame></draw:page></office:presentation></office:body></office:document-content>' % NS_PRES))
+md, note = docreaders.read(p, "odp")
+check("odp: a title the file has after the slide's text heads the slide, and a hidden slide is told",
+      md == "## Slide 1: LATE TITLE\n\n[slide · hidden in the file · 1]\n\nTEXT-FIRST", repr(md))
 
 # ------------------------------------------------ ODS as real files have them (2026-11-26: 33 workbooks and 16 decks
 # from data.gov.uk, data.gouv.fr, Zenodo and LibreOffice's own tests, each against its content.xml read apart)
@@ -572,6 +601,21 @@ check("ods: an external link's cache - a hidden sheet copied from another file -
       "and shown stays, and so does a hidden sheet of its own",
       "OWN-SHEET-FACT" in md and "LINKED-SHEET-SHOWN" in md and "HIDDEN-OWN-FACT" in md
       and "CACHED-COPY" not in md and "other.ods" not in md, repr(md[:300]))
+check("ods: a hidden sheet is told to be hidden at its heading, a sheet in sight is not",
+      re.search(r"## HiddenOwn\n+\[sheet · hidden in the file · HiddenOwn\]\n+\| HIDDEN-OWN", md) is not None
+      and md.count("hidden in the file") == 1, repr(md[-200:]))
+FILTERED = ods_row("%s", "b", "c").replace("<table:table-row>", '<table:table-row table:visibility="%s">')
+p = ods("filtered.ods", [
+    '<table:table table:name="Filter"><table:table-column/><table:table-column table:visibility="collapse"/>'
+    '<table:table-columns><table:table-column/><table:table-column table:visibility="collapse" '
+    'table:number-columns-repeated="1000"/></table:table-columns>' + ods_row("ROW-ONE", "b", "c") +
+    FILTERED % ("filter", "ROW-TWO") + FILTERED % ("collapse", "ROW-THREE") + ods_row("ROW-FOUR", "b", "c") +
+    FILTERED % ("collapse", "ROW-FIVE") + '<table:table-row table:visibility="collapse" '
+    'table:number-rows-repeated="1000"><table:table-cell/></table:table-row></table:table>'])
+md, note = docreaders.read(p, "ods")
+check("ods: hidden rows and columns that hold text are told at the sheet's heading, the empty ones are not",
+      "[rows · hidden in the file · 2-3, 5 · Filter]" in md and "[columns · hidden in the file · B · Filter]" in md
+      and "ROW-TWO" in md, repr(md))
 p = ods("shapes.ods", [
     '<table:table table:name="Intro"><table:shapes><draw:frame draw:name="logo"><draw:image '
     'xlink:href="Pictures/logo.png"/><svg:title>THE LOGO</svg:title></draw:frame><draw:custom-shape><text:p>'
@@ -632,12 +676,21 @@ check("rtf: hidden text, the info group, a header, a picture's data, a bookmark 
       not any(w in md for w in ("HIDDEN-WORD", "INFO-TITLE", "HEADER-WORD", "89504e47", "bkmk")), "")
 check("rtf: lists from \\listtext, numbered and bulleted, nested",
       "1. first item\n   - inner item\n2. second item" in md, "")
+form, _n = docreaders.read(rtf("form.rtf", b"{\\rtf1\\pard\\trowd\\cellx3000\\cellx6000\\cellx9000\\intbl Name\\cell\\cell Owner\\cell\\row"
+                               b"\\trowd\\cellx3000\\cellx6000\\cellx9000\\intbl A\\cell\\cell B\\cell\\row\\pard\\par}"), "rtf")
+check("rtf: a form's empty column stands", form == "| Name |  | Owner |\n| --- | --- | --- |\n| A |  | B |", repr(form))
 check("rtf: a table on its columns - a cell over two columns, a '-' left as it is",
       "| **TASK** | NUMBER | STRING |" in md and "| Wide label |  | - |" in md, "")
 check("rtf: a footnote at the end, a hyperlink as a link, an inside link as its words",
       "See[^1]" in md and "[^1]: RTF-NOTE text." in md and "[the site](https://example.org/r)" in md
       and "inside" in md and "_Toc1" not in md, "")
 check("rtf: \\binN data jumped over, braces in it and all", "after x" in md, repr(md[-60:]))
+md, note = docreaders.read(rtf("signs.rtf", b"{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fcharset0 Arial;}{\\f1\\fcharset2 Symbol;}"
+                               b"{\\f2\\fcharset2 Wingdings;}}3,9{\\field{\\*\\fldinst SYMBOL 180 \\\\f \"Symbol\" \\\\s 12}{\\fldrslt}}10 "
+                               b"{\\field{\\*\\fldinst SYMBOL 0x6d \\\\f \"Symbol\"}{\\fldrslt {\\f1 m}}}g "
+                               b"{\\f1 a\\'b3b} {\\f2\\'e0} {\\field{\\*\\fldinst SYMBOL 65 \\\\f \"Arial\"}} end\\par}"), "rtf")
+check("rtf: a sign of the Symbol font, in a SYMBOL field or typed, is its character, once",
+      md == "3,9\u00d710 \u03bcg \u03b1\u2265\u03b2 \u2192 A end", repr(md))
 md, note = docreaders.read(rtf("garbage.rtf", b"{\\rtf1 " + bytes(range(256)) * 400 + b"}"), "rtf")
 check("rtf: binary data after {\\rtf1 is not taken for text",
       md == "" and note.startswith("not text"), repr(note))
@@ -919,63 +972,21 @@ epub("parts.epub", [("p%05d.xhtml" % k, "<p>part %d</p>" % k) for k in range(200
 (md, note), secs = timed(docreaders.read, path("parts.epub"), "epub", time.time() - 1)
 check("a book out of time stops at once, and does not promise --download for 0 parts read",
       secs < 2 and "time ran out" in note and "--download" not in note, "%.2fs %r" % (secs, note))   # 0.38 s on a macOS Intel runner
-TYPES = ('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-         '<Override PartName="/word/document.xml" ContentType="%s"/></Types>')
-
-
-def package(types, rels):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("[Content_Types].xml", types)
-        z.writestr("_rels/.rels", rels)
-        z.writestr("word/document.xml", '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"/>')
-    return buf.getvalue()
-
-
-REL = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="%s"/>' \
-      '</Relationships>'
-dotx = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
-               REL % "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument")
-got = zipfile.ZipFile(io.BytesIO(readpage.office_plain(dotx, "docx"))).read("[Content_Types].xml")
-check("office: a template's main part is given the plain type (python-docx refused .dotx/.docm)",
-      b"wordprocessingml.document.main+xml" in got and b"template" not in got, got[-120:])
-strict = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
-                 REL % "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument")
-z = zipfile.ZipFile(io.BytesIO(readpage.office_plain(strict, "docx")))
-check("office: Strict OOXML's namespaces become the transitional ones",
-      b"schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" in z.read("_rels/.rels")
-      and b"schemas.openxmlformats.org/wordprocessingml/2006/main" in z.read("word/document.xml"), "")
-plain = package(TYPES % "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
-                REL % "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument")
-check("office: a plain package is left byte for byte", readpage.office_plain(plain, "docx") is plain, "")
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    for i in zipfile.ZipFile(io.BytesIO(dotx)).infolist():
-        z.writestr(i.filename, zipfile.ZipFile(io.BytesIO(dotx)).read(i))
-    z.writestr("word/media/big.png", b"\x00" * (60 << 20))
-got, secs, peak = peak_alloc(readpage.office_plain, buf.getvalue(), "docx")
-check("a template's 60 MB picture is not unpacked to give python-docx the plain type (it was, and zipped again)",
-      peak < 20 and b"document.main+xml" in zipfile.ZipFile(io.BytesIO(got)).read("[Content_Types].xml"),
-      "%.2fs, %.0f MB" % (secs, peak))
-
 # the archive's background read (archived_text -> doc_text) wrote the read's own word on a broken archive
 seen = {}
 
 
 def other_thread():
     readpage._ZIPS["read"] = {"how": "cut"}
-    readpage._OFFICE["missing"] = "python-docx"
     seen["other"] = readpage._ZIPS.get("read")
 
 
 readpage._ZIPS.clear()
-readpage._OFFICE.clear()
 worker = __import__("threading").Thread(target=other_thread)
 worker.start()
 worker.join()
-check("another thread's broken archive and office state are its own, not the read's (they were shared)",
-      readpage._ZIPS.get("read") is None and not readpage._OFFICE.get("missing") and seen.get("other"),
-      "%r %r" % (readpage._ZIPS.get("read"), readpage._OFFICE.get("missing")))
+check("another thread's broken archive is its own, not the read's (they were shared)",
+      readpage._ZIPS.get("read") is None and seen.get("other"), "%r" % readpage._ZIPS.get("read"))
 
 # an archive's parts are read with a size cap of their own
 buf = io.BytesIO()
@@ -985,12 +996,6 @@ with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
 got, secs, peak = peak_alloc(readpage.zip_subtype, buf.getvalue())
 check("an archive's mimetype that unpacks to 60 MB is read up to its first bytes", got == "epub" and peak < 10,
       "%s %.2fs, %.0f MB" % (got, secs, peak))
-buf = io.BytesIO()
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("word/document.xml", "<w:document/>")
-    z.writestr("word/footnotes.xml", "<w:footnotes><w:t>" + "n" * (60 << 20) + "</w:t></w:footnotes>")
-got, secs, peak = peak_alloc(readpage.docx_notes, buf.getvalue())
-check("a docx's footnotes that unpack to 60 MB are read up to a cap", peak < 50, "%.2fs, %.0f MB" % (secs, peak))
 
 # ------------------------------------------------ the CLI: these readers, with a machine's own pandoc there or not
 for name, fact in (("book.epub", "ENDNOTE-TEXT"), ("doc.odt", "ODT-NOTE"), ("doc.rtf", "RTF-NOTE"),
@@ -1348,7 +1353,7 @@ check("cli: an RTF's pictures are in img/, each its marker where it stands (none
       and "[img #3 · 40x30" in text.split("Floating.")[0] and not os.path.isdir(os.path.join(r.dir, "_rtf-pictures")),
       "%s %r" % (files, text[:200]))
 
-# ------------------------------------------------ OMML, read in the read's own process (python-docx's)
+# ------------------------------------------------ OMML
 from xml.etree import ElementTree as ET  # noqa: E402
 OM = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 

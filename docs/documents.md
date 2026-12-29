@@ -10,10 +10,9 @@ OCR in `docs/ocr.md`, how a step's time bound is sized in `docs/deadline.md`.
 this machine (`read_local_file()`) takes the same converters. A new format: `docs/adding.md`.
 
 - PDF: PyMuPDF, else `pdftotext`.
-- DOCX, PPTX, XLSX: `office_fast()` (python-docx, python-pptx, openpyxl), in the read's process. Their tables come as
-  lines of cells joined by ` | `, a row a line whatever breaks its cells hold (`one_line()`), but for a Word or
-  PowerPoint table of one column, which is a frame round a text and keeps its lines (`office_row()`); the other readers'
-  come as Markdown tables (`ROADMAP.md`, table-form).
+- DOCX, PPTX, XLSX: `scripts/officexml.py`, called by `docreaders.read()` and started by `office_doc()`. Their tables come
+  as lines of cells joined by ` | ` (`officexml.row_line()`), but for a Word or PowerPoint table of one column, which is a
+  frame round a text and keeps its paragraphs; the other readers' come as Markdown tables (`ROADMAP.md`, table-form).
 - EPUB, ODT, ODS, ODP, RTF: `scripts/docreaders.py`, started by `own_doc()`.
 - A plain ZIP: `zip_text()`, its members through the same converters, one level deep.
 - An office file these get no text from: a machine's own pandoc (`clean_pandoc()`), then its markitdown.
@@ -56,10 +55,20 @@ after the first answer, so an outline's numbers stop being true, and a read to t
 code is the branch `keep/window-hybrid-base`. A form that moves no line is a hypothesis (`ROADMAP.md`,
 check-hypotheses).
 
-## The skill's own readers: EPUB, ODT, ODS, ODP, RTF
+## The skill's own readers: Office, EPUB, ODT, ODS, ODP, RTF
 
-The files are strangers'. `scripts/docreaders.py` runs in a process of its own with the standard library alone, and what
-it builds is held by the caps at its top: keep a new reader or part inside both.
+The files are strangers'. `scripts/docreaders.py` and `scripts/officexml.py` run in a process of their own with the
+standard library alone, and what they build is held by the caps at their tops: keep a new reader or part inside both.
+
+- **A number of a sheet**: `officexml.number_format()` knows the plain shapes of a format, and gives None for any other:
+  the cell then shows its stored value, for a wrong number is worse than an ugly one. A new shape is taken only when its
+  results agree with LibreOffice's CSV export "as shown". A date is written as ISO writes it, whatever the file's form.
+- **A number of a list**: `officexml.Numbers` counts as Word does, `Deck.marked()` as PowerPoint does. A kind of number not
+  known gives none and is counted in the note. A new rule is taken only when LibreOffice's text export of a file made for it
+  gives the same (its PDF for text boxes and notes, which the text lacks). Where it differs the standard stands (ISO 29500)
+  for a level with `lvlRestart` and for a sub-level's `startOverride`, used each time the level starts anew. Two more
+  differences: LibreOffice counts deleted and hidden paragraphs, and does not count an empty item that carries a section break.
+- **A part's relations** come from `Package.rels()` alone; the main part is the one the package names, not a fixed path.
 
 ## Why no markitdown and no pandoc
 
@@ -73,8 +82,8 @@ it builds is held by the caps at its top: keep a new reader or part inside both.
 
 `zip_whole()` reads an archive that does not open from its members' own headers (`zip_salvage()`); `zip_mend()` takes
 one whose members do not all unpack, `_by_headers()` one whose offsets are wrong. The status and advice come from
-`zip_reason()` and `zip_advice()`. What a cut lost is marked in two places: `_xlsx_cut()` for a workbook,
-`docreaders._cut_lost()` for an ODS.
+`zip_reason()` and `zip_advice()`. What a cut lost is marked in two places: `officexml.Book` for a workbook
+(`office_doc()` hands it what `zip_salvage()` found lost), `docreaders._cut_lost()` for an ODS.
 
 Windows' own zipper and many Chinese tools write member names in the machine's code page with no UTF-8 flag. Code that
 shows or matches a member's name calls `docreaders.fix_zip_names()` first (`zip_salvage()`: `zip_name()`).

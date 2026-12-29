@@ -38,7 +38,6 @@ import base64                                                       # noqa: E402
 import collections                                                  # noqa: E402
 import contextlib                                                   # noqa: E402
 import hashlib                                                      # noqa: E402
-import io                                                           # noqa: E402
 import ipaddress                                                    # noqa: E402
 import json                                                         # noqa: E402
 import math                                                         # noqa: E402
@@ -5381,6 +5380,29 @@ def not_zip(path):
     return "data of no type this skill knows"
 
 
+OLD_OFFICE = re.compile(r"\(\.(doc|xls|ppt)\)$")        # the phrases of OLE2_KINDS that name an old Office file
+
+
+def body_says(f):
+    """not_zip() of a fetched body, whether it is on disk or in memory; "" for one that says nothing of itself."""
+    path = f.get("path")
+    tmp = ""
+    if not (path and os.path.exists(path)):
+        fd, tmp = tempfile.mkstemp(prefix="read-page-", dir=ascii_stage_root() or None)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(f.get("body") or b"")
+        path = tmp
+    try:
+        what = not_zip(path)
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return "" if what in ("text", "an empty file") or "no type" in what else what
+
+
 def _zip64_sizes(extra, usize, csize):
     """The sizes a member's own header gives, its ZIP64 field (0x0001) read: (unpacked, packed,
     whether it has that field - then the sizes after its data are 8 bytes each)."""
@@ -5707,7 +5729,7 @@ def _package_close(out, kind, names):
     main = _PACKAGE_MAIN[kind]
     if kind == "xlsx":
         # the sheets the workbook's list names, as it arrived: a sheet the cut took whole is named where it
-        # would stand (office_fast), before the list is made to hold together without it
+        # would stand (office_doc), before the list is made to hold together without it
         rels_main = "xl/_rels/workbook.xml.rels"
         plan = _sheet_plan(part(main) if main in held else b"", part(rels_main) if rels_main in held else b"")
         out.sheets = [dict(e, here=e["part"] in names) for e in plan] if plan else None
@@ -6086,6 +6108,13 @@ def zip_reason(info):
         "; " + info["more"] if info.get("more") else "")
 
 
+def not_read_here(what):
+    """What to do with an old Office file (not_zip()'s words for it): its text is there, and no reader here takes it."""
+    m = OLD_OFFICE.search(what)
+    return "this skill does not read that format; a copy saved as %s, or as PDF, can be read" % (
+        ".%sx" % m.group(1) if m else ".docx, .xlsx or .pptx")
+
+
 def zip_advice(info, local, words=None, transit="", step=False):
     """The advice line for an archive that is not whole or no ZIP: what of it the answer holds, and
     what gets the rest - a whole copy of a file on this machine, another fetch of a server's. One
@@ -6114,8 +6143,7 @@ def zip_advice(info, local, words=None, transit="", step=False):
             return ("the file is password-protected: this skill cannot open it; a copy saved without the "
                     "password can be read")
         if "97-2003" in what or what.startswith("an OLE2"):
-            return ("the file is %s, not the ZIP-based file its name or type says: this skill does not read "
-                    "that format; a copy saved as .docx, .xlsx or .pptx, or as PDF, can be read" % what)
+            return "the file is %s, not the ZIP-based file its name or type says: %s" % (what, not_read_here(what))
         if what == "text":
             return "the file is text, not the archive its name or type says: its text is the answer"
         return "the file is %s, not the archive its name or type says: there is no document in it to read" % what
@@ -6146,341 +6174,28 @@ def zip_advice(info, local, words=None, transit="", step=False):
     return "the archive is %s: %s%s; %s" % (what, held, strings, rest)
 
 
-OFFICE_MAIN = {
-    "docx": (rb"application/vnd\.ms-word\.(?:document\.macroEnabled|template\.macroEnabledTemplate)\.main\+xml|"
-             rb"application/vnd\.openxmlformats-officedocument\.wordprocessingml\.template\.main\+xml",
-             b"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),
-    "pptx": (rb"application/vnd\.ms-powerpoint\.(?:slideshow|template)\.macroEnabled\.main\+xml|"
-             rb"application/vnd\.openxmlformats-officedocument\.presentationml\.(?:slideshow|template)\.main\+xml",
-             b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml")}
-
-
-def office_plain(data, sub):
-    """A package as python-docx and python-pptx take it: the main part of a macro-enabled file, a
-    template or a slideshow (.docm .dotx .dotm .ppsx .ppsm .potx .potm) given the plain type, and
-    Strict OOXML's namespaces the transitional ones. They refused these, and pandoc read them
-    (2026-11-20, measured on variants of a plain package); unchanged bytes when nothing is to do.
-    Only the XML parts are carried, unzipped: a picture, a font or a macro is an empty part here
-    (the text needs none of them, and the pictures come from the file itself), so a package's
-    media are never unpacked and zipped again in memory (up to 256 MB of them were)."""
-    import io
-    import zipfile
-    z = zipfile.ZipFile(io.BytesIO(data))
-    xml = [i for i in z.infolist() if i.filename.endswith((".xml", ".rels"))]
-    if sum(i.file_size for i in xml) > MAX_PAGE_BYTES:
-        return data                      # what the parts unpack to is read nowhere here
-    names = set(z.namelist())
-    if "[Content_Types].xml" not in names:
-        return data
-    types = zip_part(z, "[Content_Types].xml", MAX_PAGE_BYTES)
-    rels = zip_part(z, "_rels/.rels", MAX_PAGE_BYTES) if "_rels/.rels" in names else b""
-    pattern, plain = OFFICE_MAIN.get(sub, (None, None))
-    other = bool(pattern and re.search(pattern, types))
-    strict = b"purl.oclc.org/ooxml/" in rels
-    if not (other or strict):
-        return data
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as w:
-        for info in z.infolist():
-            if info.is_dir():
-                continue
-            part = zip_part(z, info.filename, MAX_PAGE_BYTES) if info.filename.endswith((".xml", ".rels")) else b""
-            if info.filename == "[Content_Types].xml" and other:
-                part = re.sub(pattern, plain, part)
-            if strict and info.filename.endswith((".xml", ".rels")):
-                part = re.sub(rb"http://purl\.oclc\.org/ooxml/(\w+)/", rb"http://schemas.openxmlformats.org/\1/2006/",
-                              part)
-            w.writestr(zipfile.ZipInfo(info.filename, info.date_time), part)
-    return out.getvalue()
-
-
-_OFFICE = _PerThread()    # the thread's last office_fast(): "damaged", "missing" (its library), "error"
-OFFICE_LIBS = {"docx": "python-docx", "xlsx": "openpyxl", "pptx": "python-pptx"}
-M_OMATH, M_OMATH_PARA = docreaders.M_NS + "oMath", docreaders.M_NS + "oMathPara"
-
-
-# what holds a paragraph's runs besides the paragraph: python-docx's text reads its runs and its
-# hyperlinks' alone, so a tracked insertion's text, a smart tag's, a field's, an inline content
-# control's - and a formula in any of them - were lost (a deletion, w:del, is left out, as Word
-# shows the document with its changes accepted)
-_DOCX_WRAPS = ("hyperlink", "ins", "moveTo", "smartTag", "customXml", "sdt", "sdtContent", "fldSimple", "dir", "bdo")
-
-
-def docx_para(p, qn):
-    """A python-docx paragraph's text with its formulas where they stand: python-docx's text holds no
-    m:oMath (a DOCX that is one formula read as nothing). Each formula is one line
-    (docreaders.omml_text) in backticks, as an ODT's is; one that is a paragraph of its own is that
-    paragraph. The runs and formulas inside a hyperlink, an insertion, a smart tag, a field or a
-    content control are read where they stand. A paragraph with none of them and no formula is
-    python-docx's text, untouched."""
-    el = p._p
-    w_r, wraps = qn("w:r"), {qn("w:" + t) for t in _DOCX_WRAPS}
-    w_link = qn("w:hyperlink")
-    if next(el.iter(M_OMATH), None) is None and not any(ch.tag in wraps and ch.tag != w_link for ch in el.iterchildren()):
-        return p.text
-    from docx.text.run import Run
-    out, math_last = [], [False]
-
-    def walk(node):
-        for ch in node.iterchildren():
-            if ch.tag in (M_OMATH, M_OMATH_PARA):
-                maths = [ch] if ch.tag == M_OMATH else list(ch.iterchildren(M_OMATH))
-                said = [docreaders._code(t) for t in (docreaders.omml_text(m).strip() for m in maths) if t]
-                if not said:
-                    continue
-                if out and not out[-1][-1:].isspace():
-                    out.append(" ")
-                out.append(" ".join(said))
-                math_last[0] = True
-            elif ch.tag == w_r:
-                t = Run(ch, p).text
-                if t and math_last[0] and not t[:1].isspace() and t[:1] not in ".,;:!?)]":
-                    out.append(" ")
-                out.append(t)
-                math_last[0] = math_last[0] and not t
-            elif ch.tag in wraps:
-                walk(ch)
-    walk(el)
-    return "".join(out)
-
-
 LOST = tabs.STATE["cut"]               # the state of what a cut archive lost, in its markers
 LOST_MARK = re.compile(r"\[(?:rows|sheet) · %s · [^\]\n]*\]" % re.escape(LOST))
-XLSX_WIDTH = docreaders.WIDTH          # a sheet's columns read (the ODS reader's cap): past it a row's cells are not
-XLSX_CLOCK_ROWS = 256                  # a sheet's rows between two looks at the converter's clock
+OFFICE = ("docx", "pptx", "xlsx")      # read by officexml.py, in docreaders' process
 
 
-class _XlsxLate(Exception):
-    """The converter's time ran out in a sheet: the rows and the sheets after it are not read."""
-
-
-def one_line(text):
-    """A cell's text on one line, a space where a line of it ended: every table that office_fast() writes is a line a row,
-    and a header of 16 columns with breaks in its cells stood on 12 lines, where a model took the wrong column. A text
-    with no break is left as it is, its indent too, which in a workbook says what belongs to what."""
-    if text.isprintable():                     # no kind of line break in it: most cells, at C's speed
-        return text
-    lines = text.splitlines()
-    return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
-
-
-def office_row(cells):
-    """A row of a Word or PowerPoint table: its cells' texts joined by " | ", each on one line. A table of one column has
-    no columns to mix up and keeps its lines: in Word it is often a frame round a text, a whole letter, whose paragraphs
-    would run together."""
-    if len(cells) == 1:
-        return cells[0].strip()
-    return " | ".join(one_line(x).strip() for x in cells)
-
-
-def _xlsx_lines(ws, until, said):
-    """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
-    sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
-    made each of its million rows 16 384 cells - minutes in this process, which nothing timed - and one that says less
-    than it holds (A1, which some writers put) was read up to that size. So the size is set aside
-    (reset_dimensions): a row is its own cells, a missing row none; a row with no value is passed over at C's speed;
-    a row's cells past XLSX_WIDTH join its last one, as the ODS reader's do (`said` counts those rows); and the
-    converter's clock (`until`, a now()) is looked at every XLSX_CLOCK_ROWS rows: past it _XlsxLate, `said` naming the
-    sheet and the row. (Every row padded to XLSX_WIDTH, as max_col does, read a sheet of ten columns at half the
-    speed it had.)"""
-    reset = getattr(ws, "reset_dimensions", None)
-    if reset is not None:
-        reset()
-    n, wide = 0, [0]
-
-    def note_wide():
-        if wide[0]:
-            said.append("sheet %s: the cells past column %d of %d row(s) joined to the row's last"
-                        % (answer.page_words(ws.title), XLSX_WIDTH, wide[0]))
-    for row in ws.iter_rows(values_only=True):
-        n += 1
-        if until is not None and not n % XLSX_CLOCK_ROWS and now() > until:
-            note_wide()
-            said.append("the time ran out in sheet %s at its row %d: what comes after it is not read; --download "
-                        "has no time limit" % (answer.page_words(ws.title), n))
-            raise _XlsxLate()
-        if not row or row.count(None) == len(row):
-            continue
-        rest = ""
-        if len(row) > XLSX_WIDTH:
-            far = row[XLSX_WIDTH:]
-            if far.count(None) != len(far):
-                rest = " ".join(str(v) for v in far if v is not None)
-                wide[0] += 1
-            row = row[:XLSX_WIDTH]
-        cells = ["" if v is None else str(v) for v in row]
-        if rest:
-            cells[-1] = (cells[-1] + " " + rest).strip()
-        cells = [one_line(x) for x in cells]
-        while cells and not cells[-1]:
-            cells.pop()
-        if cells:
-            yield " | ".join(cells)
-    note_wide()
-
-
-def _xlsx_cut(sheets, sheet, out, broke):
-    """A workbook's sheets written by `sheet(ws)` in its list's order; one the archive was cut in says after its last
-    row which rows it lost, `[rows · lost in the cut · 54-78954 · Third]` (`54-?` with no extent), and one the cut
-    took whole stands where it would, `[sheet · lost in the cut · Fourth]` - its name is in workbook.xml, which
-    Excel writes at the top. A sheet is known by its part (openpyxl's read-only sheet keeps it), else by its title."""
-    cut = broke if (broke or {}).get("how") == "cut" else {}
-    plan, rows = cut.get("sheets") or [], cut.get("cut_rows")
-    by_part = {getattr(ws, "_worksheet_path", "") or "": ws for ws in sheets}
-    by_name = {ws.title: ws for ws in sheets}
-    done = set()
-
-    def one(ws):
-        sheet(ws)
-        done.add(id(ws))
-        if rows and (getattr(ws, "_worksheet_path", "") or "") == rows["part"]:
-            out.append(tabs.marker("rows", "cut", ws.title, "%d-%s" % (rows["after"] + 1, rows["to"] or "?")))
-    for entry in plan:
-        ws = by_part.get(entry["part"]) if entry["part"] else None
-        ws = ws if ws is not None else (by_name.get(entry["name"]) if entry["here"] else None)
-        if ws is not None and id(ws) not in done:
-            one(ws)
-        elif entry["part"] and not entry["here"]:
-            out.append(tabs.marker("sheet", "cut", entry["name"]))
-    for ws in sheets:
-        if id(ws) not in done:
-            one(ws)                        # a sheet the list does not name (it was lost, and made here)
-
-
-def office_fast(path, sub, broke=None, until=None):
-    """The fast path: a library that reads the format directly, no markitdown startup.
-
-    The libraries check the file extension, and our download is raw.zip - so feed them bytes.
-    What stopped it is in _OFFICE: a member that does not unpack ("damaged"), or the library not
-    installed here ("missing", its name on PyPI); what the reader has to say of what it read, "note".
-    `broke`: what was wrong with the archive (zip_salvage) - a workbook cut short says where it lost
-    its rows and its sheets (_xlsx_cut). `until`: when a workbook's reading stops (a now(); None, no
-    limit), its sheets being read in this process (_xlsx_lines).
-    """
-    import io
-    import zipfile
-    _OFFICE.clear()
+def office_doc(path, sub, broke, workdir):
+    """A DOCX, a PPTX or an XLSX through own_doc(). `broke`: what was wrong with its archive (zip_salvage()): a workbook cut
+    short says where it lost its rows and its sheets."""
+    lost = None
+    if sub == "xlsx" and (broke or {}).get("how") == "cut":
+        lost = os.path.join(workdir, "_lost-%s.json" % hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
+        try:
+            write_text(lost, json.dumps({"sheets": broke.get("sheets"), "cut_rows": broke.get("cut_rows")}))
+        except OSError as e:
+            debuglog.exc("office: what the cut took", e)
+            lost = None
     try:
-        data = open(path, "rb").read()
-    except Exception:                                         # noqa: BLE001
-        return ""
-    try:
-        data = office_plain(data, sub)
-    except Exception as e:                                    # noqa: BLE001
-        debuglog.exc("office: plain", e)
-    try:
-        if sub == "docx":
-            import docx
-            from docx.oxml.ns import qn
-            from docx.table import Table
-            from docx.text.paragraph import Paragraph
-            d = docx.Document(io.BytesIO(data))
-            media = {}                     # relationship id -> the picture's name in the package
-            try:
-                for rid, rel in d.part.rels.items():
-                    if "image" in str(rel.reltype):
-                        media[rid] = "word/" + str(rel.target_ref).replace("../", "").lstrip("/")
-            except Exception:                                 # noqa: BLE001
-                media = {}
-            w_p, w_tbl, w_sdt, w_box = qn("w:p"), qn("w:tbl"), qn("w:sdt"), qn("w:txbxContent")
-            fallback = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
-            wps_box = "{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}txbx"
-            parts = []
-
-            def blocks(el):
-                # the body in its own order: paragraphs, tables where they stand, the text of a
-                # content control (forms, templates) and of a text box right after its anchor -
-                # python-docx's paragraphs hold neither, and markitdown read them (2026-11-19)
-                for child in el.iterchildren():
-                    if child.tag == w_p:
-                        text = docx_para(Paragraph(child, d), qn)
-                        if text.strip():
-                            parts.append(text)
-                        # a picture stands in its paragraph; doc_pictures() makes it a marker
-                        pics = ["![](%s)" % media[r] for r in re.findall(r'r:embed="([^"]+)"', child.xml)
-                                if r in media]
-                        if pics:
-                            parts.append(" ".join(pics))
-                        for box in child.iter(w_box):
-                            # Word keeps a VML copy of a drawing's text box as the fallback: once
-                            if not any(a.tag == fallback for a in box.iterancestors()) or \
-                                    not any(True for _ in child.iter(wps_box)):
-                                blocks(box)
-                    elif child.tag == w_tbl:
-                        for row in Table(child, d).rows:
-                            parts.append(office_row(["\n".join(docx_para(p, qn) for p in cell.paragraphs)
-                                                     for cell in row.cells]))
-                    elif child.tag == w_sdt:
-                        content = child.find(qn("w:sdtContent"))
-                        if content is not None:
-                            blocks(content)
-            blocks(d.element.body)
-            notes = docx_notes(data)
-            if notes:
-                parts.append("Notes\n\n" + notes)
-            return "\n\n".join(parts)
-        if sub == "xlsx":
-            import openpyxl
-            wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-            out, said, late = [], [], []
-
-            def sheet(ws):
-                if late:
-                    late.append(ws.title)          # the time ran out in a sheet before it
-                    return
-                out.append("## " + ws.title)
-                try:
-                    for line in _xlsx_lines(ws, until, said):
-                        out.append(line)               # (the rows before the time ran out stand)
-                except _XlsxLate:
-                    late.append(ws.title)
-            _xlsx_cut(wb.worksheets, sheet, out, broke)
-            if len(late) > 1:
-                said.append("%d sheet(s) after it not read" % (len(late) - 1))
-            if said:
-                _OFFICE["note"] = "; ".join(said)[:400]
-            return "\n".join(out)
-        if sub == "pptx":
-            from pptx import Presentation
-            out = []
-
-            def shapes(slide, group):
-                # a group's shapes and a table's cells hold text too (markitdown read them)
-                for shape in group:
-                    if getattr(shape, "shapes", None) is not None and shape.shape_type == 6:   # a group
-                        shapes(slide, shape.shapes)
-                        continue
-                    if shape.has_text_frame and shape.text_frame.text.strip():
-                        out.append(shape.text_frame.text)
-                    if getattr(shape, "has_table", False) and shape.has_table:
-                        for row in shape.table.rows:
-                            out.append(office_row([cell.text for cell in row.cells]))
-                    rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
-                    if rid:                # a picture on the slide, where the slide has it
-                        try:
-                            out.append("![](%s)" % str(slide.part.related_part(rid).partname).lstrip("/"))
-                        except Exception:                     # noqa: BLE001
-                            pass
-            for i, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1):
-                out.append("## Slide %d" % i)
-                shapes(slide, slide.shapes)
-                if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
-                    out.append("notes: " + slide.notes_slide.notes_text_frame.text)
-            return "\n".join(out)
-    except ImportError as e:
-        debuglog.exc("office: library", e)
-        _OFFICE["missing"] = OFFICE_LIBS.get(sub, "")
-    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, ValueError) as e:
-        # a member that does not unpack, or one where the table of contents says no member starts
-        # (zipfile seeks before the file's start: "negative seek value"); a ValueError of the
-        # library's own costs a look at every member (zip_mend), which then finds none to mend
-        debuglog.exc("office: damaged", e)
-        _OFFICE["damaged"] = str(e)[:120] or type(e).__name__
-        _OFFICE["error"] = "%s: %s" % (type(e).__name__, str(e)[:120])
-    except Exception as e:                                    # noqa: BLE001
-        debuglog.exc("office: reader", e)
-        _OFFICE["error"] = "%s: %s" % (type(e).__name__, str(e)[:120])
-    return ""
+        return own_doc(path, sub, lost=lost)
+    finally:
+        if lost:
+            with contextlib.suppress(OSError):
+                os.unlink(lost)
 
 
 # Not 300 dpi, nor the scan's own resolution: OCR read real scans worse at both. Fraktur alone gained.
@@ -7387,9 +7102,10 @@ def ocr_pages(paths):
 _DOCS = {"spent": 0.0}             # the read's converter clock for these documents
 
 
-def own_doc(path, kind, pictures=None):
-    """An EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
-    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there)."""
+def own_doc(path, kind, pictures=None, lost=None):
+    """An office file, an EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
+    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there). `lost`: a file that says
+    what a cut workbook lost (office_doc())."""
     unlimited = budget.unlimited()
     left = CONVERTER_TIMEOUT - _DOCS["spent"]
     if not unlimited and left < 0.2:
@@ -7403,7 +7119,7 @@ def own_doc(path, kind, pictures=None):
     # process is the cost (0.1 s on Windows, measured 2026-11-21: 0.01 s less than -E -B)
     cmd = [sys.executable, "-I", "-S", "-B", "-X", "utf8",
            os.path.join(os.path.dirname(os.path.abspath(__file__)), "docreaders.py"),
-           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures] if pictures else [])
+           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures or "", lost or ""] if pictures or lost else [])
     rc, so, se = run(cmd, timeout=secs)
     dt = now() - t0
     _DOCS["spent"] += dt
@@ -9176,44 +8892,43 @@ def _by_headers(path, workdir, state):
     return dest
 
 
+def _mend(path, workdir, state):
+    """An office file one of whose members did not unpack: state["broke"] says which, for the answer's status and advice.
+    The copy's path where the file is to be read again - no member unpacks where its table of contents says
+    (_by_headers()) -, None where what was read stands."""
+    if state["broke"]:
+        return None
+    dest = os.path.join(workdir, "_mended-%s.zip" % hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
+    try:
+        info = zip_mend(path, dest, zip_until())
+    except Exception as e:                                    # noqa: BLE001
+        debuglog.exc("zip: mend", e)
+        return None
+    if not info["broken"]:
+        return None
+    again = None if info["whole"] else _by_headers(path, workdir, state)
+    if again:
+        return again
+    info["reason"], info["path"] = zip_reason(info), dest if info["whole"] else ""
+    state["broke"] = info
+    trace("zip.mend", members=info["members"], whole=len(info["whole"]), broken=len(info["broken"]))
+    return None
+
+
 def _doc_text(path, kind, c, workdir, alternate, name, state):
     """doc_text() of an archive that opens; state["broke"] is what was wrong with it, and an office
     file whose members do not all unpack sets it (zip_mend)."""
     note = ""
     sub = zip_subtype(path) if kind == "zip" else ""
     secs = budget.cap(CONVERTER_TIMEOUT, floor=1.0)
-    if sub in ("docx", "xlsx", "pptx"):
-        # a workbook is read in this process: the converter's seconds bound it
-        until = None if budget.unlimited() else now() + secs
-        fast = office_fast(path, sub, state["broke"], until)
-        if len(fast.strip()) <= 5 and not state["broke"] and _OFFICE.get("damaged"):
-            # a member python-docx, python-pptx or openpyxl met does not unpack: the ones that do
-            dest = os.path.join(workdir, "_mended-%s.zip" % hashlib.sha1(
-                os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
-            salvaged = None
-            try:
-                info = zip_mend(path, dest, zip_until())
-                if info["broken"] and not info["whole"]:
-                    # not one member unpacks where the table of contents says it starts - its offsets
-                    # are wrong (python-docx answered "negative seek value") while the members' own
-                    # headers are right: they are read as a cut archive's are
-                    salvaged = zip_salvage(path, dest, zip_until())
-                    if salvaged["whole"]:
-                        info = salvaged
-            except Exception as e:                            # noqa: BLE001
-                debuglog.exc("zip: mend", e)
-                info = None
-            if info and (info["broken"] or info is salvaged):
-                info["reason"] = zip_reason(info)
-                info["path"] = dest if info["whole"] else ""
-                state["broke"] = info
-                trace("zip.mend", members=info["members"], whole=len(info["whole"]), broken=len(info["broken"]))
-                if not info["whole"]:
-                    return "", ""
-                path = dest
-                fast = office_fast(path, sub, info, until)
-        if len(fast.strip()) > 5:
-            return fast, _OFFICE.get("note") or ""          # a sheet's columns past the cap, its time run out
+    if sub in OFFICE:
+        md, note = office_doc(path, sub, state["broke"], workdir)
+        # (a damaged member may show as broken XML before its checksum is reached)
+        again = _mend(path, workdir, state) if "could not be unpacked" in note or "its XML breaks" in note else None
+        if again:
+            md, note = office_doc(again, sub, state["broke"], workdir)
+        if md.strip():
+            return md, note
     if kind == "rtf" or sub in ("odt", "ods", "odp"):
         # our reader's answer stands: a reader that breaks gives its plain text itself, in its own
         # process (the old plain readers here read a part whole, or in quadratic time; a sheet or a
@@ -9379,12 +9094,8 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
         rc, so, se = run_tool([c["cli"]["markitdown"], path, "-o", outp], timeout=secs)
         if rc == 0 and os.path.exists(outp):
             return open(outp, encoding="utf-8", errors="replace").read(), note
-    if sub in OFFICE_LIBS:
-        # the office reader and what it said: "no converter (pymupdf)" was said of a DOCX, whose reader
-        # pymupdf is not
-        lib = OFFICE_LIBS[sub]
-        return "", note or ("no converter for this file type: %s is not installed here" % lib if _OFFICE.get("missing")
-                            else "%s could not read it: %s" % (lib, _OFFICE.get("error") or "it gave no text"))
+    if sub in OFFICE:
+        return "", note or "no text in this %s" % sub.upper()
     return "", note or "no converter for this file type (pymupdf)"
 
 
@@ -10996,11 +10707,6 @@ def gaps(c, ctx):
     if ctx.get("kind_doc") and not (libs.get("pymupdf") or cli.get("markitdown") or cli.get("pdftotext")):
         spec_m.append({"what": "documents", "fix": fix("pymupdf", "pip install pymupdf"),
                        "gain": "reading this file type"})
-    elif ctx.get("office_lib") and not (cli.get("markitdown") or cli.get("pandoc")):
-        # a DOCX, XLSX or PPTX whose library did not import here (python-docx, openpyxl, python-pptx),
-        # on a machine with neither of the last resorts
-        spec_m.append({"what": "documents", "fix": fix(ctx["office_lib"], "pip install " + ctx["office_lib"]),
-                       "gain": "reading this file type (%s)" % ctx["office_lib"]})
     if ctx.get("no_text_layer") and c.get("ocr_error") and not (cli.get("tesseract") or libs.get("tesserocr")):
         # OCR is installed and cannot start: a gap of this scan, said as one - not an `empty` with no word of it
         spec_m.append({"what": "ocr", "fix": ownenv.ocr_fix(c["ocr_error"]) or fix("tesseract", "reinstall tesseract"),
@@ -11036,6 +10742,7 @@ def gaps(c, ctx):
 # ---------------------------------------------------------------- media, login, google
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".ico", ".svg"}
+IMG_UNSEEN = {".emf", ".wmf", ".emz", ".wmz", ".svgz", ".wdp", ".jxr", ".pict", ".pct", ".svm"}    # inside documents alone
 AUDIO_EXT = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".opus"}
 VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
 
@@ -11138,32 +10845,6 @@ def server_file_name(workdir, stem, ext):
             return cand
         n += 1
         cand = "%s-%d%s" % (stem, n, ext)
-
-
-DOCX_NOTES = 8 * 1024 * 1024       # a docx's footnotes or endnotes, read up to this: a member can unpack to gigabytes
-_W_T = re.compile(r"<w:t(?:\s[^<>]{0,8192})?>([^<]*)</w:t>")
-
-
-def docx_notes(data):
-    """Footnotes and endnotes live outside the body: python-docx does not see them. Each part is
-    read up to DOCX_NOTES, and a w:t is matched in linear time (`<w:t[^>]*>(.*?)</w:t>` ran to the
-    end of the part from every w:t that never closed)."""
-    import zipfile
-    out = []
-    try:
-        z = zipfile.ZipFile(io.BytesIO(data))
-        for name in ("word/footnotes.xml", "word/endnotes.xml"):
-            if name not in z.namelist():
-                continue
-            xml = zip_part(z, name, DOCX_NOTES).decode("utf-8", "replace")
-            texts = _W_T.findall(xml)
-            line = " ".join(unescape(x) for x in texts).strip()
-            line = re.sub(r"\s+", " ", line)
-            if len(line) > 40:                     # skip separator footnotes
-                out.append(line)
-    except Exception:                              # noqa: BLE001
-        return ""
-    return "\n\n".join(out)
 
 
 LOGIN_URL = re.compile(r"(^|/)(login|log-in|signin|sign-in|auth|sso|session)(/|$|\?)|accounts\.google\.com", re.I)
@@ -12358,6 +12039,9 @@ def zip_images(path, workdir, limit=PAGE_LIMIT, left=None):
         ext = os.path.splitext(name)[1].lower()
         # an ODT keeps its pictures in Pictures/ (LibreOffice) or media/ (Word); Thumbnails/ is
         # the file manager's preview
+        if ext in IMG_UNSEEN:
+            left[name] = "%s, a format no browser or model shows" % ext[1:].upper()
+            continue
         if ext not in IMG_EXT or not (name in shown or re.search(
                 r"(?i)(word/media/|/images?/|/media/|^Pictures/|^media/)", name)):
             continue
@@ -12866,7 +12550,6 @@ def read(args):
     tables_reset()
     _DOCS["spent"] = 0.0                       # the read's converter clock for EPUB, ODT and RTF
     _ZIPS.clear()
-    _OFFICE.clear()
     _CAPS_RUN.clear()
     _RENDER_STOP.clear()
     _BROWSER_UP.clear()
@@ -13412,6 +13095,7 @@ def read(args):
         return finish(workdir, manifest, t0, args, None)
 
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
+    binary_what = ""                           # what a binary body is, where its first bytes say (body_says)
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
     browser_weighed = False                # the browser's text was weighed against the server's
     browser_refused = 0                    # ... and the browser was refused: its HTTP code
@@ -13595,7 +13279,7 @@ def read(args):
         if looks_binary(f.get("head") or body_bytes_all[:4096]) and not looks_html(body_bytes_all):
             # not HTML, not a known format, mostly control bytes: nothing to read, say so
             manifest["signals"]["binary"] = True
-            body_text = ""
+            body_text, binary_what = "", body_says(f)
         # a CSV is text too: Eurostat's `application/vnd.sdmx.data+csv`, read as HTML, came as one line of its rows run
         # together
         is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml", "csv",
@@ -13607,7 +13291,8 @@ def read(args):
             engine = "server:" + f["ct"].split(";")[0].split("/")[-1]
             manifest["chain"]["tried"].append(engine)
         else:
-            raw_name = "raw.html"
+            old = OLD_OFFICE.search(binary_what)
+            raw_name = "raw." + (old.group(1) if old else "html")
             # an article its script holds for a viewer to draw is drawn into its place first: every extractor, page.md
             # and the page's words see it where a user's browser shows it
             html, drawn_doc = script_document(body_text)
@@ -14329,7 +14014,7 @@ def read(args):
         "blocked": wall_why or "HTTP %s from the %s" % (source_code, SOURCE_NAMES.get(code_from or source, source)),
         "not_found": ("HTTP %s" % f["status"]) if f["status"] in (404, 410)
                      else "the text says the page is not there",
-        "empty": ("binary body" if manifest["signals"].get("binary") else
+        "empty": (("%s, which this skill does not read" % binary_what if binary_what else "binary body") if manifest["signals"].get("binary") else
                   broke["reason"] if broke else
                   "the page shows a loading message where its content goes: \"%s\"" % manifest["signals"]["loading"]
                   if manifest["signals"].get("loading") else ("no text found (%d words)" % word_count)),
@@ -14402,8 +14087,14 @@ def read(args):
     elif pdf_broken:
         manifest["advice"] = pdf_advice(pdf_broken, local, word_count)
     elif manifest["status"] == "empty":
-        if manifest["signals"].get("binary"):
-            manifest["advice"] = "the response is binary, not a page; there is no text to read"
+        if manifest["signals"].get("binary") and ("97-2003" in binary_what or "Office" in binary_what):
+            # an old Office file has its text: "there is no text to read" was said of each, and an agent reported it empty
+            manifest["advice"] = ("the file is password-protected: this skill cannot open it; a copy saved without the "
+                                  "password can be read" if binary_what.startswith("a password") else
+                                  "the file is %s: it may hold text, but %s" % (binary_what, not_read_here(binary_what)))
+        elif manifest["signals"].get("binary"):
+            manifest["advice"] = ("the response is binary%s, not a page; there is no text to read"
+                                  % (" (%s)" % binary_what if binary_what else ""))
         elif manifest["signals"].get("ocr_error"):
             manifest["advice"] = ("this PDF is a scan and OCR does not start here (%s): look at the rendered "
                                   "pages in files.pages" % manifest["signals"]["ocr_error"])
@@ -14532,7 +14223,7 @@ def read(args):
     weak_text = manifest["status"] in ("blocked", "empty", "error") or (
         manifest["status"] == "ok" and bool(fragment or len(judged or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
-                     "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
+                     "kind_doc": kind == "pdf",
                      "blocked": blocked_http and weak_text,
                      "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
                                            or (_PDF.get("broken") or {}).get("left")),

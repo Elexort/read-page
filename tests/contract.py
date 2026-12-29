@@ -1009,9 +1009,31 @@ try:
     check("no sentence end: cut at a space, every word kept",
           len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(out) == words, str([len(x) for x in out]))
     row = "| " + " | ".join("cell %d holds some words" % i for i in range(200)) + " |"
-    out = answer.split_long_lines(row).split("\n")
-    check("a table row longer than 1 998 is cut too, nothing lost",
-          len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(out) == row, str([len(x) for x in out]))
+    head = "| " + " | ".join("name %d" % i for i in range(200)) + " |\n"
+    out = answer.split_long_lines(head + row).split("\n")
+    out = out[next(i for i, x in enumerate(out) if x.startswith("| cell")):]
+    mark = re.compile(r"^\[row · goes on (from|in) column (\d+)\] ")
+    check("a table row longer than 1 998 is cut between its cells, each piece after the first with the column it goes on "
+          "from, nothing lost",
+          len(out) > 1 and all(len(x) <= 1998 for x in out) and " ".join(mark.sub("", x) for x in out) == row
+          and all(mark.match(x) and mark.match(x).group(1) == "from"
+                  and mark.sub("", x).startswith("cell %d holds" % (int(mark.match(x).group(2)) - 1)) for x in out[1:]),
+          str([x[:60] for x in out]))
+    out = answer.split_long_lines("a | b | " + "word " * 900 + "| d | e\n\nx | y").split("\n")
+    check("... a cell longer than a line is cut inside, and that is said; the next cell's number is right",
+          any(x.startswith("[row · goes on in column 3] word") for x in out) and out[-3].endswith("| d | e")
+          and all(len(x) <= 1998 for x in out), str([x[:60] for x in out]))
+    out = answer.split_long_lines("Name | Notes | Last\n\nAnn | " + "word " * 700 + "| LAST").split("\n")
+    check("... a row of three cells too", len(out) == 4 and out[3].startswith("[row · goes on in column 2] word")
+          and out[3].endswith("| LAST"), str([x[:60] for x in out]))
+    lone = "a | " + "word " * 500 + "| c"
+    check("... one whose neighbour is a bare separator, or stands past the skill's marker; a line alone is no row",
+          all("[row · goes on" in answer.split_long_lines(x) for x in (
+              lone + "\n|---|---|", "x | y\n[rows · hidden in the file · the next one · A]\n" + lone))
+          and "[row" not in answer.split_long_lines("[a](b)\n" + lone + "\nWords."))
+    prose = "Of P( A | B ) and `ls | grep a | wc -l | sort` and P( B | A ). " + "word " * 700
+    out = answer.split_long_lines("Before.\n\n" + prose + "\n\nThe `a | b` after.")
+    check("... a paragraph with a | of its own is no row", "[row" not in out and len(out.split("\n")) > 5, out[:200])
     smile = "😀" * 3000
     out = answer.split_long_lines(smile).split("\n")
     check("four-byte characters: at most 6 000 bytes a line, nothing lost",
