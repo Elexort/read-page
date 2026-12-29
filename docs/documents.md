@@ -57,7 +57,8 @@ not). A table without rulings is not looked for.
 ## Raised figures
 
 10⁶ read as text is 106. A figure that a file raises gets `^` where it would join a number (`10^6`) or stands after a word
-as a note's number (`England^1`), and none where a line is usually written without (`km2`, `1st`, `x2`).
+as a note's number (`England^1`), and none where a line is usually written without (`km2`, `1st`, `x2`). A raised letter
+gets it at a number or a bracket (`2^n`, `10^(i+1)`, a table's note at `35.8^a`), but not where it may be an ordinal (`2e`).
 
 - The rule is one function, `docreaders.raised()`. A reader marks what the file raises with `docreaders.up()`, and
   `docreaders.read()` settles the marks once the text is whole, for the rule looks at what stands on both sides. A new

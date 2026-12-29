@@ -702,6 +702,10 @@ RAISED = (          # {what is raised}; as it is read
     ("Smith {1}, Jones {2}", "Smith ^1, Jones ^2"), ("the {14}C", "the ^14C"), ("\u8aac\u660e{1}", "\u8aac\u660e^1"), ("Total{ 1}", "Total ^1"),
     ("2{3}3{2}", "2^(3)3^2"), ("10{1/2}", "10^(1/2)"), ("word{1)}", "word^1)"),
     ("10{*6*} K", "10^6 K"), ("Hepatitis B{2,3}", "Hepatitis B^2,3"), ("(a / b){2/3}", "(a / b)^(2/3)"),
+    # a letter at a number or a bracket: a power, a table's note; not what may be an ordinal
+    ("use 2{N} times", "use 2^N times"), ("by 2{\u03c6}.", "by 2^\u03c6."), ("10{i} to 10{i+1} as", "10^i to 10^(i+1) as"), ("2{*n*}", "2^n"), ("10{\u2212n}", "10^\u2212n"),
+    ("2{k\u22121} + 1", "2^(k\u22121) + 1"), ("(1 + r){n}", "(1 + r)^n"), ("35.8{a}", "35.8^a"), ("8.63{b}", "8.63^b"), ("the 2{e} time", "the 2e time"),
+    ("1{a} and 3{o}", "1a and 3o"), ("20{th}", "20th"), ("*2*{*nd*}", "*2**nd*"), ("x{n}", "xn"), ("England{a}", "Englanda"),
     # as a line has them without a sign: a unit's power, a letter's, a sign's; what is no figure; a figure with nothing before it
     ("5 m{3}", "5 m3"), ("km{2}", "km2"), ("\u043a\u043c{2}", "\u043a\u043c2"), ("x{2}", "x2"), ("s{-1}", "s-1"), ("Ca{2+}", "Ca2+"), ("1{st}", "1st"),
     ("1{er}", "1er"), ("word{\\*}", "word\\*"), ("{1} Source", "1 Source"), ("a\n{4} b", "a\n4 b"), ("a | {3} x", "a | 3 x"), ("Note: {1} x", "Note: 1 x"),

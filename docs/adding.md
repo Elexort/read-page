@@ -133,6 +133,8 @@ A row of the table in `scripts/callers.py`, whose head explains the cells; nothi
 - **A page's visible text**: `engines.visible_text()`.
 - **Markdown**: a code fence by `blockrule.fence_after()` on the stripped line, or `blockrule.spans()` for all of them,
   by CommonMark's rule, not by a toggle on three backticks as in `answer.headings()`. A heading: `answer.heading_of()`.
+- **A raised figure or letter** (10⁶, a note's number): the piece is marked by `docreaders.up()`, and
+  `docreaders.raised_figures()` on the whole text writes `^` or nothing; the rule is `docreaders.raised()` alone.
 - **A discussion**, of any site: `threads.message()` for each message, `threads.write()` for the text; `threads.plain()`
   for words that are not Markdown, `threads.when()` for a moment.
 - **A table from rows of cells**: `docreaders.md_table()`; in `officexml.py` a row is `row_line()`.

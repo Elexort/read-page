@@ -31,27 +31,26 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
   as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
   `ROADMAP.md`.
-- **Three workers since 2026-12-29**, each on Opus, in a worktree and on a branch of the same name; all of them touch
+- **Two workers since 2026-12-29**, each on Opus, in a worktree and on a branch of the same name; both touch
   `readpage.py`, so they are merged one by one:
   - `browser-step` (`work/kept-cookies/browser-step/brief.md`): `kept-cookies`, the faults of the browser's step, the
     browser's usual name and its turn before outside copies at a wall;
   - `says-what-lacks` (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in
-    the archive at once, TED is read as a video;
-  - `numbers-and-tables` (`work/office-fidelity/numbers-and-tables/brief.md`): raised figures as `10^6`, a PDF's table that
-    comes one cell a line, the three Office libraries out of `--setup`.
+    the archive at once, TED is read as a video.
 - **`discussions`**: accepted and merged into `dev` on 2026-12-29: X, Hacker News and Stack Exchange read whole, with who
-  said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until the two
-  workers whose briefs point to its frame have reported.
+  said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until
+  `says-what-lacks`, whose brief points to its frame, has reported.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
-  theirs 0, equal 6. What is left of it is with the worker `numbers-and-tables`.
+  theirs 0, equal 6. With it, on 2026-12-30: raised figures as `10^6` and letters as `2^n`, a PDF's captioned table, no NUL,
+  `--setup` without the three Office libraries. What is left: `ROADMAP.md`.
 
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. The three workers' reports are accepted: the list of files, the key places, what they call doubtful; macOS by CI after
+2. The two workers' reports are accepted: the list of files, the key places, what they call doubtful; macOS by CI after
    each merge.
 3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
    found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.

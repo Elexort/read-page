@@ -44,7 +44,7 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 | `threads.py` | a discussion as text, of any site: who said what, when, to whom; no other way of writing it |
 | `docreaders.py` | EPUB, ODT, ODS, ODP, RTF with the standard library, in a process with limits; the door to `officexml` |
 | `officexml.py` | Word, Excel, PowerPoint from their XML: numbers as shown, links, notes, lists, charts, what is hidden |
-| `pdftables.py`, `hostmem.py` | the PDF layout model's process; free memory and CPU classes |
+| `pdftables.py`, `hostmem.py` | the PDF layout model's process, a PDF page's text; free memory and CPU classes |
 | `netguard.py`, `settle.py`, `screens.py` | the browser's guard proxy; when a page is done; screenshots |
 
 **One read, in order:**
@@ -68,9 +68,9 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 document format, a program of the machine, a file of a page's folder, a worker process, a component of `--setup`, a
 suite: each is named in several places, and few checks find one left out. Its section of `docs/adding.md` lists them.
 
-**A small job** (HTML to find or strip, a table, a discussion's message, a page's bytes, an address, a path, a count of
-words) has its helper: the last section of `docs/adding.md`. No pattern with `.*?` or `[^>]*` over a whole page: on
-unclosed tags it takes quadratic time.
+**A small job** (HTML to find or strip, a table, a discussion's message, a raised figure as 10⁶, a page's bytes, an
+address, a path, a count of words) has its helper: the last section of `docs/adding.md`. No pattern with `.*?` or
+`[^>]*` over a whole page: on unclosed tags it takes quadratic time.
 
 **A child process.** `run()`, or `run_tool()` for a program found on `PATH`: it never raises, and at the timeout
 it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_child()` for a module of ours,

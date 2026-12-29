@@ -35,7 +35,8 @@ beforehand, and one that does not move its parameter is taken out again.
   "equal", choose our text no less often than Firecrawl Local's, and no more of ours have lost something of weight;
   on an outside benchmark with ready answers (WCXB) ours is no lower. Asked twice: of the trial, and of the built code
   before its version goes out.
-- **Then**: the plan is with the developer, and what they approve is built here.
+- **Then**: the plan is with the developer, and what they approve is built here. It takes what is ready: a discussion by
+  `threads.write()`, a `<sup>` by `docreaders.raised()`.
 - It overlaps `main-text-choice`, `headline-and-date`, `converter-structure`, `lost-links-and-figures`,
   `words-and-code-form`, `dropped-content` and `pictures-and-embeds`.
 
@@ -51,11 +52,13 @@ its own for it, neither a measured size kept nor a name given by the agent (the 
 
 What a Word, Excel or PowerPoint file holds beside its words comes through. The three portions that the developer approved
 on 2026-12-29 are done: the skill's own reader, `docs/documents.md`; how it was measured, `work/office-fidelity/`.
-- **In work** (`work/office-fidelity/numbers-and-tables/`, approved on 2026-12-29): raised figures, for a superscript is
-  written flat and 10⁶ K reads as "106 K", a wrong number told as right: `10^6`, while `m3` and `1st` stay; python-docx,
-  openpyxl and python-pptx leave the environment, for nothing in `scripts/` uses them; a PDF's table that comes one cell a
-  line.
-- **Then**: page headers and footers once, without page numbers.
+Done with it on 2026-12-30: raised figures as `10^6`, a PDF's captioned table that came one cell a line, three Office
+libraries less in the setup. Left, none of it approved:
+- Page headers and footers once, without page numbers.
+- What a file raises by other means: Word's `w:position`, an Excel cell raised as a whole, a CSS class of an EPUB.
+- `siteapi._flat()` has a `^` rule of its own for PubMed: it goes when web pages take `docreaders.raised()` (`page-text`).
+- `pdftables.model_grid()` reaches a private part of pymupdf.layout 1.28, and CI's Python has no such library: a move of
+  that pin needs `tests/formats.py` run under the environment's Python.
 
 ## kept-cookies
 

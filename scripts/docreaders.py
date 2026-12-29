@@ -273,6 +273,8 @@ UP, UP_END = "\x02", "\x03"
 _UPS = re.compile("\x02[^\x02\x03]*\x03(?:\x02[^\x02\x03]*\x03)*")
 _FIGURE = re.compile(r"[-+\u2010-\u2015\u2212]?\s?\d(?:[\d\s.,;:/*+\\\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_])){0,40}$"
                      r"|\d{1,3}[)\]]$")
+_POWER = re.compile(r"[-+\u2010-\u2013\u2212]?\s?[^\W\d_](?:\s?[-+*/\u00b7\u2010-\u2013\u2212]\s?(?:\d{1,3}|[^\W\d_])){0,4}$")      # n, -n, i+1
+_ORDINAL = re.compile(r"(?:^|[^\d.,])\d{1,3}$")          # 2e, 1a, 3o: such a letter is said with the number
 _MARKED = re.compile(r"(?:[\x02\x03\x0e\x0f\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of (\x0e, \x0f: emphasis on its way)
 _SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"
 _UNIT = re.compile(r"(?i)(?:[kcdmn\u00b5\u03bc]?m|dam|ft|in|yd|mi|sec|min|[ксдмн]м|мкм|сек|мин)$")
@@ -293,16 +295,18 @@ def up(t):
 def raised(before, piece, after=""):
     """The one rule for what a text raises: `piece` as a line of text has it, after `before` and ahead of `after` (the text
     of the same line). A figure has "^" where it would join a number (10^6, 10^-23, SO4^2-) or be a note's figure after a
-    word (England^1,5), a space between or not. As it is stays what is no figure (1st), and one that a line usually has so:
-    a power of a unit or of a letter (km2, x2), a power or a charge with a sign after letters (s-1, Ca2+), and one with
-    nothing before it (a note's own text)."""
+    word (England^1,5), a space between or not; a letter has it where it would join a number or a bracket (2^n, 10^(i+1),
+    a table's note at 35.8^a). As it is stays what is neither (1st) or may be an ordinal (2e, 1a), and a figure that a line
+    usually has so: a power of a unit or of a letter (km2, x2), a power or a charge with a sign after letters (s-1, Ca2+),
+    and one with nothing before it (a note's own text)."""
     figure = piece.strip()
-    look = re.match(r"([*~]+)([-+\u2010-\u2015\u2212]?\d.*?)\1$", figure)        # an italic figure: its sign says enough
+    look = re.match(r"([*~]+)([-+\u2010-\u2015\u2212]?[^\W_].*?)\1$", figure)     # an italic figure: its sign says enough
     figure = look.group(2) if look else figure
     near = before.rstrip("*~")
     word = near.rstrip("*~ \u00a0\u2009\u202f")
     apart = word != near
-    if not word or not _FIGURE.match(figure) or apart and (word[-1] == ":" or _ITEM.match(word)):
+    power = bool(re.search(r"[\d)\]]$", near) and _POWER.match(figure)) and not (figure in "aeo" and _ORDINAL.search(near))
+    if not word or not power and not _FIGURE.match(figure) or apart and (word[-1] == ":" or _ITEM.match(word)):
         return piece
     last = word[-1]
     if not last.isdigit() and last not in _AFTER:
@@ -313,7 +317,8 @@ def raised(before, piece, after=""):
         if not letters or len(letters) == 1 and letters < "⺀" and not apart and "," not in figure or figure[0] in _SIGNS or figure[-1] in _SIGNS or \
                 figure in ("2", "3", "4") and _UNIT.match(letters):
             return piece
-    if "/" in figure or last.isdigit() and after[:1].isdigit():      # (2³ beside 3² is no 2^33^2)
+    if "/" in figure or last.isdigit() and after[:1].isdigit() or power and re.search(r"[^\W_]\s?[-+*\u00b7\u2010-\u2013\u2212]", figure):
+        # (2³ beside 3² is no 2^33^2, and 10 to the i+1 no 10^i + 1)
         figure = "(%s)" % figure
     return piece[:len(piece) - len(piece.lstrip())] + "^" + figure + piece[len(piece.rstrip()):]
 

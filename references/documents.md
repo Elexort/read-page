@@ -32,7 +32,7 @@ person - a challenge to solve, a click, a form - is not such a page: it stays wh
 | an archive cut, damaged, or no ZIP | the skill | what its whole members hold; what was lost, said where it was lost |
 | Google Docs, Sheets, Slides | their export as DOCX, XLSX, PPTX | as those ([Google](#google-docs-sheets-slides)) |
 
-A figure that the document raises is told from what it stands at: `10^6` for 10⁶, `England^1` for a note's number; a unit's or
+What the document raises is told from what it stands at: `10^6` for 10⁶, `2^n`, `England^1` for a note's number; a unit's or
 a letter's power and an ordinal are as they are typed, `km2`, `x2`, `1st`. A lowered one is not told (`CO2`).
 Tables survive in every kind; a page's layout does not. A document's pictures stand as markers
 ([Pictures inside a document](#pictures-inside-a-document)).
