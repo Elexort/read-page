@@ -9,8 +9,8 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
 - **The versions**, named here alone. **0.5.5** is out (2026-12-28). **What is taken up now**, by the developer's word of
-  2026-12-29: `page-text` before all else, `caller-size` and `office-fidelity` beside it; the number of their version is
-  named with the developer before it goes out. `kept-cookies` comes after them, or goes with them. What was planned for
+  2026-12-29: `page-text` before all else. What is done beside it (`caller-size`, `office-fidelity`, discussions, the
+  browser's step) waits for its version, whose number and time are named with the developer. What was planned for
   0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
   `pick-rule-and-small-fixes`, with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on
   when they take it up and answer what its items mark as open with them. The six items from `main-text-choice` to
@@ -35,7 +35,8 @@ beforehand, and one that does not move its parameter is taken out again.
   "equal", choose our text no less often than Firecrawl Local's, and no more of ours have lost something of weight;
   on an outside benchmark with ready answers (WCXB) ours is no lower. Asked twice: of the trial, and of the built code
   before its version goes out.
-- **Then**: the plan is with the developer, and what they approve is built here.
+- **Then**: the plan is with the developer, and what they approve is built here. It takes what is ready: a discussion by
+  `threads.write()`, a `<sup>` by `docreaders.raised()`.
 - It overlaps `main-text-choice`, `headline-and-date`, `converter-structure`, `lost-links-and-figures`,
   `words-and-code-form`, `dropped-content` and `pictures-and-embeds`.
 
@@ -51,23 +52,13 @@ its own for it, neither a measured size kept nor a name given by the agent (the 
 
 What a Word, Excel or PowerPoint file holds beside its words comes through. The three portions that the developer approved
 on 2026-12-29 are done: the skill's own reader, `docs/documents.md`; how it was measured, `work/office-fidelity/`.
-- **In work** (`work/office-fidelity/numbers-and-tables/`, approved on 2026-12-29): raised figures, for a superscript is
-  written flat and 10⁶ K reads as "106 K", a wrong number told as right: `10^6`, while `m3` and `1st` stay; python-docx,
-  openpyxl and python-pptx leave the environment, for nothing in `scripts/` uses them; a PDF's table that comes one cell a
-  line.
-- **Then**: page headers and footers once, without page numbers.
-
-## kept-cookies
-
-A site's cookies are kept for 6 hours, and they earn it (`docs/fetching.md`, HTTP). One loss goes with them: where a
-site lets in only a browser, its first page has the browser's text and the next one, let in by the cookies, has plain
-HTTP's, without what scripts draw, and the answer does not say so (booking.com: 14 to 27 % of the words).
-- **The mend**, decided by the developer on 2026-12-28, one rule for every site: the next page is read the way the last
-  one was got. The host's folder notes that a page's text was the browser's because HTTP met a wall; the site's next
-  page then goes to the browser too, with the cookies. Where HTTP gave the text once the browser had passed the check
-  (EUR-Lex), and for a document, nothing changes.
-- Judged by `work/kept-cookies/pairs.py`: Booking's second hotel has the words of a read without cookies, at about 11 s
-  (14 without them, 3 to 4 today), and EUR-Lex's second page stays as quick as it is.
+Done with it on 2026-12-30: raised figures as `10^6`, a PDF's captioned table that came one cell a line, three Office
+libraries less in the setup. Left, none of it approved:
+- Page headers and footers once, without page numbers.
+- What a file raises by other means: Word's `w:position`, an Excel cell raised as a whole, a CSS class of an EPUB.
+- `siteapi._flat()` has a `^` rule of its own for PubMed: it goes when web pages take `docreaders.raised()` (`page-text`).
+- `pdftables.model_grid()` reaches a private part of pymupdf.layout 1.28, and CI's Python has no such library: a move of
+  that pin needs `tests/formats.py` run under the environment's Python.
 
 ## model-texts
 
@@ -323,13 +314,11 @@ check: `work/check-hypotheses/hypotheses.md`.
 ## browser-driver
 
 Decided by the developer on 2026-12-26: the project installs and advises Playwright alone and offers no means to get
-past a site's protection. A Patchright that a user already has is found and used: that was their own choice. Left for
-the code:
-- The advice that says `pip install patchright` names Playwright: the setup report (`setup_rows()`, twice) and the
-  advice on what is missing (`gaps()`), in `readpage.py`; a user notices, so a line of `CHANGELOG.md`.
+past a site's protection. A Patchright that a user already has is found and used: that was their own choice. No text
+advises it any more. Left:
 - Patchright's path is tried by a test at least once a version, for nobody has run it: `--setup` and CI have
   Playwright alone, and `_render()` prefers Patchright where both are found. `tests/browser_live.py` runs with either.
-- Done when no text of the skill advises Patchright, and `docs/release.md` has the run with it.
+- Done when `docs/release.md` has the run with it.
 
 ## browser-guard
 

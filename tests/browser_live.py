@@ -23,6 +23,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -761,6 +762,207 @@ try:
               "LATE-MARKER" in t10, "%s, %s" % (m10.get("status"), (m10.get("signals") or {}).get("browser_waited")))
 finally:
     adv.stop()
+
+# ---------------------------------------------------------------- walls, the site's next page, and how the browser is seen
+# A site behind a check that a script passes: it sets a cookie and loads the page again. With the cookie HTTP is let in, and
+# gets the page without what its scripts draw. The wall says more than 400 characters, which once kept the browser from it.
+CHECKING = ("<!doctype html><html><head><title>Just a moment...</title></head><body><h1>Just a moment...</h1><p>%s</p>"
+            "<script>%%s</script></body></html>" % ("We are checking that your connection is secure before you go on. " * 8))
+PASSES = "setTimeout(function () { document.cookie = 'let=in; path=/'; location.reload(); }, 400);"
+HOTEL = ("<!doctype html><html><head><title>Hotel</title></head><body><article><h1>Hotel</h1><p>SERVER-WORDS %s</p>"
+         "<div id='rooms'></div></article><script>document.getElementById('rooms').innerHTML = %%s;</script></body></html>"
+         % ("The hotel stands by the river and has a garden of its own. " * 12))
+ROOMS = json.dumps("<h2>Rooms</h2><p>DRAWN-WORDS " + "A room with a bed, a desk and a view of the river. " * 12 + "</p>")
+SEES = ("<!doctype html><html><head><title>Names</title></head><body><div id='app'></div><script>(async function () {"
+        "var d = navigator.userAgentData, h = d ? await d.getHighEntropyValues(['fullVersionList', 'uaFullVersion', 'platformVersion', 'architecture']) : {};"
+        "document.getElementById('app').innerHTML = '<h1>Names</h1><p>' + '%s' + '</p><pre>' + JSON.stringify({ua: "
+        "navigator.userAgent, high: h, webdriver: navigator.webdriver}) + '</pre>'; })();</script>%%s</body></html>" % WORDS)
+# another site's frame, and in it one of a third place: each has a process of its own in a full Chrome
+FRAMED = "<iframe src='http://%s:%s/framed/%d'></iframe>"
+TELLS = ("<!doctype html><script>navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(function (h) { fetch("
+         "'/told?' + encodeURIComponent(JSON.stringify([%d, navigator.userAgent, h.platformVersion]))); });</script>%s")
+
+
+GATE = ("<!doctype html><html><head><title>Privacy gate</title></head><body><h1>Your choice</h1><p>%s</p><script>1</script>"
+        "</body></html>" % ("Choose which cookies this site may use, or take a subscription without them. " * 8))
+
+
+class Site(http.server.BaseHTTPRequestHandler):
+    log = []
+    told = []                                    # [which frame, the name its script reads, its system's version, the header's name]
+    down = {}                                    # a path that answers a wall whatever comes, and what its script does
+
+    def do_GET(self):
+        path, cookie = self.path.split("?")[0], self.headers.get("Cookie") or ""
+        browser = "Mozilla" in (self.headers.get("User-Agent") or "") and bool(self.headers.get("Sec-Fetch-Dest"))
+        Site.log.append((path, dict(self.headers.items()), cookie))
+        code, ctype, body = 200, "text/html; charset=utf-8", b""
+        port = self.headers["Host"].split(":")[1]
+        if path.startswith("/names"):
+            body = (SEES % (FRAMED % ("localhost", port, 1))).encode()
+        elif path.startswith("/framed/"):
+            body = (TELLS % (int(path[-1]), FRAMED % ("127.0.0.1", port, 2) if path[-1] == "1" else "")).encode()
+        elif path == "/told":
+            Site.told.append(json.loads(urllib.parse.unquote(self.path.split("?", 1)[1])) + [self.headers.get("User-Agent")])
+            body = b"told"
+        elif path.startswith("/hold"):
+            Site.held.append(processes())
+            body = b"held"
+        elif path.startswith("/hang"):
+            body = (TINY.replace("setTimeout", "fetch('/hold');setTimeout")).encode()
+        elif path.startswith("/news") and "HeadlessChrome" not in (self.headers.get("User-Agent") or ""):
+            self.send_response(302)
+            self.send_header("Location", "/privacy-gate/consent?callbackUrl=http%3A%2F%2F" + self.headers["Host"].replace(":", "%3A")
+                             + path.replace("/", "%2F"))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif path.startswith("/privacy-gate"):
+            body = GATE.encode()
+        elif path.startswith("/news"):
+            body = (HOTEL % ROOMS).encode()
+        elif path == "/favicon.ico":
+            code = 404
+        elif "let=in" not in cookie or path in Site.down:
+            code, body = 403, (CHECKING % Site.down.get(path, PASSES)).encode()
+        elif path.endswith(".pdf"):
+            body, ctype = STEP_PDF, "application/pdf"
+        elif path.startswith("/turns") and browser:
+            code, body = 403, (CHECKING % "").encode()
+        else:
+            body = (HOTEL % ROOMS).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+        self.close_connection = True
+
+    held = []
+
+    def log_message(self, *a):
+        pass
+
+
+def processes():
+    """[(pid, parent, command line)] of this machine."""
+    if os.name == "nt":
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}'"
+                              " -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }"], capture_output=True, timeout=60).stdout
+    else:
+        out = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True, timeout=60).stdout
+    rows = (x.split(None, 2) for x in out.decode("utf-8", "replace").splitlines())
+    return [(int(x[0]), int(x[1]), x[2]) for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
+
+
+def under(rows, pid):
+    """The command lines of what a process started, and what that started."""
+    own = [r for r in rows if r[1] == pid and r[0] != pid]
+    return [r[2] for r in own] + [c for r in own for c in under([x for x in rows if x not in own], r[0])]
+
+
+site = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Site)
+site.daemon_threads = True
+site.handle_error = lambda *a: None             # a browser that left the page while it came
+threading.Thread(target=site.serve_forever, daemon=True).start()
+base, hotels = "http://127.0.0.1:%d" % site.server_address[1], base
+jar_url = base + "/"
+
+
+def jar():
+    return jar_mod._jar_read(jar_mod.host_of(jar_url))
+
+
+def forget():
+    jar_mod._cookie_run_reset()
+    shutil.rmtree(jar_mod.host_dir(jar_url), ignore_errors=True)
+
+
+def ran(m):
+    return any(str(t).startswith("browser") for t in (m.get("chain") or {}).get("tried") or [])
+
+
+def seen(m):
+    return "%s, %s, jar %s, tried %s" % (m.get("status"), (m.get("content") or {}).get("source"), jar(),
+                                         (m.get("chain") or {}).get("tried"))
+
+
+mw = read("/hotel/1")
+check("a wall of more than 400 characters goes to the browser, which passes its check: the page, not the wall's 403",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw), seen(mw))
+check("... and the cookies that let it in say that the text was the browser's", jar().get("let", {}).get("b") is True, seen(mw))
+mw = read("/hotel/2")
+check("the site's next page, which HTTP is let in to, goes to the browser too and has what its script draws",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and "SERVER-WORDS" in text_of(mw) and ran(mw), seen(mw))
+check("... and the note stands", jar().get("let", {}).get("b") is True, seen(mw))
+mw = read("/files/plan.pdf")
+check("... a document of that site is read by HTTP, with no browser", mw.get("status") == "ok" and not ran(mw), seen(mw))
+mw = read("/hotel/3", env_extra={"READ_PAGE_SKIP": "browser"})
+check("... with the browser switched off the server's text stands, as before", mw.get("status") == "ok"
+      and "SERVER-WORDS" in text_of(mw) and not mw.get("missing"), seen(mw))
+mw = read("/hotel/3", env_extra={"READ_PAGE_SKIP": "playwright"})
+check("... nor does Chrome by itself go, which takes no cookie along", mw.get("status") == "ok"
+      and "SERVER-WORDS" in text_of(mw) and not ran(mw), seen(mw))
+mw = read("/turns/4")
+check("... a browser that meets a wall there leaves the server's text", mw.get("status") == "ok"
+      and "SERVER-WORDS" in text_of(mw) and ran(mw), seen(mw))
+forget()
+Site.down["/shut"] = ""
+mw = read("/shut")
+check("a wall the browser does not pass: blocked, no cookie and no note left", mw.get("status") == "blocked" and not jar(), seen(mw))
+jar_mod.save_cookies(jar_url, {"let": {"v": "in", "d": "", "e": 0, "p": "/"}})
+mw = read("/hotel/5")
+check("a site with cookies and no note is read by HTTP, with no browser", mw.get("status") == "ok" and not ran(mw), seen(mw))
+forget()
+base = hotels
+read("/eli/reg/2022/1925/oj/eng")
+check("a check the browser only passed, HTTP then given the text, leaves no note",
+      not any(e.get("b") for e in jar_mod._jar_read("127.0.0.1").values()) and jar_mod._jar_read("127.0.0.1"),
+      str(jar_mod._jar_read("127.0.0.1")))
+forget()
+base = jar_url[:-1]
+
+mw = read("/news/9")
+check("a site that sends a visitor to its consent page, and a headless browser to the page: read under the browser's own name",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and ran(mw), seen(mw))
+forget()
+mw = read("/news/9", "--screenshots", "1")
+check("... a browser that started before HTTP told of the consent page looks again, its screens are the page's",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and len(mw.get("screenshots") or []) == 1, seen(mw))
+forget()
+mw = read("/news/9", env_extra={"READ_PAGE_SKIP": "playwright"})
+check("... Chrome by itself, which does not say where it landed: the page, or `blocked`, never the consent page's text as the page",
+      mw.get("status") == "blocked" if "Your choice" in text_of(mw) else "DRAWN-WORDS" in text_of(mw), seen(mw))
+forget()
+
+# a text's browser, then a screenshot's, which is the user's own Chrome or Edge where there is one
+for flags in (("--alternate",), ("--screenshots", "1")):
+    del Site.log[:], Site.told[:]
+    mw = read("/names", *flags)
+    said = json.loads((re.search(r'\{"ua".*\}', text_of(mw)) or re.match("", "")).group(0) or "{}")
+    heads = [h for p, h, _c in Site.log if p == "/names" and h.get("User-Agent") and h.get("User-Agent") == said.get("ua")]
+    number = (re.search(r"Chrome/(\d+)\.0\.0\.0", said.get("ua") or "") or re.match("()", "")).group(1)
+    high = said.get("high") or {}
+    full = str(high.get("uaFullVersion"))
+    check("the browser goes by its version's usual name, in the header, to the page's script and in its hints (%s)" % flags[0],
+          number and heads and "Headless" not in json.dumps([said, heads]) and full.startswith(number + "."),
+          str([(mw.get("chain") or {}).get("tried"), said])[:400])
+    check("... its other hints are its own, none made up or emptied",
+          full in [x.get("version") for x in high.get("fullVersionList") or []] and high.get("architecture")
+          and (sys.platform != "win32" or re.match(r"\d+\.\d+\.\d+$", high.get("platformVersion") or "")), str(high)[:300])
+    check("... another site's frame, and a frame within it, are told the same",
+          sorted(x[0] for x in Site.told) == [1, 2] and all(x[1:] == [said.get("ua"), high.get("platformVersion"), said.get("ua")]
+                                                            for x in Site.told), str(Site.told)[:500])
+    check("... and it does not hide that a program drives it", said.get("webdriver") is True, str(said.get("webdriver")))
+
+mw = read("/hang")
+drawn = [c for rows in Site.held for c in under(rows, os.getpid()) if "--type=renderer" in c]
+root = hasattr(os, "geteuid") and os.geteuid() == 0
+check("the pages' processes run in the browser's sandbox%s" % (" (not as root on Linux)" if root else ""),
+      drawn and (any("--no-sandbox" in c for c in drawn) if root and sys.platform == "linux" else
+                 not any("--no-sandbox" in c for c in drawn)), "%d processes; %s" % (len(drawn), (drawn or [""])[0][:160]))
+site.shutdown()
 
 srv.shutdown()
 print("\n%d ok, %d failed, %d skipped" % (ok, failed, skipped))

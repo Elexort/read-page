@@ -695,6 +695,40 @@ md, note = docreaders.read(rtf("garbage.rtf", b"{\\rtf1 " + bytes(range(256)) * 
 check("rtf: binary data after {\\rtf1 is not taken for text",
       md == "" and note.startswith("not text"), repr(note))
 
+# ------------------------------------------------ raised figures: one rule for every reader (docreaders.raised)
+RAISED = (          # {what is raised}; as it is read
+    ("10{6} K", "10^6 K"), ("10{\u2212}{23}", "10^\u221223"), ("2019{3}", "2019^3"), ("5%{1}", "5%^1"), ("SO4{2-}", "SO4^2-"),
+    ("England{1,5} and", "England^1,5 and"), ("word.{12} Next", "word.^12 Next"), ("**bold**{2}", "**bold**^2"), ("mc{2}", "mc^2"),
+    ("Smith {1}, Jones {2}", "Smith ^1, Jones ^2"), ("the {14}C", "the ^14C"), ("\u8aac\u660e{1}", "\u8aac\u660e^1"), ("Total{ 1}", "Total ^1"),
+    ("2{3}3{2}", "2^(3)3^2"), ("10{1/2}", "10^(1/2)"), ("word{1)}", "word^1)"),
+    ("10{*6*} K", "10^6 K"), ("Hepatitis B{2,3}", "Hepatitis B^2,3"), ("(a / b){2/3}", "(a / b)^(2/3)"),
+    # a letter at a number or a bracket: a power, a table's note; not what may be an ordinal
+    ("use 2{N} times", "use 2^N times"), ("by 2{\u03c6}.", "by 2^\u03c6."), ("10{i} to 10{i+1} as", "10^i to 10^(i+1) as"), ("2{*n*}", "2^n"), ("10{\u2212n}", "10^\u2212n"),
+    ("2{k\u22121} + 1", "2^(k\u22121) + 1"), ("(1 + r){n}", "(1 + r)^n"), ("35.8{a}", "35.8^a"), ("8.63{b}", "8.63^b"), ("the 2{e} time", "the 2e time"),
+    ("1{a} and 3{o}", "1a and 3o"), ("20{th}", "20th"), ("*2*{*nd*}", "*2**nd*"), ("x{n}", "xn"), ("England{a}", "Englanda"),
+    # as a line has them without a sign: a unit's power, a letter's, a sign's; what is no figure; a figure with nothing before it
+    ("5 m{3}", "5 m3"), ("km{2}", "km2"), ("\u043a\u043c{2}", "\u043a\u043c2"), ("x{2}", "x2"), ("s{-1}", "s-1"), ("Ca{2+}", "Ca2+"), ("1{st}", "1st"),
+    ("1{er}", "1er"), ("word{\\*}", "word\\*"), ("{1} Source", "1 Source"), ("a\n{4} b", "a\n4 b"), ("a | {3} x", "a | 3 x"), ("Note: {1} x", "Note: 1 x"),
+    ("1. {2} x", "1. 2 x"), ("no {} figure", "no {} figure"))
+got = [(a, docreaders.raised_figures(a.replace("{", docreaders.UP).replace("}", docreaders.UP_END) if "{}" not in a else a)) for a, _b in RAISED]
+check("a raised figure has ^ where it would join a number or a word, and none where a line is written without",
+      [g for _a, g in got] == [b for _a, b in RAISED], str([x for x, y in zip(got, RAISED) if x[1] != y[1]]))
+RAISES = '<style:style style:name="%s" style:family="text"><style:text-properties style:text-position="%s"/></style:style>'
+md, note = docreaders.read(odt("raised.odt", '<text:p>10<text:span text:style-name="U">6</text:span> K in CO<text:span text:style-name="D">2'
+                               '</text:span>, 5 km<text:span text:style-name="U">2</text:span></text:p>',
+                               RAISES % ("U", "super 58%") + RAISES % ("D", "sub 58%")), "odt")
+check("odt: a raised figure is told from the number it stands at, a lowered one is as it was", md == "10^6 K in CO2, 5 km2", repr(md))
+SIGNS = "<text:p>%s</text:p>" % '<text:span text:style-name="U">%s</text:span> The authors contributed equally</text:p><text:p>'
+md, note = docreaders.read(odt("signs.odt", SIGNS % "#" + SIGNS % "+" + SIGNS % "-" + SIGNS % "&gt;", RAISES % ("U", "super 58%")), "odt")
+check("odt: a raised sign that begins a line is escaped as any other: no heading, list or quote of it",
+      [ln[:3] for ln in md.split("\n\n") if ln] == ["\\# ", "\\+ ", "\\- ", "\\> "], repr(md))
+md, note = docreaders.read(rtf("raised.rtf", b"{\\rtf1\\ansi 10{\\super 6} K, 10{\\up6\\fs16 -3} and England\\super 1\\nosupersub  has {\\b 7}{\\sub 2}; "
+                               b"3{\\super\\plain 4}\\par}"), "rtf")
+check("rtf: the same, by \\super and by \\up", md == "10^6 K, 10^-3 and England^1 has **7**2; 34", repr(md))
+md, note = docreaders.read(epub("raised.epub", [("c1.xhtml", '<p>10<sup>6</sup> K, 1<sup>st</sup>, 10<span style="vertical-align: super">7</span>, '
+                                                 'H<sub>2</sub>O, 10<sup><i>8</i></sup> K, England<sup><b>1</b></sup>, 10<sup><i>-6</i></sup></p>')]), "epub")
+check("epub: the same, by <sup> and by its style, an italic figure too", md == "10^6 K, 1st, 10^7, H2O, 10^8 K, England^1, 10^-6", repr(md))
+
 # ------------------------------------------------ hostile files
 data = open(path("book.epub"), "rb").read()
 open(path("cut.epub"), "wb").write(data[:len(data) // 2])

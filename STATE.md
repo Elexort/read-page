@@ -6,6 +6,8 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## Where things stand
 
+- **`dev` is not pushed until the next version goes out** (since 2026-12-30, the merge of `browser-step`; `docs/release.md`,
+  A version that closes vulnerabilities): `origin/dev` stays at 8d88ae2. A Mac is had by `tools/ci_sealed/` (`docs/ci.md`).
 - **0.5.5 is out** (2026-12-28, 19:29 UTC): `main` is 45d3725, the tag `v0.5.5` on it; the developer's installed copy is
   updated and linked into Claude Code and LM Studio. A new session of Claude Code lists the skill; LM Studio was not tried.
 - **CI** on 0.5.5's code was green on Windows and Linux but for one check of `channel` in GBK; on a slow Mac with Intel's
@@ -31,28 +33,28 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
   as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
   `ROADMAP.md`.
-- **Three workers since 2026-12-29**, each on Opus, in a worktree and on a branch of the same name; all of them touch
-  `readpage.py`, so they are merged one by one:
-  - `browser-step` (`work/kept-cookies/browser-step/brief.md`): `kept-cookies`, the faults of the browser's step, the
-    browser's usual name and its turn before outside copies at a wall;
+- **`browser-step`**: accepted and merged into `dev` on 2026-12-30, not pushed (above). Every wall goes to the browser,
+  under its usual name, before an outside copy; a site's next page goes to it too. Of 42 walled addresses 16 are read, 9
+  before. The report: `work/kept-cookies/browser-step/report.md`; the folder goes when `says-what-lacks`, whose brief
+  points to it, has reported. A page that needs the browser takes 0.16 s more, measured on a busy machine: to be measured
+  again on a quiet one before the version.
+- **One worker since 2026-12-29**, on Opus, in a worktree and on a branch of the same name:
   - `says-what-lacks` (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in
-    the archive at once, TED is read as a video;
-  - `numbers-and-tables` (`work/office-fidelity/numbers-and-tables/brief.md`): raised figures as `10^6`, a PDF's table that
-    comes one cell a line, the three Office libraries out of `--setup`.
+    the archive at once, TED is read as a video.
 - **`discussions`**: accepted and merged into `dev` on 2026-12-29: X, Hacker News and Stack Exchange read whole, with who
-  said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until the two
-  workers whose briefs point to its frame have reported.
+  said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until
+  `says-what-lacks`, whose brief points to its frame, has reported.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
-  theirs 0, equal 6. What is left of it is with the worker `numbers-and-tables`.
+  theirs 0, equal 6. With it, on 2026-12-30: raised figures as `10^6` and letters as `2^n`, a PDF's captioned table, no NUL,
+  `--setup` without the three Office libraries. What is left: `ROADMAP.md`.
 
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. The three workers' reports are accepted: the list of files, the key places, what they call doubtful; macOS by CI after
-   each merge.
+2. The worker's report is accepted: the list of files, the key places, what it calls doubtful; a Mac by `tools/ci_sealed/`.
 3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
    found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.
 

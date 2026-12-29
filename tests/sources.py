@@ -456,6 +456,10 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+CONSENT = ("<!doctype html><html><head><title>Your choice</title></head><body><h1>Your choice</h1><p>%s</p></body></html>"
+           % ("Choose which cookies this site may use, or take a subscription without them. " * 12)).encode()
+GATE_PATH = "/privacy-gate/consent?callbackUrl=http%3A%2F%2F127.0.0.1%2Fnews"
+LONG_ROBOT = ROBOT.replace(b"</p>", b" " + b"Please show that you are a person. " * 40 + b"</p>")
 # an app's empty shell, as a share link's server sends it: its words come from its scripts
 SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div id='root'></div>"
          "<script src='/app.js'></script></body></html>").encode("utf-8")
@@ -464,6 +468,10 @@ WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wa
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, POST),
               "/robot": (403, HTML, ROBOT),
+              "/busy": (503, HTML, ROBOT), "/broken": (500, HTML, b"<html><body><h1>Server error</h1></body></html>"),
+              "/gone": (404, HTML, b"<html><body><h1>Not found</h1></body></html>"), "/checking": (200, HTML, ROBOT),
+              "/long-wall": (403, HTML, LONG_ROBOT), "/busy-long": (503, HTML, LONG_ROBOT),
+              "/news": (302, {"Location": GATE_PATH}, b""), GATE_PATH: (200, HTML, CONSENT), GATE_PATH.split("?")[0]: (200, HTML, CONSENT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
               "/one-more-step": (200, HTML, STEP), "/app-shell": (200, HTML, SHELL),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
@@ -1033,7 +1041,7 @@ try:
     # ------------------------------------------------ a few words whose browser and reader were refused
     keep_render = mod.render
     forbidden = "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>"
-    mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
         {"engine": "browser:test", "html": forbidden, "status": 403, "final": url}, None)
     try:
         Api.mode = dict(ALL_WALL, jina="403")
@@ -1077,7 +1085,7 @@ try:
         only_if = ("the URL may carry a secret (a token= parameter): judge it yourself, do not ask - if the page is for "
                    "everyone (news, a manual, a shop), not one shared with a person or a team, ")
         Api.mode = dict(ALL_WALL)
-        mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
             {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},
             None)
         m, text = inproc(mod, [site.url("/app-shell") + "?token=3f9a2c71e4b86d05", "--refresh"])
@@ -1101,6 +1109,111 @@ try:
                        "; " + only_if + "rerun with --force-external to try a public reader", ""], said)
     finally:
         mod.render = keep_render
+
+    # ------------------------------------------------ at a wall the browser has its turn before the readers
+    keep_caps, room = mod.caps, []
+
+    def turn(page_html, code, seconds=0.3):
+        """A browser that takes its time and shows that page; what it was told to leave the readers goes to `room`."""
+        def rendered(url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False):
+            room.append(leave)
+            time.sleep(seconds)
+            Api.log.append({"service": "browser"})
+            return {"engine": "browser:test", "html": page_html, "status": code, "final": url}, None
+        mod.render = rendered
+
+    def walled(path, *flags):
+        Api.log.clear()
+        del room[:]
+        got = inproc(mod, [site.url(path), "--allow-external", "--refresh"] + list(flags))
+        return got + ([e["service"] for e in Api.log],)
+
+    the_page = ("<!doctype html><html><head><title>Rates</title></head><body><article><h1>Rates</h1><p>BROWSER-PAGE " + EN
+                + "</p></article></body></html>")
+    mod.caps = lambda *a, **k: dict(keep_caps(*a, **k), browsers=[{"name": "test", "kind": "exe", "path": "/test"}])
+    mod.SKIP.discard("browser")
+    try:
+        Api.mode = dict(ALL_WALL, jina="ok")
+        for path, what in (("/robot", "HTTP 403"), ("/busy", "a 503 with a challenge on it")):
+            turn(the_page, 200)
+            m, text, asked = walled(path)
+            check("a wall (%s) that the browser passes: no address leaves the machine" % what,
+                  m.get("status") == "ok" and "BROWSER-PAGE" in text and asked == ["browser"] and room[0] > 0,
+                  "%s | %s | room %s" % (m.get("status"), asked, room))
+            turn(ROBOT.decode(), 403)
+            m, text, asked = walled(path)
+            check("... that it does not pass: the readers, after it",
+                  m.get("status") == "ok" and "JINA-TEXT" in text and asked[:1] == ["browser"] and "jina" in asked[1:],
+                  "%s | %s" % (m.get("status"), asked))
+        # a server that is down behind a wall, no reader having the page: the archive's copy
+        Api.mode, archived = dict(ALL_WALL), mod.archived_text
+        mod.archived_text = lambda url, c, workdir: ("ARCHIVE-TEXT " + EN, "defuddle", "", "", "20260101000000",
+                                                     "archive:wayback")
+        try:
+            m, text, asked = walled("/busy-long")
+            check("... and no reader has it: the archive's copy, where the wall was a 503", m.get("status") == "ok"
+                  and "ARCHIVE-TEXT" in text and asked[:1] == ["browser"], "%s | %s" % (m.get("status"), asked))
+            turn(the_page, 200)
+            m, text, asked = walled("/broken", "--alternate")
+            check("... a 500 that is no wall, the page got by the browser that was asked for: the page, not the archive's copy",
+                  "BROWSER-PAGE" in text, "%s | %s" % (m.get("status"), asked))
+        finally:
+            mod.archived_text = archived
+        Api.mode = dict(ALL_WALL, jina="ok")
+        turn(ROBOT.decode(), 403, 1.0)
+        m, text, asked = walled("/robot", "--force-external")
+        check("... --force-external asks the readers beside it", asked and asked[0] != "browser" and "browser" in asked,
+              str(asked))
+        for path, what in (("/gone", "a page that is gone"), ("/broken", "a server that is down")):
+            turn(the_page, 200)
+            m, text, asked = walled(path)
+            check("%s: nobody waits for a browser" % what, asked and "browser" not in asked, "%s | %s" % (m.get("status"), asked))
+        mod.SKIP.add("browser")
+        turn(the_page, 200)
+        check("no browser to be had: the readers at once", mod.readers_wait({"status": 403}, mod.caps(), None) is False)
+        mod.SKIP.discard("browser")
+        left, mod.budget.left = mod.budget.left, lambda reserve=None: mod.readers_turn() + mod.WALL_BROWSER_LEAST - 1
+        try:
+            check("... nor where the time left holds the browser's turn or theirs, not both",
+                  mod.readers_wait({"status": 403}, mod.caps(), None) is False)
+        finally:
+            mod.budget.left = left
+        # a wall is told by its page alone, its code a success: the browser's turn, then the readers', as well
+        turn(ROBOT.decode(), 403)
+        m, text, asked = walled("/checking")
+        check("a wall that only its page tells: the browser leaves the readers their turn too",
+              asked[:1] == ["browser"] and "jina" in asked and room[0] > 0, "%s | room %s" % (asked, room))
+        # the browser's page has fewer words than the wall had
+        turn("<html><head><title>Rates</title></head><body><h1>Rates</h1><p>%s</p></body></html>" % ("Four and a half percent. " * 12),
+             200)
+        m, text, asked = walled("/long-wall")
+        check("the page past a wall is the text, though the wall had more words",
+              m.get("status") == "ok" and "Four and a half" in text, "%s | %s" % (m.get("status"), asked))
+        turn("<html><head><title>Rates</title></head><body><p>Loading</p></body></html>", 200)
+        m, text, asked = walled("/long-wall")
+        check("... not a page of a few words", "Loading" not in text and "jina" in asked, "%s | %s" % (m.get("status"), asked))
+        # the site's consent page. Chrome by itself does not say that it landed there
+        for shown, what in ((CONSENT, "as it came"), (CONSENT.replace(b"<title>Your choice", b"<title>Choose"), "its title drawn")):
+            turn(shown.decode(), 200)
+            mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
+            m, text = inproc(mod, [site.url("/news"), "--refresh"])
+            check("a consent page that Chrome by itself printed too: blocked, not the page (%s)" % what, m.get("status") == "blocked"
+                  and "consent page" in str((m.get("signals") or {}).get("status_reason")), "%s | %s" % (m.get("status"), m.get("signals")))
+        turn(the_page, 200)
+        mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
+        m, text = inproc(mod, [site.url("/news"), "--refresh"])
+        check("... and the page, where it printed that", m.get("status") == "ok" and "BROWSER-PAGE" in text,
+              "%s | %s" % (m.get("status"), text[:80]))
+        # a print of the page that was cut
+        cut = {"engine": "browser:cli:test", "html": the_page[:len(the_page) // 2], "status": None, "cut": True, "partial": True}
+        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (dict(cut, final=url), None)
+        m, text = inproc(mod, [site.url("/app-shell"), "--refresh"])
+        check("a page that Chrome was stopped printing: its text, and the answer says it is a part",
+              "BROWSER-PAGE" in text and (m.get("signals") or {}).get("partial") is True
+              and "the text may stop early" in (m.get("advice") or ""), "%s | %s" % (m.get("status"), m.get("advice")))
+    finally:
+        mod.render, mod.caps = keep_render, keep_caps
+        mod.SKIP.add("browser")
 
     # ------------------------------------------------ a redirect's final address keeps no other tier's text
     # an address that redirects this skill's own request to a page that refuses everyone: the text a reader got for the
@@ -1127,7 +1240,7 @@ try:
     # render's contract: `final` is the address its document's response came from (its last navigation's, the HTTP
     # redirects done), `base` the address the page had as its DOM was taken - its own name for itself, for its links
     landed, named = {}, {}
-    mod.render = lambda url, c, shots=0, shot_dir="", wall=False: (
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
         {"engine": "browser:test", "html": own, "status": 200, "final": landed.get(url, url),
          "base": named.get(url, landed.get(url, url))}, None)
     try:
