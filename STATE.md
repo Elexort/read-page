@@ -23,9 +23,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 - **`page-text`**, before all else: the trial outside the project is over and met the bar of `ROADMAP.md` before two judges
   (60 new pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages
-  F1 87.1, 0.5.5 86.5, Firecrawl 85.2). The plan of building it here waits for the developer. Meanwhile two measurements
-  that the plan needs whatever the answer: what a user without `--setup` gets, today and by the new way; and threads,
-  hidden text and complex tables, which the trial hardly touched. Reports, briefs and figures: the developer's `local/`.
+  F1 87.1, 0.5.5 86.5, Firecrawl 85.2). On threads, hidden text and complex tables, which it hardly touched, it was measured
+  afterwards: ours chosen 41 times, Firecrawl's 12, equal 8; 0.5.5 on the same pages 18, 41, 2. The plan of building it
+  here waits for the developer. A measurement that the plan needs still runs: what a user without `--setup` gets, today
+  and by the new way. Reports, briefs and figures: the developer's `local/`.
 - **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. A page that
   fits the calling program goes whole; the first piece of a longer one stays as it is today (measured, told to it).
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
