@@ -1188,11 +1188,12 @@ try:
         m, text, asked = walled("/long-wall")
         check("... not a page of a few words", "Loading" not in text and "jina" in asked, "%s | %s" % (m.get("status"), asked))
         # the site's consent page. Chrome by itself does not say that it landed there
-        turn(CONSENT.decode(), 200)
-        mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
-        m, text = inproc(mod, [site.url("/news"), "--refresh"])
-        check("a consent page that Chrome by itself printed too: blocked, not the page", m.get("status") == "blocked"
-              and "consent page" in str((m.get("signals") or {}).get("status_reason")), "%s | %s" % (m.get("status"), m.get("signals")))
+        for shown, what in ((CONSENT, "as it came"), (CONSENT.replace(b"<title>Your choice", b"<title>Choose"), "its title drawn")):
+            turn(shown.decode(), 200)
+            mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
+            m, text = inproc(mod, [site.url("/news"), "--refresh"])
+            check("a consent page that Chrome by itself printed too: blocked, not the page (%s)" % what, m.get("status") == "blocked"
+                  and "consent page" in str((m.get("signals") or {}).get("status_reason")), "%s | %s" % (m.get("status"), m.get("signals")))
         turn(the_page, 200)
         mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
         m, text = inproc(mod, [site.url("/news"), "--refresh"])

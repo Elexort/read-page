@@ -63,6 +63,7 @@ let plain requests in.
   (`drawn_site()`). The note is on the cookies because it is about what they let in: it reaches the hosts they reach and
   ends with them. EUR-Lex, where HTTP gives the text once the browser has passed the check, gets none; nor does a read
   that ended at a wall, or a page past its certificate.
+  With it the second hotel has the words of a read with an empty jar and takes its time, 13 to 18 s (2026-12-29).
 - A trial shows this only on a day when the site can be passed: of 17 other sites tried on 2026-12-27 nine stayed shut
   with cookies and without, PMC among them, and EUR-Lex was closed for maintenance.
 
@@ -73,12 +74,12 @@ public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 Which page goes to it is decided in `read()` after the extraction (`need_browser`): one whose text is weak, for the page
 is an empty shell (`STATIC_SHELL`), says that it is loading (`LOADING_LINE`), is an app with a few words
-(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall,
-however long; a page of a site whose last one only the browser got past a wall (HTTP, above); any page on `--alternate`
-and `--screenshots`. A page without a script goes only as an empty shell or
-a wall, a 404, a 410 or a 5xx only as a wall: a browser gets the same. Where the need is plain earlier, the browser
-starts beside the HTTP request or the extraction (`early_render`). The measures are in the comments at these names, a
-read's own decision in the debug log ("browser needed").
+(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall, however long;
+a page of a site whose last one only the browser got past a wall (HTTP, above); any page on `--alternate` and
+`--screenshots`. A page without a script goes only as an empty shell or a wall, a 404, a 410 or a 5xx only as a wall: a
+browser gets the same. Where the need is plain earlier, the browser starts beside the HTTP request or the extraction
+(`early_render`). The measures are in the comments at these names, a read's own decision in the debug log ("browser
+needed").
 
 - The browser is no stronger HTTP client: Cloudflare detects headless Chrome even with patched fingerprints, where
   curl_cffi gets the same page without any JavaScript.
@@ -117,9 +118,10 @@ protections. The border: the browser that Playwright starts calls itself what it
 and in the client hints alike (`first_page()`, `name_frames()`), and nothing else about it is changed or hidden:
 `navigator.webdriver` stays true, every other hint is the browser's own. By a context's `user_agent` or Chrome's
 `--user-agent` the hints would be made up or emptied. So Chrome by `--dump-dom` keeps its own name; and so does the
-browser at a site's consent page (`own_name`, or a second look in the same browser): DPG Media's sites (Volkskrant, AD, NU.nl)
-ask a visitor to choose, which this skill does not, and give a browser that says it is headless the article. A wall gets an
-honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
+browser at a site's consent page (`own_name`, or a second look in the same browser): DPG Media's sites (Volkskrant, AD,
+NU.nl) ask a visitor to choose, which this skill does not, and give a browser that says it is headless the article. A
+wall gets an honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's
+browser.
 
 ## Discussions
 

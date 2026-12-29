@@ -4804,6 +4804,15 @@ def consent_gate(asked, final):
             "skill makes none" % (b.netloc, b.path))
 
 
+def same_gate(was, now_html):
+    """Whether a page is the consent page `was` (both HTML), for a browser that does not say where it landed: it has its
+    title, or most of its words where it has enough of them to tell (a script may have changed the title)."""
+    title = title_of(was)
+    words = set(re.findall(r"\w{3,}", visible_text(was).lower()))
+    held = words & set(re.findall(r"\w{3,}", visible_text(now_html).lower()))
+    return bool(title and title == title_of(now_html)) or (len(words) >= 20 and len(held) >= 0.7 * len(words))
+
+
 THIN_APP_STATE = 40000
 _STATE_GLOBAL = re.compile(r"__NEXT_DATA__|__NUXT__|__INITIAL_STATE__|__APOLLO_STATE__|__PRELOADED_STATE__"
                            r"|window\.__[A-Za-z_]+\s*=\s*[\[{]")
@@ -13861,6 +13870,7 @@ def read(args):
                 # Chrome's --dump-dom tells no header: the server's mark stands for a page of the very words HTTP had
                 browser_marks = (r.get("headers") if "headers" in r
                                  else f.get("headers") if t2.strip() == text.strip() else {})
+                still_gate = bool(gate_why) and same_gate(html, r["html"])
                 text, engine, page_text, html, visible = t2, eng2, page2, r["html"], visible2
                 browser_final = r.get("final") or ""
                 drawn_doc = drawn_browser
@@ -13875,9 +13885,7 @@ def read(args):
                                   else str(r.get("final") or ""))
                 if not browser_landed.startswith(("http://", "https://")):
                     browser_landed = ""
-                # a browser that does not say where it landed, and shows the title of the consent page HTTP met: there
-                browser_gate = consent_gate(url, browser_final) or (
-                    gate_why if not browser_landed and title_of(html) == title else "")
+                browser_gate = consent_gate(url, browser_final) or (gate_why if still_gate and not browser_landed else "")
                 if source_code is None and f["status"]:
                     # Chrome's --dump-dom (no Playwright) knows no HTTP status: the server's answer to
                     # the same address stands - a 419 "Sorry." page was `empty`, not `blocked`
