@@ -228,7 +228,9 @@ try:
         went = lambda a, b: (g.lands_on_root(a, b), g.home_instead(a, b))                # noqa: E731
         moved = {"another host": (went("https://dev.example/protocol-buffers", "https://protobuf.example/"), (True, False)),
                  "a subdomain": (went("https://a.example/company/careers", "https://careers.a.example/"), (False, False)),
-                 "a route in the fragment": (went("https://a.example/docs/intro", "https://a.example/#/docs/intro"), (False, False)),
+                 "a route in the fragment": (went("https://a.example/docs/intro", "https://a.example/#/docs/intro"), (True, False)),
+                 "the host's own name": (went("https://docs.a.example/docs/", "https://docs.a.example/"), (False, False)),
+                 "a page under the host's own name": (went("https://a.example/old/docs", "https://docs.a.example/"), (False, False)),
                  "/us/en/": (went("https://a.example/us/en/", "https://a.example/"), (False, False)),
                  "/zh-hans": (went("https://a.example/zh-hans", "https://a.example/"), (False, False)),
                  "/Home/Index": (went("https://a.example/Home/Index", "https://a.example/"), (False, False))}
@@ -242,7 +244,18 @@ try:
         m, text = inproc(g, [hs.url("/moved"), "--allow-external"])
         adv = m.get("advice") or ""
         check("... the live text of another site stays, the archive is named and not asked", "NEW-HOME" in text and not g.asked
-              and "gone or moved" in adv and adv.endswith("https://web.archive.org/web/" + hs.url("/moved")), "%s | %s" % (g.asked, adv))
+              and "gone or moved" in adv and "https://web.archive.org/web/" + hs.url("/moved") + " " in adv, "%s | %s" % (g.asked, adv))
+        # the parts of the page it lands on are named last, whole or not at all
+        hs.routes["/moved"] = (200, H, page("The new home", "NEW-HOME " + EN, '<link rel="next" href="/moved/page/2/">').encode())
+        bad = []
+        for n in (0, 40, 80, 120, 160):
+            g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://%s.example/" % ("a" * 60))
+            g.next_part = lambda html, text, url: "https://%s.example/page/2" % ("b" * n)      # noqa: B023
+            m, text = inproc(g, [hs.url("/moved"), "--refresh"])
+            adv = m.get("advice") or ""
+            if len(adv) > 400 or ("the next is" in adv) != adv.endswith(".example/page/2") or "in parts" not in adv:
+                bad.append("%d: %s" % (n, adv))
+        check("... and what names the next part stands last, its address whole or left out", not bad, "; ".join(bad)[:600])
         g = asked_archive("")
 
         def broken(url, c, workdir):
@@ -327,6 +340,8 @@ try:
         check("... and the advice names it", "in parts" in (m.get("advice") or "") and "/list?page=2" in m["advice"], m.get("advice"))
 
         # ---- what a document's reader left out of an archived copy is said, as of a live one
+        same = part('<link rel="next" href="?page=2">', "https://x.test/t?utm_source=letter")
+        check("... a tracking parameter that the next part's address leaves out does not hide it", same == "https://x.test/t?page=2", same)
         g = asked_archive("")
         g.archived_text = lambda url, c, workdir: ("ARCHIVED-BOOK " + EN, "document", "ARCHIVED-BOOK " + EN, "", "20200101000000",
                                                    "archive:wayback", "3 tables cut at 20000 rows")
@@ -383,6 +398,8 @@ try:
                 "Comments (12)": (COPY + "\n\nComments (12)\n\nFooter", 12), "30 commentaires": (COPY + "\n\n30 commentaires\n", 30),
                 "1,204 comments": (COPY + "\n\n1,204 comments\n\n" + thread, 1204), "1 comment": (COPY + "\n\n1 comment\n", 0),
                 "a year": (COPY + "\n\nIn 2024 comments were closed\n", 0), "a time": (COPY + "\n\nComments: 10:30 on Monday\n", 0),
+                "a list of stories": (COPY + "\n\n" + "\n\n".join("Story %d\n\n%d comments" % (n, 40 + n) for n in range(5)), 0),
+                "comments of a word or two": (COPY + "\n\n12 comments\n\n" + "\n\n".join("Nice post" for n in range(12)), 0),
                 "a term": (COPY + "\n\nComments (30 days)\n", 0),
                 "short comments": (COPY + "\n\n12 comments\n\n" + "\n\n".join("Ann%d: Great read, thanks!" % n for n in range(12)), 0),
                 "a number in prose": ("The law drew 900 comments. " + EN, 0), "none": (COPY, 0)}
@@ -478,6 +495,9 @@ try:
         check("... its words are not counted as the page's: the share of the page that the text holds stays small",
               "## The transcript" in r.file("content.md") and (r.manifest["content"].get("cover") or 1) < 0.35,
               str(r.manifest["content"]))
+        r = run_read(ts.url("/teaser"), env={"READ_PAGE_SKIP": "browser"})
+        check("... and a fragment's answer, which shows page.md, has the transcript there", "page.md" in r.out.decode("utf-8", "replace")
+              and "## The transcript" in r.file("page.md") and "kept 3 organs" in r.file("page.md"), r.out[:300].decode("utf-8", "replace"))
         text = got["/news"][1]
         check("... on a page that only has a video in it, at the end of its text",
               text.find("EVENTS-NEAR-YOU") < text.find("## The transcript") < text.find("kept 3 organs"), text[-80:])

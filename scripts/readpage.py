@@ -4730,10 +4730,10 @@ def loading_stub(text):
 def lands_on_root(asked, final):
     """A deep address that a redirect took to the home page of a site: the page asked for may be gone (groq.com/pricing
     went to groq.com/) or have moved (home_instead() tells more). The home page by another name (/index.html, /home,
-    /us/en/) is no such case, nor is a route in the fragment (/#/docs/intro). On 292 addresses of the bench, the corpus
+    /us/en/, docs.foo.com/docs) is no such case. On 292 addresses of the bench, the corpus
     and the campaign none did (30 redirected: moved pages, sign-ins, a locale)."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
-    if not b.netloc or (b.path or "/") != "/" or b.query or re.match(r"!?/.", b.fragment):
+    if not b.netloc or (b.path or "/") != "/" or b.query:
         return False
     path = (a.path or "/").rstrip("/")
     if not path or re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2,4})?){0,2}(/(index|default|home|start|main|welcome|web)(/index)?(\.\w+)?)?$",
@@ -4742,14 +4742,21 @@ def lands_on_root(asked, final):
     # the page asked for that has a host of its own is no page gone: youtube.com/about goes to about.youtube
     name = re.sub(r"[\W_]+", "", urllib.parse.unquote(path.rsplit("/", 1)[-1]).lower())
     was, now_ = ([re.sub(r"[\W_]+", "", h) for h in x.netloc.lower().split(":")[0].split(".")] for x in (a, b))
-    return not (len(name) > 2 and name in now_ and name not in was)
+    alone = re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2})?)?/[^/]+$", path)
+    return not (len(name) > 2 and name in now_ and (alone or name not in was))
+
+
+def root_route(url):
+    """An address of a site's root that names a page by its fragment (`/#/docs/intro`): the browser draws that page,
+    the server's own answer is the home page."""
+    return bool(re.match(r"!?/.", urllib.parse.urlsplit(url or "").fragment))
 
 
 def home_instead(asked, final):
     """A page that is gone: its own site answers with its home page in its place, so the archive's copy may take the home
     page's place. At another host the redirect may be a move (developers.google.com/protocol-buffers went to
     protobuf.dev, a short link goes anywhere): the live text stays, and the advice says what happened."""
-    return lands_on_root(asked, final) and (_bare_host(urllib.parse.urlsplit(asked).netloc)
+    return lands_on_root(asked, final) and not root_route(final) and (_bare_host(urllib.parse.urlsplit(asked).netloc)
                                             == _bare_host(urllib.parse.urlsplit(final).netloc))
 
 
@@ -9704,9 +9711,10 @@ class Background:
             debuglog.exc("background tier", e)
             self.box["e"] = e
 
-    def result(self):
-        # fn ends by the deadline less the tail on its own; this wait never runs past the deadline
-        self.t.join(max(1.0, budget.cap(120, reserve=0)))
+    def result(self, keep_tail=False):
+        # fn ends by the deadline less the tail on its own; this wait never runs past the deadline, and with
+        # `keep_tail` (the read has a text without it) not into the seconds of the pictures and the answer
+        self.t.join(max(1.0, budget.cap(120) if keep_tail else budget.cap(120, reserve=0)))
         if "e" in self.box:
             raise self.box["e"]
         if "v" not in self.box:
@@ -9956,7 +9964,7 @@ def archived_copy_why(text, html, home=None):
         # a site that gives every page one title tells them apart by the heading, and by it alone
         if (title and head and fold(title) == fold(title_of(home[1])) and fold(head) == fold(first_heading(home[1]))
                 or lines and 2 * sum(1 for n in lines if n in live) > len(lines)):
-            return "its copy is the home page too"
+            return "its copy looks like the home page too"
     return ""
 
 
@@ -9965,7 +9973,7 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None):
     engine, page_text, html, visible characters, visible words), "") with the manifest's rows filled, or (None, what the
     archive had instead) - `live`, the text the read has now, stays. One step of a read: it may take 20 s."""
     try:
-        got = early.pop("archive").result() if "archive" in early else archived_text(url, c, workdir)
+        got = early.pop("archive").result(bool(live.strip())) if "archive" in early else archived_text(url, c, workdir)
     except Exception as e:                      # its time ran out, or a copy that breaks a reader: the text at hand stays
         debuglog.exc("archive", e)
         manifest["chain"]["tried"].append("archive:wayback")
@@ -11283,8 +11291,8 @@ def page_transcript(html, text):
             said, kinds = node.get("transcript"), node.get("@type")
             if isinstance(said, str) and any(k in _RECORDINGS for k in (kinds if isinstance(kinds, list) else [kinds])):
                 said = visible_text(said) if re.search(r"</|<br", said) else unescape(said)
-                if words_of(said) >= TRANSCRIPT_WORDS and said not in found:
-                    found.append(said)
+                if len(found) < 20 and words_of(said) >= TRANSCRIPT_WORDS and said not in found:
+                    found.append(said)              # 20: a page made of thousands would cost each a search of the text
     have = " ".join(re.findall(r"\w+", fold(text or "")))
     out = []
     for said in found:
@@ -11397,21 +11405,23 @@ COMMENT_COUNT = re.compile(r"(?i)\b(\d{1,3}(?:[ ,.\u00a0]?\d{3})?)\s{1,3}%s\b|\b
 def comments_missing(text):
     """The number of comments a copy of a page says the page has, when the copy does not hold them (0 when it names
     none or they may be there): below the line that counts them stand fewer than eight words a comment and fewer lines
-    of prose than comments - The New York Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires". The
+    than comments - The New York Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires". The
     count is nearly the whole of its line: "In 2024 comments were closed" is none."""
-    lines = _as_read(text).split("\n")
-    words = [words_of(line) for line in lines]
-    below, prose = sum(words), sum(1 for w in words if w >= 3)
-    for line, w in zip(lines, words):
-        below, prose = below - w, prose - (w >= 3)
-        m = COMMENT_COUNT.search(line) if w and len(line) <= 100 else None
+    lines = [(line, words_of(line)) for line in _as_read(text).split("\n")]
+    lines = [x for x in lines if x[1]]
+    below, counts = sum(w for _line, w in lines), []
+    for k, (line, w) in enumerate(lines):
+        below -= w
+        m = COMMENT_COUNT.search(line) if len(line) <= 100 else None
         if m:
             said = next(g for g in m.groups() if g)
-            n = int(re.sub(r"\D", "", said))
             others = words_of(line[:m.start()] + " " + line[m.end():])
-            if n >= 3 and others <= (0 if re.match(r"(?:19|20)\d\d$", said) else 2) and below < 8 * n and prose < n:
-                return n
-    return 0
+            if others <= (0 if re.match(r"(?:19|20)\d\d$", said) else 2):
+                counts.append((int(re.sub(r"\D", "", said)), below, len(lines) - k - 1))
+    if len(set(n for n, _words, _lines in counts)) != 1:
+        return 0                                    # none, or a list of stories, each with a count of its own
+    n, words, under = counts[0]
+    return n if n >= 3 and words < 8 * n and under < n else 0
 
 
 _NEXT_WORD = re.compile(r"(?i)\brel\s{0,3}=\s{0,3}[\"']?[\w ]{0,40}\bnext\b")
@@ -11457,7 +11467,7 @@ def next_part(html, text, url):
             b = urllib.parse.urlsplit(urllib.parse.urljoin(url, link))
         except ValueError:
             continue
-        if any(ch.isspace() or not ch.isprintable() for ch in link) or b.scheme not in ("http", "https") \
+        if any(ch.isspace() or not ch.isprintable() for ch in link) or b.scheme not in ("https", a.scheme) \
                 or a.netloc.lower() != b.netloc.lower() or own(a.path) != own(b.path):
             continue
         had, has = (urllib.parse.parse_qsl(x.query, keep_blank_values=True) for x in (a, b))
@@ -11465,12 +11475,19 @@ def next_part(html, text, url):
         if new:
             key, value = new[0]
             if len(new) > 1 or not re.match(r"[0-9]{1,7}$", value) or not (
-                    _PART_KEY.match(key) or value == "2" and re.match(r"\w{1,20}$", key) and key not in dict(had)):
+                    _PART_KEY.match(key) or value == "2" and re.match(r"\w{1,12}$", key) and key not in dict(had)):
                 continue
-        if any(not _PART_KEY.match(k) for k, _v in gone) or not new and a.path.rstrip("/") == b.path.rstrip("/"):
+        if any(not _PART_KEY.match(k) and not answer._TRACKING.match(k) for k, _v in gone) or not new and a.path.rstrip("/") == b.path.rstrip("/"):
             continue
         return intl.iri_to_uri(urllib.parse.urlunsplit((b.scheme, b.netloc, b.path, b.query, "")))
     return ""
+
+
+def fitted(said, more, between=""):
+    """An advice with `more` after it where the whole stays under answer.ADVICE_CHARS, else as it was: an address cut
+    short still looks like one."""
+    both = said + (between if said else "") + more
+    return both if len(both) <= answer.ADVICE_CHARS else said
 
 
 def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said):
@@ -11504,8 +11521,7 @@ def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
         ", maybe the part open to everyone alone, often without comments and tables" if paywall else
         ", and such a copy often lacks comments, tables and folded parts")
     step = ": read %s (the archive's copy, maybe older)" % where
-    # whole or not at all: an advice is cut at answer.ADVICE_CHARS, and an address cut short still looks like one
-    return said + (step if nameable and not paywall and len(said + step) <= answer.ADVICE_CHARS else "")
+    return fitted(said, step) if nameable and not paywall else said
 
 
 def google_export(url):
@@ -14211,6 +14227,8 @@ def read(args):
         text = with_transcript(text, html)
         if text is not before:
             spoken_words = split_words(text) - split_words(before)
+            # in page.md too: a fragment's answer shows that file and calls it the whole page
+            page_text = text if page_text is before else with_transcript(page_text, html) if page_text else page_text
             manifest["chain"]["tried"].append("transcript:page")
 
     # ---------------------------------------------------------------- pictures
@@ -14630,13 +14648,6 @@ def read(args):
             or str(manifest["signals"].get("browser_waited") or "").startswith("deadline")):
         manifest["advice"] = ("the page was still loading when the browser's time ran out, so the text may lack what came "
                               "later: --refresh tries again" + ("; " + manifest["advice"] if manifest["advice"] else ""))
-    part = next_part(html, text, f["final"] or url) if manifest["status"] == "ok" and is_page and not local and source in (
-        "http", "browser") else ""
-    if part:
-        in_parts = ((manifest["advice"] + "; " if manifest["advice"] else "")
-                    + "the site gives this page in parts, and this is one of them: the next is " + part)
-        if len(in_parts) <= answer.ADVICE_CHARS:                   # an address cut short still looks like one
-            manifest["advice"] = in_parts
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
                   else "")
     if scans_said:
@@ -14660,17 +14671,19 @@ def read(args):
     if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source
-    if manifest["status"] == "ok" and is_page and text_at == final_url and lands_on_root(url, final_url):
+    if manifest["status"] == "ok" and is_page and text_at == final_url and lands_on_root(url, final_url) \
+            and not (source == "browser" and root_route(final_url)):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
         manifest["signals"]["redirect_root"] = final_url
-        manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
-                              "or moved, and the text is the home page's" % final_url[:160]
-                              + ("; the web archive was asked for the page: " + archive_said if archive_said else
-                                 "" if secret_why or internal_why else
-                                 "; its copy from before may be at https://web.archive.org/web/" + url.split("#")[0]
-                                 if external_allowed and len(url) <= 120 else
-                                 flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive"))
-                              + ("; " + manifest["advice"] if manifest["advice"] else ""))
+        went = ("the address redirected to the site's home page (%s): the page asked for may be gone or moved, and the text "
+                "is the home page's" % final_url[:160])
+        if archive_said:
+            went += "; the web archive was asked for the page: " + archive_said
+        elif external_allowed and not secret_why and not internal_why:
+            went = fitted(went, "; an older copy of it may be at https://web.archive.org/web/%s (the web archive)" % url.split("#")[0])
+        elif not secret_why:
+            went += flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive")
+        manifest["advice"] = went + ("; " + manifest["advice"] if manifest["advice"] else "")
     if video_advice:
         # why the video gave no subtitles comes first: what follows is only what its page says
         manifest["advice"] = video_advice + ("; " + manifest["advice"] if manifest["advice"] else "")
@@ -14681,6 +14694,12 @@ def read(args):
         manifest["advice"] = ("this is the page as its site serves it; %s, a public service that reads this site, "
                               "was not asked: --allow-external asks it, for a public page" % reader_left
                               + ("; " + manifest["advice"] if manifest["advice"] else ""))
+    if manifest["status"] == "ok" and is_page and not local and source in ("http", "browser"):
+        # last of all: the lines above go before it, and its address has to come whole
+        part = next_part(html, text, f["final"] or url)
+        if part:
+            manifest["advice"] = fitted(fitted(manifest["advice"] or "", "the site gives this page in parts, and this is one "
+                                               "of them", "; "), ": the next is " + part)
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
