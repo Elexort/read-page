@@ -8,15 +8,51 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
-- **The versions**, named here alone. **0.5.5** is out (2026-12-28). `kept-cookies` is taken up first. **0.5.6** is what
-  was planned for 0.5.5 before: `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`, a narrow
-  version by the developer's cut of 2026-12-06, with `goose-limits` beside them. They put it on hold on 2026-12-10: it
-  goes on when they take it up and answer what its items mark as open with them. **0.5.7** is the other defects of
-  extraction: the six items from `main-text-choice` to `arxiv-html-pass`, each change measured on the saved pages
-  (`tools/measure.py`) before it is adopted.
+- **The versions**, named here alone. **0.5.5** is out (2026-12-28). **What is taken up now**, by the developer's word of
+  2026-12-29: `page-text` before all else, `caller-size` and `office-fidelity` beside it; the number of their version is
+  named with the developer before it goes out. `kept-cookies` comes after them, or goes with them. What was planned for
+  0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
+  `pick-rule-and-small-fixes`, with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on
+  when they take it up and answer what its items mark as open with them. The six items from `main-text-choice` to
+  `arxiv-html-pass` are the other defects of extraction, each change measured on the saved pages (`tools/measure.py`)
+  before it is adopted: `page-text` is expected to settle a part of them, and when it reports they are gone through anew.
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
+
+## page-text
+
+The text that the skill makes of a web page: first not worse than the best other tool's before independent judges, then
+better, in what is really better and not merely different (the developer, 2026-12-29). Four parameters, each with its
+value before and after a change: whom blind judges choose on random pages of real research; pages that lost something of
+weight; pages buried in menus; pages where it is unclear what belongs to what. No change without one of them named
+beforehand, and one that does not move its parameter is taken out again.
+- **Now**: a trial outside the project finds out which changes move them and how large each is. The idea it starts from:
+  the extractor tells only where the article begins and ends, and everything between the two stays, in the place of a
+  pick among several texts and of putting dropped blocks back. Its report and the figures: the developer's notes.
+- **Then** the list of changes goes to the developer, and what they approve is built here.
+- It overlaps `main-text-choice`, `headline-and-date`, `converter-structure`, `lost-links-and-figures`,
+  `words-and-code-form`, `dropped-content` and `pictures-and-embeds`.
+
+## caller-size
+
+One answer holds as much as the program that called the skill passes on to its model, not what the tightest of all
+programs does. Decided by the developer on 2026-12-29: one file about the calling programs, a table on top (how each is
+recognised, its limits, checked when and how), the recognising below it; every program known has its row, one with the
+default size too; a page that fits into the limit comes whole, a longer one as a moderate first piece with the outline
+and then in the largest pieces; `--chars` is advised to an unknown program alone, which keeps today's size. The limits
+are measured by real runs where what is known is old or thin, and checked again before each version.
+- Goes with it: the size asked for by `--chars` is counted in characters where Claude Code's limit is 30 000 bytes, so an
+  answer asked at that limit goes to a file and the model sees 2 KB of it.
+- The task: `work/caller-size/brief.md`; what was found out about the programs: `harness-limits/report.md` beside it.
+
+## office-fidelity
+
+What a Word, Excel or PowerPoint file holds beside its words comes through: numbers as the sheet shows them, table rows
+that are not cut inside a cell, links' addresses, notes at their place, charts, headings and lists, and a word on what is
+hidden, commented or not read. Measured on 114 files, with a prototype of the mends; three portions of it approved by
+the developer on 2026-12-29. The task: `work/office-fidelity/brief.md`. The form of a table is not touched
+(`table-form`).
 
 ## kept-cookies
 
@@ -205,10 +241,9 @@ defects with their pages: `work/converter-structure/defects.md`.
 ## lost-links-and-figures
 
 File links, pictures' words and a workbook's numbers that a page has and the answer loses.
-- **A workbook** (`_sheet_plan()`, `_xlsx_lines()`): a sheet no user can show (`veryHidden`) goes to `page.md` under a
-  `[sheet · hidden]` marker, not into the text (BIS's FX tables: 1.79 MB of an add-in's XML after 55 KB of tables); a
-  number keeps at most 15 significant digits, as Excel shows it (`2033.2997174419995`); the header names the
-  converter.
+- **A workbook's sheet that no user can show** (`veryHidden`) goes to `page.md` under a `[sheet · hidden]` marker, not
+  into the text (BIS's FX tables: 1.79 MB of an add-in's XML after 55 KB of tables); the header names the converter. How
+  hidden sheets are told and numbers shown is done in `office-fidelity`.
 - **A link to a file classed as a button** is dropped by defuddle (`btn-`): ONS's consumer price inflation dataset has
   no XLSX link under "Latest version". Give it to defuddle without the class, or let the block rule put back a file
   link the text lacks.
@@ -421,6 +456,13 @@ A PDF's or a sheet's tables, headings and reading order.
   "the last 10 of 101" on the 100 players of ratings.fide.com and chess.com (`answer.table_tails()`).
 - Idea: other table engines on the 111 tables with known cells (`docs/documents.md`).
 - Judged by the rows that come out right on the tables of `docs/documents.md`, and by those pages of `docs/sites.md`.
+
+## old-office-formats
+
+Word, Excel and PowerPoint files of 1997-2003 (.doc, .xls, .ppt) are read; until then the answer only names them. A
+version of its own (the developer, 2026-12-29). A prototype read the words of 18 files of 18 in about 250 lines and one
+small library for .xls (`xlrd`); the risk is in parsing untrusted binary files: every offset bounded, a child process
+with limits. The measurement: `work/office-fidelity/`.
 
 ## video-second-call
 

@@ -18,19 +18,25 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 
 ## What is in work
 
-- **The project goes on**: the developer's decision of 2026-12-29. Its readers of documents stay as they are; the answer's
-  lines too. What is being found out now is where the skill does worse than it could, how much would have to change and what
-  gain each change gives; no change is begun before its parameter, today's value and its aim are named and agreed with the
-  developer. The measurements are in the developer's `local/` (the lead's private notes say who does what), the trial
-  comparison with other tools in `work/site-registry/measure/`.
+The project goes on: the developer's decision of 2026-12-29. No change is begun before its parameter, today's value and
+its aim are named; what is plainly worse than elsewhere is proved by a measurement, agreed with the developer and mended.
+
+- **`page-text`**, before all else: a trial outside the project finds which changes make the text of a page better before
+  blind judges, and how large each is. Then its list goes to the developer. Beside it a comparison of agents' answers to
+  52 questions about real pages is being read for where the skill did worse. Both are in the developer's `local/`; who
+  does what is in the lead's private notes.
+- **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. The lead owes it the
+  size of a long page's first piece, which the comparison above measures.
+- **`office-fidelity`**, portions A to C: a worker (Opus) on the branch `office-fidelity`, task
+  `work/office-fidelity/brief.md`.
 
 ## What is next
 
-1. A list of changes for the developer, each with its parameter, its value now, its aim, the amount of work and the gain;
-   work starts on what they approve.
-2. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
-   `work/kept-cookies/next-page/brief.md`), then the version it goes out with is named with the developer. What was planned
-   for 0.5.5 before is 0.5.6 and stays on hold until they take it up (`ROADMAP.md`, The versions).
+1. The report of the trial: the changes that `page-text` needs go to the developer for approval.
+2. Accepting the two branches: merge into `dev` one after the other, the suites after each.
+3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
+   `work/kept-cookies/next-page/brief.md`).
+4. The version all this goes out with is named with the developer.
 
 ## Waits for the developer
 
