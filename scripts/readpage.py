@@ -8845,7 +8845,7 @@ def mupdf_said(event="pdf.mupdf"):
         said = pymupdf.TOOLS.mupdf_warnings()
     except Exception:                                         # noqa: BLE001  (no PyMuPDF, or one without the store)
         return
-    if said:
+    if spoken:
         trace(event, said=" | ".join(said.splitlines())[:300])
 
 
@@ -11185,6 +11185,79 @@ def _ld_nodes(x, depth=0):
         for v in x.values():
             if isinstance(v, (dict, list)):
                 yield from _ld_nodes(v, depth + 1)
+
+
+TRANSCRIPT_HEADING = "## The transcript, from the page's own data"
+TRANSCRIPT_WORDS = 40          # fewer are a caption or a line of credits
+_RECORDINGS = ("VideoObject", "AudioObject", "PodcastEpisode", "Clip")
+
+
+def page_transcript(html, text):
+    """What is said in the video or the recording a page is about, where the page's data for search engines holds it
+    (schema.org's `transcript` of a VideoObject and its kin) and its text does not, as a section of the text; ""
+    otherwise. A TED talk's page shows its transcript behind a button, so no extractor had it, and it is all there in
+    the first answer: no yt-dlp, no request more. A rule of the format, not of the site; of 3 346 saved pages one, TED's,
+    has it, and 50 have a VideoObject without one."""
+    if '"transcript"' not in (html or ""):
+        return ""
+    found = []
+    for blob in _LD_JSON.findall(html[:PAYWALL_SCAN]):
+        if '"transcript"' not in blob:
+            continue
+        try:
+            data = json.loads(blob.strip().strip("\ufeff"), strict=False)
+        except ValueError as e:
+            debuglog.exc("transcript: json", e)
+            continue
+        for node in _ld_nodes(data):
+            said, kinds = node.get("transcript"), node.get("@type")
+            if isinstance(said, str) and any(k in _RECORDINGS for k in (kinds if isinstance(kinds, list) else [kinds])):
+                said = visible_text(said) if re.search(r"</|<br", said) else unescape(said)
+                if words_of(said) >= TRANSCRIPT_WORDS and said not in found:
+                    found.append(said)
+    have = " ".join(re.findall(r"\w+", fold(text or "")))
+    out = []
+    for said in found:
+        words = re.findall(r"\w+", fold(said))
+        # a page that shows it: three places of it, eight words each, looked for in the text
+        places = [" ".join(words[len(words) * k // 4:][:8]) for k in (1, 2, 3)]
+        if sum(1 for p in places if p in have) < 2:
+            out.append(said_in_paragraphs(said))
+    return "\n\n".join([TRANSCRIPT_HEADING] + out) if out else ""
+
+
+_OG_VIDEO = re.compile(r"(?i)<meta\b[^>]{0,200}\bog:type[\"'][^>]{0,80}\bcontent\s*=\s*[\"']video\b")
+
+
+def with_transcript(text, html):
+    """The text with what is said in its page's video (page_transcript), or as it was. On the video's own page (its
+    og:type) after the first paragraph of prose near the top - the title, who speaks and what about stand above it, the
+    events and other talks below, under a heading -, so that a first answer shows it; on any other page at the end."""
+    spoken = page_transcript(html, text)
+    if not spoken:
+        return text
+    if _OG_VIDEO.search(html[:300000]):
+        at = 0
+        for block in re.split(r"(\n{2,})", text[:3000])[:-1]:       # the last may go on past the cut
+            at += len(block)
+            if words_of(_as_read(block)) >= 20 and not block.lstrip().startswith(("#", "|", "-", "*", ">", "`")):
+                return "%s\n\n%s\n\n## The rest of the page\n\n%s" % (text[:at].rstrip(), spoken, text[at:].lstrip())
+    return text.rstrip() + "\n\n" + spoken
+
+
+def said_in_paragraphs(said, size=500):
+    """A transcript in paragraphs: its own lines where it has them, else broken at the ends of sentences, for it comes
+    as one line of the whole talk."""
+    out = []
+    for line in (x.strip() for x in said.splitlines()):
+        part = ""
+        for piece in re.split(r"(?<=[.!?\u2026\u3002\uff01\uff1f])\s+", line) if len(line) > 2 * size else [line]:
+            part = (part + " " + piece).strip()
+            if len(part) >= size:
+                out.append(part)
+                part = ""
+        out.append(part)
+    return "\n\n".join(x for x in out if x)
 
 
 # never by a class name (paywall, meteredContent, piano): free pages carry them too
@@ -13642,7 +13715,7 @@ def read(args):
     static_shell = bool(html and STATIC_SHELL.search(html[:200000]))
     has_scripts = bool(html and re.search(r"(?i)<script\b", html))
     thin_app = bool(html and is_page and has_scripts and len(text) >= 400 and word_count < THIN_APP_WORDS
-                    and shipped_state(html) >= THIN_APP_STATE)
+                    and shipped_state(html) >= THIN_APP_STATE and not page_transcript(html, text))
     loading_http = bool(html and is_page and loading_stub(text))   # its scripts fetch the content: the browser's turn
     weak_http = bool(html and not network_fail and not f.get("partial") and (
         static_shell or len(text) < 400 or thin_app or loading_http
@@ -13965,6 +14038,13 @@ def read(args):
             manifest["chain"]["tried"].append("noscript:-%d" % notes_cut["blocks"])
         if notes and page_text and page_text is not text:
             page_text = noscript_notes(page_text, html, notes)[0]
+
+    # ---------------------------------------------------------------- what is said in the page's video
+    if html and text and source in ("http", "browser", "archive"):
+        before = text
+        text = with_transcript(text, html)
+        if text is not before:
+            manifest["chain"]["tried"].append("transcript:page")
 
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture

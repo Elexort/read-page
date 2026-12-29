@@ -16,8 +16,14 @@ runs beside them, for the cover or, with no transcript, for the page.
 - yt-dlp's own update: `ownenv.refresh_ytdlp()` starts it apart from the read; `envsetup.ytdlp_update()`, which
   `--setup` runs too, installs it.
 
+- A page of any other site that holds the transcript in its JSON-LD: `with_transcript()`, from the page as it came, with
+  no yt-dlp and no request more. So TED is no row of `VIDEO_URL`: yt-dlp takes 5-10 s for a talk (its captions come in
+  fragments), and the page holds the same words, in the language asked for (`?language=ru`).
+
 ## What is not done
 
+- No try of yt-dlp on every page that may hold a video (2026-12-29): a try that finds nothing takes 4-10 s, and of eight
+  more sites tried by hand two gave subtitles, Microsoft Learn's shows and PeerTube.
 - Not local speech recognition: where a platform has an automatic track, Whisper small is no better than it, and it
   would add hundreds of MB to `--setup` and much CPU time to a read (`ROADMAP.md`, parked-ideas).
 - Not OCR of a video's frames: it takes the video's bytes and gives a few dozen slide words, about half of them noise.

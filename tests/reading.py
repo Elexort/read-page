@@ -321,6 +321,45 @@ try:
     finally:
         hs.close()
 
+    # ------------------------------------------------ a transcript that the page holds in its own data
+    # a TED talk's page shows it behind a button: no extractor had it, and it is in the page's JSON-LD (schema.org)
+    SAID = " ".join("In year %d the lab kept %d organs alive for %d hours, and we asked what they could tell us."
+                    % (2000 + n, 3 * n, 7 * n) for n in range(1, 40))
+    ABOUT = "A biomedical inventor builds a new kind of lab, revives donated organs in it and tests new medicine on them, not on mice or people."
+
+    def talk(og="video.other", said_=SAID, kind="VideoObject", shown="", state=""):
+        ld = json.dumps({"@context": "https://schema.org", "@type": kind, "name": "The talk", "transcript": said_})
+        return ("<!doctype html><html><head><title>The talk</title><meta property=\"og:type\" content=\"%s\">"
+                "<script type=\"application/ld+json\">%s</script></head><body><main><h1>The talk</h1><p>A Speaker</p><p>%s</p>"
+                "%s<p>EVENTS-NEAR-YOU %s</p></main>%s</body></html>" % (og, ld, ABOUT, shown, EN[:900], state)).encode()
+
+    ts = serve({"/talk": (200, H, talk()), "/news": (200, H, talk("article")),
+                "/shown": (200, H, talk(shown="<p>%s</p>" % SAID)), "/short": (200, H, talk(said_="Music and applause.")),
+                "/broken": (200, H, talk().replace(b'"transcript": ', b'"transcript" ')),
+                "/thing": (200, H, talk(kind="Product"))})
+    try:
+        r = run_read(ts.url("/talk"), "--json", env={"READ_PAGE_SKIP": "browser"})
+        text = r.file("content.md")
+        order = [text.find(x) for x in ("tests new medicine", "## The transcript", "kept 3 organs", "kept 117 organs",
+                                        "## The rest of the page", "EVENTS-NEAR-YOU")]
+        check("a video's page whose data holds the transcript is read with it, below what the video is about",
+              -1 not in order and order == sorted(order) and "transcript:page" in r.manifest["chain"]["tried"], str(order))
+        check("... in paragraphs, not one line of the whole talk",
+              max(len(ln) for ln in text.split("\n")) < 1000, "%d" % max(len(ln) for ln in text.split("\n")))
+        got = {}
+        for path in ("/news", "/shown", "/short", "/broken", "/thing"):
+            r = run_read(ts.url(path), "--json", env={"READ_PAGE_SKIP": "browser"})
+            got[path] = (r.manifest.get("status"), r.file("content.md"))
+        text = got["/news"][1]
+        check("... on a page that only has a video in it, at the end of its text",
+              text.find("EVENTS-NEAR-YOU") < text.find("## The transcript") < text.find("kept 3 organs"), text[-80:])
+        check("... none where the page shows it already, where it is a few words, where the data do not parse, or of a thing "
+              "that is no recording", all(got[k][0] == "ok" and "## The transcript" not in got[k][1]
+                                          for k in ("/shown", "/short", "/broken", "/thing"))
+              and got["/shown"][1].count("kept 3 organs") == 1, str([k for k in got if "## The transcript" in got[k][1]]))
+    finally:
+        ts.close()
+
     # ------------------------------------------------ a video site's ordinary page is a page
     mod3 = module()
     pats = {"https://www.youtube.com/watch?v=dQw4w9WgXcQ": True, "https://youtu.be/dQw4w9WgXcQ": True,

@@ -183,6 +183,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `youtube.com/watch?v=l8KftVPS0C4` | automatic captions with misheard figures; the description, the recipe, in no file | `subtitles …, automatic: numbers and names may be misheard`; `page.md` ends with the description | read right | 0.5.4 |
 | `youtube.com/watch?v=PZu6LyiZVbM` | `subtitles en-US` of unknown origin; no channel, no date | `video:yt-dlp · by "Roofili Pizza", 2026-03-14 · subtitles en-US: the video's own, not speech recognition` | read right | 0.5.4 |
 | `youtube.com/watch?v=AeQkLAXuUXA`, `?v=VGZ7PUivHXg` | an English tutorial read from its Arabic dub's track, called "the video's own" | `by "…"`, the date, `subtitles en, automatic`, the English words; the read under 20 s once only the chosen tracks are asked | not yet | 0.5.4 |
+| a TED talk (question v3) | `ok`, the page's text: what the talk is about, no word of the talk | the whole talk under `## The transcript, from the page's own data`, in the first answer, in about 2 s | read right | dev |
 | `youtube.com/watch?v=v4AQSL3dHOs` | a private video's advice joined "Private video" to a stale-cookie step | no cookie step where the site says the video is private | not yet | 0.5.4 |
 
 ## The answer: its header, advice, pictures and continuation

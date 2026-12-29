@@ -29,6 +29,7 @@ What each version brought, a few lines each. The story of every change is in the
   address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
 - A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
 - A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
+- A page whose own data hold the transcript of its video, as a TED talk's do, is read with it.
 - A page that is a captcha alone is `blocked`, in whatever language its words are: Reddit's "Prove your humanity" was `ok`.
 - A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
   with an error on it.
