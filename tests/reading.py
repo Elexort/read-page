@@ -355,11 +355,17 @@ try:
                           "/p401": (401, H, page("Example", "Welcome back.").encode()),
                           "/form": (200, H, page("Example", "<form><input name=u><input type='password' name=p></form>Hello.").encode()),
                           "/bare-wall": (403, H, page("Connection test", BARE, MARK).encode()),
+                          "/p401-wall": (401, dict(H, **{"cf-mitigated": "challenge"}), b"<title>Just a moment...</title>"),
                           "/refused-whole": (403, H, page("Harbour", BARE).encode()),
                           "/gone-marked": (404, H, page("Lost", "Nope.", MARK).encode()),
                           "/not-found-js": (200, H, page("Not Found", "Nothing.", "<script src='/a.js'></script>").encode())})
+        PLAIN = FORM.replace("# Log in to Example", "# Example").replace("Email address", "Log in to your account\n\nEmail address")
         own = "# Ann Lee\n\n" + "We plan for families, farms and small firms in three towns. " * 7 + "\n\nSign in to see your account."
         wants = {"/members": (FORM, "login_required"), "/p401": (FORM, "login_required"), "/p401?own": (own, "ok"),
+                 "/form?plain": (PLAIN, "login_required"), "/p401?plain": (PLAIN, "login_required"),
+                 "/members?plain": (PLAIN, "login_required"),
+                 "/form?de": ("# Kundenlogin\n\nWillkommen im Portal der Stadtwerke.\n\nBenutzername\n\nWeiter", "login_required"),
+                 "/p401?sign": (own.replace("Ann Lee", "Sign installation in Oslo"), "ok"),
                  "/form": (FORM, "login_required"), "/form?own": (own, "ok"),
                  "/p401?menu": ("[Home](https://x.test/) [Log in](https://x.test/l)\n\n" + own, "ok"),
                  "/p401?design": (own.replace("Ann Lee", "Design in Norway"), "ok"),
@@ -374,6 +380,16 @@ try:
                 wrong.append("%s: %s, %s" % (path, m.get("status"), (m.get("signals") or {}).get("status_reason")))
         check("a reader's copy that is the sign-in page or the wall this machine was given is told; a page of its own is ok", not wrong,
               "; ".join(wrong))
+        ZH = "正在检测网络连接，请不要关闭页面。检测后自动跳转"
+        hs.routes["/wall-zh"] = (403, H, page("连接检测", ZH, MARK).encode())
+        g = drawn(asked_archive("", ("# 连接检测\n\n%s\n\n[首页](https://x.test/%s)" % (ZH, "a" * 300), "reader:jina", 200, "")), "")
+        m, text = inproc(g, [hs.url("/wall-zh"), "--allow-external"])
+        check("... a wall of three clauses in a script without spaces too", m.get("status") == "blocked", "%s | %s" % (
+            m.get("status"), (m.get("signals") or {}).get("status_reason")))
+        g = drawn(asked_archive("", (FORM, "reader:jina", 200, "")), page("The shop", "LIVE-SHORT open Monday to Friday nine to five."))
+        m, text = inproc(g, [hs.url("/p401-wall"), "--allow-external"])
+        check("... and a reader's sign-in form takes no place of the few words behind a wall that the browser passed",
+              m.get("status") == "ok" and "LIVE-SHORT" in text, "%s | %r" % (m.get("status"), text[:80]))
         g = asked_archive(page("Harbour", BARE), ("# Harbour\n\n" + BARE + "\n\nLast changed in May by the harbour master.",
                                                   "reader:jina", 200, ""))
         m, text = inproc(drawn(g, ""), [hs.url("/wall-404"), "--allow-external", "--refresh"])

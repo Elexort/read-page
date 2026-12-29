@@ -9583,14 +9583,16 @@ def signin_copy(text, url):
 
 def copy_login(text, sent):
     """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in (`sent`: a
-    401, a redirect to its sign-in page, a password field), a short copy with a heading of sign-in words on top is that
-    page: "Log in to Example" over a form's labels has no sentence that login_state knows. A copy without one is the
-    page the reader was let into, a "Log in" of its menu or not."""
+    401, a redirect to its sign-in page, a password field), a short copy with a heading of sign-in words on top, or with
+    such words beside a password's label, is that page: "Log in to Example" over a form's labels has no sentence that
+    login_state knows. A copy without them is the page the reader was let into, a "Log in" of its menu or not."""
     state, why = login_state("", text, 200, "", "")
     if state in ("strong", "medium") or not sent or login_words(text) >= LOGIN_FORM_WORDS:
         return state, why
-    if _LOGIN_HINT_WORDS.search(fold(text_page(text)[0])) or signin_heading(without_links(text)):
-        return "medium", "the site asks this machine to sign in, and the public reader's copy begins with it"
+    low = fold(_as_read(text))
+    if (_LOGIN_HINT_WORDS.search(fold(text_page(text)[0])) or signin_heading(without_links(text))
+            or _PASSWORD_LABEL.search(low) and _LOGIN_HINT_WORDS.search(low)):
+        return "medium", "the site asks this machine to sign in, and so does the public reader's copy"
     return state, why
 
 
@@ -9598,10 +9600,10 @@ def same_wall(text, html):
     """Why a public reader's copy is the wall that this machine was given, `html` ("" when it is not): a short text most
     of whose words, links aside, are that page's. A wall in words that no list has is told by it. Only for a page known
     as a wall: a 403 may carry the page itself, or the site's menus."""
-    words = set(re.findall(r"\w{3,}", fold(without_links(text))))
+    words = set(w for w in _name_words(without_links(text)) if len(w) > 2 or ord(w[0]) > 0x2E7F)
     if len(words) < 5 or words_of(text) >= 300:
         return ""
-    held = words & set(re.findall(r"\w{3,}", fold(visible_text(html or ""))))
+    held = words & _name_words(visible_text(html or ""))
     return "the public reader's copy is the page that refused this machine" if len(held) >= 0.7 * len(words) else ""
 
 
@@ -11457,8 +11459,16 @@ LOGIN_HINTS = (
 )
 _LOGIN_PHRASES = tuple(fold(p) for p in LOGIN_PHRASES)
 _LOGIN_HINTS = tuple(fold(p) for p in LOGIN_HINTS)
-# the same at a word's beginning ("Design in Norway" holds "sign in"); a script without case may have no spaces
-_LOGIN_HINT_WORDS = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(p) for p in _LOGIN_HINTS))
+# the same at a word's beginning ("Design in Norway" holds "sign in"), the English ones to its end ("Sign installation");
+# not "login", which ends a compound ("Kundenlogin"), nor a script without case, which may have no spaces
+_LOGIN_HINT_WORDS = re.compile("|".join(
+    (r"(?<!\w)" if p[0].upper() != p[0] and p != "login" else "") + re.escape(p)
+    + (r"(?!\w)" if p in ("sign in", "log in", "sign up", "log into") else "") for p in _LOGIN_HINTS))
+# the label of a password's field, one language by one
+_PASSWORD_LABEL = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(fold(p)) for p in (
+    "password", "passwort", "kennwort", "mot de passe", "contraseña", "senha", "palavra-passe", "wachtwoord", "hasło",
+    "hasła", "heslo", "şifre", "lösenord", "adgangskode", "passord", "salasana", "пароль", "パスワード", "密码", "密碼",
+    "비밀번호", "كلمة المرور", "كلمة السر", "पासवर्ड", "kata sandi", "mật khẩu")))
 PASSWORD = re.compile(r"(?is)<input[^>]+type\s*=\s*[\"']?password")
 
 
@@ -11783,7 +11793,7 @@ def fitted(said, more, before=""):
     return both if len(both) + (len(before) + 2 if before else 0) <= answer.ADVICE_CHARS else said
 
 
-def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said):
+def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said, gone_code=None):
     """Why a read's text is a public reader's copy and not the page's own answer, for the advice; "" when nothing kept
     this machine out (--force-external)."""
     if network_fail:
@@ -11794,6 +11804,8 @@ def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive
         return "the address goes to the site's home page" + ("; the web archive was asked: " + archive_said if archive_said else "")
     if gate_why:
         return "the site answers this machine with its consent page"
+    if gone_code and not refused:
+        return "the server answered HTTP %s" % gone_code
     return "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "") if refused else ""
 
 
@@ -14436,6 +14448,8 @@ def read(args):
             # the reader was sent to the site's sign-in page: the text only where this machine has none of its own, or a
             # wall's words. Instagram's "Post isn't available" says more than its sign-in form
             ext, signin_why = "", ""
+        elif ext and passed and words_of(text) >= 5 and copy_login(ext, True)[0] == "medium":
+            ext = ""                # the browser was let in and the reader was not: the page's few words stay
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
             # now. 404/410 there confirms the archive is all there is, and we say so.
@@ -14983,7 +14997,7 @@ def read(args):
     elif manifest["status"] == "ok" and source == "reader":
         manifest["advice"] = reader_copy_said(
             text, engine, copy_why(f, network_fail, server_down, gate_why and not passed, blocked_http and not passed,
-                                   went_home, archive_said),
+                                   went_home, archive_said, gone_code),
             url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
             video_advice or "")
     elif manifest["signals"].get("paywall") and fragment:
