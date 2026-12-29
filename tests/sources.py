@@ -235,7 +235,7 @@ class Api(http.server.BaseHTTPRequestHandler):
             if q.get("cursor"):
                 return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_POST], "replies": [],
                                          "cursor": {"bottom": "page four"}})
-            return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_SECOND, FX_FIRST, FX_POST],
+            return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_SECOND, FX_FIRST, FX_POST, FX_NEXT],
                                      "replies": FX_REPLIES, "cursor": {"bottom": "page two"}})
         if name == "pm":
             if q.get("id") == ["999"]:
@@ -320,10 +320,11 @@ def fx(iid, handle, text, at, to=None, **more):
 FX_FIRST = fx("18", "jack", "FX-FIRST of the thread", 1142974000)
 FX_SECOND = fx("19", "jack", "FX-SECOND of the thread", 1142974100, to=FX_FIRST)
 FX_POST = fx("20", "jack", "FX-TWEET-TEXT just setting up my twttr", 1142974214, to=FX_SECOND, likes=300000, reposts=120000,
-             replies=5, media={"photos": []},
+             replies=6, media={"photos": []},
              quote=fx("7", "biz", "FX-QUOTE first line\nsecond line", 1142970000),
              poll={"total_votes": 10, "choices": [{"label": "FX-YES", "count": 7, "percentage": 70},
                                                   {"label": "No", "count": 3, "percentage": 30}]})
+FX_NEXT = fx("201", "jack", "FX-NEXT of the thread", 1142974214, to=FX_POST)
 FX_REPLIES = [fx("21", "ann", "@jack FX-REPLY-ONE\n# not a heading", 1142974215, to=FX_POST, likes=16, replies=1),
               fx("22", "bob", "@ann FX-REPLY-TWO", 1142974216, to={"id": "21", "author": {"screen_name": "ann"}}),
               fx("23", "eve", "FX-REPLY-THREE", 1142974217, to=FX_POST, replies=198,
@@ -707,28 +708,29 @@ try:
     check("X through fxtwitter: the post first, with its author, date, poll and the post it quotes",
           eng == "reader:fxtwitter" and md.startswith("**Jack (@jack)** · 2006-03-21 20:50 · reply to #2 @jack\n\nFX-TWEET-TEXT")
           and "- FX-YES: 70%" in md and "> **Biz (@biz)** · 2006-03-21 19:40\n> FX-QUOTE first line\n> second line" in md
-          and "300000 likes · 120000 reposts · 5 replies" in md, "%s %r" % (eng, md[:500]))
+          and "300000 likes · 120000 reposts · 6 replies" in md, "%s %r" % (eng, md[:500]))
     check("... the thread before it, in its order",
           -1 < md.find("300000 likes") < md.find("**#1 Jack (@jack)** · 2006-03-21 20:46\nFX-FIRST")
           < md.find("**#2 Jack (@jack)** · 2006-03-21 20:48 · reply to #1 @jack\nFX-SECOND") < md.find("FX-REPLY-ONE"), repr(md))
     check("... the replies with their authors, dates and whom they answer, page after page; how many of how many",
-          "## Replies: 3 of the 5 that X counts; the service gives no more" in md
-          and "**#3 Ann (@ann)** · 2006-03-21 20:50 · 16 likes · reply to the post\n@jack FX-REPLY-ONE\n\\# not a heading" in md
-          and "**#4 Bob (@bob)** · 2006-03-21 20:50 · reply to #3 @ann\n@ann FX-REPLY-TWO" in md
+          "## Replies: 4 of the 6 that X counts and 1 answer to them; the service gives no more" in md
+          and "**#3 Jack (@jack)** · 2006-03-21 20:50 · reply to the post\nFX-NEXT" in md
+          and "**#4 Ann (@ann)** · 2006-03-21 20:50 · 16 likes · reply to the post\n@jack FX-REPLY-ONE\n\\# not a heading" in md
+          and "**#5 Bob (@bob)** · 2006-03-21 20:50 · reply to #4 @ann\n@ann FX-REPLY-TWO" in md
           and "198 replies, at https://x.com/eve/status/23 · reply to the post" in md and "FX-REPLY-FOUR" in md, repr(md[-900:]))
     check("... a name that imitates the answer's own line does not take its message's line away",
-          not mod.answer.frame_lines(md) and "**#5 a name that imitates this skill's lines**" in md, repr(md[-500:]))
+          not mod.answer.frame_lines(md) and "**#6 a name that imitates this skill's lines**" in md, repr(md[-500:]))
     check("fxtwitter learns only the post number",
           asked == ["/fx/2/conversation/20", "/fx/2/conversation/20?cursor=page%20two",
                     "/fx/2/conversation/20?cursor=page%20three"], str(asked))
     Api.mode, told = {"fx": "slow"}, {}
     md = (sa.read("https://x.com/jack/status/20", 1, 2, told) or ("",))[0]
     check("... a next page that does not come in time costs only itself",
-          told.get("partial") is True and "FX-REPLY-THREE" in md and "2 of the 5 that X counts; the rest did not come" in md, repr(md[-600:]))
+          told.get("partial") is True and "FX-REPLY-THREE" in md and "3 of the 6 that X counts and 1 answer to them; the rest did not come" in md, repr(md[-600:]))
     Api.mode = {"fx": "no conversation"}
     md = (sa.read("https://x.com/jack/status/20", 10) or ("",))[0]
     check("... the conversation fails: the post alone, and that no reply came is said",
-          "FX-TWEET-TEXT" in md and "## Replies: 0 of the 5 that X counts; the rest did not come" in md, repr(md[-300:]))
+          "FX-TWEET-TEXT" in md and "## Replies: 0 of the 6 that X counts; the rest did not come" in md, repr(md[-300:]))
     Api.mode = {}
     # PubMed's page answers "Cookies must be enabled" to a client without its script's cookie
     # (2026-11-20); NCBI's own E-utilities have the record

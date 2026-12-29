@@ -544,8 +544,11 @@ def x_post(m, deadline):
 
 
 def _x_replies(pages):
-    out = {}
-    for d in list(pages):
+    """The replies of every page, each once; before them the author's own posts that go on from this one, which the
+    service has in `thread`, a tweet's number growing with time."""
+    out, iid = {}, int(pages[0]["status"]["id"])
+    later = [x for x in pages[0].get("thread") or [] if int(x.get("id") or 0) > iid]
+    for d in [{"replies": later}] + list(pages):
         for x in d.get("replies") or []:
             if x.get("id") and x.get("type") != "tombstone":
                 out.setdefault(x["id"], x)
@@ -562,7 +565,7 @@ def _x_text(pages, why):
     tw = pages[0]["status"]
     iid = tw["id"]
     replies = _x_replies(pages)
-    before = sorted((x for x in pages[0].get("thread") or [] if x.get("id") and x["id"] != iid), key=lambda x: int(x["id"]))
+    before = sorted((x for x in pages[0].get("thread") or [] if x.get("id") and int(x["id"]) < int(iid)), key=lambda x: int(x["id"]))
     known = {x["id"] for x in before + replies}
     answered = {(x.get("replying_to") or {}).get("status") for x in replies}
 
@@ -590,7 +593,10 @@ def _x_text(pages, why):
         out += ["## The thread before this post: %s" % threads.count(len(before), 0, "post", "posts"), "",
                 "\n\n".join(thread[:len(before)]), ""]
     if replies or total:
-        out += ["## Replies: %s" % (direct if direct >= total else "%d of the %d that X counts; %s" % (direct, total, why)), "",
+        under = threads.count(len(replies) - direct, 0, "answer", "answers")
+        out += ["## Replies: %d%s%s" % (direct, "" if direct >= total else " of the %d that X counts" % total,
+                                        " and %s to them" % under if len(replies) > direct else "")
+                + ("" if direct >= total else "; " + why), "",
                 "\n\n".join(thread[len(before):])]
     raw = dict(pages[0], replies=replies)
     return "\n".join(out).strip(), json.dumps(raw, ensure_ascii=False)

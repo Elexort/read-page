@@ -118,6 +118,16 @@ a capability. How many of the first are read right is the project's measure of i
 | `tokensave.app/data/token-cost-by-language-claude-gemini` | an embed snippet as one unfenced line of HTML | the snippet in a fence | not yet | 0.5.4 |
 | `arize.com/blog/llm-instruction-following-benchmark-2026/`; `dev.to/kanywst/secret-scanners-look-for-credentials-i-wanted-one-that-looks-for-me-5adj` | `Copy Code` above a prompt; `Enter fullscreen mode Exit fullscreen mode` after each code block | no toolbar words beside a fence | not yet | 0.5.4 |
 
+## Discussions
+
+| Page | What went wrong | A read must give | State | Checked with |
+|---|---|---|---|---|
+| `stackoverflow.com/questions/11227809/…` | 10 of 25 answers, no date at them, no comment | 25 answers, 125 comments, each with its author and date, the accepted one marked | read right | 0.5.5 + dev |
+| `ru.stackoverflow.com/questions/1811/…` | the site's language not known: the page's wall | 13 answers and 37 comments from the API | read right | 0.5.5 + dev |
+| `news.ycombinator.com/item?id=11939851` | 30 first-level comments of 893, no reply | every comment with its author, date and whom it answers | read right | 0.5.5 + dev |
+| `news.ycombinator.com/item?id=42057647` | the same, of 9 274 | what comes in 20 s (6 480), `partial`, the number of all said | by design | 0.5.5 + dev |
+| `x.com/bcherny/status/2017742759218794768`, with `--allow-external` | the post alone | the post first, the 10 before it in its thread, 38 replies of the 47 that X counts, each with its author | read right | 0.5.5 + dev |
+
 ## Tables
 
 | Page | What went wrong | A read must give | State | Checked with |
