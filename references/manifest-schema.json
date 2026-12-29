@@ -363,7 +363,7 @@
         },
         "partial": {
           "type": "boolean",
-          "description": "the transfer was cut (a timeout or a broken connection): the text may stop early"
+          "description": "the transfer was cut (a timeout or a broken connection): the text may stop early; or a part of a discussion did not come, and the text says how much did"
         },
         "render_error": {
           "type": "string",

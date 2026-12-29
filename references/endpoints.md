@@ -16,10 +16,10 @@ Many docs sites answer `Accept: text/markdown` with clean Markdown: `developers.
 | npm package | `https://registry.npmjs.org/PACKAGE/latest` (or `/VERSION`), and the README from its `dist.tarball`; the bare `/PACKAGE` is 7-15 MB for react or typescript and has no README for them |
 | PyPI package | `https://pypi.org/pypi/PACKAGE/json` |
 | Wikipedia | `https://en.wikipedia.org/w/index.php?title=TITLE&action=raw` |
-| Stack Exchange | `https://api.stackexchange.com/2.3/questions/ID?site=stackoverflow&filter=withbody` |
-| Hacker News | `https://hacker-news.firebaseio.com/v0/item/ID.json` |
+| Stack Exchange | `https://api.stackexchange.com/2.3/questions/ID?site=stackoverflow.com&filter=!.JVKLOvYtON4yuITFA4P6jj1e9231`: the question, every answer and comment in one request; `answers/ID/questions?…` for an answer's number |
+| Hacker News | the page itself, `https://news.ycombinator.com/item?id=ID`, has the whole tree, a comment's depth in `indent`; `https://hacker-news.firebaseio.com/v0/item/ID.json` is one item, without its replies' texts |
 | arXiv | `https://arxiv.org/html/ID`, `https://export.arxiv.org/api/query?id_list=ID` |
-| X / Twitter | `https://api.fxtwitter.com/status/ID` (the account name is not needed, so it is not sent) - a public service, not X's own: the skill asks it only with `--allow-external` |
+| X / Twitter | `https://api.fxtwitter.com/2/conversation/ID`: the post, the thread before it, some 30 replies a page (`?cursor=`) (the account name is not needed, so it is not sent) - a public service, not X's own: the skill asks it only with `--allow-external` |
 | PubMed | `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=PMID&retmode=xml` (below) |
 | Google Docs | `https://docs.google.com/document/d/ID/export?format=docx` - the skill's own path (docx keeps the document's pictures; `?format=txt` is plain text without them) |
 | Google Sheets | `https://docs.google.com/spreadsheets/d/ID/export?format=xlsx` (`?format=csv` for one sheet) |

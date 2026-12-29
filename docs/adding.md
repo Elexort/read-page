@@ -66,7 +66,8 @@ where the others are closed, through its `close()`.
 
 In `siteapi.py`: a row of `PATTERNS`; a function like `pubmed()`, which takes `(m, deadline)` and gives `(markdown, raw
 answer)`, or None, and the page is then read as any other; `ADAPTERS`; `OUTSIDE`, if the service is not the site's own,
-for then it is a public reader and needs the user's consent. Then `references/answer.md`, `references/engines.md`,
+for then it is a public reader and needs the user's consent. A discussion is written by `threads.write()`, and one that
+comes in parts calls `deadline.begun()` with the first: copy `x_post()`. Then `references/answer.md`, `references/engines.md`,
 `references/endpoints.md`, `README.md`.
 
 ## An extractor of HTML
@@ -132,6 +133,8 @@ A row of the table in `scripts/callers.py`, whose head explains the cells; nothi
 - **A page's visible text**: `engines.visible_text()`.
 - **Markdown**: a code fence by `blockrule.fence_after()` on the stripped line, or `blockrule.spans()` for all of them,
   by CommonMark's rule, not by a toggle on three backticks as in `answer.headings()`. A heading: `answer.heading_of()`.
+- **A discussion**, of any site: `threads.message()` for each message, `threads.write()` for the text; `threads.plain()`
+  for words that are not Markdown, `threads.when()` for a moment.
 - **A table from rows of cells**: `docreaders.md_table()`; in `officexml.py` a row is `row_line()`.
 - **A page's bytes**: `smart_decode()`; an encoding a page declares: `intl.codec_of()`.
 - **The user's languages**: `intl.user_langs()`.
