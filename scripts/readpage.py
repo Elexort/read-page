@@ -6,8 +6,8 @@ usage: python -X utf8 readpage.py URL [--allow-external] [--force-external] [--a
                                    [--refresh] [--file content.md|page.md]
                                    [--from N] [--chars C] [--json] [--caps]
 
-Prints the answer (a header, then the text: whole when it fits the output budget - 7 900 characters,
-or C with --chars C -, else an outline, the first block and the line to go on from with --from); --json prints the manifest
+Prints the answer (a header, then the text: whole when it fits what the calling program passes on - callers.py -, or C
+characters with --chars C, else an outline, the first block and the line to go on from with --from); --json prints the manifest
 instead. Writes content.md, page.md, the raw response and manifest.json into the working
 folder (the per-URL cache entry). Never returns a partial page
 silently: it reports which engine produced the text, whether it may be only a fragment of the
@@ -105,6 +105,7 @@ import ownenv                                                       # noqa: E402
 import answer                                                       # noqa: E402
 import blockrule                                                    # noqa: E402
 import budget                                                       # noqa: E402
+import callers                                                      # noqa: E402
 import ddworker                                                     # noqa: E402
 import debuglog                                                     # noqa: E402
 import docreaders                                                   # noqa: E402
@@ -11814,9 +11815,9 @@ def picture_lines(entries, text, page_text):
             e["line"] = ln
 
 
-def window_pictures(workdir, manifest, url, view, start, public, chars=None, hint=None):
-    """A call downloads the pictures of the lines it prints (from `start`, as many as `chars` - --chars C - hold, with
-    the answer's own next line, `hint`) that
+def window_pictures(workdir, manifest, url, view, start, public, size, hint):
+    """A call downloads the pictures of the lines it prints (from `start`, as many as an answer of `size` -
+    answer.limits - holds, with the answer's own next line, `hint`) that
     have no file yet - never printed, cut by the 6 s phase, lost to the network, or named by a
     --deny-images run - and rewrites their markers in place; no line moves. A picture outside
     every printed window stays a numbered address. Moscow's first read took 8.6 s with its 146
@@ -11831,8 +11832,7 @@ def window_pictures(workdir, manifest, url, view, start, public, chars=None, hin
         # pictures are in: look again, while there is time
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-        _, nxt = answer.render(public, text, view, start or 1, hint or cli_next_for(
-            argparse.Namespace(url=url), chars or answer.BUDGET_CHARS), **answer.limits(chars))
+        _, nxt = answer.render(public, text, view, start or 1, hint, **size)
         lines = text.split("\n")
         shown = "\n".join(lines[(start or 1) - 1:(nxt or len(lines) + 1) - 1])
         nums = {int(x) for x in re.findall(r"\[img #(\d+)", shown)} - asked
@@ -12431,8 +12431,10 @@ def main(argv=None):
                          "that holds a piece of text: --from \"words of a line\", --from \"[tab · Plans]\", "
                          "--from \"[img #3]\"")
     ap.add_argument("--chars", dest="chars", default="", metavar="C",
-                    help="how much one answer holds, in characters (UTF-16 units), whole lines: 7900 by default, which "
-                         "fits every harness; 7000 to 150000 (the bytes and lines in the same ratio)")
+                    help="how much one answer holds: at most C characters (UTF-16 units) and as many bytes, whole lines; by "
+                         "default as much as the program that ran the command passes on to its model, 7900 where that "
+                         "program is not known")
+    ap.add_argument("--client", default=None, help=argparse.SUPPRESS)      # mcp_server.py: which program calls it
     ap.add_argument("--json", action="store_true", help="print the manifest instead of the text")
     ap.add_argument("--ocr", default="", metavar="N",
                     help="print the text drawn in picture N (the number on its marker) instead of the "
@@ -12491,8 +12493,8 @@ def main(argv=None):
     if args.from_line < 0:
         args.ignored.append("--from %d (a line number, 1 or more)" % args.from_line)
         args.from_line = 0
-    # the answer's size in characters, the bytes and the lines in the default's ratio (answer.limits); a value
-    # outside 7 000 .. 150 000 (answer.CHARS_MIN, CHARS_MAX), or no number, is named with what was used
+    # the answer's size in characters (answer.limits); a value past 150 000 (answer.CHARS_MAX), or no number, is named
+    # with what was used
     asked = str(args.chars).strip()
     args.chars, why = answer.chars_asked(asked)
     if why:
@@ -14391,11 +14393,13 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         start = start_of(workdir, manifest, view, quote)
         lost = start is None
         start = start or 1
-    # the answer's size: --chars C, the bytes and the lines in the default's ratio (answer.limits); the command that
-    # reads on carries it
-    chars = (getattr(args, "chars", 0) or answer.BUDGET_CHARS) if args is not None else answer.BUDGET_CHARS
-    size = answer.limits(chars)
-    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), chars)
+    # the answer's size: what the program that called us passes on whole, --chars C below it (answer.limits)
+    asked, passes = getattr(args, "chars", None), caller_passes(args)
+    size = answer.limits(asked, passes)
+    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), answer.carried(asked, passes))
+    if answer.over(asked, passes):
+        args.ignored = list(getattr(args, "ignored", None) or []) + [
+            "--chars %d (your tool passes on less: as much as it does was used)" % asked]
     if ocr_n:
         # --ocr N answers with picture N's text: the window's other pictures are not wanted
         manifest, ocr = ocr_answer(workdir, manifest, ocr_n)
@@ -14409,7 +14413,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         try:
             manifest = window_pictures(workdir, manifest, url, view, start,
                                        shown_paths(_prune({k: v for k, v in manifest.items() if not k.startswith("_")})),
-                                       chars, hint)
+                                       size, hint)
         except Exception as e:                                 # noqa: BLE001
             debuglog.exc("pictures: window", e)
             trace("images.window", error=str(e)[:120])
@@ -14461,7 +14465,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         text = ""
         path = os.path.join(workdir, view)
         if ocr is not None:
-            out, _ = answer.render(public, ocr.get("text") or "", "img #%d text" % ocr_n, 1, ocr_next, **size)
+            out, _ = answer.render(public, ocr.get("text") or "", "img #%d text" % ocr_n, 1, ocr_next, **dict(size, first=None))
             sys.stdout.write(answer.harness_cut(out, folder=workdir))   # READ_PAGE_TEST_CUT, a test hook
             sys.stdout.flush()
             return 0
@@ -14476,6 +14480,20 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         sys.stdout.write(answer.harness_cut(out, folder=workdir))
     sys.stdout.flush()
     return 0                           # an answer was printed, whatever its status
+
+
+def caller_passes(args):
+    """What the program that called us passes on whole of an answer ({unit: number}, callers.py), or None: we do not know
+    the program, or its limit. The MCP server says which program its client is (--client)."""
+    name = getattr(args, "client", None)
+    if name is not None:
+        row, why = callers.named(name), "the MCP server"
+        passes = row and row.result
+    else:
+        row, why = callers.shell()
+        passes = row and row.output
+    debuglog.log("decide", what="caller", program=row.name if row else "", why=why, passes=passes)
+    return passes
 
 
 def answer_view(manifest, workdir, asked="", continuing=False):
@@ -14609,10 +14627,10 @@ def iri_form(address):
 def cli_command(args, frm, chars, view):
     """The command that reads on, to run as it is printed in bash, PowerShell 5.1 and 7 and cmd: the interpreter by
     its name, -X utf8, the script by its absolute path and the address in double quotes, the flags that matter if
-    the page is read again (CARRIED), then --from N --chars C --file F. An address whose escapes alone stand in the way
+    the page is read again (CARRIED), then --from N --file F, --chars C where the size is told (answer.carried). An address whose escapes alone stand in the way
     is named as its IRI, which has the same folder (page_dir). An address or a script path that a shell would read
-    inside double quotes gets the words: the same command with --from N --chars C --file F."""
-    tail = "--from %d --chars %d --file %s" % (frm, chars, view)
+    inside double quotes gets the words: the same command with those."""
+    tail = "--from %d %s--file %s" % (frm, "--chars %d " % chars if chars else "", view)
     target = getattr(args, "target", None)                # read() sets it; "" when no shell could name it
     if target is None:
         target = str(getattr(args, "url", "") or "").strip()

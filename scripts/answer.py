@@ -1,19 +1,14 @@
-"""The answer an agent reads in one call: a header, then the text, inside the smallest output limit
-any harness enforces.
+"""The answer an agent reads in one call: a header, then the text, inside what the program that called us passes on to
+its model whole (limits; the programs and their limits: callers.py).
 
-The harnesses' own code, read 2026-11-26: Cline's SDK runtime (its CLI, and the VS Code windows on
-that bundle) cuts every tool result, MCP too, at 8 000 characters - UTF-16 units, as JavaScript
-counts - keeping about 3 984 at each end; Codex with a model outside its OpenAI catalogue passes
-10 000 bytes of stdout and stderr together, Roo Code 10 240; Cline's VS Code extension shows 500
-lines. Past that every harness cuts in its own way (the head, the tail, the middle, or just a path
-to a file). So one answer is at most BUDGET_CHARS characters, BUDGET_BYTES bytes and BUDGET_LINES
-lines, counted on what is written: UTF-8 with LF; the characters leave Cline room for a line of
-its own. English text meets the characters first (a 9 980-byte block lost about 2 000 characters
-from its middle in Cline), Cyrillic and CJK text the bytes. A text that fits is printed whole. A
-longer one gets an outline with line numbers first, then its beginning up to the limit, cut at a
-paragraph, and the exact line where it goes on; continuing from that line prints the next block of
-the same size. `--chars C` (MCP's chars) sets the size for a tool that shows more: C characters, the bytes and
-the lines in the same ratio (limits), at least CHARS_MIN, at which the longest line stays whole.
+Past its limit every program cuts in its own way: the head, the tail, the middle, or just a path to a file. For one that
+we do not know an answer is at most BUDGET_CHARS characters, BUDGET_BYTES bytes and BUDGET_LINES lines, which the
+smallest known outputs pass: Cline cuts at 8 000 characters - UTF-16 units, as JavaScript counts -, Codex with a model
+outside its catalogue at 10 000 bytes, Cline's VS Code extension keeps 500 lines. They are counted on what is written:
+UTF-8 with LF. English text meets the characters first (a 9 980-byte block lost about 2 000 characters from its middle
+in Cline), Cyrillic and CJK text the bytes. A text that fits is printed whole. A longer one gets an outline with line
+numbers first, then its beginning, cut at a paragraph, and the exact line where it goes on; continuing from that line
+prints the next block, the largest that passes. `--chars C` (MCP's chars) sets the size by hand.
 """
 import bisect
 import datetime
@@ -45,7 +40,17 @@ POINTER_BYTES = 200    # the separator above the text and the pointer below it (
 # folder, a 150-character script path and a 200-character address: 6 900 (5 800 with the plain header, 3 300 for an
 # English text). Below it such a line was shown in part and next: went past its rest
 CHARS_MIN = 7000
-CHARS_MAX = 150000     # and the most - the most a harness shows (Claude Code with its limit raised)
+CHARS_MAX = 150000     # and the most
+# Where a smaller size begins to grow: the header and a line mostly fit. With less room every line of the text is a block
+# of its own for the outline, and a text of 40 000 lines took 40 s
+GLANCE_CHARS, GLANCE_LINES = 1000, 40
+# The first piece of a page that does not fit one answer. Not larger where the program passes more: from the outline an
+# agent searches the text either way, and a first piece of 23 000 characters gave no more right answers and cost up to a
+# third more (docs/answer.md, The size of an answer)
+FIRST_CHARS = 7900
+# The most one answer holds unasked, whatever the program passes: 12 000 to 25 000 tokens, a tenth of a common context
+PROGRAM_CHARS = 50000
+TOKEN_BYTES = 2.4      # a limit in tokens, taken for bytes: Chinese, the densest, has about 2.5 of them a token
 OUTSIDE_SHOWN = 1024   # less than this outside the text (a footer line) is not worth a header row
 VIDEO_BY_CHARS = 40    # a video's channel on the first line; the longest of 26 measured was 36
 PROBE_LINE = 100       # characters a probe line takes, its "\n" too
@@ -146,24 +151,65 @@ def probe_units(n):
     return "".join(out)
 
 
-def limits(chars=None):
-    """answer.render's keywords for an answer of `chars` characters (--chars C, MCP's chars): the bytes and the lines
-    in the default's ratio, so that none asked is BUDGET_CHARS, BUDGET_BYTES and BUDGET_LINES exactly."""
-    c = BUDGET_CHARS if chars is None else int(chars)
-    return {"chars": c, "budget": c * BUDGET_BYTES // BUDGET_CHARS, "max_lines": c * BUDGET_LINES // BUDGET_CHARS}
+def limits(chars=None, passes=None):
+    """answer.render's keywords for one answer. `chars`: the size asked for (--chars C, MCP's chars), None when none was;
+    `passes`: what the calling program is known to pass on whole ({unit: number}, callers.py), None for one that we do
+    not know.
+    - Neither: BUDGET_CHARS, BUDGET_BYTES and BUDGET_LINES.
+    - A program alone: its own limit, 1 % kept for what it may add; a page that fits comes whole, a longer one begins with
+      a piece of `first` and goes on in the largest.
+    - A size asked: C characters and as many bytes (the default's 9 980 at the least), for a program counts either, and
+      which one the agent does not know; the lines in the default's ratio. Never more than a known program passes."""
+    asked = known = None
+    if chars is not None:
+        c = int(chars)
+        asked = {"chars": c, "budget": max(c, min(BUDGET_BYTES, c * BUDGET_BYTES // BUDGET_CHARS)),
+                 "max_lines": max(1, c * BUDGET_LINES // BUDGET_CHARS)}
+        if c < CHARS_MIN:                                      # less than any program passes
+            return {"chars": max(c, GLANCE_CHARS), "budget": max(asked["budget"], GLANCE_CHARS),
+                    "max_lines": max(asked["max_lines"], GLANCE_LINES), "grow": True}
+    elif passes is None:
+        return {"chars": BUDGET_CHARS, "budget": BUDGET_BYTES, "max_lines": BUDGET_LINES}
+    if passes is not None:
+        most = PROGRAM_CHARS if asked is None else 2 * CHARS_MAX   # the bound of our own is for what nobody asked for
+        known = {"chars": min(passes.get("chars", most), passes.get("json", most), most),
+                 "budget": min(passes.get("bytes", 4 * most), int(TOKEN_BYTES * passes.get("tokens", 10 ** 6))),
+                 "max_lines": passes.get("lines", most)}
+        known = {k: v * 99 // 100 for k, v in known.items()}
+    if asked is None:
+        return dict(known, first=limits(FIRST_CHARS))
+    return {k: min(v, known[k]) for k, v in asked.items()} if known else asked
+
+
+def carried(chars=None, passes=None):
+    """The size that the command under `next:` names, or None for none: the one asked for, where it makes an answer
+    smaller than the program passes (after a cut an agent goes on with the size that came whole); without one, the
+    default's for a program that we do not know, which is told so that there is such a size and that it may be raised. A
+    size under CHARS_MIN was a glance, and the text is read on in the usual one."""
+    if chars is not None and chars >= CHARS_MIN and not over(chars, passes):
+        return chars
+    return BUDGET_CHARS if passes is None else None
+
+
+def over(chars, passes):
+    """Whether a size asked for is as much as a known program passes on whole, or more."""
+    if chars is None or passes is None:
+        return False
+    most = limits(CHARS_MAX, passes)
+    return chars > min(most["chars"], most["budget"])
 
 
 def chars_asked(raw):
-    """(the characters an answer holds, why that is not the value asked for - "" when it is): --chars C or MCP's
-    chars, clamped to CHARS_MIN .. CHARS_MAX; a value that is no number is the default."""
+    """(the characters asked for or None, why that is not the value given - "" when it is): --chars C or MCP's chars. A
+    small one stands (render), one past CHARS_MAX is CHARS_MAX, what is no number is left out."""
     if raw is None or isinstance(raw, bool) or str(raw).strip() == "":
-        return BUDGET_CHARS, ""
+        return None, ""
     try:
         c = int(raw) if isinstance(raw, (int, float)) else int(str(raw).strip())
     except (ValueError, OverflowError):
-        return BUDGET_CHARS, "a number of characters: %d used" % BUDGET_CHARS
-    if c < CHARS_MIN:
-        return CHARS_MIN, "%d at the least: %d used" % (CHARS_MIN, CHARS_MIN)
+        return None, "a number of characters"
+    if c < 1:
+        return None, "a number of characters, 1 or more"
     if c > CHARS_MAX:
         return CHARS_MAX, "%d at the most: %d used" % (CHARS_MAX, CHARS_MAX)
     return c, ""
@@ -448,7 +494,7 @@ def window(lines, start, byte_budget, line_budget, char_budget=None, whole=None)
     ends. It always takes at least one line.
     """
     end, used, used_c = start, 0, 0
-    while end <= len(lines) and end - start < line_budget:
+    while end <= len(lines) and (end == start or end - start < line_budget):
         size = len(lines[end - 1].encode("utf-8")) + 1
         size_c = u16(lines[end - 1]) + 1 if char_budget is not None else 0
         if (used + size > byte_budget or (char_budget is not None and used_c + size_c > char_budget)) \
@@ -953,7 +999,8 @@ def find(lines, quote, after=1):
     return None
 
 
-def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET_LINES, chars=BUDGET_CHARS):
+def not_found(manifest, text, view, quote, budget=BUDGET_BYTES, max_lines=BUDGET_LINES, chars=BUDGET_CHARS,
+              first=None, grow=False):
     """`--from "text"` that no line holds: the answer says so and shows the outline, whose line numbers
     `--from N` takes; inside the answer's size (render's keywords)."""
     lines = (text or "").split("\n")
@@ -1394,13 +1441,15 @@ def _eof(view, first, last, total):
     return "── EOF %s: lines %d-%d of %d ──" % (view, first, last, total)
 
 
-def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_lines=BUDGET_LINES, chars=BUDGET_CHARS):
+def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_lines=BUDGET_LINES, chars=BUDGET_CHARS,
+           first=None, grow=False):
     """The whole answer as one string, and the line the next block starts at (None at the end).
 
     `next_hint(n, total, view)` words the pointer for the caller while text remains: `── next: line N of T ──` and
     on a line of its own the command or the MCP call that reads on. `budget`, `max_lines` and `chars` are the
-    answer's size in bytes, lines and characters (limits: --chars C sets all three). The lines around the text are
-    dry: above it `── content.md: from line A of T ──`, every block alike, no end; the last
+    answer's size in bytes, lines and characters, `first` the size of the first piece of a text that does not fit it
+    (limits). `grow`: a size asked for under CHARS_MIN, which is doubled until the lines around the text and one line of
+    it have room: whoever asks for so little wants the files, or a glance. The lines around the text are dry: above it `── content.md: from line A of T ──`, every block alike, no end; the last
     block's last line `── EOF content.md: lines A-T of T ──`.
     """
     lines = (text or "").split("\n")
@@ -1428,6 +1477,10 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
         return "\n".join(head + [_lines(view, 1, total)] + pictures.compact(lines)
                          + [_eof(view, 1, total, total)]) + "\n", None
 
+    full = budget, max_lines, chars
+    if first and start == 1:
+        budget, max_lines, chars = (min(a, first[k]) for a, k in zip(full, ("budget", "max_lines", "chars")))
+        room_b, room_l, room_c = budget - _bytes(head), max_lines - len(head), chars - _chars(head)
     # the room of the two lines around the text - the separator above it, the pointer below - is their own length. 200
     # characters were kept for them, and a real `next:` command is often longer: about 270 with the absolute path of
     # readpage.py and an address of 70 characters. The block `window` chose then did not fit, and the loop below
@@ -1437,8 +1490,11 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
     around = [_lines(view, start, total), next_hint(max(2, total), total, view) if total > 1 else ""]
     block = room_b - max(POINTER_BYTES, _bytes(around))
     block_c = room_c - max(POINTER_BYTES, _chars(around))
+    # a continuation's block: larger than the first piece where the program passes more, and without the outline. A
+    # paragraph that a step back keeps whole has to fit it
+    next_block = (block + full[0] - budget, room_l + full[1] - max_lines - 3, block_c + full[2] - chars)
     rows = []
-    if start == 1 and not whole:
+    if start == 1:
         # the blocks the answers will really have: the first one shares its room with the
         # outline, every continuation (no outline) gets the whole block. Two passes, because the
         # first block depends on the outline's size and a heading-less outline on the blocks.
@@ -1446,17 +1502,16 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             out, n = [1], first_end
             while n <= total:
                 out.append(n)
-                n = window(lines, n, block, room_l - 3, block_c)
+                n = window(lines, n, *next_block)
             return out
 
         title = outline_title(lines)
-        whole = (block, room_l - 3, block_c)        # a continuation's block: the paragraph a step back keeps whole
 
         def outline_rows(room_o):
             rows = outline(lines, room_o, starts_after(window(lines, 1, block - OUTLINE_BYTES, room_l - 60,
-                                                              block_c - OUTLINE_BYTES, whole)))
+                                                              block_c - OUTLINE_BYTES, next_block)))
             first_end = window(lines, 1, block - _bytes(rows) - 30, room_l - len(rows) - 4,
-                               block_c - _chars(rows) - 30, whole)
+                               block_c - _chars(rows) - 30, next_block)
             rows = outline(lines, room_o, starts_after(first_end))
             return [title] + rows if rows else []
 
@@ -1466,7 +1521,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             return _fits("\n".join(head + rows + [_lines(view, 1, total)] + pictures.compact(lines[:1]) + tail) + "\n",
                          budget, chars, max_lines)
 
-        room_o = min(OUTLINE_BYTES, room_b // 3, room_c // 3)
+        room_o = max(0, min(OUTLINE_BYTES, room_b // 3, room_c // 3))
         rows = outline_rows(room_o)
         if rows and not first_fits(rows):
             # a first line too long to stand beside the outline - a text with no headings that opens with a paragraph
@@ -1478,8 +1533,7 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
                     break
             else:
                 rows = []
-    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows),
-                 (block, room_l - 3, block_c))
+    end = window(lines, start, block - _bytes(rows), room_l - len(rows) - 3, block_c - _chars(rows), next_block)
     while True:
         # a picture's first marker in this answer is full, a repeat short
         body = [_lines(view, start, total)] + pictures.compact(lines[start - 1:end - 1])
@@ -1491,6 +1545,8 @@ def render(manifest, text, view, start, next_hint, budget=BUDGET_BYTES, max_line
             break
         end -= 1
 
+    if grow:
+        return render(manifest, text, view, start, next_hint, **limits(min(CHARS_MIN, 2 * chars)))
     # one line longer than a whole answer: content.md and page.md never have one (split_long_lines),
     # a raw file read through MCP can (a minified page is one line). Show its head and say so.
     line = lines[start - 1]

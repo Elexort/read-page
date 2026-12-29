@@ -19,7 +19,7 @@ outline (line, heading):
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
 ### The header
@@ -74,7 +74,8 @@ Above the text stands `── content.md: from line 1 of 389 ──`, every bloc
 Below it, while text remains, `── next: line 127 of 389 ──`, and on a line of its own the command that reads on,
 literal, so that it can be copied whole: the interpreter, `-X utf8`, the script by its absolute path, the address in
 double quotes, the flags that matter if the page must be read again (`--allow-external`, `--alternate`,
-`--deny-images`, `--download`), then `--from N --chars C --file F`, C the size this answer was asked with.
+`--deny-images`, `--download`), then `--from N --file F`. `--chars C` stands before `--file` where the size is
+asked for or the calling program is not known ([How much](#how-much-one-answer-holds)).
 It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters, as the `files:` line
 names them.
 
@@ -82,7 +83,7 @@ names them.
   three quotes PowerShell takes for it (“ ” „), `$`, a backtick, `%` or a backslash, a control character, or what a
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
-  `the same command with --from 127 --chars 7900 --file content.md`: run the read's first command again with those
+  `the same command with --from 127 --file content.md`: run the read's first command again with those
   flags added, and without `--refresh`, `--screenshots`, `--ocr`, `--json` and `--force-external`
   where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
@@ -124,18 +125,25 @@ the outline reaches the end of the text.
 
 ### How much one answer holds
 
-Without `--chars` an answer holds at most 7 900 characters, 9 980 bytes and 495 lines - the header, the outline and
-the lines around the text included: that fits the smallest output any agent harness passes on whole. English text
-meets the characters first, Cyrillic and CJK text the bytes.
+As much as the program that ran the command passes on to its model whole, in the unit that program counts, the header
+and the lines around the text included. The skill knows the common agent programs and their limits (the table at the top
+of `scripts/callers.py`, with the day and the way each was checked) and tells the program by its process and its
+variables, over MCP by the client's name.
 
-`--chars C` sets how much one answer holds, for a harness that shows more (Codex with an OpenAI model about 40 000
-bytes, Claude Code 30 000, goose and OpenCode 50 000): at most C characters (UTF-16 units), whole lines, at most
-C x 9 980 / 7 900 bytes and C x 495 / 7 900 lines. It works on a first read, `--from N` and `--from "text"` alike, and
-the command under `next:` carries it on. C is 7 000 to 150 000: 150 000 is the most a harness shows (Claude Code with
-its limit raised), and 7 000 the least at which the longest line a text has (1 998 characters, or 6 000 bytes of
-Chinese) stands whole beside the header and the command. A value outside, or not a number, is named on the `ignored:`
-line with what was used: `--chars 500 (7000 at the least: 7000 used)`. The skill cannot see what the harness shows:
-SKILL.md says when to raise the size and how to go on after a cut.
+- A page that fits comes whole in the first answer. A longer one begins with the outline and a piece of at most 7 900
+  characters and 9 980 bytes; each `--from` then gives the largest piece the program passes on, 50 000 characters at the
+  most.
+- For a program that is not in the table, whose limit depends on the model, or whose signs contradict each other, an
+  answer holds at most 7 900 characters, 9 980 bytes and 495 lines, which the known programs pass on whole (Antigravity's
+  shell but for a text of very short lines). English text meets the characters first, Cyrillic and CJK text the bytes.
+  The command under `next:` then names `--chars 7900`: whoever knows that more comes through raises it there.
+
+`--chars C` sets the size by hand: at most C characters (UTF-16 units) and as many bytes (9 980 at the least), whole
+lines, C x 495 / 7 900 of them, up to 150 000; never more than a known program passes on. It works on a first read,
+`--from N` and `--from "text"` alike, and the command under `next:` carries it on. It is the way back when an answer came
+cut all the same - a setting of the program's lowered, say -, as SKILL.md says. Under 7 000 it is a glance: the header, a
+line or more of the text, and a `next:` in the usual size. A value that is no number, or past what was used, is named on
+the `ignored:` line.
 
 A block ends where a paragraph does - at a blank line, or where a hard-wrapped paragraph ends (a PDF's text has a
 blank line only between pages) - so the next block starts it whole; a paragraph longer than a whole block is cut where
@@ -374,7 +382,7 @@ is that near.
 | Flag | Meaning |
 |---|---|
 | `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; `--from "text"`: from the first line that holds it ([Going on](#going-on---from)) |
-| `--chars C` | how much one answer holds: C characters, whole lines; 7 900 by default, which fits every harness; 7 000 to 150 000 ([How much](#how-much-one-answer-holds)) |
+| `--chars C` | how much one answer holds: at most C characters and as many bytes, whole lines; by default as much as the calling program passes on whole, 7 900 where it is not known ([How much](#how-much-one-answer-holds)) |
 | `--file page.md` | answer with the whole page (default: `content.md`, or `page.md` for a fragment) |
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
@@ -640,7 +648,7 @@ video with no transcript answers: [video.md](video.md).
 ## MCP
 
 Over MCP, `read_url` answers with the text the CLI prints, and under its `next:` line stands the call that goes on,
-`read(dir=..., file="content.md", from=127, chars=7900)`. The answer's own rows name the tools' arguments where the
+`read(dir=..., file="content.md", from=127)`. The answer's own rows name the tools' arguments where the
 CLI's name its flags (`refresh=true` for `--refresh`). The tools, their arguments, pictures as image blocks and the
 server's limits: [mcp.md](mcp.md).
 

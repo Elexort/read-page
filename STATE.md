@@ -28,8 +28,9 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   without `--setup` a page comes today as a tag stripper's text (F1 69.1 on WCXB's practice pages; 0.5.5 with everything
   80.7), by the new way over a tree of our own 83.4 (with everything 83.5). The plan of building it here waits for the
   developer. Reports, briefs and figures: the developer's `local/`.
-- **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. A page that
-  fits the calling program goes whole; the first piece of a longer one stays as it is today (measured, told to it).
+- **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
+  as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
+  `ROADMAP.md` and waits for the developer.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
   theirs 0, equal 6. What is left of it is in `ROADMAP.md` and waits for the developer.
@@ -39,8 +40,8 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. Accepting the branch `caller-size`: its worker first takes `dev` into it, for both changed `answer.split_long_lines()`.
-   After it, by the lead: a marker where a long line of code or data is cut, as a table's row has now.
+2. By the lead: `answer.split_long_lines()`: linear on very long lines, and a marker where a long line of code or data is
+   cut, as a table's row has now.
 3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
    `work/kept-cookies/next-page/brief.md`).
 4. The version all this goes out with is named with the developer.

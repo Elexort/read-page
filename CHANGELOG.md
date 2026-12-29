@@ -4,6 +4,11 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- An answer is as large as the program that called the skill passes on whole: 30 000 bytes in Claude Code, 51 200 in
+  OpenCode, where it was 7 900 characters for everyone. More pages come whole in one answer, and a long one is read in
+  fewer. A program that the skill does not know gets the old size.
+- `--chars C` bounds the bytes too: `--chars 30000` no longer goes to a file in Claude Code. A small C gives a small
+  answer, down to the header and a line of the text.
 - On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
   `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
 - An old Office file (`.doc`, `.xls`, `.ppt`) is named for what it is, with what to save it as: the answer said there was

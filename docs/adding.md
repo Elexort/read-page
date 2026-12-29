@@ -97,6 +97,17 @@ for then it is a public reader and needs the user's consent. Then `references/an
 3. `setup_rows()` and `gaps()`.
 4. `tests/setup_audit.py`: `CLIS`, and its set of what `--setup` does not install.
 
+## A program that calls the skill
+
+A row of the table in `scripts/callers.py`, whose head explains the cells; nothing else in `scripts/` names a program.
+1. Its signs: the names its process and its package go by, the variables it sets for a command, the name it gives an MCP
+   server. A sign that another program shows too is none. How they are found: `docs/callers.md`; what was tried and is not
+   worth its cost: the docstring of `recognised()`.
+2. Its limits, as the stand measures them (`docs/callers.md`): a row of `PROGRAMS` in `tools/callers/run.py`. A limit that
+   depends on the model gets the least it can be and a `+`.
+3. A case in `tests/callers.py` if it is recognised in a new way. What may stand between a program and its command, such as
+   a sandbox's starter: `BETWEEN`.
+
 ## A component of `--setup`
 
 - A Python package: `TOP` of `envsetup.py` and `PINS` of `tools/setup_lock.py`, which makes the lock (`docs/setup.md`).

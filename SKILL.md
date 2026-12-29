@@ -40,17 +40,16 @@ outline (line, heading): …
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 --chars 7900 --file content.md
+python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 --file content.md
 ```
 
 - The rest of a long text, when you need it: run the command under `next:`, which goes on where this answer stopped
-  (the saved copy, not fetched again); `EOF` marks the end; `--from N` jumps to line N (the outline's numbers). For
-  more at once raise `--chars` in it (7 900 fits every tool, 7 000 is the least): to your tool's output limit if you
-  know it, else to about 20 000. If an answer comes back cut (a
-  gap, a note like `truncated` or `omitted`) or saved to a file, go on where the text you saw breaks off - `--from
-  "<a few words in a row of the last line before the gap>"`, words as they stand that hold no `$`, backtick or quote,
-  or the same `--from` if its start is missing - with the last `--chars` that came back whole (7 900, the default, if
-  none did), and keep that size for the rest.
+  (the saved copy, not fetched again); `EOF` marks the end; `--from N` jumps to line N (the outline's numbers). Where
+  that command names `--chars`, your tool's limit is not known here: for more at once raise it to that limit if you
+  know it, else to about 20 000. If an answer comes back cut (a gap, a note like `truncated` or `omitted`) or saved to a
+  file, go on where the text you saw breaks off - `--from "<a few words in a row of the last line before the gap>"`,
+  words as they stand that hold no `$`, backtick or quote, or the same `--from` if its start is missing - with the last
+  `--chars` that came back whole (7900 if none did), and keep that size for the rest.
 - The first line names what made the text: `reader:NAME` or `archive copy` is a public service's copy of the page; any
   other engine ran on this machine, `(browser)` on the page as this machine's headless browser drew it. Every service
   asked is in `manifest.json`, `chain.tried`.
@@ -126,7 +125,7 @@ In PowerShell write `curl.exe`, not `curl`.
 
 ## More
 
-MCP: `read_url(url, allow_external, chars, …)` answers as the CLI does, `read(dir, file, from, chars, ocr)` goes on -
+MCP: `read_url(url, allow_external, …)` answers as the CLI does, `read(dir, file, from, ocr)` goes on -
 [mcp.md](references/mcp.md). Files, statuses, markers, cookies, privacy, limits, the manifest:
 [answer.md](references/answer.md). Engines, the browser, `--setup`, encodings:
 [engines.md](references/engines.md); documents, OCR: [documents.md](references/documents.md);

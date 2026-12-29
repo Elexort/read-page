@@ -58,6 +58,7 @@ How it is changed:
   - `docs/fetching.md`: HTTP, redirects, the browser and its guard, public readers, site adapters, the archive.
   - `docs/extraction.md`: which code shapes the text and in what order; hidden text; tabs, sections, selects.
   - `docs/answer.md`: the answer's size, the lines around the text, the saved copy, lines that imitate the skill's.
+  - `docs/callers.md`: how the limits of the programs that call the skill are measured (`tools/callers/`).
   - `docs/documents.md`: PDF, office files, archives, pictures: how each is recognised and converted.
   - `docs/ocr.md`: where OCR runs, its language packs, its scores. `docs/video.md`: which code reads subtitles.
   - `docs/languages.md`: encodings, addresses outside ASCII, locales.

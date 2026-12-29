@@ -33,6 +33,9 @@ STACKS_MARGIN = 10.0     # s before run_read's timeout: a read still running the
 # for agent runs) would send every read's log elsewhere, and the debug checks found none
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):
     os.environ.pop(_name, None)
+# The suites run inside agent programs, and an answer is as large as its program passes on (scripts/callers.py): a suite
+# sees the answer that a program we do not know gets. tests/callers.py takes this away to see the recognition itself
+os.environ["READ_PAGE_TEST_CALLER"] = "none"
 PUBLIC = "127.0.0.1"
 PRIVATE = "127.0.0.2"
 

@@ -22,9 +22,34 @@ What is known about the programs: `harness-limits/report.md` beside this file, w
    where it knows that there is none.
 3. **Any sign that works for a program may be used**, each program its own: the variables it sets; who started us (the
    chain of parent processes: tried on Windows, 7-12 ms, it names the nearest program from two shells and is not fooled
-   by inherited variables; it breaks when the command runs detached); the name a client gives over MCP; a file that a
-   program is known to write at the moment it starts a command, if there is such a file (they have the date of one known
-   file in mind, not a walk through folders); other hooks you find. Signs that contradict each other: the safe size.
+   by inherited variables; it breaks when the command runs detached); the name a client gives over MCP. Signs that
+   contradict each other: the safe size.
+   **Made wider by the developer the same day**: "one has to find tricks in general, by which more harnesses can be
+   determined with confidence where there is no obvious way" (a file written at a command's start was only an invented
+   example). So recognising is a search of its own. The nearest parent with its own variable is a floor. It is needed
+   where a program sets no variable of its own: Cline's CLI and JetBrains, Droid, Aider, Devin inside another program,
+   Zed, Codex's app, an IDE's agent against the user's own terminal in the same IDE.
+   - Tried by the lead in Claude Code on Windows, each held where variables fail (detached, piped, `env -i`): the parent
+     shell's own command line holds the wrapper the program puts round a command (`shell-snapshots/snapshot-bash-...`,
+     `$__claudeCodeScript`), never inherited, 1-2 ms; where our output goes (stdout or stderr is the file
+     `.../claude/.../tasks/<id>.output`; who made the pipe), 0.3 ms, on Linux `/proc/self/fd/1` and the holder of the
+     pipe's other end.
+   - To try: PATH entries put in front; the set of PAGER, GIT_PAGER, TERM, NO_COLOR, GIT_EDITOR, COLUMNS, TMPDIR,
+     ZDOTDIR, BASH_ENV as a fingerprint; `__CFBundleIdentifier` and the responsible process on macOS; the systemd scope
+     in `/proc/self/cgroup`; the exe's path, version data, package name; the command line of a node or python parent;
+     the sandbox; the terminal's size; process group, job, console list; the script's path as the agent wrote it; over
+     MCP the server's parent and the maker of its stdin, the capabilities, protocol version, form of ids, `_meta`, order
+     of the first requests, a name in the `env` of the program's own MCP config; names and dates of a known file.
+   - Method: the stand records the whole fingerprint in each program and in a plain terminal; each difference is a
+     candidate; then a matrix, programs x signs, with the hard cases (one program inside another, a sub-agent,
+     background, a sandbox, the user's own terminal in the same IDE). A sign is taken only if it fires in its own
+     program and nowhere else. The report says how many programs are recognised for certain by variables alone and how
+     many with the tricks, and for each left out what was tried.
+   - Limits: some 20 ms in all, never raises, no walk through folders, names and dates of others' files only, never
+     what they hold. A program's signs stand in its row, readable without the code.
+   - Not to be built, only weighed and brought to the lead: (a) an unknown program measured once on this machine by
+     `--probe`, asked for by our own answer, its limit remembered for "the same program as last time"; (b) the agent is
+     asked to name the program it runs in.
 4. **The pieces**: a page that fits into the program's limit comes whole in the first answer. A longer one: a moderate
    first piece with the outline, then, if the agent reads on, the largest pieces the program passes.
 5. **The flag**: a known program is not told of `--chars`, neither in the answer nor in the texts; the command under
@@ -36,8 +61,18 @@ What is known about the programs: `harness-limits/report.md` beside this file, w
 
 ## Open
 
-- **How large the first piece of a long page is.** It is being measured elsewhere (right answers, tokens and turns at
-  7 900 against 23 000); the lead sends the figures. Until then keep it one number in one place.
+- **The first piece of a page that does not fit: settled, 7 900 characters** (the lead's figures, 2026-12-29: 52 questions
+  and 12 whole-page questions twice, Sonnet and Haiku, 7 900 against 23 000). One line of the reason in the code, the
+  table in `docs/answer.md`:
+  - page of 7 900-23 000 characters, one-fact questions: Sonnet 2.68 -> 2.27 calls, 29.8k -> 26.9k tokens, $ +9 %; Haiku
+    3.00 -> 2.27 calls, 38.7k -> 29.6k tokens, $ -8 %. Whole-page questions: Sonnet 2.25 -> 2.00 calls, tokens -10 %,
+    $ -1 %; Haiku 3.08 -> 2.00 calls, tokens -33 %, $ -12 %.
+  - page over 23 000: Sonnet 3.52 -> 3.12 calls, the same tokens, $ +19 %; Haiku 3.80 -> 3.73 calls, tokens +23 %, $ +32 %.
+  - right answers: no difference that could be told from chance. No size between the two was tried.
+- **Two finds of the same runs, to settle here**: (1) a GitHub issue page of 8.5 KB came as 3 680 characters and a `next:`
+  for the other 5 500, though the window is 7 900: why, and how often is a first piece under some 70 % of the window with
+  text left? (2) 11 runs of 208 asked for `--chars 200` ... `3000` first, only to have the file saved, and got 7 000: can
+  a small value be honoured without breaking the reason of `CHARS_MIN`? If not, leave it and say why.
 - Ask before: a new file beside that one in `scripts/` (some programs list every file of a skill's folder to the model),
   a new promise in `README.md`, a rule of `CLAUDE.md`. The rule "It is not fitted to one program or one machine" needs new
   wording for this work: propose it in your report, the developer decides.

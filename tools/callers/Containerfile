@@ -1,0 +1,12 @@
+# One agent program in a container of its own (run.py builds it). INSTALL is the program's row in run.py; FRESH, the day,
+# makes the layer anew once a day, so that the program is the latest one.
+FROM docker.io/library/node:24-trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 git curl ca-certificates procps ripgrep bzip2 libgomp1 libxcb1 tmux bubblewrap socat && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /home/node/work && cd /home/node/work && git init -q && echo "# work" > README.md && chown -R node /home/node
+ENV DONT_PROMPT_WSL_INSTALL=1
+ARG INSTALL
+ARG FRESH
+RUN echo "$FRESH" && sh -ec "$INSTALL"
+USER node
+WORKDIR /home/node/work

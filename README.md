@@ -30,7 +30,7 @@ outline (line, heading): …
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
 ## Install
@@ -163,6 +163,8 @@ For a client that speaks MCP instead of loading skills (use the path of your ins
   "args": ["-X", "utf8", "/home/you/.agents/skills/read-page/scripts/mcp_server.py"]}}}
 ```
 
+Gemini CLI run with nobody to ask (`gemini -p`) needs it: there it refuses the command that reads on in a long page.
+
 Two tools: `read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?,
 screenshots?, inline_images?, refresh?, file?, from?, chars?, ocr?)` and
 `read(dir, file?, from?, chars?, ocr?)`.
@@ -211,12 +213,11 @@ outline (line, heading):
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
-One answer is at most 7 900 characters, 9 980 bytes and 495 lines, UTF-8 with LF: Cline's SDK runtime
-passes 8 000 characters of any tool's result, Codex 10 000 bytes of output to a non-OpenAI model, Roo
-Code 10 240, Cline's VS Code extension 500 lines, and each cuts the rest its own way; `--chars C` sets another size.
+One answer holds as much as the program that called the skill passes on to its model whole: 30 000 bytes in Claude
+Code, 51 200 in OpenCode, 8 000 characters in Cline ([the table](scripts/callers.py)). A program that is not in it gets 7 900 characters, 9 980 bytes and 495 lines at most, which nearly every one of them passes on.
 So a page that fits comes whole; a longer one comes with an outline and, under `next:`, the command that reads on,
 to run as printed - it reads that block of the same file from the saved copy - the page is not fetched again, only that block's
 pictures are downloaded - and the text's
@@ -489,7 +490,7 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | Flag | Meaning |
 |---|---|
 | `--from N` | the block that starts at line N of the saved copy (the page is not fetched again; the block's pictures are downloaded). `--from "text"`: from the first line that holds it (a marker by its type and name: `--from "[tab · Plans]"`, `--from "[img #3]"`, or as it stands, so a quote cut inside a marker is found) |
-| `--chars C` | how much one answer holds, in characters (UTF-16 units), whole lines: 7 900 by default, which fits every harness; 7 000 to 150 000, the bytes and lines in the same ratio |
+| `--chars C` | how much one answer holds: at most C characters (UTF-16 units) and as many bytes, whole lines; by default as much as the calling program passes on whole, 7 900 where the skill does not know it |
 | `--file page.md` | answer with the whole page instead of `content.md` |
 | `--json` | the manifest instead of the answer |
 | `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |

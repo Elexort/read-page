@@ -118,7 +118,7 @@ def sent(name, value):
     """What a read is started with, but for its first and last words, and what the answer says of `ignored:`."""
     del argvs[:]
     said = said_of(mcp.tool_read_url({"url": "https://example.com/", name: value}))
-    return argvs[-1][1:-2], [x for x in said.split("\n") if x.startswith("ignored:")]
+    return argvs[-1][3:-2], [x for x in said.split("\n") if x.startswith("ignored:")]
 
 
 for name in ("allow_external", "force_external", "alternate", "refresh", "download", "deny_images", "screenshots"):
@@ -130,7 +130,7 @@ for name in ("allow_external", "force_external", "alternate", "refresh", "downlo
     wrong += [v for v in odd if sent(name, v)[0] or name not in "".join(sent(name, v)[1])]
     check("switch %s: yes, no, and what is neither is named" % name, not wrong, "%r" % (wrong,))
 inline = []
-mcp.result_blocks = lambda manifest, said, workdir, inline_, *a: inline.append(inline_) or ([mcp.text(said)], None)
+mcp.result_blocks = lambda manifest, said, workdir, inline_, *a: inline.append(inline_) or ([mcp.text(said)], {})
 wrong = []
 for v in YES + NO + ODD:
     del inline[:]

@@ -32,6 +32,7 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 | `readpage.py` | the command line, fetching, browser, documents, OCR, readers, video, pictures, statuses, cache |
 | `mcp_server.py` | MCP over stdio: arguments, cancelling, four calls at once, what one result may carry |
 | `answer.py` | the answer's text: header rows, window, outline, a quote's search, blanking of lines that imitate it |
+| `callers.py` | which program called, and how much of an answer it passes on: a table on top, the recognising below |
 | `budget.py`, `debuglog.py` | the read's clock and the record of its steps; the debug log |
 | `ownenv.py`, `envsetup.py` | how a run enters the environment, which fix to advise; the work of `--setup` |
 | `intl.py` | encodings, IDNA and IRI, the user's languages, a text's script |
@@ -106,6 +107,12 @@ the answer, and harnesses show stderr beside it.
   copied.
 - What a model must know to act on it is said twice: in `SKILL.md`, and in `mcp_server.INSTRUCTIONS` or `TOOLS`, for a
   model with MCP alone never reads `SKILL.md`.
+
+**The size of an answer.** `answer.limits(chars, passes)` makes it of the size asked for and of what the calling program
+passes on (`caller_passes()` on the command line, `_CLIENT` in the server); whatever prints a page's text renders within
+it, and `answer.carried()` says what `next:` names. What is known of a program is a row of `callers.TABLE`, with no `if`
+for a program anywhere else. A sign that may name the wrong program is worse than none: a larger answer than the caller
+passes on comes cut. The suites run as "no program known" (`tests/harness.py`). More: `docs/callers.md`, `docs/answer.md`.
 
 **Files of a page.** `page_dir(url)` is a page's folder. A page's text goes into `content.md` and `page.md` by
 `write_view()` alone, which blanks the lines that imitate the answer's frame; any other text by `write_text()`. A file

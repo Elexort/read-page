@@ -9,9 +9,10 @@ is `scripts/budget.py`; the bounds are the constants of `scripts/readpage.py` na
 The 55 s of a read and `SKILL.md`'s "a timeout of 2 minutes" rest on these, taken from the harnesses' documents and
 forums. They go stale: read them again before a change rests on them.
 
-- A shell command: Claude Code 120 s by default (up to 600), Codex 10 s unless the model passes `timeout_ms`, OpenCode
-  and Kilo 120 s, Cursor's agent terminal about 30 s, after which the command goes to the background.
-- An MCP call: Codex, Cline and Cursor about 60 s, Claude's desktop app about 60 s by a bug report, Gemini CLI 10
+- A shell command: Claude Code 120 s by default (up to 600), OpenCode and Kilo 120 s (OpenCode 2 then moves it to the
+  background), Cursor's agent terminal about 30 s, after which the command goes to the background. Codex does not stop
+  it: after 10 s by default the call returns with what there is, and the command goes on.
+- An MCP call: Cline and Cursor about 60 s, Claude's desktop app about 60 s by a bug report, Codex 300 s, Gemini CLI 10
   minutes. A cancelled call returns nothing.
 
 ## How a step's bound is sized

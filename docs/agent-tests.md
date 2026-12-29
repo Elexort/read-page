@@ -88,8 +88,12 @@ CLI's and the MCP result's text alike, the way a harness does: `middle:8000` (Cl
 `tail:51200` (OpenCode), `file:30000` (Claude Code), `ends:10137` (Antigravity). What each leaves is in the docstring of
 `answer.harness_cut()`.
 
-Antigravity's limit is not known exactly: a result of 10 137 bytes came through whole, one of 10 463 was cut. So
-`ends:10137` is the harder end, and the default answer, with the harness's header of 123 bytes, has to pass it.
+Antigravity counts a byte more for each line, some 10 190 in all: a result of 10 137 bytes came through whole, one of
+10 463 was cut. `ends:10137` is the harder end.
+
+This session's own program is recognised by the skill, and so is the sandbox's: an answer comes in Claude Code's size. For
+the answer that an unknown program gets, or another's, set `READ_PAGE_TEST_CALLER` in the reads' environment: `none`, or a
+name from the table of `scripts/callers.py`.
 
 ## Free models, through goose
 

@@ -7,14 +7,35 @@ answer: `references/answer.md`.
 
 ## The size of an answer
 
-`BUDGET_CHARS`, `BUDGET_BYTES` and `BUDGET_LINES` are what every harness known when they were set passes whole (the
-docstring of `answer.py`), so nothing may cut the answer between the script and the agent. `limits()` applies `--chars`,
-`window()` ends a block, `outline()` makes the outline; `READ_PAGE_TEST_CUT` imitates the harnesses' cuts
-(`docs/agent-tests.md`).
+`callers.py` tells which program called and what it passes on whole; `limits()` makes the answer's size of that and of
+`--chars`, for the command line and the server alike; `carried()` says what `next:` names; `window()` ends a block,
+`outline()` makes the outline. How the limits are measured: `docs/callers.md`. `READ_PAGE_TEST_CUT` imitates the
+programs' cuts (`docs/agent-tests.md`).
 
-- The skill does not try to detect its harness's cut: a command cannot see what its harness shows.
+- `BUDGET_CHARS`, `BUDGET_BYTES` and `BUDGET_LINES`, for a program that is not known or whose limit moves with the model,
+  are what the smallest known output passes whole (the docstring of `answer.py`).
+- **A known program is told nothing of the size**: `next:` has no `--chars`, and `SKILL.md` speaks of raising it only
+  "where that command names `--chars`". `--chars` stays the way back after a cut, so one that was asked for is carried on.
 - After a cut an agent goes on with the last `--chars` that came back whole, not with "about half": half of 20 000 is
   still over a cut at 8 000. `SKILL.md` and the MCP server's description of `read` say it.
+- `--chars C` bounds the bytes by C too: an agent takes its tool's limit for characters, and most programs count bytes. It
+  once let an answer have 1.26 C bytes, and `--chars 30000` in Claude Code went to a file.
+- A size under `CHARS_MIN` is doubled from 1 000 until one line of the text has room (`render()`, `grow`): of 208 test runs 11 asked
+  for 200 to 3 000 only to have the files saved, and 7 000 characters came.
+- **The first piece of a page that does not fit is 7 900 characters** (`FIRST_CHARS`), however much the program passes.
+  Measured on 2026-12-29 against 23 000, 52 one-fact and 12 whole-page questions, each twice (calls / tokens / price of a
+  run, 7 900 -> 23 000). Right answers did not differ beyond chance; no size between was tried.
+
+  | Page, question | Sonnet | Haiku |
+  |---|---|---|
+  | 7 900 to 23 000 characters (whole at 23 000), one fact | 2.68 -> 2.27 / -10 % / +9 % | 3.00 -> 2.27 / -24 % / -8 % |
+  | the same, the whole page | 2.25 -> 2.00 / -10 % / -1 % | 3.08 -> 2.00 / -33 % / -12 % |
+  | over 23 000, one fact | 3.52 -> 3.12 / same / +19 % | 3.80 -> 3.73 / +23 % / +32 % |
+
+- A block ends at a paragraph in its second half, counted in lines. A long list with its short lines first may end one
+  early (a GitHub issue at 46 % of the size), but seldom: of 376 saved pages over one answer 15 first pieces were under 70 %
+  of the size and 4 under half. Counting the half in bytes made it 11 and 0, saved 4 answers of 1 553 and tore 6 more
+  paragraphs that fit a block: not worth it.
 
 ## The lines around the text
 

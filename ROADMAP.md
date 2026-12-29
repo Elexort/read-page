@@ -41,15 +41,11 @@ beforehand, and one that does not move its parameter is taken out again.
 
 ## caller-size
 
-One answer holds as much as the program that called the skill passes on to its model, not what the tightest of all
-programs does. Decided by the developer on 2026-12-29: one file about the calling programs, a table on top (how each is
-recognised, its limits, checked when and how), the recognising below it; every program known has its row, one with the
-default size too; a page that fits into the limit comes whole, a longer one as a moderate first piece with the outline
-and then in the largest pieces; `--chars` is advised to an unknown program alone, which keeps today's size. The limits
-are measured by real runs where what is known is old or thin, and checked again before each version.
-- Goes with it: the size asked for by `--chars` is counted in characters where Claude Code's limit is 30 000 bytes, so an
-  answer asked at that limit goes to a file and the model sees 2 KB of it.
-- The task: `work/caller-size/brief.md`; what was found out about the programs: `harness-limits/report.md` beside it.
+One answer holds as much as the program that called the skill passes on to its model (the developer, 2026-12-29): built and
+merged, the report is `work/caller-size/report.md`. Left:
+- The developer's word on how the rule "It is not fitted to one program or one machine" is to read now.
+- The programs that no run has measured, for they want a login or a hand: a line to paste into each, `docs/callers.md`,
+  before the version goes out. An unknown program keeps the old size and is told of `--chars`.
 
 ## office-fidelity
 

@@ -15,6 +15,9 @@ A version is pinned once every suite and CI's whole matrix are green on the cand
 (`docs/tests.md`, The acceptance bench) and a stress round of a small model (`docs/agent-tests.md`, The stress round)
 have run on it. Each finding is sorted at once: fixed now, put into `ROADMAP.md`, or turned down.
 
+Before it, the limits of the programs that call the skill are measured anew (`docs/callers.md`, The stand) and the table
+in `scripts/callers.py` is corrected: an answer that has outgrown a program's limit comes cut to all its users.
+
 A pin does not wait for the developer's tests of the harnesses: what they find goes into the next version.
 
 ## The order that has worked

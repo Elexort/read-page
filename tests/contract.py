@@ -577,22 +577,22 @@ try:
           "page.md, a text that fits", got_tops == want_tops, str(got_tops)[:200])
 
     # --chars C, one knob in characters: the whole answer - header, outline, the lines above and
-    # below the text - within C characters (UTF-16 units), C x 9 980 / 7 900 bytes and C x 495 / 7 900 lines, whole
-    # lines; on a first read, --from N and --from "text"; clamped to 7 000 .. 150 000, named on ignored: with what was
-    # used; no --chars is --chars 7900. --to is gone: named on ignored:, the read goes on
+    # below the text - within C characters (UTF-16 units), as many bytes (9 980 at the least) and C x 495 / 7 900 lines,
+    # whole lines; on a first read, --from N and --from "text"; past 150 000 named on ignored: with what was used; for a
+    # program that we do not know no --chars is --chars 7900 (a known one: tests/callers.py). --to is gone: named on ignored:, the read goes on
     import answer                                              # noqa: E402
     plain = run_read(srv.url("/plainlong"))
     saved = lines_of(plain)
 
     def within(r, c):
-        return u16(r.text) <= c and len(r.out) <= c * 9980 // 7900 and r.out.count(b"\n") <= c * 495 // 7900
+        return u16(r.text) <= c and len(r.out) <= max(c, 9980) and r.out.count(b"\n") <= c * 495 // 7900
 
     def size(r):
         return "%d characters, %d bytes, %d lines" % (u16(r.text), len(r.out), r.out.count(b"\n"))
 
     big = run_read(srv.url("/plainlong"), "--chars", "20000", reuse=plain)
     n_big = next_line(big.text)
-    check("--chars 20000 on a first read: within 20 000 characters, 25 265 bytes and 1 253 lines, past one block",
+    check("--chars 20000 on a first read: within 20 000 characters, as many bytes and 1 253 lines, past one block",
           within(big, 20000) and u16(big.text) > 15000 and n_big and body(big.text) == saved[:n_big - 1],
           size(big) + ", next %s" % n_big)
     on = run_read(srv.url("/plainlong"), "--from", str(n_big or 1), "--chars", "20000", reuse=plain)
@@ -611,25 +611,30 @@ try:
           d0.text.split("\n")[1:] == d79.text.split("\n")[1:] and within(d0, 7900)
           and answer.limits(7900) == answer.limits() == {"chars": 7900, "budget": 9980, "max_lines": 495},
           size(d0))
-    for value, used, note in (("500", 7000, "--chars 500 (7000 at the least: 7000 used)"),
-                              ("999999", 150000, "--chars 999999 (150000 at the most: 150000 used)"),
-                              ("abc", 7900, "--chars abc (a number of characters: 7900 used)")):
+    for value, used, note in (("999999", 150000, "--chars 999999 (150000 at the most: 150000 used)"),
+                              ("abc", 7900, "--chars abc (a number of characters)")):
         r = run_read(srv.url("/plainlong"), "--from", "5", "--chars", value, reuse=plain)
         ign = next((ln for ln in r.text.split("\n") if ln.startswith("ignored: ")), "")
         check("--chars %s: %d used, named on ignored:, the read goes on" % (value, used),
               r.rc == 0 and note in ign and within(r, used) and "── content.md: from line 5 of " in r.text
               and (used < 100000 or u16(r.text) > 100000), ign[:90] + " | " + size(r))
-    # below 7 000 a line of 1 998 characters, or of 6 000 bytes of Chinese, did not fit beside the header and the
-    # command: it was shown in part and next: went past its rest
+    # a small size is a glance, or a wish for the files alone: the answer has room for the lines around the text and one
+    # line of it, no more, and the command under next: goes on in the usual size
+    glance = run_read(srv.url("/plainlong"), "--chars", "200", reuse=plain)
+    n_g = next_line(glance.text)
+    check("--chars 200: the header, a line or more of the text and the way on, in less than a third of an answer",
+          "ignored: " not in glance.text and n_g and body(glance.text) == saved[:n_g - 1] and u16(glance.text) < 2600
+          and "--chars 7900" in last_rows(glance.text, 1)[0], size(glance) + ", next %s" % n_g)
+    # a line of 1 998 characters, or of 6 000 bytes of Chinese, that did not fit beside the header and the command was
+    # shown in part and next: went past its rest
     one = run_read(srv.url("/oneline"), "--chars", "1000")
-    ign1 = next((ln for ln in one.text.split("\n") if ln.startswith("ignored: ")), "")
     pieces, k_one = [one.text], next_line(one.text)
     while k_one and len(pieces) < 80:
         pieces.append(run_read(srv.url("/oneline"), "--from", str(k_one), "--chars", "1000", reuse=one).text)
         k_one = next_line(pieces[-1])
-    check("--chars 1000, lines of 1 998 characters: 7 000 used, named on ignored:, and paging to the end cuts no line",
-          "--chars 1000 (7000 at the least: 7000 used)" in ign1 and "── EOF " in pieces[-1]
-          and not [t for t in pieces if "is longer than one answer" in t], "%s | %d answers" % (ign1[:60], len(pieces)))
+    check("--chars 1000, lines of 1 998 characters: paging to the end cuts no line",
+          "── EOF " in pieces[-1] and not [t for t in pieces if "is longer than one answer" in t],
+          "%d answers" % len(pieces))
     cjk_long = "\n\n".join([("北京是中华人民共和国的首都也是全国的政治文化和国际交往中心" * 70)[:1998]] * 12)
     deep = "C:/" + "/".join(["d" * 40] * 5)
     # a header of its longest rows: a redirect's url:, a 400-character advice, missing: and improve:, outside the text:
@@ -1247,8 +1252,8 @@ try:
           cline_form(rc3) <= 7000 and "── content.md: from line 121 of " in mcp_said(rc3) and "chars=7000" in mcp_said(rc3),
           "%d characters as JSON" % cline_form(rc3))
     rc1 = mcp({"dir": d, "from": 121, "chars": "99"}, "read")
-    check("MCP chars=99: 7 000 used, named on ignored:", "chars 99 (7000 at the least: 7000 used)" in mcp_said(rc1)
-          and cline_form(rc1) <= 7000, next((ln for ln in mcp_said(rc1).split("\n") if ln.startswith("ignored")), ""))
+    check("MCP chars=99: a glance, and the usual size to go on with", "ignored: " not in mcp_said(rc1)
+          and cline_form(rc1) <= 2600 and "chars=7900" in mcp_said(rc1), "%d characters as JSON" % cline_form(rc1))
     rt = mcp({"url": srv.url("/long"), "from": 1, "to": 120})
     check("MCP read_url to= is gone: named on ignored:, the usual block",
           "to 120 (gone: chars sets the size)" in mcp_said(rt) and "── content.md: from line 1 of " in mcp_said(rt)
@@ -1609,25 +1614,25 @@ check("SKILL.md: advice on any status, --from N for an outline's line, + N block
 # as a step to take, where it is a paid service's
 rest_ = " ".join(next((p for p in skill.split("\n- ") if p.startswith("The rest of a long text")), "").split())
 check("SKILL.md: the command's timeout and the read's own stop told apart; next: goes on where the answer stopped, "
-      "the outline's numbers jump; --chars' least; a key is a paid service's, the user's own",
+      "the outline's numbers jump; a key is a paid service's, the user's own",
       "Give the command a timeout of 2 minutes" in flat and "the read itself stops within 55 s" in flat
       and "Give it 2 minutes" not in flat and "which goes on where this answer stopped" in rest_
-      and "(the outline's numbers)" in rest_ and "7 000 is the least" in rest_
+      and "(the outline's numbers)" in rest_
       and "a key is a paid service's, the user's own" in flat, rest_[:160])
 example = re.search(r"(?s)```\nread-page · ok · .*?\n```", skill)
 ex_rows = example.group(0).split("\n")[1:-1] if example else []
 check("SKILL.md's example answer ends as an answer does: `── next: line N of T ──`, then the command alone",
       len(ex_rows) >= 2 and re.match(r"── next: line (\d+) of \d+ ──$", ex_rows[-2]) is not None
-      and re.match(r'python -X utf8 "SKILL_DIR/scripts/readpage\.py" URL .*--from %s --chars 7900 --file content\.md$'
+      and re.match(r'python -X utf8 "SKILL_DIR/scripts/readpage\.py" URL .*--from %s --file content\.md$'
                    % re.match(r"── next: line (\d+)", ex_rows[-2]).group(1), ex_rows[-1]) is not None
       if len(ex_rows) >= 2 and ex_rows[-2].startswith("── next: line ") else False, str(ex_rows[-2:])[:160])
 rest = " ".join(next((p for p in skill.split("\n- ") if p.startswith("The rest of a long text")), "").split())
 # after a cut, the last size that came back whole: under Cline's middle cut next: survives and
 # repeats the size that was cut, and "about half the --chars" kept a model above the cut (half of 20 000 is 10 000);
 # the words of that rule, here once for both checks
-WHOLE_AGAIN = ("that came back whole", "(7 900, the default, if none did)", "keep that size for the rest")
-check("SKILL.md: the rest of a text is the command under next:, EOF its end, --chars its size; after a cut the last "
-      "--chars that came back whole, 7 900 if none did",
+WHOLE_AGAIN = ("that came back whole", "(7900 if none did)", "keep that size for the rest")
+check("SKILL.md: the rest of a text is the command under next:, EOF its end, --chars its size where it names one; "
+      "after a cut the last --chars that came back whole, 7 900 if none did",
       all(w in rest for w in ("`next:`", "`EOF`", "`--chars`", "20 000", "--from \"<a few words in a row of the last line")
           + WHOLE_AGAIN) and "half" not in rest and "--to" not in skill, rest[:120])
 # a model that quoted the whole last line handed its shell a $ or a backtick inside double quotes, which bash and

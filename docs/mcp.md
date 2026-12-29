@@ -30,8 +30,11 @@ the service flags MCP should offer is open: `ROADMAP.md`, mcp-setup.
   server puts a picture itself into the answer (`inline_images`, the screenshots asked for, an address that is a single
   image), scaled to what clients take, and has a second tool, `read`, for the files of a page's folder. A sound goes in
   with `READ_PAGE_MCP_MEDIA=audio` alone, for few clients play one.
-- **The size of a block.** The size asked for is the same, but the server counts the JSON of all the blocks of a result,
-  as Cline does, so a block over MCP is as a rule somewhat shorter.
+- **The size of a block.** Both follow the calling program's limit, but a program passes on more or less of a tool's result
+  than of a command's output, and the server knows it by another sign: `clientInfo.name` of `initialize` (`meet()`), for
+  its environment says nothing of the client. What the server learns there also shapes its tools' descriptions
+  (`tools()`), which a static `SKILL.md` cannot do. For a client that counts a result's JSON, as Cline does, and for one
+  that is not known the server counts that, so a block is as a rule somewhat shorter there.
 - **A read that hangs.** Both end by the 55 s deadline, with what they have by then. The server also stops a read that
   is still running at 58 s and says so, for a client gives up on a call at about 60 s, and then the model would learn
   nothing; a command is stopped by its harness. With `download` neither limit holds.
