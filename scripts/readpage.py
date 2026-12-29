@@ -5044,7 +5044,7 @@ def render(url, c, shots=0, shot_dir="", wall=False, leave=0.0):
 
 
 def _document_response(page, r, docs):
-    """`docs` gets the address and the status of a response that is a document of the page's main frame: its navigation's answer
+    """`docs` gets the address, the status and the wall's headers of a response that is a document of the page's main frame: its navigation's answer
     once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it downloads, none of which
     replaces the page's document. The browser says it, not the page: its script can rename it (history.replaceState)
     but not answer for another address."""
@@ -5056,7 +5056,7 @@ def _document_response(page, r, docs):
         if (300 <= status < 400 and r.headers.get("location")) or status in (204, 205) \
                 or "attachment" in str(r.headers.get("content-disposition") or "").lower():
             return
-        docs.append((r.url, status))
+        docs.append((r.url, status, {n: r.headers[n] for n, _ in WALL_HEADERS if n in r.headers}))
     except Exception as _dbg_e:                                # noqa: BLE001
         debuglog.exc("browser: document response", _dbg_e)
 
@@ -5107,10 +5107,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
     debuglog.log("decide", what="browser guard", mode="netguard" if guard else "request rule" if public else "none",
                  why=aside or "a public page", port=guard.port if guard else None)
 
-    def shut(page, status):
+    def shut(page, status, headers):
         """Why the page as it stands is a wall or a sign-in ("" when it is none, or cannot be asked now)."""
         try:
-            return shut_out(url, page.url, status, {}, page.content())
+            return shut_out(url, page.url, status, headers, page.content())
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
             return ""
@@ -5131,7 +5131,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
 
         def last_doc(n=None):
-            return next((d for d in reversed(docs[:n]) if d[0] not in downloads), None)
+            return next((d for d in reversed(docs[:n]) if d[0] not in downloads), ("", 0, {}))
         files = []              # the page went on to a file: a step a browser passes first (PMC's)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
@@ -5195,18 +5195,19 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
             had_text = had_text or int(chars or 0) > 0
             # the document that is there now: a challenge that lets the page in loads it with an answer of its own, and by
             # the first one's 403 the page it let in was `blocked`
-            rule.status = status = (last_doc() or ("", status))[1] or status
+            _at, code, said = last_doc()
+            rule.status = status = code or status
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
             if not waited and t_poll > look_at:
                 look_at = t_poll + ANEW_AFTER / 2
-                if int(chars or 0) < 2000 and shut(page, status):
+                if int(chars or 0) < 2000 and shut(page, status, said):
                     waited = "a wall with old cookies"
             if waited and chl and not old and t_poll < loaded + CHALLENGE_SECONDS and int(chars or 0) < 2000:
                 # settled, but on a challenge at work: it passes, if it does, in some seconds, and has quiet ones among
                 # them. Its script alone does not say it: Cloudflare leaves one on the pages behind it too
                 if t_poll - asked_at > 0.5:
-                    asked_at, stands = t_poll, bool(shut(page, status))
+                    asked_at, stands = t_poll, bool(shut(page, status, said))
                 if stands:
                     waited = ""
             if debuglog.enabled():
@@ -5270,9 +5271,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
         # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
         # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
         moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
-        taken = last_doc(n_docs)
-        status = (taken or ("", status))[1] or status
-        doc = "" if moved else (taken or ("",))[0]
+        doc, code, said = last_doc(n_docs)
+        status = code or status
+        doc = "" if moved else doc
         if moved:
             debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
                          after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
@@ -5304,7 +5305,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
         return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
                 "emptied": emptied,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
-                "status": status or None, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
+                "status": status or None, "headers": said, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
                 "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
                 "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
 
@@ -5396,7 +5397,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                         out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old)
                         if (old and not out["inside"] and not out["error_page"] and not out["download"]
                                 and step_end - now() > ANEW_SECONDS):
-                            why = shut_out(url, out["final"] or out["base"], out["status"], {}, out["html"])
+                            why = shut_out(url, out["final"] or out["base"], out["status"], out["headers"], out["html"])
                             if why:
                                 # as fetch_page() does, in the browser that is open; the first page stands if this fails
                                 without_old_cookies(why)
@@ -5408,7 +5409,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                         if _COOKIE_RUN["alone"] and "http" not in _COOKIE_RUN["anew"]:
                             out["anew"] = True       # HTTP had no time left for it: this was the look without them
                         if _COOKIE_RUN["alone"] and not old and not shut_out(
-                                url, out["final"] or out["base"], out["status"], {}, out["html"]):
+                                url, out["final"] or out["base"], out["status"], out["headers"], out["html"]):
                             _COOKIE_RUN["opened"].add("browser")
                         out["blocked"] = list(blocked) + (
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
@@ -9862,7 +9863,7 @@ def wall_opened(url, r):
     """Whether the browser's page `r` is the page and not its wall or a sign-in. False where it told no code: Chrome's
     --dump-dom has none, and its page keeps the code the server gave HTTP."""
     code = r.get("status") or 0
-    return 200 <= code < 400 and not shut_out(url, r.get("final") or r.get("base") or url, code, {}, r["html"])
+    return 200 <= code < 400 and not shut_out(url, r.get("final") or r.get("base") or url, code, r.get("headers"), r["html"])
 
 
 def challenge_step(url, f, c, workdir, download=False, shots=0, early=None, leave=0.0):
@@ -13383,6 +13384,7 @@ def read(args):
     browser_weighed = False                # the browser's text was weighed against the server's
     browser_refused = 0                    # ... and the browser was refused: its HTTP code
     browser_final = ""                     # where the browser landed, when its text is the answer
+    browser_marks = {}                     # ... and the headers by which its server marks a challenge
     noted = False                          # the site's last page came only from the browser (drawn_site)
     opened = False                         # the browser's page is past the wall HTTP met
     route_skipped = False                  # a #/ route's landing page, left for the browser
@@ -13805,7 +13807,7 @@ def read(args):
                                               want_all=args.alternate)
             tabs2 = _TABS["last"]
             b_words = words_of(t2)
-            b_wall = wall_signal({}, r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words,
+            b_wall = wall_signal(r.get("headers"), r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words,
                                  r.get("status") or 0)
             opened = blocked_http and wall_opened(url, r)
             if args.alternate:
@@ -13834,6 +13836,8 @@ def read(args):
                              rule=("alternate: the fuller text" if args.alternate else "a #/ route: the route's text"
                                    if hash_route else "the HTTP text was weak" if text_reason else "screenshots only"))
             if take:
+                # Chrome's --dump-dom tells no header: the server's mark stands for a page of the very words HTTP had
+                browser_marks = r.get("headers") if "headers" in r else f.get("headers") if t2.strip() == text.strip() else {}
                 text, engine, page_text, html, visible = t2, eng2, page2, r["html"], visible2
                 browser_final = r.get("final") or ""
                 drawn_doc = drawn_browser
@@ -14115,7 +14119,7 @@ def read(args):
     # it in a header, its markup, its <title> or <h1> ("Just a moment...") or is only a few words;
     # a page *about* walls quotes the same strings in prose and runs long.
     word_count = words_of(text)
-    wall_why = wall_signal(f.get("headers") if source == "http" else {}, html,
+    wall_why = wall_signal(f.get("headers") if source == "http" else browser_marks if source == "browser" else {}, html,
                            title_of(html) if html else title, first_heading(html) if html else h1,
                            text, word_count, source_code if source in ("http", "browser") else 0)
     by_code = code_status(source_code)
