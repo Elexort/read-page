@@ -345,6 +345,8 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
     info = {"restored": 0, "restored_bytes": 0, "pictures": 0, "outside": 0}
     if not (content or "").strip() or not (page or "").strip() or len(page) > MAX_PAGE:
         return content, info
+    if "\n" in page.strip() and "\n\n" not in page.strip():
+        return content, info               # the tag stripper's page.md (no html2text here): lines, no blocks to compare
     pb = blocks(page)
     pw = [words(b) for b in pb]
     cw = words(content)

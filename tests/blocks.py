@@ -1694,6 +1694,17 @@ try:
         check("a read: the header says how much stayed out of the text",
               out_kb > 0 and "outside the text" in r.text, "%s B; %s" % (
                   out_kb, [ln for ln in r.text.split("\n")[:8] if "outside" in ln]))
+    # an extractor of the user's own and no html2text (`pip install trafilatura`, npm's defuddle, no --setup): page.md is
+    # the tag stripper's, lines with no blocks, and the block rule put all of it back before the text (2026-12-29)
+    r = run_read(s.url("/guide"), env={"READ_PAGE_SKIP": "browser,html2text"})
+    body = r.file("content.md")
+    eng = str((r.manifest.get("content") or {}).get("engine") or "")
+    if eng.split(":")[0] in ("full", "crude"):
+        check.skip("a read with no html2text: the page is in the text once, its menu is not", "no extractor here (%s)" % eng)
+    else:
+        check("a read with no html2text: the page is in the text once, its menu is not",
+              body.count("ART-DETAILS") == 1 and "Section 17" not in body,
+              "%s: %d times, menu %s" % (eng, body.count("ART-DETAILS"), "Section 17" in body))
     # ... and a read of a page that writes its accents as entities: page.md has them, and the block rule finds every
     # paragraph in the extractor's text - each once, where Emol's came twice, an accentless copy beside it
     r = run_read(s.url("/accents"), env={"READ_PAGE_SKIP": "browser"})
