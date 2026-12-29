@@ -11333,7 +11333,7 @@ def paywall_signal(html):
 # newsletters) are. A menu's "Become a subscriber" is no prompt either: free pages of the same sites carry it
 PAYWALL_PHRASES = (
     "already a subscriber", "are you a subscriber", "subscribe to read", "subscribe to continue", "subscribe to unlock",
-    "available exclusively to", "subscribers only", "unlimited access", "already a member", "want to continue reading",
+    "available exclusively to", "subscribers only", "unlimited access",
     "réservé aux abonné", "réservée aux abonné", "déjà abonné", "la suite est réservée",
     "já é assinante", "já sou assinante", "exclusivo para assinantes", "acesso ilimitado",
     "riservato agli abbonati", "sei già abbonato", "hai già un abbonamento",
@@ -11393,19 +11393,24 @@ def next_part(html, text, url):
     return to
 
 
-def reader_copy_said(text, engine, own_why, url, nameable):
+def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
     """The advice beside a public reader's copy: whose it is and why, what such a copy lacks, and where the rest may be.
     It read `ok` and no more: asked for a table's cell or for a comment that was not in the copy, agents took a number
     beside it or called the page silent on it. What this copy lacks is said where the copy tells it; the rest is what
     such copies left out when they were compared with their pages (docs/fetching.md). The archive's address is named for
-    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day."""
+    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day. `paywall`: the prompt
+    the copy shows (reader_paywall): no way round one is named."""
     n = comments_missing(text)
     where = "https://web.archive.org/web/" + url.split("#")[0]
+    prompt = re.search(r"\(\".*\"\)", paywall)
+    if prompt:
+        n, own_why = 0, own_why + "; " * bool(own_why) + "the page shows a paywall %s, and this skill cannot subscribe" % prompt.group(0)
     return "%sthe text is a public reader's copy (%s)%s. If what you need is not in it, it may still be on the page%s" % (
         own_why + "; " if own_why else "", engine.split(":", 1)[-1],
         " without the page's %d comments; tables and folded parts may be missing too" % n if n else
+        ", maybe the part open to everyone alone, often without comments and tables" if prompt else
         ", and such a copy often lacks comments, tables and folded parts",
-        ": read %s (the archive's copy, maybe older)" % where if nameable and len(where) <= 200 else "")
+        ": read %s (the archive's copy, maybe older)" % where if nameable and not prompt and len(where) <= 150 else "")
 
 
 def google_export(url):
@@ -14490,16 +14495,13 @@ def read(args):
     elif cut:
         manifest["advice"] = ("%s, so the text may stop early: --refresh tries again, --download "
                               "waits as long as the server takes" % cut_said(f, size))
-    elif str(manifest["signals"].get("paywall") or "").startswith("the reader's text"):
-        # the server blocked us and a reader's text came, under the paywall's own prompt
-        manifest["advice"] = ("%s: the text may be only the part of the article open to everyone; this skill cannot "
-                              "subscribe" % manifest["signals"]["paywall"])
     elif manifest["status"] == "ok" and source == "reader":
         manifest["advice"] = reader_copy_said(
             text, engine, "the host did not answer" if network_fail else
             "the server answered HTTP %s" % f["status"] if server_down else
             "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "")
-            if blocked_http or block_words else "", url, not (secret_why or internal_why))
+            if blocked_http or block_words else "", url, not (secret_why or internal_why),
+            str(manifest["signals"].get("paywall") or ""))
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all

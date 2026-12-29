@@ -342,7 +342,7 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `paywalled: the rest of the article is not in the page` in place of `maybe a fragment`, and the answer shows
   `content.md`, with no `next:` line leading on through the menus.
 - A reader's text after a blocked server has no HTML to say it is paywalled: the paywall's own prompt in it
-  ("already a subscriber", "already a member", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted,
+  ("already a subscriber", "unlimited access", "réservé aux abonnés", in six languages) is `signals.paywall`, quoted,
   with an advice.
 
 ## Redirects, and whose copy the text is

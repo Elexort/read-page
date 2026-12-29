@@ -1,25 +1,35 @@
 # State: says-what-lacks
 
-- 2026-12-29: read the briefs, `read()`, `external_read()`, `archived_text()`, `video_text()`, `siteapi.py`. Old code is unpacked in the
-  scratch folder `old/`; `rd.sh old|new ID URL [flags]` there makes a read with its own cache (`c-old`, `c-new`, answers in `out/`).
-- Old answers today: w1 `blocked` (the wall is shut today), w3 `ok` (own HTTP was let in today), n1 `ok` on "# Instagram" and two
-  picture markers (defuddle.md), n2 `ok` with the redirect's advice, v3 `ok`, the page without the transcript.
-- Next: the saved readers' copies (the scratch folders of earlier studies), then the rules.
-- Seen in the kit's transcripts and live: w1's copy (defuddle.md) is the article alone with no count of comments in it; the archive's
-  copy of w1 has all 12 comments. w3's copy from Jina has no table, defuddle.md's copy has the very table (-6.2 %), the archive's is of
-  June. n1: Jina's copy is Instagram's sign-in form, defuddle.md's is two pictures; t5: Jina's copy is X's sign-in page, `ok` too.
-- Plan: (1) an `ok` reader's copy says so in `advice:`; (2) `reader_text_why()` turns a sign-in page and a copy of pictures alone away,
-  so that the next reader is asked, and the status says login_required when nobody had more; (3) a redirect to the home page and a "gone"
-  that only the browser's page says ask the archive in the same read; captures that are "gone" themselves or the home page are passed over;
-  (4) TED as a video; (5) the places that cut without a word.
-- n2's captures: the newest with status 200 is of 2013-08-27 and is the article, so `wayback()`'s filter is enough; of 3 881 saved addresses 16
-  ended on a home page (list: scratch `roots.txt`): all gone or moved but youtube.com/about -> about.youtube.
-- Video hosts tried by hand: TED (en.vtt over HLS: 10 s one by one, 5 s with `-N 8`), Microsoft Learn's shows and PeerTube have captions;
-  Loom, Rumble, bilibili, Panopto gave none, SlidesLive, C-SPAN, Learn's events are broken in yt-dlp 2026.12.12.
-- Silent cuts: scratch `cuts.md` (an agent's survey of the code). To mend: a scan past page 3, a ZIP's members past 30, npm's README, the
-  browser's load cap, an archived document's note, `--screenshots` on the command line, Discourse's 20 posts, readers' copies.
-- Decided by measure: one capture of the archive is enough (29 of 31 saved copies were the page), but a copy that is itself "not found", a wall,
-  a sign-in or the home page is not taken; own HTML tells of missing tables or comments in 0-1 of 19 readers' copies: no rule for it; a copy
-  that names a count ("541 comments") and holds too few words after it is quoted. The browser's `deadline`/`render_partial`: 3 of 98 texts, said
-  in `advice:`. Discourse's Markdown ends in `[Next page](…?page=2)`: the pages are followed within a bound, else the page's number is said;
-  an HTML page that declares `rel=next` of its own address (29 of 3 646) says it is one page of several.
+Scratch folder: `<the session's scratchpad>/says-what-lacks/` (old code `old/`, `rd.sh old|new ID URL`, agents' round `ag/`, `cmp-*.jsonl`).
+
+## Done and committed on the branch
+- Parts 1-3 (reader's copy says what it lacks; a sign-in copy is known; a page gone goes to the archive in the same read), part 4 (a talk's
+  transcript from the page's own data), part 5 (silent cuts), each with checks and docs.
+- After the agents' round: "already a member" and "want to continue reading" are no paywall phrases any more (agents told of a paywall said
+  that a free table needs a membership and did not go to the archive); a paywall's prompt and the reader's line are one advice, and
+  beside a paywall no archive address is named.
+
+## What the checks showed
+- `reading` 115 ok, `sources` 83 ok, `formats` 212 with the mend, `fixes` 230 with the mend (both to be run again); `statuses` 129 ok on parts 2-3.
+- The round (Haiku, medium; w1 and w3 through a stand-in network with saved copies; 41 agents, 7 old ones run again because the stand-in broke):
+  - w1: old 0 of 3 (all "no comments on the page"), new 3 of 3 from the archive's copy. w3: old 0 of 2, new first wording 0 of 2
+    ("behind a paywall"), after the change 4 of 4 went to the archive, found the table of an older day (5.2 %, 5/31/2026) and said so: no wrong number.
+  - n2: old no headline, new the headline in one read. n1: old "a login page" after 2 reads, new "Post isn't available" in one. v3: both right, old
+    in 5 commands and 47 s, new in one and 15 s. p1 (the answer is in part 1): nobody went on. p2 (post 25): both sides read page 2.
+  - Controls: w1in, w3in (the answer is in the copy): one read on both sides. w1no (the page has no price): new read one document more (2 of 2), old 0 of 2.
+- `cmp.py`: 260 saved pages as files, old against new: running (`cmp-old.jsonl`, `cmp-new.jsonl`).
+
+## Left
+1. `reading` again, `formats`, `fixes`, `statuses`, `security`, `contract`, `props`, `images`, `timeouts`, `browser_live`, `mcp_*`; vermin.
+2. The comparison's result; the live table of the five questions.
+3. Review: `general-purpose`, Opus, high, with the brief and the change; mend; the same reviewer again.
+4. Merge `dev`, touched suites again. 5. `report.md`, the last message.
+
+## To tell in the report
+- MISTAKE: four reads by hand ran with the paid readers' keys in the environment (2026-12-29, about 23:55): two were answered by Firecrawl (two credits).
+- For the lead or the developer: a blocked page's advice could name the archive's address (w1 today); a second free reader or the archive asked beside
+  the first at a wall (w3's table is in defuddle.md's copy, not in Jina's); Microsoft Learn's shows and PeerTube by yt-dlp (not built: 4-10 s
+  of failed tries elsewhere); 4 of 2 730 pages with own text count comments they do not hold (page-text rework); silent cuts left, all rare: EPUB
+  rows over 20 000, `--ocr` on a picture of several frames, subtitles over 16 MB, a body over 250 MB without Content-Length, `tabs.py` MAX_HTML 3 MB.
+- Lines for `ARCHITECTURE.md`: `archive_answer()`/`archived_copy_why()`, `with_transcript()`, `next_part()`, `reader_copy_said()`; step 4 of "One read".
+- Discourse's next parts are named, not followed (23 requests for 443 posts, a check at the second on some sites).

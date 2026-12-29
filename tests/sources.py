@@ -773,7 +773,7 @@ try:
     sig = m.get("signals") or {}
     check("the server blocked us, and the reader's text shows the paywall's prompt: ok, and the paywall said",
           m.get("status") == "ok" and "JINA-OPEN-PART" in text and "unlimited access" in str(sig.get("paywall"))
-          and "may be only the part of the article open to everyone" in (m.get("advice") or ""),
+          and "maybe the part open to everyone alone" in (m.get("advice") or ""),
           "%s | %s | %s" % (m.get("status"), sig.get("paywall"), (m.get("advice") or "")[:100]))
     Api.mode = dict(ALL_WALL, jina="ok")
     m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])

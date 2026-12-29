@@ -344,7 +344,8 @@ try:
         check("... a count under which the comments stand is no gap, nor is a number in a paragraph", not wrong, "; ".join(wrong))
         g = asked_archive("", (COPY + "\n\nWant to continue reading?\n\nAlready a member? [Sign in](https://x.test/in)", "reader:jina", 200, ""))
         m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
-        check("... a membership prompt in the copy is a paywall's", "already a member" in (m.get("advice") or ""), m.get("advice"))
+        check("... a site's call to join is no paywall: agents told of one said that a free table needs a membership",
+              "paywall" not in (m.get("advice") or "") and "comments, tables" in m["advice"], m.get("advice"))
         m, text = inproc(asked_archive(""), [hs.url("/"), "--allow-external"])
         check("... a page of the site's own has no such line", "reader" not in (m.get("advice") or ""), m.get("advice"))
 
