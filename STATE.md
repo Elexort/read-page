@@ -31,6 +31,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
   as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
   `ROADMAP.md` and waits for the developer.
+- **`browser-step`**, started on 2026-12-29 while the developer thinks: `kept-cookies`, to whose rule they said yes on
+  2026-12-28, and the faults of the browser's step with it. The brief: `work/kept-cookies/browser-step/brief.md`; the
+  worktree and the branch `browser-step`; a worker on Opus. Its part C (the browser's usual name, the browser before outside
+  copies at a wall) waits for the developer's word: on a yes the worker is told by a message.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
   theirs 0, equal 6. What is left of it is in `ROADMAP.md` and waits for the developer.
@@ -40,8 +44,7 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
-   `work/kept-cookies/next-page/brief.md`).
+2. `browser-step` is accepted: its list of files, the key places, what it calls doubtful; macOS by CI after the merge.
 3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
    found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.
 
