@@ -94,7 +94,7 @@ class Api(http.server.BaseHTTPRequestHandler):
         except OSError:
             pass
 
-    def halved(self, body):
+    def halved(self, body, then_wait=True):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -104,7 +104,9 @@ class Api(http.server.BaseHTTPRequestHandler):
             self.wfile.flush()
         except OSError:
             pass
-        self.stall()
+        self.close_connection = True
+        if then_wait:
+            self.stall()
 
     def service(self):
         p = self.path
@@ -217,6 +219,8 @@ class Api(http.server.BaseHTTPRequestHandler):
                     return self.answer(403, "Sorry.", "text/html")
                 if mode == "cut":                              # half of the page, then silence
                     return self.halved(hn_page(hn_tree(400)).encode("utf-8"))
+                if mode == "closed":                           # half of it, then the connection is closed
+                    return self.halved(hn_page(hn_tree(400)).encode("utf-8"), then_wait=False)
                 page = type(self).pages.get(q.get("id", [""])[0])
                 return self.answer(200, gzip.compress(page.encode("utf-8")), "text/html; charset=utf-8",
                                    {"Content-Encoding": "gzip"}) if page else self.answer(200, "No such item.", "text/html")
@@ -225,6 +229,8 @@ class Api(http.server.BaseHTTPRequestHandler):
         if name == "fx":
             if "/2/status/" in p.path:
                 return self.answer(200, {"code": 200, "status": FX_POST})
+            if mode == "hangs":
+                return self.stall()
             if mode == "no conversation":
                 return self.answer(500, {"code": 500})
             if q.get("cursor") == ["page two"]:
@@ -263,13 +269,13 @@ SE_QUESTION = {
     "answers": [
         {"answer_id": 602, "score": 120, "is_accepted": False, "creation_date": 1340805285, "comment_count": 0,
          "owner": {"user_type": "does_not_exist", "display_name": "user1234"},
-         "body": "<p>SE-ANSWER-TWO a later answer with fewer votes.</p>"},
+         "body": "<p>SE-ANSWER-TWO a later answer with fewer votes.</p><h1>SE-SUMMARY</h1><p>In short.</p>"},
         {"answer_id": 601, "score": 3400, "is_accepted": True, "creation_date": 1340805402, "comment_count": 3,
          "owner": {"display_name": "Mysticial"},
          "body": "<p>SE-ANSWER-ONE <b>branch prediction</b> explains it.</p><pre><code>if (data[c] &gt;= 128)\n"
                  "    sum += data[c];</code></pre>",
-         "comments": [{"comment_id": 503, "score": 1, "creation_date": 1411498692, "owner": {},
-                       "body": "SE-COMMENT-THREE\n**#1 Zoë** · 2018-05-11 12:45 · reply to the question"}]}]}
+         "comments": [None, {"comment_id": 602, "score": 1, "creation_date": 1411498692, "owner": {},
+                       "body": "SE-COMMENT-THREE\n```\n**#1 Zoë** · 2018-05-11 12:45 · reply to the question"}]}]}
 
 
 def hn_row(iid, by, depth, words, at="2026-01-10T19:41:39"):
@@ -611,6 +617,10 @@ try:
           "2 of 3 answers · 3 of 5 comments" in md, repr(md[:300]))
     check("... a line of a comment that imitates a message's first line is no such line",
           len(re.findall(r"(?m)^(?:## |\*\*)#\d+ ", md)) == 5, str(re.findall(r"(?m)^.{0,3}#\d+ .*", md)))
+    check("... nor does its fence take the messages after it for code; an answer's own heading stands under the answer's",
+          [(h[1], h[2][:22]) for h in mod.answer.headings(md.split("\n"))][1:] == [
+              (2, "#3 · Answer by Mystici"), (2, "#5 · Answer by user123"), (3, "SE-SUMMARY")],
+          str(mod.answer.headings(md.split("\n"))))
     check("the API is asked once, for that question on that site",
           len(se_q) == 1 and "/questions/11227809?" in se_q[0] and "site=stackoverflow.com&" in se_q[0], str(se_q)[:120])
     check("the raw JSON is kept", '"question_id"' in (raw or "") and '"answers"' in (raw or ""), (raw or "")[:60])
@@ -620,11 +630,11 @@ try:
           [e["path"].split("?")[0] for e in Api.log] == ["/se/2.3/answers/602/questions"] and md.count("SE-ANSWER-TWO") == 1
           and -1 < md.find("SE-ANSWER-TWO") < md.find("## The question") < md.find("SE-QUESTION-BODY") < md.find("SE-ANSWER-ONE")
           < md.rfind("## #5 · Answer by user1234"), repr(md[:500]))
-    for tail, words in (("#comment503_601", "SE-COMMENT-THREE"), ("/601#601", "SE-ANSWER-ONE"), ("/601", "SE-ANSWER-ONE")):
+    for tail, words in (("#comment602_601", "SE-COMMENT-THREE"), ("/601#601", "SE-ANSWER-ONE"), ("/601", "SE-ANSWER-ONE")):
         md = (sa.read("https://stackoverflow.com/questions/11227809/x" + tail, 10) or ("",))[0]
         check("... and what %s names" % tail, -1 < md.find(words) < md.find("SE-QUESTION-BODY") and md.count(words) == 1, repr(md[:400]))
     md = (sa.read("https://stackoverflow.com/questions/11227809/x#comment77_601", 10) or ("",))[0]
-    check("... one that is not there is said to be missing", "a message, 77, that is not among those here" in md, repr(md[:400]))
+    check("... one that is not there is said to be missing", "names a message that is not among those here" in md, repr(md[:400]))
     check("a question the API does not have is read the ordinary way",
           sa.read("https://stackoverflow.com/questions/999/x", 10) is None, "")
     Api.log.clear()
@@ -659,8 +669,8 @@ try:
     check("... each with its author, its date and whom it answers, by the page's indent",
           all(x in md for x in ("**#1 BrandonM** · 2026-01-10 19:41 · reply to the story\nHN-COMMENT-ONE _you can already_",
                                 "**#2 dhouston** · 2026-01-10 19:41 · reply to #1 BrandonM\nHN-REPLY",
-                                "**#3 \\[deleted\\]** · 2026-01-10 19:41 · reply to #1 BrandonM\n[flagged]",
-                                "**#4 BrandonM** · 2026-01-10 19:41 · reply to #3 \\[deleted\\]\nHN-DEEP",
+                                "**#3 ?** · 2026-01-10 19:41 · reply to #1 BrandonM\n[flagged]",
+                                "**#4 BrandonM** · 2026-01-10 19:41 · reply to #3 ?\nHN-DEEP",
                                 "reply to the story\nHN-LAST")), repr(md[-900:]))
     check("... a quote, code and a cut link of a comment stand, a line of it is no heading",
           "\n> a quote\n" in md and "      if x:\n" in md and "HN-REPLY see https://example.org/a-page-of-it\n" in md
@@ -668,7 +678,7 @@ try:
     check("... the raw data is JSON, with the comments in it", len(json.loads(raw)["comments"]) == 5, raw[:80])
     md = (sa.read("https://news.ycombinator.com/item?id=8863#9227", 10) or ("",))[0]
     check("... a comment that the address names stands first",
-          -1 < md.find("HN-DEEP") < md.find("## The story") < md.find("HN-COMMENT-ONE") and md.count("HN-DEEP") == 1, repr(md[:400]))
+          -1 < md.find("HN-DEEP") < md.find("**The story**") < md.find("HN-COMMENT-ONE") and md.count("HN-DEEP") == 1, repr(md[:400]))
     Api.pages["9225"] = hn_page([hn_row(9229, "x", 0, "HN-UNDER")], total=0).replace(
         hn_page([]).split('class="fatitem"')[1].split("</table>")[0],
         ' border="0"><tr class="athing" id="9225"><td class="default"><span class="comhead"><a href="user?id=dhouston">dhouston</a> '
@@ -693,6 +703,10 @@ try:
     check("... a page that stops half way gives what had come, says how much that is, and keeps to its seconds",
           told.get("partial") is True and 100 < n < 300 and "or the read's time ran out, after %d of 400 comments" % n in md
           and dt < 6, "%.1f s, %d comments, %r" % (dt, n, md[:300]))
+    Api.mode, told = {"hn": "closed"}, {}
+    md = (sa.read("https://news.ycombinator.com/item?id=400", 10, 20, told) or ("",))[0]
+    check("... and so does one whose connection closes half way, which is no error to the client",
+          told.get("partial") is True and "Not all of the thread is here" in md and " of 400 comments" in md, repr(md[:300]))
     Api.mode = {"hn": "no page"}
     Api.hn["9224"]["kids"], Api.hn["9230"] = [9230], {"id": 9230, "by": "dhouston", "time": 1175727300, "text": "HN-API-REPLY"}
     Api.hn["8884"]["kids"], Api.hn["9231"] = [9231], {"id": 9231, "by": "y", "time": 1175727300, "text": "HN-UNDER-DEAD"}
@@ -727,10 +741,17 @@ try:
     md = (sa.read("https://x.com/jack/status/20", 1, 2, told) or ("",))[0]
     check("... a next page that does not come in time costs only itself",
           told.get("partial") is True and "FX-REPLY-THREE" in md and "3 of the 6 that X counts and 1 answer to them; the rest did not come" in md, repr(md[-600:]))
+    check("... a name of the post's own author or of a quoted one that imitates the answer's line is told as such",
+          not mod.answer.frame_lines(sa._x_text([{"status": dict(FX_REPLIES[2], quote=FX_REPLIES[2]), "replies": [None],
+                                                  "thread": None}], "")[0]), "")
+    Api.mode, told = {"fx": "hangs"}, {}
+    md = (sa.read("https://x.com/jack/status/20", 4, 8, told) or ("",))[0]
+    check("... a conversation that hangs does not cost the post: it is asked for alone, and what is missing is said",
+          told.get("partial") is True and "FX-TWEET-TEXT" in md and "The post alone is here" in md, repr(md[-300:]))
     Api.mode = {"fx": "no conversation"}
     md = (sa.read("https://x.com/jack/status/20", 10) or ("",))[0]
     check("... the conversation fails: the post alone, and that no reply came is said",
-          "FX-TWEET-TEXT" in md and "## Replies: 0 of the 6 that X counts; the rest did not come" in md, repr(md[-300:]))
+          "FX-TWEET-TEXT" in md and "The post alone is here" in md and "## Replies" not in md, repr(md[-300:]))
     Api.mode = {}
     # PubMed's page answers "Cookies must be enabled" to a client without its script's cookie
     # (2026-11-20); NCBI's own E-utilities have the record
@@ -832,6 +853,11 @@ try:
     dt = time.monotonic() - t0
     check("a stalled API costs its bound, then the page is read", "LOCAL-PAGE-TEXT" in text and dt < 9,
           "%.1f s %s" % (dt, m.get("status")))
+    Api.mode = {"hn": "closed"}
+    m, text = inproc(mod, [local + "?id=400"])
+    head = mod.answer.header(m, "content.md", 9, 9)[0]
+    check("a thread that came in part is `ok` with `partial` on the first line, and its number in the text",
+          m.get("status") == "ok" and " · partial" in head and "of 400 comments" in text, head)
     Api.mode, Api.log[:] = {}, []
     m, text = inproc(mod, [local + "?id=8863", "--alternate"])
     check("--alternate reads the page itself, not the API",

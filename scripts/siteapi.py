@@ -31,8 +31,8 @@ UA = "read-page/0.5 (agent skill)"
 PATTERNS = (
     # the network's sites, their metas, Stack Overflow's in other languages; a question's address or an answer's
     ("stackexchange", re.compile(r"^https?://(?:www\.)?((?:[\w-]+\.){1,2}stackexchange\.com|"
-                                 r"(?:(?:meta|ru|es|pt|ja)\.)?stackoverflow\.com|(?:meta\.)?(?:superuser\.com|"
-                                 r"serverfault\.com|askubuntu\.com|mathoverflow\.net))/(questions|q|a)/(\d+)", re.I)),
+                                 r"(?:(?:ru|es|pt|ja)\.)?(?:meta\.)?stackoverflow\.com|stackapps\.com|(?:meta\.)?(?:superuser\.com|"
+                                 r"serverfault\.com|askubuntu\.com|mathoverflow\.net))/(questions|q|a)/(\d+)\b", re.I)),
     ("npm", re.compile(r"^https?://(?:www\.)?npmjs\.com/package/((?:@[^/?#]+/)?[^/?#]+)(?:/v/([^/?#]+))?", re.I)),
     ("hn", re.compile(r"^https?://news\.ycombinator\.com/item\?(?:[^#]*&)?id=(\d+)", re.I)),
     ("x", re.compile(r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/(i/web|[^/?#]+)/status(?:es)?/(\d+)", re.I)),
@@ -79,11 +79,12 @@ def engine_of(name):
 class Deadline(float):
     """When an adapter has to be done: a moment (time.time()). A long thread comes in parts: once its first part is
     here, begun() moves the end to `last`, and `so_far` makes the answer of what had come by then. `cut` is the
-    adapter's own word that a part of the thread was asked for and did not come."""
+    adapter's word that a part of the thread was asked for and did not come, `whole` that all of it is here, though its
+    text is still being made."""
 
     def __new__(cls, first, last):
         d = float.__new__(cls, first)
-        d.end, d.last, d.so_far, d.cut = first, max(first, last), None, False
+        d.end, d.last, d.so_far, d.cut, d.whole = first, max(first, last), None, False, False
         return d
 
     def begun(self, so_far):
@@ -118,7 +119,7 @@ def read(url, seconds=10, longest=0, told=None):
             got = deadline.so_far()
         except Exception as e:                                 # noqa: BLE001
             debuglog.exc("site API: %s, in part" % name, e)
-        deadline.cut = True
+        deadline.cut = deadline.cut or not deadline.whole
     if got and deadline.cut and told is not None:
         told["partial"] = True
     if not got or not (got[0] or "").strip():
@@ -154,7 +155,7 @@ def md(fragment):
     the post's own letters, an `&oacute;` no "o"), else a strip."""
     try:
         from engines import html2text_md
-        return html2text_md(fragment or "").strip()
+        return html2text_md(fragment or "").strip("\n").rstrip()   # the first line may be code, with its indent
     except Exception:                                          # noqa: BLE001
         t = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</pre>", "\n", (fragment or "").replace("<p>", "\n\n"))
         # a link keeps its address: Hacker News writes a long one cut, "https://example.org/a-pag..."
@@ -174,23 +175,24 @@ def day(ts):
 
 def _address_names(s):
     """The id of the message that an address points at within its page: `#46569791` (Hacker News, an answer),
-    `#comment87601479_11227809`, `/questions/Q/title/A`; "" for none."""
-    m = (re.search(r"#(?:comment)?(\d+)(?:_\d+)?$", s)
-         or re.search(r"(?i)^[^?#]*/questions/\d+/[^/?#]+/(\d+)/?(?:[?#]|$)", s))
-    return m.group(1) if m else ""
+    `#comment87601479_11227809` (a "c" before it: Stack Exchange numbers comments apart), `/questions/Q/title/A`; ""
+    for none."""
+    m = re.search(r"#(c?)(?:omment)?(\d+)(?:_\d+)?$", s) or re.search(r"(?i)^[^?#]*/questions/\d+/[^/?#]+/()(\d+)/?(?:[?#]|$)", s)
+    return m.group(1) + m.group(2) if m else ""
 
 
 def _thread_top(top, asked, rest):
-    """The lines before a thread's own post when the address names a message in it: that message, whole."""
+    """The lines before a thread's own post when the address names a message in it: that message, whole; `rest` is the
+    line over what follows it."""
     if top:
         return ["The address names one message of this page: it stands first, the page from its start after it.", "",
-                top, "", "## " + rest, ""]
-    return ["The address names a message, %s, that is not among those here." % asked, ""] if asked else []
+                top, "", rest, ""]
+    return ["The address names a message that is not among those here.", ""] if asked else []
 
 
 def stackexchange(m, deadline):
     """A question with every answer and comment, in one request. Votes stand at a comment only where it has some, as on
-    the page; the answers stand by votes, the page's own order."""
+    the page; the answers stand by votes."""
     host, kind, qid = m.group(1).lower(), m.group(2).lower(), m.group(3)
     path = "answers/%s/questions" % qid if kind == "a" else "questions/%s" % qid
     d, raw = get_json("%s/%s?site=%s&filter=%s" % (SE_API, path, host, SE_FILTER), deadline)
@@ -204,17 +206,17 @@ def stackexchange(m, deadline):
         return html.unescape((x.get("owner") or {}).get("display_name") or "?")
 
     def votes(x):
-        return "%s vote%s" % (x.get("score", 0), "" if x.get("score") == 1 else "s")
+        return "%s vote%s" % (x.get("score") or 0, "" if x.get("score") == 1 else "s")
 
     def comments(post, to):
-        return [threads.message(str(c.get("comment_id")), by(c), threads.when(c.get("creation_date")), md(c.get("body")),
-                                to=to, marks=[votes(c) if c.get("score") else ""]) for c in post.get("comments") or []]
+        return [threads.message("c%s" % c.get("comment_id"), by(c), threads.when(c.get("creation_date")), md(c.get("body")),
+                                to=to, marks=[votes(c) if c.get("score") else ""]) for c in post.get("comments") or [] if c]
 
     def edited(x):
         return "edited " + day(x["last_edit_date"]) if x.get("last_edit_date") else ""
 
     under = comments(it, None)
-    answers = sorted(it.get("answers") or [], key=lambda x: -(x.get("score") or 0))
+    answers = sorted((x for x in it.get("answers") or [] if x), key=lambda x: -(x.get("score") or 0))
     messages = list(under)
     for ans in answers:
         aid = str(ans.get("answer_id"))
@@ -232,7 +234,7 @@ def stackexchange(m, deadline):
                "asked %s by %s" % (threads.when(it.get("creation_date")), threads.name(by(it))), edited(it),
                "closed: %s" % html.unescape(it["closed_reason"]) if it.get("closed_reason") else "",
                "tags: " + ", ".join(it.get("tags") or []), "times are UTC") if x), ""]
-    out += _thread_top(top, asked, "The question") + [md(it.get("body")), "", "\n\n".join(thread), ""]
+    out += _thread_top(top, asked, "## The question") + [threads.own(md(it.get("body"))), "", "\n\n".join(thread), ""]
     out.append("Source: %s" % (it.get("link") or ""))
     return "\n".join(out), raw
 
@@ -297,7 +299,7 @@ def _hn_page(iid, asked, deadline):
 
     def so_far():
         story, comments = _hn_parse(b"".join(parts).decode("utf-8", "replace"), iid)
-        return _hn_text(story, comments, asked, cut=True) if comments else None
+        return _hn_text(story, comments, asked, cut=not deadline.whole) if comments else None
 
     req = urllib.request.Request("%s/item?id=%s" % (HN_SITE, iid),
                                  headers={"User-Agent": UA, "Accept": "text/html", "Accept-Encoding": "gzip"})
@@ -315,6 +317,9 @@ def _hn_page(iid, asked, deadline):
             deadline.begun(so_far)
             if time.time() > deadline.last:
                 return None                                    # read() has answered with so_far()
+    if b"</html>" not in b"".join(parts[-8:])[-200:]:
+        raise ValueError("the page broke off")                 # a closed connection is no error to read1()
+    deadline.whole = True
     story, comments = _hn_parse(b"".join(parts).decode("utf-8", "replace"), iid)
     if not story or story["total"] and not comments:
         raise ValueError("no item in the page")
@@ -374,7 +379,7 @@ def _hn_text(story, comments, asked, cut=False):
     """An item's Markdown and its raw JSON, from the page's parts or from the API's."""
     def words(fragment):
         # a link whose words are its address, whole or cut by the site ("https://example.org/a-pag..."): the address alone
-        return threads.plain(re.sub(r"\[(https?://[^\]\s]+?)(?:\.\.\.)?\]\((https?://[^()\s]+)\)", lambda a: (
+        return threads.plain(re.sub(r"\[(https?://[^\[\]\s]+?)(?:\.\.\.)?\]\((https?://[^()\s]+)\)", lambda a: (
             a.group(2) if a.group(2).startswith(a.group(1)) else a.group(0)), md(fragment)))
 
     at = story["at"][:16].replace("T", " ")
@@ -390,16 +395,17 @@ def _hn_text(story, comments, asked, cut=False):
     out += [" · ".join(x for x in lead + [at, here, "times are UTC"] if x), ""]
     if cut:
         out += ["Not all of the thread is here: it stopped coming, or the read's time ran out, after %s." % here, ""]
-    messages = [threads.message(c["id"], c["by"] or "[deleted]", c["at"][:16].replace("T", " "), words(c["text"]), to=c["to"])
+    messages = [threads.message(c["id"], c["by"], c["at"][:16].replace("T", " "), words(c["text"]), to=c["to"])
                 for c in comments]
     root = "the story" if story["title"] else "the comment"
     asked = asked if asked != story["id"] else ""
     top, thread = threads.write(messages, root, asked)
-    body = words(story["text"]) if story["text"] else ""
-    out += _thread_top(top, asked, root.capitalize()) + ([body, ""] if body else [])
+    body = threads.own(words(story["text"])) if story["text"] else ""
+    out += _thread_top(top, asked, "**%s**" % root.capitalize()) + ([body, ""] if body else [])
     out += ["- %s: %s points" % (words(o), n or 0) for o, n in story["options"]] + [""]
     if messages:
-        out += ["## Comments", "", "\n\n".join(thread)]
+        # no heading: with fewer than two an answer's outline names where each piece of a long thread starts
+        out += ["**Comments**", "", "\n\n".join(thread)]
     raw = json.dumps({"item": story, "comments": comments}, ensure_ascii=False)
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out[:-1])) + "\n" + out[-1], raw
 
@@ -409,7 +415,8 @@ def _hn_items(iid, asked, deadline):
     item, _raw = get_json("%s/item/%s.json" % (HN_API, iid), deadline)
     if not item:
         return None
-    got, queue, busy, lock = {}, list(item.get("kids") or []), [0], threading.Lock()
+    got, busy, lock = {}, [0], threading.Lock()
+    queue = list(item.get("parts") or []) + list(item.get("kids") or [])     # a poll's options, the comments
 
     def at(x):
         return threads.when(x.get("time"))
@@ -434,7 +441,8 @@ def _hn_items(iid, asked, deadline):
         story = {"id": iid, "title": html.unescape(item.get("title") or ""), "url": item.get("url") or "",
                  "score": str(item.get("score") or ""), "by": item.get("by") or "", "at": at(item),
                  "total": int(item.get("descendants") or 0), "text": item.get("text") or "", "on": "", "on_title": "",
-                 "to": str(item.get("parent") or ""), "options": []}
+                 "to": str(item.get("parent") or ""),
+                 "options": [[have[k].get("text"), have[k].get("score")] for k in item.get("parts") or [] if have.get(k)]}
         return _hn_text(story, comments, asked, cut)
 
     def work():
@@ -448,7 +456,7 @@ def _hn_items(iid, asked, deadline):
                 time.sleep(0.02)                               # another's answer may bring more
                 continue
             try:
-                c = get_json("%s/item/%s.json" % (HN_API, k), deadline.last)[0]
+                c = get_json("%s/item/%s.json" % (HN_API, k), deadline.last)[0] or {}
             except Exception as e:                             # noqa: BLE001
                 debuglog.exc("site API: hn, a comment", e)
                 c = None
@@ -457,7 +465,7 @@ def _hn_items(iid, asked, deadline):
                 queue.extend((c or {}).get("kids") or [])
                 busy[0] -= 1
 
-    deadline.begun(lambda: made(True))
+    deadline.begun(lambda: made(not deadline.whole))
     workers = [threading.Thread(target=work, daemon=True) for _ in range(HN_WORKERS)]
     for t in workers:
         t.start()
@@ -465,7 +473,7 @@ def _hn_items(iid, asked, deadline):
         t.join(max(0.1, deadline.last - time.time()))
     if time.time() >= deadline.last:
         return None
-    deadline.cut = None in got.values()
+    deadline.cut, deadline.whole = None in got.values(), True
     return made(deadline.cut)
 
 
@@ -508,49 +516,56 @@ def x_post(m, deadline):
     iid = m.group(2)
     pages = []
 
-    def ask(cursor=""):
+    def ask(until, cursor=""):
         return get_json("%s/2/conversation/%s%s" % (FX_API, iid, "?cursor=" + urllib.parse.quote(cursor, safe="")
-                                                    if cursor else ""), deadline.end)[0]
+                                                    if cursor else ""), until)[0]
 
     try:
-        d = ask()
+        d = ask(deadline - 0.3 * (deadline - time.time()))     # the rest is for the post alone, a quicker request
         if not (d.get("status") or {}).get("id"):
             raise ValueError("no post in the answer")
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("site API: x, the conversation", e)
-        d = get_json("%s/2/status/%s" % (FX_API, iid), deadline)[0]
+        if time.time() >= deadline:
+            return None
+        d = {"status": get_json("%s/2/status/%s" % (FX_API, iid), deadline)[0].get("status"), "alone": True}
         deadline.cut = True
     tw = d.get("status") or {}
     if tw.get("type") == "tombstone" or not tw.get("text") and not tw.get("media"):
         return None
     pages.append(d)
     deadline.begun(lambda: _x_text(pages, X_CUT))
-    seen = {x.get("id") for x in d.get("replies") or []}
+    if d.get("alone"):
+        return _x_text(pages, X_CUT)
+    seen = {x["id"] for x in _x_replies(pages)}
     while ((d.get("cursor") or {}).get("bottom") and _x_direct(pages) < int(tw.get("replies") or 0)
            and not deadline.cut):
         try:
-            d = ask(d["cursor"]["bottom"])
+            d = ask(deadline.last, d["cursor"]["bottom"])
         except Exception as e:                                 # noqa: BLE001
             debuglog.exc("site API: x, more replies", e)
             deadline.cut = True
             return _x_text(pages, X_CUT)
         deadline.cut = time.time() >= deadline.last
-        new = {x.get("id") for x in d.get("replies") or []} - seen
+        new = {x.get("id") for x in d.get("replies") or [] if x} - seen
         if not new:
             break
         seen |= new
         pages.append(d)
-    return _x_text(pages, X_CUT if deadline.cut else "the service gives no more")
+    why = X_CUT if deadline.cut else "the service gives no more"
+    deadline.whole = not deadline.cut
+    deadline.begun(lambda: _x_text(pages, why))
+    return _x_text(pages, why)
 
 
 def _x_replies(pages):
     """The replies of every page, each once; before them the author's own posts that go on from this one, which the
     service has in `thread`, a tweet's number growing with time."""
     out, iid = {}, int(pages[0]["status"]["id"])
-    later = [x for x in pages[0].get("thread") or [] if int(x.get("id") or 0) > iid]
+    later = [x for x in pages[0].get("thread") or [] if x and int(x.get("id") or 0) > iid]
     for d in [{"replies": later}] + list(pages):
         for x in d.get("replies") or []:
-            if x.get("id") and x.get("type") != "tombstone":
+            if x and x.get("id") and x.get("type") != "tombstone":
                 out.setdefault(x["id"], x)
     return list(out.values())
 
@@ -565,7 +580,7 @@ def _x_text(pages, why):
     tw = pages[0]["status"]
     iid = tw["id"]
     replies = _x_replies(pages)
-    before = sorted((x for x in pages[0].get("thread") or [] if x.get("id") and int(x["id"]) < int(iid)), key=lambda x: int(x["id"]))
+    before = sorted((x for x in pages[0].get("thread") or [] if x and x.get("id") and int(x["id"]) < int(iid)), key=lambda x: int(x["id"]))
     known = {x["id"] for x in before + replies}
     answered = {(x.get("replying_to") or {}).get("status") for x in replies}
 
@@ -586,13 +601,15 @@ def _x_text(pages, why):
     over = [i for i, x in enumerate(before, 1) if x["id"] == (tw.get("replying_to") or {}).get("status")]
     r = "#%d @%s" % (over[0], tw["replying_to"].get("screen_name")) if over else to(tw)
     head = threads.message(iid, _x_name(tw), threads.when(tw.get("created_timestamp")), "")
-    out = [threads.line(head, to=r or ""), "", _x_words(tw), "",
-           "%s likes · %s reposts · %s replies · times are UTC" % (tw.get("likes", 0), tw.get("reposts", 0), tw.get("replies", 0)), ""]
+    out = [threads.line(head, to=r or ""), "", threads.own(_x_words(tw)), "",
+           "%s likes · %s reposts · %s replies · times are UTC" % tuple(int(tw.get(k) or 0) for k in ("likes", "reposts", "replies")), ""]
     direct, total = _x_direct(pages), int(tw.get("replies") or 0)
     if before:
         out += ["## The thread before this post: %s" % threads.count(len(before), 0, "post", "posts"), "",
                 "\n\n".join(thread[:len(before)]), ""]
-    if replies or total:
+    if pages[0].get("alone"):
+        out += ["The post alone is here: the thread around it and the replies did not come from the service.", ""]
+    elif replies or total:
         under = threads.count(len(replies) - direct, 0, "answer", "answers")
         out += ["## Replies: %d%s%s" % (direct, "" if direct >= total else " of the %d that X counts" % total,
                                         " and %s to them" % under if len(replies) > direct else "")

@@ -12938,12 +12938,15 @@ def read(args):
         # and that request would be one more to the site and CPU on a weak laptop for nothing
         t_api, api_cap = now(), budget.cap(SITE_API_SECONDS, floor=1.0)
         told = {}
-        got = siteapi.read(url, api_cap, budget.cap(SITE_THREAD_SECONDS), told)
+        thread_cap = budget.cap(SITE_THREAD_SECONDS)
+        got = siteapi.read(url, api_cap, thread_cap, told)
+        long_one = bool(got) and now() - t_api > api_cap       # a thread that went on past the first bound
         if api_name.startswith("reader:"):
             answered(api_name, bool(got))
         budget.record(api_name, t_api, "ok" if got else (
             budget.ended(SITE_API_SECONDS, api_cap) if now() - t_api >= api_cap - 0.3 else "fail"),
-            own=SITE_API_SECONDS, given=api_cap)
+            own=SITE_THREAD_SECONDS if long_one else SITE_API_SECONDS, given=thread_cap if long_one else api_cap,
+            note="a part of the thread did not come" if told.get("partial") else "")
         if not got:
             manifest["chain"]["tried"].append(api_name + ":failed")
         else:

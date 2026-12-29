@@ -118,6 +118,9 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 - **X: fxtwitter's `/2/conversation/ID`**, some 30 replies a page by likes, the cursor of one page asking for the next, 2 to
   4 s each. It gives the replies to the post, seldom the replies to those: a message says how many it has and its address.
   X counts more replies than anyone is shown (38 of 47, 240 of 276 with every page read).
+- The conversation gets 7 of the site's 10 s, the post alone what is left, so a hanging conversation does not cost the post.
+- Hacker News' text has no heading but its title: with fewer than two an outline lists where each piece starts, by its first
+  message. On Stack Exchange the outline is the answers, their own headings put two levels lower.
 - A service's own count stands beside ours wherever they differ ("38 of the 47"); an address of one answer or comment puts
   that message first.
 

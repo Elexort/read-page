@@ -13,6 +13,7 @@ A number and a name, not nesting: an answer shows a long thread a piece at a tim
 answers when that one is on another piece, or is one of three by the same person. A message with an outline's weight (an
 answer on Stack Exchange) has a heading for its line. Times are UTC. Standard library only.
 """
+import functools
 import re
 import time
 
@@ -20,10 +21,12 @@ import answer
 
 NAME_CHARS = 80
 IMITATES = "a name that imitates this skill's lines"
-# a line of a message that would pass for another message's first line
-_LINE_LIKE = re.compile(r"(?m)^(?=[ \t]{0,3}(?:#{1,6}[ \t]+|\*\*)#\d)")
+# a line of a message that would pass for another message's first line, or opens a fence and takes every message after it
+# for code (html2text writes a page's code as an indent, so a fence here is a person's own characters)
+_LINE_LIKE = re.compile(r"(?m)^(?=[ \t]{0,3}(?:(?:#{1,6}[ \t]+|\*\*|__)#\d|```|~~~))")
 # what opens a block of Markdown: under a line of words it would be read as those words' next line
-_BLOCK = re.compile(r"(?:[ \t]{4}|\t| {0,3}(?:[-*+>|#]|\d+[.)][ \t]|```|~~~))")
+_BLOCK = re.compile(r"(?:[ \t]{4}|\t| {0,3}(?:[-*+>|#=]|\d+[.)][ \t]))")
+_BREAKS = re.compile("\r\n?|[\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")     # a line's end to a model
 
 
 def when(ts):
@@ -34,18 +37,29 @@ def when(ts):
         return ""
 
 
+@functools.lru_cache(4096)
 def name(s):
-    """A person's name on one line, with no Markdown of its own: it may be any text at all."""
+    """A person's name on one line, with no Markdown of its own and no mark that parts a line's fields: it may be any
+    text at all. One in the shape of the answer's own lines would have the message's line blanked, date and all."""
     s = re.sub(r"[\s\x00-\x1f\x7f\u2028\u2029]+", " ", str(s or "")).strip()
+    if answer.frame_lines(s):
+        return IMITATES
     s = s if len(s) <= NAME_CHARS else s[:NAME_CHARS - 1].rstrip() + "…"
-    return re.sub(r"([\\*`\[\]])", r"\\\1", s) or "?"
+    return re.sub(r"([\\*`\[\]])", r"\\\1", s.replace("·", "-")) or "?"
+
+
+def own(text):
+    """A message's words as Markdown that stays within the message; its headings under the thread's own, or an outline
+    would list an answer's `# Summary` and leave the answers out."""
+    text = _LINE_LIKE.sub(r"\\", _BREAKS.sub("\n", text or "").strip("\n").rstrip())
+    return re.sub(r"(?m)^(#{1,6})(?=[ \t])", lambda h: "#" * min(6, len(h.group(1)) + 2), text)
 
 
 def plain(text):
     """Words that are no Markdown (a post on X, a comment on Hacker News) with what would be read as a heading or a
     picture kept as the words it is. An indented line is code."""
     return "\n".join(x if x.startswith("    ") else re.sub(r"^( {0,3})(?=#{1,6}\s)", r"\1\\", x).replace("![", "!\\[")
-                     for x in (text or "").split("\n"))
+                     for x in _BREAKS.sub("\n", text or "").split("\n"))
 
 
 def message(id, by, at, text, to=None, marks=(), short="", title=""):
@@ -70,8 +84,9 @@ def line(m, number=None, to=""):
 
 
 def said(head, text):
-    """A message: its line, its words close under it, so that no answer ends between the two."""
-    text = _LINE_LIKE.sub(r"\\", (text or "").strip("\n").rstrip()) or "(no text)"
+    """A message: its line, and its words close under it, so that an answer does not end between the two; a blank line
+    only where Markdown needs one (a heading, a list, code)."""
+    text = own(text) or "(no text)"
     return head + ("\n\n" if head.startswith("#") or _BLOCK.match(text) else "\n") + text
 
 
@@ -79,12 +94,6 @@ def write(messages, root, first=None):
     """(top, said). `said` is every message as text, in the order given; `root` is what they call the thread's own post
     ("the question"). `top` is the message with the id `first`, the one the page's address names, for the caller to put
     before the rest: its place in `said` then has its line and says where its words are. "" when none here has it."""
-    messages = list(messages)
-    # a name in the shape of the answer's own lines would have its message's line blanked, its number and date with it
-    apart = "\n" * 4
-    bad = answer.frame_lines(apart.join(m[k] for m in messages for k in ("by", "short")))
-    for at in {n // len(apart) // 2 for n in bad}:
-        messages[at] = dict(messages[at], by=IMITATES, short=IMITATES)
     number = {m["id"]: n for n, m in enumerate(messages, 1)}
     short = {m["id"]: m["short"] for m in messages}
 
