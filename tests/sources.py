@@ -509,6 +509,11 @@ try:
     sa.read("https://www.npmjs.com/package/react/v/18.2.0", 10)
     check("npm: a version in the address is the version asked for",
           [e["path"] for e in Api.log][:1] == ["/npm/react/18.2.0"], str([e["path"] for e in Api.log]))
+    # a README over the size read here was left out whole, and nothing said so
+    head = sa.tar_readme(sa.NPM_API + "/pkg/-/pkg-2.1.0.tgz", time.time() + 10, limit=20)
+    late = sa.tar_readme(sa.NPM_API + "/pkg/-/pkg-2.1.0.tgz", time.time() - 1)
+    check("npm: a README too long for a read gives its beginning and says so; one not reached in time says that",
+          head.startswith("# pkg") and "the README goes on" in head and "not reached in time" in late, "%r | %r" % (head, late))
     Api.hn = {
         "8863": {"id": 8863, "type": "story", "by": "dhouston", "title": "My YC app: Dropbox", "score": 104,
                  "url": "http://www.getdropbox.com/u/2/screencast.html", "time": 1175714200, "descendants": 71,

@@ -898,7 +898,9 @@ def header(manifest, view, total_lines, text_bytes):
             names.append("%s not downloaded" % ("%d picture%s" % (denied, "" if denied == 1 else "s")
                                                 if type(denied) is int else "pictures"))
         if m.get("screenshots"):
-            names.append("shots/ %d" % len(m["screenshots"]))
+            names.append("shots/ %d" % len(m["screenshots"]) + (
+                " - %s of the page's %s screens" % (signals.get("screens"), signals["screens_needed"])
+                if signals.get("screens_needed") else ""))
         rows.append("files: %s (%s)" % (m["dir"], ", ".join(names)))
     if view == "content.md" and content.get("description_line"):
         # a video's description: below the transcript in page.md, the uploader's own words

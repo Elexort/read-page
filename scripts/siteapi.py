@@ -197,9 +197,11 @@ def tar_readme(url, deadline, limit=1024 * 1024):
         with tarfile.open(fileobj=r, mode="r|gz") as tf:
             for member in tf:
                 if time.time() > deadline:
-                    return ""
-                if member.isfile() and README.match(member.name) and member.size <= limit:
-                    return tf.extractfile(member).read().decode("utf-8", "replace")
+                    return "(the README was not reached in time: the package's archive is long)"
+                if member.isfile() and README.match(member.name):
+                    text = tf.extractfile(member).read(limit).decode("utf-8", "replace")
+                    return text if member.size <= limit else "%s\n\n(the README goes on: this is the first %d KB of its %d KB)" % (
+                        text.rstrip(), limit // 1024, member.size // 1024)
     return ""
 
 

@@ -326,6 +326,10 @@ only where the text may be a fragment; `content.cover` keeps it for every read.
 and the advice says how much arrived - of how much, where the server said (`the server stopped sending after 12K of
 195K`) - and how to get the rest. What arrived is left as it came: a cut JSON is not closed with brackets.
 
+The rest may also be elsewhere, and the advice says it: "still loading when the browser's time ran out" - the page's
+scripts were not done, `--refresh` tries again; "the site gives this page in parts" - a thread, a list of releases -
+with the address of the next part, which is a page of its own to read.
+
 `signals.paywall` (and an advice saying so) is a page that says it is paywalled - schema.org's
 `isAccessibleForFree: false` in its JSON-LD or microdata, with the `cssSelector` of the hidden part when it names
 one - while the status stays `ok`. The text is what the server sent: the whole article a script hides, or only the

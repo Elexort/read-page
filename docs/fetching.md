@@ -115,6 +115,12 @@ honest status and a legitimate way on: a public reader, the archive, the site's 
   comment count in that HTML with none in the copy. A wall's HTML has neither. What copies of one page did lack, by hand:
   Jina's a table that defuddle.md's and the page have; both free readers' the comments that the archive's has.
 
+## A page in parts
+
+`next_part()` names the next part of a page (`rel=next`, the link that ends a site's Markdown: Discourse sends 20 posts of
+a topic); the read does not fetch it, for a topic of 443 posts is 23 requests, and some sites answer the second with a
+check. It stood on 20 of 3 170 saved `ok` reads (2026-12-29), all of them pages in parts.
+
 ## A page that is gone
 
 A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page

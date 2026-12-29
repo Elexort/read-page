@@ -6311,6 +6311,19 @@ def render_dpi(width_pt, height_pt, dpi=OCR_RENDER_DPI):
     return dpi if px <= OCR_RENDER_PIXELS else max(1, int(dpi * (OCR_RENDER_PIXELS / px) ** 0.5))
 
 
+def pdf_page_count(path):
+    """How many pages a PDF has; 0 where it does not open, or without PyMuPDF."""
+    try:
+        with lib_path(path) as at:
+            doc = pymupdf_quiet().open(at)
+            n = len(doc)
+            doc.close()
+        return n
+    except Exception as e:                                    # noqa: BLE001
+        debuglog.exc("pdf: its pages", e)
+        return 0
+
+
 def render_pdf_pages(path, workdir, pages=3, dpi=OCR_RENDER_DPI, which=None):
     """PNG of the first pages - or of the pages `which` names (1-based: a text PDF's scanned pages) -, for a model
     that can look. Returns the file paths. PyMuPDF opens the document by a path it takes as UTF-8, and the pictures
@@ -7313,13 +7326,19 @@ ZIP_TEXT = (".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".xml", ".yaml"
 ZIP_DOCS = (".pdf", ".docx", ".xlsx", ".pptx", ".epub", ".odt", ".rtf")
 
 
+ZIP_MEMBERS = 30               # members whose text is read
+ZIP_MEMBER_BYTES = 20 << 20    # a larger one is not unpacked
+ZIP_ALL_BYTES = 60 << 20       # unpacked in all
+
+
 def zip_text(path, c, workdir, broken=()):
     """A plain archive (not an office file or a book): what is in it, and the text of what can be
-    read - text files as they are, documents through the same converters, one level deep. 30
-    members at most, none over 20 MB unpacked, 60 MB in all; a member is unpacked under a name of
+    read - text files as they are, documents through the same converters, one level deep. ZIP_MEMBERS
+    at most, and by size; a member is unpacked under a name of
     our own, never its path. A document that gives no text says why under its name (its reader
-    stopped, the read's converter time spent on the others), and so does a member that does not
-    unpack. `broken`: [(name, why)] of a cut archive's members that are not whole, listed after the
+    stopped, the read's converter time spent on the others), so does a member that does not
+    unpack, that is too large or is an archive itself, and one whose reader left a part out says so below its text;
+    the members past the bound are counted under the list. `broken`: [(name, why)] of a cut archive's members that are not whole, listed after the
     whole ones."""
     import zipfile
     out, read = [], 0
@@ -7333,9 +7352,19 @@ def zip_text(path, c, workdir, broken=()):
             listed += ["- %s (not read: %s)" % b for b in list(broken)[:20]]
             out.append("Files in the archive (%d%s):\n\n%s" % (
                 len(infos), ", and %d that are not whole" % len(broken) if broken else "", "\n".join(listed)))
-            for n, i in enumerate(infos[:30], 1):
+            ours = [i for i in infos if os.path.splitext(i.filename.lower())[1] in ZIP_TEXT + ZIP_DOCS + (".zip",)]
+            if len(ours) > ZIP_MEMBERS:
+                out.append("Below is the text of the first %d of the %d files in it that could be read; the other %d were "
+                           "not opened." % (ZIP_MEMBERS, len(ours), len(ours) - ZIP_MEMBERS))
+            for n, i in enumerate(ours[:ZIP_MEMBERS], 1):
                 ext = os.path.splitext(i.filename.lower())[1]
-                if ext not in ZIP_TEXT + ZIP_DOCS or i.file_size > 20 * 1024 * 1024 or read > 60 * 1024 * 1024:
+                why = ("an archive inside the archive" if ext == ".zip" else
+                       "%s, over the %s a file of an archive may have here" % (
+                           human_bytes(i.file_size), human_bytes(ZIP_MEMBER_BYTES)) if i.file_size > ZIP_MEMBER_BYTES else
+                       "%s of the archive were read before it, as much as is read here" % human_bytes(read)
+                       if read > ZIP_ALL_BYTES else "")
+                if why:
+                    out.append("## %s\n\n(not read: %s)" % (i.filename, why))
                     continue
                 try:
                     data = z.read(i)
@@ -7343,6 +7372,7 @@ def zip_text(path, c, workdir, broken=()):
                     out.append("## %s\n\n(it does not unpack: %s)" % (i.filename, str(e)[:80] or type(e).__name__))
                     continue
                 read += len(data)
+                why = ""
                 if ext in ZIP_TEXT:
                     text, _enc = smart_decode(data, "")
                     if ext in (".html", ".htm"):
@@ -7355,8 +7385,8 @@ def zip_text(path, c, workdir, broken=()):
                     nested = kind == "zip" and zip_subtype(member) == "other"     # one level deep
                     text, why = (doc_text(member, kind, c, workdir, name=i.filename)
                                  if kind in ("pdf", "zip", "rtf") and not nested else ("", ""))
-                    if not text.strip() and why:
-                        text = "(%s)" % why
+                    if why:
+                        text = (text.strip() + "\n\n(%s)" % why).strip()      # what it left out, or why there is none
                 if text.strip():
                     out.append("## %s\n\n%s" % (i.filename, text.strip()))
     except Exception as e:                                    # noqa: BLE001
@@ -8845,7 +8875,7 @@ def mupdf_said(event="pdf.mupdf"):
         said = pymupdf.TOOLS.mupdf_warnings()
     except Exception:                                         # noqa: BLE001  (no PyMuPDF, or one without the store)
         return
-    if spoken:
+    if said:
         trace(event, said=" | ".join(said.splitlines())[:300])
 
 
@@ -9868,27 +9898,28 @@ def unpacked(body, enc=""):
 def archived_text(url, c, workdir):
     """The archive's copy through the same type detection as a live answer: a PDF or an
     office file goes to the document readers, only HTML is decoded and extracted.
-    Returns (text, engine, page_text, html, timestamp, engine_or_reason); with no text, the timestamp's place says why
-    there is none, as wayback()'s does."""
+    Returns (text, engine, page_text, html, timestamp, engine_or_reason, what a document's reader says it left out);
+    with no text, the timestamp's place says why there is none, as wayback()'s does."""
     body, ct, aeng, ats = wayback(url)
     if read_over():
         # the read ended while the archive answered: nothing is extracted for it
-        return "", "", "", "", "", "archive:wayback (the read had ended)"
+        return "", "", "", "", "", "archive:wayback (the read had ended)", ""
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
-        return "", "", "", "", ats, ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
+        return "", "", "", "", ats, ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng, ""
     kind, _ = detect_kind(body[:512], ct, urllib.parse.urlparse(url).path)
     if kind in ("pdf", "zip") and aeng.endswith(":partial"):
-        return "", "", "", "", "cut by the time bound", "archive:wayback (the archived document was cut by the time bound)"
+        return "", "", "", "", "cut by the time bound", \
+            "archive:wayback (the archived document was cut by the time bound)", ""
     if kind in ("pdf", "zip"):
         sub = zip_subtype(body) if kind == "zip" else "pdf"
         path = os.path.join(workdir, "archive.%s" % (sub if sub != "other" else "zip"))
         write_bytes(path, body)
-        text, _note = doc_text(path, kind, c, workdir)
-        return text, "document", text, "", ats, aeng
+        text, note = doc_text(path, kind, c, workdir)
+        return text, "document", text, "", ats if text.strip() else note or "no text in it", aeng, note
     html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too
     text, eng, _cands, page = extract(html, url, c, workdir)
-    return text, eng, page, html, ats, aeng
+    return text, eng, page, html, ats if text.strip() else "no text in it", aeng, ""
 
 
 ARCHIVE_WORDS = 40             # an archived copy of so many words is a page, though the live error page is longer
@@ -9922,7 +9953,7 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None):
     engine, page_text, html, visible characters, visible words), "") with the manifest's rows filled, or (None, what the
     archive had instead) - `live`, the text the read has now, stays. One step of a read: it may take 20 s."""
     got = early.pop("archive").result() if "archive" in early else archived_text(url, c, workdir)
-    text, eng, page, html, ats, aeng = got
+    text, eng, page, html, ats, aeng, note = got
     manifest["chain"]["tried"].append(aeng)
     if not text:
         never = "never archived" in str(ats)
@@ -9940,6 +9971,8 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None):
     manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
                            "url": "https://web.archive.org/web/%s/%s" % (ats, url), "why": why}
     manifest["signals"]["archived"] = str(ats)
+    if note:
+        manifest["signals"]["document_note"] = note[:400]
     seen = visible_text(html) if html else text
     return (text, eng + "(" + str(ats) + ")", page, html, len(seen), len(seen.split())), ""
 
@@ -11335,6 +11368,29 @@ def comments_missing(text):
             if n >= 3 and words_of("\n".join(lines[i + 1:])) < 8 * n:
                 return n
     return 0
+
+
+_NEXT_LINK = re.compile(r"(?i)<(?:link|a)\b(?=[^>]{0,600}\brel\s*=\s*[\"']?next\b)[^>]{0,600}\bhref\s*=\s*[\"']([^\"'<>\s]{1,600})")
+_NEXT_MD = re.compile(r"(?i)\[next(?: page)?\]\(<?([^()<>\s]{1,600})>?\)\s*\Z")
+
+
+def next_part(html, text, url):
+    """The address of the page's next part, where its site gives it in parts - a thread, a list -, "" otherwise: the
+    page's own rel=next, or the link that ends a site's Markdown (Discourse sends a topic by 20 posts). It has the
+    page's own path with another query, or with `/page/2` after it: a manual's rel=next is its next chapter, not a part
+    of this one. An address in the middle of the parts names the next too."""
+    m = _NEXT_LINK.search((html or "")[:PAYWALL_SCAN]) if html else _NEXT_MD.search((text or "")[-800:])
+    if not m:
+        return ""
+    to = urllib.parse.urljoin(url, unescape(m.group(1)))
+    a, b = urllib.parse.urlsplit(url), urllib.parse.urlsplit(to)
+
+    def own(path):
+        return re.sub(r"(?i)(?:\.md|/page[/-]?\d+)?/?$", "", path)
+    if a.netloc.lower() != b.netloc.lower() or own(a.path) != own(b.path) or (a.path.rstrip("/"), a.query) == (
+            b.path.rstrip("/"), b.query):
+        return ""
+    return to
 
 
 def reader_copy_said(text, engine, own_why, url, nameable):
@@ -13534,6 +13590,12 @@ def read(args):
                     manifest["missing"][-1]["note"] = (
                         "no text layer: this PDF is a scan; look at the rendered pages in "
                         "files.pages, or %s for OCR" % ownenv.fix("tesseract", "install tesseract"))
+            pages = pdf_page_count(raw_path)
+            if rendered and pages > len(rendered):
+                # its markers name pages 1 to 3, and nothing said that there are more
+                manifest["signals"]["document_note"] = "a scan of %d pages: %s" % (pages, (
+                    "the text is that of its first %d, the others are not recognized here" if engine == "document:ocr"
+                    else "only its first %d are drawn as pictures") % len(rendered))
         page_text = text
     else:
         if size > MAX_PAGE_BYTES:
@@ -14464,6 +14526,16 @@ def read(args):
         manifest["advice"] = refused_why
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
+    if manifest["status"] == "ok" and source == "browser" and (
+            manifest["signals"].get("render_partial")
+            or str(manifest["signals"].get("browser_waited") or "").startswith("deadline")):
+        manifest["advice"] = ("the page was still loading when the browser's time ran out, so the text may lack what came "
+                              "later: --refresh tries again" + ("; " + manifest["advice"] if manifest["advice"] else ""))
+    part = next_part(html, text, f["final"] or url) if manifest["status"] == "ok" and is_page and not local and source in (
+        "http", "browser") else ""
+    if part and len(part) <= 200:
+        manifest["advice"] = ((manifest["advice"] + "; " if manifest["advice"] else "")
+                              + "the site gives this page in parts, and this is one of them: the next is " + part)
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
                   else "")
     if scans_said:

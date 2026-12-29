@@ -245,6 +245,52 @@ try:
         m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
         check("... and is not_found when the archive has none", m.get("status") == "not_found", str(m.get("status")))
 
+        # a script's shell: only the browser's page says that the page is gone, or that it was still loading
+        SHELL = b"<!doctype html><html><head><title>Site</title><script src='/a.js'></script></head><body><div id='root'></div></body></html>"
+        hs.routes["/app"] = (200, H, SHELL)
+
+        def drawn(m_, html_, **more):
+            m_.render = lambda url, c, *a, **k: (dict({"html": html_, "inner": html_, "visible": "", "engine": "browser:stub",
+                                                                 "status": 200, "final": url, "waited": "settled 1.0 s"}, **more), "")
+            return m_
+        g = drawn(asked_archive(page("The post", ART)), gone["/shell"])
+        m, text = inproc(g, [hs.url("/app"), "--allow-external"])
+        check("a page that only the browser's drawing calls gone is looked for in the archive too (it said `the archive was "
+              "tried`, and nobody had asked it)", m.get("status") == "ok" and "ARTICLE-OF-OLD" in text, "%s | %s | %s" % (
+                  m.get("status"), g.asked, m.get("advice")))
+        g = drawn(asked_archive(""), page("Feed", "FEED-TEXT " + EN), waited="deadline 19.0 s")
+        m, text = inproc(g, [hs.url("/app")])
+        check("a page still loading when the browser's time ran out says so", "FEED-TEXT" in text
+              and "still loading" in (m.get("advice") or "") and "--refresh" in m["advice"], m.get("advice"))
+        g = drawn(asked_archive(""), page("Feed", "FEED-TEXT " + EN))
+        m, text = inproc(g, [hs.url("/app")])
+        check("... one that had settled does not", "FEED-TEXT" in text and not m.get("advice"), m.get("advice"))
+
+        # ---- a page that its site gives in parts says that it is one of them
+        part = lambda tag, u="https://x.test/t/topic/7", md="": g.next_part("<html><head>%s</head>" % tag if tag else "", md, u)   # noqa: E731
+        want = {"a thread's rel=next": (part('<link rel="next" href="/t/topic/7?page=2">'), "https://x.test/t/topic/7?page=2"),
+                "the attributes the other way round": (part("<a class=n href='?page=2&amp;s=1' rel='next'>"), "https://x.test/t/topic/7?page=2&s=1"),
+                "WordPress's /page/2/": (part('<link rel=next href="https://x.test/blog/page/2/">', "https://x.test/blog/"), "https://x.test/blog/page/2/"),
+                "the third part, asked at the second": (part('<link rel=next href="/blog/page/3">', "https://x.test/blog/page/2"), "https://x.test/blog/page/3"),
+                "Discourse's Markdown": (part("", md="Text\n\n[Next page](https://x.test/t/topic/7.md?page=2)\n"), "https://x.test/t/topic/7.md?page=2"),
+                "a manual's next chapter": (part('<link rel="next" href="/t/other/8">'), ""),
+                "a place on the same page": (part('<link rel="next" href="#Introduction">'), ""),
+                "another site": (part('<link rel="next" href="https://y.test/t/topic/7?page=2">'), ""),
+                "a link in the middle of a text": (part("", md="[Next page](?page=2)\n\n" + EN), ""), "none": (part("<p>next"), "")}
+        wrong = ["%s: %r" % (k, a) for k, (a, b) in want.items() if a != b]
+        check("the next part of a page is told by rel=next or a Markdown's last link, on the page's own path", not wrong, "; ".join(wrong))
+        hs.routes["/list"] = (200, H, page("Releases", "LIST-TEXT " + EN, '<link rel="next" href="?page=2">').encode())
+        m, text = inproc(asked_archive(""), [hs.url("/list")])
+        check("... and the advice names it", "in parts" in (m.get("advice") or "") and "/list?page=2" in m["advice"], m.get("advice"))
+
+        # ---- what a document's reader left out of an archived copy is said, as of a live one
+        g = asked_archive("")
+        g.archived_text = lambda url, c, workdir: ("ARCHIVED-BOOK " + EN, "document", "ARCHIVED-BOOK " + EN, "", "20200101000000",
+                                                   "archive:wayback", "3 tables cut at 20000 rows")
+        m, text = inproc(g, [hs.url("/404-long"), "--allow-external"])
+        check("an archived document's reader says what it left out", "ARCHIVED-BOOK" in text
+              and (m.get("signals") or {}).get("document_note") == "3 tables cut at 20000 rows", str(m.get("signals"))[:200])
+
         # a reader's copy of a sign-in page read `ok`: Instagram's, X's (Jina, 2026-12-28)
         SIGNIN = ("# Login \u2022 Photos\n\n![Image 1](https://x.test/a.png)\n\n# See everyday moments.\n\n## Log into "
                   "Photos\n\nMobile number, username or email\n\nPassword\n\nLog in\n\n[Forgot password?](https://x.test/"

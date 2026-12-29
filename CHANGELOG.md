@@ -30,6 +30,9 @@ What each version brought, a few lines each. The story of every change is in the
 - A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
 - A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
 - A page whose own data hold the transcript of its video, as a TED talk's do, is read with it.
+- What was left out is said where it was not: a scan's pages past the third, an archive's files that were not opened,
+  a page still loading when the browser's time ran out, a page that its site gives in parts, the screens that
+  `--screenshots` did not take, the end of a very long npm README.
 - A page that is a captcha alone is `blocked`, in whatever language its words are: Reddit's "Prove your humanity" was `ok`.
 - A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
   with an error on it.

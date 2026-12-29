@@ -79,7 +79,8 @@ is 2.
 - The page is scrolled screen by screen. Its header bar shows on the first screen alone, its other fixed bars on none.
   The last screen stops where the page ends, never repeating what the screen before showed.
 - `signals.screens` says how many screens came; `signals.screens_needed` how many the page has when that is more (`N`
-  was smaller, or the read's deadline ended the loop with what was taken). A step that fails ends the loop, and
+  was smaller, or the read's deadline ended the loop with what was taken): the `files:` row says it then,
+  `shots/ 1 - 2 of the page's 9 screens`. A step that fails ends the loop, and
   `signals.screenshots_failed`, with a `screenshots:` line in the header, names the step and what it said
   (`screen 2, capturing: TimeoutError: ...`).
 - A PDF gives the same 1280x1568 pictures of two screens, through PyMuPDF; DOCX, XLSX, PPTX and EPUB have no pages,
