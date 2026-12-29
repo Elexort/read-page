@@ -30,36 +30,33 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   developer. Reports, briefs and figures: the developer's `local/`.
 - **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
   as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
-  `ROADMAP.md` and waits for the developer.
-- **`browser-step`**, started on 2026-12-29 while the developer thinks: `kept-cookies`, to whose rule they said yes on
-  2026-12-28, and the faults of the browser's step with it. The brief: `work/kept-cookies/browser-step/brief.md`; the
-  worktree and the branch `browser-step`; a worker on Opus. Its part C (the browser's usual name, the browser before outside
-  copies at a wall) is approved too.
+  `ROADMAP.md`.
+- **Four workers since 2026-12-29**, each on Opus, in a worktree and on a branch of the same name; all four touch
+  `readpage.py`, so they are merged one by one:
+  - `browser-step` (`work/kept-cookies/browser-step/brief.md`): `kept-cookies`, the faults of the browser's step, the
+    browser's usual name and its turn before outside copies at a wall;
+  - `discussions` (`work/now/discussions/brief.md`): X, Hacker News and Stack Exchange read whole, with names;
+  - `says-what-lacks` (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in
+    the archive at once, TED is read as a video;
+  - `numbers-and-tables` (`work/office-fidelity/numbers-and-tables/brief.md`): raised figures as `10^6`, a PDF's table that
+    comes one cell a line, the three Office libraries out of `--setup`.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
-  theirs 0, equal 6. What is left of it is in `ROADMAP.md` and waits for the developer.
+  theirs 0, equal 6. What is left of it is with the worker `numbers-and-tables`.
 
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. `browser-step` is accepted: its list of files, the key places, what it calls doubtful; macOS by CI after the merge.
+2. The four workers' reports are accepted: the list of files, the key places, what they call doubtful; macOS by CI after
+   each merge.
 3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
    found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.
 
 ## Waits for the developer
 
-- The new way of making a page's text (`page-text`): on 2026-12-29 they asked to be shown first what changes in the result,
-  the variants side by side; then the question whether it is built is asked anew.
+- The new way of making a page's text (`page-text`): the variants were shown to them side by side on 2026-12-29; the
+  question: whether it is carried over into the skill.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.
-
-## Decided on 2026-12-29, being given out
-
-- All four mends where Firecrawl answered better: the browser's name and its turn before outside copies (`browser-step`);
-  discussions of X, Hacker News and Stack Overflow whole, with names (`discussions`); what a text lacks said, a vanished
-  article looked for in the archive at once, TED read as a video (`says-what-lacks`); a PDF's table that comes one cell a
-  line (`documents-3`).
-- Raised figures as `10^6`, and the three Office libraries out of `--setup` (`documents-3`).
-- The rule It suits everyone, reworded in `CLAUDE.md`. No way of its own for a program that cannot be recognised.
