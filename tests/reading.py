@@ -338,6 +338,39 @@ try:
         check("... and a reader's sign-in page does not take the place of what the browser got", m.get("status") == "ok"
               and "LIVE-TEXT" in text, "%s | %r" % (m.get("status"), text[:60]))
 
+        g = drawn(asked_archive(page("The post", ART)), page("The shop", "LIVE-SHORT open Monday to Friday nine to five, ring the bell."))
+        for path in ("/wall-404", "/wall-503"):
+            m, text = inproc(g, [hs.url(path), "--allow-external"])
+            check("... nor is a page of a few words behind %s: its own code counts, and no old copy takes its place" % path,
+                  m.get("status") == "ok" and "LIVE-SHORT" in text and "archive" not in g.asked, "%s | %s | %s" % (
+                      m.get("status"), g.asked, m.get("advice")))
+
+        # ---- a reader's copy that is what this machine was given: the sign-in page it was sent to, a wall in no list's words
+        FORM = ("# Log in to Example\n\nWelcome back to Example, the place where teams keep their work together.\n\nEmail address\n\n"
+                "Password\n\nRemember me on this device\n\n[Forgot your password?](https://x.test/reset)\n\nContinue with Google\n\n"
+                "New to Example? [Create an account](https://x.test/join)\n\nTerms of use, privacy policy, help centre")
+        BARE = "A slow test of the connection keeps the shop safe from programs, and it ends by itself in a while. " * 3
+        MARK = "<script src='/cdn-cgi/challenge-platform/h/b/x'></script>"
+        hs.routes.update({"/members": (302, {"Location": "/login"}, b""), "/login": (200, H, page("Example", "Welcome back.").encode()),
+                          "/p401": (401, H, page("Example", "Welcome back.").encode()),
+                          "/bare-wall": (403, H, page("Connection test", BARE, MARK).encode())})
+        own = "# Ann Lee\n\n" + "We plan for families, farms and small firms in three towns. " * 7 + "\n\nSign in to see your account."
+        wants = {"/members": (FORM, "login_required"), "/p401": (FORM, "login_required"), "/p401?own": (own, "ok"),
+                 "/bare-wall": ("# Connection test\n\n" + BARE + "\n\n[Home](https://x.test/) and [Help](https://x.test/help)", "blocked"),
+                 "/bare-wall?own": (own, "ok")}
+        wrong = []
+        for path, (copy, status) in wants.items():
+            g = drawn(asked_archive("", (copy, "reader:jina", 200, "")), "")
+            m, text = inproc(g, [hs.url(path), "--allow-external"])
+            if m.get("status") != status:
+                wrong.append("%s: %s, %s" % (path, m.get("status"), (m.get("signals") or {}).get("status_reason")))
+        check("a reader's copy that is the sign-in page or the wall this machine was given is told; a page of its own is ok", not wrong,
+              "; ".join(wrong))
+        g = asked_archive("", ("# [Spring](https://x.test/s) update\n\n" + EN, "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
+        check("... its title is its own, in words, where the page given only said that nothing is there",
+              (m.get("page") or {}).get("title") == "Spring update", str(m.get("page")))
+
         # ---- a page that its site gives in parts says that it is one of them
         part = lambda tag, u="https://x.test/t/topic/7", md="": g.next_part("<html><head>%s</head>" % tag if tag else "", md, u)   # noqa: E731
         want = {"a thread's rel=next": (part('<link rel="next" href="/t/topic/7?page=2">'), "https://x.test/t/topic/7?page=2"),

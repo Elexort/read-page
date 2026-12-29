@@ -164,6 +164,8 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 - A reader's text is judged by itself (`text_html` and `page_html` in `read()`): it came without its HTML, and the HTML at
   hand is the page that this machine was given. The wall's and the sign-in's rules get the copy's own title, heading and
   words; where the page given was a wall, an error or another page, the title, the share and `page.md` are the copy's too.
+  A copy that is the very page given here is refused by its words (`same_wall()`), and a short one that begins by asking to
+  sign in is that page where the site sent this machine to sign in (`copy_login()`).
   Of 91 saved copies 9 had read `blocked` for the wall's markup or title (2026-12-30). A paywall that the page's own
   data tells of stays. A 404 or 410 of the server stays `not_found`, whatever a reader has.
 - What a copy lacks is not seen in it, so the advice says it of every one (`reader_copy_said()`; 78 of 2 800 saved reads
@@ -183,7 +185,7 @@ the advice names it, so whitespace, another scheme or host, or anything but a nu
 
 A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page
 (`home_instead()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
-home page, after them for words alone.
+home page, after them for words alone. A 404 that is a wall waits for the browser: past the wall, the page's own code counts.
 - A home page of another site (`lands_on_root()` alone) keeps its place, for the page may have moved there
   (developers.google.com/protocol-buffers to protobuf.dev): the advice names the archive's address.
 - One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
