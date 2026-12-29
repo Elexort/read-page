@@ -121,6 +121,7 @@ class _Clock(object):
 
 
 LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
+FORM_COLUMNS = 63                  # of a text's table as wide as Word makes one; a wider one lays a page out
 BULLET = "\u2022 "                 # of a list's item in a table's cell, which has no room for a list
 UNSEEN = "hidden in the file"    # tabs.STATE["unseen"]'s: a sheet, rows, columns or a slide whoever opens the file does not see
 UNREAD = "not read"              # tabs.STATE["unread"]'s: a file inside the document, a chart whose figures it does not hold
@@ -476,7 +477,8 @@ def md_table(rows, clock=None, whole=False):
     keep = [j for j in range(width) if any(j < len(r) and r[j] for r in out)]
     if len(keep) < 2:
         return None
-    keep = range(keep[0], keep[-1] + 1) if whole else keep
+    if whole and keep[-1] - keep[0] < FORM_COLUMNS:
+        keep = range(keep[0], keep[-1] + 1)
     lines = ["| " + " | ".join(r[j] if j < len(r) else "" for j in keep) + " |" for r in out]
     return "\n".join([lines[0], "|" + " --- |" * len(keep)] + lines[1:])
 
@@ -2463,8 +2465,9 @@ class _Odt(object):
                 parts.append(t)
                 parts.extend(_one_line(b) for b in pend)
             elif tag == O_LIST:                              # (a cell has no room for a list: its items on the line)
-                parts.extend(re.sub(r"^- ", BULLET, x.strip()) for b in self.list(ch, 0, None, depth + 1)
-                             for x in b.split("\n"))
+                for it in ch:
+                    said = self.cell(it, depth + 1) if it.tag in (O_ITEM, O_LHEAD) else ""
+                    parts.append((BULLET if it.tag == O_ITEM else "") + said if said else "")
             elif tag in (O_ITEM, O_LHEAD, O_TABLE, O_ROW, O_CELL) + O_ROWS or tag == _o("text:section"):
                 parts.append(self.cell(ch, depth + 1))
             elif sheet is not None and tag == O_ANNOTATION:

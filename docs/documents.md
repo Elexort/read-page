@@ -65,8 +65,9 @@ standard library alone, and what they build is held by the caps at their tops: k
   results agree with LibreOffice's CSV export "as shown". A date is written as ISO writes it, whatever the file's form.
 - **A number of a list**: `officexml.Numbers` counts as Word does, `Deck.marked()` as PowerPoint does. A kind of number not
   known gives none and is counted in the note. A new rule is taken only when LibreOffice's text export of a file made for it
-  gives the same; it differs, and Word's rule stands, at a level with `lvlRestart`, and LibreOffice counts deleted and hidden
-  paragraphs, which Word does not once the changes are accepted.
+  gives the same (its PDF for text boxes and notes, which the text lacks). Where it differs the standard stands (ISO 29500):
+  a level with `lvlRestart`; a sub-level's `startOverride`, used each time the level starts anew; deleted and hidden
+  paragraphs, which LibreOffice counts. An empty item that carries a section break is counted here, not by LibreOffice.
 - **A part's relations** come from `Package.rels()` alone; the main part is the one the package names, not a fixed path.
 
 ## Why no markitdown and no pandoc

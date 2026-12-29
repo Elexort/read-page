@@ -383,6 +383,14 @@ md, note = docreaders.read(odt("form.odt", "<table:table>%s</table:table>" % "".
 check("odt: a form's empty column stands between the two it parts; a cell's list items are told apart",
       md == "| Name |  | Owner |\n| --- | --- | --- |\n| \u2022 one \u2022 two |  | alone |", repr(md))
 
+md, note = docreaders.read(odt("cells.odt", "<table:table><table:table-row>%s%s</table:table-row></table:table>" % (
+    CELL_ % (ITEMS_ % ("<text:list-item><text:h>Head</text:h><table:table><table:table-row>%s%s</table:table-row></table:table></text:list-item><text:list-item>"
+                       "<text:p>- typed</text:p></text:list-item>" % (CELL_ % "<text:p>t1</text:p>", CELL_ % "<text:p>t2</text:p>"))), CELL_ % "<text:p>x</text:p>")), "odt")
+check("odt: a heading and a table in an item of a cell's list are their words", md.startswith("| \u2022 Head t1 t2 \u2022 - typed | x |"), repr(md))
+md, note = docreaders.read(odt("wide.odt", "<table:table><table:table-row>%s%s%s</table:table-row></table:table>" % (
+    CELL_ % "<text:p>a</text:p>", '<table:table-cell table:number-columns-repeated="60"/>' * 2, CELL_ % "<text:p>b</text:p>")), "odt")
+check("odt: a table wider than a form keeps the columns with text alone", md.startswith("| a | b |"), repr(md[:80]))
+
 # ------------------------------------------------ ODS and ODP, as LibreOffice writes them
 NS_PRES = NS + (' xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"')
 

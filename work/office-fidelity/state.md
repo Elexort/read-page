@@ -14,7 +14,7 @@
 ## Where it stands
 - [x] stage 0 (56a45ec); [x] A (6d1e2b4)
 - [x] B: 51a0651, the first review's mends 42ecc0f, the re-review's mends in the commit after it. Not taken up: a DOCX whose picture alone is damaged gives no `broken_archive`; `mm:ss` keeps the hours; Excel's placeholder text of a comment thread whose own part is missing stays (its words are in it); a damaged sheet is named by its part in the note.
-- [ ] C: written in the scratch copy `X/c` and tested there (docx numbers equal LibreOffice's but where the spec says otherwise: `lvlRestart`, deleted and hidden paragraphs), being brought here; then docs, the measurement `after-c`, an Opus review and its re-review. Headings, lists, automatic numbers (rows 14, 16; 18 and 21 are done in B); then row 15 if small; whether the three Office libraries leave the environment
+- [ ] C: 460a1b5 (row 15 with it), measured `after-c`, `after-c2`; the first review (`review-c/report.md` in the scratch, agent a4d24985ee7c673c2) mended in the next commit; the re-review by the same agent is asked for (`review-c/report2.md`). The three libraries (python-docx, openpyxl, python-pptx) are used by no code of `scripts/`: leaving the lock is the lead's to decide (report).
 - [ ] twenty unseen files, the blind reading  [ ] report
 - Owed: an index in the corpus folder; adapt check/n.py, ten.py, marks.py to the final code; ARCHITECTURE.md's lines (docreaders, officexml, `office_fast`).
 

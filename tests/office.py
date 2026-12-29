@@ -281,6 +281,61 @@ check("docx: Roman, zero-led and legal numbers, letters past Z; a level that nev
       re.findall(r"(?m)^\s*(?:- )?(.*?) ?k$", md) == ["Article I", "1.01", "1)", "1.02", "2)", "0.", "1.", "", "Y)", "Z)", "AA)", "1.", "", ""], repr(md))
 check("... a number of a kind not known is left out, and told", note == "1 automatic number(s) of a kind not read here left out", repr(note))
 was_ = NUMBERING
+
+
+def pattern(*levels):
+    """The numbering of one list made of these levels."""
+    return "<w:numbering %s><w:abstractNum w:abstractNumId='0'>%s</w:abstractNum>%s</w:numbering>" % (NS, "".join(levels), "".join(
+        '<w:num w:numId="%d"><w:abstractNumId w:val="0"/>%s</w:num>' % x for x in (
+            (1, ""), (2, '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride><w:lvlOverride w:ilvl="1"><w:startOverride w:val="5"/></w:lvlOverride>'))))
+
+
+NUMBERING = pattern(level(0), level(1, text="%1.%2"))
+md, note = lists("starts.docx", *[q("k", numbered(*x)) for x in ((2, 0), (2, 0), (2, 1), (2, 1), (2, 0), (2, 1))])
+check("docx: a list with starts of its own goes on from them, and a level begins there each time it starts anew (the standard's rule)",
+      re.findall(r"(?m)^\s*(?:- )?(.*?) k$", md) == ["5.", "6.", "6.5", "6.6", "7.", "7.5"], repr(md))
+NUMBERING = pattern(level(0, start=3), level(1, text="%1.%2"))
+md, note = lists("deeper.docx", q("deep", numbered(1, 1)), q("top", numbered(1, 0)), q("under", numbered(None, 1), "One"))
+check("docx: a list that opens at a deeper level has the levels above at their start", md == "- 3.1 deep\n4. top\n\nunder", repr(md))
+box = "<w:r><w:pict><w:txbxContent>%s</w:txbxContent></w:pict></w:r>"
+NUMBERING = pattern(level(0))
+md, note = lists("stories.docx", q("a", numbered(1, 0)), q("b", numbered(1, 0)).replace("</w:p>", box % (q("in", numbered(1, 0)) + q("in", numbered(1, 0))) + "</w:p>"), q("c", numbered(1, 0)))
+check("docx: a text box counts for itself, and the text round it goes on", md == "1. a\n2. b\n\n1. in\n2. in\n\n3. c", repr(md))
+NUMBERING = pattern(level(0).replace('<w:numFmt w:val="decimal"/>', '<mc:AlternateContent><mc:Choice Requires="w14"><w:numFmt w:val="custom" w:format="001"/></mc:Choice></mc:AlternateContent>'),
+                    level(1, more="<w:rPr><w:vanish/></w:rPr>"), level(2, "none", "#"), level(-1), level(10 ** 6))
+md, note = lists("odd.docx", *[q("k", numbered(1, x)) for x in (0, 1, 2, -1, 10 ** 6)])
+check("docx: a format of the author's own is not taken for plain digits; a hidden number is not shown; one that looks like Markdown is escaped; no level but nine",
+      md == "- k\n\nk\n\n- \\# k\n\nk\n\nk" and note.startswith("1 automatic number(s)"), "%r %r" % (md, note))
+NUMBERING = pattern(level(0))
+no_mark = q("", numbered(1, 0)).replace("</w:pPr>", '<w:rPr><w:moveFrom w:id="1" w:author="a"/></w:rPr></w:pPr>')
+md, note = lists("cells.docx", "<w:tbl><w:tr>%s%s</w:tr><w:tr>%s%s</w:tr></w:tbl>" % (tc(q("", numbered(1, 0))), tc("row"), tc(q("", numbered(1, 0))), tc("row")), no_mark, q("on", numbered(1, 0)))
+check("docx: a number alone in a cell stands in it; a paragraph moved away takes none", md == "1. | row\n\n2. | row\n\n3. on", repr(md))
+NUMBERING = was_
+md, note = lists("own.docx", q("a", sid="H1"), q("b", sid="H2"), q("c", numbered(7), "H2"), q("d", numbered(None, 1), "H1"),
+                 q("See", sid="H1").replace("<w:r>", '<w:hyperlink r:id="L1"><w:r>', 1).replace("</w:r></w:p>", "</w:r></w:hyperlink></w:p>"))
+check("docx: a paragraph that names its style's list keeps the style's level, one that names a level has it",
+      md.startswith("# 1 a\n\n## 1.1 b\n\n## 1.2 c\n\n# 1.3 d\n\n"), repr(md))
+gone_box = ('<w:p><w:del w:id="1" w:author="a"><w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:checkBox><w:checked/></w:checkBox></w:ffData></w:fldChar></w:r>'
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:del>%s</w:p>' % r("kept"))
+long_ = field('HYPERLINK "https://example.org/%s"' % ("a" * 250), r("Head"))
+md, note = lists("last.docx", gone_box, q("X", sid="Own").replace(r("X"), long_))
+check("docx: a deleted form's box is gone; a heading's length is its words', not its link's", md == "kept\n\n## [Head](https://example.org/%s)" % ("a" * 250), repr(md))
+real_ = docreaders._Clock.tick
+for k_ in range(1, 40):
+    left_ = [k_]
+
+    def tick(self):
+        left_[0] -= 1
+        if left_[0] == 0:
+            raise docreaders.Late()
+    docreaders._Clock.tick = tick
+    try:
+        md, note = lists("late.docx", *[q("item%d" % i, numbered(1, 0)) for i in range(8)])
+    finally:
+        docreaders._Clock.tick = real_
+    if left_[0] > 0 or "failed" in note or "time ran out" not in note or md != "\n".join("%d. item%d" % (i + 1, i) for i in range(md.count("item"))):
+        break
+check("docx: the time running out in a list leaves the items before it, and says so", k_ > 10 and left_[0] > 0 and md.count("item") == 8, "%d %r %r" % (k_, md, note))
 NUMBERING = "<w:numbering %s><w:abstractNum w:abstractNumId='0'>%s</w:abstractNum><w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num></w:numbering>" % (
     NS, level(0, text="%1." * 50000) + level(1, start=int("9" * 4000)) + level(2, "bullet", "-") * 50000)
 (md, note), secs = timed(lists, "hostile.docx", "".join(q("k", numbered(1, i % 3)) for i in range(30000)))
@@ -436,6 +491,8 @@ def auto(kind="arabicPeriod", start=0):
 
 
 held = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="n"/><p:nvPr>%s</p:nvPr></p:nvSpPr><p:txBody>%s</p:txBody></p:sp>'
+md, note = text_of(pptx("letters.pptx", [("", held % ("", "".join(item("w", auto("alphaLcPeriod")) for _i in range(28))))]), "pptx")
+check("pptx: after the 26th letter a bullet, for the letters it goes on with are not known", "- z. w\n- w\n- w" in md and note.startswith("2 automatic"), "%r %r" % (md[-60:], note))
 DOT, NONE = '<a:buChar char="x"/>', "<a:buNone/>"
 runs_ = (((auto(), 0), (auto(), 0), (NONE, 0), (auto(), 0)), ((auto(), 0), (auto(), None), (auto(), 0)), ((auto(), 0), (auto("alphaLcParenR"), 1), (auto("alphaLcParenR"), 1),
          (auto(), 0), (auto("alphaLcParenR"), 1)), ((auto("romanUcPeriod"), 0), (auto("alphaUcParenBoth"), 1), (auto("circleNumDbPlain"), 0)),
@@ -447,16 +504,16 @@ check("pptx: the numbers it counts by itself, as LibreOffice shows them: a parag
       and note == "1 automatic number(s) of a kind not read here left out", "%r %r" % (md, note))
 BODY = "<p:sldLayout %s><p:cSld><p:spTree>%s</p:spTree></p:cSld></p:sldLayout>" % (NS, "".join(
     '<p:sp><p:nvSpPr><p:nvPr><p:ph %s/></p:nvPr></p:nvSpPr><p:txBody><a:lstStyle>%s</a:lstStyle></p:txBody></p:sp>' % x for x in (
-        ('type="body" idx="1"', ""), ('type="body" idx="2"', "<a:lvl1pPr>%s</a:lvl1pPr>" % NONE))))
-MASTER = "<p:sldMaster %s><p:cSld><p:spTree/></p:cSld><p:txStyles><p:bodyStyle><a:lvl1pPr>%s</a:lvl1pPr><a:lvl2pPr>%s</a:lvl2pPr></p:bodyStyle></p:txStyles></p:sldMaster>" % (NS, DOT, DOT)
-md, note = text_of(pptx("inherit.pptx", [("", held % ('<p:ph idx="1"/>', item("one") + item("two", lvl=1) + item("three", NONE)) + held % ('<p:ph type="body" idx="2"/>', item("four"))
+        ('type="title"', "<a:lvl1pPr>%s</a:lvl1pPr>" % NONE), ('type="body" idx="1"', ""), ('type="body" idx="2"', "<a:lvl1pPr>%s</a:lvl1pPr>" % NONE))))
+MASTER = "<p:sldMaster %s><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type='body'/></p:nvPr></p:nvSpPr><p:txBody><a:lstStyle><a:lvl3pPr><a:buChar char='x'/></a:lvl3pPr></a:lstStyle></p:txBody></p:sp></p:spTree></p:cSld><p:txStyles><p:bodyStyle><a:lvl1pPr>%s</a:lvl1pPr><a:lvl2pPr>%s</a:lvl2pPr></p:bodyStyle></p:txStyles></p:sldMaster>" % (NS, DOT, DOT)
+md, note = text_of(pptx("inherit.pptx", [("", held % ('<p:ph idx="1"/>', item("one") + item("two", lvl=1) + item("deep", lvl=2) + item("three", NONE)) + held % ('<p:ph type="body"/>', item("no idx")) + held % ('<p:ph type="body" idx="2"/>', item("four"))
                                           + held % ("", item("five")) + hit % ("", "", item("six", DOT) + item("seven", DOT)) + frame % ("<a:tbl><a:tr><a:tc><a:txBody>%s</a:txBody></a:tc><a:tc><a:txBody>%s</a:txBody></a:tc></a:tr></a:tbl>" % (
                                               item("c1", DOT) + item("c2", DOT), item("c3"))))],
                         {"ppt/slideLayouts/l1.xml": BODY, "ppt/slideMasters/m1.xml": MASTER, "ppt/slideLayouts/_rels/l1.xml.rels": (
                             '<Relationships xmlns="%spackage/2006/relationships"><Relationship Id="m" Type="%sslideMaster" Target="../slideMasters/m1.xml"/></Relationships>' % (OOX, REL))},
                         [(0, "Y1", "slideLayout", "../slideLayouts/l1.xml", False), (0, "L1", "hyperlink", OUT, True)]), "pptx")
 check("pptx: a bullet a paragraph has from the master is one, but where the layout or the paragraph takes it away; bullets in a cell",
-      md == "## Slide 1\n\n- one\n  - two\n\nthree\n\nfour\n\nfive\n\n- [six](%s)\n- seven\n\n\u2022 c1 \u2022 c2 | c3" % OUT, repr(md))
+      md == "## Slide 1\n\n- one\n  - two\n    - deep\n\nthree\n\n- no idx\n\nfour\n\nfive\n\n- [six](%s)\n- seven\n\n\u2022 c1 \u2022 c2 | c3" % OUT, repr(md))
 
 
 # ---------------------------------------------------------------- Excel
