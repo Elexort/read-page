@@ -875,6 +875,22 @@ try:
         check("a table found by its rulings ends before prose, though the next frame has rulings of the same width",
               pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r) == (72, 110, 480, 186),
               str(pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r)))
+        wrapped = [(220, y, 478, y + 9) for y in (200, 212, 224)]
+        check("... but not before a cell of words that wraps, which stands in a later column",
+              pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped) == (72, 110, 480, 290),
+              str(pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped)))
+        plot = pymupdf_page()
+        for y in (110, 126, 186):
+            plot.draw_line((72, y), (480, y))
+        for i in range(500):
+            plot.draw_rect((80 + i % 37 * 10, 300 + i % 90 * 4, 84 + i % 37 * 10, 304 + i % 90 * 4))
+        check("a table's rulings are seen over a plot of 500 squares", [round(r[0]) for r in pt.rulings(plot)] == [110, 126, 186],
+              str(pt.rulings(plot)[:6]))
+        two_w = [[(72, y, 120, y + 9, w, 0, n, 0), (124, y, 300, y + 9, "words", 0, n, 1)]
+                 for n, (y, w) in enumerate(((100, "Table 1:"), (112, "wrapped"), (124, "Table 2:")))]
+        check("a caption's box holds its second line, not the next caption", pt.caption_rest(two_w, 1) == [1], str(pt.caption_rest(two_w, 1)))
+        near_c = [(72, 241, 295, 334), (72, 455, 295, 476)]
+        check("a table between two captions is the nearer one's", pt.bare_captions(near_c, [(99, 354, 268, 437)]) == near_c[:1], "")
         said_w = [[(i * 30, 0, i * 30 + 27, 10, w, 0, 0, i) for i, w in enumerate(t.split())]
                   for t in ("the rows are discussed below here", "DenseNet-121 25.02 / 23.61 7.71")]
         check("... and a row of cells that stand close is no prose", [pt.one_text(x) for x in said_w] == [True, False], "")

@@ -722,8 +722,8 @@ md, note = docreaders.read(rtf("raised.rtf", b"{\\rtf1\\ansi 10{\\super 6} K, 10
                                b"3{\\super\\plain 4}\\par}"), "rtf")
 check("rtf: the same, by \\super and by \\up", md == "10^6 K, 10^-3 and England^1 has **7**2; 34", repr(md))
 md, note = docreaders.read(epub("raised.epub", [("c1.xhtml", '<p>10<sup>6</sup> K, 1<sup>st</sup>, 10<span style="vertical-align: super">7</span>, '
-                                                 'H<sub>2</sub>O</p>')]), "epub")
-check("epub: the same, by <sup> and by its style", md == "10^6 K, 1st, 10^7, H2O", repr(md))
+                                                 'H<sub>2</sub>O, 10<sup><i>8</i></sup> K, England<sup><b>1</b></sup>, 10<sup><i>-6</i></sup></p>')]), "epub")
+check("epub: the same, by <sup> and by its style, an italic figure too", md == "10^6 K, 1st, 10^7, H2O, 10^8 K, England^1, 10^-6", repr(md))
 
 # ------------------------------------------------ hostile files
 data = open(path("book.epub"), "rb").read()

@@ -70,7 +70,7 @@ CAPTION = re.compile(r"(?mi)^\s*(?:(?:table|tab\.|таблица|табл\.)\s*[
 SENTENCE = re.compile(r"(?:[-.\u2013]\w{1,3})?\s+[a-z\u0430-\u044f\u0451]")      # what follows the number where a sentence begins so: Table 8 shows
 CONTENTS = re.compile(r"(?:\. ?){4}\d*$|^\d+$")      # how a line of a list of tables ends: dots, a page's number
 CAPTION_GAP = 40       # pt: the widest gap between a caption and its table, and between two lines of a table
-RULINGS_MOST = 400     # a page with more pieces of line than this is a drawing, and no table is looked for by its rulings
+RULINGS_MOST = 400     # more pieces of line than this on one height, or more rulings on a page, are a drawing's
 PLAIN_WORD = re.compile(r"[^\W\d_]+\W*$")
 PROSE_WIDE = 0.6       # of a table's width: lines this wide, one under the other with no gap of a column in them, are prose
 SPAN_GAP = 0.35        # of a word's height: two cells of a row whose words stand this close are one
@@ -622,9 +622,9 @@ def caption_row(bl, n):
 
 
 def caption_rest(bl, n):
-    """The lines of a block that go on with the caption before line n: each alone on its height."""
+    """The lines of a block that go on with the caption before line n: each alone on its height, up to another caption."""
     out = []
-    while n < len(bl) and alone(bl, n):
+    while n < len(bl) and alone(bl, n) and not caption_row(bl, n):
         out.append(n)
         n += 1
     return out
@@ -646,7 +646,10 @@ def rulings(page):
                 pieces.append(((it[1][1] + it[2][1]) / 2.0, min(it[1][0], it[2][0]), max(it[1][0], it[2][0])))
             elif it[0] == "re":
                 x0, y0, x1, y1 = it[1][:4]
-                pieces += [((y0 + y1) / 2.0, x0, x1)] if y1 - y0 <= 2.5 else [(y0, x0, x1), (y1, x0, x1)]
+                if y1 - y0 <= 2.5:
+                    pieces.append(((y0 + y1) / 2.0, x0, x1))
+                elif x1 - x0 >= 10:               # (a smaller box is a mark of a plot: hundreds of them stand under a table)
+                    pieces += [(y0, x0, x1), (y1, x0, x1)]
     out, level = [], []                           # (`level`: those within a point of the last height)
     for y, x0, x1 in sorted((round(y, 1), x0, x1) for y, x0, x1 in pieces if x1 > x0):
         level = [r for r in level if y - r[0] <= 1]
@@ -656,9 +659,10 @@ def rulings(page):
             out.append(one)
             level.append(one)
         one[1], one[2] = min(one[1], x0), max(one[2], x1)
-        if len(out) > RULINGS_MOST:
+        if len(level) > RULINGS_MOST:
             return []
-    return [r for r in out if r[2] - r[1] >= 40]
+    out = [r for r in out if r[2] - r[1] >= 40]
+    return out if len(out) <= RULINGS_MOST else []
 
 
 def bare_captions(caps, boxes):
@@ -680,7 +684,8 @@ def bare_captions(caps, boxes):
 def ruled_box(cap, caps, lines, rules, prose=()):
     """The box of the table that a caption names, by its rulings: two or more that end at the same places on both sides,
     from the first under the caption to the last before a gap, another caption or prose (two lines or more of `prose`,
-    the page's lines with no gap of a column in them) - or over the caption, the same way up. None where no such rulings
+    the page's lines of plain words with nothing to their right, that begin where the table does: a cell's wrapped lines
+    stand in a later column) - or over the caption, the same way up. None where no such rulings
     stand by it."""
     best = None
     for way in (1, -1):
@@ -714,7 +719,7 @@ def ruled_box(cap, caps, lines, rules, prose=()):
                     way < 0 or any(ahead(a[1], b[0]) < -3 for a, b in zip(between, between[1:]))):
                 continue                          # (a caption's own lines may stand between, one under the other: no rows)
             wide = [ahead(start, (ln[1] + ln[3]) / 2.0) for ln in prose
-                    if min(ln[2], x1) - max(ln[0], x0) >= PROSE_WIDE * (x1 - x0)]
+                    if abs(ln[0] - x0) < 20 and min(ln[2], x1) - ln[0] >= PROSE_WIDE * (x1 - x0)]
             last = first
             for r in same[1:]:
                 if ahead(start, r[0]) > stop or not reached(last[0], r[0]) or sum(
@@ -794,7 +799,8 @@ def captioned(page, found, words, dirs, of_block, notes):
             out.append((box, grid))
     bare = bare_captions(caps, [box for box, _grid in out])
     rules = rulings(page) if bare else []
-    prose = [_around(ln) for bl in of_block.values() for ln in bl if one_text(ln)] if rules else []
+    prose = [b for b in (_around(ln) for bl in of_block.values() for ln in bl if one_text(ln)) if not any(
+        b[1] < (o[1] + o[3]) / 2.0 < b[3] and b[2] < o[0] for o in lines)] if rules and bare else []
     for cap in bare if rules else ():
         box = ruled_box(cap, caps, lines, rules, prose)
         if box is None or box_cuts(words, box, dirs) or any(
@@ -871,7 +877,8 @@ def page_tables(doc, i):
         # a line - a row is several lines side by side: VGG's Tables 3, 4 and 9)
         cut = next((n for n, ws in enumerate(bl) if CAPTION.match(" ".join(w[4] for w in ws))), len(bl))
         end = cut + max(1, len(caption_row(bl, cut))) if cut < len(bl) else cut
-        end += len(caption_rest(bl, end))
+        while end < len(bl) and alone(bl, end):
+            end += 1
         ws = [w for ln in bl[:cut] + bl[end:] for w in ln]
         if not ws:
             continue

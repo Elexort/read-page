@@ -273,7 +273,7 @@ UP, UP_END = "\x02", "\x03"
 _UPS = re.compile("\x02[^\x02\x03]*\x03(?:\x02[^\x02\x03]*\x03)*")
 _FIGURE = re.compile(r"[-+\u2010-\u2015\u2212]?\s?\d(?:[\d\s.,;:/*+\\\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_])){0,40}$"
                      r"|\d{1,3}[)\]]$")
-_MARKED = re.compile(r"(?:[\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of
+_MARKED = re.compile(r"(?:[\x02\x03\x0e\x0f\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of (\x0e, \x0f: emphasis on its way)
 _SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"
 _UNIT = re.compile(r"(?i)(?:[kcdmn\u00b5\u03bc]?m|dam|ft|in|yd|mi|sec|min|[ксдмн]м|мкм|сек|мин)$")
 _ITEM = re.compile(r"\s*\d{1,9}[.)]$")                   # a list's own number
@@ -297,7 +297,7 @@ def raised(before, piece, after=""):
     a power of a unit or of a letter (km2, x2), a power or a charge with a sign after letters (s-1, Ca2+), and one with
     nothing before it (a note's own text)."""
     figure = piece.strip()
-    look = re.match(r"([*~]+)(\d.*?)\1$", figure)        # an italic figure: its sign says enough
+    look = re.match(r"([*~]+)([-+\u2010-\u2015\u2212]?\d.*?)\1$", figure)        # an italic figure: its sign says enough
     figure = look.group(2) if look else figure
     near = before.rstrip("*~")
     word = near.rstrip("*~ \u00a0\u2009\u202f")
