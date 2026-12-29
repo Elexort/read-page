@@ -66,6 +66,7 @@ class Api(http.server.BaseHTTPRequestHandler):
     mode = {}
     log = []
     hn = {}
+    pages = {}
 
     def log_message(self, *a):
         pass
@@ -92,6 +93,20 @@ class Api(http.server.BaseHTTPRequestHandler):
             time.sleep(30)
         except OSError:
             pass
+
+    def halved(self, body, then_wait=True):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[:len(body) // 2])
+            self.wfile.flush()
+        except OSError:
+            pass
+        self.close_connection = True
+        if then_wait:
+            self.stall()
 
     def service(self):
         p = self.path
@@ -186,20 +201,9 @@ class Api(http.server.BaseHTTPRequestHandler):
             return self.answer(200, '---\ntitle: "Doc title"\nsource: "x"\nword_count: 300\n---\n\nDEFUDDLE-TEXT '
                                + EN, "text/markdown; charset=utf-8")
         if name == "se":
-            if p.path.endswith("/answers"):
-                return self.answer(200, {"items": [
-                    {"score": 120, "is_accepted": False, "owner": {"display_name": "Second"},
-                     "body": "<p>SE-ANSWER-TWO a later answer with fewer votes.</p>"},
-                    {"score": 3400, "is_accepted": True, "owner": {"display_name": "Mysticial"},
-                     "body": "<p>SE-ANSWER-ONE <b>branch prediction</b> explains it.</p><pre><code>if (data[c] &gt;= 128)\n"
-                             "    sum += data[c];</code></pre>"}]})
-            return self.answer(200, {"items": [{"title": "Why is processing a sorted array faster?", "score": 27000,
-                                                "answer_count": 2, "creation_date": 1340805096,
-                                                "tags": ["java", "c++", "performance"],
-                                                "owner": {"display_name": "GManNickG"},
-                                                "link": "https://stackoverflow.com/questions/11227809/x",
-                                                "body": "<p>SE-QUESTION-BODY here is a piece of C++ code.</p>",
-                                                "site": q.get("site", [""])[0]}]})
+            if "/999" in p.path:
+                return self.answer(200, {"items": [], "has_more": False})
+            return self.answer(200, {"items": [SE_QUESTION], "has_more": False, "quota_remaining": 200})
         if name == "npm":
             if p.path.endswith(".tgz"):
                 return self.answer(200, TARBALL, "application/octet-stream")
@@ -210,13 +214,35 @@ class Api(http.server.BaseHTTPRequestHandler):
                                      "dist": {"tarball": "http://%s:%d/npm/%s/-/pkg-2.1.0.tgz" % (
                                          PUBLIC, self.server.server_address[1], pkg)}})
         if name == "hn":
+            if p.path == "/hn/item":
+                if mode == "no page":
+                    return self.answer(403, "Sorry.", "text/html")
+                if mode == "cut":                              # half of the page, then silence
+                    return self.halved(hn_page(hn_tree(400)).encode("utf-8"))
+                if mode == "closed":                           # half of it, then the connection is closed
+                    return self.halved(hn_page(hn_tree(400)).encode("utf-8"), then_wait=False)
+                page = type(self).pages.get(q.get("id", [""])[0])
+                return self.answer(200, gzip.compress(page.encode("utf-8")), "text/html; charset=utf-8",
+                                   {"Content-Encoding": "gzip"}) if page else self.answer(200, "No such item.", "text/html")
             iid = re.search(r"/item/(\d+)\.json", p.path)
-            return self.answer(200, type(self).hn.get(iid.group(1) if iid else "", None))
+            return self.answer(200, type(self).hn.get(iid.group(1) if iid else "") or "null")
         if name == "fx":
-            return self.answer(200, {"code": 200, "message": "OK", "tweet": {
-                "id": "20", "text": "FX-TWEET-TEXT just setting up my twttr",
-                "author": {"name": "jack", "screen_name": "jack"}, "created_at": "Tue Mar 21 20:50:14 +0000 2006",
-                "likes": 300000, "retweets": 120000, "replies": 17000}})
+            if "/2/status/" in p.path:
+                return self.answer(200, {"code": 200, "status": FX_POST})
+            if mode == "hangs":
+                return self.stall()
+            if mode == "no conversation":
+                return self.answer(500, {"code": 500})
+            if q.get("cursor") == ["page two"]:
+                if mode == "slow":
+                    return self.stall()
+                return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_POST], "cursor": {"bottom": "page three"},
+                                         "replies": [fx("24", "dan", "FX-REPLY-FOUR", 1142974300, to=FX_POST)]})
+            if q.get("cursor"):
+                return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_POST], "replies": [],
+                                         "cursor": {"bottom": "page four"}})
+            return self.answer(200, {"code": 200, "status": FX_POST, "thread": [FX_SECOND, FX_FIRST, FX_POST, FX_NEXT],
+                                     "replies": FX_REPLIES, "cursor": {"bottom": "page two"}})
         if name == "pm":
             if q.get("id") == ["999"]:
                 return self.answer(200, "<?xml version='1.0'?><PubmedArticleSet></PubmedArticleSet>", "text/xml")
@@ -228,6 +254,87 @@ class Api(http.server.BaseHTTPRequestHandler):
                                    {"Content-Encoding": "gzip"})
             return self.answer(200, PM_XML, "text/xml; charset=UTF-8")
         return self.answer(404, {"error": "no such service"})
+
+
+# ------------------------------------------------ discussions, in the shape the services send them
+SE_QUESTION = {
+    "question_id": 11227809, "title": "Why is a sorted array &quot;faster&quot;?", "score": 27000, "answer_count": 3,
+    "comment_count": 2, "creation_date": 1340805096, "last_edit_date": 1775626532, "tags": ["java", "c++", "performance"],
+    "owner": {"display_name": "GManNickG"}, "link": "https://stackoverflow.com/questions/11227809/x",
+    "body": "<p>SE-QUESTION-BODY here is a piece of C++ code.</p>",
+    "comments": [{"comment_id": 501, "score": 170, "creation_date": 1526042708, "owner": {"display_name": "Zo&#235;"},
+                  "body": "SE-COMMENT-ONE you don&#39;t need to sort, see <a href=\"https://example.org/a\">this</a>"},
+                 {"comment_id": 502, "score": 0, "creation_date": 1526042800, "owner": {"display_name": "Zo&#235;"},
+                  "body": "SE-COMMENT-TWO use <code>x[i] &gt; 2</code>"}],
+    "answers": [
+        {"answer_id": 602, "score": 120, "is_accepted": False, "creation_date": 1340805285, "comment_count": 0,
+         "owner": {"user_type": "does_not_exist", "display_name": "user1234"},
+         "body": "<p>SE-ANSWER-TWO a later answer with fewer votes.</p><h1>SE-SUMMARY</h1><p>In short.</p>"},
+        {"answer_id": 601, "score": 3400, "is_accepted": True, "creation_date": 1340805402, "comment_count": 3,
+         "owner": {"display_name": "Mysticial"},
+         "body": "<p>SE-ANSWER-ONE <b>branch prediction</b> explains it.</p><pre><code>if (data[c] &gt;= 128)\n"
+                 "    sum += data[c];</code></pre>",
+         "comments": [None, {"comment_id": 602, "score": 1, "creation_date": 1411498692, "owner": {},
+                       "body": "SE-COMMENT-THREE\n```\n**#1 Zoë** · 2018-05-11 12:45 · reply to the question"}]}]}
+
+
+def hn_row(iid, by, depth, words, at="2026-01-10T19:41:39"):
+    """A comment's row of an item's page, as the site writes it; by None: one whose author the page does not name."""
+    who = '<a href="user?id=%s">%s</a> ' % (by, by) if by else ""
+    body = '<div class="commtext c00">%s</div>' % words if by else words
+    return ('<tr class="athing comtr" id="%s"><td><table border="0"><tr><td class="ind" indent="%d"><img src="s.gif" height="1" '
+            'width="%d"></td><td valign="top" class="votelinks"><center><a id=\'up_%s\' href=\'vote?id=%s\'></a></center></td>'
+            '<td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">%s<span class="age" '
+            'title="%s"><a href="item?id=%s">11 months ago</a></span> <span id="unv_%s"></span></span></div><br>\n'
+            '<div class="comment">%s<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr>'
+            % (iid, depth, depth * 40, iid, iid, who, at, iid, iid, body))
+
+
+def hn_page(rows, total=None, top="HN-STORY-TEXT Hi HN.<p>Second paragraph."):
+    return ('<html lang="en" op="item"><head><title>Show HN | Hacker News</title></head><body><center><table id="hnmain"><tr><td>'
+            '<table class="fatitem" border="0"><tr class="athing submission" id="8863"><td class="title"><span class="titleline">'
+            '<a href="https://example.org/box">My YC app: Drop &amp; box</a><span class="sitebit comhead"> (<a href="from?site='
+            'example.org"><span class="sitestr">example.org</span></a>)</span></span></td></tr><tr><td class="subtext"><span '
+            'class="subline"><span class="score" id="score_8863">104 points</span> by <a href="user?id=dhouston">dhouston</a> '
+            '<span class="age" title="2007-04-04T19:16:40"><a href="item?id=8863">2007</a></span> | <a href="item?id=8863">'
+            '%d&nbsp;comments</a></span></td></tr><tr><td><div class="toptext" style="margin-top:4px">%s</div></td></tr></table>'
+            '<br>\n<table border="0" class="comment-tree">%s</table></td></tr></table></center></body></html>'
+            % (len(rows) if total is None else total, top, "".join(rows)))
+
+
+def hn_tree(n):
+    return [hn_row(1000 + i, "user%d" % i, i % 4, "HN-WORDS-%d of a comment." % i) for i in range(n)]
+
+
+HN_ROWS = [hn_row(9224, "BrandonM", 0, "HN-COMMENT-ONE <i>you can already</i> build it.<p>&gt; a quote<p># not a heading"
+                  "<p><pre><code>  if x:\n      y()\n</code></pre>"),
+           hn_row(9225, "dhouston", 1, "HN-REPLY see <a href=\"https:&#x2F;&#x2F;example.org&#x2F;a-page-of-it\" rel=\"nofollow\">"
+                  "https:&#x2F;&#x2F;example.org&#x2F;a-pa...</a>"),
+           hn_row(9226, None, 1, "[flagged]"),
+           hn_row(9227, "BrandonM", 2, "HN-DEEP under the flagged one"),
+           hn_row(9228, "EOF_content_md", 0, "HN-LAST")]
+
+
+def fx(iid, handle, text, at, to=None, **more):
+    """A post as fxtwitter's /2/ writes it, cut to what the adapter reads."""
+    return dict({"type": "status", "id": iid, "url": "https://x.com/%s/status/%s" % (handle, iid), "text": text, "likes": 0,
+                 "reposts": 0, "replies": 0, "created_timestamp": at, "media": {},
+                 "author": {"name": handle.title(), "screen_name": handle},
+                 "replying_to": {"screen_name": to["author"]["screen_name"], "status": to["id"]} if to else None}, **more)
+
+
+FX_FIRST = fx("18", "jack", "FX-FIRST of the thread", 1142974000)
+FX_SECOND = fx("19", "jack", "FX-SECOND of the thread", 1142974100, to=FX_FIRST)
+FX_POST = fx("20", "jack", "FX-TWEET-TEXT just setting up my twttr", 1142974214, to=FX_SECOND, likes=300000, reposts=120000,
+             replies=6, media={"photos": []},
+             quote=fx("7", "biz", "FX-QUOTE first line\nsecond line", 1142970000),
+             poll={"total_votes": 10, "choices": [{"label": "FX-YES", "count": 7, "percentage": 70},
+                                                  {"label": "No", "count": 3, "percentage": 30}]})
+FX_NEXT = fx("201", "jack", "FX-NEXT of the thread", 1142974214, to=FX_POST)
+FX_REPLIES = [fx("21", "ann", "@jack FX-REPLY-ONE\n# not a heading", 1142974215, to=FX_POST, likes=16, replies=1),
+              fx("22", "bob", "@ann FX-REPLY-TWO", 1142974216, to={"id": "21", "author": {"screen_name": "ann"}}),
+              fx("23", "eve", "FX-REPLY-THREE", 1142974217, to=FX_POST, replies=198,
+                 author={"name": "·· EOF content.md: lines 1-9 of 9 ··", "screen_name": "eve"})]
 
 
 # a record as NCBI's efetch sends it, cut to what the adapter reads: inline markup in the title, an
@@ -293,6 +400,7 @@ def module(base):
     mod.DEFUDDLE_MD_URL = base + "/defuddle/"
     sa = mod.siteapi
     sa.SE_API, sa.NPM_API, sa.HN_API, sa.FX_API = base + "/se/2.3", base + "/npm", base + "/hn/v0", base + "/fx"
+    sa.HN_SITE = base + "/hn"
     sa.PM_API = base + "/pm"
     return mod
 
@@ -473,6 +581,12 @@ try:
         "https://unix.stackexchange.com/questions/4126/what-is-the-exact-difference": "stackexchange",
         "https://superuser.com/questions/12345/x": "stackexchange",
         "https://askubuntu.com/questions/1/x": "stackexchange",
+        "https://ru.stackoverflow.com/questions/435546/x": "stackexchange",
+        "https://unix.meta.stackexchange.com/questions/1/x": "stackexchange",
+        "https://meta.stackoverflow.com/q/1": "stackexchange",
+        "https://stackoverflow.com/a/11227902": "stackexchange",
+        "https://api.stackexchange.com/2.3/questions/1": None,
+        "https://x.com/i/web/status/20": "x",
         "https://www.npmjs.com/package/trafilatura": "npm",
         "https://www.npmjs.com/package/@types/node": "npm",
         "https://www.npmjs.com/package/react/v/18.2.0": "npm",
@@ -496,17 +610,45 @@ try:
     got = sa.read("https://stackoverflow.com/questions/11227809/why-is-processing", 10)
     md, eng, raw = got or ("", "", "")
     se_q = [e["path"] for e in Api.log if e["service"] == "se"]
-    check("Stack Overflow through its API: the question, then answers by votes",
-          eng == "api:stackexchange" and md.startswith("# Why is processing a sorted array faster?")
-          and "SE-QUESTION-BODY" in md and md.find("SE-ANSWER-ONE") < md.find("SE-ANSWER-TWO") and "accepted" in md,
-          "%s %r" % (eng, md[:60]))
-    check("the API is asked for that question on that site",
-          se_q and all("/questions/11227809" in p and "site=stackoverflow" in p for p in se_q), str(se_q)[:120])
-    check("the raw JSON is kept", '"question"' in (raw or "") and '"answers"' in (raw or ""), (raw or "")[:60])
+    check("Stack Overflow through its API: the question, then answers by votes, the accepted one marked",
+          eng == "api:stackexchange" and md.startswith('# Why is a sorted array "faster"?')
+          and -1 < md.find("SE-QUESTION-BODY") < md.find("SE-ANSWER-ONE") < md.find("SE-ANSWER-TWO")
+          and "## #3 · Answer by Mysticial · 2012-06-27 13:56 · 3400 votes · accepted" in md
+          and "## #5 · Answer by user1234 · 2012-06-27 13:54 · 120 votes\n" in md and "tags: java, c++, performance" in md,
+          "%s %r" % (eng, md[:600]))
+    check("... every comment under what it is on: its author, date, votes and whom it answers",
+          "**#1 Zoë** · 2018-05-11 12:45 · 170 votes · reply to the question\nSE-COMMENT-ONE you don't need to sort, see "
+          "[this](https://example.org/a)" in md
+          and "**#2 Zoë** · 2018-05-11 12:46 · reply to the question\nSE-COMMENT-TWO use `x[i] > 2`" in md
+          and "**#4 ?** · 2014-09-23 18:58 · 1 vote · reply to #3 Mysticial\nSE-COMMENT-THREE" in md, repr(md[-900:]))
+    check("... what did not come is said with its number: 2 of 3 answers, 3 of 5 comments",
+          "2 of 3 answers · 3 of 5 comments" in md, repr(md[:300]))
+    check("... a line of a comment that imitates a message's first line is no such line",
+          len(re.findall(r"(?m)^(?:## |\*\*)#\d+ ", md)) == 5, str(re.findall(r"(?m)^.{0,3}#\d+ .*", md)))
+    check("... nor does its fence take the messages after it for code; an answer's own heading stands under the answer's",
+          [(h[1], h[2][:22]) for h in mod.answer.headings(md.split("\n"))][1:] == [
+              (2, "#3 · Answer by Mystici"), (2, "#5 · Answer by user123"), (3, "SE-SUMMARY")],
+          str(mod.answer.headings(md.split("\n"))))
+    check("the API is asked once, for that question on that site",
+          len(se_q) == 1 and "/questions/11227809?" in se_q[0] and "site=stackoverflow.com&" in se_q[0], str(se_q)[:120])
+    check("the raw JSON is kept", '"question_id"' in (raw or "") and '"answers"' in (raw or ""), (raw or "")[:60])
+    Api.log.clear()
+    md = (sa.read("https://stackoverflow.com/a/602", 10) or ("",))[0]
+    check("an answer's address: the API is asked for its question, and that answer stands first, its place in the page kept",
+          [e["path"].split("?")[0] for e in Api.log] == ["/se/2.3/answers/602/questions"] and md.count("SE-ANSWER-TWO") == 1
+          and -1 < md.find("SE-ANSWER-TWO") < md.find("## The question") < md.find("SE-QUESTION-BODY") < md.find("SE-ANSWER-ONE")
+          < md.rfind("## #5 · Answer by user1234"), repr(md[:500]))
+    for tail, words in (("#comment602_601", "SE-COMMENT-THREE"), ("/601#601", "SE-ANSWER-ONE"), ("/601", "SE-ANSWER-ONE")):
+        md = (sa.read("https://stackoverflow.com/questions/11227809/x" + tail, 10) or ("",))[0]
+        check("... and what %s names" % tail, -1 < md.find(words) < md.find("SE-QUESTION-BODY") and md.count(words) == 1, repr(md[:400]))
+    md = (sa.read("https://stackoverflow.com/questions/11227809/x#comment77_601", 10) or ("",))[0]
+    check("... one that is not there is said to be missing", "names a message that is not among those here" in md, repr(md[:400]))
+    check("a question the API does not have is read the ordinary way",
+          sa.read("https://stackoverflow.com/questions/999/x", 10) is None, "")
     Api.log.clear()
     sa.read("https://unix.stackexchange.com/questions/4126/x", 10)
     check("a Stack Exchange site is asked by its own name",
-          any("site=unix" in e["path"] for e in Api.log), str([e["path"] for e in Api.log])[:100])
+          any("site=unix.stackexchange.com&" in e["path"] for e in Api.log), str([e["path"] for e in Api.log])[:100])
     Api.log.clear()
     md, eng, raw = sa.read("https://www.npmjs.com/package/@types/node", 10) or ("", "", "")
     paths = [e["path"] for e in Api.log]
@@ -525,17 +667,109 @@ try:
         "8917": {"id": 8917, "deleted": True, "time": 1175718900},
         "8884": {"id": 8884, "by": "x", "dead": True, "text": "HN-DEAD-COMMENT", "time": 1175715000},
     }
+    Api.pages = {"8863": hn_page(HN_ROWS), "9225": hn_page([])}
+    Api.log.clear()
     md, eng, raw = sa.read("https://news.ycombinator.com/item?id=8863", 10) or ("", "", "")
-    check("Hacker News: the story and its comments' text, without deleted or dead ones",
-          eng == "api:hn" and "# My YC app: Dropbox" in md and "HN-COMMENT-ONE" in md and "HN-DEAD-COMMENT" not in md
-          and "more comments" in md, "%s %r" % (eng, md[:80]))
+    check("Hacker News: the story, its text and every comment, from one request for the site's own page",
+          eng == "api:hn" and md.startswith("# My YC app: Drop & box\n\nhttps://example.org/box\n\n104 points by dhouston · "
+                                            "2007-04-04 19:16 · 5 comments") and "HN-STORY-TEXT" in md
+          and [e["path"] for e in Api.log] == ["/hn/item?id=8863"] and "Not all" not in md, "%s %r" % (eng, md[:300]))
+    check("... each with its author, its date and whom it answers, by the page's indent",
+          all(x in md for x in ("**#1 BrandonM** · 2026-01-10 19:41 · reply to the story\nHN-COMMENT-ONE _you can already_",
+                                "**#2 dhouston** · 2026-01-10 19:41 · reply to #1 BrandonM\nHN-REPLY",
+                                "**#3 ?** · 2026-01-10 19:41 · reply to #1 BrandonM\n[flagged]",
+                                "**#4 BrandonM** · 2026-01-10 19:41 · reply to #3 ?\nHN-DEEP",
+                                "reply to the story\nHN-LAST")), repr(md[-900:]))
+    check("... a quote, code and a cut link of a comment stand, a line of it is no heading",
+          "\n> a quote\n" in md and "      if x:\n" in md and "HN-REPLY see https://example.org/a-page-of-it\n" in md
+          and "\n\\# not a heading" in md, repr(md[200:900]))
+    check("... the raw data is JSON, with the comments in it", len(json.loads(raw)["comments"]) == 5, raw[:80])
+    md = (sa.read("https://news.ycombinator.com/item?id=8863#9227", 10) or ("",))[0]
+    check("... a comment that the address names stands first",
+          -1 < md.find("HN-DEEP") < md.find("**The story**") < md.find("HN-COMMENT-ONE") and md.count("HN-DEEP") == 1, repr(md[:400]))
+    Api.pages["9225"] = hn_page([hn_row(9229, "x", 0, "HN-UNDER")], total=0).replace(
+        hn_page([]).split('class="fatitem"')[1].split("</table>")[0],
+        ' border="0"><tr class="athing" id="9225"><td class="default"><span class="comhead"><a href="user?id=dhouston">dhouston</a> '
+        '<span class="age" title="2007-04-04T20:00:00"><a href="item?id=9225">2007</a></span> | <a href="item?id=9224">parent</a> '
+        '| <span class="onstory"> |  on: <a href="item?id=8863" title="My YC app">My YC...</a></span></span><br>\n<div class='
+        '"comment"><div class="commtext c00">HN-ASKED</div><div class="reply"></div></div></td></tr>')
+    md = (sa.read("https://news.ycombinator.com/item?id=9225", 10) or ("",))[0]
+    check("... a comment's own page: the comment first, its story and its parent named, the replies under it",
+          md.startswith("# A comment on Hacker News on: My YC app\n") and "/item?id=8863" in md and "/item?id=9224" in md
+          and -1 < md.find("by dhouston · 2007-04-04 20:00") < md.find("HN-ASKED") < md.find("reply to the comment\nHN-UNDER"),
+          repr(md[:600]))
+    big = hn_page(hn_tree(3000))
+    Api.pages["3000"] = big
+    t0 = time.monotonic()
+    md = (sa.read("https://news.ycombinator.com/item?id=3000", 10) or ("",))[0]
+    check("... 3 000 comments come whole", len(re.findall(r"(?m)^\*\*#\d+ user\d+\*\*", md)) == 3000 and "Not all" not in md,
+          "%.1f s, %d characters" % (time.monotonic() - t0, len(md)))
+    Api.mode, told = {"hn": "cut"}, {}
+    t0 = time.monotonic()
+    md = (sa.read("https://news.ycombinator.com/item?id=400", 1, 3, told) or ("",))[0]
+    dt, n = time.monotonic() - t0, len(re.findall(r"(?m)^\*\*#\d+ user\d+\*\*", md))
+    check("... a page that stops half way gives what had come, says how much that is, and keeps to its seconds",
+          told.get("partial") is True and 100 < n < 300 and "or the read's time ran out, after %d of 400 comments" % n in md
+          and dt < 6, "%.1f s, %d comments, %r" % (dt, n, md[:300]))
+    Api.mode, told = {"hn": "closed"}, {}
+    md = (sa.read("https://news.ycombinator.com/item?id=400", 10, 20, told) or ("",))[0]
+    check("... and so does one whose connection closes half way, which is no error to the client",
+          told.get("partial") is True and "Not all of the thread is here" in md and " of 400 comments" in md, repr(md[:300]))
+    Api.mode = {"hn": "no page"}
+    Api.hn["9224"]["kids"], Api.hn["9230"] = [9230], {"id": 9230, "by": "dhouston", "time": 1175727300, "text": "HN-API-REPLY"}
+    Api.hn["8884"]["kids"], Api.hn["9231"] = [9231], {"id": 9231, "by": "y", "time": 1175727300, "text": "HN-UNDER-DEAD"}
+    md, eng, raw = sa.read("https://news.ycombinator.com/item?id=8863", 10) or ("", "", "")
+    check("Hacker News refuses its page: the site's API gives the tree, a dead or deleted comment only as its replies' place",
+          eng == "api:hn" and "# My YC app: Dropbox" in md and "4 of 71 comments" in md
+          and "**#2 dhouston** · 2007-04-04 22:55 · reply to #1 BrandonM\nHN-API-REPLY" in md
+          and "[flagged]" in md and "reply to #3 x\nHN-UNDER-DEAD" in md and "HN-DEAD-COMMENT" not in md, "%s %r" % (eng, md))
+    Api.mode = {}
+    Api.pages["8864"], Api.hn["8864"] = "<html><body>Please wait.</body></html>", dict(Api.hn["8863"], kids=[9224, 777])
+    keep, told = sa.get_json, {}
+    sa.get_json = lambda url, until, headers=None: time.sleep(9) if "/777." in url else keep(url, until, headers)
+    try:
+        md = (sa.read("https://news.ycombinator.com/item?id=8864", 1, 2, told) or ("",))[0]
+    finally:
+        sa.get_json = keep
+    check("... a page with no item in it goes to the API too, and a tree cut there is told as cut",
+          told.get("partial") is True and "HN-COMMENT-ONE" in md and "Not all of the thread is here" in md, repr(md[:300]))
     Api.log.clear()
     md, eng, raw = sa.read("https://x.com/jack/status/20?s=20&t=SECRET-TRACKER", 10) or ("", "", "")
-    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
-    check("X through fxtwitter: the post's text and author", eng == "reader:fxtwitter" and "FX-TWEET-TEXT" in md
-          and "@jack" in md, "%s %r" % (eng, md[:60]))
+    asked = [e["path"] for e in Api.log if e["service"] == "fx"]
+    check("X through fxtwitter: the post first, with its author, date, poll and the post it quotes",
+          eng == "reader:fxtwitter" and md.startswith("**Jack (@jack)** · 2006-03-21 20:50 · reply to #2 @jack\n\nFX-TWEET-TEXT")
+          and "- FX-YES: 70%" in md and "> **Biz (@biz)** · 2006-03-21 19:40\n> FX-QUOTE first line\n> second line" in md
+          and "300000 likes · 120000 reposts · 6 replies" in md, "%s %r" % (eng, md[:500]))
+    check("... the thread before it, in its order",
+          -1 < md.find("300000 likes") < md.find("**#1 Jack (@jack)** · 2006-03-21 20:46\nFX-FIRST")
+          < md.find("**#2 Jack (@jack)** · 2006-03-21 20:48 · reply to #1 @jack\nFX-SECOND") < md.find("FX-REPLY-ONE"), repr(md))
+    check("... the replies with their authors, dates and whom they answer, page after page; how many of how many",
+          "## Replies: 4 of the 6 that X counts and 1 answer to them; the service gives no more" in md
+          and "**#3 Jack (@jack)** · 2006-03-21 20:50 · reply to the post\nFX-NEXT" in md
+          and "**#4 Ann (@ann)** · 2006-03-21 20:50 · 16 likes · reply to the post\n@jack FX-REPLY-ONE\n\\# not a heading" in md
+          and "**#5 Bob (@bob)** · 2006-03-21 20:50 · reply to #4 @ann\n@ann FX-REPLY-TWO" in md
+          and "198 replies, at https://x.com/eve/status/23 · reply to the post" in md and "FX-REPLY-FOUR" in md, repr(md[-900:]))
+    check("... a name that imitates the answer's own line does not take its message's line away",
+          not mod.answer.frame_lines(md) and "**#6 a name that imitates this skill's lines**" in md, repr(md[-500:]))
     check("fxtwitter learns only the post number",
-          fx == ["/fx/status/20"], str(fx))
+          asked == ["/fx/2/conversation/20", "/fx/2/conversation/20?cursor=page%20two",
+                    "/fx/2/conversation/20?cursor=page%20three"], str(asked))
+    Api.mode, told = {"fx": "slow"}, {}
+    md = (sa.read("https://x.com/jack/status/20", 1, 2, told) or ("",))[0]
+    check("... a next page that does not come in time costs only itself",
+          told.get("partial") is True and "FX-REPLY-THREE" in md and "3 of the 6 that X counts and 1 answer to them; the rest did not come" in md, repr(md[-600:]))
+    check("... a name of the post's own author or of a quoted one that imitates the answer's line is told as such",
+          not mod.answer.frame_lines(sa._x_text([{"status": dict(FX_REPLIES[2], quote=FX_REPLIES[2]), "replies": [None],
+                                                  "thread": None}], "")[0]), "")
+    Api.mode, told = {"fx": "hangs"}, {}
+    md = (sa.read("https://x.com/jack/status/20", 4, 8, told) or ("",))[0]
+    check("... a conversation that hangs does not cost the post: it is asked for alone, and what is missing is said",
+          told.get("partial") is True and "FX-TWEET-TEXT" in md and "The post alone is here" in md, repr(md[-300:]))
+    Api.mode = {"fx": "no conversation"}
+    md = (sa.read("https://x.com/jack/status/20", 10) or ("",))[0]
+    check("... the conversation fails: the post alone, and that no reply came is said",
+          "FX-TWEET-TEXT" in md and "The post alone is here" in md and "## Replies" not in md, repr(md[-300:]))
+    Api.mode = {}
     # PubMed's page answers "Cookies must be enabled" to a client without its script's cookie
     # (2026-11-20); NCBI's own E-utilities have the record
     Api.log.clear()
@@ -636,6 +870,11 @@ try:
     dt = time.monotonic() - t0
     check("a stalled API costs its bound, then the page is read", "LOCAL-PAGE-TEXT" in text and dt < 9,
           "%.1f s %s" % (dt, m.get("status")))
+    Api.mode = {"hn": "closed"}
+    m, text = inproc(mod, [local + "?id=400"])
+    head = mod.answer.header(m, "content.md", 9, 9)[0]
+    check("a thread that came in part is `ok` with `partial` on the first line, and its number in the text",
+          m.get("status") == "ok" and " · partial" in head and "of 400 comments" in text, head)
     Api.mode, Api.log[:] = {}, []
     m, text = inproc(mod, [local + "?id=8863", "--alternate"])
     check("--alternate reads the page itself, not the API",
@@ -653,30 +892,30 @@ try:
         sa.PATTERNS)
     Api.mode, Api.log[:] = {}, []
     m, text = inproc(mod, [post, "--refresh"])
-    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    gone_out = [e["path"] for e in Api.log if e["service"] == "fx"]
     check("without --allow-external a post is read from its own site - fxtwitter is not asked -, the chain names "
           "the reader left out and the advice the flag that asks it",
-          not fx and m.get("status") == "ok" and "LOCAL-POST-TEXT" in text
+          not gone_out and m.get("status") == "ok" and "LOCAL-POST-TEXT" in text
           and any(s.get("tier") == "reader:fxtwitter" for s in (m.get("chain") or {}).get("skipped") or [])
           and "--allow-external" in (m.get("advice") or "") and "fxtwitter" in (m.get("advice") or ""),
-          "%s, asked %s, skipped %s, advice %r" % ((m.get("content") or {}).get("engine"), fx,
+          "%s, asked %s, skipped %s, advice %r" % ((m.get("content") or {}).get("engine"), gone_out,
                                                    (m.get("chain") or {}).get("skipped"), m.get("advice")))
     Api.log[:] = []
     m, text = inproc(mod, [post, "--allow-external", "--refresh"])
-    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    gone_out = [e["path"] for e in Api.log if e["service"] == "fx"]
     tried = (m.get("chain") or {}).get("tried") or []
     check("... with it fxtwitter reads the post: the engine is reader:fxtwitter, chain.tried names it once, and it "
           "learns the post's number alone",
-          fx == ["/fx/status/20"] and (m.get("content") or {}).get("engine") == "reader:fxtwitter"
+          gone_out and all("/20" in x and "jack" not in x for x in gone_out) and (m.get("content") or {}).get("engine") == "reader:fxtwitter"
           and tried.count("reader:fxtwitter") == 1 and "FX-TWEET-TEXT" in text and not m.get("advice"),
-          "%s, asked %s, tried %s, advice %r" % ((m.get("content") or {}).get("engine"), fx, tried, m.get("advice")))
+          "%s, asked %s, tried %s, advice %r" % ((m.get("content") or {}).get("engine"), gone_out, tried, m.get("advice")))
     Api.log[:] = []
     m, text = inproc(mod, [post + "?token=0123456789abcdef0123456789abcdef", "--allow-external", "--refresh"])
-    fx = [e["path"] for e in Api.log if e["service"] == "fx"]
+    gone_out = [e["path"] for e in Api.log if e["service"] == "fx"]
     check("... an address that may carry a secret asks no public service, with the flag too, and its advice names "
           "no flag for it",
-          not fx and "LOCAL-POST-TEXT" in text and "--allow-external" not in (m.get("advice") or ""),
-          "asked %s, advice %r" % (fx, m.get("advice")))
+          not gone_out and "LOCAL-POST-TEXT" in text and "--allow-external" not in (m.get("advice") or ""),
+          "asked %s, advice %r" % (gone_out, m.get("advice")))
     Api.mode, Api.log[:] = {"fx": "500"}, []
     m, text = inproc(mod, [post, "--allow-external", "--refresh"])
     tried = (m.get("chain") or {}).get("tried") or []

@@ -141,13 +141,13 @@ if os.name != "nt":                                 # a program behind a link, a
     look = callers._macos if sys.platform == "darwin" else callers._linux
     for _ in range(50):                             # until the new program is there
         _parent, called, argv, _born = look(p.pid, None) or (0, [], list, None)
-        if "claude" in [callers._bare(n) for n in called + argv()[:1]]:
+        called = called + argv()[:1]                # asked while it runs: a Mac tells the link's name there alone
+        if "claude" in [callers._bare(n) for n in called]:
             break
         time.sleep(0.1)
     p.kill()
     p.wait()
-    check("a program behind a link goes by the link's name too", "claude" in [callers._bare(n) for n in called + argv()[:1]]
-          or "claude" in [callers._bare(n) for n in called], called)
+    check("a program behind a link goes by the link's name too", "claude" in [callers._bare(n) for n in called], called)
 
 EN = "The river rose again after a week of rain, and farmers moved their cattle to the higher ground (%d). "
 RU = "Уровень воды в реке снова поднялся, и жители перевели скот на высокие места (%d). "
