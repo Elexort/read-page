@@ -55,6 +55,10 @@ Or the archive named in its advice.
   is a front page. Of the 15 the copy read as a text on 4 (the Telegraph's three live pages, 5 300 to 7 400 words
   each, and one of Libération's three); on 6 it was a wall itself or under 50 words; one had no copy; and 4 reads
   ended in `error`, which the tool does not explain.
+- A second count (2026-12-30, 42 walled addresses of an outside set whose text is known, one read each, by the code of
+  `browser-step`; read = half and more of the known words): HTTP and the browser 16, with the free readers 28, with the
+  archive's copy after them 33. Of the 26 that stay shut to this machine the archive gave 8 and had none, or none within
+  20 s, for 13; its copies were from three weeks to five years old.
 - Before the next count the tool takes articles alone (the registry's walled rows among them), skips an address that
   is not `http(s)`, says why a read ended in `error`, and tells a copy's text from the archive's own page: six copies
   of six sites read `ok` with the same 203 words. How the tool is run: `docs/tests.md`, Other instruments.

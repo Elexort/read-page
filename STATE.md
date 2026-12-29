@@ -41,7 +41,8 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **One worker since 2026-12-29**, on Opus, in a worktree and on a branch of the same name: `says-what-lacks`
   (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in the archive at once,
   TED is read with its transcript. Its report is written; it has merged `dev` with `browser-step` in it and runs its suites
-  on the whole. The lead has read its change and how the three places of `read()` were joined: right.
+  on the whole. The lead has read its change and how the three places of `read()` were joined: right. Given to it besides
+  on 2026-12-30: a public reader's text of under 300 words got past a wall reads `blocked`, for the wall's own HTML decides.
 - **`discussions`**: accepted and merged into `dev` on 2026-12-29: X, Hacker News and Stack Exchange read whole, with who
   said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until
   `says-what-lacks`, whose brief points to its frame, has reported.
@@ -64,9 +65,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 - **The next version**, asked on 2026-12-30: 0.6.0 with all that is ready, without waiting for `page-text`, which then goes
   out by itself after it (0.7.0). The lead's advice: yes.
-- **A walled page from the web archive** (`work/statuses-and-walls/defects-and-ideas.md`), to be asked with the count: of the
-  42 walled addresses 26 stay shut to HTTP and the browser, and of these the archive gives 8 (2026-12-30); what the free
-  readers give of them is being counted.
+- **A walled page from the web archive** (`work/statuses-and-walls/defects-and-ideas.md`), to be asked with the count of
+  2026-12-30 on 42 walled addresses: HTTP and the browser read 16, with the free readers 28, with the archive after them 33.
+  Its cost: up to 20 s more where all else failed, and a copy that may be a year old. The lead's advice: yes, in the same
+  read, with `--allow-external` alone and never for a paywalled page.
 - The new way of making a page's text (`page-text`): the variants were shown to them side by side on 2026-12-29; the
   question: whether it is carried over into the skill.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
