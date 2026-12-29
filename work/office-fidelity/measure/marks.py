@@ -1,4 +1,4 @@
-"""Superscripts and subscripts (which of them make another number or word when written flat), several paragraphs in a cell, slide-number lines, joined words. python -X utf8 marks.py O"""
+"""Superscripts and subscripts (which of them make another number or word when written flat), several paragraphs in a cell, slide-number lines, joined words. python -X utf8 marks.py O WAY"""
 import json, re, sys, zipfile, collections
 import xml.etree.ElementTree as ET
 O = sys.argv[1]; W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"; A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"; T = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"; ST = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
@@ -7,7 +7,7 @@ for f in json.load(open(O + "/files.json", encoding="utf8")):
     k = f["kind"]; pairs = []
     if k not in ("docx", "pptx", "odt", "odp", "epub"):
         continue
-    z = zipfile.ZipFile(f["path"]); ours = open("%s/out/ours/%s/content.md" % (O, f["id"]), encoding="utf8").read(); multi = 0
+    z = zipfile.ZipFile(O + "/" + f["path"]); ours = open("%s/out/%s/%s/content.md" % (O, sys.argv[2], f["id"]), encoding="utf8").read(); multi = 0
     for n in z.namelist():
         if k == "docx" and n == "word/document.xml" or k == "pptx" and re.match(r"ppt/slides/slide\d+\.xml$", n):
             r = ET.fromstring(z.read(n)); X = W if k == "docx" else A

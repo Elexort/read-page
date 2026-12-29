@@ -649,8 +649,8 @@ class Styles(object):
                 self.lists[sid] = val(ppr.find(W + "numPr"), "numId")
 
     def style(self, sid):
-        """(level in the outline 1-9 or 0, list's id or None, level in the list or None, the styles that may name that level:
-        the paragraph's own, the one that names the list)."""
+        """(level in the outline 1-9 or 0, list's id or None, level in the list or None, what else says that level: the
+        paragraph's own style, the one that names the list, that list)."""
         if sid not in self.known:
             level = num = lvl = named = None
             seen, at = set(), sid
@@ -667,7 +667,7 @@ class Styles(object):
                     num, named = val(own, "numId"), at
                     lvl = val(own, "ilvl") if lvl is None else lvl
                 at = base
-            self.known[sid] = (level or 0, num, dr._int(lvl, None), (sid, named))
+            self.known[sid] = (level or 0, num, dr._int(lvl, None), (sid, named, num))
         return self.known[sid]
 
     @staticmethod
@@ -680,11 +680,10 @@ class Styles(object):
         """(level in the outline, (list's id, level, style) or None) of a paragraph."""
         level, num, lvl, named = self.style(val(ppr, "pStyle") or self.default)
         own = ppr.find(W + "numPr") if ppr is not None else None
-        if own is not None and val(own, "numId") is not None:
-            if val(own, "numId") != num or val(own, "ilvl") is not None:       # (else the style's own list: its level stays)
-                num, lvl, named = val(own, "numId"), dr._int(val(own, "ilvl"), 0), None
-        elif own is not None and val(own, "ilvl") is not None:
-            lvl, named = dr._int(val(own, "ilvl"), 0), None
+        if own is not None:                            # (one that names a list and no level has its style's level)
+            num = val(own, "numId") or num
+            if val(own, "ilvl") is not None:
+                lvl, named = dr._int(val(own, "ilvl"), 0), None
         direct = self.outline(ppr)
         return level if direct is None else direct, (num, lvl, named) if num not in (None, "0") else None
 
@@ -729,19 +728,22 @@ class Numbers(object):
         self.counts, self.begun = self.stories.setdefault(name, ({}, set()))
         return was
 
-    def mark(self, num, lvl, named):
-        """(level in the list, mark) of a paragraph: "" for a bullet, for a number of a kind not known too; None for a
-        paragraph that shows none."""
+    def pattern(self, num):
+        """(the pattern of a list, its levels, its own starts)."""
         aid, starts, own = self.nums.get(num, (None, {}, {}))
         if aid in self.linked:
             aid = self.nums.get(self.styles.lists.get(self.linked[aid]), (None,))[0]
         levels = self.patterns.get(aid)
+        return aid, dict(list(levels.items()) + list(own.items())) if levels and own else levels, starts
+
+    def mark(self, num, lvl, named):
+        """(level in the list, mark) of a paragraph: "" for a bullet, for a number of a kind not known too; None for a
+        paragraph that shows none."""
+        aid, levels, starts = self.pattern(num)
         if not levels:
             return None
-        if own:
-            levels = dict(list(levels.items()) + list(own.items()))
         if named is not None:                          # a style's list: its level is the one that names the style
-            by = dict((v[5], k) for k, v in levels.items() if v[5])
+            by = dict((v[5], k) for k, v in (self.pattern(named[2])[1] or {}).items() if v[5])
             lvl = by.get(named[0], by.get(named[1]) if lvl is None else lvl)
         lvl = lvl or 0
         if lvl not in levels:
@@ -780,7 +782,7 @@ class Numbers(object):
 _WRAPS = frozenset(W + t for t in ("sdt", "sdtContent", "customXml", "ins", "moveTo", "smartTag"))
 _BLOCKS = frozenset((W + "tbl", W + "altChunk", MC + "AlternateContent"))
 _GONE = frozenset(W + t for t in ("del", "moveFrom", "pPr", "rPr", "delText", "delInstrText", "sdtPr", "rt"))
-_ADDRESS = re.compile(r"\]\([^()\s]*\)")                 # of a Markdown link
+_ADDRESS = re.compile(r"\]\((?:<[^<>]*>|[^()\s]*)\)")   # of a Markdown link
 _QUOTED = re.compile(r'"([^"]*)"|\\(\w)|([^\s"\\]\S*)')
 
 

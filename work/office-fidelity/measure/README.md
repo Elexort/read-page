@@ -22,4 +22,6 @@ The files, the pool they were drawn from and the outputs are kept outside git, i
     python -X utf8 cut_rows.py O WAY SCRIPTS
 
 `truth.py` is the parser of the truth and shares no code with read-page. `check/` compares automatic numbers and number formats with
-LibreOffice's. `ten.py` makes the pairs of a blind reading.
+LibreOffice's (`python -X utf8 check/n.py check O WAY`). `draw_unseen.py` drew the twenty files read once, at the end, into
+`O/unseen`, a folder like `O`; `light.py O KIT` reads a folder with Firecrawl's library in read-page, and `ten.py O WAY` makes the
+pairs of a blind reading.

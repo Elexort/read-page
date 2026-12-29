@@ -121,7 +121,7 @@ are tried; `--setup` installs neither.
   contract's clause, stays a paragraph with its number. A list is a nested Markdown list with the numbers the document shows:
   `1.` as they are, any other at the head of a bullet's text, `- (a) the tenant`. A cell of several items has them on its
   line, each after `•` or its number. A
-  number of a kind not known here (ordinals, words, other scripts) is left out and counted on the `document:` line.
+  number of a kind not known here (ordinals, words, other scripts) is left out (a bullet stands for it) and counted on the `document:` line.
   A deck's list items stand the same way.
 - **DOCX**: the document in its own order, with its tables, the text of its content controls (forms, templates) and
   of a text box after its anchor; the text and formulas inside a hyperlink, a tracked insertion, a smart tag, a field
