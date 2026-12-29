@@ -266,6 +266,60 @@ def cells_pdf(path, rows):
     doc.close()
 
 
+def pieces(pg, x, y, *said):
+    """A line of pieces (text, size, how much higher it stands), one after another."""
+    import pymupdf
+    for text, size, up in said:
+        pg.insert_text((x, y - up), text, fontsize=size)
+        x += pymupdf.get_text_length(text, fontsize=size)
+
+
+def pymupdf_page():
+    import pymupdf
+    _PDFS.append(pymupdf.open())
+    return _PDFS[-1].new_page()
+
+
+def ruled_pdf(path):
+    """Two tables with rulings and one without: the first under its caption, whose second row has a raised figure, the
+    second over it; between them a sentence that begins as a caption does."""
+    import pymupdf
+    doc = pymupdf.open()
+    pg = doc.new_page()
+
+    def table(top, rows):
+        for y in (top, top + 16, top + 8 + 16 * len(rows)):
+            pg.draw_line((72, y), (400, y), width=0.6)
+        for k, row in enumerate(rows):
+            for x, cell in zip((76, 200, 320), row):
+                pieces(pg, x, top + 12 + 16 * k + (4 if k else 0), *(cell if isinstance(cell, list) else [(cell, 9, 0)]))
+    pg.insert_text((72, 90), "RULED-INTRO the paragraph before the tables.", fontsize=10)
+    pg.insert_text((72, 120), "TABLE I.", fontsize=9)
+    pg.insert_text((130, 120), "EFFORTS REQUIRED", fontsize=9)
+    table(130, [("Flaw", "Pages", "Random"), ("QMail Ad.", "6780.39", [("10", 9, 0), ("6", 6, 4)]), ("VLC", "36993.6", "3260.8"), ("Bzip", "11.2", "9.5")])
+    pg.insert_text((72, 260), "Table 1 summarizes the efforts of the attacker, and its rows are discussed below.", fontsize=10)
+    table(300, [("Corpus", "Lines", "Words"), ("North", "11", "210"), ("South", "12", "220"), ("West", "13", "230")])
+    pg.insert_text((72, 390), "Table 2: Sizes of the corpora", fontsize=9)
+    pg.insert_text((72, 440), "RULED-OUTRO the paragraph after the tables.", fontsize=10)
+    doc.save(path)
+    doc.close()
+
+
+def zero_pdf():
+    """A PDF whose sum sign is a glyph with no letter, its code 0 (TeX's fonts of large signs are so)."""
+    font = b"<</Type/Font/Subtype/Type1/BaseFont/%s>>"
+    draw = b"BT /G 11 Tf 72 700 Td (ZERO-FACT the sum ) Tj /F 11 Tf (\\000) Tj /G 11 Tf ( runs over all terms of the row) Tj ET"
+    out, at = b"%PDF-1.4\n", []
+    for n, body in enumerate((
+            b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R/G 6 0 R>>>>>>",
+            b"<</Length %d>>stream\n%s\nendstream" % (len(draw), draw), font % b"CMEX10", font % b"Helvetica")):
+        at.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (n + 1, body)
+    return out + b"xref\n0 7\n0000000000 65535 f \n%strailer<</Size 7/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (
+        b"".join(b"%010d 00000 n \n" % a for a in at), len(out))
+
+
 # pymupdf4llm as the tests need it, first on the model's process' path (READ_PAGE_TEST_MODEL_PATH,
 # which pdftables.py alone reads: the process runs with -E): the tables above with the model's own
 # (cut) cells; a page that fails, a process that ends at a page, a page or a Markdown call that
@@ -767,6 +821,96 @@ try:
               "one whose second numbers stand in no column of their own",
               "| Base | 27.3 (0.4) |" in cols["one"][0] and "| Base | 27.3 0.4 |" in cols["askew"][0],
               repr((cols["one"][0][:300], cols["askew"][0][:300])))
+        # tables the model does not see, or takes for one, found by their captions and rulings; the model's part for a
+        # grid is played here by the columns and rows as they are drawn
+        ruled = os.path.join(tmp, "ruled.pdf")
+        ruled_pdf(ruled)
+        model_grid, asked = pt.model_grid, []
+
+        def drawn(_page, box, _words, _picture):
+            asked.append([round(v) for v in box])
+            rows = [y for top in (130, 300) for y in (top, top + 16, top + 36, top + 52, top + 72)]
+            return [box[0], 190, 310, box[2]], [y for y in rows if box[1] - 2 <= y <= box[3] + 2]
+        pt.model_grid, bare = drawn, types.ModuleType("pymupdf4llm")
+        sys.modules["pymupdf4llm"] = bare
+        try:
+            du = open_pdf(ruled)
+            plain_u = pt.page_text(du[0])
+            bare.to_json = lambda *a, **k: {"pages": [{"boxes": []}]}
+            out_u, n_u, notes_u = pt.page_tables(du, 0)
+        finally:
+            pt.model_grid = model_grid
+            if real4llm is not None:
+                sys.modules["pymupdf4llm"] = real4llm
+            else:
+                sys.modules.pop("pymupdf4llm", None)
+        out_u = out_u or ""
+        check("a PDF's table the model did not see is found by its caption and its rulings, under the caption and over it",
+              n_u == 2 and len(asked) == 2 and "| QMail Ad. | 6780.39 |" in out_u and "| VLC | 36993.6 | 3260.8 |" in out_u
+              and "| South | 12 | 220 |" in out_u and wordbag(out_u) == wordbag(plain_u), repr((n_u, asked, notes_u, out_u[:700])))
+        check("... the caption of two pieces stays text, once, and a sentence that begins as a caption names no table",
+              out_u.count("EFFORTS REQUIRED") == 1 and "| EFFORTS" not in out_u and "summarizes the efforts" in out_u
+              and "| Table 1" not in out_u, repr(out_u[:300]))
+        check("a raised figure in a PDF's table and in its text is told from its number (10^6)",
+              "| 6780.39 | 10^6 |" in out_u and "10^6" in plain_u and "106" in du[0].get_text(), repr(plain_u[:300]))
+        if importlib.util.find_spec("pymupdf4llm") and importlib.util.find_spec("onnxruntime"):
+            got_g = subprocess.run([sys.executable, "-X", "utf8", "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
+                                    "import pdftables, pymupdf4llm, pymupdf\npg = pymupdf.open(sys.argv[2])[0]\n"
+                                    "print('GRID', pdftables.model_grid(pg, (72, 130, 400, 202), pg.get_text('words'), []))",
+                                    os.path.dirname(SCRIPT), ruled], capture_output=True, text=True, timeout=120)
+            check("the layout model's own part for grids is where it is looked for, and sees three columns in a box of the page",
+                  got_g.stdout.partition("GRID ([")[2].partition("]")[0].count(",") == 3, got_g.stdout[-300:] + got_g.stderr[-500:])
+        else:
+            check.skip("the layout model's own part for grids", "pymupdf4llm or onnxruntime is not installed here")
+        nums = pymupdf_page()
+        for y, row in ((100, [("The town has 2106 people, see England12", 10, 0)]), (120, [("106", 10, 0)]), (140, [("10", 10, 0), ("6", 6, 4)]),
+                       (160, [("106", 10, 0)]), (180, [("See England", 10, 0), ("1", 6, 4)])):
+            pieces(nums, 72, y, *row)
+        check("the sign goes to the figure that is raised, not to the same digits before it on the page",
+              pt.page_text(nums).split("\n")[:5] == ["The town has 2106 people, see England12", "106", "10^6", "106", "See England^1"],
+              repr(pt.page_text(nums)))
+        rows_r = [[y, 72, 480] for y in (110, 126, 186, 290, 350)]
+        cap_r, cells_r = (72, 92, 200, 101), [(x, y, x + 40, y + 9) for y in (113, 130, 146, 162) for x in (76, 220, 380)]
+        prose_r = [(72, y, 470, y + 9) for y in (200, 212, 224, 236, 248, 260, 272)]
+        check("a table found by its rulings ends before prose, though the next frame has rulings of the same width",
+              pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r) == (72, 110, 480, 186),
+              str(pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r)))
+        wrapped = [(220, y, 478, y + 9) for y in (200, 212, 224, 236, 248, 260, 272)]
+        check("... but not before a cell of words that wraps, which stands in a later column",
+              pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped) == (72, 110, 480, 290),
+              str(pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped)))
+        plot = pymupdf_page()
+        for y in (110, 126, 186):
+            plot.draw_line((72, y), (480, y))
+        for i in range(500):
+            plot.draw_rect((80 + i % 37 * 10, 300 + i % 90 * 4, 84 + i % 37 * 10, 304 + i % 90 * 4))
+        check("a table's rulings are seen over a plot of 500 squares", [round(r[0]) for r in pt.rulings(plot)] == [110, 126, 186],
+              str(pt.rulings(plot)[:6]))
+        two_w = [[(72, y, 120, y + 9, w, 0, n, 0), (124, y, 300, y + 9, "words", 0, n, 1)]
+                 for n, (y, w) in enumerate(((100, "Table 1:"), (112, "wrapped"), (124, "Table 2:")))]
+        check("a caption's box holds its second line, not the next caption", pt.caption_rest(two_w, 1) == [1], str(pt.caption_rest(two_w, 1)))
+        near_c = [(72, 241, 295, 334), (72, 455, 295, 476)]
+        check("a table between two captions is the nearer one's", pt.bare_captions(near_c, [(99, 354, 268, 437)]) == near_c[:1], "")
+        said_w = [[(i * 30, 0, i * 30 + 27, 10, w, 0, 0, i) for i, w in enumerate(t.split())]
+                  for t in ("the rows are discussed below here", "DenseNet-121 25.02 / 23.61 7.71")]
+        check("... and a row of cells that stand close is no prose", [pt.one_text(x) for x in said_w] == [True, False], "")
+        words_u = du[0].get_text("words")
+        lines_u = {}
+        for w in words_u:
+            lines_u.setdefault((w[5], w[6]), []).append(w)
+        lines_u = [pt._around(ws) for ws in lines_u.values()]
+        cap = next(ln for ln in lines_u if abs(ln[3] - 392) < 4 and ln[0] < 80)
+        check("a box of the model's over two tables is cut at the caption between them; not where a cell stands beside it",
+              pt.cut_box((70, 298, 402, 470), [cap], lines_u) == [(70, 298, 402, cap[1]), (70, cap[3], 402, 470)]
+              and pt.cut_box((70, 298, 402, 470), [cap], lines_u + [(300, cap[1], 330, cap[3])]) == [(70, 298, 402, 470)],
+              str(pt.cut_box((70, 298, 402, 470), [cap], lines_u)))
+        zp = os.path.join(tmp, "zero.pdf")
+        with open(zp, "wb") as fh:
+            fh.write(zero_pdf())
+        rz = run_read(zp)
+        check("a PDF's glyph with no letter leaves no NUL in the text (grep took the file for a binary one)",
+              "\0" in open_pdf(zp)[0].get_text() and "ZERO-FACT" in rz.file("content.md") and "\0" not in rz.file("content.md")
+              and "\0" not in rz.file("page.md"), repr(rz.file("content.md")[:120]))
         # a word is on its side by its line's direction; its box only when no direction is known
         flat_d, side_d = {(0, 0): (1.0, 0.0)}, {(0, 0): (0.0, -1.0)}
         short = (10, 0, 20, 30, "the", 0, 0, 0)

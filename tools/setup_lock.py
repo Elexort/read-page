@@ -38,8 +38,7 @@ import ownenv  # noqa: E402
 # is never pinned (envsetup.YTDLP)
 PINS = {"curl_cffi": "0.17.0", "trafilatura": "2.2.0", "readability-lxml": "0.9", "lxml": "6.1.3",
         "lxml_html_clean": "0.4.5", "html2text": "2025.4.15", "pymupdf": "1.28.2", "pymupdf4llm": "1.28.2",
-        "python-docx": "1.2.0", "openpyxl": "3.1.5", "python-pptx": "1.0.2", "pillow": "13.0.0",
-        "psutil": "7.2.2", "youtube-transcript-api": "1.2.5", "playwright": "1.63.0",
+        "pillow": "13.0.0", "psutil": "7.2.2", "youtube-transcript-api": "1.2.5", "playwright": "1.63.0",
         "tesserocr": "2.13.0"}
 
 

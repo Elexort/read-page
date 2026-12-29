@@ -317,7 +317,7 @@ runs in the machine's Python with an `environment:` line saying why, and `--setu
 the folder removes it.
 
 What it downloads is checked against hashes the skill carries, so a mirror serves the bytes, never their
-checksum: the 54 Python packages by the SHA256 of every file in `scripts/setup-lock.txt` - and nothing but
+checksum: the 49 Python packages by the SHA256 of every file in `scripts/setup-lock.txt` - and nothing but
 them (`--require-hashes`: a package an index adds is refused, and no settings file turns the check off);
 defuddle and its 26 npm packages by the SHA512 of each in `scripts/defuddle-lock.json` (`npm ci`); every
 OCR pack of tessdata_fast 4.1.0 by its SHA256 in `scripts/tessdata-lock.txt`; uv's wheel, Node's archive and
@@ -359,7 +359,7 @@ one thing: a video read in the environment looks for a newer yt-dlp every three 
 | `youtube-transcript-api` | a YouTube transcript when yt-dlp has none | 1.2.5 |
 | OCR | scanned PDFs (3 pages a document) and `--ocr N` | tesseract 5.5.4 in `tesserocr` 2.13 with `tessdata_fast` 4.1.0, each pack SHA256 pinned: the ten languages with the most web text (`eng rus chi_sim chi_tra jpn kor deu fra spa por`) and four scripts English reads as nothing (`ara ell tha heb`), 27.4 MiB, the vertical packs of Chinese, Japanese and Korean and Fraktur's (`jpn_vert chi_tra_vert chi_sim_vert kor_vert frk`, 13.7 MiB), the packs of the user's own languages beside them, and `osd` (10.1 MiB), which tells each scanned page's script and which way up it lies, so that the page is turned upright and read with its own pack - a page printed in columns with a vertical one, a page whose script OSD is unsure of with the likeliest scripts' packs, the surest reading kept; `--setup --ocr-langs eng+hin` names more |
 | `yt-dlp` | video subtitles and thumbnails | not pinned: the newest release that has been out three days by pypi.org's dates, each file held to pypi.org's SHA256, looked for again every three days by a video read |
-| `pillow`, `psutil` | pictures for MCP, free memory | pinned in `scripts/setup-lock.txt` with all 54 packages (`python-docx`, `openpyxl`, `python-pptx` among them, which nothing uses now) |
+| `pillow`, `psutil` | pictures for MCP, free memory | pinned in `scripts/setup-lock.txt` with all 49 packages |
 
 What `--setup` cannot do, it says, with this OS's command: OCR on Windows on ARM and macOS 14 or
 older (no `tesserocr` build: `winget`/`brew install tesseract`), the browser's system libraries on a

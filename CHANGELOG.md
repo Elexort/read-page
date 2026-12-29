@@ -22,6 +22,13 @@ What each version brought, a few lines each. The story of every change is in the
   no text to read. These formats are still not read.
 - Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
   are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
+- A raised figure in a document is told from the number it stands at: `10^6` and `England^1`, where 10⁶ read as 106. In Word,
+  Excel, PowerPoint, OpenDocument, RTF, EPUB and PDF; `km2` and `1st` stay as they are.
+- A PDF's table that stands right over a chart, or that the layout model did not see, is a table where it has a caption and
+  rulings; it came one cell a line. Two tables taken for one are two.
+- A PDF's text holds no NUL characters, for which grep called the file binary.
+- `--setup` installs five Python packages less (`python-docx`, `openpyxl`, `python-pptx` and what they brought): the skill reads
+  Office files by itself. An environment made before goes on working, and the next `--setup` makes it anew.
 - Word, Excel and PowerPoint files need nothing installed, and more of them is read: numbers as the cells show them (`3.3%`,
   not `0.0333`), headings, lists with the numbers the document shows, links' addresses, notes tied to their places, charts'
   figures, SmartArt, comments on cells. A file inside the file is named.

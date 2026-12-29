@@ -32,6 +32,8 @@ person - a challenge to solve, a click, a form - is not such a page: it stays wh
 | an archive cut, damaged, or no ZIP | the skill | what its whole members hold; what was lost, said where it was lost |
 | Google Docs, Sheets, Slides | their export as DOCX, XLSX, PPTX | as those ([Google](#google-docs-sheets-slides)) |
 
+A figure that the document raises is told from what it stands at: `10^6` for 10⁶, `England^1` for a note's number; a unit's or
+a letter's power and an ordinal are as they are typed, `km2`, `x2`, `1st`. A lowered one is not told (`CO2`).
 Tables survive in every kind; a page's layout does not. A document's pictures stand as markers
 ([Pictures inside a document](#pictures-inside-a-document)).
 
@@ -66,10 +68,10 @@ a table comes out one cell a line. `READ_PAGE_SKIP=tables` turns the step off.
   lines that are one number each, or eight rulings.
 - **Which tables.** A table is put in only when its cells hold exactly the page's words - a check against a word
   lost or put in twice, not against a word in the wrong cell. A table whose box runs through a word of the page is
-  left as text. A value over its share ("1 234" over "(12%)") is one row; two numbers under one name ("27.3 (0.4)"
+  left as text. A table the model does not see is found by its caption and its rulings, where it has them. A value over its share ("1 234" over "(12%)") is one row; two numbers under one name ("27.3 (0.4)"
   under "BLEU") stay one cell.
-- **How well.** Of 94 tables in 9 arXiv papers, 74 % of the rows came out as a table row with each cell its own; of
-  17 tables printed to PDF from web pages, every row. `pymupdf`'s text alone: none.
+- **How well.** Of 94 tables in 9 arXiv papers, 75 % of the rows came out as a table row with each cell its own; of
+  17 tables printed to PDF from web pages, 99 %. `pymupdf`'s text alone: none.
 - **Time.** One time a read for all its PDFs (the PDF itself, the PDFs of a ZIP, an archived copy): 10 s of the
   model's own work, longer on a machine where other work slows it, within the read's deadline. On a quiet machine a
   paper's 30 pages of tables took 8.5 s.

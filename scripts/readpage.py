@@ -7644,7 +7644,7 @@ PDF_TABLE_CAPTION = pdftables.CAPTION
 # and many statistics offices' way): IRENA's onshore wind and eight more of its 69 pages, tables the model lays out,
 # were not asked and stayed one cell a line, and no other page of the corpus's 38 PDFs (690 pages) is chosen by it.
 # A year beside a number ("2016 467 316") is no such number
-PDF_TABLE_NUMBER = re.compile(r"(?m)^\s*[-+−–±$€£]?\s?\(?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\)?"
+PDF_TABLE_NUMBER = re.compile(r"(?m)^\s*[-+−–±$€£]?\s?\(?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*(?:\^\S{1,6})?)\)?"
                               r"\s?[%‰KMBkmb]?\s*$")
 PDF_TABLE_NUMBERS = 12         # lines that are one short number: a table's cells, one a line
 PDF_TABLE_RULES = 8            # horizontal rulings among the page's drawings
@@ -8887,7 +8887,9 @@ def doc_text(path, kind, c, workdir, alternate=False, name=""):
     PyMuPDF and our readers' processes take the path as UTF-8: a file under a name of another code set's bytes is
     read through a link of ours (lib_path)."""
     with lib_path(path) as at:
-        return _doc_text_at(at, kind, c, workdir, alternate, name)
+        text, note = _doc_text_at(at, kind, c, workdir, alternate, name)
+    # a PDF's glyph with no letter comes as NUL, and grep calls a file that holds one binary
+    return text.replace("\0", "") if text else text, note
 
 
 def _doc_text_at(path, kind, c, workdir, alternate, name):
@@ -9011,7 +9013,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
             try:
                 pymupdf = pymupdf_quiet()           # MuPDF silent
                 doc = pymupdf.open(path)
-                pages = [p.get_text() for p in doc]
+                pages = [pdftables.page_text(p) for p in doc]
                 text = "\n\f\n".join(pages)
             except Exception as e:                            # noqa: BLE001
                 debuglog.exc("document: converter", e)

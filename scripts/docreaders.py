@@ -41,6 +41,7 @@ import posixpath
 import re
 import sys
 import time
+import unicodedata
 import urllib.parse
 import zipfile
 from html.parser import HTMLParser
@@ -184,6 +185,11 @@ def read(path, kind, until=None, finish=None, pictures=None, lost=None):
     tables), and says so. `pictures`: a folder an RTF's pictures are written to (rtf_md). KIND "ods+cut":
     the copy of an archive cut in its content.xml, whose break is the cut (odt_md names what it lost). `lost`: a
     file that says what a cut workbook lost (officexml.read())."""
+    md, note = _read(path, kind, until, finish, pictures, lost)
+    return raised_figures(md), note
+
+
+def _read(path, kind, until, finish, pictures, lost):
     kind, _plus, how = kind.partition("+")
     try:
         if kind == "epub":
@@ -258,6 +264,73 @@ def symbol(font, code):
     return chr(n) if 0x20 <= n < 0xD800 and n == code else ""
 
 
+# ---------------------------------------------------------------- raised figures
+
+# What a file raises (10⁶, a note's figure) is written in the line, where 10⁶ K reads as 106 K. A reader puts each raised
+# piece between these two (up()), for a figure may be several pieces ("−", "23") and what decides stands beside it; once
+# the text is whole, raised_figures() makes them "^" or takes them out. Neither character can stand in XML.
+UP, UP_END = "\x02", "\x03"
+_UPS = re.compile("\x02[^\x02\x03]*\x03(?:\x02[^\x02\x03]*\x03)*")
+_FIGURE = re.compile(r"[-+\u2010-\u2015\u2212]?\s?\d(?:[\d\s.,;:/*+\\\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_])){0,40}$"
+                     r"|\d{1,3}[)\]]$")
+_MARKED = re.compile(r"(?:[\x02\x03\x0e\x0f\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of (\x0e, \x0f: emphasis on its way)
+_SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"
+_UNIT = re.compile(r"(?i)(?:[kcdmn\u00b5\u03bc]?m|dam|ft|in|yd|mi|sec|min|[ксдмн]м|мкм|сек|мин)$")
+_ITEM = re.compile(r"\s*\d{1,9}[.)]$")                   # a list's own number
+_AFTER = frozenset(".,;:!?)]}%‰\"'”’»›…®™©。、，）」』")        # what may stand between a word and its note's figure
+
+
+def up(t):
+    """A raised piece of a document's text, marked for raised_figures(); the spaces at its ends stay outside. What can be no
+    part of a figure (a word, a picture, a "#") stays as it is, and is escaped as any text."""
+    core = t.strip()
+    if not core or not _MARKED.match(core):
+        return t
+    at = t.index(core)
+    return t[:at] + UP + core.replace(UP, "").replace(UP_END, "") + UP_END + t[at + len(core):]
+
+
+def raised(before, piece, after=""):
+    """The one rule for what a text raises: `piece` as a line of text has it, after `before` and ahead of `after` (the text
+    of the same line). A figure has "^" where it would join a number (10^6, 10^-23, SO4^2-) or be a note's figure after a
+    word (England^1,5), a space between or not. As it is stays what is no figure (1st), and one that a line usually has so:
+    a power of a unit or of a letter (km2, x2), a power or a charge with a sign after letters (s-1, Ca2+), and one with
+    nothing before it (a note's own text)."""
+    figure = piece.strip()
+    look = re.match(r"([*~]+)([-+\u2010-\u2015\u2212]?\d.*?)\1$", figure)        # an italic figure: its sign says enough
+    figure = look.group(2) if look else figure
+    near = before.rstrip("*~")
+    word = near.rstrip("*~ \u00a0\u2009\u202f")
+    apart = word != near
+    if not word or not _FIGURE.match(figure) or apart and (word[-1] == ":" or _ITEM.match(word)):
+        return piece
+    last = word[-1]
+    if not last.isdigit() and last not in _AFTER:
+        n = len(word)
+        while n and (word[n - 1].isalpha() or unicodedata.category(word[n - 1])[0] == "M"):
+            n -= 1
+        letters = word[n:]
+        if not letters or len(letters) == 1 and letters < "⺀" and not apart and "," not in figure or figure[0] in _SIGNS or figure[-1] in _SIGNS or \
+                figure in ("2", "3", "4") and _UNIT.match(letters):
+            return piece
+    if "/" in figure or last.isdigit() and after[:1].isdigit():      # (2³ beside 3² is no 2^33^2)
+        figure = "(%s)" % figure
+    return piece[:len(piece) - len(piece.lstrip())] + "^" + figure + piece[len(piece.rstrip()):]
+
+
+def raised_figures(text):
+    """A whole text with its raised pieces (up()) written by raised()."""
+    if UP not in text:
+        return text
+
+    def one(m):
+        at, end = m.span()
+        near = max(0, at - 80)
+        line = text[max(text.rfind("\n", near, at) + 1, near):at]
+        return raised(line.replace(UP, "").replace(UP_END, ""), m.group().replace(UP, "").replace(UP_END, ""), text[end:end + 1])
+    return _UPS.sub(one, text).replace(UP, "").replace(UP_END, "")
+
+
 # ---------------------------------------------------------------- Markdown
 
 _WS = re.compile(r"[ \t\n\r\f]+")
@@ -319,9 +392,9 @@ def _escape(t, lists=True):
         return ""
     t = re.sub(r"(?m)^(#{1,6})(?=[ \t]|$)", r"\\\1", t)
     if lists:
-        t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
-        t = re.sub(r"(?m)^(\d{1,9})([.)])(?=[ \t])", r"\1\\\2", t)
-    t = re.sub(r"(?m)^([=-]+)[ \t]*$", r"\\\1", t)
+        t = re.sub(r"(?m)^(\x02?)([-+*])(?=\x03?[ \t])", r"\1\\\2", t)
+        t = re.sub(r"(?m)^(\x02?\d{1,9}\x03?)([.)])(?=\x03?[ \t])", r"\1\\\2", t)
+    t = re.sub(r"(?m)^(\x02?)([=-]+\x03?)[ \t]*$", r"\1\\\2", t)
     return _apart(re.sub(r"(?m)^>", r"\\>", t))
 
 
@@ -1235,6 +1308,7 @@ def _target(doc, href):
 # end of the part from every <a, <item or <rootfile that never closed)
 _A_TAG = re.compile(r"(?i)<a\b[^<>]{0,%d}>" % TAG_MAX)
 _NOTE_KIND = re.compile(r"""(?i)\b(?:epub:type|role)\s*=\s*["'][^"'<>]*noteref""")
+_RAISES = re.compile(r"(?i)\bvertical-align\s*:\s*super\b")
 _HREF = re.compile(r"""(?is)\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _ROOTFILE = re.compile(r"(?i)<rootfile\b[^<>]{0,%d}>" % TAG_MAX)
 _OPF_ITEM = re.compile(r"(?i)<(?:\w{1,32}:)?item\b[^<>]{0,%d}>" % TAG_MAX)
@@ -1566,6 +1640,8 @@ class _Html(object):
             return _emph(self.inline(el, depth), "~~")
         if t in ("code", "kbd", "samp", "tt"):
             return _code(_space(_text(el)))
+        if t == "sup" or t == "span" and _RAISES.search(a.get("style", "")):
+            return up(self.inline(el, depth))
         if t == "q":
             return "\u201c" + self.inline(el, depth) + "\u201d"
         if t == "math":
@@ -2072,6 +2148,8 @@ class _OdfStyles(object):
                     d["bold"] = w in ("bold", "600", "700", "800", "900")
                 if it:
                     d["italic"] = it in ("italic", "oblique")
+                if p.get(_o("style:text-position")):          # "super 58%", "33% 58%", "-10% 80%", "sub 58%"
+                    d["raised"] = bool(re.match(r"super|0*[1-9]", p.get(_o("style:text-position")).strip()))
                 if p.get(_o("style:font-name")):
                     d["font"] = p.get(_o("style:font-name"))
             elif p.tag == _o("style:table-properties") and p.get(_o("table:display")) == "false" or \
@@ -2303,6 +2381,8 @@ class _Odt(object):
             i = base[1] if i is None else i
             font = self.s.get("text", st, "font") or base[2]
             inner = self.inline(ch, pend, (b, i, font), depth)
+            if self.s.get("text", st, "raised"):
+                inner = up(inner)
             if font != base[2] and font in self.s.fixed and base[2] not in self.s.fixed:
                 return _code(_unesc(inner))
             if (b and not base[0]) or (i and not base[1]):
@@ -3031,7 +3111,7 @@ _RTF_SYMBOLS = {"~": "\u00a0", "_": "\u2011", "{": "{", "}": "}", "\\": "\\", "\
 _C0 = {c: None for c in range(32) if c not in (9, 10, 13)}
 
 # a group's state, copied when a group opens: where text goes, how it looks, its paragraph
-(_SINK, _UC, _FONT, _B, _I, _STRIKE, _HIDE, _STY, _OL, _LS, _LVL, _TBL, _PSINK, _FLD) = range(14)
+(_SINK, _UC, _FONT, _B, _I, _STRIKE, _HIDE, _STY, _OL, _LS, _LVL, _TBL, _PSINK, _FLD, _UP) = range(15)
 
 
 class _Sink(object):
@@ -3090,7 +3170,7 @@ class _Rtf(object):
         self.picdir, self.pics, self.pic_bytes, self.unshown = pictures, 0, 0, {}
         self.shape = None                                # the last floating shape's group: (start, end)
         self.body = _Sink("body")
-        self.st = [self.body, 1, None, False, False, False, False, 0, None, 0, 0, False, self.body, None]
+        self.st = [self.body, 1, None, False, False, False, False, 0, None, 0, 0, False, self.body, None, False]
         self.stack = []
         self.fonts, self.names, self.styles, self.list_ids, self.lists = {}, {}, {}, {}, {}
         self.ansi, self.deff = "cp1252", None
@@ -3421,7 +3501,7 @@ class _Rtf(object):
         if sink.kind not in ("body", "note"):
             sink.text.append(t)
             return
-        key = (st[_B], st[_I], st[_STRIKE])
+        key = (st[_B], st[_I], st[_STRIKE], st[_UP])
         runs = sink.runs
         if runs and runs[-1][1] == key:
             pieces = runs[-1][0]
@@ -3473,7 +3553,7 @@ class _Rtf(object):
         elif w == "pard":
             st[_STY], st[_OL], st[_LS], st[_LVL], st[_TBL] = 0, None, 0, 0, False
         elif w == "plain":
-            st[_B] = st[_I] = st[_STRIKE] = st[_HIDE] = False
+            st[_B] = st[_I] = st[_STRIKE] = st[_HIDE] = st[_UP] = False
             st[_FONT] = self.deff
         elif w == "f":
             st[_FONT] = _int(arg)
@@ -3483,6 +3563,10 @@ class _Rtf(object):
             st[_I] = arg != "0"
         elif w in ("strike", "striked"):
             st[_STRIKE] = arg != "0"
+        elif w in ("super", "nosupersub", "sub"):
+            st[_UP] = w == "super" and arg != "0"
+        elif w == "up":                                  # (in half points)
+            st[_UP] = _int(arg, 6) > 0
         elif w in ("v", "deleted"):
             st[_HIDE] = arg != "0"
         elif w == "u":
@@ -3563,17 +3647,23 @@ class _Rtf(object):
         return pos
 
     # -- paragraphs, tables, notes, fields
+    @staticmethod
+    def run_text(pieces, key):
+        """A run's text: the document's own escaped, and marked where it is raised; ours (a note's call, a link) as it is."""
+        t = "".join(pieces)
+        if key is not None and len(key) != 4:
+            return t
+        return up(_esc(t)) if key and key[3] else _esc(t)
+
     def runs_md(self, sink):
         """A paragraph's runs as Markdown: the document's text escaped, each run of one look
         marked; a note's call and a link are ours, as they are."""
         runs, sink.runs = sink.runs, []
         out = []
         for pieces, key in runs:
-            t = "".join(pieces)
-            if key is None or len(key) == 3:
-                t = _esc(t)
-            if key and len(key) == 3 and t.strip():
-                b, i, s = key
+            t = self.run_text(pieces, key)
+            if key and len(key) == 4 and t.strip():
+                b, i, s, _high = key
                 if s:
                     t = _emph(t, "~~")
                 t = _bi(t, b, i)
@@ -3717,7 +3807,7 @@ class _Rtf(object):
         if sink.par != par or i > len(sink.runs):
             return                                       # the result ran over paragraphs (a TOC)
         url = re.search(r'"([^"]+)"', inst) or re.match(r"(?i)HYPERLINK\s+(\S+)", inst)
-        text = "".join(_esc("".join(p)) if k is None or len(k) == 3 else "".join(p) for p, k in sink.runs[i:])
+        text = "".join(self.run_text(p, k) for p, k in sink.runs[i:])
         if url and text.strip():
             del sink.runs[i:]
             sink.runs.append([[_link(text, url.group(1))], ("link",)])
