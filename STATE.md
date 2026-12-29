@@ -38,9 +38,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   before. The report: `work/kept-cookies/browser-step/report.md`; the folder goes when `says-what-lacks`, whose brief
   points to it, has reported. A page that needs the browser takes 0.16 s more, measured on a busy machine: to be measured
   again on a quiet one before the version.
-- **One worker since 2026-12-29**, on Opus, in a worktree and on a branch of the same name:
-  - `says-what-lacks` (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in
-    the archive at once, TED is read as a video.
+- **One worker since 2026-12-29**, on Opus, in a worktree and on a branch of the same name: `says-what-lacks`
+  (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in the archive at once,
+  TED is read with its transcript. Its report is written; it has merged `dev` with `browser-step` in it and runs its suites
+  on the whole. The lead has read its change and how the three places of `read()` were joined: right.
 - **`discussions`**: accepted and merged into `dev` on 2026-12-29: X, Hacker News and Stack Exchange read whole, with who
   said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until
   `says-what-lacks`, whose brief points to its frame, has reported.
@@ -55,11 +56,17 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
 2. The worker's report is accepted: the list of files, the key places, what it calls doubtful; a Mac by `tools/ci_sealed/`.
-3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
-   found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.
+3. The version (below). Before it, by `docs/release.md`: both full passes, a Mac by `tools/ci_sealed/`, `--setup` from
+   nothing, the bench, the stress round, the stand of `docs/callers.md` anew, the browser's step timed on a quiet machine
+   (`docs/fetching.md`: 0.16 s more is the figure of a busy one), `ARCHITECTURE.md` cut towards 150 lines.
 
 ## Waits for the developer
 
+- **The next version**, asked on 2026-12-30: 0.6.0 with all that is ready, without waiting for `page-text`, which then goes
+  out by itself after it (0.7.0). The lead's advice: yes.
+- **A walled page from the web archive** (`work/statuses-and-walls/defects-and-ideas.md`), to be asked with the count: of the
+  42 walled addresses 26 stay shut to HTTP and the browser, and of these the archive gives 8 (2026-12-30); what the free
+  readers give of them is being counted.
 - The new way of making a page's text (`page-text`): the variants were shown to them side by side on 2026-12-29; the
   question: whether it is carried over into the skill.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
