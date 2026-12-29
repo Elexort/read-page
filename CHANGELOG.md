@@ -4,6 +4,15 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- This version closes a weakness of 0.5.5 and earlier versions in how the headless browser is started: please update.
+- More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
+  usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
+- At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
+  machine.
+- Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what
+  their scripts draw (the reviewers and the places nearby on a hotel's page).
+- Without Playwright, a page that Chrome had printed was lost when Chrome did not exit in time.
+- The advice to install a browser's library names Playwright.
 - An answer is as large as the program that called the skill passes on whole: 30 000 bytes in Claude Code, 51 200 in
   OpenCode, where it was 7 900 characters for everyone. More pages come whole in one answer, and a long one is read in
   fewer. A program that the skill does not know gets the old size.

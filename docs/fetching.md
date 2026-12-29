@@ -57,8 +57,12 @@ let plain requests in.
   of 4).
 - PMC: an article's PDF opened at once with the cookies left by a read of its supplement (one case); without any, 24
   reads of 27 ended at the site's captcha. They did not open another article's PDF.
-- booking.com: a second hotel in 3 to 4 s and not 10 to 14 (12 pairs of 12), but its text lacks what scripts draw, 14 to
-  27 % of the words: the reviewers, the places nearby (`ROADMAP.md`, kept-cookies).
+- booking.com: a second hotel in 3 to 4 s and not 10 to 14 (12 pairs of 12), but its text lacked what scripts draw, 14 to
+  27 % of the words: the reviewers, the places nearby. So where HTTP met a wall and the browser gave the text, the cookies
+  say so (`b` of a jar's entry, `note_drawn_site()`), and the site's next page goes to the browser too, with them
+  (`drawn_site()`). The note is on the cookies because it is about what they let in: it reaches the hosts they reach and
+  ends with them. EUR-Lex, where HTTP gives the text once the browser has passed the check, gets none; nor does a read
+  that ended at a wall, or a page past its certificate.
 - A trial shows this only on a day when the site can be passed: of 17 other sites tried on 2026-12-27 nine stayed shut
   with cookies and without, PMC among them, and EUR-Lex was closed for maintenance.
 
@@ -69,8 +73,9 @@ public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 Which page goes to it is decided in `read()` after the extraction (`need_browser`): one whose text is weak, for the page
 is an empty shell (`STATIC_SHELL`), says that it is loading (`LOADING_LINE`), is an app with a few words
-(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; a challenge that a
-browser may pass; any page on `--alternate` and `--screenshots`. A page without a script goes only as an empty shell or
+(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall, however long,
+but a site's consent page, which a browser does not pass; a page of a site whose last one only the browser got past a
+wall (HTTP, above); any page on `--alternate` and `--screenshots`. A page without a script goes only as an empty shell or
 a wall, a 404, a 410 or a 5xx only as a wall: a browser gets the same. Where the need is plain earlier, the browser
 starts beside the HTTP request or the extraction (`early_render`). The measures are in the comments at these names, a
 read's own decision in the debug log ("browser needed").
@@ -78,7 +83,15 @@ read's own decision in the debug log ("browser needed").
 - The browser is no stronger HTTP client: Cloudflare detects headless Chrome even with patched fingerprints, where
   curl_cffi gets the same page without any JavaScript.
 - It is launched in two ways: by Playwright (or Patchright), and by Chrome's own `--dump-dom` where no library starts
-  one (`READ_PAGE_SKIP=playwright` forces that). A launch flag may have to go into both.
+  one (`READ_PAGE_SKIP=playwright` forces that). A launch flag may have to go into both. What `--dump-dom` printed is the
+  page however Chrome ended; without its `</html>` it is told as a part. It knows no HTTP status and takes no cookie along.
+- Its sandbox is on, in both ways (Playwright leaves it out unless told `chromium_sandbox=True`). A browser that does not
+  start is started once more without it, for few refusals say what they are: seen as root and under Docker's seccomp
+  profile, with no-new-privileges, under a low integrity token on Windows. Root on Linux goes without at once. **Never
+  after an address was given to it**: a page could end its own process to be opened anew without the sandbox. The debug
+  log's `launch` has `sandbox`.
+- A challenge has quiet seconds while it works, so a page that still stands at one is not left before `CHALLENGE_SECONDS`;
+  and the page's status is that of its last document, for the page it lets in comes by an answer of its own.
 - Every launch is headless, in a fresh context or a throwaway profile: never the user's browser or profile. The one
   thing carried in is the skill's own cookie jar.
 - A public page's browser goes out through `scripts/netguard.py`, under `browser_policy()`: the rule of
@@ -96,7 +109,11 @@ line. The one thing kept is the MCP server's spare Python process (`docs/mcp.md`
 
 ## Against a site's protection
 
-A read presents itself as a browser (curl_cffi's TLS, a headless browser) and goes no further. Engines that spoof a
+A read presents itself as a browser (curl_cffi's TLS, a headless browser under its usual name) and goes no further.
+The border: the browser calls itself what its own version is called with a window, `Chrome/N.0.0.0` and not
+`HeadlessChrome`, on each system with that system's own string, in the User-Agent, to scripts and in the client hints
+alike (`browser_name()`, `rename_shell()`, `cli_name()`), and nothing else about it is changed or hidden:
+`navigator.webdriver` stays true. Engines that spoof a
 fingerprint, stealth frameworks and captcha solving are turned down: they exist to defeat protections. A wall gets an
 honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
 
@@ -104,6 +121,10 @@ honest status and a legitimate way on: a public reader, the archive, the site's 
 
 - Whether an address may go out is decided once, in `read()` (`ARCHITECTURE.md`, What may leave the machine). A key in
   the environment is the consent to spend that reader's credits; the address still goes out by the flag alone.
+- At a wall the browser is tried first, and the readers are asked only if it does not get the page (`readers_wait()`,
+  `wall_opened()`): then no address leaves the machine. It leaves them `READERS_TURN_TAILS` of the time. They start at
+  once where no browser is to be had, where both turns do not fit, for a host or a server that is down, and on
+  `--force-external`. Chrome's `--dump-dom` tells no status, so after it they are asked all the same.
 - A key goes only to its own service, cookies to no reader. A redirect takes neither along: a request with a key goes
   through `siteapi.OwnHost`, which stays on the host, and `_CheckedRedirect` makes a picture's cookies anew for each
   host.

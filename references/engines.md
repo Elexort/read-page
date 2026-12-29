@@ -57,7 +57,8 @@ skipped, so without keys it is Jina, then defuddle.md.
   Vivaldi, Opera, Yandex or a Chromium. `READ_PAGE_CHROME`, the path of a browser's program, is tried before them.
   Firefox and Safari are not used. One browser a read; another only when the first fails to start.
 - **When**: for a `#/` route, `--screenshots` and `--alternate`; for a page whose HTTP text is a script's shell or a
-  wall, or an app page that ships its data to its scripts with only a teaser in the text. Not for a 404, a 410 or a
+  wall, or an app page that ships its data to its scripts with only a teaser in the text; for the next pages of a site
+  that only the browser got past a check. At a wall it is tried before any public reader. Not for a 404, a 410 or a
   5xx, which the browser would get too, unless that answer is a wall's challenge. The server's text stands where the
   browser's has no more words, or is a wall the server's was not.
 - **Nothing of the user's**: every launch is headless, in a fresh context, with no user profile. The skill never drives

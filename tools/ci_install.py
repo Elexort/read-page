@@ -43,7 +43,8 @@ STATUS_LINE = re.compile("^read-page %s (\\w+) %s (.*)$" % (DOT, DOT))
 RESULT_LINE = re.compile(r"(\d+) ok, (\d+) failed")
 OFFLINE = ["reading", "sources", "blocks", "images", "speed", "mcp_parallel", "timeouts", "deadline", "formats",
            "statuses", "security", "contract", "props", "fixes", "channel", "callers", "callers_stand", "office_fixtures",
-           "docreaders", "office", "mcp_smoke", "setup_audit", "environment"]
+           "docreaders", "office", "mcp_smoke", "setup_audit", "environment",
+           "browser_start"]
 # the one suite that needs the installed browser, not a third party: the setup's own Chromium, on every system
 BROWSER_SUITE = "browser_live"
 # the status line's `ok` is what the contract promises; the page the CI reads is the IANA example
