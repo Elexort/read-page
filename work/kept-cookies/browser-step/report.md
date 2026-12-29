@@ -29,7 +29,30 @@ HTTP where there is no Playwright: `--dump-dom` takes no cookies.
 
 ## What the checks showed
 
-MEASURES
+Old is the branch's base. The machine was at 70 to 90 % load from other work throughout, so seconds are rough. The live runs were made once,
+on 2026-12-29 and 30, partly before the later fixes; what changed after each is said.
+
+| Measured | Old | New |
+|---|---|---|
+| 42 walled addresses: read (half the known words and more) | 9 | 16, none lost |
+| ... median of all 42 | 8.5 s | 12.2 s |
+| ... slowest | 27.6 s | 31.6 s |
+| Worst case, local stand-ins, readers never answer | 41-42 s | 55.0 s, the deadline; a reader still has its 12 s |
+| booking.com, second and third hotel with the jar (4 reads) | 1 846-2 068 words, 4-5 s | 2 277-2 664 words, 14-18 s; with an empty jar 2 332-3 230 words, 13-17 s |
+| EUR-Lex, second pages | 3-6 s | the same word counts, 3-7 s, by HTTP |
+| PMC's PDFs (10 reads) | 0 | 2; the site was shut that day, it shows little |
+
+- The 42 ran on the tree after the first review; the code changed since for a 5xx without a wall, a consent page and frames.
+- **Ordinary pages, live**: 43 addresses, one read a side. Six lost under the usual name (question 1), read again after the mend: one of them (RTL) failed once
+  with no answer from the program, cause not found, and was read `ok` by hand right after. Of the other 37, 32 had the same words
+  (96 % and more) and one failed on both sides; nv.ua, washingtonpost.com and windy.com gave more, a GitHub issue 116 words for 136: the lines of its avatars and one name, which its scripts draw late.
+- **Ordinary pages, saved**: 40 from a local server, two rounds, the browser's step alone: the same text in 79 of 80. **The new code is 0.16 s slower at the
+  median, over the bound of 0.1 s** (question 2). In parts: the name and the empty page 0.04 s in the headless shell, the sandbox up to 0.09 s.
+- **Suites**, none failing. Windows, on the final code: `browser_live` 73, `browser_start` 29, `sources` 128, `fixes` 228, `contract` 309, `formats` 222,
+  `office` 94; before the last merge of `dev` and the last small fix: `statuses` 129, `timeouts` 33, `deadline` 22, `security` 123, `channel` 56. WSL, on the
+  final code: `browser_live` 73, `browser_start` 29, `sources` 128; before it: `statuses` 128, `fixes` 222, `contract` 300, `timeouts` 33, `deadline` 21,
+  `security` 101, `channel` 23, `setup_audit` 40.
+- Lint clean. The new checks fail on the old code.
 
 ## What still tells that a program reads
 
@@ -54,8 +77,9 @@ a name empties the hints); at a consent page the browser says HeadlessChrome on 
 
 ## Review
 
-By a separate agent on Opus, three rounds: REVIEW
-Not taken: the rule of starting and trying again is written twice, for Playwright and for `--dump-dom` (debt; they share too little to join now).
+By a separate agent on Opus, three rounds: 12, 9 and 2 findings, all mended but those below. The last small fix, how a consent page printed by Chrome itself is
+recognised (`same_gate()`), has its checks but was not reviewed again.
+Not taken: asking no reader after a `--dump-dom` page (above); the rule of starting and trying again is written twice, for Playwright and for `--dump-dom` (debt; they share too little to join now).
 
 ## For the lead
 
@@ -75,3 +99,5 @@ Not taken: the rule of starting and trying again is written twice, for Playwrigh
    browser to a page that asks for a choice, and the article is lost. To a browser that says it is headless they give it. So there the browser keeps
    its own, true name. It is one rule for every consent page, nothing is accepted for the user, but it goes beyond "the usual name everywhere". Keep it
    (recommended: otherwise pages that open today are lost), or let such a page be `blocked`?
+2. **0.16 s more for a page that needs the browser**, measured on a loaded machine. It is the price of B4 and of the name, both ordered; the brief asks before
+   anything over 0.1 s. Accept (recommended), or measure again on a quiet machine first?
