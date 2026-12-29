@@ -24,9 +24,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **`page-text`**, before all else: the trial outside the project is over and met the bar of `ROADMAP.md` before two judges
   (60 new pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages
   F1 87.1, 0.5.5 86.5, Firecrawl 85.2). On threads, hidden text and complex tables, which it hardly touched, it was measured
-  afterwards: ours chosen 41 times, Firecrawl's 12, equal 8; 0.5.5 on the same pages 18, 41, 2. The plan of building it
-  here waits for the developer. A measurement that the plan needs still runs: what a user without `--setup` gets, today
-  and by the new way. Reports, briefs and figures: the developer's `local/`.
+  afterwards: ours chosen 41 times, Firecrawl's 12, equal 8; 0.5.5 on the same pages 18, 41, 2. One way can serve everyone:
+  without `--setup` a page comes today as a tag stripper's text (F1 69.1 on WCXB's practice pages; 0.5.5 with everything
+  80.7), by the new way over a tree of our own 83.4 (with everything 83.5). The plan of building it here waits for the
+  developer. Reports, briefs and figures: the developer's `local/`.
 - **`caller-size`**: a worker (Opus) on the branch `caller-size`, task `work/caller-size/brief.md`. A page that
   fits the calling program goes whole; the first piece of a longer one stays as it is today (measured, told to it).
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
@@ -36,7 +37,8 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
-   branch of its own; the built code is asked the bar's question anew, on pages nobody has read.
+   branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
+   extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
 2. Accepting the branch `caller-size`: its worker first takes `dev` into it, for both changed `answer.split_long_lines()`.
    After it, by the lead: a marker where a long line of code or data is cut, as a table's row has now.
 3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
@@ -46,10 +48,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 ## Waits for the developer
 
 - Asked on 2026-12-29: whether the new way of making a page's text is built here by the plan told to them, one way for
-  everyone being the lead's advice; and with it four mends that the 52 questions showed (the browser under Chrome's usual
+  everyone; and with it four mends that the 52 questions showed (the browser under Chrome's usual
   name and before outside copies; discussions of X, Hacker News and Stack Exchange whole, with names; what is missing
   from a text said plainly; a PDF's table that came one cell a line).
-- To be asked with the report on Office files: raised figures (10⁶ reads as "106") mended before the next version; the three
-  libraries for Office files, which nothing uses now, taken out of `--setup`.
+- Asked with it: raised figures in documents (10⁶ reads as "106") mended before the next version; the three libraries for
+  Office files, which nothing uses now, taken out of `--setup`.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.

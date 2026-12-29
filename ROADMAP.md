@@ -27,14 +27,15 @@ better, in what is really better and not merely different (the developer, 2026-1
 value before and after a change: whom blind judges choose on random pages of real research; pages that lost something of
 weight; pages buried in menus; pages where it is unclear what belongs to what. No change without one of them named
 beforehand, and one that does not move its parameter is taken out again.
-- **Now**: a trial outside the project finds out which changes move them and how large each is. The idea it starts from:
-  the extractor tells only where the article begins and ends, and everything between the two stays, in the place of a
-  pick among several texts and of putting dropped blocks back. Its report and the figures: the developer's notes.
-- **The bar**, set before the trial's result is known: on 60 pages that no trial has seen, blind judges, who may say
+- **Found** by a trial outside the project, which met the bar below: the extractor tells only where the article begins and
+  ends, and everything between the two stays, made from the page's own HTML by one renderer, in the place of a pick among
+  several texts and of putting dropped blocks back. It holds on the standard library alone too (a tree of our own; the
+  borders by the words outside links), so one way can serve everyone. The reports and the figures: the developer's notes.
+- **The bar**, set before the trial's result was known: on 60 pages that no trial has seen, blind judges, who may say
   "equal", choose our text no less often than Firecrawl Local's, and no more of ours have lost something of weight;
   on an outside benchmark with ready answers (WCXB) ours is no lower. Asked twice: of the trial, and of the built code
   before its version goes out.
-- **Then** the list of changes goes to the developer, and what they approve is built here.
+- **Then**: the plan is with the developer, and what they approve is built here.
 - It overlaps `main-text-choice`, `headline-and-date`, `converter-structure`, `lost-links-and-figures`,
   `words-and-code-form`, `dropped-content` and `pictures-and-embeds`.
 
