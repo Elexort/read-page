@@ -1,6 +1,6 @@
 # Report: the skill says what a text lacks, and goes for a vanished page by itself
 
-Branch `says-what-lacks`, `dev` (89f424c) merged into it. Nothing pushed.
+Branch `says-what-lacks`, `dev` merged into it twice, the second time with `numbers-and-tables` and `browser-step` in it. Nothing pushed.
 
 ## What is done
 
@@ -23,7 +23,7 @@ No new status, flag, row, signal or service, and no change of README's promises.
 
 | | Old | New |
 |---|---|---|
-| w1 | `blocked` today (the wall shut for browser and readers) | the same. With the reader's copy of an earlier day: the advice leads to the archive's copy, which has the comments |
+| w1 | `blocked` (the wall shut for browser and readers) | `ok` with the comments, 7.3 s, by `browser-step`'s work after the merge; before it `blocked` as well. Where only a reader's copy comes, the advice leads to the archive's copy, which has the comments |
 | w3 | `ok` from the site itself today, table there | the same. With the reader's copy: as w1; the archive's table is of an older day |
 | n1 | `ok`: the site's name over two pictures | `not_found`, "Post isn't available", the archive asked and empty |
 | n2 | `ok`: the home page | the archive's copy of 2013-08-27 with the headline; 8.9 s |
@@ -60,6 +60,9 @@ No new status, flag, row, signal or service, and no change of README's promises.
 
 ## Doubtful
 
+- The second merge of `dev` met `browser-step` in three places of `read()`: the early start of readers and archive, the condition for asking the readers, the
+  archive's step. I joined them by hand (an address that the browser opened goes to nobody; a page sent home asks the archive and no reader); the suites
+  below ran on the result, the reviewer did not see it. Look at these three places when you accept.
 - Replacing a live 200 answer by the archive's copy, when the site sends the address to its own home page: the brief asks for it; a page that moved within
   its site and is sent home by mistake gets an old copy, which the advice says.
 - `advice` is put together in about six places of `read()`, none of which knows the final length. Two of the review's faults came from it. `fitted()`
@@ -73,8 +76,8 @@ The reviewer also read one public video page live beyond its bounds.
 
 ## Questions
 
-1. **May a blocked page's advice name the web archive's address?** Today w1 is `blocked`, "use another source", while the archive has the page with the very
-   comment. I recommend it, with `--allow-external` given and never for an address with a secret. It touches the idea "a walled page read from the web archive", which
+1. **May a blocked page's advice name the web archive's address?** Until `browser-step` came w1 was `blocked`, "use another source", while the archive had the page with
+   the very comment; the walls that the browser does not open are still told so. I recommend it, with `--allow-external` given and never for an address with a secret. It touches the idea "a walled page read from the web archive", which
    is the developer's to decide, so I left it.
 2. **May the read ask a second free reader when the first one's copy came at a wall?** w3's table is in defuddle.md's copy and not in Jina's. It costs a request
    and up to some seconds on every such page. I would not do it now: the advice covers most of it.
@@ -94,5 +97,3 @@ The reviewer also read one public video page live beyond its bounds.
 - Shared things: "`archive_answer()`: the archive's copy in place of a page that is gone, with the reasons to refuse one (`archived_copy_why()`)";
   "`ld_json()`: a page's JSON-LD scripts in one pass"; "`next_part()`: the address of a page's next part, safe to print";
   "`with_transcript()`: what is said in a page's video, from its data".
-
-Neighbours in the same files: `browser-step` (`need_browser`, `_render()`), `numbers-and-tables` (`docreaders.py`, `officexml.py`: not touched here).

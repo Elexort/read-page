@@ -161,6 +161,11 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 - Firecrawl, Exa and Tavily charge a credit for an error too (a 403, a 404), so each is asked at most once a read.
 - A reader's copy may be the site's sign-in page: `signin_copy()` tells it, by two signs together. Neither a heading nor
   a link back is enough alone: of 4 292 saved reads the rule took none that was read right.
+- A reader's text is judged by itself (`text_html` and `page_html` in `read()`): it came without its HTML, and the HTML at
+  hand is the page that this machine was given. The wall's and the sign-in's rules get the copy's own title, heading and
+  words; where the page given was a wall, an error or another page, the title, the share and `page.md` are the copy's too.
+  Of 91 saved copies 9 had read `blocked` for the wall's markup or title (2026-12-30). A paywall that the page's own
+  data tells of stays. A 404 or 410 of the server stays `not_found`, whatever a reader has.
 - What a copy lacks is not seen in it, so the advice says it of every one (`reader_copy_said()`; 78 of 2 800 saved reads
   are such copies). Looked for and turned down on 19 copies whose page's own HTML had come too (2026-12-29): tables or a
   comment count in that HTML with none in the copy. A wall's HTML has neither. What copies of one page did lack, by hand:

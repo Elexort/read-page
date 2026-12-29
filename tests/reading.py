@@ -319,6 +319,25 @@ try:
         m, text = inproc(g, [hs.url("/app")])
         check("... one that had settled does not", "FEED-TEXT" in text and not m.get("advice"), m.get("advice"))
 
+        # the browser passed the server's wall (its own page then has the code that counts), and who is asked after it
+        WALL = dict(H, **{"cf-mitigated": "challenge"}) if isinstance(H, dict) else H
+        hs.routes["/wall-404"] = (404, WALL, b"<title>Just a moment...</title><h1>Just a moment...</h1>")
+        hs.routes["/wall-503"] = (503, WALL, b"<title>Just a moment...</title><h1>Just a moment...</h1>")
+        hs.routes["/wall-403"] = (403, WALL, b"<title>Just a moment...</title><h1>Just a moment...</h1>")
+        g = drawn(asked_archive(page("The post", "OLD-COPY " + EN[:500])), page("The post", "LIVE-TEXT " + EN))
+        m, text = inproc(g, [hs.url("/wall-404"), "--allow-external"])
+        check("a wall with the code 404 that the browser passed is no page gone", m.get("status") == "ok" and "LIVE-TEXT" in text
+              and not g.asked, "%s | %s | %s" % (m.get("status"), g.asked, m.get("advice")))
+        g = drawn(asked_archive(page("The post", ART)), page("The post", "GONE " + EN), status=404)
+        m, text = inproc(g, [hs.url("/wall-503"), "--allow-external"])
+        time.sleep(0.3)
+        check("... a page behind a 503 wall that the browser found gone: the archive is asked once", "ARTICLE-OF-OLD" in text
+              and g.asked.count("archive") == 1, "%s | %s" % (m.get("status"), g.asked))
+        g = drawn(asked_archive("", ("SIGN-IN-FORM " * 400, "reader:jina", 200, g.SIGNIN_COPY + "x")), page("The post", "LIVE-TEXT " + EN))
+        m, text = inproc(g, [hs.url("/wall-403"), "--allow-external", "--force-external"])
+        check("... and a reader's sign-in page does not take the place of what the browser got", m.get("status") == "ok"
+              and "LIVE-TEXT" in text, "%s | %r" % (m.get("status"), text[:60]))
+
         # ---- a page that its site gives in parts says that it is one of them
         part = lambda tag, u="https://x.test/t/topic/7", md="": g.next_part("<html><head>%s</head>" % tag if tag else "", md, u)   # noqa: E731
         want = {"a thread's rel=next": (part('<link rel="next" href="/t/topic/7?page=2">'), "https://x.test/t/topic/7?page=2"),

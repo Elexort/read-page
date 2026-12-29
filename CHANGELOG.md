@@ -51,6 +51,8 @@ What each version brought, a few lines each. The story of every change is in the
   address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
 - A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
 - A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
+- A public reader's short copy of a walled page is read by its own words: one of under 300 words was `blocked`, for the wall's
+  page was looked at beside it, and the page's title was the wall's.
 - A page whose own data hold the transcript of its video, as a TED talk's do, is read with it.
 - What was left out is said where it was not: a scan's pages past the third, an archive's files that were not opened,
   a page still loading when the browser's time ran out, a page that its site gives in parts, the screens that

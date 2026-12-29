@@ -13733,7 +13733,7 @@ def read(args):
         down = network_fail or (f["status"] or 0) >= 500 and not waits
         if down or walled and not waits or args.force_external:
             early["readers"] = Background(external_read, url, c, args.refresh)
-        if down or f["status"] in (404, 410) or (went_home and not walled):
+        if down or f["status"] in (404, 410) and not waits or went_home and not walled:
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -14337,7 +14337,9 @@ def read(args):
         soft_mark = (soft_404_marker(title_of(html), first_heading(html), text, words_of(text))
                      if source_code in (200, None) else "")
         went_home = bool(browser_landed and home_instead(url, browser_landed) and not consent_gate(url, browser_landed))
-    gone_code = f["status"] if f["status"] in (404, 410) else source_code if source_code in (404, 410) else None
+    passed = opened and source == "browser"            # the browser's page is past HTTP's wall: its code counts, not the wall's
+    gone_code = (f["status"] if f["status"] in (404, 410) and not passed else source_code if source_code in (404, 410)
+                 else None)
     if gone_code or soft_mark:
         manifest["signals"]["soft_404"] = True
     if soft_mark and external_allowed and "archive" not in early:
@@ -14367,7 +14369,8 @@ def read(args):
     want_external = external_allowed and (
         (server_down or blocked_http or (len(text) < 400 and not went_home)) and not opened or
         gone_code or soft_mark or args.force_external)
-    if want_external and server_down and not opened and "archive" not in early and "readers" not in early:
+    if want_external and server_down and not opened and "archive" not in early and "readers" not in early \
+            and not archive_said and not manifest.get("archive"):
         # a 5xx that was a wall: its readers and the archive waited for the browser
         early["archive"] = Background(archived_text, url, c, workdir)
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
@@ -14380,7 +14383,7 @@ def read(args):
             # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
         signin_why = enote[len(SIGNIN_COPY):] if ext and (enote or "").startswith(SIGNIN_COPY) else ""
-        if signin_why and (soft_mark or word_count >= 5 and not blocked_http):
+        if signin_why and (soft_mark or words_of(text) >= 5 and (passed or not blocked_http)):
             # the reader was sent to the site's sign-in page: the text only where this machine has none of its own, or a
             # wall's words. Instagram's "Post isn't available" says more than its sign-in form
             ext, signin_why = "", ""
@@ -14435,12 +14438,23 @@ def read(args):
         manifest["signals"]["rescued_after"] = ("no answer" if network_fail
                                                 else "HTTP %s" % (f["status"] or "?"))
 
+    # ---------------------------------------------------------------- a reader's text is judged by itself
+    # it came without its HTML: `html` is still what this machine was given, often the wall's page. Jina's whole copy of a
+    # page of 179 words read `blocked`, for the challenge stood in the markup of the page that the site had refused.
+    # text_html: what the wall's and the sign-in's rules see beside the text; page_html: what tells of the page itself -
+    # its title, its pictures, its size -, none where the page given was a wall, an error or another page
+    text_html = page_html = html
+    if source == "reader":
+        text_html = ""
+        if blocked_http and not passed or server_down or gone_code or soft_mark or went_home:
+            page_html, page_text, visible, visible_words = "", text, None, None
+
     # ---------------------------------------------------------------- dropped blocks
     # The extractor only suggests: a paragraph, code, a table or a captioned figure of page.md
     # that it threw away goes back after its kept neighbour (Python's tutorial lost all of 3.1),
     # and so do the pictures of the blocks shown. Menus, link lists, fragments and
     # banners stay in page.md, and the header says how much.
-    pic_base = image_base(html, f["final"] or url) if html else (f["final"] or url)
+    pic_base = image_base(page_html, f["final"] or url) if page_html else (f["final"] or url)
     text = inline_svg_text(text)
     # a closing fence with the next paragraph on its line's heels (trafilatura 2.2) is two blocks: the code check and the
     # block rule read the code and the paragraph apart
@@ -14526,11 +14540,14 @@ def read(args):
     # link becomes a numbered marker in its place, and the text's pictures are downloaded within
     # 6 s (--download: every picture of the page, no limit). page.md's own pictures come when
     # page.md is printed (finish()).
-    text, page_text = picture_phase(text, page_text, html, pic_base, workdir, manifest, args, deny_images,
+    text, page_text = picture_phase(text, page_text, page_html, pic_base, workdir, manifest, args, deny_images,
                                     known=known_images, page_private=bool(host_is_private(f["final"] or url)))
 
     # ---------------------------------------------------------------- artefacts
-    manifest["page"] = page_meta(html, url)
+    manifest["page"] = page_meta(page_html, url)
+    if source == "reader" and not page_html:
+        named = next((x for x in text_page(text)[:2] if x), "")
+        manifest["page"] = dict({"canonical": url}, **({"title": named[:300]} if named else {}))
     # words, not characters: a page with 10 000 short comments used to look like a fragment; a marker of a tab
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
@@ -14555,7 +14572,7 @@ def read(args):
         # page.md holds nothing more of the text's kind - its other words are menus, a search box, a footer: the Bank of
         # Russia's decision, 70 words beside 390. A paywalled teaser stays a fragment: its first line says `paywalled:`
         fragment = False
-    js_shell = bool(html and len(text) < 400 and (visible or 0) > 500)
+    js_shell = bool(text_html and len(text) < 400 and (visible or 0) > 500)
     if blocked_http and source != "http":
         manifest["signals"]["note"] = "the HTTP tier was blocked; the %s produced this text" % (
             SOURCE_NAMES.get(source, source))
@@ -14568,8 +14585,9 @@ def read(args):
     # it in a header, its markup, its <title> or <h1> ("Just a moment...") or is only a few words;
     # a page *about* walls quotes the same strings in prose and runs long.
     word_count = words_of(text)
-    wall_why = wall_signal(f.get("headers") if source == "http" else browser_marks if source == "browser" else {}, html,
-                           title_of(html) if html else title, first_heading(html) if html else h1,
+    wall_why = wall_signal(f.get("headers") if source == "http" else browser_marks if source == "browser" else {}, text_html,
+                           *((title_of(html), first_heading(html)) if text_html else text_page(text)[:2]
+                             if source == "reader" else (title, h1)),
                            text, word_count, source_code if source in ("http", "browser") else 0)
     by_code = code_status(source_code)
     sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
@@ -14681,7 +14699,8 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = login_state(html, judged, f["status"], f["final"], url)
+    state, why = (login_state(html, judged, f["status"], f["final"], url) if source != "reader"
+                  else login_state("", judged, 200, "", ""))
     if signin_why and source == "reader":
         state, why = "medium", "the public reader was sent to the site's sign-in page (%s)" % signin_why
     trace("login", state=state or "-", why=why)
@@ -14736,7 +14755,8 @@ def read(args):
         why = why or "HTTP %s" % source_code
     elif manifest["signals"]["blocked"]:
         manifest["status"] = "blocked"
-    elif (f["status"] in (404, 410) and not manifest.get("archive")) or by_code == "not_found":
+    elif (f["status"] in (404, 410) and not manifest.get("archive") and not (passed and source == "browser")) \
+            or by_code == "not_found":
         # a real 404 is a 404 whatever the size of its error page: python.org answers with a
         # 3 200-character navigation frame, and the listing fallback happily extracted it.
         # With a working archive copy the page *is* readable, and `archive` says where it came from.
@@ -14905,7 +14925,8 @@ def read(args):
                               "waits as long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "ok" and source == "reader":
         manifest["advice"] = reader_copy_said(
-            text, engine, copy_why(f, network_fail, server_down, gate_why, blocked_http, went_home, archive_said),
+            text, engine, copy_why(f, network_fail, server_down, gate_why and not passed, blocked_http and not passed,
+                                   went_home, archive_said),
             url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
             video_advice or "")
     elif manifest["signals"].get("paywall") and fragment:

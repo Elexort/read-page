@@ -49,6 +49,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `www.reuters.com/technology/` | `login_required`, "this page needs an account": the site's HTTP 401 to a client that is no browser, "Please enable JS and disable any ad blocker" | `blocked`, the wall named; no advice about an account | not yet | 0.5.5 |
 | an old article of a magazine whose address goes to the site's home page (question n2) | `ok`, the home page's text, the archive left to the agent | the archive's copy of the article, its date in the first line | read right | dev |
 | an Instagram post that is not there (question n1) | `ok` through a reader: the site's sign-in form, or its name over two pictures | `not_found`, "Post isn't available"; `login_required` where only the sign-in form comes | read right | dev |
+| an adviser's own page behind a Cloudflare challenge, 179 words | `blocked`, "no flag opens this page", though the reader's copy was whole | `ok`, the reader's copy, said to be one | read right | dev |
 | a post whose comments the question is about, its site behind a wall (question w1) | `ok` through a reader, the article without its 12 comments and no word of them | the advice says that comments may be missing and names the archive's address, whose copy has them; `blocked` where the readers are refused too | read right | dev |
 
 ## An article's text: what is kept and what is dropped
