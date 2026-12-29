@@ -63,8 +63,8 @@ as a note's number (`England^1`), and none where a line is usually written witho
   `docreaders.read()` settles the marks once the text is whole, for the rule looks at what stands on both sides. A new
   reader does the same; a web page's `<sup>` does not go through it yet.
 - A PDF says it only by its look: MuPDF's flag on a span, taken where the span is also smaller than its line
-  (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. On ten arXiv papers every power of
-  ten that ar5iv's HTML has is told so, and none more. The page's text and its look are walked line by line together
+  (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. In six arXiv papers no
+  power of a number that ar5iv's HTML has is missed; what the PDFs have beside them are the axes of figures. The page's text and its look are walked line by line together
   (`write_raised()`): the digits alone stand in many places.
 - Not looked at: a Word run raised by `w:position`, an Excel cell whose whole font is raised, a CSS class of an EPUB,
   a `<sup>` inside code, and `--alternate`, whose Markdown is pymupdf4llm's own.

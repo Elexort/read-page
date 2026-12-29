@@ -875,7 +875,7 @@ try:
         check("a table found by its rulings ends before prose, though the next frame has rulings of the same width",
               pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r) == (72, 110, 480, 186),
               str(pt.ruled_box(cap_r, [cap_r], cells_r + prose_r, rows_r, prose_r)))
-        wrapped = [(220, y, 478, y + 9) for y in (200, 212, 224)]
+        wrapped = [(220, y, 478, y + 9) for y in (200, 212, 224, 236, 248, 260, 272)]
         check("... but not before a cell of words that wraps, which stands in a later column",
               pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped) == (72, 110, 480, 290),
               str(pt.ruled_box(cap_r, [cap_r], cells_r + wrapped, rows_r[:4], wrapped)))
