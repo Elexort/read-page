@@ -25,7 +25,7 @@ Times are warm, for one page on one Windows machine.
 | Exa (`EXA_API_KEY`) | its index, or a live crawl on `--refresh`; opened Quora, as Jina did, where Firecrawl met a wall | 1 credit a page, 0.3 s median | X and `#/` routes |
 | Tavily (`TAVILY_API_KEY`) | its extract, as Markdown; in the same measurement it opened nothing Firecrawl did not | 1 credit a page, 1.2 s median | a failing page holds it 12 s |
 | defuddle.md (no key) | defuddle on their server | free | simple pages only (4 of 14); a 404 is their 502 |
-| a site's API | Stack Exchange (the question and its answers by votes), npm (the version and its README), Hacker News (the story and 30 top comments), PubMed (citation, authors, abstract by section, identifiers, MeSH terms); X's posts through fxtwitter, a public reader | free, 0.1-1.3 s | a failure, or 10 s, reads the page the ordinary way |
+| a site's API | Stack Exchange (the question, its answers by votes, every comment), npm (the version and its README), Hacker News (the item and its whole tree of comments), PubMed (citation, authors, abstract by section, identifiers, MeSH terms); X's posts, the thread around one and the replies to it through fxtwitter, a public reader | free, 0.1-1.3 s; a long thread up to 20 s | a failure, or 10 s with nothing come, reads the page the ordinary way |
 | Wayback | the page as the archive saved it | free | a page never archived |
 
 The public readers, fxtwitter and the archive are asked only with `--allow-external` (or `--force-external`), never

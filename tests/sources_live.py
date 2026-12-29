@@ -76,7 +76,7 @@ for name, url, needle in cases:
         check("adapter live: npm's README comes from the tarball (the registry has none for react)",
               "## " in md or "React" in md.split("\n", 6)[-1], "%d chars after the facts" % len(md.split("\n", 6)[-1]))
     if name == "hn":
-        check("adapter live: Hacker News comments have their text", "## Comments" in md and md.count("**") >= 6,
+        check("adapter live: Hacker News comments have their text", "**Comments**" in md and md.count("**") >= 6,
               "%d comment headers" % (md.count("**") // 2))
 
 

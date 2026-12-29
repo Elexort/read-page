@@ -9587,6 +9587,7 @@ READER_MIN_LEFT = 2                          # seconds left in the step that are
 READER_CALLS = {"firecrawl": _firecrawl, "jina": _jina, "exa": _exa, "tavily": _tavily,
                 "defuddle.md": _defuddle_md}
 SITE_API_SECONDS = 10                        # a site's own API, then the ordinary path
+SITE_THREAD_SECONDS = 20                     # ... a long discussion that has begun to come: 5 000 comments of Hacker News
 
 
 class Background:
@@ -12913,7 +12914,7 @@ def read(args):
 
     # ---------------------------------------------------------------- the site's own API
     # Only where the ordinary path fails in measurements: Stack Exchange and npm answer with a wall,
-    # Hacker News' page lacks the comments' text, X is a script shell, PubMed answers a client that
+    # an extractor drops Hacker News' comments, X is a script shell, PubMed answers a client that
     # did not run its script with a cookie wall. The site's own API answers first, with no flag
     # (NCBI learns the record's number); a failure is the ordinary path. --alternate and
     # --screenshots ask for the page itself. A service that is not the site's own (siteapi.OUTSIDE: fxtwitter for
@@ -12936,12 +12937,16 @@ def read(args):
         # not with the page's own request beside it: the API answers on its own nearly always,
         # and that request would be one more to the site and CPU on a weak laptop for nothing
         t_api, api_cap = now(), budget.cap(SITE_API_SECONDS, floor=1.0)
-        got = siteapi.read(url, api_cap)
+        told = {}
+        thread_cap = budget.cap(SITE_THREAD_SECONDS)
+        got = siteapi.read(url, api_cap, thread_cap, told)
+        long_one = bool(got) and now() - t_api > api_cap       # a thread that went on past the first bound
         if api_name.startswith("reader:"):
             answered(api_name, bool(got))
         budget.record(api_name, t_api, "ok" if got else (
             budget.ended(SITE_API_SECONDS, api_cap) if now() - t_api >= api_cap - 0.3 else "fail"),
-            own=SITE_API_SECONDS, given=api_cap)
+            own=SITE_THREAD_SECONDS if long_one else SITE_API_SECONDS, given=thread_cap if long_one else api_cap,
+            note="a part of the thread did not come" if told.get("partial") else "")
         if not got:
             manifest["chain"]["tried"].append(api_name + ":failed")
         else:
@@ -12956,6 +12961,8 @@ def read(args):
             write_text(raw_path, raw_json)
             title = (re.search(r"(?m)^#\s+(.+)$", md) or [None, ""])[1].strip()
             manifest["status"] = "ok"
+            if told.get("partial"):
+                manifest["signals"]["partial"] = True          # a thread cut by the clock: its text says how much is here
             manifest["url"]["final"] = url
             manifest["content"] = {"engine": aeng, "quality": "high", "chars": len(md), "words": len(md.split()),
                                    "headings": len(re.findall(r"(?m)^#{1,6}\s+\S", md)),

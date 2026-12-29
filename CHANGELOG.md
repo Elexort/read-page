@@ -4,6 +4,11 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- Discussions come whole, with who said what, when, and to whom: a Stack Exchange question with every answer and comment
+  (it was 10 answers, no comment, no date), a Hacker News item with its whole tree (it was 30 comments, no reply), a post on X
+  with the thread around it and the replies (`--allow-external`, as before). What did not come is said: "120 of 340
+  comments". Stack Overflow in Russian, Spanish, Portuguese and Japanese, the metas and the address of one answer
+  (`/a/ID`) are read so too; an address of one comment or answer puts it first.
 - An answer is as large as the program that called the skill passes on whole: 30 000 bytes in Claude Code, 51 200 in
   OpenCode, where it was 7 900 characters for everyone. More pages come whole in one answer, and a long one is read in
   fewer. A program that the skill does not know gets the old size.
