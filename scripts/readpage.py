@@ -381,7 +381,9 @@ WALL_STRONG = (
     # en
     "verify you are human", "verifying you are human", "verify that you are human", "verify you're human",
     "please verify you are a human", "checking your browser", "checking if the site connection is secure",
-    "you have been blocked", "why have i been blocked", "access denied", "access to this page has been denied",
+    "prove your humanity", "prove you are human", "prove you're human", "confirm you are human", "confirm you're human",
+    "you have been blocked", "you've been blocked", "why have i been blocked", "access denied",
+    "access to this page has been denied",
     "attention required", "making sure you're not a bot", "making sure you are not a bot", "are you a robot",
     "bot check",          # TechPowerUp's "Automated bot check in progress" (2026-11-29); no other saved read says it
     "unusual traffic", "too many requests", "request blocked", "performing security verification",
@@ -585,6 +587,29 @@ def _bare(s, phrase):
     return re.sub(r"^[\W_]+|[\W_]+$", "", s or "") == phrase
 
 
+_CAPTCHA_BOX = re.compile(r"(?<![\w-])(?:g-recaptcha|h-captcha|cf-turnstile|smart-captcha)(?![\w-])")
+_FIELD = re.compile(r"<(input|textarea|select)\b")
+_NO_FIELD = re.compile(r"\btype\s*=\s*[\"']?(?:hidden|submit|button|image|reset)\b")
+CAPTCHA_FORM = 20000                   # characters of a form looked at around its captcha
+CAPTCHA_WORDS = 100
+
+
+def captcha_form(html):
+    """Whether a form of the page asks for a captcha and for nothing a person fills in: a gate, whatever language its
+    words are in (Reddit's "Prove your humanity", HTTP 200, read `ok`). A sign-up's or a comment's form has its fields."""
+    low = (html or "").lower()
+    for m in _CAPTCHA_BOX.finditer(low):
+        a = low.rfind("<form", max(0, m.start() - CAPTCHA_FORM), m.start())
+        if a < 0 or low.find("</form", a, m.start()) >= 0:
+            continue
+        b = low.find("</form", m.end(), m.end() + CAPTCHA_FORM)
+        inner = low[a:b if b >= 0 else m.end() + CAPTCHA_FORM]
+        fields = (inner[f.start():f.start() + 400].split(">", 1)[0] for f in _FIELD.finditer(inner))
+        if all(_NO_FIELD.search(x) for x in fields):
+            return True
+    return False
+
+
 def wall_signal(headers, html, title, heading, text, words, code=0):
     """Why this page is a wall ("" when it is not): what the server says without
     words first (a header, a challenge in the markup), then a phrase where a wall puts it. A 5xx answer's weak phrases
@@ -600,6 +625,8 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
         for mark in WALL_MARKUP:
             if mark in low:
                 return "a challenge in the page markup (%s)" % mark.strip("/\"'=")
+    if words < CAPTCHA_WORDS and captcha_form(html):
+        return "a challenge: a form that asks for a captcha and nothing else"
     t, hd = fold(title), fold(heading)
     first, body = fold((text or "")[:200]), fold((text or "")[:2000])
 
@@ -13656,7 +13683,7 @@ def read(args):
         if not ext:
             manifest["signals"]["external"] = enote or "no reader produced text"
     elif blocked_http and not external_allowed:
-        manifest["chain"]["skipped"].append({"tier": "external", "why": "sensitive: " + manifest["privacy"]["why"]})
+        manifest["chain"]["skipped"].append({"tier": "external", "why": manifest["privacy"]["why"]})
 
     # ---------------------------------------------------------------- archive
     still_down = server_down and source == "http"          # no reader rescued it

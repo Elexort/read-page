@@ -416,7 +416,9 @@ addresses that fail for causes not traced. The agent that sorted the old test fi
 to the extraction items; nobody has decided it. Ideas with it: a walled page read from the web archive, with its first
 count; a status of its own for a paywalled page. No file of `docs/` describes how a status is decided: write one with
 the first change here. Judged by `tests/statuses.py` and by the saved pages: no page read right today changes its status
-for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
+for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`. One more: a wall whose
+own text is over 400 characters never goes to the browser (`weak_http` in `read()`), though the comment above it says
+that every wall does: Reddit's gate, 548 bytes.
 
 ## pictures-and-embeds
 

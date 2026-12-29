@@ -16,6 +16,7 @@ What each version brought, a few lines each. The story of every change is in the
 - A table's row too long for a line of the answer is cut between two cells, and says from which column it goes on.
 - An empty column of a form's table in an ODT or an RTF stands, and a cell's list items are told apart.
 - Signs of the Symbol font in an RTF (×, →, Greek letters) are read.
+- A page that is a captcha alone is `blocked`, in whatever language its words are: Reddit's "Prove your humanity" was `ok`.
 - A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
   with an error on it.
 

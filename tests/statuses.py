@@ -295,6 +295,17 @@ r_["/bot-check"] = (200, H, page("*Severe micro stutters* cyberpunk 2077 Please 
                                  "<h1 id='err-title'>Automated bot check in progress</h1><p>This should only take a "
                                  "few seconds. If you have issues, please do contact us, we want to learn about any "
                                  "problems.</p><p>Need help? <a href='mailto:x@example.org'>Contact Us</a>.</p>"))
+# Reddit's gate (2026-12-29): HTTP 200, a form that holds a captcha alone, its words in the reader's language
+GATE = ("<h1>%s</h1><p>%s</p><form method='POST' action='/r/x/?captcha=1'>%s<div class=\"g-recaptcha\" data-sitekey='k' "
+        "data-callback='submit'></div></form><p><a href='/privacy'>Privacy Policy</a></p>")
+r_["/captcha-gate"] = (200, H, page("Prove your humanity", GATE % (
+    "Prove your humanity", "We\u2019re committed to safety and security. But not for bots. Complete the challenge below and let us know "
+    "you\u2019re a real person.", "<input type='hidden' name='t' value='1'>")))
+r_["/captcha-gate-ru"] = (200, H, page("Пример", GATE % (
+    "Осталось немного", "Нам важна безопасность, но не для программ. Выполните задание ниже, и мы откроем страницу.", "")))
+r_["/captcha-form"] = (200, H, page("Write to the shop", GATE % (
+    "Write to the shop", "We answer every letter within two working days, and on Saturday the shop is open from ten to four. "
+    "The parcel's number helps us to find your order sooner.", "<input name='mail' type='email'><textarea name='q'></textarea>")))
 r_["/bot-check-article"] = (200, H, page("Forum", "<article><h1>Forum</h1><p>%s</p></article>" % (
     "Our forum asks a new visitor for a short bot check before the first post, and nobody else sees it. " * 6)))
 
@@ -662,6 +673,13 @@ try:
     r = run_read(s.public.url("/bot-check-article"), env=NO_BROWSER)
     check("... a page that mentions a bot check in its prose is a page", status(r) == "ok",
           "%s: %s" % (status(r), reason(r)[:60]))
+    for path, what in (("/captcha-gate", "Reddit's words"), ("/captcha-gate-ru", "words no list has")):
+        r = run_read(s.public.url(path), env=NO_BROWSER)
+        check("a page of a form that asks for a captcha alone is blocked: %s" % what, status(r) == "blocked",
+              "%s: %s" % (status(r), reason(r)[:80]))
+    r = run_read(s.public.url("/captcha-form"), env=NO_BROWSER)
+    check("... a contact page whose form has a captcha beside its fields is a page", status(r) == "ok",
+          "%s: %s" % (status(r), reason(r)[:80]))
     # a shell the server sends with no words: the page is "not found" only once a script has drawn it
     r = run_read(s.public.url("/missing-js"))
     tried = " ".join((r.manifest.get("chain") or {}).get("tried") or [])
@@ -693,6 +711,7 @@ try:
             bool(mod_w.soft_404_marker("Page can‘t be found", "", "Home", 1)),
             bool(mod_w.wall_signal({}, "", "Verify you’re human", "", "x", 3)),
             bool(mod_w.wall_signal({}, "", "", "Making sure youʼre not a bot", "x", 3)),
+            bool(mod_w.wall_signal({}, "", "", "", "You’ve been blocked by network security.", 6)),
             mod_w.fold("“Ich bin’s”") == mod_w.fold("\"Ich bin's\""),
             # ... and the hyphen U+2010 and its non-breaking form U+2011 are "-"
             mod_w.fold("Connectez\u2010vous, 404\u2011Fehler") == mod_w.fold("connectez-vous, 404-fehler")]
