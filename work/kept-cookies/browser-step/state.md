@@ -14,7 +14,7 @@
 ## Decided by me (to tell in the report)
 - A: the note is a mark on the cookies themselves (a field of the jar's entry), so it goes where they go and when they go.
   HTTP is asked first, the browser starts beside the extraction. Nothing in the answer; the debug log has it.
-- B1: every wall goes to the browser which it cannot pass.
+- B1: every wall goes to the browser.
 - B4 (mended in the first commit): the browser's sandbox is on; a start that fails for no plainly other cause is tried once without
   it, never once an address was given to the browser. Root on Linux goes without at once.
 
@@ -39,3 +39,10 @@
 - `local/kept-cookies/{old,new}-{1,2}/pairs.jsonl` (pairs.py), then `local/browser-step/ordinary.jsonl` and `walls42.jsonl`; the
   scripts and logs are in the scratch folder (`pairs.sh`, `ord40.py`, `walls42.py`, `worst.py`, `logs/`). Run once only.
 - Worst walled read with readers that never answer, local stand-ins: old 41-42 s, new 55.0 s (the deadline); a reader still has 12 s.
+- Reviewed once (Opus, high): its findings mended in the commit "The browser's start after its review"; the second look is asked for,
+  its answer goes to `review/review2.md` of the scratch folder (last line END OF REVIEW).
+- Ordinary pages: read (43, one run a side). DPG Media's sites were lost under the usual name (a consent page) and are read again
+  under the browser's own: `ordinary-dpg.jsonl`. Time was measured under other workers' load: to be measured anew when it is quiet (`ab.py`).
+- Left for the report: Chrome by `--dump-dom` keeps its own name and asks the readers all the same; another site's frame in the user's
+  Chrome keeps the own name; pushing `dev` tells of B4 before a release has it (the lead's to decide).
+- Walled pages: `walls42.jsonl` runs on the mended code.

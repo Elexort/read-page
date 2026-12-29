@@ -348,6 +348,9 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+CONSENT = ("<!doctype html><html><head><title>Your choice</title></head><body><h1>Your choice</h1><p>%s</p></body></html>"
+           % ("Choose which cookies this site may use, or take a subscription without them. " * 12)).encode()
+GATE_PATH = "/privacy-gate/consent?callbackUrl=http%3A%2F%2F127.0.0.1%2Fnews"
 LONG_ROBOT = ROBOT.replace(b"</p>", b" " + b"Please show that you are a person. " * 40 + b"</p>")
 # an app's empty shell, as a share link's server sends it: its words come from its scripts
 SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div id='root'></div>"
@@ -360,6 +363,7 @@ site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, PO
               "/busy": (503, HTML, ROBOT), "/broken": (500, HTML, b"<html><body><h1>Server error</h1></body></html>"),
               "/gone": (404, HTML, b"<html><body><h1>Not found</h1></body></html>"), "/checking": (200, HTML, ROBOT),
               "/long-wall": (403, HTML, LONG_ROBOT), "/busy-long": (503, HTML, LONG_ROBOT),
+              "/news": (302, {"Location": GATE_PATH}, b""), GATE_PATH: (200, HTML, CONSENT), GATE_PATH.split("?")[0]: (200, HTML, CONSENT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
               "/one-more-step": (200, HTML, STEP), "/app-shell": (200, HTML, SHELL),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
@@ -793,7 +797,7 @@ try:
     # ------------------------------------------------ a few words whose browser and reader were refused
     keep_render = mod.render
     forbidden = "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>"
-    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0: (
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
         {"engine": "browser:test", "html": forbidden, "status": 403, "final": url}, None)
     try:
         Api.mode = dict(ALL_WALL, jina="403")
@@ -837,7 +841,7 @@ try:
         only_if = ("the URL may carry a secret (a token= parameter): judge it yourself, do not ask - if the page is for "
                    "everyone (news, a manual, a shop), not one shared with a person or a team, ")
         Api.mode = dict(ALL_WALL)
-        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0: (
+        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
             {"engine": "browser:test", "html": "<html><head></head><body></body></html>", "status": 403, "final": url},
             None)
         m, text = inproc(mod, [site.url("/app-shell") + "?token=3f9a2c71e4b86d05", "--refresh"])
@@ -867,7 +871,7 @@ try:
 
     def turn(page_html, code, seconds=0.3):
         """A browser that takes its time and shows that page; what it was told to leave the readers goes to `room`."""
-        def rendered(url, c, shots=0, shot_dir="", wall=False, leave=0.0):
+        def rendered(url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False):
             room.append(leave)
             time.sleep(seconds)
             Api.log.append({"service": "browser"})
@@ -905,6 +909,10 @@ try:
             m, text, asked = walled("/busy-long")
             check("... and no reader has it: the archive's copy, where the wall was a 503", m.get("status") == "ok"
                   and "ARCHIVE-TEXT" in text and asked[:1] == ["browser"], "%s | %s" % (m.get("status"), asked))
+            turn(the_page, 200)
+            m, text, asked = walled("/broken", "--alternate")
+            check("... a 500 that is no wall, the page got by the browser that was asked for: the page, not the archive's copy",
+                  "BROWSER-PAGE" in text, "%s | %s" % (m.get("status"), asked))
         finally:
             mod.archived_text = archived
         Api.mode = dict(ALL_WALL, jina="ok")
@@ -940,9 +948,20 @@ try:
         turn("<html><head><title>Rates</title></head><body><p>Loading</p></body></html>", 200)
         m, text, asked = walled("/long-wall")
         check("... not a page of a few words", "Loading" not in text and "jina" in asked, "%s | %s" % (m.get("status"), asked))
+        # the site's consent page. Chrome by itself does not say that it landed there
+        turn(CONSENT.decode(), 200)
+        mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
+        m, text = inproc(mod, [site.url("/news"), "--refresh"])
+        check("a consent page that Chrome by itself printed too: blocked, not the page", m.get("status") == "blocked"
+              and "consent page" in str((m.get("signals") or {}).get("status_reason")), "%s | %s" % (m.get("status"), m.get("signals")))
+        turn(the_page, 200)
+        mod.render, by_itself = (lambda *a, **k: (dict(by_itself(*a, **k)[0], engine="browser:cli:test", status=None), None)), mod.render
+        m, text = inproc(mod, [site.url("/news"), "--refresh"])
+        check("... and the page, where it printed that", m.get("status") == "ok" and "BROWSER-PAGE" in text,
+              "%s | %s" % (m.get("status"), text[:80]))
         # a print of the page that was cut
         cut = {"engine": "browser:cli:test", "html": the_page[:len(the_page) // 2], "status": None, "cut": True, "partial": True}
-        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0: (dict(cut, final=url), None)
+        mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (dict(cut, final=url), None)
         m, text = inproc(mod, [site.url("/app-shell"), "--refresh"])
         check("a page that Chrome was stopped printing: its text, and the answer says it is a part",
               "BROWSER-PAGE" in text and (m.get("signals") or {}).get("partial") is True
@@ -976,7 +995,7 @@ try:
     # render's contract: `final` is the address its document's response came from (its last navigation's, the HTTP
     # redirects done), `base` the address the page had as its DOM was taken - its own name for itself, for its links
     landed, named = {}, {}
-    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0: (
+    mod.render = lambda url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False: (
         {"engine": "browser:test", "html": own, "status": 200, "final": landed.get(url, url),
          "base": named.get(url, landed.get(url, url))}, None)
     try:

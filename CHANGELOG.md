@@ -7,6 +7,7 @@ What each version brought, a few lines each. The story of every change is in the
 - This version closes a weakness of 0.5.5 and earlier versions in how the headless browser is started: please update.
 - More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
   usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
+  Where the site sends a visitor to its consent page, the browser keeps its own name: such sites give it the article.
 - At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
   machine (it takes Playwright, which `--setup` brings: a Chrome started without it cannot tell a page from a refusal).
 - Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what

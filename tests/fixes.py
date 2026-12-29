@@ -857,7 +857,7 @@ def main():
         mod.save_cookies(base13d, {"sid": {"v": "old", "d": "", "e": 0, "p": "/"}})
         mod._cookie_run_reset()
 
-        def walled(url, c, shots=0, shot_dir="", wall=False, leave=0.0):
+        def walled(url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False):
             mod.without_old_cookies("HTTP 403")
             return {"engine": "browser:test", "html": page("<h1>Access denied</h1>", "No").decode(), "status": 403, "final": url,
                     "base": url, "anew": True}, None

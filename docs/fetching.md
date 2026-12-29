@@ -73,8 +73,9 @@ public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 Which page goes to it is decided in `read()` after the extraction (`need_browser`): one whose text is weak, for the page
 is an empty shell (`STATIC_SHELL`), says that it is loading (`LOADING_LINE`), is an app with a few words
-(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall, however long; a page of a site whose last one only the browser got past a
-wall (HTTP, above); any page on `--alternate` and `--screenshots`. A page without a script goes only as an empty shell or
+(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall,
+however long; a page of a site whose last one only the browser got past a wall (HTTP, above); any page on `--alternate`
+and `--screenshots`. A page without a script goes only as an empty shell or
 a wall, a 404, a 410 or a 5xx only as a wall: a browser gets the same. Where the need is plain earlier, the browser
 starts beside the HTTP request or the extraction (`early_render`). The measures are in the comments at these names, a
 read's own decision in the debug log ("browser needed").
@@ -110,16 +111,14 @@ line. The one thing kept is the MCP server's spare Python process (`docs/mcp.md`
 ## Against a site's protection
 
 A read presents itself as a browser (curl_cffi's TLS, a headless browser under its usual name) and goes no further.
-The border: the browser that Playwright starts calls itself what its own version is called with a window, `Chrome/N.0.0.0`
-and not `HeadlessChrome`, on each system with that system's own string, in the User-Agent, to scripts and in the client
-hints alike (`first_page()`), and nothing else about it is changed or hidden: `navigator.webdriver` stays true, every
-other hint is the browser's own. Two places keep the browser's own name: another site's frame in the user's own Chrome
-or Edge (the name is set for the page's process; Playwright's `user_agent` reaches the frame and makes hints up from the
-string), and Chrome by `--dump-dom` (`--user-agent` empties the detailed hints). And where the usual name is sent to a
-site's consent page, the page is looked at again in the same browser under its own: DPG Media's sites (Volkskrant, AD,
-NU.nl) ask a visitor to choose, which this skill does not, and give a headless browser the article.
-Engines that spoof a
-fingerprint, stealth frameworks and captcha solving are turned down: they exist to defeat protections. A wall gets an
+Engines that spoof a fingerprint, stealth frameworks and captcha solving are turned down: they exist to defeat
+protections. The border: the browser that Playwright starts calls itself what its own version is called with a window,
+`Chrome/N.0.0.0` and not `HeadlessChrome`, on each system with that system's own string, in the User-Agent, to scripts
+and in the client hints alike (`first_page()`, `name_frames()`), and nothing else about it is changed or hidden:
+`navigator.webdriver` stays true, every other hint is the browser's own. By a context's `user_agent` or Chrome's
+`--user-agent` the hints would be made up or emptied. So Chrome by `--dump-dom` keeps its own name; and so does the
+browser at a site's consent page (`own_name`, or a second look in the same browser): DPG Media's sites (Volkskrant, AD, NU.nl)
+ask a visitor to choose, which this skill does not, and give a browser that says it is headless the article. A wall gets an
 honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
 
 ## Readers

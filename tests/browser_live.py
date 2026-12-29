@@ -23,6 +23,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -775,7 +776,11 @@ ROOMS = json.dumps("<h2>Rooms</h2><p>DRAWN-WORDS " + "A room with a bed, a desk 
 SEES = ("<!doctype html><html><head><title>Names</title></head><body><div id='app'></div><script>(async function () {"
         "var d = navigator.userAgentData, h = d ? await d.getHighEntropyValues(['fullVersionList', 'uaFullVersion', 'platformVersion', 'architecture']) : {};"
         "document.getElementById('app').innerHTML = '<h1>Names</h1><p>' + '%s' + '</p><pre>' + JSON.stringify({ua: "
-        "navigator.userAgent, high: h, webdriver: navigator.webdriver}) + '</pre>'; })();</script></body></html>" % WORDS)
+        "navigator.userAgent, high: h, webdriver: navigator.webdriver}) + '</pre>'; })();</script>%%s</body></html>" % WORDS)
+# another site's frame, and in it one of a third place: each has a process of its own in a full Chrome
+FRAMED = "<iframe src='http://%s:%s/framed/%d'></iframe>"
+TELLS = ("<!doctype html><script>navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(function (h) { fetch("
+         "'/told?' + encodeURIComponent(JSON.stringify([%d, navigator.userAgent, h.platformVersion]))); });</script>%s")
 
 
 GATE = ("<!doctype html><html><head><title>Privacy gate</title></head><body><h1>Your choice</h1><p>%s</p><script>1</script>"
@@ -784,6 +789,7 @@ GATE = ("<!doctype html><html><head><title>Privacy gate</title></head><body><h1>
 
 class Site(http.server.BaseHTTPRequestHandler):
     log = []
+    told = []                                    # [which frame, the name its script reads, its system's version, the header's name]
     down = {}                                    # a path that answers a wall whatever comes, and what its script does
 
     def do_GET(self):
@@ -791,8 +797,14 @@ class Site(http.server.BaseHTTPRequestHandler):
         browser = "Mozilla" in (self.headers.get("User-Agent") or "") and bool(self.headers.get("Sec-Fetch-Dest"))
         Site.log.append((path, dict(self.headers.items()), cookie))
         code, ctype, body = 200, "text/html; charset=utf-8", b""
+        port = self.headers["Host"].split(":")[1]
         if path.startswith("/names"):
-            body = SEES.encode()
+            body = (SEES % (FRAMED % ("localhost", port, 1))).encode()
+        elif path.startswith("/framed/"):
+            body = (TELLS % (int(path[-1]), FRAMED % ("127.0.0.1", port, 2) if path[-1] == "1" else "")).encode()
+        elif path == "/told":
+            Site.told.append(json.loads(urllib.parse.unquote(self.path.split("?", 1)[1])) + [self.headers.get("User-Agent")])
+            body = b"told"
         elif path.startswith("/hold"):
             Site.held.append(processes())
             body = b"held"
@@ -915,10 +927,18 @@ mw = read("/news/9")
 check("a site that sends a visitor to its consent page, and a headless browser to the page: read under the browser's own name",
       mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and ran(mw), seen(mw))
 forget()
+mw = read("/news/9", "--screenshots", "1")
+check("... a browser that started before HTTP told of the consent page looks again, its screens are the page's",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and len(mw.get("screenshots") or []) == 1, seen(mw))
+forget()
+mw = read("/news/9", env_extra={"READ_PAGE_SKIP": "playwright"})
+check("... Chrome by itself, which does not say where it landed: the page, or `blocked`, never the consent page's text as the page",
+      mw.get("status") == "blocked" if "Your choice" in text_of(mw) else "DRAWN-WORDS" in text_of(mw), seen(mw))
+forget()
 
 # a text's browser, then a screenshot's, which is the user's own Chrome or Edge where there is one
 for flags in (("--alternate",), ("--screenshots", "1")):
-    Site.log.clear()
+    del Site.log[:], Site.told[:]
     mw = read("/names", *flags)
     said = json.loads((re.search(r'\{"ua".*\}', text_of(mw)) or re.match("", "")).group(0) or "{}")
     heads = [h for p, h, _c in Site.log if p == "/names" and h.get("User-Agent") and h.get("User-Agent") == said.get("ua")]
@@ -931,6 +951,9 @@ for flags in (("--alternate",), ("--screenshots", "1")):
     check("... its other hints are its own, none made up or emptied",
           full in [x.get("version") for x in high.get("fullVersionList") or []] and high.get("architecture")
           and (sys.platform != "win32" or re.match(r"\d+\.\d+\.\d+$", high.get("platformVersion") or "")), str(high)[:300])
+    check("... another site's frame, and a frame within it, are told the same",
+          sorted(x[0] for x in Site.told) == [1, 2] and all(x[1:] == [said.get("ua"), high.get("platformVersion"), said.get("ua")]
+                                                            for x in Site.told), str(Site.told)[:500])
     check("... and it does not hide that a program drives it", said.get("webdriver") is True, str(said.get("webdriver")))
 
 mw = read("/hang")
