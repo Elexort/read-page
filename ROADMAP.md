@@ -42,10 +42,10 @@ beforehand, and one that does not move its parameter is taken out again.
 ## caller-size
 
 One answer holds as much as the program that called the skill passes on to its model (the developer, 2026-12-29): built and
-merged, the report is `work/caller-size/report.md`. Left:
-- The developer's word on how the rule "It is not fitted to one program or one machine" is to read now.
+merged, the report is `work/caller-size/report.md`. An unknown program keeps the old size and is told of `--chars`; no way of
+its own for it, neither a measured size kept nor a name given by the agent (the developer, 2026-12-29). Left:
 - The programs that no run has measured, for they want a login or a hand: a line to paste into each, `docs/callers.md`,
-  before the version goes out. An unknown program keeps the old size and is told of `--chars`.
+  before the version goes out.
 
 ## office-fidelity
 

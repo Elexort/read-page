@@ -34,7 +34,7 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 - **`browser-step`**, started on 2026-12-29 while the developer thinks: `kept-cookies`, to whose rule they said yes on
   2026-12-28, and the faults of the browser's step with it. The brief: `work/kept-cookies/browser-step/brief.md`; the
   worktree and the branch `browser-step`; a worker on Opus. Its part C (the browser's usual name, the browser before outside
-  copies at a wall) waits for the developer's word: on a yes the worker is told by a message.
+  copies at a wall) is approved too.
 - **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
   `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
   theirs 0, equal 6. What is left of it is in `ROADMAP.md` and waits for the developer.
@@ -50,14 +50,16 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 ## Waits for the developer
 
-- Asked on 2026-12-29: whether the new way of making a page's text is built here by the plan told to them, one way for
-  everyone; and with it four mends that the 52 questions showed (the browser under Chrome's usual
-  name and before outside copies; discussions of X, Hacker News and Stack Exchange whole, with names; what is missing
-  from a text said plainly; a PDF's table that came one cell a line).
-- Asked with it: raised figures in documents (10⁶ reads as "106") mended before the next version; the three libraries for
-  Office files, which nothing uses now, taken out of `--setup`.
-- From `caller-size`, asked with the next message: how the rule "It is not fitted to one program or one machine" reads now
-  (the wording proposed: `work/caller-size/report.md`, What the developer has to decide, 1); and whether a program that
-  cannot be recognised gets a way of its own, measured once by a probe or named by the agent (advice: neither).
+- The new way of making a page's text (`page-text`): on 2026-12-29 they asked to be shown first what changes in the result,
+  the variants side by side; then the question whether it is built is asked anew.
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.
+
+## Decided on 2026-12-29, being given out
+
+- All four mends where Firecrawl answered better: the browser's name and its turn before outside copies (`browser-step`);
+  discussions of X, Hacker News and Stack Overflow whole, with names (`discussions`); what a text lacks said, a vanished
+  article looked for in the archive at once, TED read as a video (`says-what-lacks`); a PDF's table that comes one cell a
+  line (`documents-3`).
+- Raised figures as `10^6`, and the three Office libraries out of `--setup` (`documents-3`).
+- The rule It suits everyone, reworded in `CLAUDE.md`. No way of its own for a program that cannot be recognised.

@@ -14,8 +14,9 @@ of what was obtained. "A user" here is whoever has installed the skill.
 ## Rules
 
 What the skill is:
-- **It suits everyone.** It has to work for any agent, on any system and in any shell, a weak model included. It is not
-  fitted to one program or one machine.
+- **It suits everyone.** It has to work for any agent, on any system and in any shell, a weak model included. What it
+  knows of single programs is one table (`scripts/callers.py`) that only fits an answer's size to what the program passes
+  on; a program that is not in it loses nothing, and nothing else in the skill is fitted to a program or a machine.
 - **A general solution is better than a particular one.** A change for the sake of one site is avoided where it can be:
   look for a rule that helps other pages too. Where nothing but a case of its own will do, the developer decides.
 - **The MCP server and the command line differ as little as can be by default**: they work alike, give the same result
