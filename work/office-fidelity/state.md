@@ -13,7 +13,8 @@
 
 ## Where it stands
 - [x] stage 0 (56a45ec); [x] A (6d1e2b4)
-- [ ] B: code, tests (`tests/office.py` is new), docs done; measured (`after-b`); left: the Opus review of the change since 6d1e2b4's parent and the re-review of what it changes
+- [ ] B: committed 51a0651, measured (`after-b`); the Opus review is done (agent a08a8fbe95360c6bc, its scripts in the scratch `review-b/`), its findings being mended, then the re-review by the same agent (it writes its answer to a file):
+  1 damaged workbook `ok` with nothing (zip_mend() no longer called); 2 chart's date1904; 3 parts missing or unlinked lost silently; 4 quadratic: `_BLANK`, `points()`, `linked_from()`/`add()`; 5 a slide cut by time lost whole; 6 a picture takes its neighbour's alt; 7 fractions of a second, `[m]`, E+00 rounding; 8 rows of 2-3 cells cut inside unmarked, prose with `|` in code taken for a row; 9 links on pictures, over paragraphs, pptx titles/shapes, `\l "x" \o "tip"`; 10 groups past CHART_ROWS silent, docs' limits wrong; 11 hMerge="0", chart title from a cell, sheet text box `#`, `\-` in cells, hidden shape, depth 100, broken sheet named by part; 12 THREADED unused, para() copy, own_doc(pictures=) carries lost; 7 places without a test (chart row cap, shape's link, text cap, threaded, sheet boxes, multi-level categories, chartex)
 - [ ] C: headings, lists, automatic numbers (rows 14, 16; 18 and 21 are done in B); then row 15 if small; whether the three Office libraries leave the environment
 - [ ] twenty unseen files, the blind reading  [ ] report
 - Owed: an index in the corpus folder; adapt check/n.py, ten.py, marks.py to the final code; ARCHITECTURE.md's lines (docreaders, officexml, `office_fast`).

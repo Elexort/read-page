@@ -45,6 +45,12 @@ def package(name, main, parts, rels=()):
     return path
 
 
+def timed(call, *a):
+    t = time.time()
+    got = call(*a)
+    return got, time.time() - t
+
+
 def docx(name, body, parts=None, rels=()):
     main = "word/document.xml"
     return package(name, main, dict({main: "<w:document %s><w:body>%s</w:body></w:document>" % (NS, body)},
@@ -165,6 +171,34 @@ check("... hidden words and deleted ones are out, and the note counts the hidden
 check("... a line that looks like a heading is none, a number typed by hand stays as typed",
       "\\# not a heading" in md and "\n\n1. typed by hand" in md, repr(md[-80:]))
 
+# links, pictures and a note's place, what a first review of this reader found
+PIC = GRAPH % ("%s", '<a:blip r:embed="P1"/>')
+two = ('<w:r><w:drawing><wp:inline><wp:docPr id="1" name="x"/><a:graphic><a:graphicData><wpg:wgp xmlns:wpg="urn:g" xmlns:pic="urn:p">'
+       '%s%s</wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>' % tuple(
+           '<pic:pic><pic:nvPicPr><pic:cNvPr id="3" name="p"%s/></pic:nvPicPr><pic:blipFill><a:blip r:embed="P1"/></pic:blipFill></pic:pic>' % x
+           for x in (' descr="A cat"', "")))
+opened = field('HYPERLINK "%s"' % "https://example.org/long", r("one")).replace('<w:r><w:fldChar w:fldCharType="end"/></w:r>', "")
+md, note = text_of(docx("links2.docx", "".join((
+    p('<w:hyperlink r:id="L1">%s</w:hyperlink>' % (PIC % "Logo")), p('<w:hyperlink r:id="L1">%s%s</w:hyperlink>' % (PIC % "Logo", r(" and words"))),
+    p(opened), p("two", '<w:r><w:fldChar w:fldCharType="end"/></w:r>', " after"), p("plain"),
+    p(field('HYPERLINK \\l "x" \\o "http://tip.example"', r("inside"))), p(two), p('<w:r><w:footnoteReference w:id="9"/></w:r>'),
+    "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc("-"), tc("&gt; 5")))),
+    rels=[("", "P1", "image", "media/a.png", False), ("", "L1", "hyperlink", "https://example.org/x", True)]), "docx")
+check("docx: a link on a picture, on a picture and words, over two paragraphs; none from a tip's words",
+      md.startswith("[![Logo](word/media/a.png)](https://example.org/x)\n\n![Logo](word/media/a.png) and words (https://example.org/x)\n\n"
+                    "[one](https://example.org/long)\n\n[two](https://example.org/long) after\n\nplain\n\ninside\n\n"), repr(md))
+check("... a picture with no words of its own does not take its neighbour's", "![A cat](word/media/a.png)![](word/media/a.png)" in md, repr(md[-200:]))
+check("... a cell's \"-\" and \">\" are no list and no quote; a note whose text is not there is told",
+      md.endswith("\n\n- | > 5") and note == "notes whose text is not in the file", "%r %r" % (md[-30:], note))
+(md, note), secs = timed(text_of, docx("spaces.docx", "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(p('<w:r><w:t xml:space="preserve">a%sb</w:t></w:r>' % (
+    " " * 300000))), tc("2"))), "docx", time.time() + 20)
+check("docx: a run of 300 000 spaces in a cell costs no more than its length", md.endswith("b | 2") and secs < 3, "%.1f s %r" % (secs, note))
+nest = "".join('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>HYPERLINK "http://e.org/%d"</w:instrText></w:r><w:r><w:fldChar '
+               'w:fldCharType="separate"/></w:r>%s' % (i, r("w" * 20)) for i in range(20000)) + '<w:r><w:fldChar w:fldCharType="end"/></w:r>' * 20000
+(md, note), secs = timed(text_of, docx("fields.docx", p(nest)), "docx", time.time() + 30)
+check("docx: 20 000 fields one inside another: their words, one link", md.count("](") == 1 and md.count("w" * 20) == 20000 and secs < 8,
+      "%.1f s %d %r" % (secs, md.count("]("), note))
+
 strict = docx("strict.docx", p("STRICT-FACT"))
 with zipfile.ZipFile(strict) as z:
     parts = dict((i, z.read(i).replace(b"http://schemas.openxmlformats.org/wordprocessingml/2006/", b"http://purl.oclc.org/ooxml/wordprocessingml/")
@@ -185,14 +219,6 @@ check("docx: XML that breaks gives what came before it, and says so", md.startsw
 md, note = text_of(package("bomb.docx", "word/document.xml", {
     "word/document.xml": '<!DOCTYPE x [<!ENTITY a "aaaa">]><w:document %s><w:body>%s</w:body></w:document>' % (NS, p("&a;"))}), "docx")
 check("docx: a part with a DOCTYPE is refused", "aaaa" not in md and "DOCTYPE" in note, "%r %r" % (md, note))
-
-
-def timed(call, *a):
-    t = time.time()
-    got = call(*a)
-    return got, time.time() - t
-
-
 deep = "<w:tbl><w:tr><w:tc>" * 1500 + p("DEEP") + "</w:tc></w:tr></w:tbl>" * 1500
 (md, note), secs = timed(text_of, docx("deep.docx", deep), "docx", time.time() + 20)
 check("docx: tables nested 1 500 deep are read as their text", "DEEP" in md and "failed" not in note and secs < 10,
@@ -262,6 +288,50 @@ check("... a hidden slide is told where it stands, the reviewers' comments are c
       "%r %r" % (md[-90:], note))
 
 
+LEVELS = "".join('<c:lvl>%s</c:lvl>' % "".join('<c:pt idx="%d"><c:v>%s</c:v></c:pt>' % x for x in lv) for lv in (
+    [(0, "Q1"), (1, "Q2"), (2, "Q1"), (3, "Q2")], [(0, "2023"), (2, "2024")]))
+
+
+def series(name, cat, vals, code="General"):
+    return ('<c:ser><c:tx><c:v>%s</c:v></c:tx>%s<c:val><c:numLit><c:formatCode>%s</c:formatCode>%s</c:numLit></c:val></c:ser>' % (
+        name, cat, code, "".join('<c:pt idx="%d"><c:v>%s</c:v></c:pt>' % x for x in enumerate(vals))))
+
+
+def chart(inner, before="", title=""):
+    return '<c:chartSpace %s>%s<c:chart>%s<c:plotArea><c:lineChart>%s</c:lineChart></c:plotArea></c:chart></c:chartSpace>' % (NS, before, title, inner)
+
+
+DAYS = '<c:cat><c:numLit><c:formatCode>yyyy-mm-dd</c:formatCode><c:pt idx="0"><c:v>42735</c:v></c:pt></c:numLit></c:cat>'
+CELL_TITLE = "<c:title><c:tx><c:strRef><c:strCache><c:pt idx='0'><c:v>From a cell</c:v></c:pt></c:strCache></c:strRef></c:tx></c:title>"
+rows_, officexml.CHART_ROWS = officexml.CHART_ROWS, 3
+hit = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="n"%s><a:hlinkClick r:id="L1"/></p:cNvPr><p:nvPr>%s</p:nvPr></p:nvSpPr><p:txBody>%s</p:txBody></p:sp>'
+words_ = "<a:p><a:r><a:t>%s</a:t></a:r></a:p>"
+md, note = text_of(pptx("deck2.pptx", [("", "".join((
+    hit % ("", '<p:ph type="title"/>', words_ % "Linked title"), hit % (' hidden="1"', "", words_ % "First" + words_ % "second"),
+    frame % '<a:tbl><a:tr><a:tc hMerge="0"><a:txBody>%s</a:txBody></a:tc><a:tc vMerge="false"><a:txBody>%s</a:txBody></a:tc></a:tr></a:tbl>' % (
+        words_ % "here", words_ % "- too"),
+    frame % '<c:chart r:id="C1"/>', frame % '<c:chart r:id="C2"/>', frame % '<c:chart r:id="C3"/>',
+    frame % '<cx:chart xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" r:id="C1"/>')))],
+    {"ppt/charts/c1.xml": chart(series("s", "<c:cat><c:multiLvlStrRef><c:multiLvlStrCache>%s</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>" % LEVELS,
+                                       (1, 2, 3, 4)), title=CELL_TITLE),
+     "ppt/charts/c2.xml": chart(series("s", DAYS, (5,)), before="<c:date1904/>"),
+     "ppt/charts/c3.xml": chart("".join(series("s%d" % i, DAYS.replace("42735", "%d" % (42735 + i)), (i,)) for i in range(5)))},
+    [(0, "L1", "hyperlink", OUT, True)] + [(0, "C%d" % i, "chart", "../charts/c%d.xml" % i, False) for i in (1, 2, 3)]), "pptx")
+check("pptx: a title's link and a shape's, on its first words; a hidden shape is counted; hMerge=0 covers nothing",
+      md.startswith("## Slide 1: [Linked title](%s)\n\n[First](%s)\n\nsecond\n\nhere | - too\n\n" % (OUT, OUT))
+      and "1 hidden shape(s) read with the others" in note, "%r %r" % (md[:300], note))
+check("... categories of two levels, a title from a cell; the rows and the series past the cap are told",
+      "· From a cell]\n\n | s\n2023 / Q1 | 1\n2023 / Q2 | 2\n2024 / Q1 | 3\n\n[chart" in md and "rows of a chart past its first 3 left out" in note
+      and "series of a chart past its first 3 left out: 2" in note, "%r %r" % (md[300:], note))
+check("... a chart's days counted from 1904 are its own", "\n2021-01-01 | 5\n" in md and "\n2016-12-31 | 0\n" in md, repr(md[300:]))
+check("... a chart of the new kinds is named, not read", md.endswith("[chart · not read]"), repr(md[-60:]))
+officexml.CHART_ROWS = rows_
+axis = docreaders._xml(("<x %s>%s</x>" % (NS, ("<c:lvl>%s</c:lvl>" % "".join('<c:pt idx="%d"><c:v>v</c:v></c:pt>' % i for i in range(60000))) * 2)
+                        ).encode("utf-8"), docreaders._Clock(None))[0]
+got, secs = timed(officexml.points, axis)
+check("a chart's axis of 2 x 60 000 labels", len(got) == 60000 and secs < 8, "%.1f s" % secs)
+
+
 # ---------------------------------------------------------------- Excel
 def xlsx(name, sheets, formats=(), strings=(), parts=None, rels=(), book=""):
     """`sheets`: (name, attributes, what stands before the rows, rows, what stands after them)."""
@@ -299,12 +369,14 @@ SHOWN = (    # (stored, format, shown): as LibreOffice shows them; the last ones
     ("1234567", "0.00E+00", "1.23E+06"), ("7", "00000", "00007"), ("5", 'General" km"', "5 km"), ("0.0333", "0.0000_ ", "0.0333"),
     ("44197", "dd/mm/yyyy", "2021-01-01"), ("44197.5", "m/d/yy h:mm", "2021-01-01 12:00"), ("41000", "mmm-yy", "2012-04"), ("0.75", "h:mm", "18:00"),
     ("1.5", "[h]:mm:ss", "36:00:00"), ("44197", '"Q"0', "Q44197"),
+    ("0.000965925925925926", "mm:ss.00", "00:01:23.46"), ("0.000965925925925926", "[mm]:ss.00", "01:23.46"), ("0.284722222222222", "[m]", "410"),
+    ("0.000965925925925926", "[s].000", "83.456"), ("1.005", "0.00E+00", "1.01E+00"), ("9999", "0.0E+00", "1.0E+04"),
     ("150", "[>100]0.0;0", "150"), ("0.5", "# ?/?", "0.5"), ("5551234", "000-0000", "5551234"), ("1234567", "##0.0E+0", "1234567"), ("5", ";;;", "5"))
 md, note = text_of(xlsx("formats.xlsx", [("S", "", "", "".join(row(i, c("A%d" % i, v, style=i)) for i, (v, _f, _s) in enumerate(SHOWN, 1)), "")],
                         [f for _v, f, _s in SHOWN]), "xlsx")
 bad = [x + (g,) for x, g in zip(SHOWN, md.split("\n")[1:]) if x[2] != g]
 check("xlsx: a number is shown as its cell's format does, a date as ISO writes it, a format of an odd shape as stored (%d)" % len(SHOWN),
-      not bad and len(md.split("\n")) == len(SHOWN) + 1, repr(bad))
+      not bad and len(md.split("\n")) == len(SHOWN) + 1, repr(bad or md[-300:]))
 for v, f, s in SHOWN[:3]:
     check("... %s under %s is %s" % (v, f, s), (officexml.number_format(f) or officexml.unformatted)(float(v)) == s)
 
@@ -338,6 +410,56 @@ check("... hidden rows are marked where they stand, hidden columns at the headin
 check("... a hidden sheet is told once", md.endswith("## Draft\n[sheet · hidden in the file · Draft]\nd"), repr(md[-80:]))
 check("... a formula with no stored result is told, a truth, an error and a cell with no address read",
       "TRUE | #DIV/0! | 7" in rows and "1 formula cell(s) with no stored result" in note, "%r %r" % (rows, note))
+threads = xlsx("threads.xlsx", [("T", "", "", row(1, c("A1", "5")), "")], parts={
+    "xl/c1.xml": "<comments xmlns='urn:x'><commentList><comment ref='A1'><text><t>[Threaded comment] Your version of Excel ...</t></text></comment>"
+                 "</commentList></comments>",
+    "xl/t1.xml": "<ThreadedComments xmlns='urn:y'><threadedComment ref='A1'><text>Why 5?</text></threadedComment><threadedComment ref='A1'><text>"
+                 "Counted.</text></threadedComment></ThreadedComments>",
+    "xl/d1.xml": '<xdr:wsDr xmlns:xdr="urn:z" %s><xdr:sp><xdr:txBody>%s%s</xdr:txBody></xdr:sp></xdr:wsDr>' % (
+        NS, words_ % "## A box", words_ % "x | y")},
+    rels=[("xl/worksheets/sheet1.xml", "K1", "comments", "../c1.xml", False), ("xl/worksheets/sheet1.xml", "K2", "threadedComment", "../t1.xml", False),
+          ("xl/worksheets/sheet1.xml", "K3", "drawing", "../d1.xml", False)])
+md, _n = text_of(threads, "xlsx")
+check("xlsx: a thread of comments in place of the word on the program's version; a text box of the sheet, which is no heading",
+      md == "## T\n\\## A box\nx \\| y\n5 [^1]\n[^1]: Why 5? / Counted.", repr(md))
+cap, officexml.TEXT_CHARS = officexml.TEXT_CHARS, 30
+md, note = text_of(xlsx("long.xlsx", [(x, "", "", "".join(row(i, c("A%d" % i, "%d" % i)) for i in range(1, 30)), "") for x in "PQ"]), "xlsx")
+officexml.TEXT_CHARS = cap
+check("xlsx: past the cap of the text it stops, and says where", "\n13" in md and "\n14" not in md and 'in sheet "P" at its row' in note
+      and "1 sheet(s) after it not read" in note, "%r %r" % (md, note))
+
+
+def without(path, name, gone=(), put=()):
+    """A copy of the file with no parts `gone`, and with other bytes for those of `put`."""
+    out = os.path.join(TMP, name)
+    with zipfile.ZipFile(path) as z, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as to:
+        for i in z.namelist():
+            if i not in gone:
+                to.writestr(i, dict(put).get(i) or z.read(i))
+    return out
+
+
+whole = xlsx("whole.xlsx", [("A", "", "", row(1, c("A1", "0", "s"), c("B1", "44197", style=1)), ""), ("B", "", "", row(1, c("A1", "7")), "")],
+             ["yyyy-mm-dd"], ["<t>word</t>"])
+rels_ = "xl/_rels/workbook.xml.rels"
+md, note = text_of(without(whole, "w1.xlsx", [rels_]), "xlsx")
+check("xlsx: with no list of its parts each sheet says it is not read", md == "## A\n[sheet · not read · A]\n## B\n[sheet · not read · B]", repr(md))
+md, note = text_of(without(whole, "w2.xlsx", ["xl/worksheets/sheet1.xml"]), "xlsx")
+check("... a sheet whose part is missing says so", md == "## A\n[sheet · not read · A]\n## B\n7", repr(md))
+with zipfile.ZipFile(whole) as z:
+    unlinked = z.read(rels_).decode("utf-8").replace("sharedStrings.xml", "nowhere.xml").replace("styles.xml", "nostyles.xml").encode("utf-8")
+md, note = text_of(without(whole, "w3.xlsx", put=[(rels_, unlinked)]), "xlsx")
+check("... strings and formats under their usual names are found though the list is wrong", md == "## A\nword | 2021-01-01\n## B\n7", repr(md))
+md, note = text_of(without(whole, "w4.xlsx", ["xl/sharedStrings.xml", "xl/styles.xml"]), "xlsx")
+check("... where they are missing it is told", "1 cell(s) whose text the file does not hold" in note and "the format of 1 number(s) is not in the file" in note,
+      "%r %r" % (md, note))
+with zipfile.ZipFile(whole) as z:
+    torn = z.read("xl/worksheets/sheet1.xml").replace(b"</row>", b'</row><row r="2"><c r="A2"><v>3</v></c></row><row r="3"><c')
+md, note = text_of(without(whole, "w5.xlsx", put=[("xl/worksheets/sheet1.xml", torn)]), "xlsx")
+check("... a sheet whose XML breaks says from which row it is not read, by its name",
+      "\n3\n[rows · not read · 3-? · A]\n## B" in md and note.startswith('sheet "A": its XML breaks'), "%r %r" % (md, note))
+md, note = text_of(without(deck, "d1.pptx", ["ppt/slides/slide9.xml"]), "pptx")
+check("pptx: a slide whose part is missing keeps its number", md.startswith("## Slide 1\n\n[slide · not read · 1]\n\n## Slide 2"), repr(md))
 md, _n = text_of(xlsx("mac.xlsx", [("S", "", "", row(1, c("A1", "42735", style=1)), "")], ["yyyy-mm-dd"], book='<workbookPr date1904="1"/>'), "xlsx")
 check("xlsx: days counted from 1904", md == "## S\n2021-01-01", repr(md))
 runs = "".join(row(i, c("A%d" % i, "%d" % i), **({"hidden": "1"} if i % 2 else {})) for i in range(1, 301))
@@ -380,6 +502,10 @@ check("docx: out of time, what came before stands", md.startswith("KEPT\n\nKEPT-
       "%r %r" % (md[:80], note))
 md, note = out_of_time(12, pptx("late.pptx", [("", sp(["S%d-%d" % (i, k) for k in range(5)])) for i in range(5)]), "pptx")
 check("pptx: out of time, what came before stands, the slide is named", "S0-4" in md and "S4" not in md and "in slide " in note, "%r %r" % (md, note))
+grid = "<a:tbl>%s</a:tbl>" % ("<a:tr>%s</a:tr>" % ("<a:tc><a:txBody>%s</a:txBody></a:tc>" % (words_ % "cell") * 2) * 50)
+md, note = out_of_time(60, pptx("late2.pptx", [("", sp(["T"], "title") + sp(["Before it"]) + frame % grid)]), "pptx")
+check("... the slide it ran out in keeps what was read of it", md.startswith("## Slide 1: T\n\nBefore it\n\ncell | cell\n") and md.count("cell") < 100
+      and "the rest of it" in note, "%r %r" % (md[:80], note))
 
 # ---------------------------------------------------------------- a whole read, with no library for these files
 env = {"READ_PAGE_SKIP": "env,browser", "READ_PAGE_TRACE": "1", "PYTHONNOUSERSITE": "1"}
@@ -389,5 +515,32 @@ check("cli: a workbook is read by our own reader, in its process", got.manifest.
 got = run_read(deck, env=env)
 check("cli: a deck's hidden slide and its title are in the outline's line and the text",
       "## Slide 1: The title" in got.file("content.md") and "[slide · hidden in the file · 2]" in got.file("content.md"), repr(got.text[:300]))
+
+
+
+def spoiled(path, name, part):
+    """A copy of the file one of whose parts does not unpack."""
+    with open(path, "rb") as fh:
+        data = bytearray(fh.read())
+    with zipfile.ZipFile(path) as z:
+        i = z.getinfo(part)
+    at = i.header_offset + 30 + len(part)
+    data[at:at + i.compress_size] = b"\xff" * i.compress_size
+    out = os.path.join(TMP, name)
+    with open(out, "wb") as fh:
+        fh.write(bytes(data))
+    return out
+
+
+for path, name, part, status, held in (
+        (whole, "bad.xlsx", "xl/worksheets/sheet1.xml", "error", "[rows · not read · 1-? · A]"),
+        (pptx("full.pptx", [("", sp(["A slide whose words were read. " * 12])), ("", sp(["LOST"]))]), "bad.pptx", "ppt/slides/slide8.xml", "ok",
+         "[slide · not read · 2]")):
+    got = run_read(spoiled(path, name, part), env=env)
+    sig = (got.manifest.get("signals") or {}).get("broken_archive") or {}
+    check("cli: %s with a part that does not unpack is `%s`, the archive named damaged, the place marked" % (name, status),
+          got.manifest.get("status") == status and sig.get("how") == "damaged" and any(part in x for x in sig.get("not_whole") or [])
+          and "damaged" in (got.manifest.get("advice") or "") and held in got.file("content.md"),
+          "%s %r %r" % (got.manifest.get("status"), sig, got.file("content.md")[-200:]))
 
 sys.exit(check.done())

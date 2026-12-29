@@ -26,6 +26,7 @@ TEXT_CHARS = 128 * 1024 * 1024     # the text of all of a workbook's rows
 HANGS = 100000                     # links and comments of one sheet that are tied to its cells
 TAIL_BYTES = 16 * 1024 * 1024      # what of a sheet's XML after its rows is looked at for links
 HIDDEN_RUNS = 100                  # runs of hidden rows marked where they stand; a sheet with more says it at its heading
+LINK_PARAGRAPHS = 20               # paragraphs one link's field may go on over: one that nothing ends would take the rest
 CHART_ROWS = 200                   # categories of one chart given; how many more is said
 CHART_CELLS = 2000                 # the cells of one chart's table
 POINTS = 2000                      # texts of one diagram
@@ -42,7 +43,6 @@ OF = "{urn:schemas-microsoft-com:office:office}"
 DGM = "{http://schemas.openxmlformats.org/drawingml/2006/diagram}"
 STRICT = re.compile(rb"http://purl\.oclc\.org/ooxml/(\w+)/")       # Strict OOXML's namespaces, made the usual ones
 STRICT_TO = rb"http://schemas.openxmlformats.org/\1/2006/"
-_BLANK = re.compile(r"\s*\n\s*|\t")
 MAIN = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
 
 
@@ -92,15 +92,15 @@ def on(el, name):
     return (k.get(W + "val") or "1").lower() not in ("0", "false", "off", "none")
 
 
-def val(el, name):
-    """The w:val of `el`'s child `name`, or None."""
-    k = el.find(W + name) if el is not None else None
-    return k.get(W + "val") if k is not None else None
+def val(el, name, ns=W):
+    """The value of `el`'s child `name`, or None."""
+    k = el.find(ns + name) if el is not None else None
+    return k.get(W + "val" if ns is W else "val") if k is not None else None
 
 
 def row_line(cells):
     """A table's row: its cells joined by " | ", each on one line, a "|" of a cell's own escaped."""
-    return no_heading(" | ".join(_BLANK.sub(" ", c).strip().replace("|", "\\|") for c in cells))
+    return no_heading(" | ".join(dr._one_line(c.replace("\t", " ")).replace("|", "\\|") for c in cells))
 
 
 def no_heading(row):
@@ -147,8 +147,9 @@ class Package(object):
         return self.known[part]
 
     def near(self, part, kind, default=None):
-        """The part of a kind that `part` names first."""
-        return next((t for k, t, ext in self.rels(part).values() if k == kind and not ext), default)
+        """The part of a kind that `part` names first; `default`, its usual name, where it names none that is there."""
+        got = next((t for k, t, ext in self.rels(part).values() if k == kind and not ext), None)
+        return got if self.zf.name(got) or not self.zf.name(default) else default
 
     def note(self):
         return dr._join("; ".join(self.why[:3]), self.zf.note())
@@ -271,10 +272,12 @@ class Section(object):
             x *= 100
         x /= 1000 ** self.scale
         if self.exp:
-            body = "%.*E" % (self.most, x)
-            a, e = body.split("E")
-            body = "%sE%s%0*d" % (a, "-" if int(e) < 0 else "+" if "+" in self.exp else "", self.exp.count("0"),
-                                  abs(int(e)))
+            d = Decimal("%.15g" % x)
+            e = d.adjusted() if x else 0
+            a = rounded(float(d.scaleb(-e)), self.most)
+            if a.startswith("10"):                     # (9.999 to two places)
+                a, e = rounded(1.0, self.most), e + 1
+            body = "%sE%s%0*d" % (a, "-" if e < 0 else "+" if "+" in self.exp else "", self.exp.count("0"), abs(e))
         else:
             body = rounded(x, self.most)
             a, _, b = body.partition(".")
@@ -294,10 +297,10 @@ DAY0 = datetime.datetime(1899, 12, 30)
 
 def date_look(code):
     """What of a date the format shows: (its day part - "", "%Y", "%Y-%m" or "%Y-%m-%d" -, its time part - "", "m", "s"
-    or "f" for tenths of a second); None for a format that is no date's."""
+    or how many places of a second); None for a format that is no date's."""
     bare = "".join("" if special and t[0] == "[" else " " if special else t for t, special in sections(code)[0]).lower()
     bare = re.sub(r"am/pm|a/p", " ", bare)
-    tenths = re.search(r"s[.,]0", bare)
+    places = re.search(r"s[.,](0+)", bare)
     bare = re.sub(r"s[.,]0+", "s", bare)
     if not re.search(r"[ymdhsge]", bare) or re.search(r"[0#?@]|[^\W\d_ymdhsgeb]", bare, re.A):
         return None
@@ -310,7 +313,7 @@ def date_look(code):
             seen.add(r[0])
             month = r if r[0] == "m" else month
     year = bool(seen & {"y", "e", "g", "b"})
-    time = "f" if tenths else "s" if "s" in seen else "m" if seen & {"h", "minute"} else ""
+    time = min(3, len(places.group(1))) if places else "s" if "s" in seen else "m" if seen & {"h", "minute"} else ""
     day = "%Y-%m-%d" if "d" in seen or month and time else "%Y-%m" if month else "%Y" if year else ""
     if len(month) == 5 and not year and "d" not in seen:
         return None                                    # a month's first letter alone
@@ -323,21 +326,40 @@ def shown_date(v, look, late):
     day, time = look
     if v < 0 or v >= 2958466 or day and not late and v < 61:
         return None                                    # (before March 1900 the programs count differently)
+    ms = round((v - int(v)) * 86400000)
+    if isinstance(time, int):
+        ms = _to_places(ms, time)
     try:
-        t = DAY0 + datetime.timedelta(days=(1462 if late else 0) + int(v), milliseconds=round((v - int(v)) * 86400000))
+        t = DAY0 + datetime.timedelta(days=(1462 if late else 0) + int(v), milliseconds=ms)
     except (OverflowError, ValueError):
         return None
     clock = "" if not time else t.strftime("%H:%M" if time == "m" else "%H:%M:%S")
-    if time == "f":
-        clock += ".%d" % (t.microsecond // 100000)
+    if isinstance(time, int):
+        clock += "." + ("%03d" % (t.microsecond // 1000))[:time]
     return " ".join(x for x in ("%04d%s" % (t.year, t.strftime(day[2:])) if day else "", clock) if x)
 
 
+def _to_places(ms, n):
+    """Thousandths of a second rounded to n places of a second."""
+    unit = 10 ** (3 - n)
+    return (ms + unit // 2) // unit * unit
+
+
 def shown_span(v, code):
-    """A length of time ([h]:mm:ss) in hours, minutes and seconds."""
-    sec = int(abs(v) * 86400 + 0.5)
-    s = "%d:%02d" % (sec // 3600, sec // 60 % 60)
-    return ("-" if v < 0 and sec else "") + s + ("" if not re.search(r"(?i)s", re.sub(r'"[^"]*"', "", code)) else ":%02d" % (sec % 60))
+    """A length of time: [h]:mm:ss in hours, minutes and seconds, [m]:ss in minutes and seconds, [s] in seconds."""
+    bare = re.sub(r'"[^"]*"', "", code).lower()
+    places = re.search(r"s\]?[.,](0{1,3})", bare)
+    n = len(places.group(1)) if places else 0
+    ms = _to_places(round(abs(v) * 86400000), n)
+    sec, first = ms // 1000, _ELAPSED.search(bare).group(0)
+    tail = "." + ("%03d" % (ms % 1000))[:n] if n else ""
+    if first[1] == "s":
+        s = "%0*d" % (len(first) - 2, sec) + tail
+    elif first[1] == "m":
+        s = "%0*d" % (len(first) - 2, sec // 60) + (":%02d" % (sec % 60) + tail if "s" in bare else "")
+    else:
+        s = "%d:%02d" % (sec // 3600, sec // 60 % 60) + (":%02d" % (sec % 60) + tail if "s" in bare else "")
+    return ("-" if v < 0 and ms else "") + s
 
 
 def number_format(code, late=False):
@@ -374,31 +396,33 @@ def words(el):
     return " ".join("".join(t.text or "" for t in p.iter(A + "t")) for p in el.iter(A + "p")) if el is not None else ""
 
 
-def points(el):
+def points(el, late=False):
     """{index: text} of a chart's stored points, a number as its format shows it. Categories of several levels are
     joined, the outer level first, whose label stands at the first point it covers."""
     levels = [x for x in el.iter(C + "lvl")] if el is not None else []
     out = {}
     if levels:
-        inner = _points(levels[0], None)
-        outer = [sorted(_points(x, None).items()) for x in reversed(levels[1:])]
-        for k, v in inner.items():
-            over = [next((t for i, t in reversed(level) if i <= k), "") for level in outer]
+        outer = [sorted(_points(x, None).items(), reverse=True) for x in reversed(levels[1:])]
+        over = [""] * len(outer)
+        for k, v in sorted(_points(levels[0], None).items()):
+            for n, level in enumerate(outer):
+                while level and level[-1][0] <= k:
+                    over[n] = level.pop()[1]
             out[k] = " / ".join(x for x in over + [v] if x)
         return out
     for cache in (C + "numCache", C + "strCache", C + "numLit", C + "strLit"):
         for box in el.iter(cache) if el is not None else ():
-            return _points(box, box.findtext(C + "formatCode") if cache[len(C):][:3] == "num" else None)
+            return _points(box, box.findtext(C + "formatCode") if cache[len(C):][:3] == "num" else None, late)
     return out
 
 
-def _points(box, code):
+def _points(box, code, late=False):
     out, made = {}, {}
     for p in box.iter(C + "pt"):
         v, own = p.findtext(C + "v") or "", p.get("formatCode") or code
         if code is not None:
             if own not in made:
-                made[own] = number_format(own)
+                made[own] = number_format(own, late)
             try:
                 x = float(v)
                 v = made[own](x) if made[own] else unformatted(x)
@@ -408,23 +432,29 @@ def _points(box, code):
     return out
 
 
+def titled(el):
+    """A chart's or an axis' title: its own words, or those of the cell it takes them from."""
+    return dr._one_line(words(el) or " ".join(points(el).values())) if el is not None else ""
+
+
 def chart(pkg, part):
     """A chart as lines: a marker with its axes and its title, then a row a category, a column a series, the figures the
     file keeps of it. Series whose points stand at places of their own (a scatter) are tables of their own."""
     root = pkg.xml(part)
     where = root.find(C + "chart") if root is not None else None
-    title, axes = "", []
+    late, axes = val(root, "date1904", C), []              # (its days are counted as the workbook's it came from)
+    late = root is not None and root.find(C + "date1904") is not None and late not in ("0", "false")
     for el in where.iter() if where is not None else ():
         if el.tag[len(C):] in ("catAx", "valAx", "dateAx", "serAx"):
-            name = dr._one_line(words(el.find(C + "title")))
+            name = titled(el.find(C + "title"))
             if name and name not in axes:
                 axes.append(name)
-    title = dr._one_line(words(where.find(C + "title"))) if where is not None else ""
+    title = titled(where.find(C + "title")) if where is not None else ""
     groups = []                                            # [categories, [(a series' name, its points)]]
     for s in where.iter(C + "ser") if where is not None else ():
         pkg.clock.tick()
-        cats = next((points(x) for x in (s.find(C + "cat"), s.find(C + "xVal")) if x is not None), {})
-        vals = next((points(x) for x in (s.find(C + "val"), s.find(C + "yVal")) if x is not None), {})
+        cats = next((points(x, late) for x in (s.find(C + "cat"), s.find(C + "xVal")) if x is not None), {})
+        vals = next((points(x, late) for x in (s.find(C + "val"), s.find(C + "yVal")) if x is not None), {})
         name = " ".join(points(s.find(C + "tx")).values()) or dr._one_line(s.findtext(C + "tx/" + C + "v") or "")
         if not vals:
             continue
@@ -443,6 +473,8 @@ def chart(pkg, part):
         return [dr.state_marker("chart", dr.UNREAD, title)]
     out = [dr.state_marker("chart", dr.STORED, title, "axes: " + ", ".join(axes[:4]).replace("[", "(").replace("]", ")")
                            if axes else "")]
+    if len(groups) > CHART_ROWS:
+        pkg.clock.cut("series of a chart past its first %d left out" % CHART_ROWS, len(groups) - CHART_ROWS)
     for cats, cols in groups[:CHART_ROWS]:
         keys = sorted(set(cats) | set(k for _n, v in cols for k in v))
         most = max(2, min(CHART_ROWS, CHART_CELLS // (len(cols) + 1)))
@@ -505,8 +537,15 @@ def drawn(pkg, part, el):
 
 def alt_of(el, was=""):
     """A picture's words for who does not see it: none where they are a path of its author's machine."""
-    alt = dr._one_line(el.get("descr") or "")
+    alt = dr._one_line(el.get("descr") or el.get("alt") or "")
     return was if not alt or re.match(r"(?i)[a-z]:[\\/]|\\\\|/|file:", alt) else alt
+
+
+def clicked(pkg, part, el):
+    """The address outside the file that a click on a DrawingML element opens, or ""."""
+    k = el.find(A + "hlinkClick") if el is not None else None
+    _kind, href, ext = pkg.rels(part).get(k.get(R + "id"), ("", "", False)) if k is not None else ("", "", False)
+    return href if ext else ""
 
 
 def embedded(pkg, part, rid, what):
@@ -517,14 +556,12 @@ def embedded(pkg, part, rid, what):
 
 def para(s):
     """Text as a paragraph. A list or a number that its author typed stays as typed: it says what it looks like."""
-    t = dr._lines(s)
-    t = re.sub(r"(?m)^(#{1,6})(?=[ \t]|$)", r"\\\1", t)
-    t = re.sub(r"(?m)^([=-]+)[ \t]*$", r"\\\1", t)
-    t = re.sub(r"(?m)^>", r"\\>", t)
-    if "![" not in t:
-        return t
-    t = re.sub(r"(%s)(?=\w)" % dr._PIC, r"\1 ", t)
-    return re.sub(r"(?<=\w)(%s)" % dr._PIC, r" \1", t)
+    return dr._escape(dr._lines(s), lists=False)
+
+
+def in_cell(s):
+    """Text as a paragraph of a table's cell: no line of its own, so a "-" or a ">" needs no escape."""
+    return dr._apart(dr._lines(s))
 
 
 def chosen(el):
@@ -545,15 +582,16 @@ def field_link(code):
     code = code.strip()
     if not re.match(r"(?i)HYPERLINK\b", code):
         return ""
-    href, place, local_ = "", "", False
+    href, place, after = "", "", ""
     for quoted, switch, bare in _QUOTED.findall(code[9:][:dr.TAG_MAX]):
         if switch:
-            local_ = switch.lower() == "l"
+            after = switch.lower()
             continue
-        if local_:
-            place, local_ = quoted or bare, False
-        elif not href:
+        if after == "l":
+            place = quoted or bare
+        elif after not in ("o", "t") and not href:         # (a tip's words, a window's name)
             href = quoted or bare
+        after = ""
     return href + ("#" + place if place and href and "#" not in href else "") if href else ""
 
 
@@ -562,7 +600,7 @@ class Word(object):
 
     def __init__(self, pkg):
         self.pkg, self.clock, self.part = pkg, pkg.clock, pkg.main
-        self.notes, self.label, self.hidden = [], {}, 0
+        self.notes, self.label, self.hidden, self.celled, self.carried = [], {}, 0, False, []
 
     def text(self):
         root = self.pkg.xml(self.part, BODY_BYTES)
@@ -601,7 +639,7 @@ class Word(object):
         return "[^%s]" % self.label[kind, nid]
 
     def note_defs(self):
-        roots, i = {}, 0
+        roots, i, lost = {}, 0, 0
         while i < len(self.notes):                         # (a note may call another)
             kind, nid = self.notes[i]
             i += 1
@@ -614,12 +652,16 @@ class Word(object):
                 got = dr._note_def(self.label[kind, nid], list(self.blocks(box[nid], 0)))
                 if got:
                     yield got
+            else:
+                lost += 1
         self.part = self.pkg.main
+        if lost:
+            self.clock.cut("notes whose text is not in the file", lost)
 
     # -- blocks
     def blocks(self, el, depth):
         """The paragraphs and tables inside `el`, one after another."""
-        if depth > dr.DEPTH:
+        if depth > dr.DEPTH - 30:                          # (what a paragraph's own runs and drawings take is left to them)
             text = para(dr._esc(dr._space("".join(t.text or "" for t in el.iter(W + "t")))))
             if text:
                 yield text
@@ -628,7 +670,8 @@ class Word(object):
             self.clock.tick()
             if ch.tag == W + "p":
                 after = []
-                text = para(self.inline(ch, after, depth))
+                text = self.inline(ch, after, depth)
+                text = in_cell(text) if self.celled else para(text)
                 if text:
                     yield text
                 for block in after:
@@ -671,13 +714,16 @@ class Word(object):
                 row += [""] * (self.span(val(own, "gridSpan"), 1) - 1)
             rows.append(row)
             width = max(width, len(row))
+        self.carried = []
         for row in rows:
             if width == 1:
                 for tc in row:
                     for block in self.blocks(tc, depth + 1) if tc is not None and tc != "" else ():
                         yield block
                 continue
+            was, self.celled = self.celled, True
             cells = [x if x == "" else "" if x is None else " ".join(self.blocks(x, depth + 1)) for x in row]
+            self.celled = was
             if any(x.strip() for x in cells):
                 yield row_line(cells)
 
@@ -693,22 +739,28 @@ class Word(object):
     # -- a paragraph
     def inline(self, el, after, depth):
         """A paragraph's text in order. What stands apart from its line - a text box, a chart - goes to `after`."""
-        out, fields, math = [], [], [False]
+        # `fields`: the open ones, each [its code, where its result begins, whether its code goes on, the paragraphs it has
+        # passed]; `coded`: how many are in their code; `linked`: where the last link was put
+        out, math, coded, linked = [], [False], [0], [-1]
+        fields, self.carried = [[code, 0, False, n + 1] for code, n in self.carried], []
 
-        def add(t):
-            if t and not any(f[2] for f in fields):        # (a field's code may hold other fields' results)
+        def add(t, link=False):
+            if t and not coded[0]:                         # (a field's code may hold other fields' results)
                 if math[0] and not t[:1].isspace() and t[:1] not in ".,;:!?)]":
                     out.append(" ")
                 math[0] = False
+                if link:
+                    linked[0] = len(out)
                 out.append(t)
 
         def linked_from(at, href):
-            text = "".join(out[at:])
-            if href and "](" not in text.replace("![", ""):
-                out[at:] = [dr._link(text, href)]
+            if href and linked[0] < at < len(out):         # (no link inside a link)
+                out[at:] = [dr._link("".join(out[at:]), href)]
+                linked[0] = at
 
         def walk(node, depth):
             if depth > dr.DEPTH:
+                add(dr._esc("".join(x.text or "" for x in node.iter(W + "t"))))
                 return
             for ch in node:
                 t = ch.tag
@@ -745,12 +797,15 @@ class Word(object):
                 elif t == W + "fldChar":
                     kind = ch.get(W + "fldCharType")
                     if kind == "begin":
-                        fields.append(["", len(out), True])
+                        fields.append(["", len(out), True, 0])
+                        coded[0] += 1
                         self.form(ch, fields, out)
                     elif kind == "separate" and fields:
-                        fields[-1][1:] = [len(out), False]
+                        coded[0] -= fields[-1][2]
+                        fields[-1][1:3] = [len(out), False]
                     elif kind == "end" and fields:
-                        code, at, _open = fields.pop()
+                        code, at, open_, _n = fields.pop()
+                        coded[0] -= open_
                         linked_from(at, field_link(code))
                 elif t == W + "instrText":
                     if fields and len(fields[-1][0]) < dr.TAG_MAX:
@@ -778,6 +833,11 @@ class Word(object):
                 else:
                     walk(ch, depth + 1)
         walk(el, depth)
+        for code, at, open_, n in reversed(fields):        # a link over several paragraphs: each has its words' address
+            href = "" if open_ or n >= LINK_PARAGRAPHS else field_link(code)
+            if href:
+                linked_from(at, href)
+                self.carried = [(code, n)]
         return "".join(out)
 
     @staticmethod
@@ -794,32 +854,34 @@ class Word(object):
 
     def drawing(self, el, add, after, depth):
         """A drawing's pictures where it stands; its text boxes, chart, diagram after the paragraph."""
-        rels, alt, ole = self.pkg.rels(self.part), "", el.find(OF + "OLEObject")
+        rels, ole = self.pkg.rels(self.part), el.find(OF + "OLEObject")
 
-        def walk(node, alt, depth):
+        def walk(node, alt, href, depth):
+            """`alt`, `href`: what the elements round this one say of its picture. What a child says is for those after it."""
             for x in node:
                 self.clock.tick()
                 if x.tag == MC + "AlternateContent":
                     x = chosen(x)
                     if x is not None and depth < dr.DEPTH:
-                        walk(x, alt, depth + 1)
+                        walk(x, alt, href, depth + 1)
                     continue
                 if x.tag == W + "txbxContent":
                     after.extend(self.blocks(x, depth + 1))
                     continue
                 if x.tag == WP + "docPr" or x.tag.endswith("}cNvPr"):
-                    alt = alt_of(x, alt)
+                    alt, href = alt_of(x, alt), clicked(self.pkg, self.part, x) or href
                 elif x.tag in (A + "blip", V + "imagedata"):
                     kind, name, ext = rels.get(x.get(R + "embed") or x.get(R + "id"), ("", "", True))
                     if name and not ext:
-                        add(dr._pic(alt, name))
+                        add(dr._link(dr._pic(alt, name), href), bool(href))
                 else:
                     after.extend(drawn(self.pkg, self.part, x))
                 if depth < dr.DEPTH:
-                    got = walk(x, alt, depth + 1)
-                    alt = got or alt
-            return alt
-        walk(el, alt, depth)
+                    own = x.tag.rpartition("}")[2] in ("pic", "wsp", "wgp", "grpSp", "graphicFrame", "shape", "group")
+                    got = walk(x, alt_of(x, alt) if x.tag == V + "shape" else alt, href, depth + 1)
+                    alt, href = (alt, href) if own else got
+            return alt, href
+        walk(el, "", "", depth)
         if ole is not None and not (ole.get("ProgID") or "").startswith("Equation"):
             add(" " + embedded(self.pkg, self.part, ole.get(R + "id"), ole.get("ProgID")))
 
@@ -830,49 +892,51 @@ class Deck(object):
     """A presentation: each slide its number and title as a heading, then its shapes in the file's order, then its notes."""
 
     def __init__(self, pkg):
-        self.pkg, self.clock, self.comments = pkg, pkg.clock, 0
+        self.pkg, self.clock, self.comments, self.hidden = pkg, pkg.clock, 0, 0
+        self.runs_link = False                             # whether the shape in hand has a link of its own words
 
     def text(self):
         pkg, out, said = self.pkg, [], []
         root = pkg.xml(pkg.main)
         rels = pkg.rels(pkg.main)
         ids = [x.get(R + "id") for x in root.iter(P + "sldId")] if root is not None else []
-        slides = [rels[i][1] for i in ids if i in rels and not rels[i][2]]
-        if not slides:
+        slides = [rels[i][1] if i in rels and not rels[i][2] else "" for i in ids]
+        if not any(slides):
             slides = sorted((n for n in pkg.zf.names if re.match(r"ppt/slides/slide\d+\.xml$", n)),
                             key=lambda n: dr._int(re.sub(r"\D", "", n)))     # (the list did not arrive)
         n = 0
         try:
             for n, part in enumerate(slides, 1):
-                out.extend(self.slide(n, part))
+                self.slide(n, part, out)
         except dr.Late:
-            said.append("the time ran out in slide %d: what comes after it is not read; --download has no time limit" % n)
+            said.append("the time ran out in slide %d: the rest of it and what comes after are not read; --download has no "
+                        "time limit" % n)
+        if self.hidden:
+            said.append("%d hidden shape(s) read with the others" % self.hidden)
         if self.comments:
             said.append("%d reviewer comment(s) left out" % self.comments)
         return "\n\n".join(x for x in out if x), dr._join(*said)
 
-    def slide(self, n, part):
-        root = self.pkg.xml(part)
+    def slide(self, n, part, out):
+        """A slide's blocks, added to `out` one by one: what came before the time ran out stands."""
+        root = self.pkg.xml(part) if part else None
         if root is None:
-            return [dr.slide_heading(n, ""), dr.state_marker("slide", dr.UNREAD, "%d" % n)]
-        self.part, title, shapes = part, None, []
+            out += [dr.slide_heading(n, ""), dr.state_marker("slide", dr.UNREAD, "%d" % n)]
+            return
+        self.part, title = part, None
         tree = root.find(P + "cSld/" + P + "spTree")
         for sp in root.iter(P + "sp"):
             if self.holder(sp) in ("title", "ctrTitle"):
                 got = " ".join(self.line(p, False) for p in sp.iter(A + "p"))
                 if 0 < len(got.strip()) <= dr.TITLE_CHARS:
-                    title = (sp, got)
+                    whole = " ".join(self.line(p) for p in sp.iter(A + "p"))
+                    title = (sp, whole if whole != got else dr._link(got, self.link(next(sp.iter(P + "cNvPr"), None))))
                 break                                      # (a whole paragraph as a title stands in its place)
-        head = [dr.slide_heading(n, title[1] if title else "")]
+        out.append(dr.slide_heading(n, title[1] if title else ""))
         if (root.get("show") or "") in ("0", "false"):
-            head.append(dr.state_marker("slide", dr.UNSEEN, "%d" % n))
-        try:
-            if tree is not None:
-                self.shapes(tree, title[0] if title else None, shapes, 0)
-        except dr.Late:
-            raise
-        finally:
-            head.extend(shapes)
+            out.append(dr.state_marker("slide", dr.UNSEEN, "%d" % n))
+        if tree is not None:
+            self.shapes(tree, title[0] if title else None, out, 0)
         for kind, target, ext in self.pkg.rels(part).values():
             if kind == "notesSlide" and not ext:
                 notes = self.pkg.xml(target)
@@ -881,11 +945,10 @@ class Deck(object):
                         if self.holder(sp) == "body" for p in sp.iter(A + "p")]
                 said = "\n".join(x for x in said if x.strip())
                 if said:
-                    head.append("notes: " + dr._lines(said))
+                    out.append("notes: " + dr._lines(said))
             elif kind == "comments" and not ext:           # (a thread of the new kind too)
                 box = self.pkg.xml(target)
                 self.comments += sum(1 for x in box.iter() if x.tag.endswith("}cm")) if box is not None else 0
-        return head
 
     @staticmethod
     def holder(sp):
@@ -894,10 +957,7 @@ class Deck(object):
         return "" if ph is None else ph.get("type") or "obj"
 
     def link(self, el):
-        """The address outside the file that an element's click opens, or ""."""
-        k = el.find(A + "hlinkClick") if el is not None else None
-        _kind, href, ext = self.pkg.rels(self.part).get(k.get(R + "id"), ("", "", False)) if k is not None else ("", "", 0)
-        return href if ext else ""
+        return clicked(self.pkg, self.part, el)
 
     def line(self, p, links=True):
         """A paragraph's text."""
@@ -907,6 +967,7 @@ class Deck(object):
             if k.tag in (A + "r", A + "fld"):
                 t = dr._esc("".join(x.text or "" for x in k.iter(A + "t"))).replace("\v", "\n")
                 href = self.link(k.find(A + "rPr")) if links else ""
+                self.runs_link = self.runs_link or bool(href)
                 if href and out and out[-1][1] == href:
                     out[-1][0] += t                        # (one link, its words in several runs)
                 else:
@@ -918,9 +979,12 @@ class Deck(object):
         return "".join(dr._link(t, href) if href else t for t, href in out)
 
     def shapes(self, group, title, out, depth):
-        """The blocks of a group's shapes, added to `out` one by one: what came before the time ran out stands."""
+        """The blocks of a group's shapes."""
         for sh in group:
             self.clock.tick()
+            about = next(sh.iter(P + "cNvPr"), None) if sh.tag != MC + "AlternateContent" else None
+            if about is not None and about.get("hidden") in ("1", "true"):
+                self.hidden += 1
             if sh.tag == P + "grpSp" and depth < dr.DEPTH:
                 self.shapes(sh, title, out, depth + 1)
             elif sh.tag == MC + "AlternateContent" and depth < dr.DEPTH:
@@ -938,10 +1002,11 @@ class Deck(object):
 
     def frame(self, sh, body):
         """A shape's paragraphs."""
+        self.runs_link = False
         got = [x for x in (para(self.line(p)) for p in body.iter(A + "p")) if x]
         href = self.link(next(sh.iter(P + "cNvPr"), None))
-        if href and len(got) == 1 and "](" not in got[0]:
-            got = [dr._link(got[0], href)]
+        if href and got and not self.runs_link:
+            got[0] = dr._link(got[0], href)                # (one address for all of the shape: at its first words)
         return got
 
     def picture(self, sh, out):
@@ -954,14 +1019,21 @@ class Deck(object):
     def graphic(self, sh, out):
         table = next(sh.iter(A + "tbl"), None)
         if table is not None:
-            rows = [["" if tc.get("hMerge") or tc.get("vMerge") else
-                     [para(self.line(p)) for p in tc.iter(A + "p")] for tc in tr.findall(A + "tc")]
-                    for tr in table.findall(A + "tr")]
-            if max([len(r) for r in rows] or [0]) == 1:    # a frame round a text keeps its lines
-                out.extend(x for r in rows for c in r for x in c if x)
-            else:
-                rows = [[" ".join(x for x in c if x) for c in r] for r in rows]
-                out.append("\n".join(row_line(r) for r in rows if any(r)))
+            trs, rows = table.findall(A + "tr"), []
+            alone = max([len(tr.findall(A + "tc")) for tr in trs] or [0]) == 1
+            try:
+                for tr in trs:
+                    cells = [[] if {tc.get("hMerge"), tc.get("vMerge")} & {"1", "true"} else
+                             [self.line(p) for p in tc.iter(A + "p")] for tc in tr.findall(A + "tc")]
+                    if alone:                              # a frame round a text keeps its lines
+                        out.extend(x for c in cells for x in map(para, c) if x)
+                        continue
+                    cells = [" ".join(x for x in map(in_cell, c) if x) for c in cells]
+                    if any(cells):
+                        rows.append(row_line(cells))
+            finally:                                       # (the time may run out in it)
+                if rows:
+                    out.append("\n".join(rows))
             return
         for x in sh.iter():
             if x.tag == P + "oleObj":
@@ -981,7 +1053,6 @@ _EMPTY_CELL = re.compile(rb'<c r="[A-Z]{1,3}[0-9]{1,7}"[^<>]{0,200}/>')
 _EMPTY_ROW = re.compile(rb'<row r="[0-9]{1,7}"[^<>]{0,400}(?:/>|></row>)')
 _ROWS_END = re.compile(rb"</(?:\w{1,32}:)?sheetData\s*>|<(?:\w{1,32}:)?sheetData\s*/>")
 _FORMULA_LINK = re.compile(r'(?i)^\s*HYPERLINK\(\s*"([^"]+)"\s*[,)]')
-THREADED = re.compile(r"(?s)^\[Threaded comment\].*?\n\s*(?=\w+:)")
 
 
 def local(name):
@@ -1022,10 +1093,11 @@ def place_of(ref):
 
 
 class Stream(object):
-    """A part read by expat as it unpacks, never held whole: `start`, `end` and, while `keep` is on, its text in `buf`."""
+    """A part read by expat as it unpacks, never held whole: `start`, `end` and, while `keep` is on, its text in `buf`.
+    `said`: what the note calls it."""
 
-    def __init__(self, pkg, name, cap):
-        self.pkg, self.name, self.cap, self.buf, self.rest = pkg, name, cap, [], b""
+    def __init__(self, pkg, name, cap, said=""):
+        self.pkg, self.name, self.cap, self.buf, self.rest, self.said = pkg, name, cap, [], b"", said or name
         p = self.p = expat.ParserCreate()
         p.buffer_text = True
         p.StartElementHandler, p.EndElementHandler = self.start, self.end
@@ -1069,8 +1141,8 @@ class Stream(object):
         finally:
             pieces.close()
         if why:
-            self.pkg.why.append("%s: %s" % (self.name, why))
-        return why
+            self.pkg.why.append("%s: %s" % (self.said, why))
+        return why or ("it does not unpack" if self.pkg.zf.name(self.name) in self.pkg.zf.bad else "")
 
 
 class Strings(Stream):
@@ -1106,8 +1178,8 @@ class Rows(Stream):
     """One sheet's rows as lines, given to `line` as each row ends: its cells as the sheet shows them, joined by " | ", the
     empty ones at its end left out, a row with no text passed over. A cell past WIDTH columns joins the row's last."""
 
-    def __init__(self, book, part, line, marks, links):
-        Stream.__init__(self, book.pkg, part, SHEET_XML)
+    def __init__(self, book, part, line, marks, links, said):
+        Stream.__init__(self, book.pkg, part, SHEET_XML, said)
         self.book, self.line, self.marks, self.links = book, line, marks, links
         self.at, self.col, self.hidden, self.wide, self.unkept = 0, 0, False, 0, 0
         self.cells, self.attrs, self.value, self.inline, self.formula, self.aside = None, None, None, None, "", 0
@@ -1239,16 +1311,23 @@ class Book(object):
         self.pkg, self.lost = pkg, lost
         self.out, self.said, self.labels, self.chars, self.late = [], [], 0, 0, False
         self.strings, self.formats, self.late_days = [], [], False
+        self.no_string, self.no_format = 0, 0          # cells whose string, whose format the file does not hold
 
     def string(self, v):
         try:
             return self.strings[int(v)]
         except (TypeError, ValueError, IndexError):
+            self.no_string += v is not None
             return ""
 
     def number(self, v, style):
         """A stored number as its cell's format shows it."""
-        show = self.formats[int(style)] if style and style.isdigit() and int(style) < len(self.formats) else None
+        show = None
+        if style and style.isdigit():
+            if int(style) < len(self.formats):
+                show = self.formats[int(style)]
+            else:
+                self.no_format += style != "0"
         if show is None and v.isdigit():
             return v
         try:
@@ -1288,9 +1367,8 @@ class Book(object):
                 kind, part, _ext = rels.get(el.get(R + "id"), ("", "", False))
                 if kind == "worksheet" or not kind:
                     sheets.append((el.get("name") or "", part, el.get("state") or "visible"))
-        part = pkg.near(pkg.main, "styles")
-        self.styles(part)
-        part = pkg.near(pkg.main, "sharedStrings")
+        self.styles(pkg.near(pkg.main, "styles", "xl/styles.xml"))
+        part = pkg.near(pkg.main, "sharedStrings", "xl/sharedStrings.xml")
         if part:
             strings = Strings(pkg, part)
             strings.run()
@@ -1302,6 +1380,11 @@ class Book(object):
                 self.sheet(*sheet)
         if self.late and len(self.late) > 1:
             self.said.append("%d sheet(s) after it not read" % (len(self.late) - 1))
+        for n, words in ((self.no_string, "%d cell(s) whose text the file does not hold, empty here"),
+                         (self.no_format, "the format of %d number(s) is not in the file: they stand as stored, a date as a "
+                                          "count of days")):
+            if n:
+                self.said.append(words % n)
         return "\n".join(x for x in self.out if x is not None), "; ".join(self.said)
 
     def in_order(self, sheets):
@@ -1350,12 +1433,15 @@ class Book(object):
             if self.chars > TEXT_CHARS:
                 raise dr._Full()
             out.append(text)
-        rows, comments = None, []
+        rows, comments, why = None, [], ""
+        if not self.pkg.zf.name(part):
+            out.append(dr.state_marker("sheet", dr.UNREAD, name))
+            return
         try:
             out.extend(self.boxes(part))
             marks, comments = self.comments(part)
-            rows = Rows(self, part, line, marks, self.links(part))
-            rows.run()
+            rows = Rows(self, part, line, marks, self.links(part), "sheet " + dr._named([name]))
+            why = rows.run()
         except dr.Late:
             self.late = [name]
             self.said.append("the time ran out in sheet %s at its row %d: what comes after it is not read; --download has "
@@ -1366,6 +1452,8 @@ class Book(object):
                 TEXT_CHARS >> 20, dr._named([name]), rows.at))
         if rows is None:
             return
+        if why and not self.lost:                          # (a cut workbook's sheet says what the cut took)
+            out.append(dr.state_marker("rows", dr.UNREAD, name, "%d-?" % (rows.at + (rows.cells is None))))
         for label, where, text in comments:
             place = "" if where not in rows.marks else "(%s%d) " % (dr.column_name(where[1]), where[0])
             out.append("[^%s]: %s%s" % (label, place, text))   # (a comment on an empty cell has no row to stand in)
@@ -1396,7 +1484,7 @@ class Book(object):
                 text = "\n".join("".join(t.text or "" for t in p.iter(A + "t")) for p in el.iter(A + "p"))
                 if text.strip():
                     self.chars += len(text)
-                    yield dr._lines(text).replace("|", "\\|")
+                    yield "\n".join(no_heading(x) for x in dr._lines(text).replace("|", "\\|").split("\n"))
 
     def comments(self, part):
         """A sheet's comments: ({(row, column): "[^n]"}, [(n, (row, column), text)]). A thread of comments is a part of its

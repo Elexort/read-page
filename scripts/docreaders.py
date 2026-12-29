@@ -175,12 +175,13 @@ def slide_heading(n, title):
     return "## Slide %d%s" % (n, ": " + title if title else "")
 
 
-def read(path, kind, until=None, finish=None, pictures=None):
+def read(path, kind, until=None, finish=None, pictures=None, lost=None):
     """(markdown, note) of an EPUB, an OpenDocument file (ODT, ODS, ODP) or an RTF file; ("", why)
     when it gives no text. A part or an element that breaks loses that part, and the note names it;
     a reader that breaks as a whole leaves the document's plain text (its words in order, no
     tables), and says so. `pictures`: a folder an RTF's pictures are written to (rtf_md). KIND "ods+cut":
-    the copy of an archive cut in its content.xml, whose break is the cut (odt_md names what it lost)."""
+    the copy of an archive cut in its content.xml, whose break is the cut (odt_md names what it lost). `lost`: a
+    file that says what a cut workbook lost (officexml.read())."""
     kind, _plus, how = kind.partition("+")
     try:
         if kind == "epub":
@@ -188,7 +189,7 @@ def read(path, kind, until=None, finish=None, pictures=None):
         if kind in ("odt", "ods", "odp"):
             return odt_md(path, until, finish, cut=how == "cut")
         if kind in ("docx", "pptx", "xlsx"):
-            return _beside("officexml").read(path, kind, until, finish, pictures)
+            return _beside("officexml").read(path, kind, until, finish, lost)
         if kind == "rtf":
             with open(path, "rb") as fh:            # read(n) sets n bytes aside first: no more than the file has
                 data = fh.read(min(os.fstat(fh.fileno()).st_size, RTF_BYTES) + 1)
@@ -310,14 +311,20 @@ def _para(s):
     return _escape(_lines(s))
 
 
-def _escape(t):
+def _escape(t, lists=True):
+    """`lists`: a list's sign its author typed is escaped too."""
     if not t:
         return ""
     t = re.sub(r"(?m)^(#{1,6})(?=[ \t]|$)", r"\\\1", t)
-    t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
-    t = re.sub(r"(?m)^(\d{1,9})([.)])(?=[ \t])", r"\1\\\2", t)
+    if lists:
+        t = re.sub(r"(?m)^([-+*])(?=[ \t])", r"\\\1", t)
+        t = re.sub(r"(?m)^(\d{1,9})([.)])(?=[ \t])", r"\1\\\2", t)
     t = re.sub(r"(?m)^([=-]+)[ \t]*$", r"\\\1", t)
-    t = re.sub(r"(?m)^>", r"\\>", t)
+    return _apart(re.sub(r"(?m)^>", r"\\>", t))
+
+
+def _apart(t):
+    """A picture kept apart from the words around it."""
     if "![" not in t:
         return t
     t = re.sub(r"(%s)(?=\w)" % _PIC, r"\1 ", t)
@@ -4014,23 +4021,23 @@ def _limit_memory(nbytes):
 
 
 def main(argv):
-    """python docreaders.py KIND PATH [UNTIL [KILL [PICTURES]]]: one document (KIND: epub, odt, ods, odp,
-    rtf; "ods+cut" and the like: the copy of an archive cut in its content.xml, read()), as JSON on stdout
+    """python docreaders.py KIND PATH [UNTIL [KILL [PICTURES [LOST]]]]: one document (KIND: epub, odt, ods, odp,
+    rtf, docx, pptx, xlsx; "ods+cut" and the like: the copy of an archive cut in its content.xml, read()), as JSON on stdout
     ({"md", "note", "limit"}: limit, whether its memory is held - false where
     the OS holds none, or where holding it failed, which readpage's trace then says).
     UNTIL is when the reading stops (a time.time(); 0: no limit), KILL when readpage.py kills this
     process: what was read is written by the middle of the two. PICTURES: the folder an RTF's
-    pictures are written to."""
+    pictures are written to. LOST: the file that says what a cut workbook lost."""
     kind, path = argv[0], argv[1]
     until = float(argv[2]) if len(argv) > 2 and float(argv[2]) > 0 else None
     kill = float(argv[3]) if len(argv) > 3 and float(argv[3]) > 0 else None
-    pictures = argv[4] if len(argv) > 4 and argv[4] else None
+    pictures, lost = [argv[n] if len(argv) > n and argv[n] else None for n in (4, 5)]
     finish = until + (kill - until) / 2 if until is not None and kill is not None and kill > until else None
     limited = _limit_memory(MEMORY)
     slow = os.environ.get("READ_PAGE_TEST_DOC_SLEEP")          # the test suites' stand-in for a slow document
     if slow:
         time.sleep(float(slow))
-    md, note = read(path, kind, until, finish, pictures)
+    md, note = read(path, kind, until, finish, pictures, lost)
     sys.stdout.buffer.write(json.dumps({"md": md, "note": note, "limit": bool(limited)},
                                        ensure_ascii=False).encode("utf-8", "replace"))
     sys.stdout.buffer.flush()

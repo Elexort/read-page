@@ -1,5 +1,5 @@
 """answer.split_long_lines(), old against new, on the saved pages: their text by trafilatura and by html2text, which keep
-tables and long lines. python -X utf8 long_rows.py OLD DIR...   (OLD: a git revision). Prints every line cut otherwise."""
+tables and long lines. python -X utf8 long_rows.py OLD DIR...   (OLD: a git revision). Prints the rows that go on."""
 import concurrent.futures as cf
 import os
 import sys
@@ -30,10 +30,11 @@ def one(job):
         except Exception:                                     # noqa: BLE001
             continue
         long_ = [ln for ln in text.split("\n") if answer._too_long(ln)]
-        for ln in long_:
-            a, b = OLD.split_long_lines(ln), answer.split_long_lines(ln)
-            if a != b:
-                out.append((path, name, len(ln), ln.count(" | "), b.count("\n") - a.count("\n"), ln[:160]))
+        rest = [x for x in answer.split_long_lines(text).split("\n") if x.startswith("[row · goes on")]
+        was = OLD.split_long_lines(text).split("\n")
+        if rest:
+            more = answer.split_long_lines(text).count("\n") + 1 - len(was)
+            out.append((path, name, len(rest), 0, more, " ## ".join(x[:110] for x in rest[:4])))
         out.append((path, name, len(long_)))
     return out
 

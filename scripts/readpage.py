@@ -6186,7 +6186,7 @@ def office_doc(path, sub, broke, workdir):
             debuglog.exc("office: what the cut took", e)
             lost = None
     try:
-        return own_doc(path, sub, lost)
+        return own_doc(path, sub, lost=lost)
     finally:
         if lost:
             with contextlib.suppress(OSError):
@@ -7097,9 +7097,10 @@ def ocr_pages(paths):
 _DOCS = {"spent": 0.0}             # the read's converter clock for these documents
 
 
-def own_doc(path, kind, pictures=None):
-    """An EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
-    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there)."""
+def own_doc(path, kind, pictures=None, lost=None):
+    """An office file, an EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
+    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there). `lost`: a file that says
+    what a cut workbook lost (office_doc())."""
     unlimited = budget.unlimited()
     left = CONVERTER_TIMEOUT - _DOCS["spent"]
     if not unlimited and left < 0.2:
@@ -7113,7 +7114,7 @@ def own_doc(path, kind, pictures=None):
     # process is the cost (0.1 s on Windows, measured 2026-11-21: 0.01 s less than -E -B)
     cmd = [sys.executable, "-I", "-S", "-B", "-X", "utf8",
            os.path.join(os.path.dirname(os.path.abspath(__file__)), "docreaders.py"),
-           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures] if pictures else [])
+           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures or "", lost or ""] if pictures or lost else [])
     rc, so, se = run(cmd, timeout=secs)
     dt = now() - t0
     _DOCS["spent"] += dt
@@ -8886,6 +8887,29 @@ def _by_headers(path, workdir, state):
     return dest
 
 
+def _mend(path, workdir, state):
+    """An office file one of whose members did not unpack: state["broke"] says which, for the answer's status and advice.
+    The copy's path where the file is to be read again - no member unpacks where its table of contents says
+    (_by_headers()) -, None where what was read stands."""
+    if state["broke"]:
+        return None
+    dest = os.path.join(workdir, "_mended-%s.zip" % hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
+    try:
+        info = zip_mend(path, dest, zip_until())
+    except Exception as e:                                    # noqa: BLE001
+        debuglog.exc("zip: mend", e)
+        return None
+    if not info["broken"]:
+        return None
+    again = None if info["whole"] else _by_headers(path, workdir, state)
+    if again:
+        return again
+    info["reason"], info["path"] = zip_reason(info), dest if info["whole"] else ""
+    state["broke"] = info
+    trace("zip.mend", members=info["members"], whole=len(info["whole"]), broken=len(info["broken"]))
+    return None
+
+
 def _doc_text(path, kind, c, workdir, alternate, name, state):
     """doc_text() of an archive that opens; state["broke"] is what was wrong with it, and an office
     file whose members do not all unpack sets it (zip_mend)."""
@@ -8894,7 +8918,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
     secs = budget.cap(CONVERTER_TIMEOUT, floor=1.0)
     if sub in OFFICE:
         md, note = office_doc(path, sub, state["broke"], workdir)
-        again = _by_headers(path, workdir, state) if not md.strip() and "could not be unpacked" in note else None
+        again = _mend(path, workdir, state) if "could not be unpacked" in note else None
         if again:
             md, note = office_doc(again, sub, state["broke"], workdir)
         if md.strip():

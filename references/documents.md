@@ -125,6 +125,8 @@ are tried; `--setup` installs neither.
   `lim_(n→∞) a_n`.
 - **PPTX**: `## Slide N: its title`, then its shapes' text (not the slide's number), its groups and tables, its pictures where the slide has them, and
   `notes: ` with the speaker notes.
+- **What the file names and does not hold**, or what is broken in it, is marked in its place: `[slide · not read · 3]`,
+  `[sheet · not read · Data]`, `[rows · not read · 55-? · Data]`.
 - **XLSX**: each sheet `## its name`, then its rows, a row's cells joined by ` | `, its trailing empty cells and empty
   rows left out. A number is as its cell shows it (`3.3%`, `1,234.50`, `(12)`), a date as `2021-01-31`, a time as `18:00`; under a
   format of an uncommon shape (fractions, conditions of its own) it is the stored number. A cell's comment is a
@@ -177,12 +179,13 @@ document's own text is escaped for Markdown.
 |---|---|
 | one part of an archive, unpacked | 32 MB |
 | a spreadsheet's `content.xml` | 512 MB, read as it unpacks, a row at a time; an XLSX's sheet 1 GB, its strings 256 MB |
-| a text's or a presentation's `content.xml` | 32 MB; a DOCX's `document.xml`, a PPTX's slide 64 MB |
+| a text's or a presentation's `content.xml`, a PPTX's slide | 32 MB; a DOCX's `document.xml` 64 MB |
 | an archive, all its parts | 128 MB |
 | an RTF | 128 MB; its pictures 1 000, 32 MB each, 128 MB in all |
 | one table's grid | 250 000 cells, spans and repeats included; a text's table 20 000 rows |
 | all of a document's tables | 1 000 000 cells |
-| a sheet (ODS, XLSX) | 2 000 000 cells it stores, a workbook 4 000 000; what repeats copy, 250 000 a sheet and 1 000 000 a workbook |
+| the text of an XLSX | 128 MB |
+| an ODS sheet | 2 000 000 cells it stores, a workbook 4 000 000; what repeats copy, 250 000 a sheet and 1 000 000 a workbook |
 | a row | 1 024 columns: the cells past it are joined to its last |
 | the text of a table's cells | 32 MB a table, 128 MB a document, a repeated cell counted as often as it repeats |
 | a tag | 8 KB |

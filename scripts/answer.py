@@ -17,7 +17,6 @@ the lines in the same ratio (limits), at least CHARS_MIN, at which the longest l
 """
 import bisect
 import datetime
-import itertools
 import os
 import pathlib
 import re
@@ -304,6 +303,27 @@ def _row_pieces(line):
         yield head + line[at:]
 
 
+_CODE_SPAN = re.compile(r"`{1,3}[^`]*`{1,3}")
+
+
+def _has_cells(line):
+    """Whether a " | " stands in the line outside its code (`ls | wc -l`)."""
+    return _CELL_END.search(_CODE_SPAN.sub("`", line) if "`" in line else line, 1) is not None
+
+
+def _is_row(lines, i):
+    """Whether line i is a table's row: it has cells, and so has the line before it or after it (a blank one passed over).
+    A paragraph with a "|" of its own stands among lines that have none."""
+    if not _has_cells(lines[i]):
+        return False
+    for step in (-1, 1):
+        k = i + step
+        k += step if 0 <= k < len(lines) and not lines[k].strip() else 0
+        if 0 <= k < len(lines) and _has_cells(lines[k]):
+            return True
+    return False
+
+
 def split_long_lines(text):
     """Lines longer than LINE_CHARS (or LINE_BYTES) become several; nothing is dropped.
 
@@ -314,14 +334,14 @@ def split_long_lines(text):
     A table's row is cut between its cells, and its next line says which column it goes on from: cut
     inside a cell, the rest read as a row of its own, its values under the wrong columns.
     """
-    out, fence = [], False
-    for line in (text or "").split("\n"):
+    out, fence, lines = [], False, (text or "").split("\n")
+    for i, line in enumerate(lines):
         if line.lstrip().startswith(("```", "~~~")):
             fence = not fence
         if not _too_long(line):
             out.append(line)
             continue
-        if not fence and len(list(itertools.islice(_CELL_END.finditer(line, 1), 3))) == 3:
+        if not fence and _is_row(lines, i):
             out.extend(_row_pieces(line))
             continue
         while _too_long(line):
