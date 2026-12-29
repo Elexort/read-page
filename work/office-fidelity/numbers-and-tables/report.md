@@ -24,7 +24,8 @@ Branch `numbers-and-tables`, `dev` merged in. All four parts are done. Questions
 | Papers' rows whole (889) | 652, 73 % | 664, 75 % |
 | Printed tables' rows whole (250) | 248, 99 % | 248, 99 % |
 | CPU of the tables' step on those 82 PDFs | 771 s | 767 s |
-| Whole read, fastest of 4: x5, p4 | 5.6 s, 9.8 s | 5.8 s, 10.1 s |
+| Whole read of x5, two rounds of 4: the fastest | 5.6 s, 5.6 s | 5.8 s, 6.0 s (+3 %, +7 %) |
+| The same of p4 | 9.8 s, 10.3 s | 10.1 s, 10.4 s (+3 %, +2 %) |
 | 222 office, ODF, RTF and EPUB files, CPU | 50.0 s | 49.1 s |
 
 - x5: Table III's rows whole in the first read's `content.md`, Tables I and II two correct tables.
@@ -36,7 +37,14 @@ Branch `numbers-and-tables`, `dev` merged in. All four parts are done. Questions
 - `--setup` in an empty folder, removed since. Windows: ends well, 4 of 4 engines answer, a DOCX, an XLSX and a PPTX are read by it. WSL Debian: the
   same, and a PDF. The gain is small: **1.2 MB of download, 6 MB on disk, no time that can be measured** (the package step took 1,996 s against
   1,969 s, both run at once on a slow network). The sizes that README and `ownenv` name stay true.
-- Suites on the merged version, lint: SUITES
+- Suites on the merged version: docreaders 177, office 94, contract 309, fixes 228, environment 304, setup_audit 40, mcp_smoke 44,
+  blocks 149, images 56, security 123, statuses 129, cjk 233, props 85, sources 110, deadline 22: no failure. The lint is clean; the leak
+  scan of `dev..HEAD` found nothing.
+- **`tests/formats.py` is not green**: 221 ok and 1 failed, then 220 and 2, on the final code. No check of this work fails. The two:
+  how much slower the slower cores are (`hostmem.core_speed()`, a file not touched here), and the 300,000-row workbook at a deadline of 2 s
+  (empty in the suite, twice). Both passed in other runs of this branch. The workbook run by itself, 7 times on each code, was read in all 14;
+  its reader takes the same CPU, 1.8-1.9 s, in both. Other workers loaded the computer all the while; the old code's whole suite was not run beside
+  it, so run this suite once more on a quiet computer.
 
 ## Review
 
@@ -57,8 +65,6 @@ powers (`2^(2^3)` comes as `2^23`), rare.
 - Not looked at: Word's `w:position`, an Excel cell raised as a whole, a CSS class of an EPUB, `--alternate`'s Markdown.
 - `siteapi.py` has a `^` rule of its own for PubMed's `<sup>` (debt): it goes when web pages take `docreaders.raised()`.
 - `docs/sites.md`, the row of the BIS workbook, still expects `document (openpyxl)`: no longer possible.
-- `tests/formats.py`: two checks failed once each under the load of other workers and passed in the other runs: the slower cores' speed,
-  and the 300,000-row workbook at a deadline of 2 s.
 
 ## Lines proposed
 
