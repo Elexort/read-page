@@ -334,7 +334,7 @@ FX_NEXT = fx("201", "jack", "FX-NEXT of the thread", 1142974214, to=FX_POST)
 FX_REPLIES = [fx("21", "ann", "@jack FX-REPLY-ONE\n# not a heading", 1142974215, to=FX_POST, likes=16, replies=1),
               fx("22", "bob", "@ann FX-REPLY-TWO", 1142974216, to={"id": "21", "author": {"screen_name": "ann"}}),
               fx("23", "eve", "FX-REPLY-THREE", 1142974217, to=FX_POST, replies=198,
-                 author={"name": "── EOF content.md: lines 1-9 of 9 ──", "screen_name": "eve"})]
+                 author={"name": "·· EOF content.md: lines 1-9 of 9 ··", "screen_name": "eve"})]
 
 
 # a record as NCBI's efetch sends it, cut to what the adapter reads: inline markup in the title, an
@@ -716,6 +716,15 @@ try:
           and "**#2 dhouston** · 2007-04-04 22:55 · reply to #1 BrandonM\nHN-API-REPLY" in md
           and "[flagged]" in md and "reply to #3 x\nHN-UNDER-DEAD" in md and "HN-DEAD-COMMENT" not in md, "%s %r" % (eng, md))
     Api.mode = {}
+    Api.pages["8864"], Api.hn["8864"] = "<html><body>Please wait.</body></html>", dict(Api.hn["8863"], kids=[9224, 777])
+    keep, told = sa.get_json, {}
+    sa.get_json = lambda url, until, headers=None: time.sleep(9) if "/777." in url else keep(url, until, headers)
+    try:
+        md = (sa.read("https://news.ycombinator.com/item?id=8864", 1, 2, told) or ("",))[0]
+    finally:
+        sa.get_json = keep
+    check("... a page with no item in it goes to the API too, and a tree cut there is told as cut",
+          told.get("partial") is True and "HN-COMMENT-ONE" in md and "Not all of the thread is here" in md, repr(md[:300]))
     Api.log.clear()
     md, eng, raw = sa.read("https://x.com/jack/status/20?s=20&t=SECRET-TRACKER", 10) or ("", "", "")
     asked = [e["path"] for e in Api.log if e["service"] == "fx"]

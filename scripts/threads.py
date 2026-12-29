@@ -41,11 +41,11 @@ def when(ts):
 def name(s):
     """A person's name on one line, with no Markdown of its own and no mark that parts a line's fields: it may be any
     text at all. One in the shape of the answer's own lines would have the message's line blanked, date and all."""
-    s = re.sub(r"[\s\x00-\x1f\x7f\u2028\u2029]+", " ", str(s or "")).strip()
+    s = re.sub(r"[\s\x00-\x1f\x7f\u2028\u2029]+", " ", str(s or "")).strip().replace("·", "-")
     if answer.frame_lines(s):
         return IMITATES
     s = s if len(s) <= NAME_CHARS else s[:NAME_CHARS - 1].rstrip() + "…"
-    return re.sub(r"([\\*`\[\]])", r"\\\1", s.replace("·", "-")) or "?"
+    return re.sub(r"([\\*`\[\]])", r"\\\1", s) or "?"
 
 
 def own(text):

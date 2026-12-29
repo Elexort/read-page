@@ -319,10 +319,10 @@ def _hn_page(iid, asked, deadline):
                 return None                                    # read() has answered with so_far()
     if b"</html>" not in b"".join(parts[-8:])[-200:]:
         raise ValueError("the page broke off")                 # a closed connection is no error to read1()
-    deadline.whole = True
     story, comments = _hn_parse(b"".join(parts).decode("utf-8", "replace"), iid)
     if not story or story["total"] and not comments:
         raise ValueError("no item in the page")
+    deadline.whole = True
     return _hn_text(story, comments, asked)
 
 
@@ -442,7 +442,7 @@ def _hn_items(iid, asked, deadline):
                  "score": str(item.get("score") or ""), "by": item.get("by") or "", "at": at(item),
                  "total": int(item.get("descendants") or 0), "text": item.get("text") or "", "on": "", "on_title": "",
                  "to": str(item.get("parent") or ""),
-                 "options": [[have[k].get("text"), have[k].get("score")] for k in item.get("parts") or [] if have.get(k)]}
+                 "options": [[have[k].get("text"), have[k].get("score")] for k in item.get("parts") or [] if (have.get(k) or {}).get("text")]}
         return _hn_text(story, comments, asked, cut)
 
     def work():
@@ -465,7 +465,7 @@ def _hn_items(iid, asked, deadline):
                 queue.extend((c or {}).get("kids") or [])
                 busy[0] -= 1
 
-    deadline.begun(lambda: made(not deadline.whole))
+    deadline.begun(lambda: made(deadline.cut or not deadline.whole))
     workers = [threading.Thread(target=work, daemon=True) for _ in range(HN_WORKERS)]
     for t in workers:
         t.start()
