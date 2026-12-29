@@ -395,7 +395,18 @@ def number_format(code, late=False):
 
 def words(el):
     """The text of a DrawingML element."""
-    return " ".join("".join(t.text or "" for t in p.iter(A + "t")) for p in el.iter(A + "p")) if el is not None else ""
+    def said(p):
+        for r in p.iter():
+            if r.tag in (A + "r", A + "fld"):
+                t = "".join(x.text or "" for x in r.iter(A + "t"))
+                yield dr.up(t) if raises(r) else t
+    return " ".join("".join(said(p)) for p in el.iter(A + "p")) if el is not None else ""
+
+
+def raises(run):
+    """Whether a DrawingML run is raised: its shift from the line, in thousandths of its size or as "30%"."""
+    look = run.find(A + "rPr")
+    return look is not None and dr._int((look.get("baseline") or "0").split("%")[0].split(".")[0]) > 0
 
 
 def points(el, late=False):
@@ -638,15 +649,26 @@ class Styles(object):
     """What Word's paragraph styles say of a paragraph: its level in the outline, its list."""
 
     def __init__(self, root):
-        self.own, self.default, self.lists, self.known = {}, None, {}, {}
+        self.own, self.default, self.lists, self.known, self.looks = {}, None, {}, {}, {}
         for s in root.iter(W + "style") if root is not None else ():
             sid, kind, ppr = s.get(W + "styleId"), s.get(W + "type"), s.find(W + "pPr")
             if kind == "paragraph":
                 self.own[sid] = (ppr, (val(s, "name") or "").lower(), val(s, "basedOn"))
                 if s.get(W + "default") in ("1", "true"):
                     self.default = sid
+            elif kind == "character":
+                self.looks[sid] = (val(s.find(W + "rPr"), "vertAlign"), val(s, "basedOn"))
             elif kind == "numbering" and ppr is not None:
                 self.lists[sid] = val(ppr.find(W + "numPr"), "numId")
+
+    def raised(self, rpr):
+        """Whether a run's own look, or its style's, raises it."""
+        look, sid = val(rpr, "vertAlign"), val(rpr, "rStyle")
+        for _ in range(20):
+            if look or sid not in self.looks:
+                break
+            look, sid = self.looks[sid]
+        return look == "superscript"
 
     def style(self, sid):
         """(level in the outline 1-9 or 0, list's id or None, level in the list or None, what else says that level: the
@@ -1021,8 +1043,9 @@ class Word(object):
     def inline(self, el, after, depth):
         """A paragraph's text in order. What stands apart from its line - a text box, a chart - goes to `after`."""
         # `fields`: the open ones, each [its code, where its result begins, whether its code goes on, the paragraphs it has
-        # passed, whether it has an end]; `coded`: how many are in their code; `linked`: where the last link was put
-        out, math, coded, linked = [], [False], [0], [-1]
+        # passed, whether it has an end]; `coded`: how many are in their code; `linked`: where the last link was put;
+        # `high`: whether the run is raised
+        out, math, coded, linked, high = [], [False], [0], [-1], [False]
         fields, self.carried = [[code, 0, False, n + 1, True] for code, n in self.carried], []
 
         def add(t, link=False):
@@ -1063,7 +1086,7 @@ class Word(object):
                 t = ch.tag
                 self.clock.tick()
                 if t == W + "t":
-                    add(dr._esc(ch.text or ""))
+                    add(dr.up(dr._esc(ch.text or "")) if high[0] else dr._esc(ch.text or ""))
                 elif t in _GONE:
                     if t == W + "del" or t == W + "moveFrom":  # (a field's end may be all that was deleted)
                         for x in ch.iter(W + "fldChar"):
@@ -1074,15 +1097,18 @@ class Word(object):
                         self.hidden += sum(len((x.text or "").split()) for x in ch.iter(W + "t"))
                         if ch.find(W + "fldChar") is None:
                             continue
+                    was, high[0] = high[0], pr is not None and self.styles.raised(pr)
                     walk(ch, depth + 1)
+                    high[0] = was
                 elif t in (W + "tab", W + "ptab"):
                     add("\t")
                 elif t in (W + "br", W + "cr"):
                     add("\n")
                 elif t == W + "noBreakHyphen":
-                    add("\u2011")
+                    add(dr.up("\u2011") if high[0] else "\u2011")
                 elif t == W + "sym":
-                    add(dr._esc(dr.symbol(ch.get(W + "font"), dr._int("0x" + (ch.get(W + "char") or "0"), 0, 16))))
+                    sign = dr._esc(dr.symbol(ch.get(W + "font"), dr._int("0x" + (ch.get(W + "char") or "0"), 0, 16)))
+                    add(dr.up(sign) if high[0] else sign)
                 elif t in (W + "footnoteReference", W + "endnoteReference"):
                     add(self.note(t[len(W):-len("Reference")], ch.get(W + "id")))
                 elif t in (dr.M_NS + "oMath", dr.M_NS + "oMathPara"):
@@ -1268,6 +1294,8 @@ class Deck(object):
             self.clock.tick()
             if k.tag in (A + "r", A + "fld"):
                 t = dr._esc("".join(x.text or "" for x in k.iter(A + "t"))).replace("\v", "\n")
+                if raises(k):
+                    t = dr.up(t)
                 href = self.link(k.find(A + "rPr")) if links else ""
                 self.runs_link = self.runs_link or bool(href)
                 if href and out and out[-1][1] == href:
@@ -1547,7 +1575,7 @@ class Strings(Stream):
 
     def __init__(self, pkg, name):
         Stream.__init__(self, pkg, name, SHARED_BYTES)
-        self.out, self.one, self.aside = [], None, 0
+        self.out, self.one, self.aside, self.high = [], None, 0, False
 
     def start(self, tag, attrs):
         n = local(tag)
@@ -1555,7 +1583,11 @@ class Strings(Stream):
             if not self.aside and self.one is not None:
                 self.keep()
         elif n == "si":
-            self.one = []
+            self.one, self.high = [], False
+        elif n == "r":
+            self.high = False
+        elif n == "vertAlign":
+            self.high = attrs.get("val") == "superscript"
         elif n == "rPh":
             self.aside += 1
 
@@ -1563,7 +1595,7 @@ class Strings(Stream):
         n = local(tag)
         if n == "t":
             if not self.aside and self.one is not None:
-                self.one.append(self.kept())
+                self.one.append(dr.up(self.kept()) if self.high else self.kept())
         elif n == "si":
             self.out.append(unhex("".join(self.one or ())))
             self.one = None
@@ -1580,7 +1612,7 @@ class Rows(Stream):
         self.book, self.line, self.marks, self.links = book, line, marks, links
         self.at, self.col, self.hidden, self.wide, self.unkept = 0, 0, False, 0, 0
         self.cells, self.attrs, self.value, self.inline, self.formula, self.aside = None, None, None, None, "", 0
-        self.hid_columns, self.filled, self.whole = [], set(), False      # `whole`: its last row was read
+        self.hid_columns, self.filled, self.whole, self.high = [], set(), False, False      # `whole`: its last row was read
 
     def lighter(self, chunk):
         """Without the empty cells and rows, at C's speed: a sheet of 31 000 cells had 85 MB of them, 45 s of parsing."""
@@ -1605,7 +1637,11 @@ class Rows(Stream):
             self.hidden = attrs.get("hidden") in ("1", "true")
             self.cells, self.col = {}, 0
         elif n == "is":
-            self.inline = []
+            self.inline, self.high = [], False
+        elif n == "r":
+            self.high = False
+        elif n == "vertAlign":
+            self.high = attrs.get("val") == "superscript"
         elif n == "t":
             if self.inline is not None and not self.aside:
                 self.keep()
@@ -1633,7 +1669,7 @@ class Rows(Stream):
             self.whole = True
         elif n == "t":
             if self.inline is not None and not self.aside:
-                self.inline.append(self.kept())
+                self.inline.append(dr.up(self.kept()) if self.high else self.kept())
         elif n == "rPh":
             self.aside -= 1
 

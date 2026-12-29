@@ -38,15 +38,41 @@ A PDF that is not whole: `pdf_broke()`, `pdf_advice()`. One cut in transit is no
 (`tables_note()`). No other pool is counted: a second heavy one needs one count with it. A table is built in
 `pdftables.page_tables()`: the model gives its box and grid, PyMuPDF its words.
 
+A caption mends what the model takes wrongly (`pdftables.captioned()`): a table it saw as a part of the chart under it, or
+not at all, is found by its caption and the rulings with the same ends; a box with a caption inside it is two tables. The
+grid of such a box comes from the model's own part for grids (`model_grid()`), reached inside pymupdf.layout 1.28: when
+that pin moves, `tests/formats.py` fails if the part is no longer there (under a Python that has pymupdf4llm: CI's has
+not). A table without rulings is not looked for.
+
 ### Judging a change of the tables
 
 - The corpus: 94 tables of 9 arXiv papers whose cells are known from their HTML on ar5iv (889 rows), and 17 tables
   printed to PDF from HTML (250 rows). No script in `tools/` scores it.
-- The score: the rows that come out as a table row with each cell its own, with no time limit (`--download`). It stands
-  at 74 % of the papers' rows and 100 % of the printed ones.
+- The score: the rows that come out as a table row with each cell its own, with no time limit (`--download`), a raised
+  figure's `^` left out of the comparison. It stands at 75 % of the papers' rows and 99 % of the printed ones.
 - Count the words lost or added too, against PyMuPDF's text (`READ_PAGE_SKIP=tables`), and the captions kept.
 - Not the rows whose cells stand in order on one line: a method that glues words together scores high on that.
 - The other methods tried and their scores: the comment above `PDF_TABLES_SECONDS`.
+
+## Raised figures
+
+10⁶ read as text is 106. A figure that a file raises gets `^` where it would join a number (`10^6`) or stands after a word
+as a note's number (`England^1`), and none where a line is usually written without (`km2`, `1st`, `x2`).
+
+- The rule is one function, `docreaders.raised()`. A reader marks what the file raises with `docreaders.up()`, and
+  `docreaders.read()` settles the marks once the text is whole, for the rule looks at what stands on both sides. A new
+  reader does the same; a web page's `<sup>` does not go through it yet.
+- A PDF says it only by its look: MuPDF's flag on a span, taken where the span is also smaller than its line
+  (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. In six arXiv papers no
+  power of a number that ar5iv's HTML has is missed; what the PDFs have beside them are the axes of figures. The page's text and its look are walked line by line together
+  (`write_raised()`): the digits alone stand in many places.
+- Not looked at: a Word run raised by `w:position`, an Excel cell whose whole font is raised, a CSS class of an EPUB,
+  a `<sup>` inside code, and `--alternate`, whose Markdown is pymupdf4llm's own.
+
+## A NUL in a text
+
+A PDF's glyph with no letter (TeX's large signs) comes from PyMuPDF as NUL, and grep takes a file with one for a binary
+one. `doc_text()` takes them out for every kind of document.
 
 ## A PDF read window by window: turned down
 
