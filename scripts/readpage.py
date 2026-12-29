@@ -9536,6 +9536,25 @@ SIGNIN_COPY = "reached a sign-in page: "        # how reader_text_why's reason f
 _LINK_TEXT = re.compile(r"!?\[[^\[\]\n]*\]\x00")          # a link or a picture whose address became a \x00
 
 
+def without_links(text):
+    """A Markdown text without its links and pictures, their words included: a menu is made of them."""
+    own = _LINK_ADDRESS.sub("]\x00", text or "")
+    return _LINK_TEXT.sub(" ", _LINK_TEXT.sub("", own))               # twice: a picture that is a link
+
+
+def signin_heading(own):
+    """The heading of sign-in words that a text (without_links) begins with, next to nothing above it, or ""."""
+    above = 0
+    for line in own.split("\n"):
+        h = answer.heading_of(line)
+        if h and _LOGIN_HINT_WORDS.search(fold(h[1])):
+            return h[1].strip()
+        above += login_words(line)
+        if above >= 20:
+            return ""
+    return ""
+
+
 def signin_copy(text, url):
     """What shows that a reader's copy is the site's sign-in page and not the page at `url` ("" when nothing does). Its
     HTML, where login_state sees a password field, did not come with it. A sentence of LOGIN_PHRASES on a short text
@@ -9543,54 +9562,43 @@ def signin_copy(text, url):
     above it, and a link that leads back to the page asked for once signed in (`?next=%2Fp%2FCZs...`), on a text that is
     short once its links are out (a footer's list of languages and legal pages is most of Instagram's). A heading alone
     is no sign: an article on how to log in has one, and so has the box over a post's comments."""
-    own = _LINK_ADDRESS.sub("]\x00", text or "")
-    own = _LINK_TEXT.sub(" ", _LINK_TEXT.sub("", own))               # twice: a picture that is a link
+    own = without_links(text)
     if login_words(own) >= LOGIN_FORM_WORDS:
         return ""
     state, why = login_state("", _as_read(text), 200, "", "")
     if state == "medium":
         return why
-    above = 0
-    for line in own.split("\n"):
-        h = answer.heading_of(line)
-        if h and any(p in fold(h[1]) for p in _LOGIN_HINTS):
-            break
-        above += login_words(line)
-        if above >= 20:
-            return ""
-    else:
-        return ""
+    head = signin_heading(own)
     path = urllib.parse.urlsplit(url or "").path.rstrip("/").lower()
-    if len(path) < 2:
+    if not head or len(path) < 2:
         return ""
     for m in _LINK_ADDRESS.finditer(text or ""):
         query = m.group(0).partition("?")[2]
         for _ in range(3):                             # the address to go back to, encoded once, twice, three times
             query = urllib.parse.unquote(query)
         if path in query.lower():
-            return "the heading \"%s\" over links that lead back to the page asked for" % h[1].strip()[:60]
+            return "the heading \"%s\" over links that lead back to the page asked for" % head[:60]
     return ""
 
 
-def copy_login(text, f, url):
-    """login_state() of a public reader's copy, by its own words. Where the site sent this machine to sign in (a 401, a
-    redirect to its sign-in page), a short copy that begins by asking for it is that page: "Log in to Example" over a
-    form's labels has no sentence that login_state knows. A copy that does not is the page the reader was let into."""
+def copy_login(text, sent):
+    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in (`sent`: a
+    401, a redirect to its sign-in page, a password field), a short copy with a heading of sign-in words on top is that
+    page: "Log in to Example" over a form's labels has no sentence that login_state knows. A copy without one is the
+    page the reader was let into, a "Log in" of its menu or not."""
     state, why = login_state("", text, 200, "", "")
-    if state in ("strong", "medium") or login_words(text) >= LOGIN_FORM_WORDS:
+    if state in ("strong", "medium") or not sent or login_words(text) >= LOGIN_FORM_WORDS:
         return state, why
-    sent = f["status"] == 401 or (f["final"] or url) != url and LOGIN_URL.search(f["final"] or "")
-    title, head, body = text_page(text)
-    top = " ".join((fold(title), fold(head), _lead(body, 100)))
-    if sent and any(p in top for p in _LOGIN_HINTS):
-        return "medium", "the site sends this machine to sign in, and the public reader's copy begins with it"
+    if _LOGIN_HINT_WORDS.search(fold(text_page(text)[0])) or signin_heading(without_links(text)):
+        return "medium", "the site asks this machine to sign in, and the public reader's copy begins with it"
     return state, why
 
 
 def same_wall(text, html):
-    """Why a public reader's copy is the very page that refused this machine ("" when it is not): a short text most of
-    whose words are that page's. A wall in words that no list has is told by it."""
-    words = set(re.findall(r"\w{3,}", fold(_as_read(text))))
+    """Why a public reader's copy is the wall that this machine was given, `html` ("" when it is not): a short text most
+    of whose words, links aside, are that page's. A wall in words that no list has is told by it. Only for a page known
+    as a wall: a 403 may carry the page itself, or the site's menus."""
+    words = set(re.findall(r"\w{3,}", fold(without_links(text))))
     if len(words) < 5 or words_of(text) >= 300:
         return ""
     held = words & set(re.findall(r"\w{3,}", fold(visible_text(html or ""))))
@@ -11449,6 +11457,8 @@ LOGIN_HINTS = (
 )
 _LOGIN_PHRASES = tuple(fold(p) for p in LOGIN_PHRASES)
 _LOGIN_HINTS = tuple(fold(p) for p in LOGIN_HINTS)
+# the same at a word's beginning ("Design in Norway" holds "sign in"); a script without case may have no spaces
+_LOGIN_HINT_WORDS = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(p) for p in _LOGIN_HINTS))
 PASSWORD = re.compile(r"(?is)<input[^>]+type\s*=\s*[\"']?password")
 
 
@@ -13752,8 +13762,8 @@ def read(args):
     # in a row. Only on signals that make sure they are used: a dead host or a 5xx (readers and
     # the archive), a 404 (the archive; a reader then only confirms, and only with --refresh), a redirect to the site's
     # home page (the archive: the page is as gone as one behind a 404, and a reader would be sent home too),
-    # --force-external (readers), a wall that no browser will be tried at (readers): at any other they wait for it
-    # (readers_wait)
+    # --force-external (readers), a wall that no browser will be tried at (readers, but not for a 404: the archive has
+    # its turn first, and ordinary pages carry a challenge's script): at any other they wait for it (readers_wait)
     early, leave = {}, 0.0
     went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and home_instead(url, f["final"])
                      and not consent_gate(url, f["final"]))
@@ -13761,11 +13771,13 @@ def read(args):
         walled = not network_fail and wall_answer(f)
         browser_first = walled and readers_wait(f, c, early_render)
         waits = browser_first and not args.force_external              # the flag asks the readers, not the archive
-        leave = readers_turn() if waits else 0.0
+        gone_or_wall = f["status"] in (404, 410)
+        # under the flag the readers run already, and the archive alone waits for the browser
+        leave = readers_turn() if waits or browser_first and (gone_or_wall or (f["status"] or 0) >= 500) else 0.0
         down = network_fail or (f["status"] or 0) >= 500 and not browser_first
-        if down or walled and not waits or args.force_external:
+        if down or walled and not waits and not gone_or_wall or args.force_external:
             early["readers"] = Background(external_read, url, c, args.refresh)
-        if down or f["status"] in (404, 410) and not browser_first or went_home and not walled:
+        if down or gone_or_wall and not browser_first or went_home and not walled:
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -14376,8 +14388,8 @@ def read(args):
                  else None)
     if gone_code or soft_mark:
         manifest["signals"]["soft_404"] = True
-    elif source == "browser":
-        manifest["signals"].pop("soft_404", None)      # the server's answer said it, and the page drawn does not
+    elif passed:
+        manifest["signals"].pop("soft_404", None)      # the wall's code said it, and the page behind it does not
     gone_here = bool(gone_code or soft_mark or went_home)       # what this machine has is no page: before a reader is asked
     if soft_mark and external_allowed and "archive" not in early:
         early["archive"] = Background(archived_text, url, c, workdir)      # beside the readers, which are asked first
@@ -14486,7 +14498,9 @@ def read(args):
         text_html = ""
         copy_name = next((x for x in (md_plain(x) for x in text_page(text)[:2]) if x), "")
         if blocked_http and not passed or server_down or gone_here or browser_walled:
-            copy_refused = same_wall(text, html) if blocked_http and not passed or browser_walled else ""
+            # (after an archive's copy `html` is that copy, and no wall)
+            walled_page = (wall_http and not passed or browser_walled) and not manifest.get("archive")
+            copy_refused = same_wall(text, html) if walled_page else ""
             page_html, page_text, visible, visible_words = "", text, None, None
 
     # ---------------------------------------------------------------- dropped blocks
@@ -14739,7 +14753,9 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = (copy_login(judged, f, url) if source == "reader" else
+    sent = not passed and (f["status"] == 401 or f["final"] != url and bool(LOGIN_URL.search(f["final"] or ""))
+                           or bool(PASSWORD.search(html or "")))
+    state, why = (copy_login(judged, sent) if source == "reader" else
                   login_state(html, judged, source_code, browser_landed, url) if passed else
                   login_state(html, judged, f["status"], f["final"], url))
     if signin_why and source == "reader":
@@ -14860,7 +14876,7 @@ def read(args):
     browser_here = bool(c.get("browsers")) and "browser" not in SKIP and not local
     # the site refused the browser this read asked: the reader is the step left
     refused_why = refused_said(browser_refused, readers_ran or "external" in SKIP, internal_why, secret_why)
-    if manifest.get("archive"):
+    if manifest.get("archive") and source != "reader":         # (a reader's fresh copy may have taken its place)
         a = manifest["archive"]
         ts = str(a.get("timestamp") or "")
         day = "%s-%s-%s" % (ts[:4], ts[4:6], ts[6:8]) if len(ts) >= 8 else ts

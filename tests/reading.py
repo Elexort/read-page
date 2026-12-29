@@ -353,9 +353,17 @@ try:
         MARK = "<script src='/cdn-cgi/challenge-platform/h/b/x'></script>"
         hs.routes.update({"/members": (302, {"Location": "/login"}, b""), "/login": (200, H, page("Example", "Welcome back.").encode()),
                           "/p401": (401, H, page("Example", "Welcome back.").encode()),
-                          "/bare-wall": (403, H, page("Connection test", BARE, MARK).encode())})
+                          "/form": (200, H, page("Example", "<form><input name=u><input type='password' name=p></form>Hello.").encode()),
+                          "/bare-wall": (403, H, page("Connection test", BARE, MARK).encode()),
+                          "/refused-whole": (403, H, page("Harbour", BARE).encode()),
+                          "/gone-marked": (404, H, page("Lost", "Nope.", MARK).encode()),
+                          "/not-found-js": (200, H, page("Not Found", "Nothing.", "<script src='/a.js'></script>").encode())})
         own = "# Ann Lee\n\n" + "We plan for families, farms and small firms in three towns. " * 7 + "\n\nSign in to see your account."
         wants = {"/members": (FORM, "login_required"), "/p401": (FORM, "login_required"), "/p401?own": (own, "ok"),
+                 "/form": (FORM, "login_required"), "/form?own": (own, "ok"),
+                 "/p401?menu": ("[Home](https://x.test/) [Log in](https://x.test/l)\n\n" + own, "ok"),
+                 "/p401?design": (own.replace("Ann Lee", "Design in Norway"), "ok"),
+                 "/refused-whole": ("# Harbour\n\n" + BARE + "\n\nSee the [map](https://x.test/m).", "ok"),
                  "/bare-wall": ("# Connection test\n\n" + BARE + "\n\n[Home](https://x.test/) and [Help](https://x.test/help)", "blocked"),
                  "/bare-wall?own": (own, "ok")}
         wrong = []
@@ -366,6 +374,22 @@ try:
                 wrong.append("%s: %s, %s" % (path, m.get("status"), (m.get("signals") or {}).get("status_reason")))
         check("a reader's copy that is the sign-in page or the wall this machine was given is told; a page of its own is ok", not wrong,
               "; ".join(wrong))
+        g = asked_archive(page("Harbour", BARE), ("# Harbour\n\n" + BARE + "\n\nLast changed in May by the harbour master.",
+                                                  "reader:jina", 200, ""))
+        m, text = inproc(drawn(g, ""), [hs.url("/wall-404"), "--allow-external", "--refresh"])
+        check("... nor is one refused for being like the archive's copy, whose place it takes: the advice says whose text it is",
+              m.get("status") == "ok" and "harbour master" in text and "public reader's copy" in (m.get("advice") or "")
+              and "this text is the" not in m["advice"], "%s | %s | %s" % (
+                  m.get("status"), (m.get("signals") or {}).get("status_reason"), m.get("advice")))
+        g = drawn(asked_archive(""), page("Site", "Oops, we looked everywhere and there is nothing under this address."))
+        m, text = inproc(g, [hs.url("/not-found-js"), "--allow-external"])
+        check("a page the server calls not found stays so where the browser draws it in other words, with no wall between",
+              m.get("status") == "not_found", "%s | %r" % (m.get("status"), text[:80]))
+        g = asked_archive(page("The post", ART), ("# The post\n\n" + EN, "reader:jina", 200, ""))
+        g.readers_wait = lambda *a: False                   # no browser on this machine
+        m, text = inproc(g, [hs.url("/gone-marked"), "--allow-external"])
+        check("a 404 with a challenge's script asks the archive, and no reader beside it",
+              m.get("status") == "ok" and g.asked == ["archive"], "%s | %s" % (m.get("status"), g.asked))
         g = asked_archive("", ("# [Spring](https://x.test/s) update\n\n" + EN, "reader:jina", 200, ""))
         m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
         check("... its title is its own, in words, where the page given only said that nothing is there",

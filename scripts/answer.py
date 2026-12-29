@@ -856,7 +856,8 @@ def header(manifest, view, total_lines, text_bytes):
             first.append(track + (": numbers and names may be misheard" if ", automatic" in track else
                                   "" if "machine-translated" in track or "kind not known" in track else
                                   ": the video's own, not speech recognition"))
-    stamp = str((m.get("archive") or {}).get("timestamp") or "")
+    old = m.get("archive") or {}
+    stamp = "" if old.get("superseded_by") else str(old.get("timestamp") or "")
     if stamp:
         first.append("archive copy of %s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]) if len(stamp) >= 8
                      else "archive copy")
