@@ -33,3 +33,6 @@ Scratch folder: `<the session's scratchpad>/says-what-lacks/` (old code `old/`, 
   rows over 20 000, `--ocr` on a picture of several frames, subtitles over 16 MB, a body over 250 MB without Content-Length, `tabs.py` MAX_HTML 3 MB.
 - Lines for `ARCHITECTURE.md`: `archive_answer()`/`archived_copy_why()`, `with_transcript()`, `next_part()`, `reader_copy_said()`; step 4 of "One read".
 - Discourse's next parts are named, not followed (23 requests for 443 posts, a check at the second on some sites).
+- 2026-12-30: the review came (review.md beside this file, 12 findings, all to be mended); reviewer's id a6569ea90e99469ba (SendMessage), its scripts in the scratch folder review/.
+- All 12 findings mended and checked in `tests/reading.py` (125 ok). Second review asked of the same reviewer; its answer goes to the scratch
+  folder `review/second.md`.

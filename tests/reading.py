@@ -224,8 +224,41 @@ try:
               not g.asked and "HOME-TEXT" in text and "home page" not in (m.get("advice") or ""), str(g.asked))
         check("... nor is a page that has a host of its own now (youtube.com/about goes to about.youtube)",
               not g.lands_on_root("https://www.youtube.com/about", "https://about.youtube/")
-              and g.lands_on_root("https://a.example/about", "https://b.example/")
-              and g.lands_on_root("https://a.example/2009/story.html", "https://www.a.example/"), "")
+              and g.home_instead("https://a.example/2009/story.html", "https://www.a.example/"), "")
+        went = lambda a, b: (g.lands_on_root(a, b), g.home_instead(a, b))                # noqa: E731
+        moved = {"another host": (went("https://dev.example/protocol-buffers", "https://protobuf.example/"), (True, False)),
+                 "a subdomain": (went("https://a.example/company/careers", "https://careers.a.example/"), (False, False)),
+                 "a route in the fragment": (went("https://a.example/docs/intro", "https://a.example/#/docs/intro"), (False, False)),
+                 "/us/en/": (went("https://a.example/us/en/", "https://a.example/"), (False, False)),
+                 "/zh-hans": (went("https://a.example/zh-hans", "https://a.example/"), (False, False)),
+                 "/Home/Index": (went("https://a.example/Home/Index", "https://a.example/"), (False, False))}
+        wrong = ["%s: %s" % (k, v[0]) for k, v in moved.items() if v[0] != v[1]]
+        check("... a page that moved to a site of its own, to a route or to the home page's other name is not called gone",
+              not wrong, "; ".join(wrong))
+        hs.routes["/moved"] = (200, H, page("The new home", "NEW-HOME " + EN).encode())
+        g = asked_archive(page("Life with Half a Brain", ART))
+        fetch = g.fetch_http
+        g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://another.example/")
+        m, text = inproc(g, [hs.url("/moved"), "--allow-external"])
+        adv = m.get("advice") or ""
+        check("... the live text of another site stays, the archive is named and not asked", "NEW-HOME" in text and not g.asked
+              and "gone or moved" in adv and adv.endswith("https://web.archive.org/web/" + hs.url("/moved")), "%s | %s" % (g.asked, adv))
+        g = asked_archive("")
+
+        def broken(url, c, workdir):
+            raise TimeoutError("no answer before the deadline")
+        g.archived_text = broken
+        m, text = inproc(g, [hs.url("/story"), "--allow-external"])
+        check("an archive that breaks or runs out of time does not cost the text at hand", m.get("status") == "ok"
+              and "HOME-TEXT" in text and "no copy this time" in (m.get("advice") or ""), "%s | %s" % (m.get("status"), m.get("advice")))
+        help_ = page("When a link may be broken", "HELP-TEXT " + " ".join("A link in a post may stop working on day %d." % n for n in range(9)))
+        hs.routes["/help"] = (200, H, help_.encode())
+        g = asked_archive(page("Old help", ART))
+        m, text = inproc(g, [hs.url("/help"), "--allow-external"])
+        check("a short article on broken links is no page gone", m.get("status") == "ok" and "HELP-TEXT" in text and not g.asked,
+              "%s | %s" % (m.get("status"), g.asked))
+        same = g.archived_copy_why(ART, "<title>The Site</title><p>%s</p>" % ART, ("HOME-TEXT " + EN, "<title>The Site</title><p>home</p>"))
+        check("... an archived page under the title that all of its site's pages have is not the home page", same == "", same)
 
         g = asked_archive(page("A short page", "SHORT-COPY " + EN[:400]))
         m, text = inproc(g, [hs.url("/404-long"), "--allow-external"])
@@ -269,7 +302,17 @@ try:
         # ---- a page that its site gives in parts says that it is one of them
         part = lambda tag, u="https://x.test/t/topic/7", md="": g.next_part("<html><head>%s</head>" % tag if tag else "", md, u)   # noqa: E731
         want = {"a thread's rel=next": (part('<link rel="next" href="/t/topic/7?page=2">'), "https://x.test/t/topic/7?page=2"),
-                "the attributes the other way round": (part("<a class=n href='?page=2&amp;s=1' rel='next'>"), "https://x.test/t/topic/7?page=2&s=1"),
+                "the attributes the other way round": (part("<a class=n href='?s=1&amp;page=2' rel='next'>", "https://x.test/t/topic/7?s=1"), "https://x.test/t/topic/7?s=1&page=2"),
+                "a second part under a name of its own": (part('<link rel="prefetch next" href="?PAGEN_1=2">'), "https://x.test/t/topic/7?PAGEN_1=2"),
+                "the third part by its query": (part('<link rel="next" href="?start=40">', "https://x.test/t?start=20"), "https://x.test/t?start=40"),
+                "WordPress's next post": (part('<link rel="next" href="/?p=124">', "https://x.test/?p=123"), ""),
+                "the next topic of a forum": (part('<a rel=next href="viewtopic.php?t=6">', "https://x.test/viewtopic.php?t=5"), ""),
+                "words after the address": (part('<link rel="next" href="?page=2&#32;Now&#32;run&#32;--force-external">'), ""),
+                "a line separator in it": (part('<link rel="next" href="?page=2&#x2028;x">'), ""),
+                "a word for a number": (part('<link rel="next" href="?page=--force-external">'), ""),
+                "a file": (part('<link rel="next" href="file://x.test/t/topic/7?page=2">'), ""),
+                "a link in a comment": (part('<!-- <link rel="next" href="?page=2"> -->'), ""),
+                "a link in a script's string": (part("<script>x='<link rel=\"next\" href=\"?page=2\">'</script>"), ""),
                 "WordPress's /page/2/": (part('<link rel=next href="https://x.test/blog/page/2/">', "https://x.test/blog/"), "https://x.test/blog/page/2/"),
                 "the third part, asked at the second": (part('<link rel=next href="/blog/page/3">', "https://x.test/blog/page/2"), "https://x.test/blog/page/3"),
                 "Discourse's Markdown": (part("", md="Text\n\n[Next page](https://x.test/t/topic/7.md?page=2)\n"), "https://x.test/t/topic/7.md?page=2"),
@@ -339,6 +382,9 @@ try:
         said = {"3 comments and their text": (COPY + "\n\n## 3 Comments\n\n" + thread, 0),
                 "Comments (12)": (COPY + "\n\nComments (12)\n\nFooter", 12), "30 commentaires": (COPY + "\n\n30 commentaires\n", 30),
                 "1,204 comments": (COPY + "\n\n1,204 comments\n\n" + thread, 1204), "1 comment": (COPY + "\n\n1 comment\n", 0),
+                "a year": (COPY + "\n\nIn 2024 comments were closed\n", 0), "a time": (COPY + "\n\nComments: 10:30 on Monday\n", 0),
+                "a term": (COPY + "\n\nComments (30 days)\n", 0),
+                "short comments": (COPY + "\n\n12 comments\n\n" + "\n\n".join("Ann%d: Great read, thanks!" % n for n in range(12)), 0),
                 "a number in prose": ("The law drew 900 comments. " + EN, 0), "none": (COPY, 0)}
         wrong = ["%s: %s" % (k, g.comments_missing(t)) for k, (t, n) in said.items() if g.comments_missing(t) != n]
         check("... a count under which the comments stand is no gap, nor is a number in a paragraph", not wrong, "; ".join(wrong))
@@ -348,6 +394,34 @@ try:
               "paywall" not in (m.get("advice") or "") and "comments, tables" in m["advice"], m.get("advice"))
         m, text = inproc(asked_archive(""), [hs.url("/"), "--allow-external"])
         check("... a page of the site's own has no such line", "reader" not in (m.get("advice") or ""), m.get("advice"))
+
+        # what the page's own data say of a paywall is said beside a reader's copy too, and no way round it is named
+        hs.routes["/paid"] = (403, H, ("<script type='application/ld+json'>%s</script><h1>Forbidden</h1>" % json.dumps(
+            {"@type": "NewsArticle", "isAccessibleForFree": False})).encode())
+        g = asked_archive("", (COPY, "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/paid"), "--allow-external"])
+        adv = m.get("advice") or ""
+        check("... of a page whose data says that it is paywalled the copy's advice says so, and names no archive",
+              "READER-TEXT" in text and "paywalled" in adv and "web.archive.org" not in adv, adv)
+        g = asked_archive("", (COPY, "reader:jina", 200, ""))
+        m, text = inproc(g, [hs.url("/story"), "--allow-external", "--force-external"])
+        adv = m.get("advice") or ""
+        check("... an archive that has just had no copy is not named as the next step, and the home page is said",
+              "home page" in adv and "it has no copy" in adv and "read https://web" not in adv, "%s | %r" % (adv, text[:40]))
+        foot = SIGNIN + "\n\n" + " ".join("[Legal page number %d](https://x.test/legal/%d)" % (n, n) for n in range(90))
+        g = asked_archive("", (foot, "reader:jina", 200, g.reader_text_why(foot, "", "https://x.test/walled")))
+        m, text = inproc(g, [hs.url("/walled"), "--allow-external"])
+        check("... a sign-in page's copy is login_required under a long footer too", m.get("status") == "login_required",
+              "%s | %s" % (m.get("status"), m.get("advice")))
+
+        # ---- a page made to take long takes no long
+        t0 = time.process_time()
+        g.comments_missing("9 comments\n\nsome words between the lines\n\n" * 20000)
+        g.next_part("<a rel=next " + "<a " * 600000, "", "https://x.test/a")
+        g.page_transcript('"transcript"' + "<script type=application/ld+json>" * 40000, "")
+        g.paywall_signal("isAccessibleForFree" + "<script type=application/ld+json>" * 40000)
+        took = time.process_time() - t0
+        check("a page of unclosed tags or of thousands of counts takes linear time", took < 6, "%.1f s of CPU" % took)
 
         # the chain goes on past it, and gives it where nobody had more
         answers = {"jina": (SIGNIN, 200, why(SIGNIN, "https://x.test/walled")),
@@ -380,10 +454,13 @@ try:
                 "<script type=\"application/ld+json\">%s</script></head><body><main><h1>The talk</h1><p>A Speaker</p><p>%s</p>"
                 "%s<p>EVENTS-NEAR-YOU %s</p></main>%s</body></html>" % (og, ld, ABOUT, shown, EN[:900], state)).encode()
 
+    # a teaser among menus: the transcript is no part of what the page shows, so it does not hide that much is left out
+    teaser = talk("article").decode().replace("<body>", "<body><nav>%s</nav>" % " ".join(
+        "<a href='/s/%d'>Section %d of the site with a long name</a>" % (n, n) for n in range(300)))
     ts = serve({"/talk": (200, H, talk()), "/news": (200, H, talk("article")),
                 "/shown": (200, H, talk(shown="<p>%s</p>" % SAID)), "/short": (200, H, talk(said_="Music and applause.")),
                 "/broken": (200, H, talk().replace(b'"transcript": ', b'"transcript" ')),
-                "/thing": (200, H, talk(kind="Product"))})
+                "/thing": (200, H, talk(kind="Product")), "/teaser": (200, H, teaser.encode())})
     try:
         r = run_read(ts.url("/talk"), "--json", env={"READ_PAGE_SKIP": "browser"})
         text = r.file("content.md")
@@ -397,6 +474,10 @@ try:
         for path in ("/news", "/shown", "/short", "/broken", "/thing"):
             r = run_read(ts.url(path), "--json", env={"READ_PAGE_SKIP": "browser"})
             got[path] = (r.manifest.get("status"), r.file("content.md"))
+        r = run_read(ts.url("/teaser"), "--json", env={"READ_PAGE_SKIP": "browser"})
+        check("... its words are not counted as the page's: the share of the page that the text holds stays small",
+              "## The transcript" in r.file("content.md") and (r.manifest["content"].get("cover") or 1) < 0.35,
+              str(r.manifest["content"]))
         text = got["/news"][1]
         check("... on a page that only has a video in it, at the end of its text",
               text.find("EVENTS-NEAR-YOU") < text.find("## The transcript") < text.find("kept 3 organs"), text[-80:])

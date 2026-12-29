@@ -119,13 +119,17 @@ honest status and a legitimate way on: a public reader, the archive, the site's 
 
 `next_part()` names the next part of a page (`rel=next`, the link that ends a site's Markdown: Discourse sends 20 posts of
 a topic); the read does not fetch it, for a topic of 443 posts is 23 requests, and some sites answer the second with a
-check. It stood on 20 of 3 170 saved `ok` reads (2026-12-29), all of them pages in parts.
+check. It stood on 15 of 3 175 saved `ok` reads (2026-12-30), all of them pages in parts. The number has to stand under a
+name that counts parts (`_PART_KEY`): WordPress's rel=next on `?p=123` is the next post. The page wrote the address and
+the advice names it, so whitespace, another scheme or host, or anything but a number there makes it none.
 
 ## A page that is gone
 
 A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page
-(`lands_on_root()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
+(`home_instead()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
 home page, after them for words alone.
+- A home page of another site (`lands_on_root()` alone) keeps its place, for the page may have moved there
+  (developers.google.com/protocol-buffers to protobuf.dev): the advice names the archive's address.
 - One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
   comes by itself. Of 31 saved copies 29 were the page.
 - `archived_copy_why()` turns away a copy that is itself a notice, a wall, a sign-in or the home page of its day.

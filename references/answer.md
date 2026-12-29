@@ -354,9 +354,10 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `?title=B`) is another page.
 - A meta refresh's hop is said so too (`signals.meta_refresh`). The refresh followed is one a browser follows: none
   inside a comment, a `<noscript>`, a `<template>` or a script.
-- A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is a page gone:
-  with `--allow-external` the archive is asked in the same read, and its copy of the page is the text. Without the flag,
-  or with no copy there, it is `ok` with the home page's text, `signals.redirect_root`, and an advice that says so.
+- A deep address whose redirects end on the site's own home page (`groq.com/pricing` went to `groq.com/`) is taken for a
+  page gone: with `--allow-external` the archive is asked in the same read, and its copy of the page is the text.
+  Without the flag, with no copy there, or on another site's home page - the page may have moved -, it is `ok` with that
+  home page's text, `signals.redirect_root`, and an advice that says so and, for another site, names the archive's address.
   The home page by another name (`/index.html`, `/home`, `/en/`) is no such case, nor is a page that has a host of its
   own now (`youtube.com/about` goes to `about.youtube`).
 - A reader's or the archive's copy of the address asked may be anyone's, so the `url:` line says whose copy it is,

@@ -800,6 +800,9 @@ def page_words(s):
     return '"%s"' % " ".join(str(s).replace('"', "'").split())
 
 
+ADVICE_CHARS = 400            # an advice is cut here: whoever ends one with an address sees that it fits
+
+
 def header(manifest, view, total_lines, text_bytes):
     """The lines above the text: what the answer is, where its files are, what to do next."""
     m = manifest or {}
@@ -935,7 +938,7 @@ def header(manifest, view, total_lines, text_bytes):
                 parts.append(str(o["note"]))               # a language pack the text called for and this machine lacks
         rows.append(("ocr: " + " · ".join(p.strip() for p in parts))[:300])
     if m.get("advice"):
-        rows.append("advice: " + str(m["advice"])[:400])
+        rows.append("advice: " + str(m["advice"])[:ADVICE_CHARS])
     # what the machine lacks, then what would read better: two lines at most, on every answer
     gaps = [("missing", i) for i in (m.get("missing") or []) if isinstance(i, dict) and i.get("what")]
     better = [i for i in (m.get("improve") or []) if isinstance(i, dict) and i.get("what")]

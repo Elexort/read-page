@@ -314,15 +314,16 @@ NOTFOUND_MARKERS = ("page not found", "not found", "404", "does not exist", "no 
                     # 29 words (2026-11-29). English only, the one seen, and a marker: a short thread
                     # whose first lines say a reply was removed by its author is a page. Of 1 955 saved reads of the
                     # bench, the corpora and the stress rounds only the Nexus page says one
-                    "removed by its author", "removed by the author", "deleted by its author", "deleted by the author")
+                    "removed by its author", "removed by the author", "deleted by its author", "deleted by the author",
+                    # Instagram's notice of a post that is gone; a marker, for a help article on broken links says it too
+                    "post isn't available", "link may be broken", "link you followed may be broken")
 SOFT_404_WORDS = 40
 SOFT_404_TITLE_WORDS = 200
 NOTFOUND_PHRASES = (
     # en
     "page cannot be found", "page can't be found", "page could not be found", "page you requested",
     "page you are looking for", "page you're looking for", "this page doesn't exist", "this page isn't available",
-    "we couldn't find that page", "we can't find that page", "post isn't available", "link may be broken",
-    "link you followed may be broken",
+    "we couldn't find that page", "we can't find that page",
     # ru, uk
     "страница не найдена", "страница не существует", "страницы не существует", "страницы нет", "такой страницы нет",
     "запрашиваемая страница не найдена", "запрашиваемой страницы не существует", "ошибка 404",
@@ -4728,18 +4729,28 @@ def loading_stub(text):
 
 def lands_on_root(asked, final):
     """A deep address that a redirect took to the home page of a site: the page asked for may be gone (groq.com/pricing
-    went to groq.com/). The home page by another name (/index.html, /home, /en/) is no such case. On 292 addresses of
-    the bench, the corpus and the campaign none did (30 redirected: moved pages, sign-ins, a locale)."""
+    went to groq.com/) or have moved (home_instead() tells more). The home page by another name (/index.html, /home,
+    /us/en/) is no such case, nor is a route in the fragment (/#/docs/intro). On 292 addresses of the bench, the corpus
+    and the campaign none did (30 redirected: moved pages, sign-ins, a locale)."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
-    if not b.netloc or (b.path or "/") != "/" or b.query:
+    if not b.netloc or (b.path or "/") != "/" or b.query or re.match(r"!?/.", b.fragment):
         return False
     path = (a.path or "/").rstrip("/")
-    if not path or re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2})?)?(/(index|default|home|start|main)(\.\w+)?)?$", path):
+    if not path or re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2,4})?){0,2}(/(index|default|home|start|main|welcome|web)(/index)?(\.\w+)?)?$",
+                            path):
         return False
     # the page asked for that has a host of its own is no page gone: youtube.com/about goes to about.youtube
-    last = re.match(r"(?i)^(?:/[a-z]{2}(?:[-_][a-z]{2})?)?/([^/]+)$", path)
-    name = re.sub(r"[\W_]+", "", urllib.parse.unquote(last.group(1)).lower()) if last else ""
-    return not (len(name) > 3 and name in [re.sub(r"[\W_]+", "", h) for h in b.netloc.lower().split(":")[0].split(".")])
+    name = re.sub(r"[\W_]+", "", urllib.parse.unquote(path.rsplit("/", 1)[-1]).lower())
+    was, now_ = ([re.sub(r"[\W_]+", "", h) for h in x.netloc.lower().split(":")[0].split(".")] for x in (a, b))
+    return not (len(name) > 2 and name in now_ and name not in was)
+
+
+def home_instead(asked, final):
+    """A page that is gone: its own site answers with its home page in its place, so the archive's copy may take the home
+    page's place. At another host the redirect may be a move (developers.google.com/protocol-buffers went to
+    protobuf.dev, a short link goes anywhere): the live text stays, and the advice says what happened."""
+    return lands_on_root(asked, final) and (_bare_host(urllib.parse.urlsplit(asked).netloc)
+                                            == _bare_host(urllib.parse.urlsplit(final).netloc))
 
 
 # a consent gate's host or path: myprivacy.dpgmedia.nl/consent, consent.example.com, /privacy-gate/, /cookiewall
@@ -9942,7 +9953,8 @@ def archived_copy_why(text, html, home=None):
     if home:
         lines = [n for n in (_notice(line) for line in text.split("\n")) if len(n) >= 40]
         live = set(_notice(line) for line in home[0].split("\n"))
-        if (title and fold(title) == fold(title_of(home[1])) and fold(head) == fold(first_heading(home[1]))
+        # a site that gives every page one title tells them apart by the heading, and by it alone
+        if (title and head and fold(title) == fold(title_of(home[1])) and fold(head) == fold(first_heading(home[1]))
                 or lines and 2 * sum(1 for n in lines if n in live) > len(lines)):
             return "its copy is the home page too"
     return ""
@@ -9952,7 +9964,12 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None):
     """The archive's copy in place of a page that is gone, or whose host is down (`why`, for the manifest): ((text,
     engine, page_text, html, visible characters, visible words), "") with the manifest's rows filled, or (None, what the
     archive had instead) - `live`, the text the read has now, stays. One step of a read: it may take 20 s."""
-    got = early.pop("archive").result() if "archive" in early else archived_text(url, c, workdir)
+    try:
+        got = early.pop("archive").result() if "archive" in early else archived_text(url, c, workdir)
+    except Exception as e:                      # its time ran out, or a copy that breaks a reader: the text at hand stays
+        debuglog.exc("archive", e)
+        manifest["chain"]["tried"].append("archive:wayback")
+        return None, "it gave no copy this time (%s)" % ("its time ran out" if isinstance(e, TimeoutError) else type(e).__name__)
     text, eng, page, html, ats, aeng, note = got
     manifest["chain"]["tried"].append(aeng)
     if not text:
@@ -11185,7 +11202,7 @@ def login_state(html, text, status, final, requested):
 # paywalled page for `isAccessibleForFree: false`, and for `hasPart` with the `cssSelector` of the part
 # that is hidden). A container's class (`paywall`, `meteredContent`, `piano`) is no such word: free
 # pages carry them too (NPR's `piano`, Bhaskar's `paywallBlockedContent`, Le Monde's comment wall).
-_LD_JSON = re.compile(r"(?is)<script\b[^>]*\btype\s*=\s*[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script\s*>")
+_LD_JSON_TYPE, _SCRIPT_END = re.compile(r"(?i)application/ld\+json"), re.compile(r"(?ai)</script")
 _FREE_ATTR = re.compile(r"(?is)<[a-z]+\b[^>]*\bitemprop\s*=\s*[\"']isAccessibleForFree[\"'][^>]*>")
 _FREE_WORD = re.compile(r"(?i)isAccessibleForFree")
 _FREE_FALSE = re.compile(r"(?i)isAccessibleForFree[\"']?\s*:\s*[\"']?\s*false")
@@ -11225,6 +11242,26 @@ TRANSCRIPT_WORDS = 40          # fewer are a caption or a line of credits
 _RECORDINGS = ("VideoObject", "AudioObject", "PodcastEpisode", "Clip")
 
 
+def ld_json(page):
+    """The text of each JSON-LD script of `page`, in one pass: from its type back to its tag, on to the first closing. A
+    lazy pattern looked to the page's end from every script never closed: 280 KB of them took 24 s."""
+    out, pos = [], 0
+    for m in _LD_JSON_TYPE.finditer(page):
+        if m.start() < pos:
+            continue                                        # inside the script just taken
+        at = page.rfind("<", max(pos, m.start() - 500), m.start())
+        if at < 0 or page[at:at + 7].lower() != "<script" or ">" in page[at:m.start()]:
+            continue
+        gt = page.find(">", m.end(), m.end() + 500)
+        end = _SCRIPT_END.search(page, gt) if gt >= 0 else None
+        if gt >= 0 and end is None:
+            break                                           # never closed: the rest of the page is its text
+        if end:
+            out.append(page[gt + 1:end.start()])
+            pos = end.end()
+    return out
+
+
 def page_transcript(html, text):
     """What is said in the video or the recording a page is about, where the page's data for search engines holds it
     (schema.org's `transcript` of a VideoObject and its kin) and its text does not, as a section of the text; ""
@@ -11234,7 +11271,7 @@ def page_transcript(html, text):
     if '"transcript"' not in (html or ""):
         return ""
     found = []
-    for blob in _LD_JSON.findall(html[:PAYWALL_SCAN]):
+    for blob in ld_json(html[:PAYWALL_SCAN]):
         if '"transcript"' not in blob:
             continue
         try:
@@ -11301,7 +11338,7 @@ def paywall_signal(html):
     if not _FREE_WORD.search(page):
         return ""
     marked, parts = False, []
-    for blob in _LD_JSON.findall(page):
+    for blob in ld_json(page):
         if not _FREE_WORD.search(blob):
             continue
         try:
@@ -11353,44 +11390,101 @@ def reader_paywall(text):
 
 # "541 comments", "Comments (30)", in a line of a copy; the languages are those of the prompts above
 _COMMENTS = r"(?:comments?|kommentare?|commentaires?|comentarios|coment\u00e1rios|commenti|reacties|\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\w{0,3})"
-COMMENT_COUNT = re.compile(r"(?i)\b(\d{1,3}(?:[ ,.\u00a0]?\d{3})?)\s{1,3}%s\b|\b%s\s{0,3}[(:]\s{0,3}(\d{1,5})\b" % (_COMMENTS, _COMMENTS))
+COMMENT_COUNT = re.compile(r"(?i)\b(\d{1,3}(?:[ ,.\u00a0]?\d{3})?)\s{1,3}%s\b|\b%s\s{0,3}(?:\((\d{1,5})\)|:\s{0,3}(\d{1,5})(?=\W*$))"
+                           % (_COMMENTS, _COMMENTS))
 
 
 def comments_missing(text):
     """The number of comments a copy of a page says the page has, when the copy does not hold them (0 when it names
-    none or they may be there): fewer than eight words a comment stand below the line that counts them - The New York
-    Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires"."""
+    none or they may be there): below the line that counts them stand fewer than eight words a comment and fewer lines
+    of prose than comments - The New York Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires". The
+    count is nearly the whole of its line: "In 2024 comments were closed" is none."""
     lines = _as_read(text).split("\n")
-    for i, line in enumerate(lines):
-        m = COMMENT_COUNT.search(line) if len(line) <= 200 else None
+    words = [words_of(line) for line in lines]
+    below, prose = sum(words), sum(1 for w in words if w >= 3)
+    for line, w in zip(lines, words):
+        below, prose = below - w, prose - (w >= 3)
+        m = COMMENT_COUNT.search(line) if w and len(line) <= 100 else None
         if m:
-            n = int(re.sub(r"\D", "", m.group(1) or m.group(2)))
-            if n >= 3 and words_of("\n".join(lines[i + 1:])) < 8 * n:
+            said = next(g for g in m.groups() if g)
+            n = int(re.sub(r"\D", "", said))
+            others = words_of(line[:m.start()] + " " + line[m.end():])
+            if n >= 3 and others <= (0 if re.match(r"(?:19|20)\d\d$", said) else 2) and below < 8 * n and prose < n:
                 return n
     return 0
 
 
-_NEXT_LINK = re.compile(r"(?i)<(?:link|a)\b(?=[^>]{0,600}\brel\s*=\s*[\"']?next\b)[^>]{0,600}\bhref\s*=\s*[\"']([^\"'<>\s]{1,600})")
+_NEXT_WORD = re.compile(r"(?i)\brel\s{0,3}=\s{0,3}[\"']?[\w ]{0,40}\bnext\b")
+_LINK_TAGS = re.compile(r"(?ai)<(/?)(link|a)\b")
+_LINK_ATTR = re.compile(r"""(?i)\s(rel|href)\s{0,3}=\s{0,3}(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
 _NEXT_MD = re.compile(r"(?i)\[next(?: page)?\]\(<?([^()<>\s]{1,600})>?\)\s*\Z")
+# the names by which an address counts the parts of one page
+_PART_KEY = re.compile(r"(?i)^(?:page|paged|page[-_]?(?:no|num|number|index)|pg|pn|pagina|seite|start|offset|skip|from)$")
+
+
+def _next_links(html):
+    """The addresses of a page's rel=next, of its tags alone: one in a comment or in a script's string is none."""
+    page = (html or "")[:PAYWALL_SCAN]
+    if not _NEXT_WORD.search(page):
+        return
+    for start, end, name, closing in tabs.tag_scan(page, _SPAN_RAW, _LINK_TAGS, generic=False):
+        if name in ("link", "a") and not closing and end - start <= 3000:
+            at = {}
+            for m in _LINK_ATTR.finditer(page, start, end):
+                at.setdefault(m.group(1).lower(), m.group(2) or m.group(3) or m.group(4) or "")
+            if "next" in at.get("rel", "").lower().split() and at.get("href"):
+                yield unescape(at["href"]).strip()
 
 
 def next_part(html, text, url):
     """The address of the page's next part, where its site gives it in parts - a thread, a list -, "" otherwise: the
-    page's own rel=next, or the link that ends a site's Markdown (Discourse sends a topic by 20 posts). It has the
-    page's own path with another query, or with `/page/2` after it: a manual's rel=next is its next chapter, not a part
-    of this one. An address in the middle of the parts names the next too."""
-    m = _NEXT_LINK.search((html or "")[:PAYWALL_SCAN]) if html else _NEXT_MD.search((text or "")[-800:])
-    if not m:
-        return ""
-    to = urllib.parse.urljoin(url, unescape(m.group(1)))
-    a, b = urllib.parse.urlsplit(url), urllib.parse.urlsplit(to)
+    page's own rel=next, or the link that ends a site's Markdown (Discourse sends a topic by 20 posts). It is the page's
+    own address with another number of the part in it: in the query under a name that counts parts (_PART_KEY; under any
+    name where the page asked for has none and this is the second), or as `/page/2` after the path. Another number under
+    another name is another page: WordPress's `?p=124` is the next post after `?p=123`, and a manual's rel=next is its
+    next chapter. The advice names it as it stands, so nothing else of the page's making is let into it."""
+    if html:
+        links = _next_links(html)
+    else:
+        m = _NEXT_MD.search((text or "")[-800:])
+        links = [unescape(m.group(1))] if m else []
+    a = urllib.parse.urlsplit(url)
 
     def own(path):
-        return re.sub(r"(?i)(?:\.md|/page[/-]?\d+)?/?$", "", path)
-    if a.netloc.lower() != b.netloc.lower() or own(a.path) != own(b.path) or (a.path.rstrip("/"), a.query) == (
-            b.path.rstrip("/"), b.query):
-        return ""
-    return to
+        return re.sub(r"(?i)(?:\.md|/page[/-]?\d{1,6})?/?$", "", urllib.parse.unquote(path))
+    for link in links:
+        try:
+            b = urllib.parse.urlsplit(urllib.parse.urljoin(url, link))
+        except ValueError:
+            continue
+        if any(ch.isspace() or not ch.isprintable() for ch in link) or b.scheme not in ("http", "https") \
+                or a.netloc.lower() != b.netloc.lower() or own(a.path) != own(b.path):
+            continue
+        had, has = (urllib.parse.parse_qsl(x.query, keep_blank_values=True) for x in (a, b))
+        new, gone = [x for x in has if x not in had], [x for x in had if x not in has]
+        if new:
+            key, value = new[0]
+            if len(new) > 1 or not re.match(r"[0-9]{1,7}$", value) or not (
+                    _PART_KEY.match(key) or value == "2" and re.match(r"\w{1,20}$", key) and key not in dict(had)):
+                continue
+        if any(not _PART_KEY.match(k) for k, _v in gone) or not new and a.path.rstrip("/") == b.path.rstrip("/"):
+            continue
+        return intl.iri_to_uri(urllib.parse.urlunsplit((b.scheme, b.netloc, b.path, b.query, "")))
+    return ""
+
+
+def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said):
+    """Why a read's text is a public reader's copy and not the page's own answer, for the advice; "" when nothing kept
+    this machine out (--force-external)."""
+    if network_fail:
+        return "the host did not answer"
+    if server_down:
+        return "the server answered HTTP %s" % f["status"]
+    if went_home:
+        return "the address goes to the site's home page" + ("; the web archive was asked: " + archive_said if archive_said else "")
+    if gate_why:
+        return "the site answers this machine with its consent page"
+    return "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "") if refused else ""
 
 
 def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
@@ -11398,19 +11492,20 @@ def reader_copy_said(text, engine, own_why, url, nameable, paywall=""):
     It read `ok` and no more: asked for a table's cell or for a comment that was not in the copy, agents took a number
     beside it or called the page silent on it. What this copy lacks is said where the copy tells it; the rest is what
     such copies left out when they were compared with their pages (docs/fetching.md). The archive's address is named for
-    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day. `paywall`: the prompt
-    the copy shows (reader_paywall): no way round one is named."""
-    n = comments_missing(text)
+    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day. `paywall`: why the
+    page is known as paywalled, by the copy's prompt or by the page's own data: no way round one is named."""
+    paywall = paywall.split(" (schema.org")[0]
+    n = 0 if paywall else comments_missing(text)
     where = "https://web.archive.org/web/" + url.split("#")[0]
-    prompt = re.search(r"\(\".*\"\)", paywall)
-    if prompt:
-        n, own_why = 0, own_why + "; " * bool(own_why) + "the page shows a paywall %s, and this skill cannot subscribe" % prompt.group(0)
-    return "%sthe text is a public reader's copy (%s)%s. If what you need is not in it, it may still be on the page%s" % (
-        own_why + "; " if own_why else "", engine.split(":", 1)[-1],
+    said = "%sthe text is a public reader's copy (%s)%s. If what you need is not in it, it may still be on the page" % (
+        "".join(x + "; " for x in (own_why, paywall and paywall + ", and this skill cannot subscribe") if x),
+        engine.split(":", 1)[-1],
         " without the page's %d comments; tables and folded parts may be missing too" % n if n else
-        ", maybe the part open to everyone alone, often without comments and tables" if prompt else
-        ", and such a copy often lacks comments, tables and folded parts",
-        ": read %s (the archive's copy, maybe older)" % where if nameable and not prompt and len(where) <= 150 else "")
+        ", maybe the part open to everyone alone, often without comments and tables" if paywall else
+        ", and such a copy often lacks comments, tables and folded parts")
+    step = ": read %s (the archive's copy, maybe older)" % where
+    # whole or not at all: an advice is cut at answer.ADVICE_CHARS, and an address cut short still looks like one
+    return said + (step if nameable and not paywall and len(said + step) <= answer.ADVICE_CHARS else "")
 
 
 def google_export(url):
@@ -13354,7 +13449,7 @@ def read(args):
     # a reader then only confirms, and only with --refresh), a redirect to the site's home page (the archive: the page
     # is as gone as one behind a 404, and a reader would be sent home too), --force-external (readers).
     early = {}
-    went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and lands_on_root(url, f["final"])
+    went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and home_instead(url, f["final"])
                      and not consent_gate(url, f["final"]))
     if external_allowed:
         down = network_fail or (f["status"] or 0) >= 500
@@ -13598,9 +13693,12 @@ def read(args):
             pages = pdf_page_count(raw_path)
             if rendered and pages > len(rendered):
                 # its markers name pages 1 to 3, and nothing said that there are more
+                late = manifest["signals"].get("ocr_timeouts") or []
                 manifest["signals"]["document_note"] = "a scan of %d pages: %s" % (pages, (
-                    "the text is that of its first %d, the others are not recognized here" if engine == "document:ocr"
-                    else "only its first %d are drawn as pictures") % len(rendered))
+                    "only its first %d are drawn as pictures" % len(rendered) if engine != "document:ocr" else
+                    "the text is that of its %s, the others are not recognized here" % (
+                        "page " * bool(late) + ", ".join(str(k + 1) for k in range(len(rendered)) if k + 1 not in late) if late
+                        else "first %d" % len(rendered))))
         page_text = text
     else:
         if size > MAX_PAGE_BYTES:
@@ -13938,7 +14036,7 @@ def read(args):
     if source == "browser":
         soft_mark = (soft_404_marker(title_of(html), first_heading(html), text, words_of(text))
                      if source_code in (200, None) else "")
-        went_home = bool(browser_landed and lands_on_root(url, browser_landed) and not consent_gate(url, browser_landed))
+        went_home = bool(browser_landed and home_instead(url, browser_landed) and not consent_gate(url, browser_landed))
     gone_code = f["status"] if f["status"] in (404, 410) else source_code if source_code in (404, 410) else None
     if gone_code or soft_mark:
         manifest["signals"]["soft_404"] = True
@@ -14107,10 +14205,12 @@ def read(args):
             page_text = noscript_notes(page_text, html, notes)[0]
 
     # ---------------------------------------------------------------- what is said in the page's video
+    spoken_words = 0                       # words of the page's data, which its visible words do not count
     if html and text and source in ("http", "browser", "archive"):
         before = text
         text = with_transcript(text, html)
         if text is not before:
+            spoken_words = split_words(text) - split_words(before)
             manifest["chain"]["tried"].append("transcript:page")
 
     # ---------------------------------------------------------------- pictures
@@ -14127,7 +14227,7 @@ def read(args):
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
     # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md)
-    text_words = split_words(tabs.unmarked(text or "")) + lead_words + sum(
+    text_words = split_words(tabs.unmarked(text or "")) - spoken_words + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
     # "fragment" means more content exists that we did not take. A low cover alone is not enough:
@@ -14321,8 +14421,8 @@ def read(args):
         # a few words and a broken connection are not a page
         manifest["status"] = "error"
         error_why = "%s; what arrived is a stub" % cut_said(f, size)
-    elif state in ("strong", "medium") and word_count < 200:
-        manifest["status"] = "login_required"
+    elif state in ("strong", "medium") and (word_count < 200 or signin_why and source == "reader"):
+        manifest["status"] = "login_required"               # a reader's copy: its footer's links are most of its words
     elif by_code == "login_required":
         manifest["status"] = "login_required"
         why = why or "HTTP %s" % source_code
@@ -14497,11 +14597,8 @@ def read(args):
                               "waits as long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "ok" and source == "reader":
         manifest["advice"] = reader_copy_said(
-            text, engine, "the host did not answer" if network_fail else
-            "the server answered HTTP %s" % f["status"] if server_down else
-            "the site refused this machine" + (" (HTTP %s)" % f["status"] if f["status"] in WALL_CODES else "")
-            if blocked_http or block_words else "", url, not (secret_why or internal_why),
-            str(manifest["signals"].get("paywall") or ""))
+            text, engine, copy_why(f, network_fail, server_down, gate_why, blocked_http or block_words, went_home, archive_said),
+            url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""))
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all
@@ -14535,9 +14632,11 @@ def read(args):
                               "later: --refresh tries again" + ("; " + manifest["advice"] if manifest["advice"] else ""))
     part = next_part(html, text, f["final"] or url) if manifest["status"] == "ok" and is_page and not local and source in (
         "http", "browser") else ""
-    if part and len(part) <= 200:
-        manifest["advice"] = ((manifest["advice"] + "; " if manifest["advice"] else "")
-                              + "the site gives this page in parts, and this is one of them: the next is " + part)
+    if part:
+        in_parts = ((manifest["advice"] + "; " if manifest["advice"] else "")
+                    + "the site gives this page in parts, and this is one of them: the next is " + part)
+        if len(in_parts) <= answer.ADVICE_CHARS:                   # an address cut short still looks like one
+            manifest["advice"] = in_parts
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
                   else "")
     if scans_said:
@@ -14567,7 +14666,9 @@ def read(args):
         manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
                               "or moved, and the text is the home page's" % final_url[:160]
                               + ("; the web archive was asked for the page: " + archive_said if archive_said else
-                                 "" if secret_why else
+                                 "" if secret_why or internal_why else
+                                 "; its copy from before may be at https://web.archive.org/web/" + url.split("#")[0]
+                                 if external_allowed and len(url) <= 120 else
                                  flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive"))
                               + ("; " + manifest["advice"] if manifest["advice"] else ""))
     if video_advice:
