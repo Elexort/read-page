@@ -824,8 +824,8 @@ def header(manifest, view, total_lines, text_bytes):
 
 
 # an element's marker, `[tab · hidden, but extracted · 6.0 KB, ... · Go]`: its type, then its state, what more
-# there is to say, its name last (tabs.py, a cut workbook's rows and sheets, a PDF's pages)
-ELEMENT = re.compile(r"\[(tab|section|select|rows|sheet|page) · ([^\]\n]*)\]")
+# there is to say, its name last (tabs.py, a workbook's rows, columns and sheets, a deck's slides, a PDF's pages)
+ELEMENT = re.compile(r"\[(tab|section|select|rows|columns|sheet|slide|file|page) · ([^\]\n]*)\]")
 
 
 def _plain(s):

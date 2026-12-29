@@ -5376,6 +5376,29 @@ def not_zip(path):
     return "data of no type this skill knows"
 
 
+OLD_OFFICE = re.compile(r"\(\.(doc|xls|ppt)\)$")        # the phrases of OLE2_KINDS that name an old Office file
+
+
+def body_says(f):
+    """not_zip() of a fetched body, whether it is on disk or in memory; "" for one that says nothing of itself."""
+    path = f.get("path")
+    tmp = ""
+    if not (path and os.path.exists(path)):
+        fd, tmp = tempfile.mkstemp(prefix="read-page-", dir=ascii_stage_root() or None)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(f.get("body") or b"")
+        path = tmp
+    try:
+        what = not_zip(path)
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return "" if what in ("text", "an empty file") or "no type" in what else what
+
+
 def _zip64_sizes(extra, usize, csize):
     """The sizes a member's own header gives, its ZIP64 field (0x0001) read: (unpacked, packed,
     whether it has that field - then the sizes after its data are 8 bytes each)."""
@@ -6081,6 +6104,13 @@ def zip_reason(info):
         "; " + info["more"] if info.get("more") else "")
 
 
+def not_read_here(what):
+    """What to do with an old Office file (not_zip()'s words for it): its text is there, and no reader here takes it."""
+    m = OLD_OFFICE.search(what)
+    return "this skill does not read that format; a copy saved as %s, or as PDF, can be read" % (
+        ".%sx" % m.group(1) if m else ".docx, .xlsx or .pptx")
+
+
 def zip_advice(info, local, words=None, transit="", step=False):
     """The advice line for an archive that is not whole or no ZIP: what of it the answer holds, and
     what gets the rest - a whole copy of a file on this machine, another fetch of a server's. One
@@ -6109,8 +6139,7 @@ def zip_advice(info, local, words=None, transit="", step=False):
             return ("the file is password-protected: this skill cannot open it; a copy saved without the "
                     "password can be read")
         if "97-2003" in what or what.startswith("an OLE2"):
-            return ("the file is %s, not the ZIP-based file its name or type says: this skill does not read "
-                    "that format; a copy saved as .docx, .xlsx or .pptx, or as PDF, can be read" % what)
+            return "the file is %s, not the ZIP-based file its name or type says: %s" % (what, not_read_here(what))
         if what == "text":
             return "the file is text, not the archive its name or type says: its text is the answer"
         return "the file is %s, not the archive its name or type says: there is no document in it to read" % what
@@ -6268,6 +6297,15 @@ def office_row(cells):
     return " | ".join(one_line(x).strip() for x in cells)
 
 
+def docx_draft(body, qn):
+    """What says that a Word file is still being worked on: its reviewers' comments, which are left out, and its tracked
+    changes, which the text shows as accepted. "" for a file with neither."""
+    comments = sum(1 for _ in body.iter(qn("w:commentReference")))
+    changes = sum(1 for _ in body.iter(*(qn("w:" + t) for t in ("ins", "del", "moveTo", "moveFrom"))))
+    said = ["%d reviewer comment(s) left out" % comments] if comments else []
+    return "; ".join(said + (["%d tracked change(s) read as accepted" % changes] if changes else []))
+
+
 def _xlsx_lines(ws, until, said):
     """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
     sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
@@ -6392,8 +6430,9 @@ def office_fast(path, sub, broke=None, until=None):
                         if text.strip():
                             parts.append(text)
                         # a picture stands in its paragraph; doc_pictures() makes it a marker
-                        pics = ["![](%s)" % media[r] for r in re.findall(r'r:embed="([^"]+)"', child.xml)
-                                if r in media]
+                        # (v:imagedata: a picture of Word's old form)
+                        pics = ["![](%s)" % media[r] for r in re.findall(
+                            r'(?:r:embed|<v:imagedata\b[^<>]{0,2000}?\br:id)="([^"]+)"', child.xml) if r in media]
                         if pics:
                             parts.append(" ".join(pics))
                         for box in child.iter(w_box):
@@ -6410,6 +6449,7 @@ def office_fast(path, sub, broke=None, until=None):
                         if content is not None:
                             blocks(content)
             blocks(d.element.body)
+            _OFFICE["note"] = docx_draft(d.element.body, qn)
             notes = docx_notes(data)
             if notes:
                 parts.append("Notes\n\n" + notes)
@@ -6424,6 +6464,8 @@ def office_fast(path, sub, broke=None, until=None):
                     late.append(ws.title)          # the time ran out in a sheet before it
                     return
                 out.append("## " + ws.title)
+                if ws.sheet_state != "visible":
+                    out.append(tabs.marker("sheet", "unseen", ws.title))
                 try:
                     for line in _xlsx_lines(ws, until, said):
                         out.append(line)               # (the rows before the time ran out stand)
@@ -6439,17 +6481,23 @@ def office_fast(path, sub, broke=None, until=None):
             from pptx import Presentation
             out = []
 
-            def shapes(slide, group):
+            def words(shape):
+                """A shape's text; \\v is python-pptx's line break inside a paragraph."""
+                return shape.text_frame.text.replace("\v", "\n") if shape.has_text_frame else ""
+
+            def shapes(slide, group, title):
                 # a group's shapes and a table's cells hold text too (markitdown read them)
                 for shape in group:
                     if getattr(shape, "shapes", None) is not None and shape.shape_type == 6:   # a group
-                        shapes(slide, shape.shapes)
+                        shapes(slide, shape.shapes, title)
                         continue
-                    if shape.has_text_frame and shape.text_frame.text.strip():
-                        out.append(shape.text_frame.text)
+                    if shape.is_placeholder and "SLIDE_NUMBER" in str(shape.placeholder_format.type):
+                        continue                   # a number of its own line read as a figure of the slide
+                    if words(shape).strip() and (title is None or shape.shape_id != title.shape_id):
+                        out.append(words(shape))
                     if getattr(shape, "has_table", False) and shape.has_table:
                         for row in shape.table.rows:
-                            out.append(office_row([cell.text for cell in row.cells]))
+                            out.append(office_row([cell.text.replace("\v", "\n") for cell in row.cells]))
                     rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
                     if rid:                # a picture on the slide, where the slide has it
                         try:
@@ -6457,8 +6505,13 @@ def office_fast(path, sub, broke=None, until=None):
                         except Exception:                     # noqa: BLE001
                             pass
             for i, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1):
-                out.append("## Slide %d" % i)
-                shapes(slide, slide.shapes)
+                title = slide.shapes.title
+                if title is not None and not 0 < len(words(title).strip()) <= docreaders.TITLE_CHARS:
+                    title = None                   # none, or a whole paragraph: it stands in its place
+                out.append(docreaders.slide_heading(i, words(title) if title is not None else ""))
+                if slide.element.get("show") in ("0", "false"):
+                    out.append(tabs.marker("slide", "unseen", "%d" % i))
+                shapes(slide, slide.shapes, title)
                 if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
                     out.append("notes: " + slide.notes_slide.notes_text_frame.text)
             return "\n".join(out)
@@ -11031,6 +11084,7 @@ def gaps(c, ctx):
 # ---------------------------------------------------------------- media, login, google
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".ico", ".svg"}
+IMG_UNSEEN = {".emf", ".wmf", ".emz", ".wmz", ".svgz", ".wdp", ".jxr", ".pict", ".pct", ".svm"}    # inside documents alone
 AUDIO_EXT = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".opus"}
 VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
 
@@ -12353,6 +12407,9 @@ def zip_images(path, workdir, limit=PAGE_LIMIT, left=None):
         ext = os.path.splitext(name)[1].lower()
         # an ODT keeps its pictures in Pictures/ (LibreOffice) or media/ (Word); Thumbnails/ is
         # the file manager's preview
+        if ext in IMG_UNSEEN:
+            left[name] = "%s, a format no browser or model shows" % ext[1:].upper()
+            continue
         if ext not in IMG_EXT or not (name in shown or re.search(
                 r"(?i)(word/media/|/images?/|/media/|^Pictures/|^media/)", name)):
             continue
@@ -13407,6 +13464,7 @@ def read(args):
         return finish(workdir, manifest, t0, args, None)
 
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
+    binary_what = ""                           # what a binary body is, where its first bytes say (body_says)
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
     browser_weighed = False                # the browser's text was weighed against the server's
     browser_refused = 0                    # ... and the browser was refused: its HTTP code
@@ -13590,7 +13648,7 @@ def read(args):
         if looks_binary(f.get("head") or body_bytes_all[:4096]) and not looks_html(body_bytes_all):
             # not HTML, not a known format, mostly control bytes: nothing to read, say so
             manifest["signals"]["binary"] = True
-            body_text = ""
+            body_text, binary_what = "", body_says(f)
         # a CSV is text too: Eurostat's `application/vnd.sdmx.data+csv`, read as HTML, came as one line of its rows run
         # together
         is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml", "csv",
@@ -13602,7 +13660,8 @@ def read(args):
             engine = "server:" + f["ct"].split(";")[0].split("/")[-1]
             manifest["chain"]["tried"].append(engine)
         else:
-            raw_name = "raw.html"
+            old = OLD_OFFICE.search(binary_what)
+            raw_name = "raw." + (old.group(1) if old else "html")
             # an article its script holds for a viewer to draw is drawn into its place first: every extractor, page.md
             # and the page's words see it where a user's browser shows it
             html, drawn_doc = script_document(body_text)
@@ -14324,7 +14383,7 @@ def read(args):
         "blocked": wall_why or "HTTP %s from the %s" % (source_code, SOURCE_NAMES.get(code_from or source, source)),
         "not_found": ("HTTP %s" % f["status"]) if f["status"] in (404, 410)
                      else "the text says the page is not there",
-        "empty": ("binary body" if manifest["signals"].get("binary") else
+        "empty": (("%s, which this skill does not read" % binary_what if binary_what else "binary body") if manifest["signals"].get("binary") else
                   broke["reason"] if broke else
                   "the page shows a loading message where its content goes: \"%s\"" % manifest["signals"]["loading"]
                   if manifest["signals"].get("loading") else ("no text found (%d words)" % word_count)),
@@ -14397,8 +14456,14 @@ def read(args):
     elif pdf_broken:
         manifest["advice"] = pdf_advice(pdf_broken, local, word_count)
     elif manifest["status"] == "empty":
-        if manifest["signals"].get("binary"):
-            manifest["advice"] = "the response is binary, not a page; there is no text to read"
+        if manifest["signals"].get("binary") and ("97-2003" in binary_what or "Office" in binary_what):
+            # an old Office file has its text: "there is no text to read" was said of each, and an agent reported it empty
+            manifest["advice"] = ("the file is password-protected: this skill cannot open it; a copy saved without the "
+                                  "password can be read" if binary_what.startswith("a password") else
+                                  "the file is %s: it may hold text, but %s" % (binary_what, not_read_here(binary_what)))
+        elif manifest["signals"].get("binary"):
+            manifest["advice"] = ("the response is binary%s, not a page; there is no text to read"
+                                  % (" (%s)" % binary_what if binary_what else ""))
         elif manifest["signals"].get("ocr_error"):
             manifest["advice"] = ("this PDF is a scan and OCR does not start here (%s): look at the rendered "
                                   "pages in files.pages" % manifest["signals"]["ocr_error"])

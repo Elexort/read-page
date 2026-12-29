@@ -101,13 +101,18 @@ Read by `python-docx`, `python-pptx` and `openpyxl` (0.17-0.4 s a document). A `
 file and a Strict OOXML package are read as the plain kind. When these readers give nothing, a machine's own
 `pandoc`, then its `markitdown`, are tried; `--setup` installs neither.
 
+- **What the file hides or leaves open is told.** A hidden sheet is read and marked at its heading, `[sheet · hidden in
+  the file · Draft]`; so is a hidden slide, `[slide · hidden in the file · 3]`. A DOCX's reviewer comments are left out and
+  its tracked changes read as accepted; the answer's `document:` line counts both.
+- **The old formats** (`.doc`, `.xls`, `.ppt`) are named, not read: the answer is `empty`, and `advice` says what a copy
+  has to be saved as.
 - **DOCX**: the document in its own order, with its tables, the text of its content controls (forms, templates) and
   of a text box after its anchor; the text and formulas inside a hyperlink, a tracked insertion, a smart tag, a field
   or a content control (a tracked deletion stays out); footnotes and endnotes after the text, under `Notes`. A formula
   is one line in backticks where it stands, a group of more than one character in parentheses, as an ODT's formula is:
   `(a+b)/(c−d)`, `e^(−x^2)`, `C_(ij)`, `√(x+1)`, `root(3, x)`, `∑_(i=1)^n x_i`, `[a, b; c, d]`, `x̂`,
   `lim_(n→∞) a_n`.
-- **PPTX**: `## Slide N`, then its shapes' text, its groups and tables, its pictures where the slide has them, and
+- **PPTX**: `## Slide N: its title`, then its shapes' text (not the slide's number), its groups and tables, its pictures where the slide has them, and
   `notes: ` with the speaker notes.
 - **XLSX**: each sheet `## its name`, then its rows, a row's cells joined by ` | ` and its trailing empty cells left
   out. A row's cells past 1 024 columns are joined to its last, and `signals.document_note` counts those rows. The
@@ -135,9 +140,11 @@ document's own text is escaped for Markdown.
   then each cell comment as a note of its cell (`1997 [^1]` in the cell, `[^1]: its text` after the table, its author
   and date left out). Empty rows and empty sheets are left out, and so is an external link's cache - the hidden copy
   of another file's sheet that LibreOffice and Excel keep for a formula (`table:table-source`), which no one opening
-  the workbook sees. A linked sheet that is shown, and a hidden sheet of the workbook's own, are read. Charts are
-  left out: their data are the cells.
-- **ODP**: `## Slide N`, then its frames' text, lists, tables and pictures in order, a shape's and a group's text,
+  the workbook sees. A linked sheet that is shown, and a hidden sheet of the workbook's own, are read; at its heading
+  a hidden sheet is marked `[sheet · hidden in the file · Draft]`, hidden rows and columns that hold text
+  `[rows · hidden in the file · 14-32, 40 · Data]`, `[columns · hidden in the file · C · Data]`. Charts are left out:
+  their data are the cells.
+- **ODP**: `## Slide N: its title` (a hidden slide marked under it), then its frames' text, lists, tables and pictures in order, a shape's and a group's text,
   then `notes: ` and its speaker notes.
 - **RTF**: headings (by the style sheet and the outline level, a numbered one with its number), nested lists, tables
   on their columns, footnotes, hyperlinks, the text in its font's code page (Greek, Hebrew, Chinese, Russian); hidden
@@ -171,7 +178,8 @@ not unpacked, the time run out. A reader out of memory says "it ran out of memor
 ## Pictures inside a document
 
 - A document's pictures (DOCX, PPTX, EPUB, ODT, ODS, ODP, RTF) are written to `img/` and stand as markers where the
-  document has them. A picture the text does not place is listed after the text (`images[].in`: `list`), in the
+  document has them. One in a format that no browser or model shows (EMF, WMF, SVGZ ...) has a marker that says so. A
+  picture the text does not place is listed after the text (`images[].in`: `list`), in the
   document's order: a DOCX's by `document.xml`, an EPUB's by its spine.
 - That order is a step of the read: 10 s at most, less near the deadline. With no time left there is no order
   (`signals.images_ordered` unset), not a guess.

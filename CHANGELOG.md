@@ -6,6 +6,10 @@ What each version brought, a few lines each. The story of every change is in the
 
 - On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
   `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
+- An old Office file (`.doc`, `.xls`, `.ppt`) is named for what it is, with what to save it as: the answer said there was
+  no text to read. These formats are still not read.
+- Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
+  are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
 
 ## 0.5.5 - 2026-12-28
 

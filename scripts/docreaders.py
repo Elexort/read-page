@@ -34,6 +34,7 @@ elements."""
 import bisect
 import codecs
 import html
+import importlib
 import json
 import os
 import posixpath
@@ -120,6 +121,8 @@ class _Clock(object):
 
 
 LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
+UNSEEN = "hidden in the file"    # tabs.STATE["unseen"]'s: a sheet, rows, columns or a slide whoever opens the file does not see
+RANGES = 20                  # runs of hidden rows or columns named one by one, then how many more (ranges_said)
 SHEET_ROWS = 1048576         # a sheet's rows at most: past it no row is lost
 LOST_SHEETS = 50             # a cut workbook's lost sheets named one by one, then how many more (_cut_lost)
 SHEETS_AT_MOST = 10000       # a workbook's sheets at most (LibreOffice's own limit): a count past it is not believed
@@ -128,9 +131,46 @@ SHEETS_AT_MOST = 10000       # a workbook's sheets at most (LibreOffice's own li
 def lost_marker(kind, name, *props):
     """What a cut archive lost, where it was lost, in the grammar of every marker (tabs.marker): its type, its
     state, what more there is to say, its name last - `[rows · lost in the cut · 54-? · Third]`."""
+    return state_marker(kind, LOST, name, *props)
+
+
+def state_marker(kind, state, name, *props):
+    """A marker of any state, in the same grammar: `[sheet · hidden in the file · Draft]`."""
     name = re.sub(r"\s+", " ", (name or "").replace("[", "(").replace("]", ")").replace("·", "-")).strip()
     name = name if len(name) <= 200 else name[:199].rstrip() + "…"
-    return "[%s]" % " · ".join([kind, LOST] + [p for p in props if p] + ([name] if name else []))
+    return "[%s]" % " · ".join([kind, state] + [p for p in props if p] + ([name] if name else []))
+
+
+def ranges_said(runs, name=str):
+    """[(first, last)] in order as "3-5, 9", RANGES of them at most; `name` writes one end (a column's letters)."""
+    said = ["%s-%s" % (name(a), name(b)) if b > a else name(a) for a, b in runs[:RANGES]]
+    return ", ".join(said) + (" and %d more ranges" % (len(runs) - RANGES) if len(runs) > RANGES else "")
+
+
+def add_run(runs, a, b):
+    """The numbers a-b, past the last ones of `runs`, added to it."""
+    if runs and runs[-1][1] >= a - 1:
+        runs[-1] = (runs[-1][0], max(b, runs[-1][1]))
+    else:
+        runs.append((a, b))
+
+
+def column_name(n):
+    """A column's letters: 1 is A, 28 AB."""
+    out = ""
+    while n > 0:
+        n, k = divmod(n - 1, 26)
+        out = chr(65 + k) + out
+    return out
+
+
+TITLE_CHARS = 200            # a slide's title longer than this is a paragraph of the slide, not its heading
+
+
+def slide_heading(n, title):
+    """`## Slide 4: Results`: the title on the slide's own line, for the file may hold it after other text of the slide."""
+    title = " ".join(title.split())
+    return "## Slide %d%s" % (n, ": " + title if title else "")
 
 
 def read(path, kind, until=None, finish=None, pictures=None):
@@ -476,21 +516,23 @@ def machine_cjk():
     return {"zh": "gb18030", "ja": "cp932", "ko": "cp949"}.get(lang[:2], "")
 
 
+def _beside(name):
+    """A module of this folder: this process, started with -I, does not have the folder on its path by itself. This module
+    is the process's main one, and what it loads finds it under its own name, not read a second time."""
+    sys.modules.setdefault("docreaders", sys.modules[__name__])
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.append(here)
+    return importlib.import_module(name)
+
+
 def _intl():
-    """intl, of this folder and of the standard library alone: this process, started with -I, does not have the
-    folder on its path by itself (a bare `import intl` failed every EPUB whose parts declare their encoding).
-    None where it cannot be imported."""
+    """intl, of this folder and of the standard library alone (a bare `import intl` failed every EPUB whose parts declare
+    their encoding). None where it cannot be imported."""
     try:
-        import intl
+        return _beside("intl")
     except ImportError:
-        here = os.path.dirname(os.path.abspath(__file__))
-        if here not in sys.path:
-            sys.path.append(here)
-        try:
-            import intl
-        except ImportError:
-            return None
-    return intl
+        return None
 
 
 def _common_share(text, codec):
@@ -1635,6 +1677,8 @@ O_NOTE, O_NBODY = _o("text:note"), _o("text:note-body")
 O_TABLE, O_ROW, O_CELL, O_COVERED = (_o("table:" + x) for x in ("table", "table-row", "table-cell",
                                                                   "covered-table-cell"))
 O_ROWS = (_o("table:table-header-rows"), _o("table:table-rows"), _o("table:table-row-group"))
+O_COLUMN, O_VISIBILITY = _o("table:table-column"), _o("table:visibility")
+O_COLUMNS = (_o("table:table-header-columns"), _o("table:table-columns"), _o("table:table-column-group"))
 O_FRAME, O_IMAGE, O_TEXTBOX, O_DRAW_A = (_o("draw:" + x) for x in ("frame", "image", "text-box", "a"))
 O_OBJECT, O_OBJECT_OLE = _o("draw:object"), _o("draw:object-ole")
 O_TITLE, O_DESC = _o("svg:title"), _o("svg:desc")
@@ -1983,8 +2027,9 @@ class _OdfStyles(object):
                     d["italic"] = it in ("italic", "oblique")
                 if p.get(_o("style:font-name")):
                     d["font"] = p.get(_o("style:font-name"))
-            elif p.tag == _o("style:table-properties") and p.get(_o("table:display")) == "false":
-                d["hidden"] = True                     # a sheet no one opening the workbook sees
+            elif p.tag == _o("style:table-properties") and p.get(_o("table:display")) == "false" or \
+                    p.tag == _o("style:drawing-page-properties") and p.get(_o("presentation:visibility")) == "hidden":
+                d["hidden"] = True                     # a sheet or a slide no one opening the file sees
         self.st[(s.get(_o("style:family")), name)] = d
 
     def list_style(self, s):
@@ -2061,8 +2106,19 @@ class _Odt(object):
                     out.extend(self.sheet_blocks(sheet))
                 elif box.tag == O_SLIDE_BODY and ch.tag == O_PAGE:
                     slide += 1
-                    out.append("## Slide %d" % slide)
-                    out.extend(self.blocks_of([k for k in ch if k.tag != O_SLIDE_NOTES], 1))
+                    kids, title = [k for k in ch if k.tag != O_SLIDE_NOTES], ""
+                    at = next((i for i, k in enumerate(kids) if k.tag == O_FRAME
+                               and k.get(_o("presentation:class")) == "title"), None)
+                    if at is not None:
+                        said = self.blocks_of([kids[at]], 1)
+                        words = _heading(1, " ".join(_one_line(b) for b in said))[2:]
+                        if len(words) <= TITLE_CHARS and "![" not in words and not any(_is_list(b) for b in said):
+                            title = words
+                            del kids[at]
+                    out.append(slide_heading(slide, title))
+                    if self.s.get("drawing-page", ch.get(_o("draw:style-name")), "hidden"):
+                        out.append(state_marker("slide", UNSEEN, "%d" % slide))
+                    out.extend(self.blocks_of(kids, 1))
                     for notes in (k for k in ch if k.tag == O_SLIDE_NOTES):
                         said = " ".join(_one_line(b) for b in self.blocks_of(list(notes), 2) if b)
                         if said:
@@ -2099,7 +2155,8 @@ class _Odt(object):
         body = [b for b in sheet.shapes + rows + said if b]
         if not body:
             return []
-        return [_heading(2, _esc(_one_line(sheet.name or "Sheet %d" % self.sheet_no)))] + body
+        name = sheet.name or "Sheet %d" % self.sheet_no
+        return [_heading(2, _esc(_one_line(name)))] + sheet.unseen(name) + body
 
     def plain(self, el):
         """What is past DEPTH: its words as one paragraph."""
@@ -2495,7 +2552,8 @@ class _Sheet(object):
     named "'file:///C:/...'#$Sheet1"; Excel's hold values alone, 556 of them in one workbook); its
     grid; its shapes' blocks, a text box's paragraphs, a shape's text and a picture, whether on its
     page (table:shapes) or in a cell; its comments, each with its label."""
-    __slots__ = ("odt", "el", "name", "hidden", "linked", "grid", "shapes", "comments", "at", "open_at")
+    __slots__ = ("odt", "el", "name", "hidden", "linked", "grid", "shapes", "comments", "at", "open_at", "columns",
+                 "hid_rows", "hid_columns")
 
     def __init__(self, odt, el):
         self.odt, self.el = odt, el
@@ -2507,9 +2565,33 @@ class _Sheet(object):
         # the rows that ended, their repeats counted (the row a cut came in: `open_at`): a cut sheet says
         # from which row it lost them (odt_md)
         self.at, self.open_at = 0, 0
+        self.columns = 0                       # columns declared so far; the hidden ones, and the hidden rows with text, as runs
+        self.hid_rows, self.hid_columns = [], []
 
     def cache(self):
         return self.linked and self.hidden
+
+    def column(self, el, d=0):
+        """A table:table-column, or a group of them: which are hidden."""
+        if el.tag != O_COLUMN:
+            for k in el if d < DEPTH else ():
+                self.column(k, d + 1)
+            return
+        n = min(max(_int(el.get(_o("table:number-columns-repeated")), 1), 1), SHEET_ROWS)
+        if el.get(O_VISIBILITY) in ("collapse", "filter"):
+            add_run(self.hid_columns, self.columns + 1, self.columns + n)
+        self.columns += n
+
+    def unseen(self, name):
+        """What of the sheet whoever opens the workbook does not see, as markers for its heading: the sheet itself, else its
+        hidden rows and columns that hold text (many a workbook hides the empty columns at its right)."""
+        if self.hidden:
+            return [state_marker("sheet", UNSEEN, name)]
+        width = self.grid.width
+        cols = [(a, min(b, width)) for a, b in self.hid_columns if a <= width]
+        cols = [(a, b) for a, b in cols if any(any(r[a - 1:b]) for r in self.grid.rows)]
+        out = [state_marker("columns", UNSEEN, name, ranges_said(cols, column_name))] if cols else []
+        return ([state_marker("rows", UNSEEN, name, ranges_said(self.hid_rows))] if self.hid_rows else []) + out
 
     def child(self, ch):
         """One of the sheet's own elements: a row, rows, its shapes, its link to another file."""
@@ -2522,15 +2604,21 @@ class _Sheet(object):
             self.row(ch)
         elif tag in O_ROWS:
             self.grid.walk(ch, 1)
+        elif tag == O_COLUMN or tag in O_COLUMNS:
+            self.column(ch)
         elif tag == O_SHAPES:
             self.shapes.extend(self.odt.blocks_of(list(ch), 2))
 
     def row(self, r, extra=None):
-        self.at += min(max(_int(r.get(_o("table:number-rows-repeated")), 1), 1), SHEET_ROWS)
+        n = min(max(_int(r.get(_o("table:number-rows-repeated")), 1), 1), SHEET_ROWS)
+        self.at += n
         if self.cache():
             return
+        held = len(self.grid.rows)
         try:
             self.grid.row(r, extra)
+            if len(self.grid.rows) > held and r.get(O_VISIBILITY) in ("collapse", "filter"):
+                add_run(self.hid_rows, self.at - n + 1, self.at)
         except (Late, MemoryError):
             raise
         except Exception as e:                                 # noqa: BLE001  (this row, not the sheet)

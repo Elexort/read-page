@@ -430,13 +430,24 @@ ODP_BODY = (
     '</draw:page></office:presentation>')
 p = odf("deck.odp", "application/vnd.oasis.opendocument.presentation", ODP_BODY)
 md, note = docreaders.read(p, "odp")
-at = [md.find(x) for x in ("## Slide 1", "SLIDE-ONE-TITLE", "- first point\n- second point",
+at = [md.find(x) for x in ("## Slide 1: SLIDE-ONE-TITLE\n", "- first point\n- second point",
                            "![THE CHART](Pictures/chart.png)", "notes: SPEAKER-NOTE text.", "## Slide 2")]
 check("odp: a slide a heading, its title, its list, its picture, then its notes",
       min(at) >= 0 and at == sorted(at), "%s %r %r" % (at, md[:200], note))
 check("odp: a table in a frame is a table; a shape's and a group's text are kept",
       "| CELL-A | CELL-B |" in md and "| CELL-C | CELL-D |" in md and "SHAPE-TEXT" in md and "GROUPED-TEXT" in md,
       repr(md[-160:]))
+
+p = odf("late-title.odp", "application/vnd.oasis.opendocument.presentation", "", raw=(
+    '<?xml version="1.0" encoding="UTF-8"?><office:document-content %s office:version="1.3"><office:automatic-styles>'
+    '<style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties '
+    'presentation:visibility="hidden"/></style:style></office:automatic-styles><office:body><office:presentation>'
+    '<draw:page draw:style-name="dp1"><draw:frame><draw:text-box><text:p>TEXT-FIRST</text:p></draw:text-box></draw:frame>'
+    '<draw:frame presentation:class="title"><draw:text-box><text:p>LATE</text:p><text:p>TITLE</text:p></draw:text-box>'
+    '</draw:frame></draw:page></office:presentation></office:body></office:document-content>' % NS_PRES))
+md, note = docreaders.read(p, "odp")
+check("odp: a title the file has after the slide's text heads the slide, and a hidden slide is told",
+      md == "## Slide 1: LATE TITLE\n\n[slide · hidden in the file · 1]\n\nTEXT-FIRST", repr(md))
 
 # ------------------------------------------------ ODS as real files have them (2026-11-26: 33 workbooks and 16 decks
 # from data.gov.uk, data.gouv.fr, Zenodo and LibreOffice's own tests, each against its content.xml read apart)
@@ -572,6 +583,21 @@ check("ods: an external link's cache - a hidden sheet copied from another file -
       "and shown stays, and so does a hidden sheet of its own",
       "OWN-SHEET-FACT" in md and "LINKED-SHEET-SHOWN" in md and "HIDDEN-OWN-FACT" in md
       and "CACHED-COPY" not in md and "other.ods" not in md, repr(md[:300]))
+check("ods: a hidden sheet is told to be hidden at its heading, a sheet in sight is not",
+      re.search(r"## HiddenOwn\n+\[sheet · hidden in the file · HiddenOwn\]\n+\| HIDDEN-OWN", md) is not None
+      and md.count("hidden in the file") == 1, repr(md[-200:]))
+FILTERED = ods_row("%s", "b", "c").replace("<table:table-row>", '<table:table-row table:visibility="%s">')
+p = ods("filtered.ods", [
+    '<table:table table:name="Filter"><table:table-column/><table:table-column table:visibility="collapse"/>'
+    '<table:table-columns><table:table-column/><table:table-column table:visibility="collapse" '
+    'table:number-columns-repeated="1000"/></table:table-columns>' + ods_row("ROW-ONE", "b", "c") +
+    FILTERED % ("filter", "ROW-TWO") + FILTERED % ("collapse", "ROW-THREE") + ods_row("ROW-FOUR", "b", "c") +
+    FILTERED % ("collapse", "ROW-FIVE") + '<table:table-row table:visibility="collapse" '
+    'table:number-rows-repeated="1000"><table:table-cell/></table:table-row></table:table>'])
+md, note = docreaders.read(p, "ods")
+check("ods: hidden rows and columns that hold text are told at the sheet's heading, the empty ones are not",
+      "[rows · hidden in the file · 2-3, 5 · Filter]" in md and "[columns · hidden in the file · B · Filter]" in md
+      and "ROW-TWO" in md, repr(md))
 p = ods("shapes.ods", [
     '<table:table table:name="Intro"><table:shapes><draw:frame draw:name="logo"><draw:image '
     'xlink:href="Pictures/logo.png"/><svg:title>THE LOGO</svg:title></draw:frame><draw:custom-shape><text:p>'

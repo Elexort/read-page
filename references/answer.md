@@ -220,7 +220,8 @@ What each status covers:
   heading, or with few words. The browser's page counts, and so do a site's Markdown answer and a reader's text, by
   their front matter's title and first heading. A reader's copy that says the same is no rescue. With
   `--allow-external` the archive was tried.
-- `empty`: an app shell, an error stub or a binary body; a document with no word of its own; a file named as an
+- `empty`: an app shell, an error stub or a binary body; an old Office file (`.doc`, `.xls`, `.ppt`), which may hold text
+  that this skill does not read: `advice` says what a copy of it has to be saved as; a document with no word of its own; a file named as an
   archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message
   where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its
   scripts fetch never came - `signals.loading`, quoted in `reason:`). `advice` names `--alternate` when the browser
@@ -586,7 +587,8 @@ other files stay as they are, and a picture still only an address is downloaded 
 A page shows one tab of a set and folds its other panels and sections away; the text says where each one is and what
 state it is in, with markers of one grammar - the type, the state, what more there is to say, the name last. The
 pictures' markers have it too, and so do a cut workbook's (`[rows · lost in the cut · 54-78954 · Third]`,
-`[sheet · lost in the cut · Fourth]`) and a PDF's pages' (`[page · 12]`,
+`[sheet · lost in the cut · Fourth]`), what the author of a workbook or a deck hid (`[sheet · hidden in the file · Draft]`,
+`[columns · hidden in the file · C, F-H · Data]`, `[slide · hidden in the file · 3]`) and a PDF's pages' (`[page · 12]`,
 `[page · recognized by OCR, may be misread · 22]`; [documents.md](documents.md)).
 
 ```
