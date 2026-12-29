@@ -383,6 +383,17 @@ md, note = text_of(package("other.docx", "word/main2.xml", {"word/main2.xml": "<
                    "docx")
 check("docx: the main part is the one the package names", md == "MAIN2", repr(md))
 
+HIGH = '<w:vertAlign w:val="superscript"/>'
+md, note = text_of(docx("raised.docx", p("10", r("6", HIGH), " K, ", r("10"), r("\u2212", HIGH), r("23", HIGH), " J, England", r("1,5", HIGH), ", 1",
+                                         r("st", HIGH), ", km", r("2", HIGH), ", CO", r("2", '<w:vertAlign w:val="subscript"/>'))
+                        + p("By a style 10", r("7", '<w:rStyle w:val="Up"/>'), ", undone 10", r("8", '<w:rStyle w:val="Up"/><w:vertAlign w:val="baseline"/>')),
+                        {"word/styles.xml": "<w:styles %s>%s</w:styles>" % (
+                            NS, '<w:style w:type="character" w:styleId="Base"><w:rPr>%s</w:rPr></w:style><w:style w:type="character" w:styleId="Up">'
+                                '<w:basedOn w:val="Base"/></w:style>' % HIGH)},
+                        [("", "Y1", "styles", "styles.xml", False)]), "docx")
+check("docx: a raised figure is told from the number or the word it stands at (10^6), by its run and by its style",
+      md == "10^6 K, 10^\u221223 J, England^1,5, 1st, km2, CO2\n\nBy a style 10^7, undone 108", repr(md))
+
 # ---------------------------------------------------------------- broken and hostile
 md, note = text_of(package("cut.docx", "word/document.xml", {
     "word/document.xml": "<w:document %s><w:body>%s<w:p><w:r><w:t>and th" % (NS, p("KEPT"))}), "docx")
@@ -536,6 +547,11 @@ md, note = text_of(pptx("inherit.pptx", [("", held % ('<p:ph idx="1"/>', item("o
 check("pptx: a bullet a paragraph has from the master is one, but where the layout or the paragraph takes it away; bullets in a cell",
       md == "## Slide 1\n\n- one\n  - two\n    - deep\n\nthree\n\n- no idx\n  - its layout's\n\nfour\n\nfive\n\n- [six](%s)\n- seven\n\n\u2022 c1 \u2022 c2 | c3" % OUT, repr(md))
 
+
+up_run = '<a:r><a:rPr baseline="%d"/><a:t>%s</a:t></a:r>'
+md, note = text_of(pptx("raised.pptx", [("", sp(["<a:r><a:t>10</a:t></a:r>" + up_run % (30000, "6") + "<a:r><a:t> K, CO</a:t></a:r>"
+                                                 + up_run % (-25000, "2")]))]), "pptx")
+check("pptx: a raised figure is told from its number, a lowered one is as it was", "10^6 K, CO2" in md, repr(md))
 
 # ---------------------------------------------------------------- Excel
 def xlsx(name, sheets, formats=(), strings=(), parts=None, rels=(), book=""):
@@ -715,6 +731,11 @@ grid = "<a:tbl>%s</a:tbl>" % ("<a:tr>%s</a:tr>" % ("<a:tc><a:txBody>%s</a:txBody
 md, note = out_of_time(60, pptx("late2.pptx", [("", sp(["T"], "title") + sp(["Before it"]) + frame % grid)]), "pptx")
 check("... the slide it ran out in keeps what was read of it", md.startswith("## Slide 1: T\n\nBefore it\n\ncell | cell\n") and md.count("cell") < 100
       and "the rest of it" in note, "%r %r" % (md[:80], note))
+
+rich = '<r><t>%s</t></r><r><rPr><vertAlign val="superscript"/></rPr><t>%s</t></r><r><t xml:space="preserve">%s</t></r>'
+md, note = text_of(xlsx("raised.xlsx", [("S", "", "", row(1, c("A1", "0", "s"), '<c r="B1" t="inlineStr"><is>%s</is></c>' % (rich % ("England", "1", "")))
+                                         + row(2, c("A2", "1", "s"), c("B2", "106")), "")], strings=[rich % ("10", "6", " K"), rich % ("5 m", "3", "")]), "xlsx")
+check("xlsx: a raised figure in a cell's text is told from its number", "10^6 K" in md and "England^1" in md and "5 m3" in md and "106" in md, repr(md))
 
 # ---------------------------------------------------------------- a whole read, with no library for these files
 env = {"READ_PAGE_SKIP": "env,browser", "READ_PAGE_TRACE": "1", "PYTHONNOUSERSITE": "1"}

@@ -20,7 +20,8 @@ the cell that holds its centre or else the nearest. A line of prose or a note th
 column lines cut at a mere space, where a cell holds two lines or more, stays text too, before
 or after the table (a form's instructions, a table's footnotes). Cells that one header spans are
 joined by the gap between their words alone; rows and columns of the page that the grid holds as
-one are split again (split_rows, split_cols). A table stands in place of its blocks only when its
+one are split again (split_rows, split_cols). A table the model gives no box, and two that
+it takes for one, are told by their captions (captioned). A table stands in place of its blocks only when its
 cells hold exactly their words: that check guards against a word lost or put in twice, not
 against a word in the wrong cell. On 29 PDFs (398 pages, 9 papers with known cells): no word lost
 or added (187 and 277 before), 142 caption lines of 142 (137), the papers' rows whole on a line
@@ -99,6 +100,7 @@ THREADS_CAP = 8
 _QUOTA = {}                    # a cgroup's CPU quota, by the root it was read under: (when, CPUs or None)
 _SEEN = []                     # the logical CPUs the working thread was on since the last answer (seen)
 SEEN_MOST = 24
+_GRIDS = []                    # the layout model's part for grids, once looked up (model_grid)
 
 
 def seen():
@@ -712,14 +714,14 @@ def cut_box(box, caps, lines):
     return parts if len(parts) > 1 else [box]
 
 
-def model_grid(page, box, words, kept={}):                       # noqa: B006  (a cache on purpose)
+def model_grid(page, box, words):
     """The grid that the layout model's own part for grids sees in a box of the page: (columns, rows), None when it sees none.
     That part is reached inside pymupdf.layout 1.28; where it is not there (an error), the caller goes on without."""
     import numpy
     import pymupdf
-    if "part" not in kept:
-        kept["part"] = next(m.table_grid_extractor for m in (getattr(c.cell_contents, "_model", None)
-                                                             for c in pymupdf._get_layout.__closure__) if m is not None)
+    if not _GRIDS:
+        _GRIDS.append(next(m.table_grid_extractor for m in (getattr(c.cell_contents, "_model", None)
+                                                             for c in pymupdf._get_layout.__closure__) if m is not None))
     pix = page.get_pixmap()
     picture = numpy.frombuffer(pix.samples, dtype=numpy.uint8).reshape(pix.height, pix.width, pix.n)
     x0, y0, x1, y1 = max(0, box[0]), max(0, box[1]), min(pix.width, box[2]), min(pix.height, box[3])
@@ -727,7 +729,7 @@ def model_grid(page, box, words, kept={}):                       # noqa: B006  (
               if x0 <= (w[0] + w[2]) / 2.0 <= x1 and y0 <= (w[1] + w[3]) / 2.0 <= y1]
     if not inside or x1 - x0 < 10 or y1 - y0 < 10:
         return None
-    grid, _cells = kept["part"].predict(picture[int(y0):int(y1), int(x0):int(x1)], numpy.array(inside, dtype=numpy.float32))
+    grid, _cells = _GRIDS[0].predict(picture[int(y0):int(y1), int(x0):int(x1)], numpy.array(inside, dtype=numpy.float32))
     xs = sorted({float(x0), float(x1)} | {x0 + float(v) for v in grid.v_lines})
     ys = sorted({float(y0), float(y1)} | {y0 + float(h) for h in grid.h_lines})
     return (xs, ys) if len(xs) > 2 and len(ys) > 2 else None
@@ -736,7 +738,7 @@ def model_grid(page, box, words, kept={}):                       # noqa: B006  (
 def captioned(page, found, words, dirs, of_block, notes):
     """The model's tables [(box, grid)] with what the captions of the page say more: a table that the model took for a part of
     a picture (a table right over a chart) or did not see, found by its rulings (ruled_box), and two that it took for one,
-    apart (cut_box). Of 516 tables of 63 PDFs four had no box and four boxes held two (2026-12-29)."""
+    apart (cut_box). Of 590 tables of 80 PDFs seven had no box and three boxes held two (2026-12-29)."""
     caps = [_around([w for m in row for w in bl[m]]) for bl in of_block.values() for n, ln in enumerate(bl)
             for row in [caption_row(bl, n)] if row and not CONTENTS.search(ln[-1][4]) and not says_more(ln)]
     if not caps:
