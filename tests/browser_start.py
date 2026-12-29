@@ -30,10 +30,10 @@ PAGE = "<!doctype html><html><head><title>P</title></head><body><p>%s</p></body>
 
 
 class Fake:
-    """A Playwright whose launch, first page and address each do what the case says."""
+    """A Playwright whose launch, new page, empty page and address each do what the case says."""
 
-    def __init__(self, launches=(), pages=(), goto=None, product="Chrome/153.0.8010.12"):
-        self.launches, self.pages, self.goto, self.product = list(launches), list(pages), goto, product
+    def __init__(self, launches=(), pages=(), empties=(), goto=None):
+        self.launches, self.pages, self.empties, self.goto = list(launches), list(pages), list(empties), goto
         self.asked, self.opened, self.contexts, self.sent = [], [], [], []
 
     def module(self):
@@ -47,9 +47,13 @@ class Fake:
             route = unroute = on
 
             def goto(self, url, **k):
-                if not url.startswith("https://own-name.invalid"):
-                    fake.opened.append((url, fake.asked[-1]))
-                    raise fake.goto or RuntimeError("the case ends here")
+                if url.startswith("https://own-name.invalid"):
+                    e = fake.empties.pop(0) if fake.empties else None
+                    if e:
+                        raise e
+                    return
+                fake.opened.append((url, fake.asked[-1]))
+                raise fake.goto or RuntimeError("the case ends here")
 
             def evaluate(self, *a):
                 return {"uaFullVersion": "153.0.8010.12", "platformVersion": "19.0.0",
@@ -60,7 +64,7 @@ class Fake:
         class Session:
             def send(self, method, params=None):
                 fake.sent.append((method, params))
-                return {"userAgent": HEAD, "product": fake.product}
+                return {"userAgent": HEAD}
 
         class Context:
             pages = []
@@ -145,22 +149,28 @@ for what, words in REFUSALS.items():
     start(f)
     check("refused at the start (%s): once more without it, the same browser" % what,
           f.asked == [True, False] and len(f.opened) == 1, "%s" % f.asked)
-f = Fake(launches=[RuntimeError(REFUSALS["root"])] * 4)
+f = Fake(launches=[RuntimeError(REFUSALS["a cause it does not say"])] * 2)
 start(f)
-check("... and no third time: the next browser goes without it at once", f.asked == [True, False, False], "%s" % f.asked)
+check("... it does not start without it either: the sandbox was not the cause, and the next browser goes in its own",
+      f.asked == [True, False, True] and [x[1] for x in f.opened] == [True], "%s" % f.asked)
 f = Fake()
 start(f, root=True)
 check("as root on Linux it goes without at once", f.asked == [False], "%s" % f.asked)
 for words in ("error while loading shared libraries: libnss3.so", "Executable doesn't exist at /opt/one/chrome",
-              "spawn /opt/one/chrome EACCES", "Timeout 20000ms exceeded."):
+              "spawn /opt/one/chrome EACCES", "spawn UNKNOWN", "Timeout 20000ms exceeded."):
     f = Fake(launches=[RuntimeError(words)])
     start(f)
     check("a start that failed for another cause is not tried again without it (%s)" % words[:32],
           f.asked == [True, True], "%s" % f.asked)
-f = Fake(pages=[RuntimeError("Connection closed while reading from the driver")])
+for where, words in (("pages", "Connection closed while reading from the driver"), ("empties", "Page.goto: Page crashed")):
+    f = Fake(**{where: [RuntimeError(words)]})
+    start(f)
+    check("the page's process does not live in the sandbox, before any address: once more without it (%s)" % where,
+          f.asked == [True, False] and [x[1] for x in f.opened] == [False], "%s %s" % (f.asked, f.opened))
+f = Fake(empties=[RuntimeError("Page.goto: Timeout 3000ms exceeded.")])
 start(f)
-check("the page's process does not live in the sandbox, before any address: once more without it",
-      f.asked == [True, False] and [x[1] for x in f.opened] == [False], "%s %s" % (f.asked, f.opened))
+check("... an empty page that is only slow: the read goes on in the sandbox", f.asked == [True] and len(f.opened) == 1,
+      "%s %s" % (f.asked, f.opened))
 for words in ("Page.goto: Page crashed", "Connection closed while reading from the driver", "No usable sandbox!"):
     f = Fake(goto=RuntimeError(words))
     r, err = start(f)
@@ -170,13 +180,9 @@ for words in ("Page.goto: Page crashed", "Connection closed while reading from t
 # ---------------------------------------------------------------- its name
 f = Fake()
 start(f)
-check("Chrome, whose hints name it, gets its usual User-Agent for the context", f.contexts[0].get("user_agent") == USUAL,
-      str(f.contexts[0].get("user_agent")))
-f = Fake(product="HeadlessChrome/153.0.8010.12")
-start(f)
 given = dict(f.sent).get("Emulation.setUserAgentOverride") or {}
 meta = given.get("userAgentMetadata") or {}
-check("the headless shell gets the name and its own hints without the headless brand",
+check("the browser gets its usual name with its own hints, but for the headless brand",
       given.get("userAgent") == USUAL and "Headless" not in str(given) and "user_agent" not in f.contexts[0]
       and meta.get("brands") == [{"brand": "Chromium", "version": "153"}] and meta.get("platformVersion") == "19.0.0"
       and meta.get("fullVersion") == "153.0.8010.12", str(given)[:200])
@@ -190,13 +196,11 @@ open(exe, "wb").close()
 run_tool = rp.run_tool
 
 
-def print_dom(outcomes, root=False, version="153.0.8010.12"):
+def print_dom(outcomes, root=False):
     """render() by --dump-dom, each start of it ending as `outcomes` say: (what it returned, the command lines)."""
     calls, outcomes = [], list(outcomes)
 
     def tool(cmd, timeout=None, **k):
-        if "--version" in cmd:
-            return 0, ("Google Chrome " + version).encode(), b""
         calls.append(cmd)
         return outcomes.pop(0) if outcomes else (1, b"", b"")
     rp.run_tool, rp.no_sandbox_here = tool, lambda: root
@@ -208,13 +212,9 @@ def print_dom(outcomes, root=False, version="153.0.8010.12"):
         rp.run_tool, rp.no_sandbox_here = run_tool, no_sandbox_here
 
 
-if os.name == "nt":
-    os.makedirs(os.path.join(folder, "153.0.8010.12"))
 r, calls = print_dom([(0, PAGE.encode(), b"")])
-check("Chrome by itself: its page, sandboxed, under its usual name",
-      r and not r["cut"] and "--no-sandbox" not in calls[0]
-      and any(x.startswith("--user-agent=") and "Chrome/153.0.0.0" in x and "Headless" not in x for x in calls[0]),
-      str(calls)[:200])
+check("Chrome by itself: its page, sandboxed, with its own name and hints", r and not r["cut"]
+      and "--no-sandbox" not in calls[0] and not any("--user-agent" in x for x in calls[0]), str(calls)[:200])
 r, calls = print_dom([(-1, PAGE.encode() + b"\n", b"")])
 check("a Chrome that printed the page whole and did not exit in time: the page", r and r["html"].startswith("<!doctype")
       and not r["cut"] and not r["partial"] and len(calls) == 1, str(r)[:120])
@@ -229,11 +229,12 @@ check("it ended with nothing printed, on an empty page too: once more without it
 r, calls = print_dom([(1, b"", b"No usable sandbox!"), (0, b"<html></html>", b"")])
 check("... an empty page prints: the page ended it, whatever it says, and is not opened again", r is None and len(calls) == 2
       and not any("--no-sandbox" in x for x in calls), str(len(calls)))
+r, calls = print_dom([(1, b"", b"No usable sandbox!"), (-1, b"", b"")])
+check("... an empty page is only slow: that is no refusal", r is None and len(calls) == 2
+      and not any("--no-sandbox" in x for x in calls), str(len(calls)))
+profiles = [[x for x in c if x.startswith("--user-data-dir=")] for c in calls]
+check("... and it is asked in a profile that the page has not used", profiles[0] != profiles[1], str(profiles))
 r, calls = print_dom([(0, PAGE.encode(), b"")], root=True)
 check("... as root on Linux without it at once", ["--no-sandbox" in x for x in calls] == [True])
-if os.name == "nt":
-    os.makedirs(os.path.join(folder, "154.0.1.2"))        # an update waits beside it: which one starts is not known
-r, calls = print_dom([(0, PAGE.encode(), b"")], version="unknown")
-check("Chrome of a version that is not known keeps its own name", r and not any("--user-agent" in x for x in calls[0]))
 
 sys.exit(check.done())

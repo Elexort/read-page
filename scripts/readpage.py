@@ -4911,7 +4911,8 @@ def browser_driver(c):
 
 
 # A browser's start that failed for a reason of its own, and not because the machine refused it its sandbox
-NOT_SANDBOX = re.compile(r"shared librar|Executable doesn't exist|\bENOENT\b|\bEACCES\b|Timeout \d+ ?ms exceeded")
+NOT_SANDBOX = re.compile(r"shared librar|Executable doesn't exist|\b(?:ENOENT|EACCES|EPERM|ENOEXEC)\b|spawn UNKNOWN|"
+                         r"Timeout \d+ ?ms exceeded")
 
 
 def no_sandbox_here():
@@ -4927,6 +4928,7 @@ def sandbox_refused(e):
     return not NOT_SANDBOX.search(str(e))
 
 
+PROCESS_DIED = re.compile(r"crashed|has been closed|Connection closed")
 HEADLESS_NAME = re.compile(r"HeadlessChrome/(\d+)[\d.]*")
 OWN_NAME_PAGE = "https://own-name.invalid/"      # answered by us, never asked: the client hints are told to a secure page alone
 OWN_NAME = """async () => { const d = navigator.userAgentData;
@@ -4939,30 +4941,30 @@ def usual_name(ua):
     return HEADLESS_NAME.sub(r"Chrome/\1.0.0.0", ua or "")
 
 
-def browser_name(br):
-    """How a started browser is to call itself: (the name for rename_shell() or "", what a context of it is made with)."""
+def usual_name_for(br):
+    """The name a started browser is to go by in place of its own ("" when its own is no headless one's)."""
     try:
-        said = br.new_browser_cdp_session().send("Browser.getVersion")
-        name = usual_name(said.get("userAgent"))
-        if name == said.get("userAgent"):
-            return "", {}
-        if str(said.get("product") or "").startswith("HeadlessChrome"):
-            return name, {}
-        return "", {"user_agent": name}         # its client hints name it already, and this reaches a frame's own process
+        own = br.new_browser_cdp_session().send("Browser.getVersion").get("userAgent")
+        name = usual_name(own)
+        return "" if name == own else name
     except Exception as _dbg_e:                                # noqa: BLE001
         debuglog.exc("browser: its own name", _dbg_e)
-        return "", {}
+        return ""
 
 
-def rename_shell(ctx, page, name):
-    """Playwright's headless shell says HeadlessChrome in its client hints too, and those no option of a context changes:
-    both are set on its page, the hints from its own values without that brand, which is what the same build has with a
-    window. A failure leaves the browser its own name."""
+def first_page(ctx, page, name):
+    """Before any address: an empty page of our own, which shows that the browser's page process lives (one that dies
+    raises), and by which the browser gets its usual name - the User-Agent, and the client hints as they are but for the
+    headless shell's own brand, all by one call: a context's `user_agent` would have Playwright make hints up from the
+    string (a Windows 11 then said 10.0). In the user's own Chrome another site's frame has a process of its own and keeps
+    the browser's own name."""
     try:
         page.route(OWN_NAME_PAGE, lambda r: r.fulfill(status=200, content_type="text/html", body=""))
         page.goto(OWN_NAME_PAGE, timeout=3000)
         hints = page.evaluate(OWN_NAME)
         page.unroute(OWN_NAME_PAGE)
+        if not name:
+            return
         asked = {"userAgent": name}
         if hints:
             hints["fullVersion"] = hints.pop("uaFullVersion", "")
@@ -4970,35 +4972,10 @@ def rename_shell(ctx, page, name):
                 hints[k] = [x for x in hints.get(k) or [] if x.get("brand") != "HeadlessChrome"]
             asked["userAgentMetadata"] = hints
         ctx.new_cdp_session(page).send("Emulation.setUserAgentOverride", asked)
-    except Exception as _dbg_e:                                # noqa: BLE001
-        debuglog.exc("browser: its usual name", _dbg_e)
-
-
-def cli_name(b):
-    """The User-Agent for a Chrome that runs by itself (--dump-dom), as usual_name() has it, by its version: the folder
-    beside the program on Windows, where `--version` opens a window, else what `--version` says. "" when it is not known:
-    a name of another version than the client hints' would tell more than the headless one."""
-    path = b.get("path") or ""
-    if not re.search(r"(?i)chrom|edge", os.path.basename(path)):
-        return ""                                              # Opera, Vivaldi: their own numbers
-    found = []
-    if os.name == "nt":
-        try:
-            found = [int(m.group(1)) for m in (re.match(r"(\d+)\.\d+\.\d+\.\d+(?:\.manifest)?$", n)
-                                               for n in os.listdir(os.path.dirname(path))) if m]
-        except OSError:
-            pass
-        system = "Windows NT 10.0; Win64; x64"
-    else:
-        _rc, so, _se = run_tool([path, "--version"], timeout=budget.cap(3, browser_reserve(), floor=0.5))
-        m = re.search(rb"(?:Chrome|Chromium|Edge|Testing) (\d+)\.\d+\.\d+", so)
-        found = [int(m.group(1))] if m else []
-        system = "Macintosh; Intel Mac OS X 10_15_7" if sys.platform == "darwin" else "X11; Linux x86_64"
-    if len(set(found)) != 1:
-        return ""                                              # an update that waits: which of the two starts is not known
-    edge = " Edg/%d.0.0.0" % found[0] if re.search(r"(?i)edge", os.path.basename(path)) else ""
-    return "Mozilla/5.0 (%s) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%d.0.0.0 Safari/537.36%s" % (
-        system, found[0], edge)
+    except Exception as e:                                     # noqa: BLE001
+        if PROCESS_DIED.search(str(e)):
+            raise
+        debuglog.exc("browser: its usual name", e)
 
 
 def render(url, c, shots=0, shot_dir="", wall=False, leave=0.0):
@@ -5044,8 +5021,8 @@ def render(url, c, shots=0, shot_dir="", wall=False, leave=0.0):
 
 
 def _document_response(page, r, docs):
-    """`docs` gets the address, the status and the wall's headers of a response that is a document of the page's main frame: its navigation's answer
-    once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it downloads, none of which
+    """`docs` gets the address, the status and the wall's headers of a response that is a document of the page's main
+    frame: its navigation's answer once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it downloads, none of which
     replaces the page's document. The browser says it, not the page: its script can rename it (history.replaceState)
     but not answer for another address."""
     try:
@@ -5115,7 +5092,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
             debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
             return ""
 
-    def grab(page, t0, label, until=0.0, old=0):
+    def grab(page, t0, label, until=0.0, old=0, named=False):
         # `until`: when it has to end. `old`: how many of an earlier read's cookies the page got: a wall is left
         # after ANEW_AFTER seconds then, for a look without them, and not waited out - it passes by itself no
         # sooner with an old session than without one
@@ -5203,6 +5180,8 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                 look_at = t_poll + ANEW_AFTER / 2
                 if int(chars or 0) < 2000 and shut(page, status, said):
                     waited = "a wall with old cookies"
+            if named and consent_gate(url, page.url):
+                waited = "a consent page"           # left at once: looked at again under the browser's own name
             if waited and chl and not old and t_poll < loaded + CHALLENGE_SECONDS and int(chars or 0) < 2000:
                 # settled, but on a challenge at work: it passes, if it does, in some seconds, and has quiet ones among
                 # them. Its script alone does not say it: Cloudflare leaves one on the pages behind it too
@@ -5325,31 +5304,30 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
             # WebRTC may not open UDP of its own past the proxy
             args = args + ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] + (
                 ["--disable-remote-fonts", "--autoplay-policy=user-gesture-required"] if text_only else [])
-        tries = list(cands[:BROWSER_TRIES])
-        bare = no_sandbox_here()                  # the browser goes without its sandbox: only where the machine refuses it
-        while tries:
-            b = tries.pop(0)
-            if errors and now() > step_end - 5:
-                break                                 # the step's time is spent
+        # each with whether it goes without its sandbox: only where the machine refuses it
+        tries, first = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES]], True
+        while tries and (first or now() < step_end - 5):        # else the step's time is spent
+            (b, bare), first = tries.pop(0), False
             t0 = now()
             started = opened = False
             try:
                 with sync_playwright() as pw:
-                    launch_ms = int(max(1.0, min(20.0, step_end - now())) * 1000)
+                    def launch_ms():
+                        return int(max(1.0, min(20.0, step_end - now())) * 1000)
                     debuglog.log("browser", what="launch", name=b.get("name"), kind=b.get("kind"),
                                  path=b.get("path") or b.get("channel"), lib=want, text_only=text_only, args=args,
-                                 timeout_ms=launch_ms, driver_s=round(now() - t0, 2), sandbox=not bare)
+                                 timeout_ms=launch_ms(), driver_s=round(now() - t0, 2), sandbox=not bare)
                     # Playwright adds --proxy-bypass-list=<-loopback> (Chrome would send localhost past
                     # any proxy) and, for SOCKS5, host resolver rules that leave every name to it
                     proxy = {"server": guard.server} if guard is not None else None
                     if b.get("kind") == "webkit":
-                        br = pw.webkit.launch(timeout=launch_ms)
+                        br = pw.webkit.launch(timeout=launch_ms())
                     else:
                         which_one = {"channel": b["channel"]} if b.get("kind") == "channel" else {"executable_path": b["path"]}
 
                         def launch():
                             # said each time: left out, Playwright takes the sandbox away
-                            return pw.chromium.launch(args=args, timeout=launch_ms, proxy=proxy, chromium_sandbox=not bare,
+                            return pw.chromium.launch(args=args, timeout=launch_ms(), proxy=proxy, chromium_sandbox=not bare,
                                                       **which_one)
                         try:
                             br = launch()
@@ -5360,17 +5338,15 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                             bare = True
                             br = launch()
                     started = True
-                    name = kw = None
-                    if b.get("kind") != "webkit":
-                        name, kw = browser_name(br)
+                    name = usual_name_for(br) if b.get("kind") != "webkit" else ""
                     # service workers are off: a request one of them makes is not routed
                     # screenshots: a laptop's window and reduced motion (screens.py)
                     # the locale is the browser's Accept-Language too (one tag: Chromium sends it in place of
                     # any header given beside it, and navigator.languages says the same)
-                    def visit():
-                        ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **dict(kw or {}, **(
+                    def visit(name):
+                        ctx = br.new_context(locale=intl.browser_locale(), service_workers="block", **(
                             {"viewport": {"width": screens.SCREEN_W, "height": screens.SCREEN_H},
-                             "reduced_motion": "reduce"} if not text_only else {})))
+                             "reduced_motion": "reduce"} if not text_only else {}))
                         blocked = (guard_requests(ctx, url, text_only=text_only)
                                    if guard is None or b.get("kind") == "webkit" else [])
                         old = 0
@@ -5383,18 +5359,26 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                             debuglog.exc("browser: cookies in", e)
                             trace("browser.cookies.failed", error=str(e)[:120])
                         page = ctx.new_page()
-                        if name:
-                            rename_shell(ctx, page, name)
+                        if b.get("kind") != "webkit":
+                            first_page(ctx, page, name)
                         return ctx, blocked, old, page
 
-                    ctx, blocked, old, page = visit()
+                    ctx, blocked, old, page = visit(name)
                     opened = True                    # its processes live: whatever ends one now, the page may have done
                     _BROWSER_UP.set()                # started: the HTTP pass's slower extractors go
                     if debuglog.enabled():
                         debuglog.log("browser", what="page open", name=b.get("name"), open_s=round(now() - t0, 2),
                                      guard=not host_is_private(url), cookies=bool(_COOKIE_STATS["sent"]))
                     try:
-                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old)
+                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old, named=bool(name))
+                        if name and step_end - now() > ANEW_SECONDS and consent_gate(url, out["final"] or out["base"]):
+                            # a publisher's pages (six of DPG's on 2026-12-29) send a visitor to a consent page, where
+                            # nobody chooses here, and one that says it is headless to the page itself
+                            debuglog.log("browser", what="a consent page: again under its own name")
+                            name, box["out"] = "", out
+                            first, (ctx, blocked, old, page) = ctx, visit(name)
+                            first.close()
+                            out = grab(page, t0, out["engine"], until=step_end, old=old)
                         if (old and not out["inside"] and not out["error_page"] and not out["download"]
                                 and step_end - now() > ANEW_SECONDS):
                             why = shut_out(url, out["final"] or out["base"], out["status"], out["headers"], out["html"])
@@ -5402,7 +5386,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                                 # as fetch_page() does, in the browser that is open; the first page stands if this fails
                                 without_old_cookies(why)
                                 box["out"] = out
-                                first, (ctx, blocked, old, page) = ctx, visit()
+                                first, (ctx, blocked, old, page) = ctx, visit(name)
                                 first.close()
                                 out = grab(page, t0, out["engine"], until=step_end)
                                 out["anew"] = True
@@ -5430,8 +5414,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                 debuglog.exc("browser: launch or page", e)
                 if started and not opened and not bare and b.get("kind") != "webkit" and sandbox_refused(e):
                     # it started, and its sandboxed page process did not live to open an empty page (the driver goes with it)
-                    bare = True
-                    tries.insert(0, b)
+                    tries.insert(0, (b, True))
                     continue
                 errors.append("%s: %s" % (b["name"], str(e)[:70]))
                 if "out" in box:
@@ -5444,36 +5427,34 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
     # no browser library (or none would start): the first Chromium executable directly
     _BROWSER_UP.set()                       # one process to the end: nothing to wait for
     step_end = now() + budget.cap(BROWSER_STEP_SECONDS, reserve)
-    bare, tries = no_sandbox_here(), [b for b in cands[:BROWSER_TRIES] if b.get("path")]
-    while tries:
-        b = tries.pop(0)
-        if errors and now() > step_end - 5:
-            break
+    tries, first = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES] if b.get("path")], not errors
+    while tries and (first or now() < step_end - 5):
+        (b, bare), first = tries.pop(0), False
         # a throwaway profile: without --user-data-dir Chrome writes an ordinary one into HOME
         # (or opens the user's own), and a reader has no business there
-        profile = tempfile.mkdtemp(prefix="rp-chrome-")
         t1 = now()
-        try:
-            via = ([] if guard is None else
-                   ["--proxy-server=" + guard.server, "--proxy-bypass-list=<-loopback>",
-                    "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-                    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
-            name = cli_name(b)
-            debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
-                         guard=guard is not None, sandbox=not bare, usual_name=bool(name))
 
-            def printed(address, seconds):
+        def printed(address, seconds):
+            profile = tempfile.mkdtemp(prefix="rp-chrome-")
+            try:
                 return run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
                                  "--user-data-dir=" + profile] + via + ["--no-sandbox"] * bare
-                                + ["--user-agent=" + name] * bool(name)
-                                + ["--virtual-time-budget=8000", "--dump-dom", address],
-                                timeout=budget.cap(seconds, reserve, floor=1.0))
-            rc, so, _se = printed(url, 15)
-            # it ended by itself with nothing printed: without its sandbox only if an empty page does not print in it
-            # either - here the address was given at the start, and a page may end its own process on purpose
-            refused = not so.strip() and rc != -1 and not bare and not printed("about:blank", 5)[1].strip()
-        finally:
-            shutil.rmtree(profile, ignore_errors=True)
+                                + ["--virtual-time-budget=8000", "--dump-dom", address], timeout=seconds)
+            finally:
+                shutil.rmtree(profile, ignore_errors=True)
+        via = ([] if guard is None else
+               ["--proxy-server=" + guard.server, "--proxy-bypass-list=<-loopback>",
+                "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
+        debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
+                     guard=guard is not None, sandbox=not bare)
+        rc, so, _se = printed(url, budget.cap(15, reserve, floor=1.0))
+        refused = False
+        if not so.strip() and rc != -1 and not bare and now() < step_end - 5:
+            # it ended by itself with nothing printed. The address was given at the start, and a page may end its browser on
+            # purpose: without the sandbox only if an empty page ends it as well, in a new profile. One that is only slow shows nothing
+            rc0, so0, _se0 = printed("about:blank", 5)
+            refused = rc0 != -1 and not so0.strip()
         if so.strip():
             # what it printed is the page, however it ended: a Chrome that hangs on its way out had printed all of it
             dom = so.decode("utf-8", "replace")
@@ -5484,8 +5465,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve):
                           "engine": "browser:cli:%s" % b["name"], "ms": int((now() - t1) * 1000)}
             return
         if refused:
-            bare = True
-            tries.insert(0, b)
+            tries.insert(0, (b, True))
             debuglog.log("browser", what="its sandbox refused, started without", name=b.get("name"))
             continue
         errors.append("%s: cli failed" % b["name"])
@@ -13621,7 +13601,7 @@ def read(args):
             # no shell above; their browser waited 0.6-1.2 s on a fast machine, 2.4-3.4 s on a weak laptop, for
             # three extractors to find nothing in 1-5 KB
             dead = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not looks_blocked
-            wall_page = looks_blocked or f["status"] in WALL_CODES
+            wall_page = looks_blocked or f["status"] in WALL_CODES or bool(consent_gate(url, f["final"]))
             noted = not wall_page and bool(re.search(r"(?i)<script\b", html)) and not local and drawn_site(url, f, c)
             tiny_app = visible < 300 and not dead and bool(re.search(r"(?i)<script\b", html))
             # the browser will surely be needed: it starts now, beside the extraction
@@ -13722,7 +13702,7 @@ def read(args):
     # the browser would wait for the same slow server, so it runs only when asked.
     # A page without a single script cannot change in a browser (a static page, an RFC): its short
     # text is all there is, and 4 of 22 browser runs in measurements were such pages. A wall
-    # still goes to the browser, however much it says (its challenge may pass there; a consent page's does not), and so does
+    # still goes to the browser, however much it says (its challenge may pass there), and so does
     # a page of a site whose last one HTTP met a wall at and the browser read (drawn_site), and an empty mount node (a
     # members-only shell renders once the browser's second request carries the cookie).
     hash_route = bool(re.search(r"#!?/", url)) and is_page
@@ -13739,8 +13719,7 @@ def read(args):
     # the answer is a wall's challenge, which may pass in a browser
     dead_answer = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not wall_http
     # (an API's refusal in JSON or plain text is its answer, no page)
-    wall_turn = blocked_http and is_page and not network_fail and not f.get("partial") and bool(html or not text) and (
-        f["status"] in WALL_CODES or wall_http != gate_why)
+    wall_turn = blocked_http and is_page and not network_fail and not f.get("partial") and bool(html or not text)
     noted = noted and is_page and not dead_answer
     text_reason = bool(hash_route or challenge_browser or wall_turn or noted
                        or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
@@ -13968,7 +13947,8 @@ def read(args):
         manifest["chain"]["skipped"].append({"tier": "external", "why": manifest["privacy"]["why"]})
 
     # ---------------------------------------------------------------- archive
-    still_down = server_down and source == "http"          # no reader rescued it
+    # no reader rescued it (nor the browser: past a 5xx that is a wall its page may be that wall's)
+    still_down = server_down and (source == "http" or source == "browser" and not opened)
     if (external_allowed and not archive_tried and not manifest["signals"].get("archived")
             and ((manifest["signals"].get("soft_404") and (f["status"] in (404, 410) or len(text) < 1000))
                  or still_down)):

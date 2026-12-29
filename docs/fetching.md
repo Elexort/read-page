@@ -73,8 +73,7 @@ public reader `_reader_call()`, a download of `--setup` `envsetup.fetch()`.
 
 Which page goes to it is decided in `read()` after the extraction (`need_browser`): one whose text is weak, for the page
 is an empty shell (`STATIC_SHELL`), says that it is loading (`LOADING_LINE`), is an app with a few words
-(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall, however long,
-but a site's consent page, which a browser does not pass; a page of a site whose last one only the browser got past a
+(`THIN_APP_WORDS`), or gives under 400 characters or under 5 % of what it shows; a `#/` route; every wall, however long; a page of a site whose last one only the browser got past a
 wall (HTTP, above); any page on `--alternate` and `--screenshots`. A page without a script goes only as an empty shell or
 a wall, a 404, a 410 or a 5xx only as a wall: a browser gets the same. Where the need is plain earlier, the browser
 starts beside the HTTP request or the extraction (`early_render`). The measures are in the comments at these names, a
@@ -88,8 +87,9 @@ read's own decision in the debug log ("browser needed").
 - Its sandbox is on, in both ways (Playwright leaves it out unless told `chromium_sandbox=True`). A browser that does not
   start is started once more without it, for few refusals say what they are: seen as root and under Docker's seccomp
   profile, with no-new-privileges, under a low integrity token on Windows. Root on Linux goes without at once. **Never
-  after an address was given to it**: a page could end its own process to be opened anew without the sandbox. The debug
-  log's `launch` has `sandbox`.
+  because a page ended it**: a page could do so to be opened anew without the sandbox. So `first_page()` proves the page's
+  process before any address, and after `--dump-dom`, which is given the address at the start, an empty page is asked. The
+  debug log's `launch` has `sandbox`.
 - A challenge has quiet seconds while it works, so a page that still stands at one is not left before `CHALLENGE_SECONDS`;
   and the page's status is that of its last document, for the page it lets in comes by an answer of its own.
 - Every launch is headless, in a fresh context or a throwaway profile: never the user's browser or profile. The one
@@ -110,10 +110,15 @@ line. The one thing kept is the MCP server's spare Python process (`docs/mcp.md`
 ## Against a site's protection
 
 A read presents itself as a browser (curl_cffi's TLS, a headless browser under its usual name) and goes no further.
-The border: the browser calls itself what its own version is called with a window, `Chrome/N.0.0.0` and not
-`HeadlessChrome`, on each system with that system's own string, in the User-Agent, to scripts and in the client hints
-alike (`browser_name()`, `rename_shell()`, `cli_name()`), and nothing else about it is changed or hidden:
-`navigator.webdriver` stays true. Engines that spoof a
+The border: the browser that Playwright starts calls itself what its own version is called with a window, `Chrome/N.0.0.0`
+and not `HeadlessChrome`, on each system with that system's own string, in the User-Agent, to scripts and in the client
+hints alike (`first_page()`), and nothing else about it is changed or hidden: `navigator.webdriver` stays true, every
+other hint is the browser's own. Two places keep the browser's own name: another site's frame in the user's own Chrome
+or Edge (the name is set for the page's process; Playwright's `user_agent` reaches the frame and makes hints up from the
+string), and Chrome by `--dump-dom` (`--user-agent` empties the detailed hints). And where the usual name is sent to a
+site's consent page, the page is looked at again in the same browser under its own: DPG Media's sites (Volkskrant, AD,
+NU.nl) ask a visitor to choose, which this skill does not, and give a headless browser the article.
+Engines that spoof a
 fingerprint, stealth frameworks and captcha solving are turned down: they exist to defeat protections. A wall gets an
 honest status and a legitimate way on: a public reader, the archive, the site's own API, the user's browser.
 

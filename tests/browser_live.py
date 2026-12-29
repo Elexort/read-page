@@ -773,9 +773,13 @@ HOTEL = ("<!doctype html><html><head><title>Hotel</title></head><body><article><
          % ("The hotel stands by the river and has a garden of its own. " * 12))
 ROOMS = json.dumps("<h2>Rooms</h2><p>DRAWN-WORDS " + "A room with a bed, a desk and a view of the river. " * 12 + "</p>")
 SEES = ("<!doctype html><html><head><title>Names</title></head><body><div id='app'></div><script>(async function () {"
-        "var d = navigator.userAgentData, h = d ? await d.getHighEntropyValues(['fullVersionList', 'uaFullVersion']) : {};"
+        "var d = navigator.userAgentData, h = d ? await d.getHighEntropyValues(['fullVersionList', 'uaFullVersion', 'platformVersion', 'architecture']) : {};"
         "document.getElementById('app').innerHTML = '<h1>Names</h1><p>' + '%s' + '</p><pre>' + JSON.stringify({ua: "
         "navigator.userAgent, high: h, webdriver: navigator.webdriver}) + '</pre>'; })();</script></body></html>" % WORDS)
+
+
+GATE = ("<!doctype html><html><head><title>Privacy gate</title></head><body><h1>Your choice</h1><p>%s</p><script>1</script>"
+        "</body></html>" % ("Choose which cookies this site may use, or take a subscription without them. " * 8))
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -794,6 +798,17 @@ class Site(http.server.BaseHTTPRequestHandler):
             body = b"held"
         elif path.startswith("/hang"):
             body = (TINY.replace("setTimeout", "fetch('/hold');setTimeout")).encode()
+        elif path.startswith("/news") and "HeadlessChrome" not in (self.headers.get("User-Agent") or ""):
+            self.send_response(302)
+            self.send_header("Location", "/privacy-gate/consent?callbackUrl=http%3A%2F%2F" + self.headers["Host"].replace(":", "%3A")
+                             + path.replace("/", "%2F"))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif path.startswith("/privacy-gate"):
+            body = GATE.encode()
+        elif path.startswith("/news"):
+            body = (HOTEL % ROOMS).encode()
         elif path == "/favicon.ico":
             code = 404
         elif "let=in" not in cookie or path in Site.down:
@@ -837,6 +852,7 @@ def under(rows, pid):
 
 site = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Site)
 site.daemon_threads = True
+site.handle_error = lambda *a: None             # a browser that left the page while it came
 threading.Thread(target=site.serve_forever, daemon=True).start()
 base, hotels = "http://127.0.0.1:%d" % site.server_address[1], base
 jar_url = base + "/"
@@ -895,16 +911,27 @@ check("a check the browser only passed, HTTP then given the text, leaves no note
 forget()
 base = jar_url[:-1]
 
-Site.log.clear()
-mw = read("/names", "--alternate")
-said = json.loads((re.search(r'\{"ua".*\}', text_of(mw)) or re.match("", "")).group(0) or "{}")
-heads = [h for p, h, _c in Site.log if p == "/names" and "Chrome" in str(h.get("User-Agent")) and h.get("Sec-Fetch-Dest")
-         and h.get("User-Agent") == said.get("ua")]
-number = (re.search(r"Chrome/(\d+)\.0\.0\.0", said.get("ua") or "") or re.match("()", "")).group(1)
-hints = json.dumps(said.get("high") or {})
-check("the browser goes by its version's usual name, in the header, to the page's script and in its hints alike",
-      number and heads and "Headless" not in json.dumps([said, heads]) and '"%s' % number in hints, str([said, heads])[:400])
-check("... and does not hide that a program drives it", said.get("webdriver") is True, str(said.get("webdriver")))
+mw = read("/news/9")
+check("a site that sends a visitor to its consent page, and a headless browser to the page: read under the browser's own name",
+      mw.get("status") == "ok" and "DRAWN-WORDS" in text_of(mw) and ran(mw), seen(mw))
+forget()
+
+# a text's browser, then a screenshot's, which is the user's own Chrome or Edge where there is one
+for flags in (("--alternate",), ("--screenshots", "1")):
+    Site.log.clear()
+    mw = read("/names", *flags)
+    said = json.loads((re.search(r'\{"ua".*\}', text_of(mw)) or re.match("", "")).group(0) or "{}")
+    heads = [h for p, h, _c in Site.log if p == "/names" and h.get("User-Agent") and h.get("User-Agent") == said.get("ua")]
+    number = (re.search(r"Chrome/(\d+)\.0\.0\.0", said.get("ua") or "") or re.match("()", "")).group(1)
+    high = said.get("high") or {}
+    full = str(high.get("uaFullVersion"))
+    check("the browser goes by its version's usual name, in the header, to the page's script and in its hints (%s)" % flags[0],
+          number and heads and "Headless" not in json.dumps([said, heads]) and full.startswith(number + "."),
+          str([(mw.get("chain") or {}).get("tried"), said])[:400])
+    check("... its other hints are its own, none made up or emptied",
+          full in [x.get("version") for x in high.get("fullVersionList") or []] and high.get("architecture")
+          and (sys.platform != "win32" or re.match(r"\d+\.\d+\.\d+$", high.get("platformVersion") or "")), str(high)[:300])
+    check("... and it does not hide that a program drives it", said.get("webdriver") is True, str(said.get("webdriver")))
 
 mw = read("/hang")
 drawn = [c for rows in Site.held for c in under(rows, os.getpid()) if "--type=renderer" in c]

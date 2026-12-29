@@ -14,7 +14,7 @@
 ## Decided by me (to tell in the report)
 - A: the note is a mark on the cookies themselves (a field of the jar's entry), so it goes where they go and when they go.
   HTTP is asked first, the browser starts beside the extraction. Nothing in the answer; the debug log has it.
-- B1: every wall goes to the browser but a consent page, which it cannot pass.
+- B1: every wall goes to the browser which it cannot pass.
 - B4 (mended in the first commit): the browser's sandbox is on; a start that fails for no plainly other cause is tried once without
   it, never once an address was given to the browser. Root on Linux goes without at once.
 
@@ -34,3 +34,8 @@
 - Found: `_render()` reports the status of the FIRST answer: a page that a challenge let in (403, then 200) reads `blocked`.
   The last document's status is to be taken. And a challenge is left after 1 s of quiet: it is waited for up to 8 s.
 - Not done on purpose: hidden automation marks; anything of `extract()`, `choose()`, `finish()`.
+
+## Runs in progress (2026-12-29 evening)
+- `local/kept-cookies/{old,new}-{1,2}/pairs.jsonl` (pairs.py), then `local/browser-step/ordinary.jsonl` and `walls42.jsonl`; the
+  scripts and logs are in the scratch folder (`pairs.sh`, `ord40.py`, `walls42.py`, `worst.py`, `logs/`). Run once only.
+- Worst walled read with readers that never answer, local stand-ins: old 41-42 s, new 55.0 s (the deadline); a reader still has 12 s.

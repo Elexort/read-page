@@ -348,6 +348,7 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+LONG_ROBOT = ROBOT.replace(b"</p>", b" " + b"Please show that you are a person. " * 40 + b"</p>")
 # an app's empty shell, as a share link's server sends it: its words come from its scripts
 SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div id='root'></div>"
          "<script src='/app.js'></script></body></html>").encode("utf-8")
@@ -358,7 +359,7 @@ site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, PO
               "/robot": (403, HTML, ROBOT),
               "/busy": (503, HTML, ROBOT), "/broken": (500, HTML, b"<html><body><h1>Server error</h1></body></html>"),
               "/gone": (404, HTML, b"<html><body><h1>Not found</h1></body></html>"), "/checking": (200, HTML, ROBOT),
-              "/long-wall": (403, HTML, ROBOT.replace(b"</p>", b" " + b"Please show that you are a person. " * 40 + b"</p>")),
+              "/long-wall": (403, HTML, LONG_ROBOT), "/busy-long": (503, HTML, LONG_ROBOT),
               "/mod-removed": (200, {"Content-Type": "text/markdown; charset=utf-8"}, REMOVED_MD),
               "/one-more-step": (200, HTML, STEP), "/app-shell": (200, HTML, SHELL),
               "/to-rates": (302, {"Location": "/rates"}, b""), "/rates": (403, HTML, WAIT),
@@ -896,6 +897,17 @@ try:
             check("... that it does not pass: the readers, after it",
                   m.get("status") == "ok" and "JINA-TEXT" in text and asked[:1] == ["browser"] and "jina" in asked[1:],
                   "%s | %s" % (m.get("status"), asked))
+        # a server that is down behind a wall, no reader having the page: the archive's copy
+        Api.mode, archived = dict(ALL_WALL), mod.archived_text
+        mod.archived_text = lambda url, c, workdir: ("ARCHIVE-TEXT " + EN, "defuddle", "", "", "20260101000000",
+                                                     "archive:wayback")
+        try:
+            m, text, asked = walled("/busy-long")
+            check("... and no reader has it: the archive's copy, where the wall was a 503", m.get("status") == "ok"
+                  and "ARCHIVE-TEXT" in text and asked[:1] == ["browser"], "%s | %s" % (m.get("status"), asked))
+        finally:
+            mod.archived_text = archived
+        Api.mode = dict(ALL_WALL, jina="ok")
         turn(ROBOT.decode(), 403, 1.0)
         m, text, asked = walled("/robot", "--force-external")
         check("... --force-external asks the readers beside it", asked and asked[0] != "browser" and "browser" in asked,
