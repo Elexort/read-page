@@ -55,7 +55,8 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 3. Consent, decided once: whether public readers and the archive may get this address. Then a fresh saved copy made with
    the same flags (`cached()`) goes straight to `finish()`: the page is not asked again.
 4. The first source that applies: a video (`video_text()`), a site's API (`siteapi.read()`), a file of this machine,
-   HTTP (`fetch_http()`). When the page is walled, gone or dead, readers or the archive start at once, if step 3 allows.
+   HTTP (`fetch_http()`). When the page is gone or dead, readers or the archive start at once, if step 3 allows; at a
+   wall they wait for the browser's turn (`readers_wait()`), so that no address leaves the machine for a page it opens.
 5. By kind (`detect_kind()`): media; plain text as it is; a document (`doc_text()`); HTML (`extract()`).
 6. While the text is not good enough, or as a flag asks: the browser (`render()`), readers (`external_read()`), the
    archive (`archived_text()`); for a 404 or 410 the archive before the readers.
@@ -83,6 +84,8 @@ it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_chil
   `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
   `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
   path as UTF-8 alone (PyMuPDF).
+- The browser runs in its sandbox, and goes without it only where the machine refused it before any address was given
+  (`docs/fetching.md`, The browser). A new way to start one keeps to that.
 - Nothing of a read may start after it has ended (in a thread ask `read_over()`) or outlive it; one exception is a
   video read's look for a newer yt-dlp.
 - Not to be copied: `mcp_server`, `ownenv`, `hostmem` and `envsetup` start theirs without `run()` (item `skill-folder`).
@@ -134,7 +137,8 @@ address: `host_is_private()` forbids it for good, `url_has_secret()` until `--fo
 `--allow-external` or `--force-external`. Then `asking(name)`, which records it (false: the read is over, ask no one),
 and after it `answered()`; the request itself through `opener(siteapi.OwnHost)`, for a redirect would take the key
 along. Before following what a page named: `hop_refused(origin, target)`. One cookie jar a host;
-`cookies_for_url()` says what may go to an address, and readers get none. For each hop the headers are made anew for its
+`cookies_for_url()` says what may go to an address, and readers get none. A cookie's `b` says that only the browser got
+the text it let in (`drawn_site()`): the site's next page goes to the browser too. For each hop the headers are made anew for its
 host, a key and a cookie among them.
 
 **Settings.** A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset. Not to be copied:
