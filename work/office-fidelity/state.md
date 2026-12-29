@@ -14,9 +14,9 @@
 ## Where it stands
 - [x] stage 0 (56a45ec); [x] A (6d1e2b4)
 - [x] B: 51a0651, the first review's mends 42ecc0f, the re-review's mends in the commit after it. Not taken up: a DOCX whose picture alone is damaged gives no `broken_archive`; `mm:ss` keeps the hours; Excel's placeholder text of a comment thread whose own part is missing stays (its words are in it); a damaged sheet is named by its part in the note.
-- [ ] C: 460a1b5 (row 15 with it), measured `after-c`, `after-c2`; the first review (`review-c/report.md` in the scratch, agent a4d24985ee7c673c2) mended in the next commit; the re-review by the same agent is asked for (`review-c/report2.md`). The three libraries (python-docx, openpyxl, python-pptx) are used by no code of `scripts/`: leaving the lock is the lead's to decide (report).
-- [ ] twenty unseen files, the blind reading  [ ] report
-- Owed: an index in the corpus folder; adapt check/n.py, ten.py, marks.py to the final code; ARCHITECTURE.md's lines (docreaders, officexml, `office_fast`).
+- [x] C: 460a1b5, 5f4ec3a (first review), 90043ed (second review)
+- [x] twenty unseen files, the blind reading (14 : 0 : 6 for ours)  [x] `report.md`
+- Nothing is owed. What waits for the lead: the points under "To decide" of `report.md`; pushing and merging.
 
 ## For the report
 - Figures before -> after-b: docx links 66 -> 115 of 115, pictures placed 34 -> 48 of 48, notes tied 0 -> 20 of 20, charts 16 -> 36 of 37 (the last a scorer's artefact); pptx titles 0 -> 134 of 136, links 37 -> 90 of 91, charts 2 -> 12 of 12; xlsx cells as shown 278,742 of 357,998 -> 352,541 of 361,419, the rest dates in ISO (7,838), 1e-06 where LibreOffice writes zeros (1,036), 4 text (a link, an error's name); wrong 1,974 -> 0, in another column 7,124 -> 0; hidden sheets told 0 -> 12 of 12. rtf words 2 more, nothing else moved. odt, ods as in A.
@@ -31,4 +31,4 @@
 
 ## Added by the lead on 2026-12-29 (second message): long lines that are code or data
 - A JSON record over 1 998 characters in one string gets raw line breaks where the page has a space (api.github.com/repos/google-deepmind/concordia/issues/194, .../legend-of-alan/spookery/issues/527, the `body` string): no JSON any more, a formula and a line of code altered, nothing said. Whatever `split_long_lines()` cuts must be recognisable as our cut and not the page's own text, in a row, in code and in data alike; best if the original can be put together again without guessing. If the way chosen for tables does not fit it, the report says what would, with its cost; the work is not widened for it.
-- Owed in the report: this. Rows are marked; code and data are not. First count how many saved pages have such a line (`measure/long_rows.py`).
+- Answered in `report.md`.

@@ -29,7 +29,7 @@ def form(way, kind):
     if kind not in ("docx", "pptx", "xlsx"):
         return ""
     way = way.split(":")[0]
-    return FORM.get(way) or ("md" if way.startswith("after") else "")
+    return FORM.get(way) or ("" if way in ("light", "bare") else "md")
 
 
 def clean(s, urls=None):
@@ -120,7 +120,7 @@ def parts(md, kind, way):
             while i < len(lines) and (re.match(r"^\s{2,}\S", lines[i]) or not lines[i].strip() and i + 1 < len(lines) and re.match(r"^\s{2,}\S", lines[i + 1])):
                 b.append(lines[i].strip()); i += 1
             out.append({"k": "note", "label": m.group(1), "text": clean(" ".join(b), urls), "line": n}); continue
-        if plain and " | " in ln and not s.startswith("|"):
+        if plain and " | " in ln and not ln.startswith("|"):
             row = [clean(c, urls) for c in (cells(ln, False) if how == "bare" else barecells(ln))]
             if out and out[-1]["k"] == "t" and out[-1].get("plain"):
                 out[-1]["rows"].append(row)
@@ -511,6 +511,7 @@ def sheets(o, ps, kind, res, detail, md, answer, lo, way=""):
     how = form(way, "xlsx") if kind == "xlsx" else ""
     if how == "md":                                                           # what the reader adds to a cell: a comment's mark, a link's address
         md = re.sub(r"(?m) ?\[\^\d+\](?= ?\||$)", "", md); md = re.sub(r"\[([^\[\]\n]*)\]\(<?[a-z]+:[^\s()]*>?\)", r"\1", md); md = re.sub(r"(?m)^\[(?:sheet|rows|columns)[^\]\n]*\]$", "", md); md = re.sub(r"[ ]?\n\[row · goes on (?:from|in) column \d+\] ", " ", md)
+    md = re.sub(r"[ ]?\n\[row · goes on (?:from|in) column \d+\] ", " ", md)      # (a row cut between its cells is one row, an ODS's too)
     for ln in md.split("\n"):
         n = clean(ln[3:]).strip() if ln.startswith("## ") else None
         if n is not None and (key(n) or n) in names and names[key(n) or n] not in dict(secs):

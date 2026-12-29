@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score, truth
 O, WAY = sys.argv[1:3]; fs = {f["id"]: f for f in json.load(open(O + "/files.json", encoding="utf8"))}; rnd = random.Random(20261229); key = {}
 for n, i in enumerate(json.load(open(O + "/ten.json")) if os.path.exists(O + "/ten.json") else list(fs), 1):
-    f = fs[i]; o = truth.parse(O + "/" + f["path"], f["kind"]); L = ["TRUTH (made from the file itself, by neither A nor B). Kind of file: " + f["kind"], ""]
+    f = fs[i]; odt = glob.glob("%s/lo/%s/*.odt" % (O, i)) if f["kind"] in ("rtf", "doc") else []
+    o = truth.parse(odt[0], "odt") if odt else truth.parse(O + "/" + f["path"], f["kind"]); L = ["TRUTH (made from the file itself, by neither A nor B). Kind of file: " + f["kind"], ""]
     if "sheets" in o:
         data = score.lo_sheets(O + "/lo/" + i, [s["name"] for s in o["sheets"] if s["type"] == "worksheet"])
         for s in o["sheets"]:
