@@ -66,3 +66,7 @@ The lead's proposal, still open: the server makes its instructions from SKILL.md
 - A few of the skill's lines still name the CLI's flag to a model that has none: the line on a quote not found, the
   marker of a denied picture, the text of a media file over the limit.
 - The server's notes stand after `next:`, where its own instructions say that everything is the page's words.
+- With `inline_images` a picture whose marker stands in an outline of first words (a text without headings) is attached there
+  too, and again at its place in the text (`content_blocks()`).
+- `fitted()` renders one answer up to four times to make it fit a client's limit, twice that where pictures are left out:
+  shared code that knows the notes' size before it renders does it once.

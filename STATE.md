@@ -40,11 +40,10 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. By the lead: `answer.split_long_lines()`: linear on very long lines, and a marker where a long line of code or data is
-   cut, as a table's row has now.
-3. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
+2. `kept-cookies`, to whose rule the developer said yes on 2026-12-28 (its brief is ready:
    `work/kept-cookies/next-page/brief.md`).
-4. The version all this goes out with is named with the developer.
+3. The version all this goes out with is named with the developer. Before it: the two promises of `README.md` that were
+   found not to hold are mended (which: the lead's private notes), and the stand of `docs/callers.md` is run anew.
 
 ## Waits for the developer
 
@@ -54,5 +53,8 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   from a text said plainly; a PDF's table that came one cell a line).
 - Asked with it: raised figures in documents (10⁶ reads as "106") mended before the next version; the three libraries for
   Office files, which nothing uses now, taken out of `--setup`.
+- From `caller-size`, asked with the next message: how the rule "It is not fitted to one program or one machine" reads now
+  (the wording proposed: `work/caller-size/report.md`, What the developer has to decide, 1); and whether a program that
+  cannot be recognised gets a way of its own, measured once by a probe or named by the agent (advice: neither).
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.

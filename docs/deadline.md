@@ -27,9 +27,13 @@ bound; which steps should is open (`ROADMAP.md`, download-limits).
 
 ## What the deadline cannot stop
 
-curl_cffi, urllib, html2text and `tabs.mark()` on a page under `HUGE_HTML`, PyMuPDF's text, the Word, Excel and
-PowerPoint readers and tesserocr run in the read's own process, and nothing ends them from outside. Each has to watch
-the clock itself, where it can.
+curl_cffi, urllib, html2text and `tabs.mark()` on a page under `HUGE_HTML`, PyMuPDF's text and tesserocr run in the
+read's own process, and nothing ends them from outside. Each has to watch the clock itself, where it can.
+
+What follows a converter looks at no clock either: the signals, the saved files, the pictures' lines, the answer. It takes
+as long as the text is: 15 to 20 s on the development machine for 128 MB, the most that a document's reader lets through.
+So a step there goes over the text once and copies no more of it than it needs (`line = line[cut:]` in a loop takes the
+square of the line's length), and counts its words by `split_words()`, which remembers a long text's.
 
 ## The trace of a read
 

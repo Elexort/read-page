@@ -201,6 +201,8 @@ No line of `content.md` or `page.md` is longer than 1 998 characters: a longer o
 that fits, else at a space, else exactly at the limit, and every piece is kept - so a file tool that stops at 2 000
 still sees every word. A table's row (cells joined by ` | `) is cut between two cells, and its next line begins with the
 number of the cell it goes on from: `[row · goes on from column 41] `; `in column 41`, where one cell alone is longer than a line.
+In code and in data (JSON, CSV, a source file) a line break is not a space: there each piece after the first begins with
+`[line · goes on] `, and with it and the line break before it taken out the line is what the file holds, letter by letter.
 
 ## Statuses
 

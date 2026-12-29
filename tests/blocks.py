@@ -450,9 +450,12 @@ LINEAR_MORE = [("the visible text, <!--", engines.visible_text, lambda n: "<p>x<
                ("an SVG's labels, never closed", readpage_m.inline_svg_text, lambda n: "<svg>" + "<text>x " * n + "</svg>"),
                ("a Lake document's cards, never closed", lake.to_html, lambda n: "<card name='hr'/>" + "<card x>y " * n),
                ("a Lake page's host, `<div ` with no `>`", getattr(lake, "_host", None) or lake._HOST.search,
-                lambda n: "<p>x</p>" + "<div " * n)]
+                lambda n: "<p>x</p>" + "<div " * n),
+               # the rest of the line was copied at every cut: 25 s of a text of 32 MB in lines of a megabyte
+               ("a long line cut into lines that fit", lambda t: list(readpage_m.answer._line_pieces(t, False)),
+                lambda n: "word " * (40 * n))]
 for name, cases in (("image_spans_kept, variants_shown and cell_divs_unwrapped", LINEAR_M2),
-                    ("the visible and the crude text, the chrome rule's pictures, an SVG in a text and a Lake document",
+                    ("the visible and the crude text, the chrome rule's pictures, an SVG in a text, a Lake document, a long line",
                      LINEAR_MORE)):
     lin = [(label, linear_time(fn, make, 1000)) for label, fn, make in cases]
     check("n openings never closed take linear time in %s" % name, all(ok for _, (ok, _s) in lin),

@@ -7,6 +7,8 @@ What each version brought, a few lines each. The story of every change is in the
 - An answer is as large as the program that called the skill passes on whole: 30 000 bytes in Claude Code, 51 200 in
   OpenCode, where it was 7 900 characters for everyone. More pages come whole in one answer, and a long one is read in
   fewer. A program that the skill does not know gets the old size.
+- A long line of code or of data (JSON, CSV) that is cut to fit says so where it goes on, `[line · goes on] `: the cut looked like
+  the file's own line break. A text of tens of megabytes is answered in half the time, one in very long lines in a fifth.
 - `--chars C` bounds the bytes too: `--chars 30000` no longer goes to a file in Claude Code. A small C gives a small
   answer, down to the header and a line of the text.
 - On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,

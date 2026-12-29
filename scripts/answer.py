@@ -57,8 +57,9 @@ PROBE_LINE = 100       # characters a probe line takes, its "\n" too
 PROBE_MAX = 10000000   # characters a probe prints at most
 ENDS_KEEP = 4947       # READ_PAGE_TEST_CUT=ends:N: the bytes the harness keeps at each end of a result it cuts
 
-_SENTENCE_END = re.compile(r"[.!?…](?=\s)|[。！？]")     # CJK full stops need no space after
-_SPACE = re.compile(r"\s")
+# the last sentence end, the last CJK one, which needs no space after it, and the last space of a stretch: `.*` runs to
+# its end and steps back, so each is found at once
+_SENTENCE_END, _CJK_END, _SPACE = (re.compile(r"(?s).*" + x) for x in (r"[.!?…](?=\s)", r"[。！？]", r"(?=\s)"))
 # a hard-wrapped paragraph's end (_wrapped_end): a line that ends a sentence, closing quotes and brackets after it; a
 # next line that opens no paragraph: a list's item, a quote, a table's row, a heading, a fence, a marker ([img #1 ...)
 _ENDS_SENTENCE, _CLOSERS = ".!?…。！？।؟۔", "\"'”’»)]"
@@ -297,12 +298,9 @@ def _too_long(line):
 
 def _limit(line):
     """How many characters fit one line: LINE_CHARS, fewer when they would pass LINE_BYTES."""
-    size = 0
-    for i, ch in enumerate(line[:LINE_CHARS]):
-        size += len(ch.encode("utf-8"))
-        if size > LINE_BYTES:
-            return i
-    return min(len(line), LINE_CHARS)
+    head = line[:LINE_CHARS]
+    raw = head.encode("utf-8")
+    return len(head) if len(raw) <= LINE_BYTES else len(raw[:LINE_BYTES].decode("utf-8", "ignore"))
 
 
 _CELL_END = re.compile(r"(?:(?<=\s)|^)\|(?=\s|$)")          # between two cells of a row, or after its last ("\\|" is a cell's own)
@@ -312,15 +310,12 @@ def _cut_at(line, limit):
     """Where a too long line is cut: after the last sentence end that fits, else at the last
     space, else exactly at the limit. Leading indentation is never a piece of its own."""
     first = len(line) - len(line.lstrip())
-    end = 0
-    for m in _SENTENCE_END.finditer(line, first, limit + 1):      # +1: the space may follow
-        if m.end() <= limit:
-            end = m.end()
-    if end:
-        return end
-    for m in _SPACE.finditer(line, first + 1, limit + 1):
-        end = m.start()
-    return end or limit
+    for found in ((_SENTENCE_END.match(line, first, limit + 1), _CJK_END.match(line, first, limit)),     # +1: the space may follow
+                  (_SPACE.match(line, first + 1, limit + 1),)):
+        end = max([m.end() for m in found if m] or [0])
+        if end:
+            return end
+    return limit
 
 
 def _row_pieces(line):
@@ -372,8 +367,35 @@ def _is_row(lines, i):
     return False
 
 
-def split_long_lines(text):
-    """Lines longer than LINE_CHARS (or LINE_BYTES) become several; nothing is dropped.
+_SPACES = re.compile(r"\s*")
+LINE_GOES_ON = "[line · goes on] "
+
+
+def _line_pieces(line, exact):
+    """A long line as lines that fit, cut by _cut_at(). In prose a line break is a space and takes the place of those at the
+    cut. `exact`: in code and data it is none, so each piece after the first says that the line goes on, and with the
+    line break and LINE_GOES_ON taken out the pieces are the line, letter by letter. No more of the line is looked at for
+    a cut than one piece can hold: the rest of a line of a megabyte, copied at each cut, took 25 s in a text of 32 MB."""
+    at, n, head = 0, len(line), ""
+    while _too_long(head + line[at:at + LINE_CHARS + 1]):
+        part = line[at:at + LINE_CHARS + 2]
+        room = _limit(head + part) - len(head)
+        cut = at + _cut_at(part, room)
+        if exact:
+            cut = _SPACES.match(line, cut, max(cut, at + room)).end()
+            piece, at = line[at:cut], cut
+        else:
+            piece, at = line[at:cut].rstrip(), _SPACES.match(line, cut).end()
+        if piece:
+            yield head + piece
+        head = LINE_GOES_ON if exact else ""
+    if at < n:
+        yield head + line[at:]
+
+
+def split_long_lines(text, exact=False):
+    """Lines longer than LINE_CHARS (or LINE_BYTES) become several; nothing is dropped. `exact`: the text is data or code
+    (a JSON file), as the lines inside a fence are (_line_pieces).
 
     A pointer "go on from line N" has to work in every reader, and some readers silently drop the
     rest of a long line. Such a line is usually how the site lays its text out (one paragraph,
@@ -392,13 +414,7 @@ def split_long_lines(text):
         if not fence and _is_row(lines, i):
             out.extend(_row_pieces(line))
             continue
-        while _too_long(line):
-            cut = _cut_at(line, _limit(line))
-            piece, line = line[:cut].rstrip(), line[cut:].lstrip()
-            if piece:
-                out.append(piece)
-        if line:
-            out.append(line)
+        out.extend(_line_pieces(line, exact or fence))
     return "\n".join(out)
 
 
@@ -931,7 +947,7 @@ def header(manifest, view, total_lines, text_bytes):
 # an element's marker, `[tab · hidden, but extracted · 6.0 KB, ... · Go]`: its type, then its state, what more
 # there is to say, its name last (tabs.py, a long row's next line (_row_pieces), a workbook's rows, columns and sheets, a
 # deck's slides, a chart, a PDF's pages)
-ELEMENT = re.compile(r"\[(tab|section|select|row|rows|columns|sheet|slide|chart|file|page) · ([^\]\n]*)\]")
+ELEMENT = re.compile(r"\[(tab|section|select|line|row|rows|columns|sheet|slide|chart|file|page) · ([^\]\n]*)\]")
 
 
 def _plain(s):

@@ -575,12 +575,28 @@ def reader_says_gone(ext, notices, mark):
     return ""
 
 
+_COUNTED = []            # [(a long text, its words)], the last three
+
+
+def split_words(text):
+    """len(text.split()), remembered for a long text: one read asks ten times for the words of what is mostly one text, and
+    each time took a second and a gigabyte on a workbook of 128 MB."""
+    if len(text) < 1 << 20:
+        return len(text.split())
+    for t, n in list(_COUNTED):
+        if t is text:
+            return n
+    n = len(text.split())
+    _COUNTED[:] = [(text, n)] + _COUNTED[:2]
+    return n
+
+
 def words_of(text):
     """Words, with Chinese and Japanese counted by character: they put no spaces between words,
     and a 2 000-character article must not look like a page of 40 words."""
     t = text or ""
     cjk = len(_CJK.findall(t))
-    return len(_CJK.sub(" ", t).split()) + cjk
+    return split_words(_CJK.sub(" ", t) if cjk else t) + cjk
 
 
 def _bare(s, phrase):
@@ -705,12 +721,24 @@ def write_text(path, text):
         fh.write(text)
 
 
-def write_view(path, text):
+def write_view(path, text, exact=False):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
     page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines) -
-    looked for once the long lines are cut, since a cut can start a line with one."""
-    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
+    looked for once the long lines are cut, since a cut can start a line with one. `exact`: is_data()."""
+    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text), exact)))
+
+
+PROSE_FILES = ("", ".txt", ".text", ".md", ".markdown", ".mdx", ".rst", ".adoc", ".org", ".tex")
+
+
+def is_data(engine, address):
+    """Whether a text that was taken as it came is data or code, where a line break is not a space: anything but Markdown
+    and a plain text whose address does not name another kind of file (GitHub sends every raw file as text/plain)."""
+    kind = (engine or "")[len("server:"):] if (engine or "").startswith("server:") else ""
+    if kind != "plain":
+        return bool(kind) and "markdown" not in kind
+    return os.path.splitext(urllib.parse.urlsplit(address or "").path)[1].lower() not in PROSE_FILES
 
 
 def replace_file(src, dst, tries=40):
@@ -7167,13 +7195,13 @@ def own_doc(path, kind, pictures=None, lost=None):
         budget.record("docreader", t0, "fail", own=CONVERTER_TIMEOUT, given=secs, note=kind)
         return "", "the reader failed: %s" % (err[-1].strip() if err else str(e))[:160]
     budget.record("docreader", t0, "ok", own=CONVERTER_TIMEOUT, given=secs,
-                  note="%s, %d words" % (kind, len(md.split())))
+                  note="%s, %d words" % (kind, split_words(md)))
     # whether the process's memory was held (docreaders._limit_memory): a Job Object that could not be
     # set left the reader with no limit, and nothing said so
     held = res.get("limit")
     if held is False and sys.platform != "darwin":
         debuglog.log("docreader", what="its memory is not held: the OS refused the limit", kind=kind)
-    trace("document.own", kind=kind, words=len(md.split()), note=why[:120],
+    trace("document.own", kind=kind, words=split_words(md), note=why[:120],
           memory="held" if held else "not held")
     return md, why
 
@@ -10978,7 +11006,7 @@ def login_words(text):
     article must not look short, and the rules here are about pages that are)."""
     t = text or ""
     cjk = len(_CJK.findall(t))
-    return len(_CJK.sub(" ", t).split()) + (cjk + 1) // 2
+    return split_words(_CJK.sub(" ", t) if cjk else t) + (cjk + 1) // 2
 
 
 # a title alone never makes a sign-in: an article on how to log in has such a title too
@@ -13164,7 +13192,7 @@ def read(args):
         t_doc = now()
         text, note = doc_text(raw_path, kind, c, workdir, alternate=args.alternate)
         budget.record("document", t_doc, "ok" if text.strip() else "fail", own=CONVERTER_TIMEOUT,
-                      note="%s, %d words%s" % (raw_name, len(text.split()), (", " + note) if note else ""))
+                      note="%s, %d words%s" % (raw_name, split_words(text), (", " + note) if note else ""))
         if shots_want and kind == "pdf":
             shot_entries, shot_needed = pdf_shots(raw_path, workdir, shots_want)
         elif shots_want and kind == "zip":
@@ -13806,7 +13834,7 @@ def read(args):
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
     # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md)
-    text_words = len(tabs.unmarked(text or "").split()) + lead_words + sum(
+    text_words = split_words(tabs.unmarked(text or "")) + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
     # "fragment" means more content exists that we did not take. A low cover alone is not enough:
@@ -13901,8 +13929,11 @@ def read(args):
         # a hidden panel too long for the text: its marker names the line of page.md where it is
         page_view = answer.split_long_lines(short_data_uris(page_text if whole else (text or "")))
         text = tabs.place_lines(text, page_view, tabs_info.get("page_long") or {})
-    write_view(content_path, text or "")
-    write_view(page_path, page_text if whole else (text or ""))
+    write_view(content_path, text or "", is_data(str(engine or ""), f.get("final") or url))
+    if not whole or page_text == text:
+        shutil.copyfile(content_path, page_path)       # a text of 128 MB was made ready twice
+    else:
+        write_view(page_path, page_text)
     # what the status and the advice weigh is the text as the extractor gave it. The headline on top is the page's,
     # and its words are none of the text's: with them a stub of three words read `ok` and no advice - PMC's step
     # "Preparing to download ..." before a file, which is `empty` without them
@@ -13916,7 +13947,7 @@ def read(args):
         "engine": engine,
         "quality": quality,
         "chars": len(text or ""),
-        "words": len((text or "").split()),
+        "words": split_words(text or ""),
         "headings": len(re.findall(r"(?m)^#{1,6}\s+\S", text or "")),
         "cover": cover,
         "large": len(text or "") > 60000,

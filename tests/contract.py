@@ -103,7 +103,15 @@ def sections(n, sentence, heading="Section"):
 EN = "Sentence %d.%d explains one more detail of the reader, so the paragraph grows long enough."
 RU = "Предложение %d.%d описывает ещё одну подробность чтения, и абзац становится длинным."
 ZH = "第%d节第%d句说明读者的又一个细节，所以段落变得足够长。"
+# one line of data longer than a line of the answer, and the ways it comes: a JSON file, and a server that sends every
+# file as text/plain, as GitHub's raw files are
+LONG_LINE = '{"text": "' + "one two.  three \u4e09\u3002" * 400 + '", "n": 1}'
+RAW = ("The first line of a file that a server sends as it is.\n" + LONG_LINE + "\nThe last line of it.\n").encode("utf-8")
 ROUTES = {
+    "/long.json": (200, {"Content-Type": "application/json"}, LONG_LINE.encode("utf-8")),
+    "/raw/app.min.js": (200, {"Content-Type": "text/plain; charset=utf-8"}, RAW),
+    "/raw/notes.md": (200, {"Content-Type": "text/plain; charset=utf-8"}, RAW),
+    "/raw/plain": (200, {"Content-Type": "text/plain; charset=utf-8"}, RAW),
     # long enough not to look like a script shell (that would start a browser), short enough to fit
     "/short": page("Short", "<h1>Short</h1>" + "".join(
         "<p>SHORT-MARKER paragraph %d of a short page: a few sentences of ordinary text that a reader "
@@ -1047,6 +1055,25 @@ try:
     out = answer.split_long_lines(indent).split("\n")
     check("an indented long line: no empty piece, nothing lost",
           all(x.strip() for x in out) and "".join(out) == indent, str([len(x) for x in out]))
+    # in code and in data a line break is not a space: a judge of 2026-12-29 took a JSON record so cut for the page's own
+    on = "[line \u00b7 goes on] "
+    said = '{"text": "' + "one two.  three \u4e09\u3002" * 400 + '", "n": 1}'
+    out = answer.split_long_lines(said, True).split("\n")
+    check("data: each piece of a long line after the first says that the line goes on; that taken out, it is the line, "
+          "letter by letter", len(out) > 2 and all(x.startswith(on) for x in out[1:]) and max(map(len, out)) <= 1998
+          and "\n".join(out).replace("\n" + on, "") == said, str([x[:30] for x in out]))
+    code = "var a = '" + "x y   " * 600 + "';"
+    out = answer.split_long_lines("Prose. " + "word " * 500 + "\n\n```\n" + code + "\n```\n\nAfter. " + "word " * 500)
+    check("... a long line of code in a fence too, and none of prose around it",
+          code in out.replace("\n" + on, "") and out.count(on) == 1 and on not in out.split("```")[0] + out.split("```")[2],
+          str([x[:30] for x in out.split("\n")]))
+    for path, want in (("/long.json", True), ("/raw/app.min.js", True), ("/raw/notes.md", False), ("/raw/plain", False)):
+        r = run_read(srv.url(path))
+        got = r.file("content.md") or ""
+        check("a read of %s: a cut line %s" % (path, "says that it goes on, and is whole without that" if want else
+                                               "says nothing, for it is prose"),
+              r.manifest.get("status") == "ok" and (on in got) == want
+              and (not want or LONG_LINE in got.replace("\n" + on, "")), "%s: %r" % (r.manifest.get("status"), got[:60]))
 
     # A block ends between paragraphs, and a few more bytes above the text cost a few bytes of it, not half.
     # A PDF's text keeps the page's lines and has a blank line only between pages: the step back

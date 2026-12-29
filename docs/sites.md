@@ -53,6 +53,7 @@ a capability. How many of the first are read right is the project's measure of i
 | Page | What went wrong | A read must give | State | Checked with |
 |---|---|---|---|---|
 | `developer.aliyun.com/article/1199105` | no article body: a document in a script string that the viewer did not draw | `ok · defuddle`; the traceback and the three PATH entries each in a code block in `content.md`; no fragment line | read right | 0.5.4 |
+| `docs.python.org/3/library/csv.html` | `ok` without the names of 14 of its 19 definitions (`csv.get_dialect(name)`, `class csv.DictReader(…)`, `csv.QUOTE_ALL`), their texts left standing; words that are links gone from a sentence, "The `csv` module's and objects read" | each name above its text; "The csv module's `reader` and `writer` objects read" | not yet | 0.5.5 |
 | `nvidia.com/en-us/geforce-now/memberships/` | `ok` with no prices; "This site requires Javascript" in the text | no `<noscript>` sentence in either file; no prices, which the page does not draw here (a real browser in the same region shows none, and says the service is not offered there); that region notice in the text | not yet | 0.5.4 |
 | `shockbyte.com/minecraft-hosting` | prices in `page.md` alone, `## Dirt` and `## Sand` empty | each plan's `1GB RAM` and `$3.99$1.59/Monthly` under its `## Dirt` in `content.md` | read right | 0.5.4 |
 | Apex Hosting's Minecraft plans; Hetzner Cloud's prices | price cards dropped whole, their headings too: 2 of 12 prices, 0 of 4 | every plan's price in `content.md` | not yet | 0.5.2 |
