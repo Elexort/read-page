@@ -9581,9 +9581,14 @@ def signin_copy(text, url):
     return ""
 
 
+def signin_given(f, url, html):
+    """Whether the site gave this machine a sign-in: a 401, a redirect to its sign-in page, a password field in `html`."""
+    return bool(f["status"] == 401 or f["final"] != url and LOGIN_URL.search(f["final"] or "") or PASSWORD.search(html or ""))
+
+
 def copy_login(text, sent):
-    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in (`sent`: a
-    401, a redirect to its sign-in page, a password field), a short copy with a heading of sign-in words on top, or with
+    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in (`sent`:
+    signin_given), a short copy with a heading of sign-in words on top, or with
     such words beside a password's label, is that page: "Log in to Example" over a form's labels has no sentence that
     login_state knows. A copy without them is the page the reader was let into, a "Log in" of its menu or not."""
     state, why = login_state("", text, 200, "", "")
@@ -9600,10 +9605,10 @@ def same_wall(text, html):
     """Why a public reader's copy is the wall that this machine was given, `html` ("" when it is not): a short text most
     of whose words, links aside, are that page's. A wall in words that no list has is told by it. Only for a page known
     as a wall: a 403 may carry the page itself, or the site's menus."""
-    words = set(w for w in _name_words(without_links(text)) if len(w) > 2 or ord(w[0]) > 0x2E7F)
+    words = set(w for w in _name_words(fold(without_links(text))) if len(w) > 2 or ord(w[0]) > 0x2E7F)
     if len(words) < 5 or words_of(text) >= 300:
         return ""
-    held = words & _name_words(visible_text(html or ""))
+    held = words & _name_words(fold(visible_text(html or "")))
     return "the public reader's copy is the page that refused this machine" if len(held) >= 0.7 * len(words) else ""
 
 
@@ -11460,9 +11465,9 @@ LOGIN_HINTS = (
 _LOGIN_PHRASES = tuple(fold(p) for p in LOGIN_PHRASES)
 _LOGIN_HINTS = tuple(fold(p) for p in LOGIN_HINTS)
 # the same at a word's beginning ("Design in Norway" holds "sign in"), the English ones to its end ("Sign installation");
-# not "login", which ends a compound ("Kundenlogin"), nor a script without case, which may have no spaces
+# not "login", which ends a compound ("Kundenlogin"; "Psychologin" is none), nor a script without case, which may have no spaces
 _LOGIN_HINT_WORDS = re.compile("|".join(
-    (r"(?<!\w)" if p[0].upper() != p[0] and p != "login" else "") + re.escape(p)
+    (r"(?<!o)" if p == "login" else r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(p)
     + (r"(?!\w)" if p in ("sign in", "log in", "sign up", "log into") else "") for p in _LOGIN_HINTS))
 # the label of a password's field, one language by one
 _PASSWORD_LABEL = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(fold(p)) for p in (
@@ -14448,8 +14453,9 @@ def read(args):
             # the reader was sent to the site's sign-in page: the text only where this machine has none of its own, or a
             # wall's words. Instagram's "Post isn't available" says more than its sign-in form
             ext, signin_why = "", ""
-        elif ext and passed and words_of(text) >= 5 and copy_login(ext, True)[0] == "medium":
-            ext = ""                # the browser was let in and the reader was not: the page's few words stay
+        elif ext and passed and words_of(text) >= 5 and signin_given(f, url, html) and copy_login(ext, True)[0] == "medium":
+            # the browser was let in and the reader was not: the page's few words stay
+            ext, enote = "", "%s: its copy is a sign-in form" % eeng.split(":", 1)[-1]
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
             # now. 404/410 there confirms the archive is all there is, and we say so.
@@ -14767,9 +14773,7 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    sent = not passed and (f["status"] == 401 or f["final"] != url and bool(LOGIN_URL.search(f["final"] or ""))
-                           or bool(PASSWORD.search(html or "")))
-    state, why = (copy_login(judged, sent) if source == "reader" else
+    state, why = (copy_login(judged, not passed and signin_given(f, url, html)) if source == "reader" else
                   login_state(html, judged, source_code, browser_landed, url) if passed else
                   login_state(html, judged, f["status"], f["final"], url))
     if signin_why and source == "reader":

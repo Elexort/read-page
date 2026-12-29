@@ -366,6 +366,7 @@ try:
                  "/members?plain": (PLAIN, "login_required"),
                  "/form?de": ("# Kundenlogin\n\nWillkommen im Portal der Stadtwerke.\n\nBenutzername\n\nWeiter", "login_required"),
                  "/p401?sign": (own.replace("Ann Lee", "Sign installation in Oslo"), "ok"),
+                 "/p401?doc": (own.replace("Ann Lee", "Dr. Anna Weber, Psychologin"), "ok"),
                  "/form": (FORM, "login_required"), "/form?own": (own, "ok"),
                  "/p401?menu": ("[Home](https://x.test/) [Log in](https://x.test/l)\n\n" + own, "ok"),
                  "/p401?design": (own.replace("Ann Lee", "Design in Norway"), "ok"),
@@ -390,6 +391,12 @@ try:
         m, text = inproc(g, [hs.url("/p401-wall"), "--allow-external"])
         check("... and a reader's sign-in form takes no place of the few words behind a wall that the browser passed",
               m.get("status") == "ok" and "LIVE-SHORT" in text, "%s | %r" % (m.get("status"), text[:80]))
+        HELP = ("# Library help\n\n" + "The reading room lends tablets to members of the library, and the desk helps with each of them. " * 3
+                + "Your first password is on the card; log in with it once and choose your own.")
+        g = drawn(asked_archive("", (HELP, "reader:jina", 200, "")), page("The shop", "LIVE-SHORT open Monday to Friday nine to five."))
+        m, text = inproc(g, [hs.url("/wall-404"), "--allow-external"])
+        check("... but a page that only speaks of a password does, where the site asked for no sign-in", m.get("status") == "ok"
+              and "reading room" in text, "%s | %r" % (m.get("status"), text[:80]))
         g = asked_archive(page("Harbour", BARE), ("# Harbour\n\n" + BARE + "\n\nLast changed in May by the harbour master.",
                                                   "reader:jina", 200, ""))
         m, text = inproc(drawn(g, ""), [hs.url("/wall-404"), "--allow-external", "--refresh"])
