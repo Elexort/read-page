@@ -116,6 +116,13 @@ are tried; `--setup` installs neither.
   ppt/embeddings/book.xlsx]`.
 - **The old formats** (`.doc`, `.xls`, `.ppt`) are named, not read: the answer is `empty`, and `advice` says what a copy
   has to be saved as.
+- **Headings, lists and the numbers a program counts by itself.** A paragraph in a style of the outline (`Heading 2`, `Title`,
+  one of the author's own with a level) is a heading, with its number: `## 2.1 Scope`; a full sentence over 120 characters, a
+  contract's clause, stays a paragraph with its number. A list is a nested Markdown list with the numbers the document shows:
+  `1.` as they are, any other at the head of a bullet's text, `- (a) the tenant`. A cell of several items has them on its
+  line, each after `•` or its number. A
+  number of a kind not known here (ordinals, words, other scripts) is left out and counted on the `document:` line.
+  A deck's list items stand the same way.
 - **DOCX**: the document in its own order, with its tables, the text of its content controls (forms, templates) and
   of a text box after its anchor; the text and formulas inside a hyperlink, a tracked insertion, a smart tag, a field
   or a content control (a tracked deletion stays out); a footnote or an endnote is `[^1]` where it is called and `[^1]:
@@ -139,8 +146,7 @@ In a table of any of the three a row is one line: a line break inside a cell is 
 merged cell's text stands once, the places it covers empty. A Word or PowerPoint table of one column, which is a frame
 round a text, keeps its paragraphs. A row among others that is too long for a line goes on in the next, `[row · goes on from column 41]`.
 
-Not read: headers and footers, a page's layout, colours, and the headings, lists and automatic numbers of Word, which
-stand as plain paragraphs.
+Not read: headers and footers, a page's layout, colours, bold and italic.
 
 ## EPUB, ODT, ODS, ODP, RTF: the skill's own readers
 

@@ -121,6 +121,7 @@ class _Clock(object):
 
 
 LOST = "lost in the cut"     # tabs.STATE["cut"]'s words, repeated: this module does not import tabs
+BULLET = "\u2022 "                 # of a list's item in a table's cell, which has no room for a list
 UNSEEN = "hidden in the file"    # tabs.STATE["unseen"]'s: a sheet, rows, columns or a slide whoever opens the file does not see
 UNREAD = "not read"              # tabs.STATE["unread"]'s: a file inside the document, a chart whose figures it does not hold
 STORED = "its stored figures"    # tabs.STATE["stored"]'s: a chart's figures as the file last kept them
@@ -458,9 +459,10 @@ def _list(items):
     return sep.join(_indent(sep.join(blocks), m, " " * len(m)) for m, blocks in items)
 
 
-def md_table(rows, clock=None):
+def md_table(rows, clock=None, whole=False):
     """Rows of cell texts as a Markdown table, the first row its head; None when fewer than two
-    columns have text (such rows read better as paragraphs), "" when nothing is left."""
+    columns have text (such rows read better as paragraphs), "" when nothing is left. `whole`: a column with no text
+    between two others stays, as in a form; a sheet and a page's layout have hundreds."""
     out = []
     for r in rows:
         if clock is not None:
@@ -474,12 +476,19 @@ def md_table(rows, clock=None):
     keep = [j for j in range(width) if any(j < len(r) and r[j] for r in out)]
     if len(keep) < 2:
         return None
+    keep = range(keep[0], keep[-1] + 1) if whole else keep
     lines = ["| " + " | ".join(r[j] if j < len(r) else "" for j in keep) + " |" for r in out]
     return "\n".join([lines[0], "|" + " --- |" * len(keep)] + lines[1:])
 
 
-def _table_blocks(rows, clock=None):
-    md = md_table(rows, clock)
+def cell_line(parts):
+    """A cell's paragraphs as its one line. A bullet tells its items apart, so one alone goes without."""
+    parts = [p for p in parts if p]
+    return parts[0][len(BULLET):] if len(parts) == 1 and parts[0].startswith(BULLET) else " ".join(parts)
+
+
+def _table_blocks(rows, clock=None, whole=False):
+    md = md_table(rows, clock, whole)
     if md is None:                     # one column: its cells as paragraphs
         return [p for p in (_para(c) for r in rows for c in r) if p]
     return [md] if md else []
@@ -2453,7 +2462,10 @@ class _Odt(object):
                 t = _bi(_one_line(self.inline(ch, pend, base, depth)), base[0], base[1])
                 parts.append(t)
                 parts.extend(_one_line(b) for b in pend)
-            elif tag in (O_LIST, O_ITEM, O_LHEAD, O_TABLE, O_ROW, O_CELL) + O_ROWS or tag == _o("text:section"):
+            elif tag == O_LIST:                              # (a cell has no room for a list: its items on the line)
+                parts.extend(re.sub(r"^- ", BULLET, x.strip()) for b in self.list(ch, 0, None, depth + 1)
+                             for x in b.split("\n"))
+            elif tag in (O_ITEM, O_LHEAD, O_TABLE, O_ROW, O_CELL) + O_ROWS or tag == _o("text:section"):
                 parts.append(self.cell(ch, depth + 1))
             elif sheet is not None and tag == O_ANNOTATION:
                 said = " ".join(_one_line(b) for b in self.blocks_of(
@@ -2470,7 +2482,7 @@ class _Odt(object):
                     parts.extend(_one_line(b) for b in blocks)
             elif isinstance(tag, str) and tag not in _ODF_SKIP:
                 parts.append(_one_line(_esc(_space(_flat_text(ch)))))
-        return " ".join(p for p in parts + marks if p)
+        return cell_line(parts + marks)
 
 
 class _Grid(object):
@@ -2578,7 +2590,7 @@ class _Grid(object):
             clock.sheet_cells += len(self.rows) * self.width
             clock.copies += self.copies
         clock.table_bytes += self.bytes
-        return _table_blocks(self.rows, None if finishing else clock)
+        return _table_blocks(self.rows, None if finishing else clock, self.sheet is None)
 
 
 class _Sheet(object):
@@ -3800,7 +3812,7 @@ def _flat_md(blocks, clock):
             elif b[0] == "h":
                 out.append(_heading(b[1], b[2]))
             elif b[0] == "t":
-                out.extend(_table_blocks(b[1], clock))
+                out.extend(_table_blocks(b[1], clock, True))
     except Late:
         clock.cut("the time ran out while the document was written: what follows is missing")
     return "\n\n".join(o for o in ("\n".join(x) if isinstance(x, list) else x for x in out) if o)

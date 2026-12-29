@@ -373,6 +373,16 @@ check("odt: a picture with its title, a text box's text after its paragraph, a f
       "![ODT PICTURE](Pictures/p.png)" in md and "CAPTION-TEXT" in md and "`x over 2 = FORMULA`" in md
       and "ObjectReplacements" not in md, "")
 
+CELL_ = "<table:table-cell>%s</table:table-cell>"
+ITEMS_ = "<text:list>%s</text:list>"
+md, note = docreaders.read(odt("form.odt", "<table:table>%s</table:table>" % "".join(
+    "<table:table-row>%s</table:table-row>" % "".join(CELL_ % x for x in row_) for row_ in (
+        ("<text:p>Name</text:p>", "", "<text:p>Owner</text:p>", ""),
+        (ITEMS_ % "<text:list-item><text:p>one</text:p></text:list-item><text:list-item><text:p>two</text:p></text:list-item>", "",
+         ITEMS_ % "<text:list-item><text:p>alone</text:p></text:list-item>", "")))), "odt")
+check("odt: a form's empty column stands between the two it parts; a cell's list items are told apart",
+      md == "| Name |  | Owner |\n| --- | --- | --- |\n| \u2022 one \u2022 two |  | alone |", repr(md))
+
 # ------------------------------------------------ ODS and ODP, as LibreOffice writes them
 NS_PRES = NS + (' xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"')
 
@@ -658,6 +668,9 @@ check("rtf: hidden text, the info group, a header, a picture's data, a bookmark 
       not any(w in md for w in ("HIDDEN-WORD", "INFO-TITLE", "HEADER-WORD", "89504e47", "bkmk")), "")
 check("rtf: lists from \\listtext, numbered and bulleted, nested",
       "1. first item\n   - inner item\n2. second item" in md, "")
+form, _n = docreaders.read(rtf("form.rtf", b"{\\rtf1\\pard\\trowd\\cellx3000\\cellx6000\\cellx9000\\intbl Name\\cell\\cell Owner\\cell\\row"
+                               b"\\trowd\\cellx3000\\cellx6000\\cellx9000\\intbl A\\cell\\cell B\\cell\\row\\pard\\par}"), "rtf")
+check("rtf: a form's empty column stands", form == "| Name |  | Owner |\n| --- | --- | --- |\n| A |  | B |", repr(form))
 check("rtf: a table on its columns - a cell over two columns, a '-' left as it is",
       "| **TASK** | NUMBER | STRING |" in md and "| Wide label |  | - |" in md, "")
 check("rtf: a footnote at the end, a hyperlink as a link, an inside link as its words",

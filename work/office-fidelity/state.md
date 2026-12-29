@@ -28,3 +28,7 @@
 - The bar: ours chosen no less often than theirs, and no text of ours lacks something of weight that theirs has. (0.5.5 on ten files: 5 : 4 : 1.)
 - Where theirs is chosen: check the reason in the file itself, list it in the report with the smallest mend. "Slight" or "no difference" is no reason to change anything.
 - What the improvements are for first of all (the developer): not worse than Firecrawl before independent judges, and better in what is really better, not merely different.
+
+## Added by the lead on 2026-12-29 (second message): long lines that are code or data
+- A JSON record over 1 998 characters in one string gets raw line breaks where the page has a space (api.github.com/repos/google-deepmind/concordia/issues/194, .../legend-of-alan/spookery/issues/527, the `body` string): no JSON any more, a formula and a line of code altered, nothing said. Whatever `split_long_lines()` cuts must be recognisable as our cut and not the page's own text, in a row, in code and in data alike; best if the original can be put together again without guessing. If the way chosen for tables does not fit it, the report says what would, with its cost; the work is not widened for it.
+- Owed in the report: this. Rows are marked; code and data are not. First count how many saved pages have such a line (`measure/long_rows.py`).

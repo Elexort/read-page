@@ -63,6 +63,10 @@ standard library alone, and what they build is held by the caps at their tops: k
 - **A number of a sheet**: `officexml.number_format()` knows the plain shapes of a format, and gives None for any other:
   the cell then shows its stored value, for a wrong number is worse than an ugly one. A new shape is taken only when its
   results agree with LibreOffice's CSV export "as shown". A date is written as ISO writes it, whatever the file's form.
+- **A number of a list**: `officexml.Numbers` counts as Word does, `Deck.marked()` as PowerPoint does. A kind of number not
+  known gives none and is counted in the note. A new rule is taken only when LibreOffice's text export of a file made for it
+  gives the same; it differs, and Word's rule stands, at a level with `lvlRestart`, and LibreOffice counts deleted and hidden
+  paragraphs, which Word does not once the changes are accepted.
 - **A part's relations** come from `Package.rels()` alone; the main part is the one the package names, not a fixed path.
 
 ## Why no markitdown and no pandoc

@@ -6,6 +6,7 @@ Every file is made here, part by part: what stands beside a document's words (li
 what is hidden, a number as its cell shows it), files that are cut or broken, and files made to take time or memory.
 """
 import os
+import re
 import sys
 import time
 import zipfile
@@ -217,6 +218,82 @@ nest = "".join('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>H
 check("docx: 20 000 fields one inside another: their words, one link", md.count("](") == 1 and md.count("w" * 20) == 20000 and secs < 8,
       "%.1f s %d %r" % (secs, md.count("]("), note))
 
+# headings, lists and the numbers Word counts by itself: those of the lists below are LibreOffice's for the same file, but where
+# it is said that they are Word's rule alone
+
+
+def level(i, kind="decimal", text=None, start=1, more=""):
+    return '<w:lvl w:ilvl="%d">%s<w:numFmt w:val="%s"/>%s<w:lvlText w:val="%s"/></w:lvl>' % (
+        i, '<w:start w:val="%d"/>' % start if start is not None else "", kind, more, "%%%d." % (i + 1) if text is None else text)
+
+
+OUTLINE = [level(k, text=t, more='<w:pStyle w:val="H%d"/>' % (k + 1)) for k, t in enumerate(("%1", "%1.%2", "%1.%2.%3"))]
+PATTERNS = {
+    0: level(0) + level(1, text="%1.%2") + level(2, "lowerLetter", "(%3)") + level(3, "bullet", "o"),
+    1: level(0, "upperRoman", "Article %1") + level(1, "decimalZero", "%1.%2", more="<w:isLgl/>") + level(2, text="%3)", more='<w:lvlRestart w:val="0"/>'),
+    2: level(0, start=None) + level(1, "ordinal", "%2"), 3: level(0, "upperLetter", "%1)", 25), 4: "".join(OUTLINE), 5: '<w:numStyleLink w:val="Listed"/>'}
+NUMS = {1: (0, ""), 2: (0, ""), 3: (0, '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride>'), 4: (1, ""), 5: (2, ""), 6: (3, ""),
+        7: (4, ""), 8: (5, ""), 9: (0, '<w:lvlOverride w:ilvl="0">%s</w:lvlOverride>' % level(0, "upperLetter", "&lt;%1&gt;"))}
+NUMBERING = "<w:numbering %s>%s%s</w:numbering>" % (NS, "".join('<w:abstractNum w:abstractNumId="%d">%s</w:abstractNum>' % x for x in PATTERNS.items()),
+                                                    "".join('<w:num w:numId="%d"><w:abstractNumId w:val="%d"/>%s</w:num>' % (n, a, o) for n, (a, o) in NUMS.items()))
+
+
+def numbered(n=None, lvl=None):
+    return "<w:numPr>%s%s</w:numPr>" % ('<w:ilvl w:val="%d"/>' % lvl if lvl is not None else "", '<w:numId w:val="%d"/>' % n if n is not None else "")
+
+
+def style(sid, name, ppr="", base="N", kind="paragraph"):
+    return '<w:style w:type="%s" w:styleId="%s"><w:name w:val="%s"/>%s<w:pPr>%s</w:pPr></w:style>' % (
+        kind, sid, name, '<w:basedOn w:val="%s"/>' % base if base else "", ppr)
+
+
+STYLES = "<w:styles %s>%s</w:styles>" % (NS, "".join((
+    style("N", "Normal", base="").replace("<w:style ", '<w:style w:default="1" ', 1), style("T", "Title"),
+    style("H1", "heading 1", numbered(7) + '<w:outlineLvl w:val="0"/>'), style("H2", "heading 2", numbered(7), "H1"),
+    style("H3", "heading 3", numbered(None, 2), "H2"), style("Own", "Clause", '<w:outlineLvl w:val="1"/>'), style("Loop", "a loop", base="Loop"),
+    style("Bul", "List Bullet", numbered(1, 3)), style("Listed", "Listed", numbered(1), "", "numbering"))))
+
+
+def q(text, ppr="", sid=""):
+    return "<w:p><w:pPr>%s%s</w:pPr>%s</w:p>" % ('<w:pStyle w:val="%s"/>' % sid if sid else "", ppr, r(text) if text else "")
+
+
+def lists(name, *body):
+    return text_of(docx(name, "".join(body), {"word/styles.xml": STYLES, "word/numbering.xml": NUMBERING},
+                        [("", "Y1", "styles", "styles.xml", False), ("", "Y2", "numbering", "numbering.xml", False)]), "docx")
+
+
+CLAUSE = "The tenant shall keep the premises in good repair and shall not make any change to them without the landlord's consent in writing."
+md, note = lists("heads.docx", q("The deed", sid="T"), q("Terms", sid="H1"), q("Rent", sid="H2"), q("Due", sid="H3"), q("Repair", sid="H2"), q(CLAUSE, sid="H2"),
+                 q("Unnumbered", numbered(0), "H2"), q("Last", sid="H1"), q("By its own style", sid="Own"), q("Body", '<w:outlineLvl w:val="9"/>', "Own"),
+                 q("Plain", sid="Loop"), "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(q("In a cell", sid="H1")), tc("x")))
+check("docx: headings by the outline's level of their styles, with their numbers; a long clause in a heading's style is a paragraph",
+      md == "# The deed\n\n# 1 Terms\n\n## 1.1 Rent\n\n### 1.1.1 Due\n\n## 1.2 Repair\n\n1.3 %s\n\n## Unnumbered\n\n# 2 Last\n\n## By its own style\n\n"
+      "Body\n\nPlain\n\n3 In a cell | x" % CLAUSE, repr(md))
+md, note = lists("lists.docx", *([q("i%d" % k, numbered(*x)) for k, x in enumerate(((1, 0), (1, 1), (1, 1), (1, 2), (1, 3), (1, 0), (1, 1)))]
+                                 + [q("between"), q("on", numbered(2, 0)), q("own start", numbered(3, 0)), q("goes on", numbered(1, 0)), q("bullet", sid="Bul"),
+                                    q("other look", numbered(9, 0))]))
+check("docx: a list is nested as its levels are, its numbers as Word shows them; a list of the same pattern goes on, one with a start of its own does not",
+      md == "1. i0\n   - 1.1 i1\n   - 1.2 i2\n     - (a) i3\n       - i4\n2. i5\n   - 2.1 i6\n\nbetween\n\n3. on\n5. own start\n6. goes on\n   - bullet\n"
+      "- <G> other look", repr(md))
+md, note = lists("kinds.docx", *[q("k", numbered(*x)) for x in ((4, 0), (4, 1), (4, 2), (4, 1), (4, 2), (5, 0), (5, 0), (5, 1), (6, 0), (6, 0), (6, 0), (8, 0), (99, 0), (1, 7))])
+check("docx: Roman, zero-led and legal numbers, letters past Z; a level that never starts anew (Word's rule); a start of none is nought; a list's style",
+      re.findall(r"(?m)^\s*(?:- )?(.*?) ?k$", md) == ["Article I", "1.01", "1)", "1.02", "2)", "0.", "1.", "", "Y)", "Z)", "AA)", "1.", "", ""], repr(md))
+check("... a number of a kind not known is left out, and told", note == "1 automatic number(s) of a kind not read here left out", repr(note))
+was_ = NUMBERING
+NUMBERING = "<w:numbering %s><w:abstractNum w:abstractNumId='0'>%s</w:abstractNum><w:num w:numId='1'><w:abstractNumId w:val='0'/></w:num></w:numbering>" % (
+    NS, level(0, text="%1." * 50000) + level(1, start=int("9" * 4000)) + level(2, "bullet", "-") * 50000)
+(md, note), secs = timed(lists, "hostile.docx", "".join(q("k", numbered(1, i % 3)) for i in range(30000)))
+check("docx: a list's pattern of 150 000 characters, of 50 000 levels, a start of 4 000 digits cost nothing by the paragraph",
+      md.count("k") == 30000 and note.startswith("20000 automatic number(s)") and secs < 8, "%.1f s %r" % (secs, note))
+NUMBERING = was_
+gone = '<w:p><w:pPr>%s<w:rPr><w:%s/></w:rPr></w:pPr><w:%s><w:r>%s<w:%s>GONE</w:%s></w:r></w:%s></w:p>'
+md, note = lists("count.docx", q("a", numbered(1, 0)), q("", numbered(1, 0)), q("b", numbered(1, 0)), gone % (numbered(1, 0), "del", "del", "", "delText", "delText", "del"),
+                 gone % (numbered(1, 0), "vanish", "smartTag", "<w:rPr><w:vanish/></w:rPr>", "t", "t", "smartTag"), q("c", numbered(1, 0)),
+                 "<w:tbl><w:tr>%s%s</w:tr></w:tbl>" % (tc(q("d", numbered(1, 0)) + q("e", numbered(1, 0))), tc(q("f", numbered(1, 3)))), q("g", numbered(1, 0)))
+check("docx: an empty paragraph of a list counts, a deleted or a hidden one does not (Word's rule); a list in a cell keeps its numbers",
+      md == "1. a\n3. b\n4. c\n\n5. d 6. e | f\n\n7. g", repr(md))
+
 strict = docx("strict.docx", p("STRICT-FACT"))
 with zipfile.ZipFile(strict) as z:
     parts = dict((i, z.read(i).replace(b"http://schemas.openxmlformats.org/wordprocessingml/2006/", b"http://purl.oclc.org/ooxml/wordprocessingml/")
@@ -348,6 +425,38 @@ axis = docreaders._xml(("<x %s>%s</x>" % (NS, ("<c:lvl>%s</c:lvl>" % "".join('<c
                         ).encode("utf-8"), docreaders._Clock(None))[0]
 got, secs = timed(officexml.points, axis)
 check("a chart's axis of 2 x 60 000 labels", len(got) == 60000 and secs < 8, "%.1f s" % secs)
+
+
+def item(text, look="", lvl=0):
+    return '<a:p><a:pPr lvl="%d">%s</a:pPr>%s</a:p>' % (lvl, look, "<a:r><a:t>%s</a:t></a:r>" % text if text else "")
+
+
+def auto(kind="arabicPeriod", start=0):
+    return '<a:buAutoNum type="%s"%s/>' % (kind, ' startAt="%d"' % start if start else "")
+
+
+held = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="n"/><p:nvPr>%s</p:nvPr></p:nvSpPr><p:txBody>%s</p:txBody></p:sp>'
+DOT, NONE = '<a:buChar char="x"/>', "<a:buNone/>"
+runs_ = (((auto(), 0), (auto(), 0), (NONE, 0), (auto(), 0)), ((auto(), 0), (auto(), None), (auto(), 0)), ((auto(), 0), (auto("alphaLcParenR"), 1), (auto("alphaLcParenR"), 1),
+         (auto(), 0), (auto("alphaLcParenR"), 1)), ((auto("romanUcPeriod"), 0), (auto("alphaUcParenBoth"), 1), (auto("circleNumDbPlain"), 0)),
+         ((auto(start=4), 0), (auto(start=4), 0), (auto(), 0)), ((auto(), 0), (DOT, 0), (auto(), 0)), ((auto(), 0), (NONE, 1), (auto(), 0)))
+md, note = text_of(pptx("numbers.pptx", [("", held % ("", "".join(item("" if lvl is None else "w", look, lvl or 0) for look, lvl in x))) for x in runs_]), "pptx")
+check("pptx: the numbers it counts by itself, as LibreOffice shows them: a paragraph with none starts the count anew, an empty one takes no number",
+      [re.findall(r"(?m)^\s*(?:- )?(.*?) ?w$", x) for x in md.split("## Slide ")[1:]] == [
+          ["1.", "2.", "", "1."], ["1.", "2."], ["1.", "a)", "b)", "2.", "a)"], ["I.", "(A)", ""], ["4.", "5.", "1."], ["1.", "", "1."], ["1.", "", "2."]]
+      and note == "1 automatic number(s) of a kind not read here left out", "%r %r" % (md, note))
+BODY = "<p:sldLayout %s><p:cSld><p:spTree>%s</p:spTree></p:cSld></p:sldLayout>" % (NS, "".join(
+    '<p:sp><p:nvSpPr><p:nvPr><p:ph %s/></p:nvPr></p:nvSpPr><p:txBody><a:lstStyle>%s</a:lstStyle></p:txBody></p:sp>' % x for x in (
+        ('type="body" idx="1"', ""), ('type="body" idx="2"', "<a:lvl1pPr>%s</a:lvl1pPr>" % NONE))))
+MASTER = "<p:sldMaster %s><p:cSld><p:spTree/></p:cSld><p:txStyles><p:bodyStyle><a:lvl1pPr>%s</a:lvl1pPr><a:lvl2pPr>%s</a:lvl2pPr></p:bodyStyle></p:txStyles></p:sldMaster>" % (NS, DOT, DOT)
+md, note = text_of(pptx("inherit.pptx", [("", held % ('<p:ph idx="1"/>', item("one") + item("two", lvl=1) + item("three", NONE)) + held % ('<p:ph type="body" idx="2"/>', item("four"))
+                                          + held % ("", item("five")) + hit % ("", "", item("six", DOT) + item("seven", DOT)) + frame % ("<a:tbl><a:tr><a:tc><a:txBody>%s</a:txBody></a:tc><a:tc><a:txBody>%s</a:txBody></a:tc></a:tr></a:tbl>" % (
+                                              item("c1", DOT) + item("c2", DOT), item("c3"))))],
+                        {"ppt/slideLayouts/l1.xml": BODY, "ppt/slideMasters/m1.xml": MASTER, "ppt/slideLayouts/_rels/l1.xml.rels": (
+                            '<Relationships xmlns="%spackage/2006/relationships"><Relationship Id="m" Type="%sslideMaster" Target="../slideMasters/m1.xml"/></Relationships>' % (OOX, REL))},
+                        [(0, "Y1", "slideLayout", "../slideLayouts/l1.xml", False), (0, "L1", "hyperlink", OUT, True)]), "pptx")
+check("pptx: a bullet a paragraph has from the master is one, but where the layout or the paragraph takes it away; bullets in a cell",
+      md == "## Slide 1\n\n- one\n  - two\n\nthree\n\nfour\n\nfive\n\n- [six](%s)\n- seven\n\n\u2022 c1 \u2022 c2 | c3" % OUT, repr(md))
 
 
 # ---------------------------------------------------------------- Excel

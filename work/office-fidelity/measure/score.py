@@ -368,8 +368,10 @@ def hung(o, ps, kind, res, detail, urls, answer):
             sl[b["slide"]].append(truth.text_of(b))
     res["speaker"] = rate(has(s["text"]) for s in o["speaker"]); detail["speaker lost"] = [s["text"][:120] for s in o["speaker"] if has(s["text"]) is False][:10]
     un = lambda u: re.sub(r"/$", "", html.unescape(u)).replace("%20", " ").casefold()
-    have = " ".join(un(u) for u in urls); res["links"] = rate(un(x["url"]) in have for x in o["links"] if re.match(r"(?i)https?:|mailto:", x["url"]))
-    detail["links lost"] = [x for x in o["links"] if un(x["url"]) not in have][:5]
+    have = " ".join(un(u) for u in urls); said = lambda x: un(x["url"]) in have or (       # words that are the address itself need no second one
+        (x.get("text") or "").strip().rstrip("/") == re.sub(r"(?i)^(https?://|mailto:)", "", x["url"]).rstrip("/"))
+    res["links"] = rate(said(x) for x in o["links"] if re.match(r"(?i)https?:|mailto:", x["url"]))
+    detail["links lost"] = [x for x in o["links"] if not said(x)][:5]
 
 
 # ------------------------------------------------------------ sheets

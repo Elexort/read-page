@@ -26,6 +26,8 @@ TEXT_CHARS = 128 * 1024 * 1024     # the text of all of a workbook's rows
 HANGS = 100000                     # links and comments of one sheet that are tied to its cells
 TAIL_BYTES = 16 * 1024 * 1024      # what of a sheet's XML after its rows is looked at for links
 HIDDEN_RUNS = 100                  # runs of hidden rows marked where they stand; a sheet with more says it at its heading
+LEVELS = 9                         # of a list
+CLAUSE_CHARS = 120                 # a sentence longer than this in a heading's style is a paragraph (a numbered clause)
 LINK_PARAGRAPHS = 20               # paragraphs one link's field may go on over
 CHART_ROWS = 200                   # categories of one chart given; how many more is said
 CHART_CELLS = 2000                 # the cells of one chart's table
@@ -541,6 +543,17 @@ def alt_of(el, was=""):
     return was if not alt or re.match(r"(?i)[a-z]:[\\/]|\\\\|/|file:", alt) else alt
 
 
+def says(text, href):
+    """Whether a link's words are its address."""
+    text, href = text.strip().rstrip("/"), href.strip().rstrip("/")
+    return text in (href, href.partition("://")[2], href.partition("mailto:")[2])
+
+
+def link(text, href):
+    """A Markdown text with the address it links to; the text alone where it says the address itself."""
+    return text if says(dr._unesc(text), href) else dr._link(text, href)
+
+
 def clicked(pkg, part, el):
     """The address outside the file that a click on a DrawingML element opens, or ""."""
     k = el.find(A + "hlinkClick") if el is not None else None
@@ -570,9 +583,189 @@ def chosen(el):
     return k if k is not None else el.find(MC + "Fallback")
 
 
+# ---------------------------------------------------------------- lists and their numbers
+
+def roman(n):
+    out = ""
+    for v, s in ((1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
+                 (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")):
+        out += s * (n // v)
+        n %= v
+    return out
+
+
+def spelled(n, kind):
+    """A list's number as its kind writes it; None for a kind this does not know, for a number a program may write
+    otherwise: no number is better than a wrong one."""
+    if kind == "none":
+        return ""
+    if kind in ("decimal", "decimalZero") and 0 <= n < 10 ** 9:
+        return ("%d" if kind == "decimal" else "%02d") % n
+    if kind in ("lowerLetter", "upperLetter") and 0 < n <= 260:
+        s = chr(97 + (n - 1) % 26) * ((n - 1) // 26 + 1)       # z, aa, bb
+        return s if kind == "lowerLetter" else s.upper()
+    if kind in ("lowerRoman", "upperRoman") and 0 < n < 4000:
+        return roman(n) if kind == "lowerRoman" else roman(n).upper()
+    return None
+
+
+def marked(item, text):
+    """A cell's paragraph with its bullet or number."""
+    return text if item is None else dr._esc(item[1]) + " " + text if item[1] else dr.BULLET + text
+
+
+def list_block(items):
+    """[(depth, mark, text)] of paragraphs side by side as one nested Markdown list. `mark`: "" for a bullet, else the
+    number as the document shows it: `1.` stays an ordered item, `(a)` or `2.1` stands at the head of a bullet's text."""
+    root, at = [], []
+    for depth, mark, text in items:
+        while at and at[-1][0] >= depth:
+            at.pop()
+        sign = mark + " " if re.match(r"\d{1,9}[.)]$", mark) else "- "
+        inner = []
+        (at[-1][1] if at else root).append((sign, dr._esc(mark) + " " + text if mark and sign == "- " else text, inner))
+        at.append((depth, inner))
+
+    def md(box):
+        return dr._list([(sign, [text, md(inner)]) for sign, text, inner in box])
+    return md(root)
+
+
 # ---------------------------------------------------------------- Word
 
+class Styles(object):
+    """What Word's paragraph styles say of a paragraph: its level in the outline, its list."""
+
+    def __init__(self, root):
+        self.own, self.default, self.lists, self.known = {}, None, {}, {}
+        for s in root.iter(W + "style") if root is not None else ():
+            sid, kind, ppr = s.get(W + "styleId"), s.get(W + "type"), s.find(W + "pPr")
+            if kind == "paragraph":
+                self.own[sid] = (ppr, (val(s, "name") or "").lower(), val(s, "basedOn"))
+                if s.get(W + "default") in ("1", "true"):
+                    self.default = sid
+            elif kind == "numbering" and ppr is not None:
+                self.lists[sid] = val(ppr.find(W + "numPr"), "numId")
+
+    def style(self, sid):
+        """(level in the outline 1-9 or 0, list's id or None, level in the list or None, the styles that may name that level:
+        the paragraph's own, the one that names the list)."""
+        if sid not in self.known:
+            level = num = lvl = named = None
+            seen, at = set(), sid
+            while at in self.own and at not in seen and len(seen) < 50:
+                seen.add(at)
+                ppr, name, base = self.own[at]
+                if level is None:
+                    level = self.outline(ppr)
+                if level is None:
+                    m = re.match(r"heading ([1-9])$", name)
+                    level = int(m.group(1)) if m else 1 if name == "title" else None
+                own = ppr.find(W + "numPr") if ppr is not None else None
+                if num is None and own is not None:
+                    num, named = val(own, "numId"), at
+                    lvl = val(own, "ilvl") if lvl is None else lvl
+                at = base
+            self.known[sid] = (level or 0, num, dr._int(lvl, None), (sid, named))
+        return self.known[sid]
+
+    @staticmethod
+    def outline(ppr):
+        """The level a paragraph's properties name: 1-9, 0 for "body text", None where they name none."""
+        n = dr._int(val(ppr, "outlineLvl"), -1)
+        return None if n < 0 else n + 1 if n < 9 else 0
+
+    def of(self, ppr):
+        """(level in the outline, (list's id, level, style) or None) of a paragraph."""
+        level, num, lvl, named = self.style(val(ppr, "pStyle") or self.default)
+        own = ppr.find(W + "numPr") if ppr is not None else None
+        if own is not None and val(own, "numId") is not None:
+            num, lvl, named = val(own, "numId"), dr._int(val(own, "ilvl"), 0), None
+        elif own is not None and val(own, "ilvl") is not None:
+            lvl, named = dr._int(val(own, "ilvl"), 0), None
+        direct = self.outline(ppr)
+        return level if direct is None else direct, (num, lvl, named) if num not in (None, "0") else None
+
+
+class Numbers(object):
+    """The numbers Word gives the paragraphs of its lists, counted as it counts them: the lists made of one pattern (an
+    abstractNum) go on from one another, but for one that names its own start."""
+
+    def __init__(self, root, styles):
+        self.styles, self.patterns, self.nums, self.linked = styles, {}, {}, {}
+        self.counts, self.begun, self.unknown = {}, set(), 0
+        for a in root.findall(W + "abstractNum") if root is not None else ():
+            aid = a.get(W + "abstractNumId")
+            self.patterns[aid] = dict(self.level(x) for x in a.findall(W + "lvl")[:LEVELS])
+            if val(a, "numStyleLink"):
+                self.linked[aid] = val(a, "numStyleLink")       # (its levels are those of a list's style)
+        for n in root.findall(W + "num") if root is not None else ():
+            starts, own = {}, {}
+            for o in n.findall(W + "lvlOverride")[:LEVELS]:
+                k = dr._int(o.get(W + "ilvl"), 0)
+                if val(o, "startOverride") is not None:
+                    starts[k] = dr._int(val(o, "startOverride"), 1)
+                if o.find(W + "lvl") is not None:
+                    own[k] = self.level(o.find(W + "lvl"))[1]
+            self.nums[n.get(W + "numId")] = (val(n, "abstractNumId"), starts, own)
+
+    @staticmethod
+    def level(x):
+        """(its index, (kind, text, start, after which level it starts anew, plain digits throughout, its style))."""
+        text = "" if on(x.find(W + "rPr"), "vanish") else val(x, "lvlText") or ""
+        kind, text = (val(x, "numFmt") or "decimal", text) if len(text) < 200 else ("?", "%1")
+        return dr._int(x.get(W + "ilvl"), 0), (
+            kind, text, dr._int(val(x, "start"), 0),
+            dr._int(val(x, "lvlRestart"), None), on(x, "isLgl"), val(x, "pStyle"))
+
+    def mark(self, num, lvl, named):
+        """(level in the list, mark) of a paragraph: "" for a bullet; None for a paragraph that shows none."""
+        aid, starts, own = self.nums.get(num, (None, {}, {}))
+        if aid in self.linked:
+            aid = self.nums.get(self.styles.lists.get(self.linked[aid]), (None,))[0]
+        levels = self.patterns.get(aid)
+        if not levels:
+            return None
+        if own:
+            levels = dict(list(levels.items()) + list(own.items()))
+        if named is not None:                          # a style's list: its level is the one that names the style
+            by = dict((v[5], k) for k, v in levels.items() if v[5])
+            lvl = by.get(named[0], by.get(named[1]) if lvl is None else lvl)
+        lvl = lvl or 0
+        if lvl not in levels:
+            return None
+        kind, text, start = levels[lvl][:3]
+        count = self.counts.setdefault(aid, {})
+        if lvl in starts and (num, lvl) not in self.begun:
+            count.pop(lvl, None)
+            start = starts[lvl]
+        self.begun.add((num, lvl))
+        for k in levels:
+            if k < lvl and k not in count:             # a list that opens at a deeper level: those above stand at their start
+                count[k] = starts.get(k, levels[k][2])
+        count[lvl] = count[lvl] + 1 if lvl in count else start
+        for k in [k for k in count if k > lvl]:
+            back = levels[k][3] if k in levels else None
+            if back is None or back and lvl < back:
+                del count[k]
+        if kind == "bullet":
+            return (lvl, "") if text else None
+        parts = re.split(r"%([1-9])", text)
+        for i in range(1, len(parts), 2):
+            k = int(parts[i]) - 1
+            sort = levels[k][0] if k in levels else "?"
+            if levels[lvl][4] and sort not in ("none", "decimalZero"):
+                sort = "decimal"                       # ("Article II", then "2.01")
+            parts[i] = spelled(count[k], sort) if k <= lvl and k in count else None
+            if parts[i] is None:
+                self.unknown += 1
+                return None
+        got = dr._one_line("".join(parts))
+        return (lvl, got) if got else None
+
+
 _WRAPS = frozenset(W + t for t in ("sdt", "sdtContent", "customXml", "ins", "moveTo", "smartTag"))
+_BLOCKS = frozenset((W + "tbl", W + "altChunk", MC + "AlternateContent"))
 _GONE = frozenset(W + t for t in ("del", "moveFrom", "pPr", "rPr", "delText", "delInstrText", "sdtPr", "rt"))
 _QUOTED = re.compile(r'"([^"]*)"|\\(\w)|([^\s"\\]\S*)')
 
@@ -601,6 +794,8 @@ class Word(object):
     def __init__(self, pkg):
         self.pkg, self.clock, self.part = pkg, pkg.clock, pkg.main
         self.notes, self.label, self.hidden, self.celled, self.carried, self.ended = [], {}, 0, False, [], set()
+        self.styles = Styles(pkg.xml(pkg.near(pkg.main, "styles", "word/styles.xml")))
+        self.numbers = Numbers(pkg.xml(pkg.near(pkg.main, "numbering", "word/numbering.xml")), self.styles)
 
     def text(self):
         root = self.pkg.xml(self.part, BODY_BYTES)
@@ -621,6 +816,8 @@ class Word(object):
         said.append(self.draft(body))
         if self.hidden:
             said.append("%d hidden word(s) left out" % self.hidden)
+        if self.numbers.unknown:
+            said.append("%d automatic number(s) of a kind not read here left out" % self.numbers.unknown)
         return "\n\n".join(out), dr._join(*said)
 
     def pair(self, story):
@@ -678,28 +875,77 @@ class Word(object):
             if text:
                 yield text
             return
-        for ch in el:
-            self.clock.tick()
-            if ch.tag == W + "p":
+        items = []                                         # the open list's: (depth, mark, text)
+        try:
+            for ch in el:
+                self.clock.tick()
+                if ch.tag != W + "p":
+                    if items and (ch.tag in _WRAPS or ch.tag in _BLOCKS):
+                        yield list_block(items)
+                        items = []
+                    for block in self.block(ch, depth):
+                        yield block
+                    continue
                 after = []
                 text = self.inline(ch, after, depth)
-                text = in_cell(text) if self.celled else para(text)
-                if text:
-                    yield text
-                for block in after:
-                    yield block
-            elif ch.tag == W + "tbl":
-                for block in self.table(ch, depth):
-                    yield block
-            elif ch.tag in _WRAPS:
-                for block in self.blocks(ch, depth + 1):
-                    yield block
-            elif ch.tag == MC + "AlternateContent":
-                if chosen(ch) is not None:
-                    for block in self.blocks(chosen(ch), depth + 1):
+                level, mark = self.place(ch, text)
+                if mark is not None and not level and not self.celled:
+                    if text.strip():
+                        items.append((mark[0], mark[1], para(text)))
+                elif text.strip():
+                    if items:
+                        yield list_block(items)
+                        items = []
+                    yield self.paragraph(text, level, mark[1] if mark else None)
+                if after:
+                    if items:
+                        yield list_block(items)
+                        items = []
+                    for block in after:
                         yield block
-            elif ch.tag == W + "altChunk":
-                yield embedded(self.pkg, self.part, ch.get(R + "id"), "")
+        except dr.Late:
+            if items:
+                yield list_block(items)
+            raise
+        if items:
+            yield list_block(items)
+
+    def place(self, p, text):
+        """(level in the outline, (depth, mark) in a list or None) of a paragraph. Each paragraph of a list counts, an empty
+        one too, as Word counts them; not a hidden one, nor one whose end is deleted, for it is one with the next."""
+        ppr = p.find(W + "pPr")
+        level, num = self.styles.of(ppr)
+        if num is None:
+            return level, None
+        look = ppr.find(W + "rPr") if ppr is not None else None
+        if look is not None and (look.find(W + "del") is not None or look.find(W + "moveFrom") is not None or
+                                 not text.strip() and on(look, "vanish")):
+            return level, None
+        return level, self.numbers.mark(*num)
+
+    def paragraph(self, text, level, mark):
+        """A paragraph out of a list, or in a table's cell: a heading, a numbered one, a plain one."""
+        if self.celled:
+            return marked(mark if mark is None else (0, mark), in_cell(text))
+        head = dr._esc(mark) + " " if mark else ""
+        if level and len(text) <= (CLAUSE_CHARS if text.rstrip()[-1:] in ".;:\u3002" else dr.TITLE_CHARS):
+            return dr._heading(level, head + text)
+        return head + para(text)
+
+    def block(self, ch, depth):
+        """The blocks of what stands beside the paragraphs."""
+        if ch.tag == W + "tbl":
+            for block in self.table(ch, depth):
+                yield block
+        elif ch.tag in _WRAPS:
+            for block in self.blocks(ch, depth + 1):
+                yield block
+        elif ch.tag == MC + "AlternateContent":
+            if chosen(ch) is not None:
+                for block in self.blocks(chosen(ch), depth + 1):
+                    yield block
+        elif ch.tag == W + "altChunk":
+            yield embedded(self.pkg, self.part, ch.get(R + "id"), "")
 
     def kids(self, el, tag, depth=0):
         """The rows of a table, the cells of a row, those inside a content control too."""
@@ -733,7 +979,7 @@ class Word(object):
                         yield block
                 continue
             was, self.celled = self.celled, True
-            cells = [" ".join(self.cell(x, depth + 1)) for x in row]
+            cells = [dr.cell_line(self.cell(x, depth + 1)) for x in row]
             self.celled = was
             if any(x.strip() for x in cells):
                 yield row_line(cells)
@@ -773,7 +1019,7 @@ class Word(object):
 
         def linked_from(at, href):
             if href and linked[0] < at < len(out):         # (no link inside a link)
-                out[at:] = [dr._link("".join(out[at:]), href)]
+                out[at:] = [link("".join(out[at:]), href)]
                 linked[0] = at
 
         def turn(ch):
@@ -913,12 +1159,17 @@ class Word(object):
 
 # ---------------------------------------------------------------- PowerPoint
 
+# the kinds of placeholders whose text looks as the master's body, or its title, says
+_PLACE = {"obj": "body", "subTitle": "body", "ctrTitle": "title"}
+
+
 class Deck(object):
     """A presentation: each slide its number and title as a heading, then its shapes in the file's order, then its notes."""
 
     def __init__(self, pkg):
         self.pkg, self.clock, self.comments, self.hidden = pkg, pkg.clock, 0, 0
         self.runs_link = False                             # whether the shape in hand has a link of its own words
+        self.looks, self.unknown = {}, 0
         self.unread = 0
 
     def text(self):
@@ -939,6 +1190,8 @@ class Deck(object):
                         "time limit" % n)
         if self.hidden:
             said.append("%d hidden shape(s) read with the others" % self.hidden)
+        if self.unknown:
+            said.append("%d automatic number(s) of a kind not read here left out" % self.unknown)
         if self.comments:
             said.append("%d reviewer comment(s) left out" % self.comments)
         if self.unread and self.unread == n:
@@ -1005,7 +1258,7 @@ class Deck(object):
                 out.append(["\n", ""])
             elif k.tag != A + "pPr" and k.tag != A + "endParaRPr":
                 out += [[dr._code(dr.omml_text(m).strip()), ""] for m in k.iter(dr.M_NS + "oMath")]
-        return "".join(dr._link(t, href) if href else t for t, href in out)
+        return "".join(link(t, href) if href else t for t, href in out)
 
     def shapes(self, group, title, out, depth):
         """The blocks of a group's shapes."""
@@ -1032,11 +1285,105 @@ class Deck(object):
     def frame(self, sh, body):
         """A shape's paragraphs."""
         self.runs_link = False
-        got = [x for x in (para(self.line(p)) for p in body.iter(A + "p")) if x]
+        got = list(self.marked(body, self.look_of(sh)))
         href = self.link(next(sh.iter(P + "cNvPr"), None))
-        if href and got and not self.runs_link:
-            got[0] = dr._link(got[0], href)                # (one address for all of the shape: at its first words)
-        return got
+        first = next((i for i, x in enumerate(got) if x[1].strip()), None)
+        if href and first is not None and not self.runs_link:
+            got[first] = (got[first][0], link(got[first][1], href))   # (one address for all of the shape: at its first words)
+        return self.listed(got)
+
+    @staticmethod
+    def listed(paragraphs):
+        """The blocks of what marked() gave: those with a bullet or a number of theirs, side by side, are a list."""
+        got, items = [], []
+        for item, text in paragraphs:
+            if item is None or not text.strip():
+                if items and text.strip():
+                    got.append(list_block(items))
+                    items = []
+                got.append(para(text))
+            else:
+                items.append(item + (para(text),))
+        if items:
+            got.append(list_block(items))
+        return [x for x in got if x]
+
+    def marked(self, body, looks):
+        """((level, mark) or None, text) of each paragraph: "" for a bullet, else its number. The program counts a number
+        by the paragraphs before it: one with no number, or of another kind, at its level or above starts the count anew."""
+        counts = {}
+        for p in body.iter(A + "p"):
+            text, ppr = self.line(p), p.find(A + "pPr")
+            lvl = min(max(dr._int(ppr.get("lvl") if ppr is not None else 0, 0), 0), 8)
+            look = next((x for x in [self.bullet(ppr)] + [x.get(lvl) for x in looks] if x), "none")
+            if look not in ("none", "bullet") and not text.strip():
+                continue                                   # (an empty one has no number and takes none)
+            for k in [k for k in counts if k > lvl]:
+                del counts[k]
+            if look in ("none", "bullet"):
+                counts.pop(lvl, None)
+                yield None if look == "none" else (lvl, ""), text
+                continue
+            kind, start = look
+            n = counts[lvl][1] + 1 if lvl in counts and counts[lvl][0] == look else start
+            counts[lvl] = (look, n)
+            m = re.match(r"(arabic|alphaLc|alphaUc|romanLc|romanUc)(Period|ParenR|ParenBoth|Plain)$", kind)
+            said = spelled(n, {"arabic": "decimal", "alphaLc": "lowerLetter", "alphaUc": "upperLetter", "romanLc": "lowerRoman",
+                               "romanUc": "upperRoman"}[m.group(1)]) if m else None
+            if said is None:
+                self.unknown += 1
+                yield (lvl, ""), text
+            else:
+                yield (lvl, {"Period": "%s.", "ParenR": "%s)", "ParenBoth": "(%s)", "Plain": "%s"}[m.group(2)] % said), text
+
+    @staticmethod
+    def bullet(ppr):
+        """What a paragraph's properties say of its bullet: "none", "bullet", (the numbers' kind, the first one); None where
+        they say nothing."""
+        for k in ppr if ppr is not None else ():
+            if k.tag == A + "buNone":
+                return "none"
+            if k.tag == A + "buAutoNum":
+                return k.get("type") or "arabicPeriod", dr._int(k.get("startAt"), 1)
+            if k.tag in (A + "buChar", A + "buBlip"):
+                return "bullet"
+        return None
+
+    def levels(self, el):
+        """{level: bullet()} of a list of styles (a:lstStyle, p:bodyStyle)."""
+        out = {}
+        for n in range(9) if el is not None else ():
+            look = self.bullet(el.find(A + "lvl%dpPr" % (n + 1)))
+            if look:
+                out[n] = look
+        return out
+
+    def look_of(self, sh):
+        """The bullets a shape's paragraphs have by its own style, its place in the slide's layout, in the master."""
+        out = [self.levels(sh.find(P + "txBody/" + A + "lstStyle"))]
+        ph = next(sh.iter(P + "ph"), None)
+        if ph is None:
+            return out
+        kind, idx = _PLACE.get(ph.get("type") or "obj", ph.get("type")), ph.get("idx") or "0"
+        layout = self.pkg.near(self.part, "slideLayout")
+        by_idx, _by_kind, _styles = self.look(layout)
+        _by_idx, by_kind, styles = self.look(self.pkg.near(layout, "slideMaster") if layout else None)
+        return out + [x for x in (by_idx.get(idx), by_kind.get(kind), styles.get(kind)) if x]
+
+    def look(self, part):
+        """A layout's or a master's bullets: {a placeholder's idx: levels}, {its kind: levels}, {kind: the text styles' levels}."""
+        if part not in self.looks:
+            root, by_idx, by_kind, styles = self.pkg.xml(part) if part else None, {}, {}, {}
+            for sp in root.iter(P + "sp") if root is not None else ():
+                ph = next(sp.iter(P + "ph"), None)
+                if ph is not None:
+                    own = self.levels(sp.find(P + "txBody/" + A + "lstStyle"))
+                    by_idx.setdefault(ph.get("idx") or "0", own)
+                    by_kind.setdefault(_PLACE.get(ph.get("type") or "obj", ph.get("type")), own)
+            for kind, name in (("title", "titleStyle"), ("body", "bodyStyle")):
+                styles[kind] = self.levels(root.find(P + "txStyles/" + P + name)) if root is not None else {}
+            self.looks[part] = (by_idx, by_kind, styles)
+        return self.looks[part]
 
     def picture(self, sh, out):
         about = next(sh.iter(P + "cNvPr"), None)
@@ -1052,12 +1399,12 @@ class Deck(object):
             alone = max([len(tr.findall(A + "tc")) for tr in trs] or [0]) == 1
             try:
                 for tr in trs:
-                    cells = [[] if {tc.get("hMerge"), tc.get("vMerge")} & {"1", "true"} else
-                             [self.line(p) for p in tc.iter(A + "p")] for tc in tr.findall(A + "tc")]
+                    cells = [[] if {tc.get("hMerge"), tc.get("vMerge")} & {"1", "true"} else self.marked(tc, ())
+                             for tc in tr.findall(A + "tc")]
                     if alone:                              # a frame round a text keeps its lines
-                        out.extend(x for c in cells for x in map(para, c) if x)
+                        out.extend(x for c in cells for x in self.listed(c))
                         continue
-                    cells = [" ".join(x for x in map(in_cell, c) if x) for c in cells]
+                    cells = [dr.cell_line(marked(m, in_cell(t)) for m, t in c if t.strip()) for c in cells]
                     if any(cells):
                         rows.append(row_line(cells))
             finally:                                       # (the time may run out in it)
@@ -1327,11 +1674,8 @@ class Rows(Stream):
 
 
 def linked(text, href):
-    """A cell's text with the address it links to; the text alone where it says the address itself."""
-    href = href.strip()
-    if text.strip().rstrip("/") in (href.rstrip("/"), href.rstrip("/").partition("://")[2], href.partition("mailto:")[2]):
-        return text
-    return dr._link(re.sub(r"[\[\]]", r"\\\g<0>", text), href)
+    """A cell's text with the address it links to."""
+    return text if says(text, href) else dr._link(re.sub(r"[\[\]]", r"\\\g<0>", text), href)
 
 
 class Book(object):
