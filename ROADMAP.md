@@ -51,12 +51,11 @@ its own for it, neither a measured size kept nor a name given by the agent (the 
 
 What a Word, Excel or PowerPoint file holds beside its words comes through. The three portions that the developer approved
 on 2026-12-29 are done: the skill's own reader, `docs/documents.md`; how it was measured, `work/office-fidelity/`.
-- **Left, open with the developer: raised figures.** A superscript is written flat, so 10⁶ K reads as "106 K": a wrong
-  number told as right, five times in one deck of twenty files. The mend: `^` before a raised digit that joins a digit
-  (`10^6`) and before a note's figure after a word, as formulas have it already; `m3` and `1st` stay. Some eight lines in
-  each of five readers.
-- **Then**: whether python-docx, openpyxl and python-pptx leave the environment, which nothing in `scripts/` uses now
-  (open with the developer; the places are in the report there). Page headers and footers once, without page numbers.
+- **In work** (`work/office-fidelity/numbers-and-tables/`, approved on 2026-12-29): raised figures, for a superscript is
+  written flat and 10⁶ K reads as "106 K", a wrong number told as right: `10^6`, while `m3` and `1st` stay; python-docx,
+  openpyxl and python-pptx leave the environment, for nothing in `scripts/` uses them; a PDF's table that comes one cell a
+  line.
+- **Then**: page headers and footers once, without page numbers.
 
 ## kept-cookies
 
