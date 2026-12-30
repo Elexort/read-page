@@ -118,6 +118,15 @@ def stub_cut(h):
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z8DAwMDAwMAAAAwGAgH/pVPoAAAAAElFTkSuQmCC")
 BIG_DATA = "data:image/png;base64," + base64.b64encode(PNG + os.urandom(60000)).decode()
 
+# scripts that a site's guard puts on every page of it, not on its wall alone, as they stood on saved pages (2026-12-30);
+# the list of domains is a line that AWS's documentation has a site write
+GUARDS = {
+    "cf": "<script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script><script src='/cdn-cgi/challenge-platform/"
+          "scripts/precursor/main.js'></script><script src='/cdn-cgi/challenge-platform/h/g/scripts/jsd/8b1c/main.js'></script>",
+    "aws": "<script>window.awsWafCookieDomainList = ['.example.org']</script><script src='https://de5282c3ca0c.edge.sdk."
+           "awswaf.com/de5282c3ca0c/526cf06acb0d/challenge.js' defer></script>",
+    "imperva": "<script src='/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3'></script>"}
+
 s = advsrv.start()
 r_ = s.public.routes
 r_.update({
@@ -138,6 +147,35 @@ r_.update({
                                        "<p>One more step before you continue.</p>")),
     "/datadome": (200, H, page("example.com", "<script src='https://ct.captcha-delivery.com/c.js'></script>"
                                "<p>Please wait while we check.</p>")),
+    # (words of no list, so the markup alone tells them; the second is Booking's, whose script comes from its own domain)
+    "/aws-wall": (200, H, page("", "<script>window.awsWafCookieDomainList = []; window.gokuProps = {'key': 'x'};</script><script "
+                               "src='https://1a2b.0c.us-east-1.token.awswaf.com/1a2b/challenge.js'></script>"
+                               "<div id='challenge-container'></div><p>The shop is on its way.</p>")),
+    "/aws-wall-own": (202, H, page("", "<script>window.awsWafCookieDomainList = ['example.org'];</script><script src='/__challenge_h7/"
+                                   "d8c1/challenge.js'></script><div id='challenge-container'></div><script>AwsWafIntegration."
+                                   "saveReferrer();</script><p>The shop is on its way.</p>")),
+    "/imperva-wall": (200, H, page("", "<script src='/_Incapsula_Resource?SWJIYLWA=719d'></script><iframe id='main-iframe' "
+                                   "src='/_Incapsula_Resource?CWUDNSAI=23&xinfo=1'>Request 443000.</iframe><p>The shop.</p>")),
+    # Reuters' and WSJ's answer to a client that is no browser: a check for robots with a sign-in's code; a real sign-in
+    # beside it, with its site's everyday script
+    "/401-robots": (401, H, page("example.com", "<p id='cmsg'>Please enable JS and disable any ad blocker</p><script "
+                                 "src='https://ct.captcha-delivery.com/i.js'></script>")),
+    "/401-denied": (401, H, page("Access Denied", "<h1>Access Denied</h1><p>You are not authorized to view this page. Use your "
+                                 "company credentials.</p>")),
+    "/401-ended": (401, H, page("Example", "<p>Something went wrong. Your session has ended.</p>")),
+    "/401-sign-in": (401, H, page("Example", GUARDS["cf"] + "<h1>Members</h1><p>This part of the site is for its members.</p>")),
+    "/401-form-guarded": (401, H, page("Example", "<script src='https://ct.captcha-delivery.com/c.js'></script><h1>Members</h1>"
+                                       "<form><input name='user'><input type='password' name='p'></form>")),
+    # ... and a refusal in words of no list beside a guard's everyday script
+    "/guarded-403": (403, H, page("Example", GUARDS["cf"] + "<h1>Example</h1><p>The shop is on its way.</p>")),
+    # the same guards' scripts on ordinary pages: a short model card of huggingface.co read `blocked`, and so did the
+    # "not found" pages of six sites, which nobody then looked for in the archive (2026-12-30)
+    "/guarded-cf": (200, H, page("A small page", GUARDS["cf"] + "<article><h1>A small page</h1><p>" + LONG_EN[:700] + "</p></article>")),
+    "/guarded-aws": (200, H, page("A small page", GUARDS["aws"] + "<article><h1>A small page</h1><p>" + LONG_EN[:700] + "</p></article>")),
+    "/guarded-imperva": (200, H, page("A small page", GUARDS["imperva"] + "<article><h1>A small page</h1><p>" + LONG_EN[:700]
+                                      + "</p></article>")),
+    "/guarded-404": (404, H, page("Page not found", GUARDS["cf"] + GUARDS["aws"] + "<h1>Page not found</h1><p>The page you were "
+                                  "looking for does not exist.</p>")),
     # PubMed's challenge (2026-11-20): HTTP 203, the host for a title, a script that sets a cookie
     # and reloads, and these words for a client that did neither. It read as `ok`, 14 words
     "/cookie-wall": (203, H, page("pubmed.example", "<script>document.cookie='ncbi_pass=1';location.reload()"
@@ -565,6 +603,21 @@ try:
     for path in ("/anubis", "/xwrong", "/cf-header", "/challenge-markup", "/datadome"):
         r = run_read(s.public.url(path))
         check("%s is a wall" % path, status(r) == "blocked", "%s: %s" % (status(r), reason(r)[:60]))
+    for path in ("/aws-wall", "/aws-wall-own", "/imperva-wall", "/guarded-403"):
+        r = run_read(s.public.url(path))
+        check("%s is a wall by its markup" % path, status(r) == "blocked" and "in the page markup" in reason(r),
+              "%s: %s" % (status(r), reason(r)[:80]))
+    for path, want in (("/401-robots", "blocked"), ("/401-denied", "login_required"), ("/401-ended", "login_required"),
+                       ("/401-sign-in", "login_required"), ("/401-form-guarded", "login_required")):
+        r = run_read(s.public.url(path))
+        advice = r.manifest.get("advice") or ""
+        check("%s: a 401 that is a check for robots is blocked and speaks of no account; a sign-in stays one" % path,
+              status(r) == want and ("account" in advice) == (want == "login_required"),
+              "%s: %s | %s" % (status(r), reason(r)[:80], advice[:80]))
+    for path, want in (("/guarded-cf", "ok"), ("/guarded-aws", "ok"), ("/guarded-imperva", "ok"), ("/guarded-404", "not_found")):
+        r = run_read(s.public.url(path))
+        check("%s: a guard's script that ordinary pages carry too is no wall" % path, status(r) == want,
+              "%s: %s" % (status(r), reason(r)[:80]))
     for path in ("/title-long", "/moment-long", "/cookie-help"):
         r = run_read(s.public.url(path))
         check("%s: a long article with the words in its title is an article" % path, status(r) == "ok",

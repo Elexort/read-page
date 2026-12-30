@@ -1,8 +1,6 @@
 # Statuses and walls: the defects, and two ideas
 
-Each is measured first. The pages are rows of `docs/sites.md`. A status is decided by `wall_signal()`,
-`login_state()`, `paywall_signal()` and a chain near the end of `read()`; the reasons are in comments of `readpage.py`
-alone.
+Each is measured first. The pages are rows of `docs/sites.md`. How a status is decided: `docs/statuses.md`.
 
 ## Defects
 
@@ -22,26 +20,40 @@ alone.
   `#art_19`), 205 words in five languages, no advice, no browser tried; an agent lost three calls before `--alternate`
   gave the act whole (99 KB). The mount node is an empty `<app-root>`, which `STATIC_SHELL` does not know (`div` and
   `main` with five ids), and the notice is over the 400 characters under which a text is weak. In 1 628 saved pages an
-  empty `<app-root>` stands on fedlex alone. Idea, from two agents: a status or a reason of its own for a page that
-  only asks for JavaScript.
+  empty `<app-root>` stands on fedlex alone. Idea: a text of under 300 words that says "JavaScript", on a page with a
+  script, is weak and goes to the browser. Of 2 075 saved reads that HTTP alone answered two are such (a video's notice on
+  dw.com, xkcd's joke), so the rule costs next to nothing.
 - **A page that is only markers reads `ok`**: `https://ratings.fide.com/top.phtml?list=men`, one heading, twelve
   `[tab · loads on click, not extracted]` and fourteen pictures, "284 words", no advice, no browser tried; under
   `--alternate` the table of 100 players is there. The markers count as the page's text where `read()` decides whether
-  the text is weak: weigh it without them.
-- **A bot wall of HTTP 401 reads `login_required`**, "this page needs an account": `https://www.reuters.com/technology/`
-  answers a client that is no browser with 401 and "Please enable JS and disable any ad blocker". `login_state()` takes
-  every 401 for a sign-in, so the advice sends the agent to its user for an account that would not help.
+  the text is weak: weigh it without them, but with the links' addresses (without these 51 of 2 075 good reads fall
+  under the 400 characters, Wiktionary's short entries most of all).
+- **A longer page that says it is not there reads `ok`**: `https://medium.com/@adbar/trafilatura` answers 200 with "PAGE NOT
+  FOUND", "404" on two lines over four stories to read instead, 324 words; a marker counts on a page of under 40 words and a
+  phrase under 200. Of 4 523 saved reads 8 addresses are such, 4 of them made up for the purpose; the real ones say it in
+  a line that is nothing else ("404 — not found", "404 not found"). Idea: such a line among the first counts at any
+  length, unless the address itself speaks of a 404 (an article on the code, as MDN's, is titled so).
+- **A check for robots with HTTP 401 that only its words tell** is `login_required`: `immobilienscout24.de/expose/150498632`,
+  "Ich bin kein Roboter". Words alone do not count beside a 401, for a real sign-in says "Access denied" (2026-12-30).
 - **A walled Google document** whose good text came from a public reader ended `blocked`, "a challenge page". Met on
   2026-12-27 with the wording test's stand-in network; the cause was not looked for.
-- **pypi.org/project/requests** without its slash reads `blocked`, "Client Challenge", while the address with it reads
-  whole: the cause by hand.
-- **A page that does not exist, behind a wall that the browser passes, reads `ok`**: booking.com's
-  `/hotel/de/adlon-kempinski.html` answers HTTP 202 with a check, the browser passes it and gets the site's 404 page,
-  and the answer is `ok` with 118 words of the site's own (2 reads of 2, 2026-12-28). With an earlier read's cookies
-  the same address answers 404 and reads `not_found`. The manifest keeps the first answer's 202, so the code of the
-  page the browser ended on seems not to be weighed; the cause was not looked for.
+- **`pypi.org/project/NAME`** without its last slash reads `blocked`, "Client Challenge", while the address with it reads
+  whole. PyPI's edge asks for a check there, with HTTP 200, at every project; in the browser it ends at a captcha. A slash
+  more or less opens none of 29 other walled addresses (2026-12-30), so it is a case of one site: PyPI's open JSON, as
+  npm's is read, or the slash for this site alone. The developer decides.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's
   "Redirecting... Loading" in the browser (`empty`), and truevalue.com answers HTTP 406, no browser tried.
+
+- **What is known and left of the rules made on 2026-12-30** (a page that is gone; a reader's copy judged by itself). None
+  was met on a saved page:
+  - an archived article whose title and `<h1>` are both the home page's is refused (`archived_copy_why()`);
+  - an address sent to the site's home page, whose answer is a wall by its words alone with code 200: the archive is asked
+    though the browser then opens the page;
+  - behind a wall or a 401, a real short copy with the site's sign-in box in it is `login_required`: its words do not tell it
+    from a form;
+  - a reader's copy that is a cookie banner alone is `ok`, also where the wall had more words;
+  - a reader's copy that is a wall in no list's words, and another one than this machine was given, is `ok`;
+  - the number of comments that a copy lacks is not said where many short lines follow it (`reader_copy_said()`).
 
 ## Idea: a walled page read from the web archive
 
@@ -55,9 +67,9 @@ Or the archive named in its advice.
   is a front page. Of the 15 the copy read as a text on 4 (the Telegraph's three live pages, 5 300 to 7 400 words
   each, and one of Libération's three); on 6 it was a wall itself or under 50 words; one had no copy; and 4 reads
   ended in `error`, which the tool does not explain.
-- A second count (2026-12-30, 42 walled addresses of an outside set whose text is known, one read each, by the code of
-  `browser-step`; read = half and more of the known words): HTTP and the browser 16, with the free readers 28, with the
-  archive's copy after them 33. Of the 26 that stay shut to this machine the archive gave 8 and had none, or none within
+- A second count (2026-12-30, 42 walled addresses of an outside set whose text is known, one read each, with every wall
+  sent to the browser; read = half and more of the known words): HTTP and the browser 16, with the free readers 28, with
+  the archive's copy after them 33. Of the 26 that stay shut to this machine the archive gave 8 and had none, or none within
   20 s, for 13; its copies were from three weeks to five years old.
 - Before the next count the tool takes articles alone (the registry's walled rows among them), skips an address that
   is not `http(s)`, says why a read ended in `error`, and tells a copy's text from the archive's own page: six copies

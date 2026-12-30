@@ -372,9 +372,15 @@ NOTFOUND_PHRASES = (
 
 # Walls. First what a server says without words: a header, a challenge in the markup.
 WALL_HEADERS = (("cf-mitigated", "challenge"), ("x-vercel-mitigated", ""), ("x-amzn-waf-action", ""))
-WALL_MARKUP = ("/cdn-cgi/challenge-platform/", "cf_chl_opt", "id=\"challenge-form\"", "id='challenge-form'",
-               "captcha-delivery.com", "px-captcha", "_incapsula_resource", "awswaf", "aws-waf-token",
-               "anubis_challenge", "within.website/x/cmd/anubis")
+# Of a guard's scripts only its check's own are a sign. Cloudflare (under `scripts/`), AWS WAF (its SDK, and what its
+# documentation has a site write itself) and Imperva (SWJIYLWA) put another on every page of a site: by it short pages of
+# huggingface.co read `blocked`, and so did the "not found" pages of six sites, which the archive was then not asked for
+# (2026-12-30). That one says something only beside a refusal's code. settle.PROBE knows Cloudflare's two apart as well.
+WALL_MARKUP = re.compile(
+    r"/cdn-cgi/challenge-platform/(?!(?:h/\w+/)?scripts/)|cf_chl_opt|id=[\"']challenge-form[\"']|captcha-delivery\.com|px-captcha|"
+    r"_incapsula_resource\?(?!swjiylwa=)|gokuprops|\.(?:token|captcha)\.awswaf\.com|"
+    r"awswafintegration\.(?:savereferrer|checkforcerefresh)|anubis_challenge|within\.website/x/cmd/anubis")
+WALL_GUARD = re.compile(r"/cdn-cgi/challenge-platform/|_incapsula_resource|awswaf")
 # Then the words, in about twenty languages, translated once here and never at read time. A strong
 # phrase counts in the title, the first heading or the first lines of a short page; a weak one
 # ("just a moment") only when it is all the title says, or on a page of a few words. Prose that
@@ -389,7 +395,8 @@ WALL_STRONG = (
     "access to this page has been denied",
     "attention required", "making sure you're not a bot", "making sure you are not a bot", "are you a robot",
     "bot check",          # TechPowerUp's "Automated bot check in progress" (2026-11-29); no other saved read says it
-    "unusual traffic", "too many requests", "request blocked", "performing security verification",
+    "unusual traffic", "unusual activity from your network", "unusual activity from your computer", "too many requests",
+    "request blocked", "performing security verification",
     "ddos protection", "client challenge", "enable javascript and cookies to continue", "human verification",
     "pardon our interruption", "press & hold", "cf-browser-verification", "unable to access",
     # ru, uk
@@ -629,6 +636,9 @@ def captcha_form(html):
     return False
 
 
+CHALLENGE_WORDS = "a challenge page: "           # wall_signal's reason where nothing but words tells it
+
+
 def wall_signal(headers, html, title, heading, text, words, code=0):
     """Why this page is a wall ("" when it is not): what the server says without
     words first (a header, a challenge in the markup), then a phrase where a wall puts it. A 5xx answer's weak phrases
@@ -641,9 +651,12 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
             return "the server marks it as a challenge (%s: %s)" % (name, h[name][:40])
     low = (html or "")[:30000].lower()
     if words < 300:
-        for mark in WALL_MARKUP:
-            if mark in low:
-                return "a challenge in the page markup (%s)" % mark.strip("/\"'=")
+        mark = WALL_MARKUP.search(low)
+        if mark:
+            return "a challenge in the page markup (%s)" % mark.group(0).strip("/\"'=?.")
+        mark = WALL_GUARD.search(low) if code_status(code) == "blocked" else None
+        if mark:
+            return "HTTP %s, and a guard's script in the page markup (%s)" % (code, mark.group(0).strip("/"))
     if words < CAPTCHA_WORDS and captcha_form(html):
         return "a challenge: a form that asks for a captcha and nothing else"
     t, hd = fold(title), fold(heading)
@@ -657,16 +670,16 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
         # page of docs may open with "an access denied page..."); anywhere under 40
         if ((words < 300 and (p in t or p in hd)) or (words < 100 and p in first)
                 or (words < 40 and p in body)):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     few = words < WALL_COOKIES_WORDS or (words < WALL_COOKIES_PLAIN and not _SECTION.search(low))
     for p in _WALL_COOKIES:
         if (few and (p in t or p in hd or p in first)) or (words < 40 and p in body):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     if 500 <= (code or 0) < 600:
         return ""
     for p in _WALL_WEAK:
         if (words < 300 and (_bare(t, p) or _bare(hd, p))) or (words < 40 and p in body):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     return ""
 
 
@@ -9586,17 +9599,25 @@ def signin_given(f, url, html):
     return bool(f["status"] == 401 or f["final"] != url and LOGIN_URL.search(f["final"] or "") or PASSWORD.search(html or ""))
 
 
+def robot_check(wall, html):
+    """Whether an answer of 401 is a check for robots and no sign-in: the wall's sign (`wall`) is no mere words, for a real
+    sign-in says "Access denied" too, and no password's field. reuters.com and wsj.com answer so any client that is no
+    browser, and the advice "this page needs an account" sent an agent to its user for one."""
+    return bool(wall) and not wall.startswith(CHALLENGE_WORDS) and not PASSWORD.search(html or "")
+
+
 def copy_login(text, sent):
-    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in (`sent`:
-    signin_given), a short copy with a heading of sign-in words on top, or with
-    such words beside a password's label, is that page: "Log in to Example" over a form's labels has no sentence that
-    login_state knows. A copy without them is the page the reader was let into, a "Log in" of its menu or not."""
+    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in or a wall
+    (`sent`), a short copy with a heading of sign-in words on top, or with such words beside a line of a password's label,
+    is a sign-in page: "Log in to Example" over a form's labels has no sentence that login_state knows. A copy without
+    them is the page the reader was let into, a "Log in" of its menu or not."""
     state, why = login_state("", text, 200, "", "")
     if state in ("strong", "medium") or not sent or login_words(text) >= LOGIN_FORM_WORDS:
         return state, why
     low = fold(_as_read(text))
     if (_LOGIN_HINT_WORDS.search(fold(text_page(text)[0])) or signin_heading(without_links(text))
-            or _PASSWORD_LABEL.search(low) and _LOGIN_HINT_WORDS.search(low)):
+            or _LOGIN_HINT_WORDS.search(low) and any(
+                len(x.split()) <= LABEL_LINE_WORDS and _PASSWORD_LABEL.search(x) for x in low.split("\n"))):
         return "medium", "the site asks this machine to sign in, and so does the public reader's copy"
     return state, why
 
@@ -9610,6 +9631,13 @@ def same_wall(text, html):
         return ""
     held = words & _name_words(fold(visible_text(html or "")))
     return "the public reader's copy is the page that refused this machine" if len(held) >= 0.7 * len(words) else ""
+
+
+def over_wall(copy, html, note):
+    """Whether a public reader's copy no longer than the wall this machine was given, `html`, takes its place all the same:
+    a short whole page is worth more than a wall of more words. Not the wall once more, a sign-in form or a scrap."""
+    return (words_of(copy) >= 40 and not (note or "").startswith("cut:") and not same_wall(copy, html)
+            and copy_login(copy, True)[0] not in ("strong", "medium"))
 
 
 def md_plain(line):
@@ -11474,6 +11502,7 @@ _PASSWORD_LABEL = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "
     "password", "passwort", "kennwort", "mot de passe", "contraseña", "senha", "palavra-passe", "wachtwoord", "hasło",
     "hasła", "heslo", "şifre", "lösenord", "adgangskode", "passord", "salasana", "пароль", "パスワード", "密码", "密碼",
     "비밀번호", "كلمة المرور", "كلمة السر", "पासवर्ड", "kata sandi", "mật khẩu")))
+LABEL_LINE_WORDS = 10          # a form's labels in one line, not a sentence that speaks of a password
 PASSWORD = re.compile(r"(?is)<input[^>]+type\s*=\s*[\"']?password")
 
 
@@ -14472,7 +14501,8 @@ def read(args):
                     manifest["signals"]["partial"] = True   # a slow reader, its text kept
                 manifest["archive"]["superseded_by"] = eeng
         manifest["chain"]["tried"].append(eeng)
-        if ext and len(ext) > len(text):
+        at_wall = (wall_http and not passed or browser_walled) and source in ("http", "browser") and not signin_why
+        if ext and (len(ext) > len(text) or at_wall and over_wall(ext, html, enote)):
             text, engine = ext, eeng
             page_text = page_text or ext
             source, source_code = "reader", est or 200
@@ -14663,7 +14693,8 @@ def read(args):
                              if source in ("reader", "archive") else (title, h1)),
                            text, word_count, source_code if source in ("http", "browser") else 0)
     wall_why = wall_why or copy_refused
-    by_code = code_status(source_code)
+    robots = source in ("http", "browser") and f["status"] == 401 and robot_check(wall_why, html)
+    by_code = "blocked" if robots and source_code == 401 else code_status(source_code)
     sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
     if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS
             and all(code_status(x) == "blocked" for x in sig_codes)):
@@ -14773,9 +14804,9 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = (copy_login(judged, not passed and signin_given(f, url, html)) if source == "reader" else
+    state, why = (copy_login(judged, not passed and bool(wall_http or signin_given(f, url, html))) if source == "reader" else
                   login_state(html, judged, source_code, browser_landed, url) if passed else
-                  login_state(html, judged, f["status"], f["final"], url))
+                  login_state(html, judged, 0 if robots else f["status"], f["final"], url))
     if signin_why and source == "reader":
         state, why = "medium", "the public reader was sent to the site's sign-in page (%s)" % signin_why
     trace("login", state=state or "-", why=why)

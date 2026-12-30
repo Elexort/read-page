@@ -8,6 +8,7 @@ What each version brought, a few lines each. The story of every change is in the
 - More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
   usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
   Where the site sends a visitor to its consent page, the browser keeps its own name: some of them give it the article.
+- Reddit's threads are read again, with their comments, where a browser is installed: the answer was the form of its captcha.
 - At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
   machine (it takes Playwright, which `--setup` brings: a Chrome started without it cannot tell a page from a refusal).
 - Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what
@@ -51,8 +52,13 @@ What each version brought, a few lines each. The story of every change is in the
   address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
 - A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
 - A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
+- Short pages of sites that Cloudflare, AWS or Imperva guard are read: the script that a guard puts on every page was taken
+  for its wall. A model's short card on Hugging Face and a short page of Medium were `blocked`, and so was a "not found"
+  page of such a site. A refusal that nothing can lift is left in a second, not eight.
+- A check for robots that comes with HTTP 401, as Reuters' and WSJ's does, is `blocked`, and the advice names the way on: it
+  was `login_required`, "this page needs an account".
 - A public reader's short copy of a walled page is read by its own words: one of under 300 words was `blocked`, for the wall's
-  page was looked at beside it, and the page's title was the wall's.
+  page was looked at beside it, and the page's title was the wall's; one of fewer words than the wall was not taken.
 - A page whose own data hold the transcript of its video, as a TED talk's do, is read with it.
 - What was left out is said where it was not: a scan's pages past the third, an archive's files that were not opened,
   a page still loading when the browser's time ran out, a page that its site gives in parts, the screens that

@@ -349,10 +349,10 @@ one thing: a video read in the environment looks for a newer yt-dlp every three 
 
 | Engine | What it buys | `--setup` installs |
 |---|---|---|
-| `curl_cffi` | reads sites that refuse a client whose TLS handshake is no browser's (npm, Medium, Reddit), ~3× faster | 0.17.0 |
+| `curl_cffi` | reads sites that refuse a client whose TLS handshake is no browser's (npm, Medium), ~3× faster | 0.17.0 |
 | `defuddle` | the best text on docs pages; keeps picture positions | 0.19.4 and its 26 packages from the skill's lock (`npm ci`, each tarball by its SHA512; the tree npm resolved as of 2026-11-19), on the Node 24 that Playwright's wheel carries (nothing of nodejs.org is downloaded; npm is its registry tarball, SHA512 pinned; where there is no Playwright wheel - musl - nodejs.org's Node or PyPI's, SHA256 pinned) |
 | `trafilatura`, `readability-lxml`, `html2text` | second opinions and the full-page fallback | 2.2.0, 0.9, 2025.4.15 |
-| headless Chromium | JavaScript pages, hash routes, late mounts | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
+| headless Chromium | JavaScript pages, hash routes, late mounts, pages whose site lets a browser past its check (Reddit's threads) | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
 | `pymupdf`, `pymupdf4llm` | PDF text, its tables as tables (a small layout model, on the pages that look like they hold one), and the scanned-PDF path | 1.28.2 |
 | our Word, Excel and PowerPoint readers | text, headings, nested lists with their numbers, tables, links, notes, comments on cells, charts' figures, SmartArt, numbers as the cells show them, what the file hides | built in: `scripts/officexml.py`, the standard library alone, in a process of its own |
 | our EPUB, ODT, ODS, ODP and RTF readers | headings, nested lists, tables with merged cells, notes, links, pictures where they stand (an RTF's too), code, formulas (ODT), a sheet's table, its text boxes and its cells' comments, a slide's text and notes (ODS, ODP), code pages (RTF); against pandoc on 52 files they lost nothing it kept, and kept the endnotes, headings, tables and non-Latin RTF it lost | built in: `scripts/docreaders.py`, the standard library alone, in a process of its own (pandoc left `--setup` on 2026-11-21) |

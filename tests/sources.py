@@ -57,6 +57,7 @@ WALL_TITLE = "Just a moment..."
 WALL_TEXT = "Checking your browser before accessing example.org. This process is automatic."
 NF_HEAD, NF_TAIL = ("Release notes for the spring update of the scheduler. " * 30,
                     "The update also brings a new calendar view and faster sync for large teams. " * 30)
+SHUT_WORDS = "The members of this library verify their address before a paper is shown, and yours is a new one to the desk. " * 3
 SITE_MENU = "\n".join("*   [Game %d mods](https://example.org/games/%d)" % (i, i) for i in range(60))
 
 
@@ -149,6 +150,11 @@ class Api(http.server.BaseHTTPRequestHandler):
                     # a page that is short and whole, as an adviser's own page is
                     "short": "Title: Ann Lee, adviser\n\nURL Source: %s\n\nMarkdown Content:\n# Ann Lee\n\nJINA-SHORT %s\n\nSign in to "
                              "see your account." % (url, "We plan for families, farms and small firms in three towns. " * 7),
+                    # ... a sign-in form behind the wall, and the wall that ResearchGate gives everyone, with links
+                    "form": "Title: Example\n\nURL Source: %s\n\nMarkdown Content:\n# Log in to Example\n\nEmail address\n\nPassword\n\n"
+                            "Keep me on this device\n\n%s" % (url, "New to Example? Make an account in one minute, for people and teams. " * 4),
+                    "again": "Title: Example\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n[Log in](https://example.org/login?%s)"
+                             % (url, SHUT_WORDS, "a" * 400),
                     # Nexus Mods' removed mod as Jina had it: the site's menus around the server's own notice
                     "removed": "Title: Mod unavailable\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n### Removed by author"
                                "\n\nThe mod you were looking for was removed by its author\n\n%s" % (url, SITE_MENU, SITE_MENU),
@@ -464,6 +470,9 @@ CHALLENGE = ("<!doctype html><html><head><title>Example - one moment</title><met
              "<script src='/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1'></script><h1>One moment</h1><p>%s</p>"
              "<img src='/shield.png'><form><input type='password' name='p'></form></body></html>"
              % ("This check keeps the site safe from programs and takes a while. " * 5)).encode("utf-8")
+# a wall in words of no list, which its site's everyday script beside the 403 tells
+SHUT = ("<!doctype html><html><head><title>Example</title></head><body><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'>"
+        "</script><h1>Example</h1><p>%s</p></body></html>" % SHUT_WORDS).encode("utf-8")
 CONSENT = ("<!doctype html><html><head><title>Your choice</title></head><body><h1>Your choice</h1><p>%s</p></body></html>"
            % ("Choose which cookies this site may use, or take a subscription without them. " * 12)).encode()
 GATE_PATH = "/privacy-gate/consent?callbackUrl=http%3A%2F%2F127.0.0.1%2Fnews"
@@ -476,7 +485,13 @@ WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wa
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, POST),
               "/robot": (403, HTML, ROBOT), "/challenge": (403, HTML, CHALLENGE.replace(b"type='password'", b"type='text'")),
-              "/sign-in-401": (401, HTML, CHALLENGE),
+              "/sign-in-401": (401, HTML, CHALLENGE), "/shut": (403, HTML, SHUT),
+              "/401-robots": (401, HTML, b"<title>example.com</title><p>Please enable JS and disable any ad blocker</p>"
+                              b"<script src='https://ct.captcha-delivery.com/i.js'></script>"),
+              "/few-words-wall": (403, HTML, b"<title>example.com</title><script src='/cdn-cgi/challenge-platform/h/b/orchestrate/"
+                                  b"chl_page/v1'></script><p>Wait for the check to end.</p>"),
+              "/wordy-wall": (403, HTML, CHALLENGE.replace(b"type='password'", b"type='text'").replace(
+                  b"This check keeps", b"We ask every visitor for a moment of patience here. This check keeps")),
               "/busy": (503, HTML, ROBOT), "/broken": (500, HTML, b"<html><body><h1>Server error</h1></body></html>"),
               "/gone": (404, HTML, b"<html><body><h1>Not found</h1></body></html>"), "/checking": (200, HTML, ROBOT),
               "/long-wall": (403, HTML, LONG_ROBOT), "/busy-long": (503, HTML, LONG_ROBOT),
@@ -1050,7 +1065,9 @@ try:
     # ------------------------------------------------ a reader's text is judged by itself, not by the page refused here
     # Jina's whole copy of an adviser's page, 179 words, read `blocked`: the challenge stood in the markup of the page
     # that the site had given this machine (2026-12-30)
-    for path, what in (("/challenge", "a wall that its markup tells"), ("/sign-in-401", "a 401 with a password field")):
+    # ... and a copy of fewer words than the wall was not taken at all
+    for path, what in (("/challenge", "a wall that its markup tells"), ("/wordy-wall", "a wall of more words than the page"),
+                       ("/sign-in-401", "a 401 with a password field")):
         Api.mode = dict(ALL_WALL, jina="short")
         m, text = inproc(mod, [site.url(path), "--allow-external", "--refresh"])
         sig, seen = m.get("signals") or {}, m.get("content") or {}
@@ -1067,6 +1084,18 @@ try:
     Api.mode = dict(ALL_WALL)
     m, text = inproc(mod, [site.url("/challenge"), "--allow-external", "--refresh"])
     check("... a copy that is a wall itself stays refused", m.get("status") == "blocked", str(m.get("status")))
+    for path, mode, what in (("/shut", "again", "the wall once more, in words of no list, longer by a link's address"),
+                             ("/wordy-wall", "form", "a sign-in form of fewer words than the wall"),
+                             ("/401-robots", "form", "a sign-in form behind a check for robots that came with a 401"),
+                             ("/few-words-wall", "form", "a sign-in form longer than the wall")):
+        Api.mode = dict(ALL_WALL, jina=mode)
+        m, text = inproc(mod, [site.url(path), "--allow-external", "--refresh"])
+        check("... nor is one ok that is %s" % what, m.get("status") == ("login_required" if path in (
+            "/401-robots", "/few-words-wall") else "blocked"),
+              "%s | %s | %s" % (m.get("status"), (m.get("signals") or {}).get("status_reason"), (m.get("content") or {}).get("engine")))
+    wall, own = CHALLENGE.decode("utf-8"), "# Ann Lee\n\n" + "We plan for families, farms and small firms in three towns. " * 5
+    check("... and a scrap, or a copy cut by its reader's time, takes no wall's place",
+          mod.over_wall(own, wall, "") and not mod.over_wall(own[:90], wall, "") and not mod.over_wall(own, wall, "cut: jina was slow"))
 
     # ------------------------------------------------ a few words whose browser and reader were refused
     keep_render = mod.render

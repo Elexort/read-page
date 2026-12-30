@@ -165,9 +165,10 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
   hand is the page that this machine was given. The wall's and the sign-in's rules get the copy's own title, heading and
   words; where the page given was a wall, an error or another page, the title, the share and `page.md` are the copy's too.
   A copy that is the very wall given here is refused by its words (`same_wall()`; only for a page known as a wall: a 403
-  may carry the page itself). A short one with a sign-in heading on top, or sign-in words beside a password's label, is the
-  sign-in page where the site gave this machine one: a 401, a redirect to it, a password field (`copy_login()`; a
-  "Log in" of a menu alone is no sign). A wall in no list's words that is another one than this machine's reads `ok`.
+  may carry the page itself). A short one with a sign-in heading on top, or sign-in words beside a line of a password's
+  label, is a sign-in page where the site gave this machine a wall or a sign-in: a 401, a redirect to it, a password field
+  (`copy_login()`; a "Log in" of a menu alone is no sign). A wall in no list's words that is another one than this
+  machine's reads `ok`.
   Of 91 saved copies 9 had read `blocked` for the wall's markup or title (2026-12-30). A paywall that the page's own
   data tells of stays. A 404 or 410 of the server stays `not_found`, whatever a reader has.
 - What a copy lacks is not seen in it, so the advice says it of every one (`reader_copy_said()`; 78 of 2 800 saved reads

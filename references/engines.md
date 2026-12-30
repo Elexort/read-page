@@ -97,7 +97,7 @@ else the machine's own command.
 
 | Engine | Adds |
 |---|---|
-| `curl_cffi` | a browser's TLS fingerprint (npm, Medium, Reddit), better charset handling |
+| `curl_cffi` | a browser's TLS fingerprint (npm, Medium), better charset handling |
 | `defuddle` (Node) | the best main-content extraction (1.5-3x more text on docs sites) |
 | `trafilatura`, `readability-lxml`, `html2text` | extraction in Python, and `page.md` |
 | `pymupdf`, `pymupdf4llm` | PDF and its tables (the layout model, [documents.md](documents.md)); DOCX, XLSX, PPTX, EPUB, ODT, ODS, ODP, RTF and a plain ZIP need nothing (the skill's own readers) |

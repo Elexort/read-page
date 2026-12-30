@@ -226,7 +226,8 @@ What each status covers:
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
-  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407. A public reader's copy
+  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407 (a check for robots that
+  comes with a 401, as Reuters', is `blocked`). A public reader's copy
   of the sign-in page counts too, known by its heading and by links that lead back to the page asked for: `reason:`
   says that the reader was sent there.
 - `not_found`: a 404, or a soft 404 - a 200 page that says it is not there, in 20 languages, in its title or

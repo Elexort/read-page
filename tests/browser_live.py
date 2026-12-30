@@ -823,6 +823,8 @@ class Site(http.server.BaseHTTPRequestHandler):
             body = (HOTEL % ROOMS).encode()
         elif path == "/favicon.ico":
             code = 404
+        elif path.startswith("/cdn-cgi/challenge-platform/scripts/"):
+            ctype, body = "text/javascript", b"window._cf_chl_opt = {_1ee720f50a43:'g'};"      # as Cloudflare's begins
         elif "let=in" not in cookie or path in Site.down:
             code, body = 403, (CHECKING % Site.down.get(path, PASSES)).encode()
         elif path.endswith(".pdf"):
@@ -911,6 +913,13 @@ forget()
 Site.down["/shut"] = ""
 mw = read("/shut")
 check("a wall the browser does not pass: blocked, no cookie and no note left", mw.get("status") == "blocked" and not jar(), seen(mw))
+# Cloudflare's script that stands on every page of a site is no check at work, though it sets the check's variable: the
+# browser waited 8 s for it to pass
+Site.down["/refused"] = "</script><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'>"
+mw = read("/refused")
+waits = str((mw.get("signals") or {}).get("browser_waited"))
+check("... one with nothing at work on it but the script that a guard puts on every page is left at once",
+      mw.get("status") == "blocked" and float((re.search(r"([\d.]+) s$", waits) or re.match("()", "")).group(1) or 99) < 6, waits)
 jar_mod.save_cookies(jar_url, {"let": {"v": "in", "d": "", "e": 0, "p": "/"}})
 mw = read("/hotel/5")
 check("a site with cookies and no note is read by HTTP, with no browser", mw.get("status") == "ok" and not ran(mw), seen(mw))
