@@ -224,8 +224,9 @@ not unpacked, the time run out. A reader out of memory says "it ran out of memor
 ### A plain ZIP
 
 Its files are listed, then the text of up to 30 of them: text files as they are, documents (PDF, DOCX, XLSX, PPTX,
-EPUB, ODT, RTF) through the readers above, one level deep. A member is read up to 20 MB, 60 MB in all; a member that
-does not unpack says so under its name. A PDF inside an archive is not read by OCR: its scanned pages are named. Its
+EPUB, ODT, RTF) through the readers above, one level deep. A member is read up to 20 MB, 60 MB in all. What is not read
+is said: a line below the list counts the files past the 30; a member that is too large, does not unpack or is an
+archive itself says so under its name; what a document's reader left out stands below the document's text. A PDF inside an archive is not read by OCR: its scanned pages are named. Its
 tables are laid out, and named by file in `signals.tables.files`.
 
 ### A member's name
@@ -305,7 +306,8 @@ that can look reads them more accurately than OCR does.
 A PDF with no text layer reports `missing: text layer`, so the caller knows why. With OCR its first three pages are
 read side by side, each under `[page · recognized by OCR, may be misread · N]`: the engine is `document:ocr`,
 `signals.ocr_pages` counts the pages, and `missing:` says the text comes from OCR of the first pages. Without OCR,
-`missing:` names the fix, and `files.pages` holds the rendered pages.
+`missing:` names the fix, and `files.pages` holds the rendered pages. A scan of more than three pages says how many it
+has: `document: a scan of 24 pages: the text is that of its first 3, the others are not recognized here`.
 
 OCR has 30 s for its pages together, within the read's deadline. A page that did not finish is named
 (`signals.ocr_timeouts`, and `signals.partial`); the other pages are kept.

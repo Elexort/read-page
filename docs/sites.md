@@ -47,6 +47,10 @@ a capability. How many of the first are read right is the project's measure of i
 | `www.fedlex.admin.ch/eli/cc/2022/491/en` (and `/de`) | `ok`, 205 words: a notice in five languages that the site needs JavaScript; no browser tried | the act, about 99 KB, by the browser on the first read; the title `Federal Act on Data Protection`, its words apart | not yet | 0.5.5 |
 | `ratings.fide.com/top.phtml?list=men` | `ok`, "284 words": one heading, twelve `[tab · loads on click, not extracted]` and pictures; no browser tried | the table of 100 players under `[tab · shown · STANDARD TOP PLAYERS]` on the first read, its last rows named "of 100" | not yet | 0.5.5 |
 | `www.reuters.com/technology/` | `login_required`, "this page needs an account": the site's HTTP 401 to a client that is no browser, "Please enable JS and disable any ad blocker" | `blocked`, the wall named; no advice about an account | not yet | 0.5.5 |
+| an old article of a magazine whose address goes to the site's home page (question n2) | `ok`, the home page's text, the archive left to the agent | the archive's copy of the article, its date in the first line | read right | dev |
+| an Instagram post that is not there (question n1) | `ok` through a reader: the site's sign-in form, or its name over two pictures | `not_found`, "Post isn't available"; `login_required` where only the sign-in form comes | read right | dev |
+| an adviser's own page behind a Cloudflare challenge, 179 words | `blocked`, "no flag opens this page", though the reader's copy was whole | `ok`, the reader's copy, said to be one | read right | dev |
+| a post whose comments the question is about, its site behind a wall (question w1) | `ok` through a reader, the article without its 12 comments and no word of them | the advice says that comments may be missing and names the archive's address, whose copy has them; `blocked` where the readers are refused too | read right | dev |
 
 ## An article's text: what is kept and what is dropped
 
@@ -191,6 +195,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `youtube.com/watch?v=l8KftVPS0C4` | automatic captions with misheard figures; the description, the recipe, in no file | `subtitles …, automatic: numbers and names may be misheard`; `page.md` ends with the description | read right | 0.5.4 |
 | `youtube.com/watch?v=PZu6LyiZVbM` | `subtitles en-US` of unknown origin; no channel, no date | `video:yt-dlp · by "Roofili Pizza", 2026-03-14 · subtitles en-US: the video's own, not speech recognition` | read right | 0.5.4 |
 | `youtube.com/watch?v=AeQkLAXuUXA`, `?v=VGZ7PUivHXg` | an English tutorial read from its Arabic dub's track, called "the video's own" | `by "…"`, the date, `subtitles en, automatic`, the English words; the read under 20 s once only the chosen tracks are asked | not yet | 0.5.4 |
+| a TED talk (question v3) | `ok`, the page's text: what the talk is about, no word of the talk | the whole talk under `## The transcript, from the page's own data`, in the first answer, in about 2 s | read right | dev |
 | `youtube.com/watch?v=v4AQSL3dHOs` | a private video's advice joined "Private video" to a stale-cookie step | no cookie step where the site says the video is private | not yet | 0.5.4 |
 
 ## The answer: its header, advice, pictures and continuation

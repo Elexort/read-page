@@ -1512,6 +1512,15 @@ def main():
             print("SKIP OCR checks (tesseract is not installed)")
             check("without tesseract the scan names the fix",
                   "ocr" in json.dumps(m20.get("improve") or []), json.dumps(m20.get("improve"))[:80])
+        # a scan of more pages than a read recognizes: the markers named pages 1 to 3, and nothing said there were more
+        many = io.BytesIO()
+        img.save(many, "PDF", resolution=60, save_all=True, append_images=[img] * 4)
+        srv20.RequestHandlerClass.routes["/five.pdf"] = (200, {"Content-Type": "application/pdf"}, many.getvalue())
+        m5p, _ = run([f"http://127.0.0.1:{port20}/five.pdf", "--refresh"])
+        note5 = str((m5p.get("signals") or {}).get("document_note") or "")
+        check("a scan of five pages says how many it has and how many were read; one of a page says nothing",
+              note5.startswith("a scan of 5 pages:") and "first 3" in note5
+              and not (m20.get("signals") or {}).get("document_note"), note5)
         # a scan with a few words of its own (a scanner's stamp, a page number): --alternate took
         # pymupdf4llm's three words for the document and never looked for a text layer - `empty`,
         # no OCR, no rendered pages (w3.org's dummy.pdf, 2026-11-19)
@@ -2052,6 +2061,12 @@ def main():
         check("--screenshots: a page that stopped after some screens says so beside them",
               man6["signals"].get("screens_needed") == 3 and "screenshots: stopped early - screen 2" in head6,
               head6.replace("\n", " | ")[:300])
+        man8, head8 = applied([{"file": "shots/01.png", "width": 1280, "height": 1568, "bytes": 10, "format": "png",
+                                "screens": [1, 2]}], 9, "")
+        man8["dir"] = wd5
+        head8 = "\n".join(mods.answer.header(man8, "content.md", 1, 10))
+        check("--screenshots: the files row says how many of the page's screens the pictures hold",
+              "shots/ 1 - 2 of the page's 9 screens" in head8, head8.replace("\n", " | ")[:300])
         man7, head7 = applied([], 0, "")
         check("--screenshots: nothing asked, nothing failed, no signal and no row",
               "screenshots_failed" not in man7["signals"] and "screenshots:" not in head7, head7.replace("\n", " | ")[:200])

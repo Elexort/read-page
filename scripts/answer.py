@@ -800,6 +800,9 @@ def page_words(s):
     return '"%s"' % " ".join(str(s).replace('"', "'").split())
 
 
+ADVICE_CHARS = 400            # an advice is cut here: whoever ends one with an address sees that it fits
+
+
 def header(manifest, view, total_lines, text_bytes):
     """The lines above the text: what the answer is, where its files are, what to do next."""
     m = manifest or {}
@@ -853,7 +856,8 @@ def header(manifest, view, total_lines, text_bytes):
             first.append(track + (": numbers and names may be misheard" if ", automatic" in track else
                                   "" if "machine-translated" in track or "kind not known" in track else
                                   ": the video's own, not speech recognition"))
-    stamp = str((m.get("archive") or {}).get("timestamp") or "")
+    old = m.get("archive") or {}
+    stamp = "" if old.get("superseded_by") else str(old.get("timestamp") or "")
     if stamp:
         first.append("archive copy of %s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]) if len(stamp) >= 8
                      else "archive copy")
@@ -898,7 +902,9 @@ def header(manifest, view, total_lines, text_bytes):
             names.append("%s not downloaded" % ("%d picture%s" % (denied, "" if denied == 1 else "s")
                                                 if type(denied) is int else "pictures"))
         if m.get("screenshots"):
-            names.append("shots/ %d" % len(m["screenshots"]))
+            names.append("shots/ %d" % len(m["screenshots"]) + (
+                " - %s of the page's %s screens" % (signals.get("screens"), signals["screens_needed"])
+                if signals.get("screens_needed") else ""))
         rows.append("files: %s (%s)" % (m["dir"], ", ".join(names)))
     if view == "content.md" and content.get("description_line"):
         # a video's description: below the transcript in page.md, the uploader's own words
@@ -933,7 +939,7 @@ def header(manifest, view, total_lines, text_bytes):
                 parts.append(str(o["note"]))               # a language pack the text called for and this machine lacks
         rows.append(("ocr: " + " · ".join(p.strip() for p in parts))[:300])
     if m.get("advice"):
-        rows.append("advice: " + str(m["advice"])[:400])
+        rows.append("advice: " + str(m["advice"])[:ADVICE_CHARS])
     # what the machine lacks, then what would read better: two lines at most, on every answer
     gaps = [("missing", i) for i in (m.get("missing") or []) if isinstance(i, dict) and i.get("what")]
     better = [i for i in (m.get("improve") or []) if isinstance(i, dict) and i.get("what")]

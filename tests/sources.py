@@ -146,6 +146,9 @@ class Api(http.server.BaseHTTPRequestHandler):
                           "JINA-TEXT %s" % (url, EN),
                     "wall": "Title: %s\n\nURL Source: %s\n\nMarkdown Content:\n%s" % (WALL_TITLE, url, WALL_TEXT),
                     "little": "Title: Doc\n\nMarkdown Content:\nHi.",
+                    # a page that is short and whole, as an adviser's own page is
+                    "short": "Title: Ann Lee, adviser\n\nURL Source: %s\n\nMarkdown Content:\n# Ann Lee\n\nJINA-SHORT %s\n\nSign in to "
+                             "see your account." % (url, "We plan for families, farms and small firms in three towns. " * 7),
                     # Nexus Mods' removed mod as Jina had it: the site's menus around the server's own notice
                     "removed": "Title: Mod unavailable\n\nURL Source: %s\n\nMarkdown Content:\n%s\n\n### Removed by author"
                                "\n\nThe mod you were looking for was removed by its author\n\n%s" % (url, SITE_MENU, SITE_MENU),
@@ -456,6 +459,11 @@ STEP = ("<!doctype html><html><head><title>Example Forums</title></head><body><h
         "</body></html>").encode("utf-8")
 ROBOT = ("<!doctype html><html><head><title>Example - Are you a robot?</title></head><body><h1>Are you a robot?</h1>"
          "<p>We've detected unusual activity from your computer network.</p></body></html>").encode("utf-8")
+# a challenge that says itself in the markup, with a password field
+CHALLENGE = ("<!doctype html><html><head><title>Example - one moment</title><meta name='author' content='The Wall'></head><body>"
+             "<script src='/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1'></script><h1>One moment</h1><p>%s</p>"
+             "<img src='/shield.png'><form><input type='password' name='p'></form></body></html>"
+             % ("This check keeps the site safe from programs and takes a while. " * 5)).encode("utf-8")
 CONSENT = ("<!doctype html><html><head><title>Your choice</title></head><body><h1>Your choice</h1><p>%s</p></body></html>"
            % ("Choose which cookies this site may use, or take a subscription without them. " * 12)).encode()
 GATE_PATH = "/privacy-gate/consent?callbackUrl=http%3A%2F%2F127.0.0.1%2Fnews"
@@ -467,7 +475,8 @@ SHELL = ("<!doctype html><html><head><title>Shared file</title></head><body><div
 WAIT = "<!doctype html><html><head><title>Rates</title></head><body><p>Please wait.</p></body></html>".encode("utf-8")
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 site = serve({"/item": (200, HTML, PAGE), "/post/jack/status/20": (200, HTML, POST),
-              "/robot": (403, HTML, ROBOT),
+              "/robot": (403, HTML, ROBOT), "/challenge": (403, HTML, CHALLENGE.replace(b"type='password'", b"type='text'")),
+              "/sign-in-401": (401, HTML, CHALLENGE),
               "/busy": (503, HTML, ROBOT), "/broken": (500, HTML, b"<html><body><h1>Server error</h1></body></html>"),
               "/gone": (404, HTML, b"<html><body><h1>Not found</h1></body></html>"), "/checking": (200, HTML, ROBOT),
               "/long-wall": (403, HTML, LONG_ROBOT), "/busy-long": (503, HTML, LONG_ROBOT),
@@ -659,6 +668,11 @@ try:
     sa.read("https://www.npmjs.com/package/react/v/18.2.0", 10)
     check("npm: a version in the address is the version asked for",
           [e["path"] for e in Api.log][:1] == ["/npm/react/18.2.0"], str([e["path"] for e in Api.log]))
+    # a README over the size read here was left out whole, and nothing said so
+    head = sa.tar_readme(sa.NPM_API + "/pkg/-/pkg-2.1.0.tgz", time.time() + 10, limit=20)
+    late = sa.tar_readme(sa.NPM_API + "/pkg/-/pkg-2.1.0.tgz", time.time() - 1)
+    check("npm: a README too long for a read gives its beginning and says so; one not reached in time says that",
+          head.startswith("# pkg") and "the README goes on" in head and "not reached in time" in late, "%r | %r" % (head, late))
     Api.hn = {
         "8863": {"id": 8863, "type": "story", "by": "dhouston", "title": "My YC app: Dropbox", "score": 104,
                  "url": "http://www.getdropbox.com/u/2/screencast.html", "time": 1175714200, "descendants": 71,
@@ -1015,7 +1029,7 @@ try:
     sig = m.get("signals") or {}
     check("the server blocked us, and the reader's text shows the paywall's prompt: ok, and the paywall said",
           m.get("status") == "ok" and "JINA-OPEN-PART" in text and "unlimited access" in str(sig.get("paywall"))
-          and "may be only the part of the article open to everyone" in (m.get("advice") or ""),
+          and "maybe the part open to everyone alone" in (m.get("advice") or ""),
           "%s | %s | %s" % (m.get("status"), sig.get("paywall"), (m.get("advice") or "")[:100]))
     Api.mode = dict(ALL_WALL, jina="ok")
     m, text = inproc(mod, [site.url("/robot"), "--allow-external", "--refresh"])
@@ -1032,6 +1046,27 @@ try:
     check("... a wall every free reader met too: improve: names the paid key",
           m.get("status") == "blocked" and paid and "paid service" in paid[0].get("fix", ""),
           "%s | %s" % (m.get("status"), paid))
+
+    # ------------------------------------------------ a reader's text is judged by itself, not by the page refused here
+    # Jina's whole copy of an adviser's page, 179 words, read `blocked`: the challenge stood in the markup of the page
+    # that the site had given this machine (2026-12-30)
+    for path, what in (("/challenge", "a wall that its markup tells"), ("/sign-in-401", "a 401 with a password field")):
+        Api.mode = dict(ALL_WALL, jina="short")
+        m, text = inproc(mod, [site.url(path), "--allow-external", "--refresh"])
+        sig, seen = m.get("signals") or {}, m.get("content") or {}
+        check("a reader's short whole copy is ok behind %s" % what, m.get("status") == "ok" and "JINA-SHORT" in text
+              and not sig.get("blocked") and "reader's copy" in (m.get("advice") or ""),
+              "%s | %s | %s" % (m.get("status"), sig.get("status_reason"), m.get("advice")))
+        with open(m["files"]["page"], encoding="utf-8") as fh:
+            page_md = fh.read()
+        check("... its title, its share and page.md are the copy's own, none of the refused page's",
+              (m.get("page") or {}).get("title") in ("Ann Lee, adviser", "Ann Lee") and not (m.get("page") or {}).get("author")
+              and seen.get("cover") is None and not sig.get("fragment") and "images_outside" not in sig
+              and "JINA-SHORT" in page_md and "keeps the site safe" not in page_md,
+              "%s | %s | %s" % (m.get("page"), seen.get("cover"), sig))
+    Api.mode = dict(ALL_WALL)
+    m, text = inproc(mod, [site.url("/challenge"), "--allow-external", "--refresh"])
+    check("... a copy that is a wall itself stays refused", m.get("status") == "blocked", str(m.get("status")))
 
     # ------------------------------------------------ a few words whose browser and reader were refused
     keep_render = mod.render
@@ -1143,7 +1178,7 @@ try:
         # a server that is down behind a wall, no reader having the page: the archive's copy
         Api.mode, archived = dict(ALL_WALL), mod.archived_text
         mod.archived_text = lambda url, c, workdir: ("ARCHIVE-TEXT " + EN, "defuddle", "", "", "20260101000000",
-                                                     "archive:wayback")
+                                                     "archive:wayback", "")
         try:
             m, text, asked = walled("/busy-long")
             check("... and no reader has it: the archive's copy, where the wall was a 503", m.get("status") == "ok"

@@ -2138,6 +2138,36 @@ try:
           not os.path.exists(os.path.join(os.path.dirname(os.path.dirname(tmpz)), "escape.txt"))
           and not any(n.endswith("escape.txt") for n in os.listdir(tmpz)), str(os.listdir(tmpz)))
 
+    # what of an archive is not read was not said: the text of its first 30 files stood for all, pictures counted too
+    zp2, big = os.path.join(tmpz, "many.zip"), mod2.ZIP_MEMBER_BYTES
+    with zipfile.ZipFile(zp2, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in range(35):
+            z.writestr("img/%02d.png" % n, b"\x89PNG")
+        z.writestr("big.txt", b"x" * 3000)
+        z.writestr("inner.zip", b"PK\x03\x04")
+        for n in range(40):
+            z.writestr("t/%02d.txt" % n, "MEMBER-%02d stands here.\n" % n)
+    try:
+        mod2.ZIP_MEMBER_BYTES = 2000
+        got = mod2.zip_text(zp2, mod2.caps(), tmpz)
+    finally:
+        mod2.ZIP_MEMBER_BYTES = big
+    check("zip: pictures do not use up the files that are read, and those past the bound are counted",
+          "MEMBER-00" in got and "MEMBER-27" in got and "MEMBER-28" not in got
+          and "first 30 of the 42 files" in got and "other 12 were not opened" in got, repr(got[-300:]))
+    check("zip: a file too large and an archive inside say why they are not read",
+          "## big.txt\n\n(not read: 2K" in got and "## inner.zip\n\n(not read: an archive inside" in got,
+          repr(got[got.find("## big"):][:200]))
+    was_doc, mod2.doc_text = mod2.doc_text, lambda *a, **k: ("SHEET-TEXT", "a table cut at 20000 rows")
+    try:
+        with zipfile.ZipFile(os.path.join(tmpz, "doc.zip"), "w") as z:
+            z.writestr("a.pdf", b"%PDF-1.4\n%%EOF")
+        got = mod2.zip_text(os.path.join(tmpz, "doc.zip"), mod2.caps(), tmpz)
+    finally:
+        mod2.doc_text = was_doc
+    check("zip: what a member's reader left out is said below its text",
+          "SHEET-TEXT\n\n(a table cut at 20000 rows)" in got, repr(got[-120:]))
+
     # ------------------------------------------------ an EPUB's pictures: one the archive lacks, a hostile container
     def png(w, h, color):
         raw = b"".join(b"\x00" + bytes(color) * w for _ in range(h))

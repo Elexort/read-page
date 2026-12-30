@@ -159,3 +159,39 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
   through `siteapi.OwnHost`, which stays on the host, and `_CheckedRedirect` makes a picture's cookies anew for each
   host.
 - Firecrawl, Exa and Tavily charge a credit for an error too (a 403, a 404), so each is asked at most once a read.
+- A reader's copy may be the site's sign-in page: `signin_copy()` tells it, by two signs together. Neither a heading nor
+  a link back is enough alone: of 4 292 saved reads the rule took none that was read right.
+- A reader's text is judged by itself (`text_html` and `page_html` in `read()`): it came without its HTML, and the HTML at
+  hand is the page that this machine was given. The wall's and the sign-in's rules get the copy's own title, heading and
+  words; where the page given was a wall, an error or another page, the title, the share and `page.md` are the copy's too.
+  A copy that is the very wall given here is refused by its words (`same_wall()`; only for a page known as a wall: a 403
+  may carry the page itself). A short one with a sign-in heading on top, or sign-in words beside a password's label, is the
+  sign-in page where the site gave this machine one: a 401, a redirect to it, a password field (`copy_login()`; a
+  "Log in" of a menu alone is no sign). A wall in no list's words that is another one than this machine's reads `ok`.
+  Of 91 saved copies 9 had read `blocked` for the wall's markup or title (2026-12-30). A paywall that the page's own
+  data tells of stays. A 404 or 410 of the server stays `not_found`, whatever a reader has.
+- What a copy lacks is not seen in it, so the advice says it of every one (`reader_copy_said()`; 78 of 2 800 saved reads
+  are such copies). Looked for and turned down on 19 copies whose page's own HTML had come too (2026-12-29): tables or a
+  comment count in that HTML with none in the copy. A wall's HTML has neither. What copies of one page did lack, by hand:
+  Jina's a table that defuddle.md's and the page have; both free readers' the comments that the archive's has.
+
+## A page in parts
+
+`next_part()` names the next part of a page (`rel=next`, the link that ends a site's Markdown: Discourse sends 20 posts of
+a topic); the read does not fetch it, for a topic of 443 posts is 23 requests, and some sites answer the second with a
+check. It stood on 15 of 3 175 saved `ok` reads (2026-12-30), all of them pages in parts. The number has to stand under a
+name that counts parts (`_PART_KEY`): WordPress's rel=next on `?p=123` is the next post. The page wrote the address and
+the advice names it, so whitespace, another scheme or host, or anything but a number there makes it none.
+
+## A page that is gone
+
+A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page
+(`home_instead()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
+home page, after them for words alone. A 404 that is a wall waits for the browser: past the wall, the page's own code counts. No
+reader is started beside it: ordinary pages carry a challenge's script too.
+- A home page of another site (`lands_on_root()` alone) keeps its place, for the page may have moved there
+  (developers.google.com/protocol-buffers to protobuf.dev): the advice names the archive's address.
+- One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
+  comes by itself. Of 31 saved copies 29 were the page.
+- `archived_copy_why()` turns away a copy that is itself a notice, a wall, a sign-in or the home page of its day.
+- Of 3 881 saved addresses 16 ended on a home page, one of them the page asked for under a host of its own.

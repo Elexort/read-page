@@ -41,7 +41,8 @@ A `curl_cffi` older than 0.15 is passed over, for its request could hold the rea
 The readers form one chain: Firecrawl, Jina, Exa, Tavily, defuddle.md. A reader that needs a key and has none is
 skipped, so without keys it is Jina, then defuddle.md.
 
-- The first answer with real text ends the chain. A wall, a text under 300 characters and 40 words, the service's
+- The first answer with real text ends the chain. A wall, the site's sign-in page (given only where no reader had
+  more), a text under 300 characters and 40 words, the addresses of its pictures and links not counted, the service's
   own error (402, 429) or no answer in 12 s moves on; a 404 or 410 the reader saw ends it, since every reader would
   see it.
 - A paid reader that reached the page and met its wall (or saw a 401, 403, 407, 419, 429 or 451) ends the paid
@@ -79,7 +80,8 @@ is 2.
 - The page is scrolled screen by screen. Its header bar shows on the first screen alone, its other fixed bars on none.
   The last screen stops where the page ends, never repeating what the screen before showed.
 - `signals.screens` says how many screens came; `signals.screens_needed` how many the page has when that is more (`N`
-  was smaller, or the read's deadline ended the loop with what was taken). A step that fails ends the loop, and
+  was smaller, or the read's deadline ended the loop with what was taken): the `files:` row says it then,
+  `shots/ 1 - 2 of the page's 9 screens`. A step that fails ends the loop, and
   `signals.screenshots_failed`, with a `screenshots:` line in the header, names the step and what it said
   (`screen 2, capturing: TimeoutError: ...`).
 - A PDF gives the same 1280x1568 pictures of two screens, through PyMuPDF; DOCX, XLSX, PPTX and EPUB have no pages,
