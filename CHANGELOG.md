@@ -8,7 +8,8 @@ What each version brought, a few lines each. The story of every change is in the
 - More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
   usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
   Where the site sends a visitor to its consent page, the browser keeps its own name: some of them give it the article.
-- Reddit's threads are read again, with their comments, where a browser is installed: the answer was the form of its captcha.
+- A Reddit thread is read where a browser is installed: the post and the comments its page shows at first, some 25. The answer
+  was the form of its captcha.
 - At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
   machine (it takes Playwright, which `--setup` brings: a Chrome started without it cannot tell a page from a refusal).
 - Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what

@@ -408,6 +408,13 @@ ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
 ## more-discussions
 
 Threads of X, Hacker News and Stack Exchange come whole, with names (`docs/fetching.md`, Discussions). Left:
+- **Reddit**, if the developer wants a way of its own for it: `ok` holds the page's first 25 comments of hundreds, some
+  without their names, two run into one, and is silent about the rest. Its page has each comment as `<shreddit-comment
+  author created score thingid depth>`, the whole count in `<shreddit-comment-tree total-comments>`, and asks for the
+  rest itself (`faceplate-partial[src*="/more-comments/"]`, a POST with the cursor in its form). Forty such requests
+  inside the opened page, six at once, the top level first and then the branch with the most replies, took 2.4 s: 397
+  comments of 728 and 238 of 268. All that there were, 123 requests, 6.6 s: 558 of 728; at about the 136th the site
+  answers 429, so a read needs a bound. The thread's `.json` answers 403 even there (2026-12-30).
 - **Bluesky and Mastodon**, if the developer wants them: each has an open API of its own and takes one request
   (`getPostThread`; `statuses/ID` and `statuses/ID/context`), some 40 lines over `scripts/threads.py`. Bluesky is known by
   its address; a Mastodon server may be any host, so its adapter needs a sign in the page or the address's shape

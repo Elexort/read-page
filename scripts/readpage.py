@@ -1452,7 +1452,7 @@ def setup_rows(c):
         ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install -U curl_cffi" if old else
                                                        "pip install curl_cffi"),
          ("%s is passed over: before 0.15 its request can hang a read (0.15 needs Python 3.10); " % old if old else "")
-         + "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
+         + "passes TLS walls (npm, Medium); about 3x faster"),
         ("defuddle", bool(cli.get("defuddle")), fix("defuddle", "npm install -g defuddle"),
          "best text on docs pages; keeps picture positions"),
         ("trafilatura", bool(libs.get("trafilatura")), fix("trafilatura", "pip install trafilatura"),
@@ -11239,10 +11239,10 @@ def gaps(c, ctx):
         # this page refused the HTTP step, which read without the curl_cffi that passes TLS walls: the free fix is
         # this page's, ahead of a paid reader (the answer has two lines for gaps)
         spec_i.append({"what": "http-client", "recommended": True, "fix": cffi_fix,
-                       "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+                       "gain": cffi_old + "passes TLS walls (npm, Medium); 3x faster"})
     elif not libs.get("curl_cffi"):
         gen_i.append({"what": "http-client", "fix": cffi_fix,
-                      "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+                      "gain": cffi_old + "passes TLS walls (npm, Medium); 3x faster"})
     if not (cli.get("defuddle") or libs.get("trafilatura") or libs.get("html2text")):
         gen_m.append({"what": "extractor", "fix": fix("defuddle", "npm install -g defuddle"),
                       "gain": "page text instead of a tag strip"})
