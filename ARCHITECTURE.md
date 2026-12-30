@@ -55,12 +55,14 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 3. Consent, decided once: whether public readers and the archive may get this address. Then a fresh saved copy made with
    the same flags (`cached()`) goes straight to `finish()`: the page is not asked again.
 4. The first source that applies: a video (`video_text()`), a site's API (`siteapi.read()`), a file of this machine,
-   HTTP (`fetch_http()`). When the page is gone or dead, readers or the archive start at once, if step 3 allows; at a
-   wall they wait for the browser's turn (`readers_wait()`), so that no address leaves the machine for a page it opens.
+   HTTP (`fetch_http()`). When the page is gone (one whose address goes to the site's home page is) or its server dead,
+   readers or the archive start at once, if step 3 allows; at a wall they wait for the browser's turn (`readers_wait()`),
+   so that no address leaves the machine for a page it opens.
 5. By kind (`detect_kind()`): media; plain text as it is; a document (`doc_text()`); HTML (`extract()`).
 6. While the text is not good enough, or as a flag asks: the browser (`render()`), readers (`external_read()`), the
    archive (`archived_text()`); for a 404 or 410 the archive before the readers.
-7. The text's shape: dropped blocks, code, the site's chrome, pictures. Then `content.md` and `page.md` are written.
+7. The text's shape: dropped blocks, code, the site's chrome, pictures. A reader's text is judged by itself, not by the
+   HTML that this machine was given (`text_html`, `page_html`). Then `content.md` and `page.md` are written.
 8. Status, reason, advice, `store_cache()`, `finish()` (pictures, manifest, answer); `main()` ends the workers.
 
 ## Mechanisms
@@ -80,12 +82,10 @@ it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_chil
 - A program is looked for by `which()`, outside `readpage.py` by `ownenv.find_program()`, never by `shutil.which()` or
   by its bare name; one of Windows itself is `ownenv.system_program()`. It works in a folder of ours or of the
   system's, not in the caller's, so its paths are absolute.
-- By a list of arguments, never through a shell, for a page may choose an argument's text. The one exception is inside
-  `run_tool()`: a `.cmd` or `.bat` starts by cmd.exe alone, so it quotes for that, or refuses. A path goes through
-  `narrow_paths()` to a program that takes ANSI paths alone on Windows, through `lib_path()` to a library that takes a
-  path as UTF-8 alone (PyMuPDF).
-- The browser runs in its sandbox, and goes without it only where the machine refused it before any address was given
-  (`docs/fetching.md`, The browser). A new way to start one keeps to that.
+- By a list of arguments, never through a shell, for a page may choose an argument's text; a `.cmd` or `.bat` by
+  `run_tool()` alone, which quotes for cmd.exe or refuses. A path that a program or a library cannot take:
+  `docs/languages.md`.
+- A new way to start the browser starts it in its sandbox (`docs/fetching.md`, The browser).
 - Nothing of a read may start after it has ended (in a thread ask `read_over()`) or outlive it; one exception is a
   video read's look for a newer yt-dlp.
 - Not to be copied: `mcp_server`, `ownenv`, `hostmem` and `envsetup` start theirs without `run()` (item `skill-folder`).
@@ -103,12 +103,12 @@ holds any of it. A library that writes to stdout or stderr is silenced at its so
 the answer, and harnesses show stderr beside it.
 
 **Telling the agent something.** What is found goes into one dict, `manifest`; `answer.header()` makes the rows from it.
-- One `if`/`elif` near the end of `read()` decides the status and `status_reason`. An early return sets the status
-  itself, with the reason in `status_reason` or `signals.limit`.
+- One `if`/`elif` near the end of `read()` decides the status and `status_reason` (`docs/statuses.md`). An early return
+  sets the status itself, with the reason in `status_reason` or `signals.limit`.
 - `advice` is one line, the next step, cut at 400 characters: what to do goes first, for an agent does at once and to
-  the letter what it names (`docs/answer.md`). A flag that sends the address out is worded by `flag_step()`,
-  `fragment_advice()` or `refused_said()`, not by hand; two older lines in `read()` do it by hand and are not to be
-  copied.
+  the letter what it names (`docs/answer.md`). One that ends with an address goes through `fitted()`, for an address that
+  is cut still looks like one. A flag that sends the address out is worded by `flag_step()`, `fragment_advice()` or
+  `refused_said()`, not by hand, as two older lines in `read()` do.
 - What a model must know to act on it is said twice: in `SKILL.md`, and in `mcp_server.INSTRUCTIONS` or `TOOLS`, for a
   model with MCP alone never reads `SKILL.md`.
 
@@ -127,26 +127,21 @@ it is whole, a file there has the name that `part_name()` gives.
 
 **A page over HTTP.** `fetch_http()`: one deadline, every redirect checked, one dict as the result, no exception for a
 failed network; `fetch_page()` for the page a read is about, for it asks again without old cookies at a wall. A loop
-that reads a page's body goes through `above_floor()`, which cuts a server that only trickles: a library's own bound may
-not. A page read past its server's certificate has the reason in the result's `tls`: a place of `read()` that goes on
-with another fetch's answer calls `note_tls()`, and what such a page names is asked inside `no_session()`. The three
-clients inside, and the functions of the other fetches: `docs/fetching.md`.
+that reads a page's body goes through `above_floor()`. A place of `read()` that goes on with another fetch's answer calls
+`note_tls()`, and what a page read past its server's certificate names is asked inside `no_session()`. Why, the three
+clients inside and the functions of the other fetches: `docs/fetching.md`, HTTP.
 
 **What may leave the machine.** `external_allowed` in `read()` is the one decision whether a public service may get the
 address: `host_is_private()` forbids it for good, `url_has_secret()` until `--force-external`, and no variable grants
 `--allow-external` or `--force-external`. Then `asking(name)`, which records it (false: the read is over, ask no one),
 and after it `answered()`; the request itself through `opener(siteapi.OwnHost)`, for a redirect would take the key
-along. Before following what a page named: `hop_refused(origin, target)`. One cookie jar a host;
-`cookies_for_url()` says what may go to an address, and readers get none. A cookie's `b` says that only the browser got
-the text it let in (`drawn_site()`): the site's next page goes to the browser too. For each hop the headers are made anew for its
-host, a key and a cookie among them.
+along. Before following what a page named: `hop_refused(origin, target)`. One cookie jar a host; `cookies_for_url()`
+says what may go to an address, and readers get none. For each hop the headers are made anew for its host, a key and a
+cookie among them.
 
-**Settings.** A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset. Not to be copied:
-`READ_PAGE_COOKIE_HOURS`, `READ_PAGE_OCR_LANGS` and `READ_PAGE_SKIP` are read once, when their module loads, so a suite
-sets them before its process starts, and an empty `READ_PAGE_OCR_LANGS` counts as set (item `small-faults`).
-`READ_PAGE_SKIP` switches parts off: ask `SKIP`. `SKILL.md`, `README.md`, `references/` and the answer name no switch
-that takes a guard of a read down, for an agent at a wall tries whatever it has read: of `READ_PAGE_SKIP` they name only
-`env`, `update` and `tables`; any other is named in `docs/` alone. `READ_PAGE_TEST_*`: the suites' hooks.
+**Settings.** A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset; the three that are not, and
+where a new one is told: `docs/adding.md`, A setting. No text that an agent may read (`SKILL.md`, `README.md`,
+`references/`, the answer) names a switch that takes a guard of a read down: at a wall it tries whatever it has read.
 
 **What is installed.** `caps()` says it; an advice to install comes from `ownenv.fix(name, default)`. `readpage.py`
 imports curl_cffi and PyMuPDF only through `curl_cffi_requests()` and `pymupdf_quiet()`.

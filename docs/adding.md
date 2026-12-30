@@ -109,6 +109,16 @@ A row of the table in `scripts/callers.py`, whose head explains the cells; nothi
 3. A case in `tests/callers.py` if it is recognised in a new way. What may stand between a program and its command, such as
    a sandbox's starter: `BETWEEN`.
 
+## A setting
+
+A variable `READ_PAGE_*` is read where it is used, an empty one meaning unset. `READ_PAGE_TEST_*` are the suites' hooks.
+- Not to be copied: `READ_PAGE_COOKIE_HOURS`, `READ_PAGE_OCR_LANGS` and `READ_PAGE_SKIP` are read once, when their module
+  loads, so a suite sets them before its process starts, and an empty `READ_PAGE_OCR_LANGS` counts as set (`ROADMAP.md`,
+  small-faults).
+- `READ_PAGE_SKIP` switches parts off: ask `SKIP`. `SKILL.md`, `README.md`, `references/` and the answer name of it only
+  `env`, `update` and `tables`, for an agent at a wall tries whatever it has read; any other is named in `docs/` alone.
+- One that a user is to know: `README.md` and the file of `references/` on its subject.
+
 ## A component of `--setup`
 
 - A Python package: `TOP` of `envsetup.py` and `PINS` of `tools/setup_lock.py`, which makes the lock (`docs/setup.md`).
@@ -120,8 +130,8 @@ A row of the table in `scripts/callers.py`, whose head explains the cells; nothi
 
 ## A suite
 
-`OFFLINE` in `tools/run_suites.sh` and in `tools/ci_install.py`, a step in `.github/workflows/tests.yml` and in
-`macos.yml`. A check of a subject that has a suite goes into that suite.
+`OFFLINE` in `tools/run_suites.sh` and, if it needs nothing that `--setup` does not bring, in `tools/ci_install.py`; a
+step in `.github/workflows/tests.yml` and in `macos.yml`. A check of a subject that has a suite goes into that suite.
 
 ## The helper for a small job
 
@@ -139,6 +149,10 @@ A row of the table in `scripts/callers.py`, whose head explains the cells; nothi
   for words that are not Markdown, `threads.when()` for a moment.
 - **A table from rows of cells**: `docreaders.md_table()`; in `officexml.py` a row is `row_line()`.
 - **A page's bytes**: `smart_decode()`; an encoding a page declares: `intl.codec_of()`.
+- **What a page says of itself in data** (JSON-LD): `ld_json()`, in one pass; what is said in its video, from there:
+  `with_transcript()`.
+- **A copy in place of a page that is gone**: `archive_answer()`, with the reasons to refuse one (`archived_copy_why()`).
+- **The address of a page's next part**, safe to print: `next_part()`.
 - **The user's languages**: `intl.user_langs()`.
 - **An address**: `intl.iri_to_uri()` before it is asked; `host_of()` for its host as a key.
 - **A path**: `ownenv.shown()` in an answer, `ownenv.fs_path()` back from one, `ownenv.arg_text()` for words of the

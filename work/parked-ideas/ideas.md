@@ -8,6 +8,8 @@ None is promised.
   looks, where OCR of the frames was turned down. Not looked at: a video's speakers named, for interviews and hearings
   (pyannote or WhisperX: a heavy dependency, a Hugging Face token, licence questions), and a transcript translated (a
   paid call: a decision about the product before any code).
+- **Captions of players that no rule knows** (Microsoft Learn's shows, PeerTube): yt-dlp reads them, but a try on every
+  page with a player takes 4 to 10 s where there are none (2026-12-29).
 - **`--setup` with its steps overlapped** (the branch `weak-laptop-overlap`). Measured at 7 to 19 % sooner on weak
   machines, under the 15 % set beforehand, and not adopted. To be measured again after 1.0. Its downloads side by side
   gained nothing where they were measured (62 and 68 s against 68 and 65): the link is the limit.

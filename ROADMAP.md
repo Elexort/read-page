@@ -57,8 +57,9 @@ libraries less in the setup. Left, none of it approved:
 - Page headers and footers once, without page numbers.
 - What a file raises by other means: Word's `w:position`, an Excel cell raised as a whole, a CSS class of an EPUB.
 - `siteapi._flat()` has a `^` rule of its own for PubMed: it goes when web pages take `docreaders.raised()` (`page-text`).
-- `pdftables.model_grid()` reaches a private part of pymupdf.layout 1.28, and CI's Python has no such library: a move of
-  that pin needs `tests/formats.py` run under the environment's Python.
+- `pdftables.model_grid()` reaches a private part of pymupdf.layout 1.28 that PyMuPDF 2 does not have there (2.3 on CI's
+  offline jobs, 2026-12-29: a read goes on without it). A move of that pin needs the part found anew, `tests/formats.py`
+  run under the environment's Python, and the tables compared on the saved PDFs.
 
 ## model-texts
 
@@ -400,9 +401,9 @@ A status says what happened, and a walled page has a way on. Sign-in pages misse
 enough alone; addresses in other languages), a fragment line that sends an agent to a page's menus on a whole text, two
 addresses that fail for causes not traced. The agent that sorted the old test findings would move the fragment line up
 to the extraction items; nobody has decided it. Ideas with it: a walled page read from the web archive, with its first
-count; a status of its own for a paywalled page. No file of `docs/` describes how a status is decided: write one with
-the first change here. Judged by `tests/statuses.py` and by the saved pages: no page read right today changes its status
-for the worse. The defects, the ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
+count; a status of its own for a paywalled page. How a status is decided: `docs/statuses.md`. Judged by
+`tests/statuses.py` and by the saved pages: no page read right today changes its status for the worse. The defects, the
+ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
 
 ## more-discussions
 
@@ -414,6 +415,8 @@ Threads of X, Hacker News and Stack Exchange come whole, with names (`docs/fetch
 - A very long text with two or three headings: its outline names those alone, not where each piece starts
   (`answer._outline()`).
 - On X a reply's own replies are given by their number and address: to have them is a request each.
+- A forum's thread that comes in parts (Discourse, 20 posts each) names its next part and is not followed: 443 posts are
+  23 requests, and some sites answer the second with a check.
 
 ## pictures-and-embeds
 

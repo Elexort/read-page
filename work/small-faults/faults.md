@@ -66,6 +66,11 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
   (`in_child()`; read).
 - **After an update that adds a name to `_caps_now()`** the kept `caps.json` hides it for up to an hour, for its key
   does not change with the code (`caps()`; read).
+- **Cuts that the answer does not tell**, all rare (read, 2026-12-30): an EPUB's table over 20 000 rows, `--ocr` on a
+  picture of several frames, subtitles over 16 MB, a body over 250 MB without a Content-Length, the markers of `tabs.py`
+  past 3 MB of HTML. The contract in `README.md` says that a partial text is always told.
+- **A browser that runs without its sandbox** (root on Linux, Docker) is told in the debug log alone: the setup report
+  could say it (an idea of 2026-12-30).
 
 Two doubts of an old review, neither measured: a sentence in brackets that starts with `next` and holds a colon may
 blank the code line under it; defuddle may drop hidden prose that is no tab (`hidden-text`).

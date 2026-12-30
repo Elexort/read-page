@@ -28,9 +28,9 @@ list by itself.
 
 ## Programs with narrow arguments
 
-A program or a library that cannot take every path gets it from `narrow_paths()` or `lib_path()` (`ARCHITECTURE.md`,
-A child process). tesserocr opens its data folder in the ANSI code page: every start of it goes through
-`ownenv.tess_dir()`.
+A program that takes ANSI paths alone on Windows gets its path through `narrow_paths()`, a library that takes a path as
+UTF-8 alone (PyMuPDF) through `lib_path()`. tesserocr opens its data folder in the ANSI code page: every start of it goes
+through `ownenv.tess_dir()`.
 
 ## A POSIX locale that is not UTF-8
 

@@ -10,9 +10,6 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
   A version that closes vulnerabilities): `origin/dev` stays at 8d88ae2. A Mac is had by `tools/ci_sealed/` (`docs/ci.md`).
 - **0.5.5 is out** (2026-12-28, 19:29 UTC): `main` is 45d3725, the tag `v0.5.5` on it; the developer's installed copy is
   updated and linked into Claude Code and LM Studio. A new session of Claude Code lists the skill; LM Studio was not tried.
-- **CI** on 0.5.5's code was green on Windows and Linux but for one check of `channel` in GBK; on a slow Mac with Intel's
-  processor `formats` missed a bound of its own. Both are mended on `dev` after the release: 6eea868 is green on the three
-  systems, but for three macOS jobs of `install` that were given no machine.
 - GitHub is short of Macs: a macOS job "cancelled" with no steps was given no machine (`docs/ci.md`). Both kinds of Mac
   were green on 0.5.5 before it went out.
 - **The documents** are those of the common rules of 2026-12-26. The old texts are in git: `git show 2879afe:docs/<file>`
@@ -30,46 +27,38 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   without `--setup` a page comes today as a tag stripper's text (F1 69.1 on WCXB's practice pages; 0.5.5 with everything
   80.7), by the new way over a tree of our own 83.4 (with everything 83.5). The plan of building it here waits for the
   developer. Reports, briefs and figures: the developer's `local/`.
-- **`caller-size`**: accepted and merged into `dev` on 2026-12-29 (the report: `work/caller-size/report.md`): an answer is
-  as large as the calling program passes on. Read to the end in 16 programs, no answer came cut. What is left of it is in
-  `ROADMAP.md`.
-- **`browser-step`**: accepted and merged into `dev` on 2026-12-30, not pushed (above). Every wall goes to the browser,
-  under its usual name, before an outside copy; a site's next page goes to it too. Of 42 walled addresses 16 are read, 9
-  before. The report: `work/kept-cookies/browser-step/report.md`; the folder goes when `says-what-lacks`, whose brief
-  points to it, has reported. A page that needs the browser takes 0.16 s more, measured on a busy machine: to be measured
-  again on a quiet one before the version.
-- **One worker since 2026-12-29**, on Opus, in a worktree and on a branch of the same name: `says-what-lacks`
-  (`work/now/says-what-lacks/brief.md`): what a text lacks is said, a vanished article is looked for in the archive at once,
-  TED is read with its transcript. Its report is written; it has merged `dev` with `browser-step` in it and runs its suites
-  on the whole. The lead has read its change and how the three places of `read()` were joined: right. Given to it besides
-  on 2026-12-30: a public reader's text of under 300 words got past a wall reads `blocked`, for the wall's own HTML decides.
-- **`discussions`**: accepted and merged into `dev` on 2026-12-29: X, Hacker News and Stack Exchange read whole, with who
-  said what, when and to whom. What is left: `ROADMAP.md`, `more-discussions`. Its brief stays in `work/now/` until
-  `says-what-lacks`, whose brief points to its frame, has reported.
-- **`office-fidelity`**: its three portions are accepted and merged into `dev` on 2026-12-29 (the report:
-  `work/office-fidelity/report.md`). Twenty files nobody had read, blind against the reader Firecrawl Local uses: ours 14,
-  theirs 0, equal 6. With it, on 2026-12-30: raised figures as `10^6` and letters as `2^n`, a PDF's captioned table, no NUL,
-  `--setup` without the three Office libraries. What is left: `ROADMAP.md`.
+- **No worker is at work.** The pieces that the developer approved on 2026-12-29 are all accepted and merged: the size of an
+  answer by the calling program, the Office reader and the raised figures (pushed); the browser's step and what a text
+  lacks (`browser-step`, `says-what-lacks`, not pushed). `CHANGELOG.md`, Unreleased, tells what each gave; what is left
+  of them: `ROADMAP.md`, `caller-size`, `office-fidelity`, `more-discussions`, `statuses-and-walls`, `small-faults`.
+- **Mended by the lead beside them on 2026-12-30** (reviewed twice; in the working tree until the suites have passed on it, then
+  one commit): a guard's script that stands on every page of a site is no sign of its wall (`WALL_MARKUP`, `settle.PROBE`), a
+  short whole copy is taken past a wall of more words (`over_wall()`), a check for robots with a 401 is a wall
+  (`robot_check()`); `docs/statuses.md` is new.
+- **CI on 8d88ae2, the last pushed commit, is red by two faults of the checks**, mended on `dev` and not pushed: a check of
+  `formats` asked a private part of the PDF library, which PyMuPDF 2.3 does not have there (the offline jobs take the newest
+  one), and `office_fixtures` ran under the setup's Python, which has no library that writes office files any more. All
+  else was green there, on the three Macs that got a machine too.
 
 ## What is next
 
 1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
    branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. The worker's report is accepted: the list of files, the key places, what it calls doubtful; a Mac by `tools/ci_sealed/`.
-3. The version (below). Before it, by `docs/release.md`: both full passes, a Mac by `tools/ci_sealed/`, `--setup` from
+2. The version (below). Before it, by `docs/release.md`: both full passes, a Mac by `tools/ci_sealed/`, `--setup` from
    nothing, the bench, the stress round, the stand of `docs/callers.md` anew, the browser's step timed on a quiet machine
-   (`docs/fetching.md`: 0.16 s more is the figure of a busy one), `ARCHITECTURE.md` cut towards 150 lines.
+   (a page that needs the browser took 0.16 s more, measured on a busy one).
 
 ## Waits for the developer
 
-- **The next version**, asked on 2026-12-30: 0.6.0 with all that is ready, without waiting for `page-text`, which then goes
-  out by itself after it (0.7.0). The lead's advice: yes.
-- **A walled page from the web archive** (`work/statuses-and-walls/defects-and-ideas.md`), to be asked with the count of
-  2026-12-30 on 42 walled addresses: HTTP and the browser read 16, with the free readers 28, with the archive after them 33.
-  Its cost: up to 20 s more where all else failed, and a copy that may be a year old. The lead's advice: yes, in the same
-  read, with `--allow-external` alone and never for a paywalled page.
-- The new way of making a page's text (`page-text`): the variants were shown to them side by side on 2026-12-29; the
-  question: whether it is carried over into the skill.
+One question of three points, asked last on 2026-12-30, word for word: «Выпускаем 0.6 сейчас вместе с архивом для закрытых
+страниц, а новый способ собирать текст страницы переносим следом, в 0.7?» The lead's advice to each: yes.
+1. **The next version is 0.6.0, now**, with all that is ready, not waiting for `page-text`: the mend of the browser's start
+   reaches users only with a version.
+2. **A walled page from the web archive** goes into it (`work/statuses-and-walls/defects-and-ideas.md`): of 42 walled
+   addresses HTTP and the browser read 16, with the free readers 28, with the archive after them 33. In the same read, with
+   `--allow-external` alone, when all else failed, never for a paywalled page; up to 20 s more, and a copy may be years old.
+3. **`page-text`** is carried over into the skill, as 0.7.0: the variants were shown to them side by side on 2026-12-29.
+
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.
