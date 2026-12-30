@@ -12,6 +12,7 @@ with code untouched, a DOCX's content controls and text boxes, a PPTX's groups a
 ZIP's files and their text.
 """
 import atexit
+import importlib.metadata
 import importlib.util
 import io
 import json
@@ -853,15 +854,22 @@ try:
               and "| Table 1" not in out_u, repr(out_u[:300]))
         check("a raised figure in a PDF's table and in its text is told from its number (10^6)",
               "| 6780.39 | 10^6 |" in out_u and "10^6" in plain_u and "106" in du[0].get_text(), repr(plain_u[:300]))
-        if importlib.util.find_spec("pymupdf4llm") and importlib.util.find_spec("onnxruntime"):
+        # a private part of the version that --setup installs: a newer one has it elsewhere, and a read then goes on without it
+        with open(os.path.join(os.path.dirname(SCRIPT), "setup-lock.txt"), encoding="utf-8") as fh:
+            layout_pin = re.search(r"(?m)^pymupdf-layout==(\S+)", fh.read()).group(1)
+        try:
+            layout_here = importlib.metadata.version("pymupdf-layout")
+        except importlib.metadata.PackageNotFoundError:
+            layout_here = "none"
+        if layout_here == layout_pin:
             got_g = subprocess.run([sys.executable, "-X", "utf8", "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
                                     "import pdftables, pymupdf4llm, pymupdf\npg = pymupdf.open(sys.argv[2])[0]\n"
                                     "print('GRID', pdftables.model_grid(pg, (72, 130, 400, 202), pg.get_text('words'), []))",
-                                    os.path.dirname(SCRIPT), ruled], capture_output=True, text=True, timeout=120)
+                                    os.path.dirname(SCRIPT), ruled], capture_output=True, encoding="utf-8", errors="replace", timeout=120)
             check("the layout model's own part for grids is where it is looked for, and sees three columns in a box of the page",
                   got_g.stdout.partition("GRID ([")[2].partition("]")[0].count(",") == 3, got_g.stdout[-300:] + got_g.stderr[-500:])
         else:
-            check.skip("the layout model's own part for grids", "pymupdf4llm or onnxruntime is not installed here")
+            check.skip("the layout model's own part for grids", "pymupdf-layout here: %s, of --setup: %s" % (layout_here, layout_pin))
         nums = pymupdf_page()
         for y, row in ((100, [("The town has 2106 people, see England12", 10, 0)]), (120, [("106", 10, 0)]), (140, [("10", 10, 0), ("6", 6, 4)]),
                        (160, [("106", 10, 0)]), (180, [("See England", 10, 0), ("1", 6, 4)])):

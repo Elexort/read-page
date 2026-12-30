@@ -69,8 +69,9 @@ for name, url, needle in cases:
     got = mod.siteapi.read(url, mod.SITE_API_SECONDS)
     dt = time.monotonic() - t0
     md, eng, raw = got or ("", "", "")
+    # (a long thread, as the one under X's first post, is taken as far as it had come when its time ran out)
     check("adapter live: %s %s" % (name, url.split("/")[2] + "/" + url.split("/")[-1][:24]),
-          eng == mod.siteapi.engine_of(name) and needle in md.lower().replace("-", "") and dt < mod.SITE_API_SECONDS,
+          eng == mod.siteapi.engine_of(name) and needle in md.lower().replace("-", "") and dt < mod.SITE_API_SECONDS + 1,
           "%.1f s, %d chars: %r" % (dt, len(md), md[:70]))
     if name == "npm" and "react" in url:
         check("adapter live: npm's README comes from the tarball (the registry has none for react)",

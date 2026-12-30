@@ -41,8 +41,9 @@ IVAN = "".join(chr(c) for c in (0x418, 0x432, 0x430, 0x43D))                 # "
 PRIVET = "".join(chr(c) for c in (0x41F, 0x440, 0x438, 0x432, 0x435, 0x442))  # "Hello", Cyrillic
 STATUS_LINE = re.compile("^read-page %s (\\w+) %s (.*)$" % (DOT, DOT))
 RESULT_LINE = re.compile(r"(\d+) ok, (\d+) failed")
+# (not office_fixtures: python-docx, openpyxl and python-pptx write its files, and the setup does not bring them)
 OFFLINE = ["reading", "sources", "blocks", "images", "speed", "mcp_parallel", "timeouts", "deadline", "formats",
-           "statuses", "security", "contract", "props", "fixes", "channel", "callers", "callers_stand", "office_fixtures",
+           "statuses", "security", "contract", "props", "fixes", "channel", "callers", "callers_stand",
            "docreaders", "office", "mcp_smoke", "setup_audit", "environment",
            "browser_start"]
 # the one suite that needs the installed browser, not a third party: the setup's own Chromium, on every system
