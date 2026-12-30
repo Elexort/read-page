@@ -1,3 +1,3 @@
 # State: says-what-lacks
 
-Done: `report.md` beside this file. Waiting: the lead's acceptance and the answers to the two questions in it.
+Done, the lead's added item (a reader's text is judged by itself) too: `report.md` beside this file. Waiting: the lead's acceptance. No question open.

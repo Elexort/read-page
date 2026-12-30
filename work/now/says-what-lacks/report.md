@@ -1,6 +1,6 @@
 # Report: the skill says what a text lacks, and goes for a vanished page by itself
 
-Branch `says-what-lacks`, `dev` merged into it twice, the second time with `numbers-and-tables` and `browser-step` in it. Nothing pushed.
+Branch `says-what-lacks`, `dev` merged into it three times, the second with `numbers-and-tables` and `browser-step` in it. Nothing pushed.
 
 ## What is done
 
@@ -17,6 +17,15 @@ Branch `says-what-lacks`, `dev` merged into it twice, the second time with `numb
 5. **Silent cuts said**: a scan's pages past the third, a ZIP's members not opened and why, an archived document's reader note, the end of a long npm
    README, screens not taken, a page still loading when the browser's time ran out, a page given in parts with the next part's address.
 
+6. **A reader's text is judged by itself** (the lead's added item). The page this machine was given no longer speaks for the copy: the wall's and the sign-in's
+   rules, the title, the share and `page.md` go by the copy where the page given was a wall, an error or another page (`text_html`, `page_html` in
+   `read()`). Two things of that page still count, for without them the reviewer got a false `ok`: a copy that is the same wall in other than listed
+   words is `blocked` (`same_wall()`), and a short copy that is a sign-in form is `login_required` where the site gave this machine a sign-in too
+   (`copy_login()`). Mended beside it: past a wall that the browser opened, the wall's own 404, 401 or 5xx says nothing of the page; the archive is asked once,
+   and at a 404 that is a wall not before the browser; the advice and the first row no longer call a reader's fresh text the archive's copy.
+   Left alone, as right: a paywall known from the page's own data; `not_found` for a server's plain 404 or 410 whatever a reader has; the title and share of
+   a healthy page read with `--force-external`.
+
 No new status, flag, row, signal or service, and no change of README's promises.
 
 ## The five questions, old against new (first answer, live, 2026-12-29 and 30)
@@ -31,12 +40,18 @@ No new status, flag, row, signal or service, and no change of README's promises.
 
 ## How it was checked
 
-- **Suites**: after the merge of `dev` and the last fix, all with 0 failed: `reading` 129, `statuses` 129, `sources` 111, `contract` 309, `formats` 212,
-  `fixes` 230, `security` 123, `images` 56, `props` 85, `browser_live` 50, `mcp_parallel` 30, `mcp_smoke` 44, `channel` 56, `timeouts` 33. ruff and vermin
-  (3.8) are clean. Not run: `environment`, `deadline`, `docreaders`, `office`, `callers`, `sources_live` and the other suites. New checks: 52, most in `tests/reading.py`, each rule with its false alarms.
+- **Suites**, on the last code (1175228, `dev` merged): all with 0 failed: `reading` 142, `statuses` 129, `sources` 134, `contract` 309, `formats` 225,
+  `fixes` 230, `security` 123, `docreaders` 177, `images` 56, `props` 85, `browser_live` 73, `mcp_parallel` 30, `mcp_smoke` 44, `channel` 56, `timeouts` 33. ruff and vermin (3.8) are clean. Not run: `environment`, `deadline`, `office`, `callers`,
+  `sources_live` and the other suites. New checks: 70, most in `tests/reading.py`, each rule with its false alarms.
+- **The added item**: the check in `tests/sources.py` failed first (a whole copy of a few words behind a wall by markup: `blocked`, the wall's title). Then
+  the 91 saved reads with a reader's copy, replayed on the code before and on the last: 9 went from `blocked` to `ok`, no other status changed (80 stayed
+  `ok`, 2 `not_found`). I read the 9 by eye: an adviser's page and a presentation, by two readers each, a golf club's booking page, a look-up tool,
+  a bar member's profile, a court's list of opinions are the pages; one, an offer's "redirecting you" page of 105 words, is a page on the way and no
+  wall. The advice of these 9 changed from "a wall" to the reader's-copy line, and of no other. About 80 titles changed, from "Just a moment..." and the like to
+  the page's own, and the share went from the wall's 1.0 to none on 61. No saved copy is a sign-in form or a wall, so those two rules are shown by stand-ins alone.
 - **Saved pages**: 260 read as files with old and new code (the new at e673186, before the reviews' fixes): the same status, text and advice on
   all. A file has no redirect and no reader, so this shows the text's path alone. The two older rules that the fixes touched (paywall data, not-found
-  words) were then compared on all 1 543 saved pages at the final code: no difference.
+  words) were then compared on all 1 543 saved pages, before the second merge and the added item: no difference.
 - **How often a new line appears** on saved reads: the reader's line on 81 of 90 readers' copies among some 3 100 reads, with a number on 2;
   the next part on 15 of 3 175 `ok` reads, all true; the sign-in rule on 0 of 4 292 read right; a transcript on none of 1 512 corpus pages.
 - **Agents** (Haiku, in the sandbox after its self-test; ten questions; w1 and w3 through a stand-in network with saved copies). The final
@@ -54,20 +69,27 @@ No new status, flag, row, signal or service, and no change of README's promises.
 
   The numbers are small, one to four agents a cell. The first wording failed on w3 (0 of 2): it took "already a member" for a paywall, and the agents
   stopped there; the phrase is gone.
-- **Review**: Opus, high, three rounds by one reviewer. 12 findings, then 5, then 3; all mended but these, with the reviewer's agreement or by my choice:
-  an archived article whose title and `<h1>` are both the home page's is refused; the count of comments is silent where many short lines follow it.
-  The last two mends (how an advice is fitted into 400 characters) were checked by the suite, not by a fourth review.
+- **Review**: Opus, high. Parts 1-5: three rounds, 12, 5 and 3 findings; a fourth on the second merge's seams in `read()`, 4 findings, 3 mended. The added item: another
+  reviewer, four looks (8, 6, 6 and 4 findings), each of the first three finding faults in the mends before it. The mends of the last look only narrow a
+  rule and were checked by that reviewer's 65 cases and the suites, not by a fifth look. Not mended, by my choice:
+  - an archived article whose title and `<h1>` are both the home page's is refused; the count of comments is silent where many short lines follow it;
+  - an address sent to the home page whose answer is a wall by its words alone, with code 200: the archive is asked though the browser then opens the page;
+  - behind a 401, a real short copy with the site's sign-in box in it is `login_required`, as before this work: its words do not tell it from a form;
+  - a wall in no list's words that differs from the wall this machine got is `ok` (it was `blocked`, as every short copy there was).
 
 ## Doubtful
 
-- The second merge of `dev` met `browser-step` in three places of `read()`: the early start of readers and archive, the condition for asking the readers, the
-  archive's step. I joined them by hand (an address that the browser opened goes to nobody; a page sent home asks the archive and no reader); the suites
-  below ran on the result, the reviewer did not see it. Look at these three places when you accept.
+- The added item grew: the rule asked for, taken plainly, let sign-in forms and unlisted walls through as `ok`, and `same_wall()` and `copy_login()` are the
+  answer to that. They are the place to look at when you accept.
 - Replacing a live 200 answer by the archive's copy, when the site sends the address to its own home page: the brief asks for it; a page that moved within
   its site and is sent home by mistake gets an old copy, which the advice says.
 - `advice` is put together in about six places of `read()`, none of which knows the final length. Two of the review's faults came from it. `fitted()`
   mends the lines with an address; one helper that takes the parts by weight would end it. Debt, older than this work.
 - `formats` failed one check in each of two earlier runs under the machine's load (the tables' clock, then the measure of the CPU's cores); the last run is clean.
+- Found and not begun: the readers' step takes a copy only when it is longer than the text at hand, so a short whole copy behind a wordy wall is thrown away
+  and the answer stays `blocked`.
+- Debt, older than this work: a challenge's script in the HTML makes an ordinary page of under 300 words `blocked` with code 200 (`WALL_MARKUP` in `wall_signal()`);
+  the reviewer proved it with a stand-in, how common it is nobody measured.
 
 ## A mistake of mine
 
@@ -76,11 +98,7 @@ The reviewer also read one public video page live beyond its bounds.
 
 ## Questions
 
-1. **May a blocked page's advice name the web archive's address?** Until `browser-step` came w1 was `blocked`, "use another source", while the archive had the page with
-   the very comment; the walls that the browser does not open are still told so. I recommend it, with `--allow-external` given and never for an address with a secret. It touches the idea "a walled page read from the web archive", which
-   is the developer's to decide, so I left it.
-2. **May the read ask a second free reader when the first one's copy came at a wall?** w3's table is in defuddle.md's copy and not in Jina's. It costs a request
-   and up to some seconds on every such page. I would not do it now: the advice covers most of it.
+None open. The archive's address in a blocked page's advice is with the developer through the lead; a second free reader at a wall: not now, by the lead's word.
 
 ## Not built, for the ROADMAP
 
@@ -93,6 +111,7 @@ The reviewer also read one public video page live beyond its bounds.
 ## Lines for `ARCHITECTURE.md`
 
 - One read, step 4: "a redirect to the site's own home page (`home_instead()`) counts as gone".
+- One read, step 7: "a public reader's text is judged by itself: `text_html` and `page_html`, not `html`, for what tells of the text and of its page".
 - Mechanisms, Telling the agent something: "An advice that ends with an address goes through `fitted()`: cut at 400 characters, it would still look like one."
 - Shared things: "`archive_answer()`: the archive's copy in place of a page that is gone, with the reasons to refuse one (`archived_copy_why()`)";
   "`ld_json()`: a page's JSON-LD scripts in one pass"; "`next_part()`: the address of a page's next part, safe to print";
