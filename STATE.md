@@ -22,6 +22,8 @@ by the same rules: read the two together.
 - **Text that a scan's reading loses without a word** (`ocr-reading`, first part): a worker (Opus, high), worktree and branch
   `scan-loss`, by `work/ocr-reading/lost-text/brief.md`. A measurement and a trial: it stops with figures, and goes into `dev` only
   when the developer has seen them and agreed.
+- **A page that its scripts draw, and a read that says `ok` without it** (`dropped-content`, its last point): a worker (Opus, high), worktree and
+  branch `drawn-by-scripts`, by `work/dropped-content/drawn-by-scripts/brief.md`. A measurement and a trial, as the scans'.
 - **`browser-guard`, its second part** (a machine that refuses the browser its sandbox): the developer said yes on 2026-12-31. A worker
   (Opus, xhigh), worktree and branch `browser-start`, which is not pushed before its version is out; the brief is private. It goes
   out as 0.6.1, or with 0.7.0, whichever is ready first.
