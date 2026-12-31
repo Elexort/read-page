@@ -2,11 +2,11 @@
 
 - Written, each with its checks: 1 (archive under `--force-external`), 2 (`blockrule.restore()`), 3 (`pdftables.raised_spans()`,
   and `docreaders.up()` for `measures.2 [Note]`), 4 (the old note goes), 5 (`of_archive()`). The words and the registry's rows too.
-- Not run yet, waiting for the lead's "go on": the suites, the lint of vermin, and the measurements.
-- The measurements' scripts are in the scratch folder, `last-mends/`: `stage_a.py ROOT OUT K N DIR...` (what `restore()` is given,
-  for the saved pages), `stage_b.py ROOT 3c01f4f DATA OUT` (old against new), `pdfs.py ROOT 3c01f4f FILES...` (the lines that change).
-- The figure for mend 2, named beforehand: of the blocks put back (prose, code, table, figure), those whose neighbour before or
-  after in the text is not the one page.md has ("one neighbour wrong"), and beside it "both wrong".
+- Measured. Mend 2 on 1,521 saved pages (1,101 with blocks put back, 3,111 blocks): out of place by one neighbour 744 -> 724, by both
+  136 -> 121; 22 pages change, 18 better, none worse, 4 neither; no block lost or doubled. Mend 3 on 130 PDFs, 1,975 pages: 85 lines
+  change, 84 in NIST's chart of 2018, one in the Bank of Japan's; all right. 787 office and e-book files: no figure is marked otherwise.
+- Reviewed twice (Opus, high); every finding taken but those that may wait: equal blocks repeated in a row (0.7.0), `253 [m]`, a caption
+  with a credit added to it.
+- The suites of the brief are run on the final code; left: the report.
 - To report, not mended: FDA's raised letters after a word ("Na=21669", "Timec"): a rule with a check of its own; `files.raw` cannot name
-  the archive's file in a line or two (`archived_text()` gives no path); `STATE.md` still says that no secret address goes to the archive.
-- Then: the review (`general-purpose`, Opus, high; the brief and `git diff 3c01f4f..`), the report.
+  the archive's file in a line or two (`archived_text()` gives no path).
