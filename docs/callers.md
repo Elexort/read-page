@@ -119,7 +119,7 @@ N is the table's number, where nothing may be missing, then a tenth more, where 
 | Kiro, the CLI and the editor | wants an account or its own key | both |
 | Devin's CLI and desktop (formerly Windsurf) | wants an account | both |
 | Amp | the conversation runs on its server | both |
-| Antigravity, the app | wants an account; the stand measures its CLI | both |
+| Antigravity, the app | wants an account; the stand measures its CLI, and in a shell the app is as its CLI (2026-12-31: 9 790 characters whole, 10 770 cut in the middle) | over MCP |
 | Zed | not tried: a graphical program with its own terminal | both |
 | Cline in VS Code | not tried: its panel is filled in by hand; the stand measures its CLI | both |
 | Claude's desktop chat, LM Studio | no shell; the first wants an account, the second a real model | over MCP |

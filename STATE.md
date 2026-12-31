@@ -28,8 +28,4 @@ by the same rules: read the two together.
 
 ## Waits for the developer's answer
 
-- **Antigravity's app**: two runs of the probe, each in a new conversation (`docs/callers.md`, What a stand-in cannot measure), with
-  9 790 and with 10 770 characters. The answers settle its row there and in `scripts/callers.py`. LM Studio and Claude's chat were
-  not asked for: the skill is not set up in them on this machine.
-- **Machines that refuse the browser its sandbox** (`ROADMAP.md`, browser-guard): whether it goes out by itself, before the rest of
-  the item. What the matter is: `local/open-faults.md`, part E.
+Nothing.
