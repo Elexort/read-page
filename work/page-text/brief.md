@@ -12,6 +12,16 @@ parameters and the bar are in `ROADMAP.md`, `page-text`: whom blind judges choos
 buried in menus; pages where it is unclear what belongs to what. **No rule without the parameter it moves, its value before
 and after; one that does not move it goes out again.**
 
+**What is missing is worse than what is extra** (the developer, 2026-12-31, on the pages where our borders had cut off a piece of
+the article itself): that is a serious fault, and the borders are to be thought over for it. Where a choice cannot be avoided,
+the extra stays; it is still a fault, a slightly smaller one. The aim is all of the useful text first, and nothing beside it.
+- Measured by the stand's `scripts/weigh.py`: F(2), in which a lost word costs two extra ones, and the shares of pages that lose
+  over 20 and over 5 % of the key. On `dev`, the module alone: the trial 87.74, 3.7 and 8.9 %; Firecrawl Local 84.80, 2.1 and
+  5.9 %; the trial with no borders 86.18, 2.2 and 6.2 %; 0.5.5 84.69, 6.7 and 18.5 %. **Aim: at most 2.5 and 7 %, and F(2) no lower than
+  the trial's.** If they cannot be had together, bring three or four points of the trade, and the lead decides.
+- On the 60 pages of the last comparison judges found something of weight missing on 3 of the trial's, 5 of Firecrawl's and 14 of
+  0.5.5's. On new pages the built code is to have fewer than Firecrawl.
+
 ## What there is
 
 `L` is `~/read-page-dev/read-page/local/firecrawl-research` (git-ignored, in the base checkout alone).
@@ -29,8 +39,11 @@ and after; one that does not move it goes out again.**
 
 ## Decided
 
-1. **An extractor only tells where the article begins and ends.** All that stands between stays, made from the page's own
-   HTML by one renderer. No pick among several texts, no putting back of dropped blocks.
+1. **The text is made from the page's own HTML by one renderer; what stands inside the borders stays.** No pick among several
+   texts, no putting back of dropped blocks. **To cut needs proof, to keep does not**: a block leaves because it is known for what
+   it is (a menu, a footer, a contents list, cards of other pages, a form to sign up, what the page cannot show), never because
+   it stands outside the core or because an extractor did not take it. A hint from an extractor may only add. Each block that
+   was left out can be listed with its reason, so that a loss is found by looking.
 2. **One way for everyone, with `--setup` and without**: over a tree of our own on the standard library. The extractors that
    a machine has stay as hints for the borders; without one the borders are found by the words outside links. Whether the
    extractors may leave altogether (1.3 s a read against 3.9 at the same F1, but own content lost on 24 pages against 10) is
@@ -47,9 +60,9 @@ and after; one that does not move it goes out again.**
    named in `SKILL.md` and in the MCP server's words, and guarded against imitation.
 8. A raised figure through `docreaders.up()` and `raised()`; the rule for `^` in `siteapi._flat()` goes then.
 9. `choose()` of the trial is not taken over as it is: the borders are designed anew, few thresholds, each with its figure.
-10. **The borders stay.** The other tool has none: it deletes what it knows by name and keeps the rest. Put into the trial, its way
-    costs 2.28 points of F1 and buries pages in menus; the learned filter it is trying takes out references, captions and
-    authors on the developer's kind of pages.
+10. **The borders stay**, on the terms of 1. The other tool has none: it deletes what it knows by name and keeps the rest. Put
+    into the trial, its way costs 2.28 points of F1 and buries pages in menus; the learned filter it is trying takes out
+    references, captions and authors on the developer's kind of pages.
 
 ## Small rules taken from the pages where the other tool was better
 
@@ -72,9 +85,9 @@ what counts is that the pages named in `L/their-ways/report.md`, part 1, are rea
 Tried and not taken: widening to the end of the section or to siblings of one look (F1 falls); every button's words; no `<aside>` at
 all (a book's side notes and a manual's warnings go); a safety net that starts again without borders.
 
-**Open, to be answered by you with figures**: a page that is mostly cards (a catalogue, a listing). Without borders there a fifth
-fewer pages lose something of weight (3.7 → 3.0 %), 13 get better and 60 dirtier, F1 −0.14. Look at which cards come in, then
-ask blind judges on some thirty such pages; pages that lose something of weight weigh more than clean ones.
+A page that is mostly cards (a catalogue, a listing) loses most today: 26 of the 35 pages of `dev` on which the trial lost over a
+fifth and Firecrawl did not. There the cards are the text; without borders 13 such pages get better and 60 dirtier. Look at which
+cards come in, then ask blind judges on some thirty such pages.
 
 ## Pages that the released version reads wrong, for which this is made
 
@@ -100,6 +113,11 @@ the new way fails on or is late with gets; what `engine` in the answer says (`RE
 engine that gave the text); what you need decided. Then in this order: the tree and the renderer; the borders; the title,
 date and author; comments and threads; hidden text and tables; the rest one by one.
 
+**The plan is accepted** (`plan.md`, 2026-12-31), with these answers: `engine` says `html`, and `html (whole page)` where no borders were
+found; loss first, as above; no old way is kept as a fallback; three new files in `scripts/`, two old ones go; statuses come right
+after the borders. **Stop after step 4** (borders and statuses) with a short report and a frozen commit: the borders are the heart of
+the work, and the lead looks at them before the rest is built on them.
+
 ## Easy to go wrong
 
 - **Pages that got worse in the trial**, each to be read right or named in the report: Uber's article (its h1 is "Introduction":
@@ -123,8 +141,9 @@ Python 3.8, the standard library alone must do. CPU: a read of an ordinary page 
 answers' other lines, the markers and `content.md`'s promise that no line moves stay as they are. Addresses and texts of
 the developer's own reading stay out of git. `dev` moves beside you (0.6.0 goes out from it): merge it often.
 Readers' keys unset in whatever you start; no paid credit.
-**While 0.6.0 is being checked on this machine** (the lead tells when it is out) nothing heavy runs beside it, for its suites
-measure seconds: no whole set of the stand, no pool of processes over more than two or three pages at once.
+**While 0.6.0 is being checked on this machine** its suites measure seconds on the fast cores. Until the lead says that it is out,
+whole sets run on the four slow cores alone (affinity mask F0000) at idle priority, no more than four processes; when the lead
+says that a full pass runs, nothing runs.
 
 ## How it is checked, and the report
 

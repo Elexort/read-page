@@ -32,9 +32,11 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   without `--setup` a page comes today as a tag stripper's text (F1 69.1 on WCXB's practice pages; 0.5.5 with everything
   80.7), by the new way over a tree of our own 83.4 (with everything 83.5). The pages where the other tool's text was chosen
   (36, ten mended since) are taken apart: it has no better algorithm, it mostly cuts less; seven small rules are taken from
-  it, two pages were drawn by scripts alone (`dropped-content`). **With a worker** (Opus, xhigh; worktree and branch
-  `page-text`, brief and state in `work/page-text/`), first a plan for the lead; nothing heavy until 0.6.0 is out. Reports
-  and figures: the developer's `local/`.
+  it, two pages were drawn by scripts alone (`dropped-content`). **The developer's word of 2026-12-31 on that study**: a piece
+  cut out of the article itself is a serious fault, the borders are to be thought over; where a choice cannot be avoided,
+  the extra stays, a slightly smaller fault. **With a worker** (Opus, xhigh; worktree and branch `page-text`, brief, plan and
+  state in `work/page-text/`): its plan is accepted with that weight; it builds up to the borders and statuses (step 4), then
+  stops for the lead's look. Until 0.6.0 is out it keeps to the four slow cores. Reports and figures: the developer's `local/`.
 - **Mended by the lead beside them on 2026-12-30** (482eecf; reviewed twice, ten suites on the final code, none failed): the
   signs of a wall. How a status is decided: `docs/statuses.md`.
 - **CI on 8d88ae2, the last pushed commit, is red by two faults of the checks**, mended on `dev` and not pushed: a check of
@@ -54,9 +56,9 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
    `tools/ci_sealed/`, `--setup` from nothing, the bench, the stress round, the stand of `docs/callers.md` anew. The
    browser's step is timed on a quiet machine: a page that needs the browser takes 0.09 s more than before `browser-step`
    (40 pages twice, 1.92 and 2.02 s).
-2. **`page-text`**: the plan of its worker is read and answered, then the building goes on. The built code is asked the bar's
-   question anew, on pages nobody has read, and with it whether the extractors are still needed at all: without them a read
-   takes a third of the time (1.3 s against 3.9) for the same F1.
+2. **`page-text`**: at its stop after step 4 the lead looks at the borders: what is left out and why, blind judges on
+   practice pages. The built code is asked the bar's question anew, on pages nobody has read, and with it whether the
+   extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
 3. **`docs/sites.md` gets a table of the pages where read-page is clearly better than every single tool, and of those where
    one is ahead of it** (the developer's wish of 2026-12-31), from the comparison of 2026-12-28 and the study of the other
    tool's better pages, our side read anew once `walled-pages` is merged.

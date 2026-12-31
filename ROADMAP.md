@@ -30,6 +30,10 @@ beforehand, and one that does not move its parameter is taken out again.
   ends, and everything between the two stays, made from the page's own HTML by one renderer, in the place of a pick among
   several texts and of putting dropped blocks back. It holds on the standard library alone too (a tree of our own; the
   borders by the words outside links), so one way can serve everyone. The reports and the figures: the developer's notes.
+- **What is missing is worse than what is extra** (the developer, 2026-12-31): a piece cut out of the article itself is a serious
+  fault; where a choice cannot be avoided, the extra stays, and is still a fault. On the 60 pages of the last comparison
+  something of weight was missing on 3 of the trial's, 5 of Firecrawl's, 14 of 0.5.5's. So the borders are built anew: a block
+  is cut only when it is known for what it is.
 - **The bar**, set before the trial's result was known: on 60 pages that no trial has seen, blind judges, who may say
   "equal", choose our text no less often than Firecrawl Local's, and no more of ours have lost something of weight;
   on an outside benchmark with ready answers (WCXB) ours is no lower. Asked twice: of the trial, and of the built code
@@ -444,6 +448,12 @@ is. Five defects: an archive copy's engine name, a block that ends on a title, f
 in a heading, the outline of a very long text with two or three headings, which names those alone and not where each piece
 starts (`answer._outline()`). Judged by their pages reading as `docs/sites.md` says, and by `tests/contract.py`. The
 defects: `work/answer-and-continuation/defects.md`.
+- **A table and the portions of an answer** (the developer, 2026-12-31: a table that fits a portion is not cut). Counted on 1,541
+  saved pages, each read to its end: of 465 tables that fit a portion of the default size 4 are cut, of 473 in Claude Code's size
+  3: they begin early in a portion that the outline shares. Mend: `window()` steps back before such a table too, while the
+  portion keeps a quarter. A table longer than a portion (10 and 2 of 475; more in spreadsheets) is cut between rows, and the
+  next answer, or one that a quote or the outline leads into its middle, has no names of its columns: one line above the text
+  says them.
 
 ## unnamed-charsets
 
