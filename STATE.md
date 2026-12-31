@@ -20,9 +20,13 @@ by the same rules: read the two together.
 - **Text that a scan's reading loses without a word** (`ocr-reading`, first part): a worker (Opus, high), worktree and branch
   `scan-loss`, by `work/ocr-reading/lost-text/brief.md`. A measurement and a trial: it stops with figures, and goes into `dev` only
   when the developer has seen them and agreed.
+- **`browser-guard`, its second part** (a machine that refuses the browser its sandbox): the developer said yes on 2026-12-31. A worker
+  (Opus, xhigh), worktree and branch `browser-start`, which is not pushed before its version is out; the brief is private. It goes
+  out as 0.6.1, or with 0.7.0, whichever is ready first.
 
 ## Owed to the developer
 
+- The words that an agent or a user will read of that part, before its version goes out.
 - For 0.7.0, on the built code: 60 pages nobody has read before two blind judges, the held-out halves of the practice sets
   once, and whether the extractors are still needed. Promised: «Проверю на готовом коде и принесу цифры».
 
