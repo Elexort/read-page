@@ -16,8 +16,8 @@ by the same rules: read the two together.
 - **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state in its `work/page-text/`.
   The new way is built and in review. Left: what the reviewers find, the merge of `dev`, a report; there it stops for the
   lead: what is left out of a page and why, blind judges on practice pages, whether the extractors go.
-- **The table of where read-page is ahead and where behind** (the developer's wish of 2026-12-31): a worker on Sonnet, by
-  `work/site-registry/ahead-and-behind/brief.md`.
+- **The tables of where read-page is ahead and where behind** (the developer's wish of 2026-12-31): a worker on Sonnet, worktree
+  and branch `ahead-and-behind`, by `work/site-registry/ahead-and-behind/brief.md`.
 
 ## Owed to the developer
 
@@ -26,5 +26,8 @@ by the same rules: read the two together.
 
 ## Waits for the developer's answer
 
-- The line of `docs/callers.md` to paste into the programs that need a hand (Antigravity's app, LM Studio, Claude's desktop chat): asked
-  when 0.6.0 came out; what they answer goes into the table there.
+- **Antigravity's app**: two runs of the probe, each in a new conversation (`docs/callers.md`, What a stand-in cannot measure), with
+  9 790 and with 10 770 characters. The answers settle its row there and in `scripts/callers.py`. LM Studio and Claude's chat were
+  not asked for: the skill is not set up in them on this machine.
+- **Machines that refuse the browser its sandbox** (`ROADMAP.md`, browser-guard): whether it goes out by itself, before the rest of
+  the item. What the matter is: `local/open-faults.md`, part E.
