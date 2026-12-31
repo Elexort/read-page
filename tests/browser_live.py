@@ -848,13 +848,26 @@ class Site(http.server.BaseHTTPRequestHandler):
         pass
 
 
+def walls(pid):
+    """What stands around a process on Linux, as anyone may ask: (how many namespaces of processes it is in, one within
+    another; whether its system calls are filtered). Its other namespaces are told to root alone."""
+    try:
+        with open("/proc/%d/status" % pid, encoding="utf-8", errors="replace") as fh:
+            said = dict(ln.split(":", 1) for ln in fh if ":" in ln)
+        return len(said["NSpid"].split()), said["Seccomp"].strip() == "2"
+    except (OSError, KeyError):
+        return 0, False
+
+
 def processes():
-    """[(pid, parent, command line)] of this machine, the program's name where a process tells nobody its line. Windows is
-    asked itself: PowerShell's list of 370 processes took 5 s, and on GitHub's Windows on ARM longer than the browser waits."""
+    """[(pid, parent, command line, its walls on Linux)] of this machine, the program's name where a process tells nobody
+    its line. Windows is asked itself: PowerShell's list of 370 processes took 5 s, and on GitHub's Windows on ARM longer
+    than the browser waits."""
     if os.name != "nt":
         out = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True, timeout=60).stdout
         rows = (x.split(None, 2) for x in out.decode("utf-8", "replace").splitlines())
-        return [(int(x[0]), int(x[1]), x[2]) for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
+        return [(int(x[0]), int(x[1]), x[2], walls(int(x[0])) if sys.platform.startswith("linux") else None)
+                for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
     import ctypes
     from ctypes import wintypes as w
 
@@ -883,25 +896,30 @@ def processes():
     e.size = ctypes.sizeof(e)
     more = k32.Process32FirstW(snap, ctypes.byref(e))
     while more:
-        rows.append((e.pid, e.parent, line(e.pid) or e.exe))
+        rows.append((e.pid, e.parent, line(e.pid) or e.exe, None))
         more = k32.Process32NextW(snap, ctypes.byref(e))
     k32.CloseHandle(snap)
     return rows
 
 
 def sandbox_here():
-    """Whether this machine lets the browser start in its sandbox, asked of Playwright alone: not as root on Linux, nor on
-    an Ubuntu since 23.10, whose AppArmor keeps it from every browser but the installed ones (GitHub's is one)."""
+    """How this machine lets the browser start in its sandbox, asked of Playwright alone: "by itself"; by an installed
+    browser's helper, whose path it is, as on an Ubuntu since 23.10, whose AppArmor keeps it from every browser but the
+    installed ones (GitHub's is one); or not at all (""), as root on Linux."""
     ask = ("from playwright.sync_api import sync_playwright\nwith sync_playwright() as pw:\n"
            "    browser = pw.chromium.launch(chromium_sandbox=True)\n    browser.new_page()\n    browser.close()\n")
-    return subprocess.run([sys.executable, "-c", ask], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          timeout=90).returncode == 0
+    for helper in [""] + [p for p in mod.ownenv.SANDBOX_HELPERS if os.path.exists(p)]:
+        env = dict(os.environ, **{"CHROME_DEVEL_SANDBOX": helper} if helper else {})
+        if subprocess.run([sys.executable, "-c", ask], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+                          timeout=90).returncode == 0:
+            return helper or "by itself"
+    return ""
 
 
 def under(rows, pid):
-    """The command lines of what a process started, and what that started."""
+    """What a process started, and what that started, as rows of processes()."""
     own = [r for r in rows if r[1] == pid and r[0] != pid]
-    return [r[2] for r in own] + [c for r in own for c in under([x for x in rows if x not in own], r[0])]
+    return own + [c for r in own for c in under([x for x in rows if x not in own], r[0])]
 
 
 site = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Site)
@@ -1007,12 +1025,18 @@ for flags in (("--alternate",), ("--screenshots", "1")):
     check("... and it does not hide that a program drives it", said.get("webdriver") is True, str(said.get("webdriver")))
 
 mw = read("/hang")
-drawn = [c for rows in Site.held for c in under(rows, os.getpid()) if "--type=renderer" in c]
-free = ["--no-sandbox" in c for c in drawn]
+drawn = [r for rows in Site.held for r in under(rows, os.getpid()) if "--type=renderer" in r[2]]
+free = ["--no-sandbox" in r[2] for r in drawn]
 kept = sandbox_here()
-check("the pages' processes run in the browser's sandbox%s" % ("" if kept else " (this machine refuses it: without)"),
+check("the pages' processes run in the browser's sandbox (%s)" % (kept or "this machine refuses it: without"),
       drawn and (not any(free) if kept else all(free)), "%d of %s; %s" % (
-          len(drawn), [len(under(rows, os.getpid())) for rows in Site.held], (drawn or [""])[0][:160]))
+          len(drawn), [len(under(rows, os.getpid())) for rows in Site.held], ((drawn or [("", "", "")])[0][2])[:160]))
+if sys.platform.startswith("linux"):
+    # a command line is only what was asked for. A page's spare process, just begun, may have no filter yet
+    mine = walls(os.getpid())[0]
+    check("... %s, by what the system says of them" % ("walled off" if kept else "not walled off"), drawn and (
+        all(r[3][0] > mine for r in drawn) and any(r[3][1] for r in drawn) if kept else
+        all(r[3] == (mine, False) for r in drawn)), "%d; %s" % (mine, [r[3] for r in drawn]))
 site.shutdown()
 
 srv.shutdown()

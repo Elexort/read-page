@@ -36,6 +36,16 @@ wheel for every OS, CPU and Python, and wait for the project's releases with the
 under its Python: by `exec` on POSIX once that Python has been seen to start, else as a child, which on Windows is
 inside a job of the read's own.
 
+## The browser's sandbox in the report
+
+Where the system says that it keeps the sandbox from our browser (`docs/fetching.md`, The browser), `sandbox_told()` starts
+the browser on an empty page to see, and the report, which `--setup` ends with, has a line on it. Where it is off, the
+report tells the user's two ways: an installed Chrome, or an AppArmor profile for our browser (`ownenv.sandbox_profile()`).
+- They are the user's to decide on and to do, and the text says so to the agent. It names neither the switch that takes the
+  restriction off for the whole machine nor the browser's own that leaves the sandbox out: an agent does what it reads.
+- The profile lies in the user's `/etc` under one name for good, `read-page-browser`: under another name an older
+  one would stay beside it. Its path leaves the version open.
+
 ## Pins, and how one moves
 
 Every version `--setup` installs is pinned, yt-dlp's apart, and a pin moves only after the suites ran green with it.
@@ -59,6 +69,9 @@ What a moved pin can change beside itself:
   `references/documents.md` (the language packs), `ownenv._size_note()` with `SIZE_ROUND` below it, and
   `ownenv.ocr_here()`. The MCP server takes `SIZE_ROUND`, and `tests/contract.py` holds SKILL.md to it. CI's real
   install asserts the floors.
+- Playwright: the folders its browsers lie in. The user's AppArmor profile names them by a pattern
+  (`ownenv.sandbox_profile()`: `chromium*/*/`, a program `chrome` or `chrome-headless-shell`), and a browser that moved out
+  of it loses its sandbox on Ubuntu.
 - The Node that runs defuddle and yt-dlp's JavaScript is the one in Playwright's wheel, which lags nodejs.org's: a Node
   security release comes with a move of the Playwright pin. Where that is months late, the way back is nodejs.org's Node
   (`NODE_VERSION`), today the fallback in `Work.node()`.

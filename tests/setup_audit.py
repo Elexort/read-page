@@ -16,6 +16,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 import time
 
@@ -246,6 +247,49 @@ no_short = dict(broken_ocr, ocr_error="does not start: its language data is in C
                                       "a folder whose name has characters outside ASCII that OCR cannot open")
 check("... with the fix that works for a path outside ASCII: READ_PAGE_HOME on an ASCII folder",
       "READ_PAGE_HOME" in json.dumps(gaps_for(mod, no_short, {"no_text_layer": True})[2]), "")
+
+# ---------------------------------------------------------------- the browser's sandbox (tests/browser_start.py: how a read starts it)
+ours = dict(full, browsers=[{"name": "playwright-shell", "kind": "path", "channel": None, "path":
+                             "/home/ann/a b/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"}])
+
+
+def told(said, way, helper=""):
+    """The report on a machine where the system says this of user namespaces, and the browser starts by this way first."""
+    saved = mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here
+    asked = []
+    mod.ownenv.userns_refused, mod.ownenv.sandbox_helper = (lambda: said), (lambda exe: helper)
+    mod.chrome_prints = lambda b, w, *a: asked.append(w[0]) or (0, b"<html></html>" if w[0] == way else b"", b"")
+    mod.no_sandbox_here = lambda: False
+    try:
+        return mod.setup_report(ours), asked
+    finally:
+        mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here = saved
+
+
+said, asked = told("", "own")
+check("the browser's sandbox: no word of it, and no start of the browser, where the system refuses nothing",
+      "sandbox" not in said and not asked and "Nothing is missing" in said, str(asked))
+for what, said, on in (("a helper's", told("apparmor", "helper", "/opt/google/chrome/chrome-sandbox")[0],
+                        "sandbox   : on, by the helper of an installed browser: /opt/google/chrome/chrome-sandbox\n"),
+                       ("by a profile that the user gave", told("apparmor", "own")[0], "sandbox   : on\n")):
+    check("... it is on, %s: one line" % what, on in said and said.count("sandbox") == on.count("sandbox")
+          and "Nothing is missing" in said, [x for x in said.splitlines() if "sandbox" in x][:2])
+off, asked = told("apparmor", "bare")
+words = " ".join(off.split())
+check("... it is off: the report says why, what it means, both ways, and that they are the user's to do",
+      asked == ["own", "bare"] and "sandbox : off" in words and "only to programs that have an AppArmor profile" in words
+      and "google.com/chrome" in words and "ask them, run nothing of it yourself" in words and "Nothing is missing" not in off
+      and "Ask the user before running any line above" in off, str(asked))
+check("... the profile is for the folder of the browser alone, whatever its version",
+      'browsers/chromium*/*/{chrome,chrome-headless-shell}" flags=(unconfined)' in off and "1260" not in off
+      and off.count("sudo tee /etc/apparmor.d/read-page-browser") == 1
+      and "apparmor_parser -R /etc/apparmor.d/read-page-browser && sudo rm /etc/apparmor.d/read-page-browser" in off,
+      [x for x in off.splitlines() if "tee" in x])
+off_all = told("off", "bare")[0]
+check("... where no program may have namespaces a profile would not help, and is not named",
+      "sandbox   : off" in off_all and "google.com/chrome" in off_all and "profile" not in off_all, "")
+check("... no way to take a guard down is named: neither the browser's switch nor the system's",
+      not re.search(r"(?i)no-sandbox|apparmor_restrict|unprivileged|sysctl|/proc/", off + off_all), "")
 
 # ---------------------------------------------------------------- no dead detection
 covered = {n for n, _g, _f, _x in rows_full}
