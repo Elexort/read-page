@@ -11,13 +11,12 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 - **What gets an item**: what is plainly worse here than elsewhere is found by comparison, proved by a measurement, agreed with the
   developer and then mended. No change is begun before its parameter, today's value and its aim are named (the
   developer, 2026-12-29).
-- **The versions**, named here alone. **0.5.5** is out (2026-12-28). **0.6.0** is next, on the developer's word of 2026-12-31:
-  what is ready on `dev`, with a way on for a page that does not open. **0.7.0** is `page-text`, begun
-  at once beside it. What was planned for 0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
-  `pick-rule-and-small-fixes`, with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on
-  when they take it up and answer what its items mark as open with them. The six items from `main-text-choice` to
-  `arxiv-html-pass` are the other defects of extraction, each change measured on the saved pages (`tools/measure.py`)
-  before it is adopted: `page-text` is expected to settle a part of them, and when it reports they are gone through anew.
+- **The versions**, named here alone. **0.6.0** is out (2026-12-31). **0.7.0** is `page-text`, at work. What was planned for
+  0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and `pick-rule-and-small-fixes`,
+  with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on when they take it up and answer
+  what its items mark as open with them. The six items from `main-text-choice` to `arxiv-html-pass` are the other defects
+  of extraction, each change measured on the saved pages (`tools/measure.py`) before it is adopted: `page-text` is expected
+  to settle a part of them, and when it reports they are gone through anew.
 - **A page named as evidence** is a row of `docs/sites.md`, with what a read of it must give, unless it is called a
   saved page. **The block rule** puts back the paragraphs an extractor missed (`docs/extraction.md`). **A pin** fixes
   a version for release (`docs/release.md`).
@@ -53,7 +52,7 @@ One answer holds as much as the program that called the skill passes on to its m
 merged, the report is `work/caller-size/report.md`. An unknown program keeps the old size and is told of `--chars`; no way of
 its own for it, neither a measured size kept nor a name given by the agent (the developer, 2026-12-29). Left:
 - The programs that no run has measured, for they want a login or a hand: a line to paste into each, `docs/callers.md`;
-  asked of the developer once 0.6.0 is out.
+  asked of the developer on 2026-12-31, when 0.6.0 came out.
 - Idea: the same table holds the programs' time limits too.
 
 ## office-fidelity
