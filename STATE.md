@@ -13,12 +13,11 @@ by the same rules: read the two together.
 
 ## In progress
 
-- **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state, report, review in its
-  `work/page-text/`. Steps 1 to 4 of the plan (tree, renderer, borders, statuses) are built, reviewed and accepted (88ce3ee). It now mends
-  rows 1 to 4, 9 and 11 of the report's "Found and not mended" (5 if it stays small), then builds steps 5 to 9: title, author and date;
-  comments and threads with names; hidden text and tables; small rules; pages of cards. Then one closing round of reviews and
-  checks, and a frozen commit. The final before blind judges is the lead's, once, on that commit. The other rows of that list go into
-  this plan's items. Decided by the lead, to be told to the developer: `--alternate` now means the whole page with nothing left out.
+- **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state, report, review in its `work/page-text/`. All nine
+  steps of the plan are built (531591f). Its own blind judges on 51 practice pages read live: ours better 29, Firecrawl Local 11, equal 11. Now its closing round: reviews
+  and checks over the whole, the merge of 0.6.1, a frozen commit. The final before blind judges is the lead's, once, on that commit. The rows of its report's "Found and
+  not mended" that stay go into this plan's items. To be told to the developer: `--alternate` now means the whole page with nothing left out (decided by the lead); a site
+  that answers with a machine's Markdown of the whole page is asked for its HTML instead (built beyond the brief: `fetch_as_html()`; on 64 such pages F1 60.0 -> 71.2).
 - **Text that a scan's reading loses without a word** (`ocr-reading`, first part): measured and tried, 2027-01-01; branch `scan-loss` (1187a8d),
   report in its `work/ocr-reading/lost-text/`. Waits for the developer's word (below). On a yes the same worker makes a module of its some 400 lines of
   `readpage.py` (decided by the lead: `scripts/ocrleft.py`), has its last two mends (Georgian; a vertical page cut by the clock) reviewed, and it goes
@@ -30,7 +29,7 @@ by the same rules: read the two together.
   (`scripts/undrawn.py`); a text that is only the site's notice that it needs JavaScript is `empty`, as a shell is today.
 - **`browser-guard`, its second part** (a machine that refuses the browser its sandbox): built, reviewed and accepted by the lead on 2027-01-01, on the
   branch `browser-start`, which is not pushed before its version is out. It goes out first, as 0.6.1, when the developer has seen its words and said
-  so. What is left: the merge into `dev`, which from then on stays local; the pin with its checks (`docs/release.md`); macOS has not seen it.
+  so. The candidate is built (branch `rc-0.6.1`, local alone); its passes on Windows and Linux and the bench are green, GitHub's Macs are left. The steps of the release: `local/state.md`.
 
 ## Owed to the developer
 
