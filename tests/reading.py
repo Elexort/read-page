@@ -407,6 +407,18 @@ try:
                     "the live page did not open: the site refused this machine (HTTP %s)" % path[-3:]):
                 bad.append("%s: %s | %s" % (path, m.get("status"), m.get("advice")))
         check("... a wall with the code 404 or 503 is a wall too: the same is refused, and the advice names it", not bad, "; ".join(bad))
+        bad = []
+        for path in ("/wall-404", "/wall-503", "/wall-403"):
+            g, m, text = walled(OLD, ("# The post\n\nREADER-LIVE " + EN, "reader:jina", 200, ""), path=path)
+            if m.get("status") != "ok" or "READER-LIVE" not in text:
+                bad.append("%s: %s, %r" % (path, m.get("status"), text[:60]))
+        check("... and a reader's live page goes before the copy at each of them", not bad, "; ".join(bad))
+        g, m, text = walled(OLD, ("# Page not found\n\nThe page you asked for is not here any more. Try the search.", "reader:jina", 200, ""))
+        check("... a page that a reader, let in, found gone is said to be gone", "ARTICLE-OF-OLD" in text
+              and (m.get("advice") or "").startswith("the live page says it is not there"), m.get("advice"))
+        g, m, text = walled(page("The post", "OLD " + EN[:500]), path="/wall-404", browser=page("The post", "LIVE-WHOLE " + EN + EN), code=None)
+        check("... a page drawn whole by a browser that tells no code stays, for a shorter copy", "LIVE-WHOLE" in text, "%s | %r" % (
+            m.get("status"), text[:60]))
         hs.routes["/own"] = (403, H, page("The post", "LIVE-WHOLE " + EN + EN).encode())
         bad = []
         for what, copy, want in (("a scrap", page("The post", "OLD " + EN[:500]), "LIVE-WHOLE"), ("a longer one", page("The post", ART * 3), "ARTICLE-OF-OLD")):
@@ -483,6 +495,10 @@ try:
               "title, none in 5 s), and a file's address and a route have one form", not bad, "; ".join(bad))
         got = g.fetch_other_form(hs.url("/case/x"), g.fetch_http(hs.url("/case/x")))
         check("... the page under a language's path or in other letters' case is the same", got[1] == hs.url("/case/x/"), str(got[1]))
+        same = {("/x/", "/box"): 0, ("/_/", "/a"): 0, ("/item/?id=5", "/list/item"): 0, ("/news/", "/news/today"): 0,
+                ("/a/b/", "/en/A/b"): 1, ("/p/?id=5", "/p?id=5&l=1"): 1}
+        wrong = [str(k) for k, v in same.items() if g._same_path(*(hs.url(x) for x in k)) != bool(v)]
+        check("... parts of a path are compared, not letters", not wrong, ", ".join(wrong))
         g, m, text = walled(OLD, path="/lost/")
         check("... then the archive is asked for the address that was asked", "ARTICLE-OF-OLD" in text and not (m.get("signals") or {}).get(
             "other_form") and str((m.get("archive") or {}).get("url")).endswith(hs.url("/lost/")), str(m.get("archive")))
@@ -514,6 +530,12 @@ try:
         wrong = ["%s: %s" % (k, g.comments_left(h, g.crude_text(h))) for k, (h, want) in full.items()
                  if g.comments_left(h, g.crude_text(h)) != want]
         check("a discussion's page that holds a part of the comments it counts is told by its own count and marks", not wrong, "; ".join(wrong))
+        g.fragment_advice = lambda *a, **k: "f" * 369
+        hs.routes["/thread-part"] = (200, H, full["a forum's page, the first of many"][0].replace("</article>", "</article><nav><ul>" + "".join(
+            "<li><a href='/t/%d'>Another thread number %d of this board</a></li>" % (k, k) for k in range(400)) + "</ul></nav>").encode())
+        m, text = inproc(g, [hs.url("/thread-part")])
+        check("... before an older advice too long for both", (m.get("advice") or "").startswith("the page counts 275 comments")
+              and "fff" in m["advice"], m.get("advice"))
         check("... not where the text lost them", g.comments_left(full["a forum's page, the first of many"][0], EN) is None, "")
         hs.routes["/thread"] = (200, H, full["a forum's page, the first of many"][0].encode())
         hs.routes["/thread-all"] = (200, H, full["all are there"][0].encode())

@@ -3203,10 +3203,13 @@ def other_form(url, f):
 
 
 def _same_path(url, final):
-    """Whether `final` is still the page `url` names: its path ends with the letters and digits of that one. PyPI sends
-    /project/flask/ on to /project/Flask/, another site to /en/...; a list or a section's front page is another page."""
-    asked, came = ("".join(re.findall(r"[^\W_]+", fold(urllib.parse.unquote(urllib.parse.urlsplit(x).path)))) for x in (url, final))
-    return came.endswith(asked)
+    """Whether `final` is still the page `url` names: its path ends with the parts of that one, by their letters and
+    digits. PyPI sends /project/flask/ on to /project/Flask/, another site to /en/...; a list or a section's front page is
+    another page, and so is one that lost the query."""
+    asked, came = (urllib.parse.urlsplit(x) for x in (url, final))
+    parts, there = ([p for p in ("".join(re.findall(r"[^\W_]+", fold(x))) for x in urllib.parse.unquote(u.path).split("/")) if p]
+                    for u in (asked, came))
+    return bool(parts) and there[-len(parts):] == parts and bool(came.query or not asked.query)
 
 
 def fetch_other_form(url, f, workdir=None):
@@ -14036,8 +14039,8 @@ def read(args):
     # in a row. Only on signals that make sure they are used: a dead host or a 5xx (readers and
     # the archive), a 404 (the archive; a reader then only confirms, and only with --refresh), a redirect to the site's
     # home page (the archive: the page is as gone as one behind a 404, and a reader would be sent home too),
-    # --force-external (readers), a wall that no browser will be tried at (readers, but not for a 404: the archive has
-    # its turn first, and ordinary pages carry a challenge's script): at any other they wait for it (readers_wait)
+    # --force-external (readers), a wall, of any code, that no browser will be tried at (readers): at any other they wait
+    # for it (readers_wait)
     early, leave = {}, 0.0
     went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and home_instead(url, f["final"])
                      and not consent_gate(url, f["final"]))
@@ -14049,9 +14052,9 @@ def read(args):
         # under the flag the readers run already, and the archive alone waits for the browser
         leave = readers_turn() if waits or browser_first and (gone_or_wall or (f["status"] or 0) >= 500) else 0.0
         down = network_fail or (f["status"] or 0) >= 500 and not browser_first
-        if down or walled and not waits and not gone_or_wall or args.force_external:
+        if down or walled and not waits or args.force_external:
             early["readers"] = Background(external_read, page_url, c, args.refresh)
-        if (down or gone_or_wall and not browser_first or went_home and not walled) and not (walled and secret_why):
+        if (down or gone_or_wall or went_home) and not walled:       # at a wall: once may_archive is known
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -14658,11 +14661,17 @@ def read(args):
                      if source_code in (200, None) else "")
         went_home = bool(browser_landed and home_instead(url, browser_landed) and not consent_gate(url, browser_landed))
     passed = opened and source == "browser"            # the browser's page is past HTTP's wall: its code counts, not the wall's
-    gone_code = (f["status"] if f["status"] in (404, 410) and not passed else source_code if source_code in (404, 410)
-                 else None)
+    # A wall that nobody passed is no word of the page, whatever its code. A page that the browser itself found gone is
+    # behind none: its own code says so, not the server's in place of one (Chrome's --dump-dom tells no code)
+    refused_here = bool(source == "http" and (blocked_http or browser_refused and words_of(text) < WALL_TIERS_WORDS)
+                        or source == "browser" and not passed and (
+                            browser_walled or code_status(source_code) == "blocked"
+                            or blocked_http and (source_code not in (404, 410) or code_from == "http")))
+    gone_code = (None if refused_here else f["status"] if f["status"] in (404, 410) and not passed
+                 else source_code if source_code in (404, 410) else None)
     if gone_code or soft_mark:
         manifest["signals"]["soft_404"] = True
-    elif passed:
+    elif passed or refused_here:
         manifest["signals"].pop("soft_404", None)      # the wall's code said it, and the page behind it does not
     gone_here = bool(gone_code or soft_mark or went_home)       # what this machine has is no page: before a reader is asked
 
@@ -14670,26 +14679,22 @@ def read(args):
     # Decided once, for every way to it below. At a wall it is asked beside the readers: nobody but they may still open
     # the page, and they often do not (of 42 walled addresses HTTP and the browser read 16, the readers 12 more, the
     # archive 5 of the 14 left, 2026-12-31). Not there for a page that asks for a sign-in or says it is paywalled, nor for
-    # an address that may carry a secret, --force-external or not. A page that the browser found gone is behind no wall
-    refused_here = bool(source == "http" and (blocked_http or browser_refused and words_of(text) < WALL_TIERS_WORDS)
-                        or source == "browser" and not passed and (browser_walled or code_status(source_code) == "blocked"
-                                                                   or blocked_http and source_code not in (404, 410)))
+    # an address that may carry a secret, --force-external or not
     may_archive = bool(external_allowed and not (refused_here and (
         secret_why or asks_signin(f, url, html, text, source_code, wall_http) or paywall_signal(html))))
     # the text here where only its code says that it is a wall's: "" for a wall known by its words or markup
     own_text = "" if refused_here and (browser_walled if source == "browser" else wall_http) else text
-    if (soft_mark or refused_here and not gone_code) and may_archive and "archive" not in early:
+    if (soft_mark or refused_here) and may_archive and "archive" not in early:
         early["archive"] = Background(archived_text, url, c, workdir)      # beside the readers, which are asked first
 
     # ---------------------------------------------------------------- archive first for dead pages
     # a 404 is not a wall: the archived copy is free and usually right, a reader would cost a credit
-    at_wall_copy = False                   # the archive's copy is the text because nobody opened the page
+    at_wall_copy = False                   # the archive's copy is the text because nobody opened the page: for the advice
     archive_said = ""                      # what the archive had in place of a copy: asked once a read, it may take 20 s
     if may_archive and (gone_code or went_home and (source == "browser" or not blocked_http)):
         took, archive_said = archive_answer(
             url, c, workdir, early, manifest, own_text, "the live page answered %s" % gone_code if gone_code
             else "the live address goes to the site's home page", None if gone_code else (text, html), wall=refused_here)
-        at_wall_copy = bool(took and refused_here)
         if took:
             text, engine, page_text, html, visible, visible_words = took
             drawn_doc = False                  # the signal is the live page's drawing
@@ -14707,10 +14712,6 @@ def read(args):
     want_external = external_allowed and (
         (server_down or blocked_http or (len(text) < 400 and not went_home)) and not opened or
         gone_code or soft_mark or args.force_external)
-    if want_external and server_down and not opened and "archive" not in early and "readers" not in early \
-            and may_archive and not archive_said and not manifest.get("archive"):
-        # a 5xx that was a wall: its readers and the archive waited for the browser
-        early["archive"] = Background(archived_text, url, c, workdir)
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
                                  else external_read(page_url, c, refresh=args.refresh))
@@ -14766,10 +14767,10 @@ def read(args):
         soft_mark = soft_404_marker(*text_page(text), words=words_of(text))     # the page behind a wall is gone
     if may_archive and not archive_said and not manifest.get("archive") and (soft_mark or still_down):
         took, archive_said = archive_answer(
-            url, c, workdir, early, manifest, "" if still_down else own_text,
+            url, c, workdir, early, manifest, "" if still_down and not refused_here else own_text,
             "the live page says it is not there" if soft_mark else "the live page answered %s" % (f["status"] or "nothing"),
             wall=refused_here)
-        at_wall_copy = bool(took and refused_here)
+        at_wall_copy = bool(took and refused_here and not soft_mark)        # (a reader was let in, and found it gone)
         if took:
             text, engine, page_text, html, visible, visible_words = took
             drawn_doc = False
@@ -15064,7 +15065,7 @@ def read(args):
     # ---------------------------------------------------------------- login
     state, why = (copy_login(judged, not passed and bool(wall_http or signin_given(f, url, html))) if source == "reader" else
                   login_state(html, judged, source_code, browser_landed, url) if passed else
-                  login_state(html, judged, 200, "", "") if at_wall_copy else
+                  login_state(html, judged, 200, "", "") if source == "archive" and refused_here else
                   login_state(html, judged, 0 if robots else f["status"], f["final"], url))
     if signin_why and source == "reader":
         state, why = "medium", "the public reader was sent to the site's sign-in page (%s)" % signin_why
@@ -15120,7 +15121,7 @@ def read(args):
         why = why or "HTTP %s" % source_code
     elif manifest["signals"]["blocked"]:
         manifest["status"] = "blocked"
-    elif (f["status"] in (404, 410) and not manifest.get("archive") and not passed) \
+    elif (f["status"] in (404, 410) and not manifest.get("archive") and not passed and not refused_here) \
             or by_code == "not_found":
         # a real 404 is a 404 whatever the size of its error page: python.org answers with a
         # 3 200-character navigation frame, and the listing fallback happily extracted it.
@@ -15161,7 +15162,7 @@ def read(args):
         "error": error_why or "the host did not answer",
         "login_required": "a login was detected: " + (why or "account wall"),
         "blocked": wall_why or "HTTP %s from the %s" % (source_code, SOURCE_NAMES.get(code_from or source, source)),
-        "not_found": ("HTTP %s" % gone_code) if gone_code
+        "not_found": ("HTTP %s" % (gone_code or source_code)) if gone_code or by_code == "not_found"
                      else "the text says the page is not there",
         "empty": (("%s, which this skill does not read" % binary_what if binary_what else "binary body") if manifest["signals"].get("binary") else
                   broke["reason"] if broke else
@@ -15388,8 +15389,10 @@ def read(args):
             had = manifest["advice"] or ""
             if source == "archive" or not had:             # there why the page did not open goes first
                 manifest["advice"] = fitted(had, ("; " if had else "") + told)
-            elif len(told) + 2 + len(had) <= answer.ADVICE_CHARS:       # else the signal alone: `had` may end with an address
-                manifest["advice"] = told + "; " + had
+            else:
+                if len(told) + 2 + len(had) > answer.ADVICE_CHARS and "://" in had:
+                    had = had[:max(0, had.rfind("; ", 0, had.index("://")))]       # an address goes whole or not at all
+                manifest["advice"] = told + ("; " + had if had else "")
         # last of all: the lines above go before it, and its address has to come whole
         part = next_part(html, text, f["final"] or url) if source != "archive" else ""
         if part:
