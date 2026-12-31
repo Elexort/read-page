@@ -416,8 +416,14 @@ try:
         g, m, text = walled(OLD, ("# Page not found\n\nThe page you asked for is not here any more. Try the search.", "reader:jina", 200, ""))
         check("... a page that a reader, let in, found gone is said to be gone", "ARTICLE-OF-OLD" in text
               and (m.get("advice") or "").startswith("the live page says it is not there"), m.get("advice"))
+        g, m, text = walled("", ("", "reader:jina", 404, "jina: the page answered it 404"), path="/wall-404")
+        g2, m2, text = walled(OLD, ("", "reader:jina", 404, "jina: the page answered it 404"))
+        check("... one that a reader was answered 404 for is not said to have stopped it", all(
+            "a public reader was answered HTTP 404: the page may be gone" in (x.get("advice") or "") and "readers were" not in x["advice"]
+            for x in (m, m2)) and m.get("status") == "blocked", "%s | %s" % (m.get("advice"), m2.get("advice")))
         g, m, text = walled(page("The post", "OLD " + EN[:500]), path="/wall-404", browser=page("The post", "LIVE-WHOLE " + EN + EN), code=None)
-        check("... a page drawn whole by a browser that tells no code stays, for a shorter copy", "LIVE-WHOLE" in text, "%s | %r" % (
+        check("... a page drawn whole by a browser that tells no code stays, for a shorter copy", "LIVE-WHOLE" in text
+              and m.get("status") == "blocked", "%s | %r" % (
             m.get("status"), text[:60]))
         hs.routes["/own"] = (403, H, page("The post", "LIVE-WHOLE " + EN + EN).encode())
         bad = []

@@ -60,7 +60,8 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
    so that no address leaves the machine for a page it opens.
 5. By kind (`detect_kind()`): media; plain text as it is; a document (`doc_text()`); HTML (`extract()`).
 6. While the text is not good enough, or as a flag asks: the browser (`render()`), readers (`external_read()`), the
-   archive (`archived_text()`); for a 404 or 410 the archive before the readers.
+   archive (`archived_text()`); for a 404 or 410 the archive before the readers, at
+   a wall beside them, and their copy first (`may_archive`).
 7. The text's shape: dropped blocks, code, the site's chrome, pictures. A reader's text is judged by itself, not by the
    HTML that this machine was given (`text_html`, `page_html`). Then `content.md` and `page.md` are written.
 8. Status, reason, advice, `store_cache()`, `finish()` (pictures, manifest, answer); `main()` ends the workers.

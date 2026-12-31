@@ -12049,6 +12049,16 @@ def fitted(said, more, before=""):
     return both if len(both) + (len(before) + 2 if before else 0) <= answer.ADVICE_CHARS else said
 
 
+def also_stopped(browser_ran, readers_ran, reader_code):
+    """Who beside HTTP did not get a page behind a wall, for the advice; "" where nobody was asked. A reader that the site
+    answered 404 was let in: the page may be gone."""
+    if readers_ran and reader_code in (404, 410):
+        return "%sa public reader was answered HTTP %s: the page may be gone" % (
+            "the browser was stopped too, and " if browser_ran else "", reader_code)
+    who = [x for x, ran in (("the browser", browser_ran), ("the public readers", readers_ran)) if ran]
+    return "%s %s stopped too" % (" and ".join(who), "was" if who == ["the browser"] else "were") if who else ""
+
+
 def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said, gone_code=None):
     """Why a read's text is a public reader's copy and not the page's own answer, for the advice; "" when nothing kept
     this machine out (--force-external)."""
@@ -14663,7 +14673,8 @@ def read(args):
     passed = opened and source == "browser"            # the browser's page is past HTTP's wall: its code counts, not the wall's
     # A wall that nobody passed is no word of the page, whatever its code. A page that the browser itself found gone is
     # behind none: its own code says so, not the server's in place of one (Chrome's --dump-dom tells no code)
-    refused_here = bool(source == "http" and (blocked_http or browser_refused and words_of(text) < WALL_TIERS_WORDS)
+    refused_here = bool(source == "http" and (blocked_http or browser_refused and 200 <= (f["status"] or 0) < 300
+                                                   and words_of(text) < WALL_TIERS_WORDS)
                         or source == "browser" and not passed and (
                             browser_walled or code_status(source_code) == "blocked"
                             or blocked_http and (source_code not in (404, 410) or code_from == "http")))
@@ -14953,7 +14964,9 @@ def read(args):
                            text, word_count, source_code if source in ("http", "browser") else 0)
     wall_why = wall_why or copy_refused
     robots = source in ("http", "browser") and f["status"] == 401 and robot_check(wall_why, html)
-    by_code = "blocked" if robots and source_code == 401 else code_status(source_code)
+    # (Chrome's --dump-dom told no code: the wall's own is no word of the page it drew)
+    by_code = ("blocked" if robots and source_code == 401 or refused_here and source == "browser" and code_from == "http"
+               else code_status(source_code))
     sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
     if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS
             and all(code_status(x) == "blocked" for x in sig_codes)):
@@ -15191,10 +15204,9 @@ def read(args):
         # "gone" only for a 404/410: a page that did not answer, or answered 5xx, may be back in a
         # minute, and the agent should know --refresh asks it (runoob "gone" after a timeout)
         gone = bool(gone_code or went_home)
-        state = ("did not open: %s%s" % (
+        state = ("did not open: " + ", ".join(x for x in (
                      copy_why(f, False, False, gate_why, True, False, ""),
-                     ", the browser and the public readers were stopped too" if browser_ran and readers_ran
-                     else ", the public readers were stopped too" if readers_ran else ", the browser was stopped too" if browser_ran else "")
+                     also_stopped(browser_ran, readers_ran, manifest["signals"].get("external_status"))) if x)
                  if at_wall_copy
                  else "is gone (HTTP %s)" % gone_code if gone_code
                  else "is gone (its address goes to the site's home page)" if went_home
@@ -15229,11 +15241,10 @@ def read(args):
         elif not readers_ran and not args.force_external and "external" not in SKIP:
             manifest["advice"] = "the readers were not asked: rerun with --force-external"
         else:
-            manifest["advice"] = ("a wall: %s stopped too%s, so no flag opens this page now - use another "
+            manifest["advice"] = ("a wall: %s%s, so no flag opens this page now - use another "
                                   "source, or see \"When nothing works\" in SKILL.md" % (
-                                      "the browser and the public readers were" if browser_ran and readers_ran
-                                      else "the public readers were" if readers_ran else "the browser was"
-                                      if browser_ran else "every engine here was",
+                                      also_stopped(browser_ran, readers_ran, manifest["signals"].get("external_status"))
+                                      or "every engine here was stopped too",
                                       "; the web archive was asked: " + archive_said if archive_said else ""))
     elif manifest["status"] == "login_required":
         manifest["advice"] = "this page needs an account; this skill cannot sign in"
@@ -15390,8 +15401,9 @@ def read(args):
             if source == "archive" or not had:             # there why the page did not open goes first
                 manifest["advice"] = fitted(had, ("; " if had else "") + told)
             else:
-                if len(told) + 2 + len(had) > answer.ADVICE_CHARS and "://" in had:
-                    had = had[:max(0, had.rfind("; ", 0, had.index("://")))]       # an address goes whole or not at all
+                past = [m.start() for m in re.finditer(r"\S+://\S+", had) if len(told) + 2 + m.end() > answer.ADVICE_CHARS]
+                if past:
+                    had = had[:max(0, had.rfind("; ", 0, past[0]))]        # an address goes whole or not at all
                 manifest["advice"] = told + ("; " + had if had else "")
         # last of all: the lines above go before it, and its address has to come whole
         part = next_part(html, text, f["final"] or url) if source != "archive" else ""
