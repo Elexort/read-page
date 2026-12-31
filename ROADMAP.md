@@ -341,8 +341,6 @@ How the browser is kept off the local network, looked at anew for every kind of 
 the guard).
 - **Open with the developer**, to be discussed when it is taken up. The details, their idea and the lead's proposal
   are in the developer's private notes; no public file tells them before the change is published.
-- **A machine that refuses the browser its sandbox** (`docs/fetching.md`, The browser) is looked at anew beside it: the same
-  notes, part E. At work since 2026-12-31, to go out before the rest.
 - Done when the rule is decided, held by a test on each kind of machine, and told alike by every text.
 
 ## hidden-text

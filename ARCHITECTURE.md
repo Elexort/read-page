@@ -34,7 +34,7 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 | `answer.py` | the answer's text: header rows, window, outline, a quote's search, blanking of lines that imitate it |
 | `callers.py` | which program called, and how much of an answer it passes on: a table on top, the recognising below |
 | `budget.py`, `debuglog.py` | the read's clock and the record of its steps; the debug log |
-| `ownenv.py`, `envsetup.py` | how a run enters the environment, which fix to advise; the work of `--setup` |
+| `ownenv.py`, `envsetup.py` | how a run enters the environment, which fix to advise, what the system lets the browser's sandbox have; the work of `--setup` |
 | `intl.py` | encodings, IDNA and IRI, the user's languages, a text's script |
 | `engines.py`, `xchild.py`, `ddworker.*` | the Python extractors; the process of one; defuddle's node process |
 | `blockrule.py`, `sitechrome.py` | puts back blocks an extractor dropped; drops a site's menu before the text |
@@ -87,7 +87,8 @@ it ends the whole tree, which `subprocess.run(timeout=)` does not. Copy `in_chil
 - By a list of arguments, never through a shell, for a page may choose an argument's text; a `.cmd` or `.bat` by
   `run_tool()` alone, which quotes for cmd.exe or refuses. A path that a program or a library cannot take:
   `docs/languages.md`.
-- A new way to start the browser starts it in its sandbox (`docs/fetching.md`, The browser).
+- A browser is started by the ways that `sandbox_ways()` gives, in turn, in the order of `browser_order()`; one start without
+  Playwright is `chrome_prints()` (`docs/fetching.md`, The browser). A variable for one program alone: `run_tool(env=)`.
 - Nothing of a read may start after it has ended (in a thread ask `read_over()`) or outlive it; one exception is a
   video read's look for a newer yt-dlp.
 - Not to be copied: `mcp_server`, `ownenv`, `hostmem` and `envsetup` start theirs without `run()` (item `skill-folder`).

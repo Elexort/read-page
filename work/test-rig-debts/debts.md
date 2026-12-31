@@ -17,6 +17,10 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
   it is a timing debt to be mended here.
 - **`tests/browser_live.py`, "Chrome's --dump-dom path goes through the guard too"**, failed once on Windows on 2027-01-01: Chrome printed nothing. It passed
   108 times in a row right after, four at a time too. The check now prints what the browser's step said: the next red is read from it.
+- **`tests/browser_live.py` fails 8 checks wherever `lynx` is installed** (seen in an Ubuntu and in WSL's Debian): it looks for JSON in a page's text, which
+  lynx wraps into short lines.
+- **`tools/ci_sealed/run.sh` with a long `SUITES`**: the part inside `--setup` does not start, for its log's name is made of the list and is too long. `offline` in
+  place of the list goes round it.
 - **`tests/props.py`** failed once on 2026-12-10, and its output was not kept. A failed run now keeps its folders and
   says where: a second failure is read there.
 - **`tests/blocks.py`'s tab check** is now a timing check that compares n with 4n: a red on CI's slow macOS runner
