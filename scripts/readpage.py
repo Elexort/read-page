@@ -1553,7 +1553,7 @@ def setup_report(c):
         lines.append("browsers  : %s" % ", ".join(fams))
     sandbox, how = sandbox_told(c)
     if sandbox:
-        lines.append("sandbox   : %s" % sandbox)
+        lines.append("sandbox   : %s%s" % (sandbox, ", see below" if how else ""))
     if langs:
         # osd: tesseract's script detection, which picks each scanned page's packs from these
         lines.append("ocr langs : %s%s" % ("+".join(langs), ", each scanned page read with its script's (osd)"
@@ -1578,12 +1578,17 @@ def setup_report(c):
         lines += ["", "%s installs every line that names it, at once, with no admin rights; ask the" % SETUP,
                   "user once - their yes is all it needs. Other lines are the machine's own software:",
                   "ask before running them. Then run this report again - it reads the machine fresh."]
-    elif miss or how:
+    elif miss:
         lines += ["", "This report installs nothing. Ask the user before running any line above,",
                   "then run the report again - it reads the machine fresh every time."]
+    elif how:
+        lines += ["", "This report changes nothing. Run it again when the user has done one of these: it reads the machine",
+                  "fresh every time."]
     else:
         lines += ["", "Nothing is missing. This report installs nothing; it reads the machine",
                   "fresh every time."]
+    if how and miss:
+        lines += ["The ways to the browser's sandbox are not among those lines: the user runs them, not you."]
     if env.get("used"):
         # the one thing that runs unasked: a video read refreshes yt-dlp ("installs by itself" was untrue)
         lines += ["A video read in the environment updates yt-dlp by itself, in the background, every three days;",
@@ -5076,10 +5081,12 @@ def browser_order(cands, text_only):
         # render takes it first when it is installed; screenshots keep a full Chrome.
         cands = ([b for b in cands if b.get("name") == "playwright-shell"]
                  + [b for b in cands if b.get("name") != "playwright-shell"])
-    # where AppArmor lets only programs with a profile have a sandbox and no helper can serve ours (under
-    # no-new-privileges, or ours is another account's file), an installed one goes before it: its package brought a profile
-    if (cands and is_ours(cands[0]) and ownenv.userns_refused() == "apparmor" and not no_sandbox_here()
-            and "CHROME_DEVEL_SANDBOX" not in os.environ and not ownenv.sandbox_helper(cands[0].get("path") or "")):
+    # where the system refuses ours a sandbox and no helper can serve it (under no-new-privileges, or ours is another
+    # account's file), an installed one goes before it: its package brought it a profile, and a helper of its own, which
+    # is all that is left where no program may have namespaces
+    said = ownenv.userns_refused() if cands and is_ours(cands[0]) and not no_sandbox_here() else ""
+    if (said and "CHROME_DEVEL_SANDBOX" not in os.environ and not ownenv.sandbox_helper(cands[0].get("path") or "")
+            and (said == "apparmor" or ownenv.helper_rights() == (True, True))):
         folders = [os.path.dirname(p) for p in ownenv.SANDBOX_HELPERS]
         return sorted(cands, key=lambda b: os.path.dirname(os.path.realpath(b.get("path") or "")) not in folders)
     return cands
@@ -5099,39 +5106,46 @@ def chrome_prints(b, way, address, seconds, more=()):
 
 
 def sandbox_told(c):
-    """The browser's sandbox for the setup report: (its line, the lines that tell the user how to have it). ("", []) where
+    """The browser's sandbox for the setup report: (on or off, the lines that tell the user how to have it). ("", []) where
     the system says nothing against it. The browser itself is asked: whether it has a profile, only root may look up."""
     cands = browser_order(c.get("browsers") or [], bool(browser_driver(c)))
     said = ownenv.userns_refused() if cands and not no_sandbox_here() else ""
     if not said:
         return "", []
     b = cands[0]
-    way = next((w for w in sandbox_ways(b) if chrome_prints(b, w, "about:blank", 10)[1].strip()), None)
+    # its own first, unlike in a read: with a profile from the user it is not the helper's
+    ways = sorted(sandbox_ways(b), key=lambda w: w[0] != "own")
+    way = next((w for w in ways if chrome_prints(b, w, "about:blank", 10)[1].strip()), None)
     if not way:
         return "", []                             # it does not start here at all
     if way[0] != "bare":
         return "on" + (", by the helper of an installed browser: %s" % way[1]["CHROME_DEVEL_SANDBOX"] if way[1] else ""), []
+    why = ("gives no program the user namespaces that one is built of" if said == "off" else
+           "allows one only to programs that have an AppArmor profile")
+    there, theirs, how = ownenv.installed_helper(), "CHROME_DEVEL_SANDBOX" in os.environ, []
     if said == "off" and ownenv.helper_rights() != (True, True):
-        return "off: this system gives no program what one is built of", []       # nor would a helper work: a container
-    lines = ["the browser's sandbox is off: this system %s." % (
-                 "gives no program the user namespaces that one is built of" if said == "off" else
-                 "allows one only to programs that have an AppArmor profile"),
-             "Nothing walls off a page that the browser opens, then: a flaw in the browser would give it the user's own",
-             "rights. Reads go on as they are. The user can have it on, and it is theirs to decide and to do, for it",
-             "changes their system: ask them, run nothing of it yourself.",
-             "  - Install Google Chrome from its own package (google.com/chrome): the skill's browser then uses the",
-             "    sandbox helper that comes with it."] + [
-             "    CHROME_DEVEL_SANDBOX is set here, and the skill leaves that alone: unset it, or no other helper is used."
-             ] * ("CHROME_DEVEL_SANDBOX" in os.environ)
+        pass                                      # a container, or no new privileges: no helper would work either
+    elif there and theirs:
+        how += ["  - Unset CHROME_DEVEL_SANDBOX, which the skill leaves as the user set it: without it the skill's browser",
+                "    uses the sandbox helper of an installed browser, %s." % ownenv.shown(there)]
+    elif not there:
+        how += ["  - Install Google Chrome from its own package (google.com/chrome): the skill's browser then uses the",
+                "    sandbox helper that comes with it."] + [
+                "    CHROME_DEVEL_SANDBOX has to be unset for that: the skill leaves it as the user set it."] * theirs
     if said == "apparmor" and is_ours(b):
         folder, give, take = ownenv.sandbox_profile(b["path"])
-        lines += ["  - Or give the skill's browser a profile, by two commands in a terminal:"] + [
+        how += ["  - %s the skill's browser a profile, by two commands in a terminal:" % ("Or give" if how else "Give")] + [
             "      " + ownenv.shown(x) for x in give] + [
             "    It lets the browsers in %s, later versions too, make user" % ownenv.shown(folder),
             "    namespaces, and changes nothing else. A program that runs as the user can write to that folder, so it",
             "    could use the profile as well. To take it back:",
             "      " + " && ".join(take)]
-    return "off, see below", lines
+    if not how:
+        return "off: this system %s" % why, []
+    return "off", ["the browser's sandbox is off: this system %s." % why,
+                   "Nothing walls off a page that the browser opens, then: a flaw in the browser would give it the user's own",
+                   "rights. Reads go on as they are. The user can have it on, and it is theirs to decide and to do, for it",
+                   "changes their system: ask them, run nothing of it yourself."] + how
 
 
 PROCESS_DIED = re.compile(r"crashed|has been closed|Connection closed")
@@ -5674,7 +5688,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
         debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
                      guard=guard is not None, sandbox=ways[0][0])
-        if ways[0][0] == "helper" and not chrome_prints(b, ways[0], "about:blank", 5, via)[1].strip():
+
+        def blank():
+            return chrome_prints(b, ways[0], "about:blank", budget.cap(5, reserve, floor=1.0), via)
+        if ways[0][0] == "helper" and not blank()[1].strip():
             # asked before the address: a helper that hangs would look like a page that is only slow
             tries.insert(0, (b, ways[1:]))
             debuglog.log("browser", what="its sandbox refused (helper), next: %s" % ways[1][0], name=b.get("name"))
@@ -5685,8 +5702,11 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
             # it ended by itself with nothing printed. The address was given at the start, and a page may end its browser on
             # purpose: the next way only if an empty page ends it as well, in a new profile. One that is only slow
             # shows nothing
-            rc0, so0, _se0 = chrome_prints(b, ways[0], "about:blank", 5, via)
+            rc0, so0, _se0 = blank()
             refused = rc0 != -1 and not so0.strip()
+            if not refused:
+                errors.append("%s: cli failed" % b["name"])
+                break                 # nor the next browser, which may have no sandbox here
         if so.strip():
             # what it printed is the page, however it ended: a Chrome that hangs on its way out had printed all of it
             dom = so.decode("utf-8", "replace")
@@ -13694,7 +13714,7 @@ def read(args):
             out["ocr_error"] = c["ocr_error"]      # tesserocr is installed and does not start
         sandbox = sandbox_told(c)[0]
         if sandbox:                                # where the system has a word against the browser's
-            out["sandbox"] = sandbox.split(", see")[0]
+            out["sandbox"] = sandbox
         old = (c.get("passed") or {}).get("curl_cffi")
         if old:                                    # installed, and passed over
             out["passed"] = {"curl_cffi": "%s is passed over: before 0.15 its request can hang a read (0.15 needs "

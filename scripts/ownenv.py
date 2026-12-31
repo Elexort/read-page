@@ -1070,6 +1070,11 @@ def _root_alone(path):
     return ""
 
 
+def installed_helper():
+    """The first sandbox helper of an installed browser that is fit to be started, '' for none."""
+    return next((real for real in map(_root_alone, SANDBOX_HELPERS) if real), "")
+
+
 def sandbox_helper(exe):
     """The helper of an installed browser that can wall off the pages of the browser `exe`, '' for none. Chromium takes
     one from CHROME_DEVEL_SANDBOX if `exe` is the user's own file; a value the user has set there stands, even an empty one."""
@@ -1080,7 +1085,7 @@ def sandbox_helper(exe):
             return ""
     except OSError:
         return ""
-    return next((real for real in map(_root_alone, SANDBOX_HELPERS) if real), "")
+    return installed_helper()
 
 
 def userns_refused():
@@ -1106,7 +1111,7 @@ def sandbox_profile(exe):
     folder = os.path.realpath(exe)
     for _ in range(3):
         folder = os.path.dirname(folder)
-    path = re.sub(r'([\\"*?\[\]{}^@])', r"\\\1", folder) + "/chromium*/*/{chrome,chrome-headless-shell}"
+    path = re.sub(r'([\\"*?\[\]{}^@])', r"\\\1", folder) + "/chromium*/*/{chrome,chrome-headless-shell,headless_shell}"
     lines = ("abi <abi/4.0>,", "include <tunables/global>",
              'profile read-page-browser "%s" flags=(unconfined) {' % path, "  userns,", "}")
     where = "/etc/apparmor.d/read-page-browser"

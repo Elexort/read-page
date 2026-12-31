@@ -1036,7 +1036,10 @@ if sys.platform.startswith("linux"):
     mine = walls(os.getpid())[0]
     check("... %s, by what the system says of them" % ("walled off" if kept else "not walled off"), drawn and (
         all(r[3][0] > mine for r in drawn) and any(r[3][1] for r in drawn) if kept else
-        all(r[3] == (mine, False) for r in drawn)), "%d; %s" % (mine, [r[3] for r in drawn]))
+        all(r[3] == walls(os.getpid()) for r in drawn)), "%d; %s" % (mine, [r[3] for r in drawn]))
+    if kept.startswith("/"):
+        check("... and it is our browser, not the one whose helper it is",
+              drawn and not any(r[2].startswith(os.path.dirname(os.path.realpath(kept))) for r in drawn), "")
 site.shutdown()
 
 srv.shutdown()

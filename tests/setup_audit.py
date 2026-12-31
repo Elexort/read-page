@@ -253,18 +253,21 @@ ours = dict(full, browsers=[{"name": "playwright-shell", "kind": "path", "channe
                              "/home/ann/a b/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"}])
 
 
-def told(said, way, helper="", rights=(True, True)):
-    """The report on a machine where the system says this of user namespaces, and the browser starts by this way first."""
-    saved = mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here, mod.ownenv.helper_rights
+def told(said, way, helper="", rights=(True, True), there="", c=ours, root=False):
+    """The report on a machine where the system says this of user namespaces, the browser starts by this way first, and
+    `there` is an installed browser's helper."""
+    saved = (mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here,
+             mod.ownenv.helper_rights, mod.ownenv.installed_helper)
     asked = []
     mod.ownenv.userns_refused, mod.ownenv.sandbox_helper = (lambda: said), (lambda exe: helper)
     mod.chrome_prints = lambda b, w, *a: asked.append(w[0]) or (0, b"<html></html>" if w[0] == way else b"", b"")
-    mod.no_sandbox_here, mod.ownenv.helper_rights = (lambda: False), (lambda: rights)
+    mod.no_sandbox_here, mod.ownenv.helper_rights = (lambda: root), (lambda: rights)
+    mod.ownenv.installed_helper = lambda: helper or there
     try:
-        return mod.setup_report(ours), asked
+        return mod.setup_report(c), asked
     finally:
         (mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here,
-         mod.ownenv.helper_rights) = saved
+         mod.ownenv.helper_rights, mod.ownenv.installed_helper) = saved
 
 
 said, asked = told("", "own")
@@ -280,9 +283,12 @@ words = " ".join(off.split())
 check("... it is off: the report says why, what it means, both ways, and that they are the user's to do",
       asked == ["own", "bare"] and "sandbox : off" in words and "only to programs that have an AppArmor profile" in words
       and "google.com/chrome" in words and "ask them, run nothing of it yourself" in words and "Nothing is missing" not in off
-      and "Ask the user before running any line above" in off, str(asked))
+      and "before running any line above" not in off and "when the user has done one of these" in off, str(asked))
+lacks = told("apparmor", "bare", c=dict(ours, libs=dict(ours["libs"], trafilatura=False)))[0]
+check("... among other things to add, whose lines an agent may run on a yes, it is said that these are not such",
+      "ask" in lacks.split("keys (")[1] and "the user runs them, not you" in lacks and "the user runs them, not you" not in off, "")
 check("... the profile is for the folder of the browser alone, whatever its version",
-      'browsers/chromium*/*/{chrome,chrome-headless-shell}" flags=(unconfined)' in off and "1260" not in off
+      'browsers/chromium*/*/{chrome,chrome-headless-shell,headless_shell}" flags=(unconfined)' in off and "1260" not in off
       and off.count("sudo tee /etc/apparmor.d/read-page-browser") == 1
       and "apparmor_parser -R /etc/apparmor.d/read-page-browser && sudo rm /etc/apparmor.d/read-page-browser" in off,
       [x for x in off.splitlines() if "tee" in x])
@@ -296,10 +302,21 @@ check("... nor is a Chrome where its helper could not work either, as in a conta
 os.environ["CHROME_DEVEL_SANDBOX"] = "/home/ann/mine"
 try:
     theirs = told("apparmor", "bare")[0]
+    both = told("apparmor", "bare", there="/opt/google/chrome/chrome-sandbox")[0]
 finally:
     del os.environ["CHROME_DEVEL_SANDBOX"]
 check("... a CHROME_DEVEL_SANDBOX of the user's is named where it keeps a helper out, and only there",
-      theirs.count("CHROME_DEVEL_SANDBOX") == 1 and "CHROME_DEVEL_SANDBOX" not in off, "")
+      theirs.count("CHROME_DEVEL_SANDBOX") == 1 and "google.com/chrome" in theirs and "CHROME_DEVEL_SANDBOX" not in off, "")
+check("... with a Chrome there it is the one thing in the way, and no Chrome is asked for",
+      "  - Unset CHROME_DEVEL_SANDBOX" in both and "google.com/chrome" not in both and "Or give the skill's browser a profile" in both, "")
+broken = told("apparmor", "bare", there="/opt/google/chrome/chrome-sandbox")[0]
+check("... nor where a Chrome's helper is there and did not work", "google.com/chrome" not in broken
+      and "  - Give the skill's browser a profile" in broken, "")
+alien = told("apparmor", "bare", c=dict(ours, browsers=[dict(ours["browsers"][0], name="env")]))[0]
+check("... a browser that is not Playwright's is given no profile", "google.com/chrome" in alien and "sudo" not in alien, "")
+check("... a browser that starts in no way: no word", "sandbox" not in told("apparmor", "")[0], "")
+said, asked = told("apparmor", "own", root=True)
+check("... nor as root, and no start", "sandbox" not in said and not asked, str(asked))
 check("... no way to take a guard down is named: neither the browser's switch nor the system's",
       not re.search(r"(?i)no-sandbox|apparmor_restrict|unprivileged|sysctl|/proc/", off + off_all), "")
 

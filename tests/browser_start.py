@@ -13,8 +13,11 @@ import contextlib
 import importlib.util
 import os
 import posixpath
+import re
+import shlex
 import stat
 import sys
+import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -206,7 +209,7 @@ run_tool = rp.run_tool
 helpers = []
 
 
-def print_dom(outcomes, root=False, name="chrome"):
+def print_dom(outcomes, root=False, name="chrome", browsers=None):
     """render() by --dump-dom, each start of it ending as `outcomes` say: (what it returned, the command lines, each with
     the helper it was given)."""
     calls, outcomes = [], list(outcomes)
@@ -219,7 +222,7 @@ def print_dom(outcomes, root=False, name="chrome"):
     rp.run_tool, rp.no_sandbox_here = tool, lambda: root
     rp.read_begins()
     try:
-        return rp.render("http://127.0.0.1:9/page", {"libs": {}, "cli": {}, "browsers": [
+        return rp.render("http://127.0.0.1:9/page", {"libs": {}, "cli": {}, "browsers": browsers or [
             {"name": name, "kind": "exe", "path": exe}]})[0], calls
     finally:
         rp.run_tool, rp.no_sandbox_here = run_tool, no_sandbox_here
@@ -299,10 +302,10 @@ def machine(apparmor="1", label="unconfined", namespaces="60000", clone=None, nn
         os.environ.update(environ)
 
 
-def begun(fake, *browsers, **made):
+def begun(fake, *browsers, root=False, **made):
     """The starts of one read on such a machine: [(browser, sandboxed, the helper it was given)], our browser as "ours"."""
     with machine(**made):
-        start(fake, caps={"libs": {"playwright": True}, "cli": {}, "browsers": list(browsers or (THEIRS, OURS))})
+        start(fake, root, {"libs": {"playwright": True}, "cli": {}, "browsers": list(browsers or (THEIRS, OURS))})
     return [("ours" if x[0] == SHELL else x[0], x[1], x[2]) for x in fake.starts]
 
 
@@ -350,10 +353,14 @@ for mine in ("/usr/local/sbin/my-sandbox", ""):
     check("the user's own CHROME_DEVEL_SANDBOX stands (%r)" % mine, got == [OWN], str(got))
 got = begun(Fake(), OURS, helper=None, namespaces="0", env={"CHROME_DEVEL_SANDBOX": "/usr/local/sbin/my-sandbox"})
 check("... and is tried where nothing else would do", got == [OWN], str(got))
-for what, made in (("no new privileges", {"nnp": "1"}), ("our browser is another account's", {"owner": 1001})):
+for what, made in (("no new privileges", {"nnp": "1"}), ("our browser is another account's", {"owner": 1001}),
+                   ("the same, where no program gets user namespaces", {"owner": 1001, "apparmor": None, "namespaces": "0"})):
     got = begun(Fake(), **made)
-    check("no helper can serve ours (%s): the installed browser, which has a profile, goes first" % what,
-          got == [("chrome", True, None)], str(got))
+    check("no helper can serve ours (%s): the installed browser goes first" % what, got == [("chrome", True, None)], str(got))
+got = begun(Fake(), nnp="1", apparmor=None, namespaces="0")
+check("... not where its own helper could not work either", got == [BARE], str(got))
+got = begun(Fake(), root=True, owner=1001)
+check("as root on Linux: our browser as ever, without at once", got == [BARE], str(got))
 got = begun(Fake(launches=[NO]), caps="00000000a80425fb")
 check("a container: as ever, whatever its host's AppArmor and the browsers in it", got == [OWN, BARE], str(got))
 
@@ -370,7 +377,7 @@ snap = "/snap/chromium/3622/usr/lib/chromium-browser/chrome-sandbox"
 with machine(helper=None, helpers={snap: (0, stat.S_IFREG | 0o4555)}, links={own.SANDBOX_HELPERS[1]: snap}):
     got = own.sandbox_helper(SHELL)
 check("the helper of Ubuntu's Chromium, by the file that its link leads to", got == snap, got)
-if sys.platform.startswith("linux"):
+if sys.platform.startswith("linux") and os.stat("/").st_uid == 0:         # not in a namespace that does not know root
     copy = os.path.join(folder, "su")
     open(copy, "wb").close()
     os.chmod(copy, 0o4755)
@@ -389,5 +396,50 @@ for what, outcomes, want in (
         r, calls = print_dom(outcomes, name="playwright-shell")
     got = [(x[-1], h, int("--no-sandbox" in x)) for x, h in zip(calls, helpers)]
     check("Chrome by itself with a helper: %s" % what, got == want and bool(r) == (want[-1][0] == site), str(got))
+
+TWO = [{"name": "chrome", "kind": "exe", "path": exe}, {"name": "playwright-shell", "kind": "exe", "path": exe + "-ours"}]
+r, calls = print_dom([NOTHING, SHOWN, SHOWN], browsers=TWO)
+check("... a page that ends its browser is not opened in the next one either", r is None
+      and [(x[0], x[-1]) for x in calls] == [(exe, site), (exe, blank)], str([(x[0][-12:], x[-1]) for x in calls]))
+r, calls = print_dom([NOTHING] * 3 + [SHOWN], browsers=TWO)
+check("... where the browser itself does not start, the next one has its turn", r is not None
+      and [x[0] for x in calls] == [exe] * 3 + [exe + "-ours"], str([(x[0][-12:], x[-1]) for x in calls]))
+for what, start_it in (("run_tool()", rp.run_tool), ("run()", rp.run)):
+    _rc, so, _se = start_it([sys.executable, "-c", "import os; print(os.environ.get('RP_SAID'), 'PATH' in os.environ)"],
+                            env={"RP_SAID": "helper"})
+    check("... a variable given to %s reaches the program, beside ours" % what, so.split() == [b"helper", b"True"], str(so))
+
+# the profile that the user is told of, by its text: tools of the system read it (tried by hand: docs/setup.md)
+for name, shell, said in (("a b", "a b", "a b"), ("a'b", "a'\"'\"'b", "a'b"), ('a"b', 'a\\"b', 'a\\"b'),
+                          ("[c]{d}*?^@", "\\[c\\]\\{d\\}\\*\\?\\^\\@", "\\[c\\]\\{d\\}\\*\\?\\^\\@")):
+    saved = own.os
+    own.os = types.SimpleNamespace(path=types.SimpleNamespace(realpath=lambda p: p, dirname=posixpath.dirname))
+    try:
+        where, give, take = own.sandbox_profile("/h/%s/chromium_headless_shell-9/chrome-linux/headless_shell" % name)
+    finally:
+        own.os = saved
+    line = shlex.split(give[0].split(" | ")[0])[4]
+    check("the profile of a folder with an odd name (%s): one word for the shell, plain text for AppArmor" % name,
+          where == "/h/" + name and "/h/%s/chromium*/*/{" % shell in give[0]
+          and line.startswith('profile read-page-browser "/h/%s/chromium*/*/{' % said), line)
+names = re.search(r"/chromium\*/\*/\{([^}]*)\}", give[0]).group(1).split(",")
+with tempfile.TemporaryDirectory() as top:
+    made = [os.path.join(top, *x) for x in (
+        ("chromium-9", "chrome-linux64", "chrome"), ("chromium-8", "chrome-linux", "chrome"),
+        ("chromium_headless_shell-9", "chrome-headless-shell-linux64", "chrome-headless-shell"),
+        ("chromium_headless_shell-8", "chrome-linux", "headless_shell"))]
+    for p in made:
+        os.makedirs(os.path.dirname(p))
+        open(p, "wb").close()
+    before = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = top
+    try:
+        got = [b["path"] for b in rp.browsers() if rp.is_ours(b) and b["path"].startswith(top)]
+    finally:
+        os.environ.pop("PLAYWRIGHT_BROWSERS_PATH")
+        if before is not None:
+            os.environ["PLAYWRIGHT_BROWSERS_PATH"] = before
+    check("... it names each program of Playwright's on Linux that a read may start", len(got) == len(made)
+          and all(os.path.basename(p) in names for p in got), "%s %s" % (names, [p[len(top):] for p in got]))
 
 sys.exit(check.done())
