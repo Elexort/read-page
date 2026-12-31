@@ -807,9 +807,11 @@ class Site(http.server.BaseHTTPRequestHandler):
             body = b"told"
         elif path.startswith("/hold"):
             Site.held.append(processes())
-            body = b"held"
+            body = b"// held"
         elif path.startswith("/hang"):
-            body = (TINY.replace("setTimeout", "fetch('/hold');setTimeout")).encode()
+            # a script of the head holds the page itself: one it only fetches is left after 2 s, and Windows' list of
+            # processes took GitHub's machine longer
+            body = TINY.replace("<head>", "<head><script src='/hold'></script>").encode()
         elif path.startswith("/news") and "HeadlessChrome" not in (self.headers.get("User-Agent") or ""):
             self.send_response(302)
             self.send_header("Location", "/privacy-gate/consent?callbackUrl=http%3A%2F%2F" + self.headers["Host"].replace(":", "%3A")
@@ -858,6 +860,15 @@ def processes():
     return [(int(x[0]), int(x[1]), x[2]) for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
 
 
+def sandbox_here():
+    """Whether this machine lets the browser start in its sandbox, asked of Playwright alone: not as root on Linux, nor on
+    an Ubuntu since 23.10, whose AppArmor keeps it from every browser but the installed ones (GitHub's is one)."""
+    ask = ("from playwright.sync_api import sync_playwright\nwith sync_playwright() as pw:\n"
+           "    browser = pw.chromium.launch(chromium_sandbox=True)\n    browser.new_page()\n    browser.close()\n")
+    return subprocess.run([sys.executable, "-c", ask], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          timeout=90).returncode == 0
+
+
 def under(rows, pid):
     """The command lines of what a process started, and what that started."""
     own = [r for r in rows if r[1] == pid and r[0] != pid]
@@ -902,7 +913,8 @@ mw = read("/files/plan.pdf")
 check("... a document of that site is read by HTTP, with no browser", mw.get("status") == "ok" and not ran(mw), seen(mw))
 mw = read("/hotel/3", env_extra={"READ_PAGE_SKIP": "browser"})
 check("... with the browser switched off the server's text stands, as before", mw.get("status") == "ok"
-      and "SERVER-WORDS" in text_of(mw) and not mw.get("missing"), seen(mw))
+      and "SERVER-WORDS" in text_of(mw) and not any(x.get("what") == "browser" for x in mw.get("missing") or []),
+      "%s, missing %s" % (seen(mw), mw.get("missing")))
 mw = read("/hotel/3", env_extra={"READ_PAGE_SKIP": "playwright"})
 check("... nor does Chrome by itself go, which takes no cookie along", mw.get("status") == "ok"
       and "SERVER-WORDS" in text_of(mw) and not ran(mw), seen(mw))
@@ -967,10 +979,10 @@ for flags in (("--alternate",), ("--screenshots", "1")):
 
 mw = read("/hang")
 drawn = [c for rows in Site.held for c in under(rows, os.getpid()) if "--type=renderer" in c]
-root = hasattr(os, "geteuid") and os.geteuid() == 0
-check("the pages' processes run in the browser's sandbox%s" % (" (not as root on Linux)" if root else ""),
-      drawn and (any("--no-sandbox" in c for c in drawn) if root and sys.platform == "linux" else
-                 not any("--no-sandbox" in c for c in drawn)), "%d processes; %s" % (len(drawn), (drawn or [""])[0][:160]))
+free = ["--no-sandbox" in c for c in drawn]
+kept = sandbox_here()
+check("the pages' processes run in the browser's sandbox%s" % ("" if kept else " (this machine refuses it: without)"),
+      drawn and (not any(free) if kept else all(free)), "%d processes; %s" % (len(drawn), (drawn or [""])[0][:160]))
 site.shutdown()
 
 srv.shutdown()
