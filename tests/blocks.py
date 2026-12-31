@@ -172,6 +172,14 @@ out, info = blockrule.restore("\n\n".join([LEAD, "![%s](/img/m.jpg)" % said, sai
     [LEAD, "![%s](/img/m.jpg)" % said, DROPPED, END]), base="https://x.org/a")
 ok, at = order(out, ["LEAD-PARA", "m.jpg", "\n\n" + said, "DROPPED-PARA", "END-PARA"])
 check("... and after its caption, where the extractor wrote the picture's alt as one", ok, at)
+asked, real = [], blockrule.words
+blockrule.words = lambda s: (asked.append(len(s or "")), real(s))[1]
+try:
+    many, long = ["![](/img/n%d.jpg)" % n for n in range(300)], "the same words again " * 2000
+    blockrule.restore("\n\n".join([LEAD, " ".join(many), long, END]), "\n\n".join([LEAD] + many + [DROPPED, END]), base="https://x.org/a")
+finally:
+    blockrule.words = real
+check("... whose words are taken once, not once a picture", sum(asked) < 10 * len(long), "%d characters for %d" % (sum(asked), len(long)))
 book = "Nishibori E., The first winter in the south, a book of the expedition and its people, page %d"
 out, info = blockrule.restore("\n\n".join([LEAD, book % 6 + " and the next one", book % 7, END]), "\n\n".join(
     [LEAD, "1. " + book % 6 + " and the next one\n2. " + book % 7, DROPPED, END]))

@@ -497,10 +497,12 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
                 index.setdefault(r, []).append(i)
     cspans = spans(content)
     last_of, held, taken, pic_in, last = {}, {}, {}, {}, 0
+    said = []                                  # each block's words
     for c, (a, b) in enumerate(cspans):
         for _a, _b, _alt, src in pictures.links(content[a:b]):
             pic_in.setdefault(pictures.resolve(src, base), []).append(c)
-        rs, shared = set(runs(words(content[a:b]))), {}
+        said.append(words(content[a:b]))
+        rs, shared = set(runs(said[c])), {}
         for r in rs:
             hits = index.get(r)
             if hits and len(hits) <= 20:       # a phrase on every card says nothing about where
@@ -536,7 +538,7 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
             at = max([(pic_in[url][0], alt) for alt, _src, url in pics[i]
                       if times[url] == 1 and len(pic_in.get(url) or ()) == 1] or [(nxt, "")])
             c = at[0] + 1
-            if c < nxt and c < len(cspans) and words(at[1]) == words(content[slice(*cspans[c])]) != []:
+            if c < nxt and c < len(cspans) and words(at[1]) == said[c] != []:
                 at = (c, "")                   # its caption, which page.md has as its alt alone
             if at[0] < nxt:
                 shown_at[i] = at[0]
