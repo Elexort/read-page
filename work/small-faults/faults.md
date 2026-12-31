@@ -71,6 +71,9 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
   past 3 MB of HTML. The contract in `README.md` says that a partial text is always told.
 - **A browser that runs without its sandbox** (root on Linux, Docker) is told in the debug log alone: the setup report
   could say it (an idea of 2026-12-30).
+- **`lynx` cuts the text into lines of 80 characters** where a machine has it and no extractor (ran, 2026-12-31): a paragraph
+  is several lines, a long line of code or data is broken. `text_browser()` gives it no `-width=`, nor `w3m` a `-cols`; with
+  1000 a paragraph of 620 characters came whole. `browser_live`, run so, has 8 checks red for it: they look for one line.
 
 Two doubts of an old review, neither measured: a sentence in brackets that starts with `next` and holds a colon may
 blank the code line under it; defuddle may drop hidden prose that is no tab (`hidden-text`).
