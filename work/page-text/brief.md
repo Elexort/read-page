@@ -20,8 +20,9 @@ and after; one that does not move it goes out again.**
 - `L/structure/report.md`: threads, hidden text and complex tables: twelve causes of loss with the smallest mend of each.
 - `L/no-setup/report.md`: the same way on the standard library alone, over a tree of our own (`kept/minitree.py`, 385
   lines; `kept/borders.py`); `sh L/no-setup/kept/make.sh EMPTY_FOLDER` makes a copy of the skill that works so.
-- `L/their-ways/report.md`: what the other tool does on the pages where its text was chosen, and which of its approaches to
-  build here in our own way. Its code is under the AGPL: you work from that report and do not open it.
+- `L/their-ways/report.md`: the 36 pages where the other tool's text was chosen over ours, each traced to its cause, and what is
+  taken from that (below). Its code is under the AGPL: you work from this report and open neither that code nor `L/inside/`,
+  which names what stands in it.
 - The stand: `~/read-page-dev/corpus/page-text/` (README first): practice sets, held-out sets, scores, judges.
   **A held-out set is read once, by a frozen version, on the lead's word**; `held-out-looks.tsv` records it.
 - `docs/extraction.md`: how the text is made today. `docs/tests.md`: old code against new on the saved pages.
@@ -42,10 +43,38 @@ and after; one that does not move it goes out again.**
    sites (`particular-sites` is put off).
 6. **What the page hides is shown and marked**, everywhere in one way; hidden columns of a table and dialogs that the page
    cannot show stay out.
-7. **An author or a date that only the metadata has is told in one line that says so.** It is not the page's own line, so it is named in
-   `SKILL.md` and in the MCP server's words, and guarded against imitation.
+7. **An author or a date that only the metadata has is told in one line that says so.** It is not the page's own line, so it is
+   named in `SKILL.md` and in the MCP server's words, and guarded against imitation.
 8. A raised figure through `docreaders.up()` and `raised()`; the rule for `^` in `siteapi._flat()` goes then.
 9. `choose()` of the trial is not taken over as it is: the borders are designed anew, few thresholds, each with its figure.
+10. **The borders stay.** The other tool has none: it deletes what it knows by name and keeps the rest. Put into the trial, its way
+    costs 2.28 points of F1 and buries pages in menus; the learned filter it is trying takes out references, captions and
+    authors on the developer's kind of pages.
+
+## Small rules taken from the pages where the other tool was better
+
+Tried on the practice pages together: F1 +0.10 (+0.04..+0.16), 71 pages better and 25 worse, 8 of the 26 open pages mended;
+the lead ran them again and got the same. In a design of your own they may come out as one or two rules, or be needless:
+what counts is that the pages named in `L/their-ways/report.md`, part 1, are read right. The variants: `kept/pagetext-tried.py` there.
+1. The h1 that agrees with the page's title is the title, though another h1 stands nearer; the date beside it comes along, not
+   all that stands between.
+2. A link to a place of the page itself counts as a link everywhere, so a contents list is known for what it is and goes, in a
+   `nav`, an `aside` or a list. One made without such links is known by its heading and by its lines repeating the headings.
+3. A footer inside `<main>` is the site's when half of it is links or it bears a copyright; never inside an `<article>`. A menu in
+   an `<aside>` between the title and the text goes.
+4. Nothing is cut in its middle: a table goes to its end. A form that holds a third of the page's words is the page. What the
+   extractor took is not dropped for one word: "popular" counts in a heading of its own alone.
+5. A value inside a button is text where a label or a heading stands right before it.
+6. Comments stay under the post they are of; they are gathered at the end only when they follow the whole article.
+7. The rule that parts a signature from a post stays. A picture that was not downloaded is told without a signed address of
+   hundreds of characters. A listing drawn as a table of line numbers is one block of code with its indentation.
+
+Tried and not taken: widening to the end of the section or to siblings of one look (F1 falls); every button's words; no `<aside>` at
+all (a book's side notes and a manual's warnings go); a safety net that starts again without borders.
+
+**Open, to be answered by you with figures**: a page that is mostly cards (a catalogue, a listing). Without borders there a fifth
+fewer pages lose something of weight (3.7 → 3.0 %), 13 get better and 60 dirtier, F1 −0.14. Look at which cards come in, then
+ask blind judges on some thirty such pages; pages that lose something of weight weigh more than clean ones.
 
 ## First a plan, then the building
 
@@ -58,17 +87,18 @@ date and author; comments and threads; hidden text and tables; the rest one by o
 
 ## Easy to go wrong
 
-- **Pages that got worse in the trial**, each to be read right or named in the report: a page whose title is no `<h1>` (Uber: no
-  title, date, author); a project page of Craft whose sample entries were cut as links to other things; Hugging Face's
-  label values that are buttons; a table inside `<template>` (NYT); a price page whose explanations show on hover (Notion);
-  the feed of a Bluesky profile; footers after the last paragraph; hackaday's current date on top; language lists of wikis,
-  menus of aawsat, offers of hn.cz.
+- **Pages that got worse in the trial**, each to be read right or named in the report: Uber's article (its h1 is "Introduction":
+  no title, date, author); Hugging Face's label values that are buttons; a table inside `<template>` (NYT); a price page
+  whose explanations show on hover (Notion); the feed of a Bluesky profile; footers after the last paragraph; hackaday's
+  current date on top; language lists of wikis, menus of aawsat, offers of hn.cz.
 - **Statuses lean on the text's length**: a shorter text falls under the limits of a wall and of a sign-in. MDN's article on
   429 became `blocked`, 18 pages `login_required` without the setup, two "not found" pages `ok`. `docs/statuses.md`.
 - **Made-up and huge pages**: the trial's search for things said twice took 45-87 s on 20,000 equal blocks; nested quotes
   made 8 MB of `>`. Every step is linear, has a bound and keeps to `budget.cap()`. No pattern with `.*?` over a page.
 - What a page hides may be written for the agent that reads it: `ROADMAP.md`, `injection-marking`.
 - 4 of 2,730 saved pages count comments that the text does not hold: the answer says so.
+- Two pages of the trial's end held entries that only the page's scripts draw (one of them the "cut" project page of Craft). That
+  is not yours: `ROADMAP.md`, `dropped-content`.
 - Definition lists of Python's and Rust's documentation: the names of functions stand above their texts.
 - `tests/blocks.py` is mostly about the code that leaves: rewrite it with it, do not keep checks of what is gone.
 
@@ -78,6 +108,8 @@ Python 3.8, the standard library alone must do. CPU: a read of an ordinary page 
 answers' other lines, the markers and `content.md`'s promise that no line moves stay as they are. Addresses and texts of
 the developer's own reading stay out of git. `dev` moves beside you (0.6.0 goes out from it): merge it often.
 Readers' keys unset in whatever you start; no paid credit.
+**While 0.6.0 is being checked on this machine** (the lead tells when it is out) nothing heavy runs beside it, for its suites
+measure seconds: no whole set of the stand, no pool of processes over more than two or three pages at once.
 
 ## How it is checked, and the report
 

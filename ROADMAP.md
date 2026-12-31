@@ -395,6 +395,10 @@ price cards, tabs made without scripts, linked files and lists of sources, a REA
 scripts draw. The false finds are counted first: menus with prices, offers, ads. Judged by its pages reading as
 `docs/sites.md` says, and by what else comes back on the saved pages. The defects with their pages and figures:
 `work/dropped-content/defects.md`.
+- **A short text beside much more in the data of the page's scripts is not `ok`**: the page is drawn by scripts, and the read goes
+  to the browser or says what is missing (two of 60 pages of the last comparison: a project page's sample entries, a shop's
+  prices). First the words of that data are compared with the text: of 336 pages of real research 18 look so, and most of
+  them are whole already, where a browser would cost 4-5 s for nothing.
 
 ## statuses-and-walls
 
