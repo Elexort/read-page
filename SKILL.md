@@ -50,10 +50,10 @@ python -X utf8 "SKILL_DIR/scripts/readpage.py" URL --allow-external --from 127 -
   file, go on where the text you saw breaks off - `--from "<a few words in a row of the last line before the gap>"`,
   words as they stand that hold no `$`, backtick or quote, or the same `--from` if its start is missing - with the last
   `--chars` that came back whole (7900 if none did), and keep that size for the rest.
-- The first line names what made the text: `reader:NAME` or `archive copy of DATE (AGE old)` is a public service's copy of
-  the page - tell the user that date when what you take from it may have changed since; any other engine ran on this
-  machine, `(browser)` on the page as this machine's headless browser drew it. Every service asked is in
-  `manifest.json`, `chain.tried`.
+- The first line names what made the text: `reader:NAME` or `archive copy` is a public service's copy of the page; any
+  other engine ran on this machine, `(browser)` on the page as this machine's headless browser drew it. Every service
+  asked is in `manifest.json`, `chain.tried`. An archive copy's day and age stand there: name the day in your answer
+  when it may have changed since.
 - `content.md` is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back); `--file
   page.md` gives the whole page (menus, every link with its address, the site's layout), `--screenshots [N]` how it
   looks, N screens.
