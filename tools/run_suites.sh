@@ -22,7 +22,8 @@
 #   --setup         first `readpage.py --setup` into a new READ_PAGE_HOME in the temp folder (its output, time, size
 #                   and --caps in OUT/setup.txt and OUT/caps.json). The reads the suites start then go into that
 #                   environment by themselves, as on a user's machine; each suite, and the checks inside its process,
-#                   still run under --python, so give one with CI's engines. A setup that fails, or is not done within
+#                   still run under --python, so give one with CI's engines and, for browser_live, with Playwright of
+#                   the version in scripts/setup-lock.txt. A setup that fails, or is not done within
 #                   READ_PAGE_SETUP_WAIT seconds (default 3600), is stopped and no suite runs.
 #   --timeout S     a suite's bound in seconds, where GNU `timeout` is on PATH (default 1800; 0: none)
 # A suite's line: `<suite> rc=<code> <seconds>s skipped=<its SKIP lines> | <the log's last line>`. A suite is green
