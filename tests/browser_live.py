@@ -809,8 +809,7 @@ class Site(http.server.BaseHTTPRequestHandler):
             Site.held.append(processes())
             body = b"// held"
         elif path.startswith("/hang"):
-            # a script of the head holds the page itself: one it only fetches is left after 2 s, and Windows' list of
-            # processes took GitHub's machine longer
+            # a script of the head holds the page itself: one it only fetches is left after 2 s
             body = TINY.replace("<head>", "<head><script src='/hold'></script>").encode()
         elif path.startswith("/news") and "HeadlessChrome" not in (self.headers.get("User-Agent") or ""):
             self.send_response(302)
@@ -850,14 +849,44 @@ class Site(http.server.BaseHTTPRequestHandler):
 
 
 def processes():
-    """[(pid, parent, command line)] of this machine."""
-    if os.name == "nt":
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}'"
-                              " -f $_.ProcessId, $_.ParentProcessId, $_.CommandLine }"], capture_output=True, timeout=60).stdout
-    else:
+    """[(pid, parent, command line)] of this machine, the program's name where a process tells nobody its line. Windows is
+    asked itself: PowerShell's list of 370 processes took 5 s, and on GitHub's Windows on ARM longer than the browser waits."""
+    if os.name != "nt":
         out = subprocess.run(["ps", "-axww", "-o", "pid=,ppid=,command="], capture_output=True, timeout=60).stdout
-    rows = (x.split(None, 2) for x in out.decode("utf-8", "replace").splitlines())
-    return [(int(x[0]), int(x[1]), x[2]) for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
+        rows = (x.split(None, 2) for x in out.decode("utf-8", "replace").splitlines())
+        return [(int(x[0]), int(x[1]), x[2]) for x in rows if len(x) == 3 and x[0].isdigit() and x[1].isdigit()]
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Entry(ctypes.Structure):                                      # PROCESSENTRY32W
+        _fields_ = [("size", w.DWORD), ("usage", w.DWORD), ("pid", w.DWORD), ("heap", ctypes.c_size_t), ("module", w.DWORD),
+                    ("threads", w.DWORD), ("parent", w.DWORD), ("pri", w.LONG), ("flags", w.DWORD), ("exe", w.WCHAR * 260)]
+    k32, nt = ctypes.WinDLL("kernel32"), ctypes.WinDLL("ntdll")
+    k32.CreateToolhelp32Snapshot.restype = k32.OpenProcess.restype = w.HANDLE
+    k32.Process32FirstW.argtypes = k32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(Entry)]
+    k32.CloseHandle.argtypes = [w.HANDLE]
+    nt.NtQueryInformationProcess.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.ULONG, ctypes.c_void_p]
+
+    def line(pid):
+        h, buf = k32.OpenProcess(0x1000, False, pid), ctypes.create_string_buffer(70000)    # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ""
+        try:
+            if nt.NtQueryInformationProcess(h, 60, buf, 70000, None) < 0:                   # ProcessCommandLineInformation
+                return ""
+        finally:
+            k32.CloseHandle(h)
+        at = 2 * ctypes.sizeof(ctypes.c_void_p)                         # a UNICODE_STRING, its letters after it
+        return buf.raw[at:at + int.from_bytes(buf.raw[:2], "little")].decode("utf-16-le", "replace")
+
+    snap, e, rows = k32.CreateToolhelp32Snapshot(2, 0), Entry(), []     # TH32CS_SNAPPROCESS
+    e.size = ctypes.sizeof(e)
+    more = k32.Process32FirstW(snap, ctypes.byref(e))
+    while more:
+        rows.append((e.pid, e.parent, line(e.pid) or e.exe))
+        more = k32.Process32NextW(snap, ctypes.byref(e))
+    k32.CloseHandle(snap)
+    return rows
 
 
 def sandbox_here():
@@ -982,7 +1011,8 @@ drawn = [c for rows in Site.held for c in under(rows, os.getpid()) if "--type=re
 free = ["--no-sandbox" in c for c in drawn]
 kept = sandbox_here()
 check("the pages' processes run in the browser's sandbox%s" % ("" if kept else " (this machine refuses it: without)"),
-      drawn and (not any(free) if kept else all(free)), "%d processes; %s" % (len(drawn), (drawn or [""])[0][:160]))
+      drawn and (not any(free) if kept else all(free)), "%d of %s; %s" % (
+          len(drawn), [len(under(rows, os.getpid())) for rows in Site.held], (drawn or [""])[0][:160]))
 site.shutdown()
 
 srv.shutdown()
