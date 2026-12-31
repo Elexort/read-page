@@ -14677,7 +14677,7 @@ def read(args):
                                                    and words_of(text) < WALL_TIERS_WORDS)
                         or source == "browser" and not passed and (
                             browser_walled or code_status(source_code) == "blocked"
-                            or blocked_http and (source_code not in (404, 410) or code_from == "http")))
+                            or blocked_http and (source_code or 0) >= 400 and (source_code not in (404, 410) or code_from == "http")))
     gone_code = (None if refused_here else f["status"] if f["status"] in (404, 410) and not passed
                  else source_code if source_code in (404, 410) else None)
     if gone_code or soft_mark:

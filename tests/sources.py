@@ -1191,6 +1191,8 @@ try:
                 + "</p></article></body></html>")
     mod.caps = lambda *a, **k: dict(keep_caps(*a, **k), browsers=[{"name": "test", "kind": "exe", "path": "/test"}])
     mod.SKIP.discard("browser")
+    # (asked beside the readers, so a request of one read would fall into the next one's log)
+    keep_archive, mod.archived_text = mod.archived_text, lambda url, c, workdir: ("", "none", "", "", "never archived", "archive:wayback", "")
     try:
         Api.mode = dict(ALL_WALL, jina="ok")
         for path, what in (("/robot", "HTTP 403"), ("/busy", "a 503 with a challenge on it")):
@@ -1271,7 +1273,7 @@ try:
               "BROWSER-PAGE" in text and (m.get("signals") or {}).get("partial") is True
               and "the text may stop early" in (m.get("advice") or ""), "%s | %s" % (m.get("status"), m.get("advice")))
     finally:
-        mod.render, mod.caps = keep_render, keep_caps
+        mod.render, mod.caps, mod.archived_text = keep_render, keep_caps, keep_archive
         mod.SKIP.add("browser")
 
     # ------------------------------------------------ a redirect's final address keeps no other tier's text
