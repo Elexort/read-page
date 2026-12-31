@@ -35,7 +35,7 @@ What each version brought, a few lines each. The story of every change is in the
 - Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
   are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
 - A raised figure in a document is told from the number it stands at: `10^6`, `2^n` and `England^1`, where 10⁶ read as 106. In Word,
-  Excel, PowerPoint, OpenDocument, RTF, EPUB and PDF; `km2` and `1st` stay as they are.
+  Excel, PowerPoint, OpenDocument, RTF, EPUB and PDF, a PDF's page set on its side too; `km2` and `1st` stay as they are.
 - A PDF's table that stands right over a chart, or that the layout model did not see, is a table where it has a caption and
   rulings; it came one cell a line. Two tables taken for one are two.
 - A PDF's text holds no NUL characters, for which grep called the file binary.
@@ -53,8 +53,13 @@ What each version brought, a few lines each. The story of every change is in the
   address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
 - A page behind a site's wall is looked for in the web archive in the same read, where `--allow-external` allows it and neither the
   browser nor a public reader got it: 5 more of 42 walled pages. The answer says first that the original did not open and why, and
-  that the text is a copy of such a day. Not for a page that is paid for or asks for an account, nor for an address that may carry
-  a secret.
+  that the text is a copy of such a day. Not for a page that is paid for or asks for an account; an address that may carry a secret
+  goes there with `--force-external` alone, as to the readers.
+- For an address of the web archive no advice names `web.archive.org/web/https://web.archive.org/...`, and the archive is not asked
+  for a copy of its copy.
+- A whole copy of a PDF, the archive's or a reader's, no longer has beside it the note that the live file is cut or damaged.
+- A table or a paragraph that the extractor dropped goes back under its own picture and caption: where captions share whole
+  sentences, one table of a medical article stood under the other's.
 - An archive's copy says its age beside its date: `archive copy of 2021-09-28 (5 years old)`.
 - A refused address is asked once more with a slash at its end, and one that is not found without the slash it has: PyPI's projects
   open without `--allow-external`, and Wikipedia's articles with a slash too many. `url:` names the address that the text is from.

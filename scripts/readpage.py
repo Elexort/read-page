@@ -10374,6 +10374,15 @@ def called_home(html, url, title, head):
     return home and not asked & _name_words(fold("%s %s" % (title, head)))
 
 
+def of_archive(url):
+    """Whether an address is the web archive's own: it holds no copy of its copies, so it is not asked for one, and no
+    advice names `web.archive.org/web/https://web.archive.org/web/...`."""
+    try:
+        return host_of(url) in ("web.archive.org", "wayback.archive.org")
+    except ValueError:
+        return False
+
+
 def archived_copy_why(text, html, home=None, url=""):
     """Why an archived copy is not the page that did not open ("" when it is): it says itself that the page is not
     there, it is a wall or a sign-in, the archive's own page, or the site's home page - it says so (called_home), or it is
@@ -10401,6 +10410,13 @@ def archived_copy_why(text, html, home=None, url=""):
     if url and called_home(html, url, title, head):
         return "its copy is the site's home page"
     return ""
+
+
+def file_replaced(manifest):
+    """Takes away what was said of the live answer's file, once a copy's text has its place: that it was cut, damaged, or
+    what its reader left out."""
+    for said in ("partial", "document_note", "broken_pdf", "broken_archive"):
+        manifest["signals"].pop(said, None)
 
 
 def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=False):
@@ -10433,7 +10449,7 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=
         debuglog.log("decide", what="archived copy", take=not none, why=none, words=words_of(text), timestamp=str(ats))
     if none:
         return None, none
-    manifest["signals"].pop("partial", None)
+    file_replaced(manifest)
     if aeng.endswith(":partial"):
         manifest["signals"]["partial"] = True             # the snapshot was cut, kept as is
     manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
@@ -13685,6 +13701,7 @@ def read(args):
     # heuristic; --allow-external only says "public if it looks public". The manifest records it.
     internal_why = "a file on this machine" if local else host_is_private(url)
     secret_why = "" if internal_why else url_has_secret(url)
+    archives = not of_archive(url)         # whether the web archive can have a copy: asked, or named in an advice
     asked_out = bool(args.allow_external or args.force_external)
     if internal_why:
         external_allowed, override = False, False
@@ -14064,7 +14081,7 @@ def read(args):
         down = network_fail or (f["status"] or 0) >= 500 and not browser_first
         if down or walled and not waits and not gone_or_wall or args.force_external:
             early["readers"] = Background(external_read, page_url, c, args.refresh)
-        if (down or gone_or_wall or went_home) and not walled:       # at a wall: once may_archive is known
+        if archives and (down or gone_or_wall or went_home) and not walled:       # at a wall: once may_archive is known
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -14689,10 +14706,10 @@ def read(args):
     # ---------------------------------------------------------------- may the archive be asked
     # Decided once, for every way to it below. At a wall it is asked beside the readers: nobody but they may still open
     # the page, and they often do not (of 42 walled addresses HTTP and the browser read 16, the readers 12 more, the
-    # archive 5 of the 14 left, 2026-12-31). Not there for a page that asks for a sign-in or says it is paywalled, nor for
-    # an address that may carry a secret, --force-external or not
-    may_archive = bool(external_allowed and not (refused_here and (
-        secret_why or asks_signin(f, url, html, text, source_code, wall_http) or paywall_signal(html))))
+    # archive 5 of the 14 left, 2026-12-31). Not there for a page that asks for a sign-in or says it is paywalled. An
+    # address that may carry a secret goes to it as to the readers: under --force-external alone (external_allowed)
+    may_archive = bool(external_allowed and archives and not (refused_here and (
+        asks_signin(f, url, html, text, source_code, wall_http) or paywall_signal(html))))
     # the text here where only its code says that it is a wall's: "" for a wall known by its words or markup
     own_text = "" if refused_here and (browser_walled if source == "browser" else wall_http) else text
     if (soft_mark or refused_here) and may_archive and "archive" not in early:
@@ -14751,7 +14768,7 @@ def read(args):
                 text, engine = ext, eeng
                 page_text = page_text or ext
                 source, source_code = "reader", est or 200
-                manifest["signals"].pop("partial", None)
+                file_replaced(manifest)
                 if (enote or "").startswith("cut:"):
                     manifest["signals"]["partial"] = True   # a slow reader, its text kept
                 manifest["archive"]["superseded_by"] = eeng
@@ -14761,7 +14778,7 @@ def read(args):
             text, engine = ext, eeng
             page_text = page_text or ext
             source, source_code = "reader", est or 200
-            manifest["signals"].pop("partial", None)
+            file_replaced(manifest)
             if (enote or "").startswith("cut:"):
                 manifest["signals"]["partial"] = True       # a slow reader, its text kept
         if est and est >= 400:
@@ -15235,9 +15252,9 @@ def read(args):
                 internal_why, "" if browser_ran or not browser_here
                 else "; --alternate re-reads it in the browser")
         elif out_flag:
-            # (at a wall no archive is asked for an address that may carry a secret or a page that says it is paywalled)
+            # (at a wall no archive is asked for a page that says it is paywalled)
             manifest["advice"] = flag_step(out_flag, secret_why, "rerun with %s to try a public reader") + (
-                "" if secret_why or paywall_signal(html) else ", then the web archive")
+                "" if paywall_signal(html) or not archives else ", then the web archive")
         elif not readers_ran and not args.force_external and "external" not in SKIP:
             manifest["advice"] = "the readers were not asked: rerun with --force-external"
         else:
@@ -15251,8 +15268,8 @@ def read(args):
     elif manifest["status"] == "not_found":
         manifest["advice"] = ("the page is gone" + ("; the web archive was asked: " + archive_said if archive_said else "")
                               if external_allowed else
-                              "the page is gone" + flag_step(out_flag, secret_why, "; rerun with %s to try the "
-                                                                                   "archive"))
+                              "the page is gone" + (flag_step(out_flag, secret_why, "; rerun with %s to try the archive")
+                                                    if archives else ""))
     elif broke:
         manifest["advice"] = zip_advice(broke, local, word_count, transit, f.get("cut") == "step")
     elif pdf_broken:
@@ -15293,14 +15310,15 @@ def read(args):
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
                               "(a failure is not cached)%s"
-                              % flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive"))
+                              % (flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive") if archives
+                                 else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif manifest["status"] == "error" and cut:
         manifest["advice"] = ("%s before the page arrived: --refresh tries again, --download waits as "
                               "long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "error" and by_code == "error" and not network_fail:
         manifest["advice"] = ("the server answered HTTP %s; its own page is the text. Retry later%s"
-                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived "
-                                                                                "copy")))
+                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived copy")
+                                 if archives else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif cut and source != "http":
         manifest["advice"] = ("the %s was still sending when its time ran out, so the text may stop "
                               "early: --refresh tries again" % SOURCE_NAMES.get(source, source))
@@ -15311,7 +15329,7 @@ def read(args):
         manifest["advice"] = reader_copy_said(
             text, engine, copy_why(f, network_fail, server_down, gate_why and not passed, blocked_http and not passed,
                                    went_home, archive_said, gone_code),
-            url, not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
+            url, archives and not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
             video_advice or "")
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
@@ -15375,10 +15393,10 @@ def read(args):
                 "is the home page's" % final_url[:160])
         if archive_said:
             went += "; the web archive was asked for the page: " + archive_said
-        elif external_allowed and not secret_why and not internal_why:
+        elif archives and external_allowed and not secret_why and not internal_why:
             went = fitted(went, "; an older copy of it may be at https://web.archive.org/web/%s (the web archive)" % url.split("#")[0],
                           video_advice or "")
-        elif not secret_why:
+        elif archives and not secret_why:
             went += flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive")
         manifest["advice"] = went + ("; " + manifest["advice"] if manifest["advice"] else "")
     if video_advice:

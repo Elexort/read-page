@@ -146,6 +146,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `www.espn.com/f1/standings` | every driver's flag marker says Italy; the standings twice | each flag its own alt; the second copy stays, the block rule's price | not yet | 0.5.4 |
 | `www.premierleague.com/tables` | the first read `ok`: the h1 and 62 lines of menu, no table; under `--alternate` each row on two lines, the form `[][][][][]` | the table on the first read; a row a line; the form's results | not yet | 0.5.4 |
 | `www.ons.gov.uk/economy/inflationandpriceindices/datasets/consumerpriceinflation/current` | `### Latest version` with nothing under it, the "Superseded files" column empty; the XLSX link in `page.md` alone | the XLSX link under "Latest version"; the column filled | not yet | 0.5.4 |
+| `www.nejm.org/doi/full/10.1056/NEJMoa2034577`; its copy: `web.archive.org/web/20260722183919id_/https://www.nejm.org/doi/full/10.1056/NEJMoa2034577` | the rows of Table 2 under the caption of Table 3 and Table 3's under Table 2's picture: the captions share whole sentences | each table between its own picture and its own caption: `95.0 (90.3–97.6)` before "Vaccine Efficacy against Covid-19 at Least 7 days after the Second Dose" | read right | 0.6.0 |
 
 ## A site's own Markdown
 
@@ -189,6 +190,7 @@ a capability. How many of the first are read right is the project's measure of i
 | `www.bis.org/publications/202509-commentary-otc-derivatives` | the body twice: paragraphs taken for footnotes | each paragraph once; eight footnotes | not yet | 0.5.4 |
 | `www.bis.org/statistics/rpfx25_fx_annex.pdf` | `ok · document(20260327233802) · archive copy of 2026-03-27`: the date twice, no converter | `document (pymupdf) · archive copy of 2026-03-27`; `ok`, with advice that the live page is gone: the archive's copy is the text | not yet | 0.5.4 |
 | `www.eia.gov/electricity/monthly/xls/table_1_01.xlsx` | the head's cells hold line breaks, so 16 columns stood on 12 lines: an agent took hydro's column for nuclear | the head on one line, `Period \| Coal \| Petroleum Liquids \| …`, `Nuclear` the seventh cell, over October 2026's 60574 | read right | 0.5.5 |
+| `physics.nist.gov/cuu/pdf/wall_2018.pdf` | a chart set on its side: `9.109 383 7015(28) × 10−31`, `6.022 140 76 × 1023` | `9.109 383 7015(28) × 10^−31`, `6.022 140 76 × 10^23 (exact)` | read right | 0.6.0 |
 
 ## Video
 

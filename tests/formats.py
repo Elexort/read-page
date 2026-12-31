@@ -877,6 +877,26 @@ try:
         check("the sign goes to the figure that is raised, not to the same digits before it on the page",
               pt.page_text(nums).split("\n")[:5] == ["The town has 2106 people, see England12", "106", "10^6", "106", "See England^1"],
               repr(pt.page_text(nums)))
+        # MuPDF sets its sign for a raised letter on lines that run from left to right alone: NIST's chart of constants, set on
+        # its side, read "9.109 383 7015(28) x 10-31"
+        turned = {}
+        for turn, way in ((90, (0, -1)), (270, (0, 1)), (180, (-1, 0))):
+            pg_t, (dx, dy) = pymupdf_page(), way
+            for k, row in enumerate(([("6.022 x 10", 10, 0), ("23", 6, 4), (" mol", 10, 0)], [("10", 10, 0), ("6", 6, -2)], [("10", 10, 0), ("6", 6, 0)],
+                                     [("3", 6, 4), ("He 10", 10, 0), ("6", 9.5, 4)])):
+                x, y = 300 + dy * -30 * k, 400 + dx * 30 * k
+                for t, size, up in row:
+                    pg_t.insert_text((x + dy * up, y - dx * up), t, fontsize=size, rotate=turn)
+                    w = pymupdf.get_text_length(t, fontsize=size)
+                    x, y = x + dx * w, y + dy * w
+            turned[turn] = [ln for ln in pt.page_text(pg_t).split("\n") if ln]
+        check("a raised figure is told on a line that runs up, down or upside down: by its place off the line, not by its size",
+              all(sorted(v) == sorted(["6.022 x 10^23 mol", "106", "106", "3He 106"]) for v in turned.values()), str(turned))
+        slant = {"dir": (0.0349, -0.9994), "wmode": 0, "spans": [
+            {"text": "10", "size": 10, "flags": 0, "origin": (100, 100)}, {"text": "6", "size": 6, "flags": 0, "origin": (96, 88)}]}
+        look = [pt.raised_lines([{"number": 0, "lines": [dict(slant, dir=d, wmode=w)]}])[0][2] for d, w in (
+            ((0, -1), 0), ((-4e-8, -1), 0), ((0.0349, -0.9994), 0), ((0, -1), 1))]
+        check("... and not on a line of another slant (a scan's text layer) nor on one written downwards", look == ["10^6", "10^6", "106", "106"], str(look))
         rows_r = [[y, 72, 480] for y in (110, 126, 186, 290, 350)]
         cap_r, cells_r = (72, 92, 200, 101), [(x, y, x + 40, y + 9) for y in (113, 130, 146, 162) for x in (76, 220, 380)]
         prose_r = [(72, y, 470, y + 9) for y in (200, 212, 224, 236, 248, 260, 272)]

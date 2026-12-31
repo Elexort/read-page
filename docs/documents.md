@@ -64,7 +64,8 @@ gets it at a number or a bracket (`2^n`, `10^(i+1)`, a table's note at `35.8^a`)
   `docreaders.read()` settles the marks once the text is whole, for the rule looks at what stands on both sides. A new
   reader does the same; a web page's `<sup>` does not go through it yet.
 - A PDF says it only by its look: MuPDF's flag on a span, taken where the span is also smaller than its line
-  (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. In six arXiv papers no
+  (`pdftables.raised_lines()`), for the flag alone is set on whole lines of formulas. MuPDF sets the flag on lines that
+  run from left to right alone; on one that runs exactly up, down or right to left `raised_spans()` takes MuPDF's own measure. In six arXiv papers no
   power of a number that ar5iv's HTML has is missed; what the PDFs have beside them are the axes of figures. The page's text and its look are walked line by line together
   (`write_raised()`): the digits alone stand in many places.
 - Not looked at: a Word run raised by `w:position`, an Excel cell whose whole font is raised, a CSS class of an EPUB,

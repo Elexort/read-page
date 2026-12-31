@@ -1766,7 +1766,7 @@ for call_ in steps:
         if len(row) > 400 or not 0 <= row.find("if the page is for everyone") < flag_at or "ask the user" in row:
             bad.append("%d: %s" % (len(row), row[-200:]))
 check("every advice that takes a URL that may carry a secret out says when before it says how, whole within 400 characters "
-      "(%d of them)" % len(steps), len(steps) == 9 and not bad, " | ".join(bad)[:500])
+      "(%d of them)" % len(steps), len(steps) == 11 and not bad, " | ".join(bad)[:500])
 # What the first line's engine tells: five of the eight agents of the Haiku stress round for 0.5.3 asked whether
 # defuddle or trafilatura is local, what `(browser)` is, or whether a public reader had got the address.
 # Measured 2026-12-01 on headless Haiku agents with no tools, SKILL.md as it

@@ -226,9 +226,9 @@ What each status covers:
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
   With `--allow-external` the archive is asked in the same read, beside the readers: where none of them got the page, its
-  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page, one that
-  asks for an account, or an address that may carry a secret, whatever the flag (for a page that is gone or a server that
-  is down `--force-external` still sends such an address there). A copy that is a wall, a sign-in, a
+  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page or one that
+  asks for an account, whatever the flag; an address that may carry a secret is sent there with `--force-external` alone.
+  A copy that is a wall, a sign-in, a
   paywalled page, a scrap of under 40 words, the site's home page, or one shorter than a text that came with the refusal's code is not taken: `advice:` says what the archive had.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
   continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407 (a check for robots that
@@ -432,7 +432,7 @@ is that near.
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
 | `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail: the readers first, then the archive, for a wall, a host or a server that is down; for a page that is gone the archive first |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers and the archive. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |

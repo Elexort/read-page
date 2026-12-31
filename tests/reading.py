@@ -238,6 +238,7 @@ try:
         check("... a page that moved to a site of its own, to a route or to the home page's other name is not called gone",
               not wrong, "; ".join(wrong))
         hs.routes["/moved"] = (200, H, page("The new home", "NEW-HOME " + EN).encode())
+        hs.routes["/down"] = (500, H, page("Error", "The server is down.").encode())
         g = asked_archive(page("Life with Half a Brain", ART))
         fetch = g.fetch_http
         g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://another.example/")
@@ -384,21 +385,37 @@ try:
         hs.routes["/wall-paid"] = (403, WALL, (PAID + SHUT).encode())
         bad = []
         for what, kw in (("an address that may carry a secret", {"path": "/wall-403?token=0123456789abcdef0123456789abcdef"}),
-                         ("... under --force-external too", {"path": "/wall-403?token=0123456789abcdef0123456789abcdef",
-                                                             "flags": ("--force-external",)}),
                          ("a sign-in", {"path": "/wall-401", "browser": "<h1>Sign in</h1><form><input type=password></form>", "code": 401}),
                          ("a wall over a password's form", {"browser": "<h1>Members</h1><p>Log in to read this page.</p><form><input type=password></form>"}),
                          ("a page that says it is paywalled", {"path": "/wall-paid", "browser": PAID + SHUT})):
             g, m, text = walled(OLD, **kw)
             if "archive" in g.asked or m.get("archive") or m.get("status") == "ok":
                 bad.append("%s: %s, %s" % (what, m.get("status"), g.asked))
-        check("... not for a secret in the address, a sign-in or a paywalled page", not bad, "; ".join(bad))
+        check("... not for a secret in the address without --force-external, for a sign-in or a paywalled page", not bad, "; ".join(bad))
         SECRET = "?token=0123456789abcdef0123456789abcdef"
         bad = []
-        for path in ("/wall-404", "/wall-503"):
+        for path in ("/wall-403", "/wall-404", "/wall-503"):
             g, m, text = walled(OLD, path=path + SECRET, flags=("--force-external",))
+            if "archive" not in g.asked or "ARTICLE-OF-OLD" not in text or m.get("status") != "ok":
+                bad.append("%s: %s, %s" % (path, m.get("status"), g.asked))
+        for path in ("/wall-paid", "/wall-401"):
+            g, m, text = walled(OLD, path=path + SECRET, flags=("--force-external",), browser=PAID + SHUT if "paid" in path else
+                                "<h1>Sign in</h1><form><input type=password></form>", code=401 if "401" in path else 403)
             if "archive" in g.asked:
-                bad.append("%s: a secret's address was sent" % path)
+                bad.append("%s: asked for a page that is paid for or asks for a sign-in" % path)
+        g = drawn(asked_archive(OLD, no_reader), SHUT, status=403)
+        g.host_is_private = lambda url: "a private address"
+        m, text = inproc(g, [hs.url("/wall-403"), "--force-external"])
+        if g.asked:
+            bad.append("an address of the user's own network was sent: %s" % g.asked)
+        check("... under --force-external it is asked for an address that may carry a secret too: whoever forces has decided",
+              not bad, "; ".join(bad))
+        g, m, text = walled(OLD, path="/wall-403" + SECRET)
+        adv = m.get("advice") or ""
+        check("... which the advice says beside the flag", not g.asked and "may carry a secret" in adv and adv.endswith(
+            "rerun with --force-external to try a public reader, then the web archive"), adv)
+        bad = []
+        for path in ("/wall-404", "/wall-503"):
             g, m, text = walled(page("The post", ART, PAID), path=path)
             if m.get("archive") or m.get("status") == "ok" or "ARTICLE-OF-OLD" in text:
                 bad.append("%s: a paywalled copy, %s" % (path, m.get("status")))
@@ -669,6 +686,22 @@ try:
         check("an archived document's reader says what it left out", "ARCHIVED-BOOK" in text
               and (m.get("signals") or {}).get("document_note") == "3 tables cut at 20000 rows", str(m.get("signals"))[:200])
 
+        # ... and what was said of the live answer goes with it: a 502's error page, saved as the PDF that its server called it, was
+        # "not a whole PDF" beside the whole archived one (NIST's chart of 2022)
+        hs.routes["/chart.pdf"] = (502, {"Content-Type": "application/pdf"}, b"%PDF-1.4\n<html><h1>502 Bad Gateway</h1></html>\n" * 9)
+        g = asked_archive("")
+        m, text = inproc(g, [hs.url("/chart.pdf"), "--allow-external"])
+        said = dict(m.get("signals") or {})
+        g = asked_archive("")
+        g.archived_text = lambda url, c, workdir: ("ARCHIVED-CHART " + EN, "document", "ARCHIVED-CHART " + EN, "", "20200101000000",
+                                                   "archive:wayback", "")
+        m, text = inproc(g, [hs.url("/chart.pdf"), "--allow-external", "--refresh"])
+        g = asked_archive("", ("# The chart\n\nREADER-CHART " + EN, "reader:jina", 200, ""))
+        m2, text2 = inproc(g, [hs.url("/chart.pdf"), "--allow-external", "--refresh"])
+        left = [k for k in ("document_note", "broken_pdf") for x in (m, m2) if k in (x.get("signals") or {})]
+        check("... a note on the live file goes when the archive's copy or a reader's takes its place", "READER-CHART" in text2 and "document_note" in said and "broken_pdf" in said
+              and "ARCHIVED-CHART" in text and m.get("status") == "ok" and not left, "%s | %s | %s" % (said, m.get("status"), left))
+
         # a reader's copy of a sign-in page read `ok`: Instagram's, X's (Jina, 2026-12-28)
         SIGNIN = ("# Login \u2022 Photos\n\n![Image 1](https://x.test/a.png)\n\n# See everyday moments.\n\n## Log into "
                   "Photos\n\nMobile number, username or email\n\nPassword\n\nLog in\n\n[Forgot password?](https://x.test/"
@@ -731,6 +764,30 @@ try:
               "paywall" not in (m.get("advice") or "") and "comments, tables" in m["advice"], m.get("advice"))
         m, text = inproc(asked_archive(""), [hs.url("/"), "--allow-external"])
         check("... a page of the site's own has no such line", "reader" not in (m.get("advice") or ""), m.get("advice"))
+
+        # ---- an address of the web archive's own: it holds no copy of its copies
+        SNAP = "https://web.archive.org/web/20220605204008id_/https://x.test/a"
+        said = {SNAP: True, "http://WEB.archive.org:80/web/2020/x.test": True, "https://archive.org/details/x": False, "https://x.test/web.archive.org": False,
+                "https://web.archive.org.x.test/": False, "https://[": False}
+        g = module()
+        check("an address of the web archive is known by its host", [g.of_archive(u) for u in said] == list(said.values()),
+              str([g.of_archive(u) for u in said]))
+        bad = []
+        for path, flags, reader, want in (("/404-long", ("--allow-external",), None, "gone"), ("/404-long", (), None, "the page is gone"),
+                                          ("/walled", ("--allow-external",), (COPY, "reader:jina", 200, ""), "public reader's copy"),
+                                          ("/walled", (), None, "to try a public reader"), ("/walled", ("--allow-external",), None, "a wall"),
+                                          ("/down", ("--allow-external",), None, "HTTP 500"), ("/down", (), None, "to try a public reader"),
+                                          ("/moved", ("--allow-external",), None, "gone or moved"), ("/moved", (), None, "gone or moved")):
+            g = asked_archive(OLD, *([reader] if reader else []))
+            g.of_archive = lambda url: True
+            fetch = g.fetch_http
+            if path == "/moved":
+                g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://another.example/")      # noqa: B023
+            m, text = inproc(g, [hs.url(path)] + list(flags))
+            adv = m.get("advice") or ""
+            if "archive" in g.asked or "archive" in adv or want not in adv or path == "/404-long" and "rerun" in adv or "reader" in g.asked and not flags:
+                bad.append("%s %s: %s | %s" % (path, flags, g.asked, adv))
+        check("... it is asked for no copy of such an address, and no advice names one", not bad, "; ".join(bad))
 
         # what the page's own data say of a paywall is said beside a reader's copy too, and no way round it is named
         hs.routes["/paid"] = (403, H, ("<script type='application/ld+json'>%s</script><h1>Forbidden</h1>" % json.dumps(

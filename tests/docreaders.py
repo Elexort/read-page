@@ -713,6 +713,9 @@ RAISED = (          # {what is raised}; as it is read
 got = [(a, docreaders.raised_figures(a.replace("{", docreaders.UP).replace("}", docreaders.UP_END) if "{}" not in a else a)) for a, _b in RAISED]
 check("a raised figure has ^ where it would join a number or a word, and none where a line is written without",
       [g for _a, g in got] == [b for _a, b in RAISED], str([x for x, y in zip(got, RAISED) if x[1] != y[1]]))
+got = [docreaders.raised_figures("its measures." + docreaders.up(t) + " and") for t in ("2 [Note]", "2,3 (see below)", "[Note]", "2 Note", "2nd [Note]")]
+check("... a note's figure raised together with a word in brackets has it too (the Bank of Japan's `measures.2 [Note]`)",
+      got == ["its measures." + t + " and" for t in ("^2 [Note]", "^2,3 (see below)", "[Note]", "2 Note", "2nd [Note]")], str(got))
 RAISES = '<style:style style:name="%s" style:family="text"><style:text-properties style:text-position="%s"/></style:style>'
 md, note = docreaders.read(odt("raised.odt", '<text:p>10<text:span text:style-name="U">6</text:span> K in CO<text:span text:style-name="D">2'
                                '</text:span>, 5 km<text:span text:style-name="U">2</text:span></text:p>',

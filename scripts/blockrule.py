@@ -485,27 +485,69 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
         return content, info
 
     # which kept block of page.md each block of the text came from: most shared runs, and of
-    # equals the first one at or after the last match (repeated sentences stay in order)
+    # equals the first one at or after the last match (repeated sentences stay in order). Whole
+    # sentences may stand in several blocks, as in the notes under three tables of one article: one that
+    # another block of the text holds with more, by the same runs, is not taken over (the third table's
+    # notes took the first one's, and the second table came back under the third's caption). The next
+    # best is then looked for further on, a block mostly shared; with none the text's says no place
     index = {}
     for i, ws in enumerate(pw):
         if kept[i] and kinds[i] != "image":
             for r in set(runs(ws)):
                 index.setdefault(r, []).append(i)
     cspans = spans(content)
-    last_of, last = {}, 0
+    last_of, held, taken, pic_in, last = {}, {}, {}, {}, 0
+    said = []                                  # each block's words
     for c, (a, b) in enumerate(cspans):
-        counts = {}
-        for r in set(runs(words(content[a:b]))):
+        for _a, _b, _alt, src in pictures.links(content[a:b]):
+            pic_in.setdefault(pictures.resolve(src, base), []).append(c)
+        said.append(words(content[a:b]))
+        rs, shared = set(runs(said[c])), {}
+        for r in rs:
             hits = index.get(r)
             if hits and len(hits) <= 20:       # a phrase on every card says nothing about where
                 for i in hits:
-                    counts[i] = counts.get(i, 0) + 1
-        if counts:
-            top = max(counts.values())
-            best = [i for i, n in counts.items() if n == top]
-            pick = min([i for i in best if i >= last] or best)
+                    shared.setdefault(i, []).append(r)
+        pick = None
+        for n, i in enumerate(sorted(shared, key=lambda i: (-len(shared[i]), i < last, i))):
+            mine = len(shared[i])
+            if n and (i < last or 2 * mine < min(len(rs), len(pw[i]) - K + 1)):
+                continue
+            if mine >= held.get(i, 0) or 2 * sum(1 for r in shared[i] if r not in taken[i]) >= mine:
+                pick = i
+                break
+            if not n and i == last:            # the block the last one came from may go on (two notes of one book)
+                pick = i
+        if pick is not None:
             last_of[pick] = c                  # the last block of the text that came from it
+            held[pick] = max(held.get(pick, 0), len(shared[pick]))
+            taken.setdefault(pick, set()).update(shared[pick])
             last = pick
+
+    # a kept picture is an anchor too (a table between its picture and its caption went before both): one that stands
+    # once in either file, and in the text between the blocks it stands between in page.md - a lead picture may be moved
+    times = {}
+    for ps in pics:
+        for _alt, _src, url in ps:
+            times[url] = times.get(url, 0) + 1
+    shown_at, nxt = {}, len(cspans)
+    for i in range(len(pb) - 1, -1, -1):
+        if i in last_of:
+            nxt = last_of[i]
+        elif kept[i] and kinds[i] == "image":
+            at = max([(pic_in[url][0], alt) for alt, _src, url in pics[i]
+                      if times[url] == 1 and len(pic_in.get(url) or ()) == 1] or [(nxt, "")])
+            c = at[0] + 1
+            if c < nxt and c < len(cspans) and words(at[1]) == said[c] != []:
+                at = (c, "")                   # its caption, which page.md has as its alt alone
+            if at[0] < nxt:
+                shown_at[i] = at[0]
+    prv = -1
+    for i in range(len(pb)):
+        if i in last_of:
+            prv = last_of[i]
+        elif i in shown_at and shown_at[i] >= prv:
+            prv = last_of[i] = shown_at[i]
 
     after, prev = {}, None
     for i in range(len(pb)):
