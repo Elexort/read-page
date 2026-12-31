@@ -189,9 +189,8 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 `refused_here` and `may_archive` in `read()` decide once, for all three calls of `archive_answer()`, whether the page
 is behind a wall and whether the archive may be asked. At a wall it is asked beside the readers: both take 1 to 12 s,
 and one after the other a page that stays shut would cost their sum. A reader's copy goes first whichever comes
-sooner, for it is of today. A wall's code is no word of the page: one with a 404 or a 503 is a wall like any other, until the
-browser passes it or finds the page gone itself. Of 42 walled addresses of an
-outside set 16 were read by this machine, 12 by the free readers, 5 by the archive; those that stay shut took 0 to 3 s
+sooner, for it is of today. A wall's code is no word of the page: one with a 404 or a 503 is a wall like any other,
+until the browser passes it or finds the page gone itself. Of 42 walled addresses of an outside set 16 were read by this machine, 12 by the free readers, 5 by the archive; those that stay shut took 0 to 3 s
 longer by the archive's step (2026-12-31).
 - **Not asked**: for a page whose own data say it is paid for, for a sign-in (`asks_signin()`: a 401, a password
   field, a redirect to a sign-in, the words of one), for an address that may carry a secret, under `--force-external`
@@ -230,9 +229,7 @@ the advice names it, so whitespace, another scheme or host, or anything but a nu
 
 A 404 or 410, words that say it (the server's page, the browser's or a reader's), or a redirect to the site's home page
 (`home_instead()`): the archive is asked in the same read, `archive_answer()`, before the readers for a code or the
-home page, after them for words alone. A 404 that is a wall
-is a walled page, below. No
-reader is started beside it: ordinary pages carry a challenge's script too.
+home page, after them for words alone. A 404 that is a wall is a walled page, below.
 - A home page of another site (`lands_on_root()` alone) keeps its place, for the page may have moved there
   (developers.google.com/protocol-buffers to protobuf.dev): the advice names the archive's address.
 - One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
