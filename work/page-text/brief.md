@@ -76,6 +76,21 @@ all (a book's side notes and a manual's warnings go); a safety net that starts a
 fewer pages lose something of weight (3.7 → 3.0 %), 13 get better and 60 dirtier, F1 −0.14. Look at which cards come in, then
 ask blind judges on some thirty such pages; pages that lose something of weight weigh more than clean ones.
 
+## Pages that the released version reads wrong, for which this is made
+
+Found by the comparison of 2026-12-28; each is to be read right, or named in the report with the reason. More of them, on pages
+that may not be named here: `L/faults-found.md`.
+- **Who said it**: names of those who comment lost, or put to another's words: schneier.com, blogs on blogspot, comments of
+  GitHub's issues and gists, `quotes.toscrape.com/js`; the owners' names in GitHub's trending list; WCXB's page 884, a quotation
+  under a wrong name.
+- **Title, author, date**: missing in the text on 28 of 40 pages of real research, though `manifest.json` has them. A site's data
+  may be wrong: WCXB's pages 550, 413, 5665 and 5583 have a date there that the page does not show.
+- **A site's own Markdown that is no text**: `pytorch.org/get-started/locally/` answers with its editor's code in base64, and the
+  read says `ok`. What a server gives as Markdown is held against the page before it is taken.
+- **Lost without a word**: 8 % of RFC 9110's lines; an article's standfirst; "See also"; the player of a video in the middle of a
+  page (`deno.com/blog/v2.0`, `godotengine.org/article/godot-4-0-sets-sail`).
+- arXiv's HTML: the references become footnotes and mix with the real ones.
+
 ## First a plan, then the building
 
 Read the reports, the trial's code and ours, then send me a plan of one or two pages and stop: the modules and what each is
