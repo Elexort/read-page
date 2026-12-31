@@ -13,6 +13,7 @@ None is promised.
 - **`--setup` with its steps overlapped** (the branch `weak-laptop-overlap`). Measured at 7 to 19 % sooner on weak
   machines, under the 15 % set beforehand, and not adopted. To be measured again after 1.0. Its downloads side by side
   gained nothing where they were measured (62 and 68 s against 68 and 65): the link is the limit.
+- **The machine's own Chrome or Edge** in the place of the browser that `--setup` downloads, for a lighter install. Not measured.
 - **MCP over HTTP** (`streamable-http`), for one server that several agents or a container share. A stdio server is
   started by its one client on the machine, which is today's case; cancelling a call is done already
   (`mcp_server.cancel()`).

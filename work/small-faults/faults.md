@@ -91,6 +91,8 @@ blank the code line under it; defuddle may drop hidden prose that is no tab (`hi
 - `chain.tried` does not say so when the browser's second look, without old cookies, ends on its error page.
 - The links of an archive's copy that is read by its own address (`web.archive.org/web/20220605204008id_/https://www.apple.com/...`)
   lead to the archive's root: a relative one is joined to `web.archive.org`, not to the page the copy is of.
+- `--file` with a full path is "ignored", though the row `files:` of the answer above prints that very path (one run of Haiku).
+- Raised notes of two capital letters in a PDF (`4.8±0.03CD`, the groups of a Tukey test) stay flat; rare.
 - No check for `file::` addresses over MCP, nor for a machine whose only curl is a `curl.cmd`.
 - `tools/agents/sandbox.py` still forbids `--dir`, which is gone.
 

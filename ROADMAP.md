@@ -8,6 +8,9 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
+- **What gets an item**: what is plainly worse here than elsewhere is found by comparison, proved by a measurement, agreed with the
+  developer and then mended. No change is begun before its parameter, today's value and its aim are named (the
+  developer, 2026-12-29).
 - **The versions**, named here alone. **0.5.5** is out (2026-12-28). **0.6.0** is next, on the developer's word of 2026-12-31:
   what is ready on `dev`, with a way on for a page that does not open. **0.7.0** is `page-text`, begun
   at once beside it. What was planned for 0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
@@ -49,8 +52,9 @@ beforehand, and one that does not move its parameter is taken out again.
 One answer holds as much as the program that called the skill passes on to its model (the developer, 2026-12-29): built and
 merged, the report is `work/caller-size/report.md`. An unknown program keeps the old size and is told of `--chars`; no way of
 its own for it, neither a measured size kept nor a name given by the agent (the developer, 2026-12-29). Left:
-- The programs that no run has measured, for they want a login or a hand: a line to paste into each, `docs/callers.md`,
-  before the version goes out.
+- The programs that no run has measured, for they want a login or a hand: a line to paste into each, `docs/callers.md`;
+  asked of the developer once 0.6.0 is out.
+- Idea: the same table holds the programs' time limits too.
 
 ## office-fidelity
 
@@ -70,7 +74,8 @@ libraries less in the setup. Left, none of it approved:
 **One text for a model.** What both front ends tell a model is said once, in the same words, in SKILL.md and over MCP;
 what only one of them says goes from it or comes to the other, unless the way of calling makes the difference. What
 leaves the two texts is agreed with the developer. **Open with them**, for later: what of `references/` is worth
-keeping and for whom, and each row of the answer's header. Each change is tried on small models before it is taken. The
+keeping and for whom, and each row of the answer's header; rows are not taken out only to have fewer (the developer,
+2026-12-29). Each change is tried on small models before it is taken. The
 comparison, the list and the drafts: `work/model-texts/one-text.md`. Done when a check holds the two texts to one
 another, every flag that an answer names is described in both, and the skill of that version is as good for small models
 as the one before it.
@@ -123,6 +128,8 @@ recognition for a person's words, a reader's copy for the live page, or a step t
   nine agents could not say what had made their text, and one took "+ N blocks of page.md" for blocks it had not been given.
 - An address that a redirect takes to another page of the site's (`apple.com/ipod-touch/specs/` to a support page) is `ok` and
   only `url:` says it; the advice names the archive's older copy for a home page alone.
+- `curl.exe`, which SKILL.md names for PowerShell in its part for a machine without Python, was run on Linux: 8 of 104 runs of
+  Haiku lost a call to it, none of Sonnet's (2026-12-29).
 - Every advice is gone through by the rule that it stands only where there is a choice (`CLAUDE.md`, Rules). Two break
   it for certain: the one on a text cut by the time, whose copy is then served again, and the one on an empty page with
   no script.
@@ -450,6 +457,8 @@ is. Five defects: an archive copy's engine name, a block that ends on a title, f
 in a heading, the outline of a very long text with two or three headings, which names those alone and not where each piece
 starts (`answer._outline()`). Judged by their pages reading as `docs/sites.md` says, and by `tests/contract.py`. The
 defects: `work/answer-and-continuation/defects.md`.
+- Idea: a search in the same command. In 87 of 208 runs of agents on questions of real research the saved text was searched
+  after the read (2026-12-29).
 - **A table and the portions of an answer** (the developer, 2026-12-31: a table that fits a portion is not cut). Counted on 1,541
   saved pages, each read to its end: of 465 tables that fit a portion of the default size 4 are cut, of 473 in Claude Code's size
   3: they begin early in a portion that the outline shares. Mend: `window()` steps back before such a table too, while the
@@ -477,7 +486,8 @@ figures: `work/ocr-reading/plans.md`.
 
 ## pdf-and-sheet-layout
 
-A PDF's or a sheet's tables, headings and reading order.
+A PDF's or a sheet's tables, headings and reading order. Our own readers of PDF and Office files stay: lighter libraries in
+their place were weighed and turned down for the loss of quality (the developer, 2026-12-29).
 - **A table's caption** known in more than five languages (`pdftables.CAPTION`).
 - **A label that spans rows** repeated down the rows it spans, in a PDF's table. In JR East's fare table the model's
   grid holds the class labels and the durations in one column, which has to be split first.
