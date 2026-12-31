@@ -116,6 +116,55 @@ fig = "![Speed of each reader](img/speed.png)\nFigure 2. FIGURE-CAPTION median s
 out, info = blockrule.restore(CONTENT, PAGE + "\n\n" + fig)
 check("a captioned figure goes back; a bare picture is not a block of text", "FIGURE-CAPTION" in out, "")
 
+# ------------------------------------------------ a block goes back where page.md has it
+# NEJM's article: the extractor made one block of each caption and the notes under it, and three captions share whole
+# sentences. The third shared most with the first one's block of page.md and took its place: the second table's rows
+# stood under the third table's caption
+NOTE = ("Surveillance time is the total time in 1000 person-years for the given end point across all participants within each "
+        "group at risk for the end point.")
+CASES = ("The time period for case accrual is from seven days after the second dose to the end of the surveillance period "
+         "that the protocol sets for it.")
+CAPS = ["Efficacy after the first dose, by day. Each symbol is one case. %s %s The rest of the notes under the figure." % (NOTE, CASES),
+        "Efficacy at least seven days after the second dose. The total population was large.",
+        "Efficacy by subgroup in those without evidence of infection."]
+TABLES = ["\n".join(["| Group | Cases | Time |", "|---|---|---|"] + ["| ROWS-%s-%d | %d | %d.%d |" % (t, n, n, n, n + 2) for n in range(4)])
+          for t in ("TWO", "THREE")]
+FIGS = ["![](/img/f1.jpg)", "![](/img/t2.jpg)", "![](/img/t3.jpg)"]
+LEAD = "LEAD-PARA " + INTRO
+END = "END-PARA A regimen of two doses given three weeks apart was found to be safe and gave the same protection in every group."
+
+
+def order(text, names):
+    at = [text.find(x) for x in names]
+    return all(a >= 0 for a in at) and at == sorted(at), str(at)
+
+
+tab_page = "\n\n".join([LEAD, FIGS[0], CAPS[0], "Table 2", FIGS[1], TABLES[0], CAPS[1], "*", "The " + NOTE + " " + CASES,
+                        "Table 3", FIGS[2], TABLES[1], CAPS[2], "*", NOTE + " " + CASES, END])
+tab_text = "\n\n".join([LEAD, FIGS[0], CAPS[0], FIGS[1], " ".join([CAPS[1], "The", NOTE, CASES]), FIGS[2],
+                        " ".join([CAPS[2], NOTE, CASES]), END])
+out, info = blockrule.restore(tab_text, tab_page, base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "f1.jpg", CAPS[0], "t2.jpg", "ROWS-TWO-0", CAPS[1], "t3.jpg", "ROWS-THREE-0", CAPS[2], "END-PARA"])
+check("tables whose notes share sentences go back each between its own picture and caption", ok and info["restored"] == 2, at)
+bare = [re.sub(r"!\[\]\([^)]*\)\n\n", "", x) for x in (tab_text, tab_page)]
+out, info = blockrule.restore(*bare)
+ok, at = order(out, [CAPS[0], "ROWS-TWO-0", CAPS[1], "ROWS-THREE-0", CAPS[2], "END-PARA"])
+check("... without pictures too: a block takes over no earlier block of page.md that another one holds with more", ok, at)
+halves = ["The half number %d of one long block says %s." % (n, " ".join("word%d%d" % (n, k) for k in range(30 - 9 * n))) for n in (0, 1)]
+out, info = blockrule.restore("\n\n".join([LEAD] + halves + [END]), "\n\n".join([LEAD, " ".join(halves), DROPPED, END]))
+ok, at = order(out, ["LEAD-PARA", "The half number 0", "The half number 1", "DROPPED-PARA", "END-PARA"])
+check("... a block of page.md that the text has in two pieces is still held by the last of them, the smaller", ok, at)
+out, info = blockrule.restore("\n\n".join([LEAD, FIGS[0], END]), "\n\n".join([LEAD, FIGS[0], DROPPED, END]), base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "f1.jpg", "DROPPED-PARA", "END-PARA"])
+check("a block that follows a kept picture goes back after the picture", ok, at)
+out, info = blockrule.restore("\n\n".join([LEAD, FIGS[0], KEPT2, FIGS[0], END]), "\n\n".join(
+    [LEAD, FIGS[0], DROPPED, KEPT2, FIGS[0], END]), base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "DROPPED-PARA", "KEPT-PARA-TWO", "END-PARA"])
+check("... a picture that stands more than once says nothing of a place", ok, at)
+out, info = blockrule.restore("\n\n".join([FIGS[0], LEAD, KEPT2, END]), "\n\n".join([LEAD, KEPT2, FIGS[0], DROPPED, END]), base="https://x.org/a")
+ok, at = order(out, ["f1.jpg", "LEAD-PARA", "KEPT-PARA-TWO", "DROPPED-PARA", "END-PARA"])
+check("... nor does one that the extractor moved: the lead picture on top of the text", ok, at)
+
 # ------------------------------------------------ a table a converter kept as HTML
 # defuddle writes a table one of whose cells spans rows or columns as its HTML, and the block rule did not know it for
 # the rows page.md has: japanrailpass.net's price tables came twice, as page.md's rows and as HTML
