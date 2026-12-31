@@ -19,9 +19,6 @@ Scratch: the session's `scratchpad/walled-pages/` (W): `old/` = the tree before;
 - [x] review 1 by an Opus agent (af3064c19a6e8637a): 9 findings, all mended in the code (ed10-ed13): `refused_here`/`may_archive`
   decided once, a 403 that carries its page, 5 s for the other form and the same path, nested JSON-LD, replies, 400 characters
 - [x] review 2 and 3 by the same agent, all mended or documented; `dev` merged (1d02c41)
-- [ ] suites on the final code (`W/suites.sh NAME...`, logs W/t-NAME.log): reading, statuses, sources, contract, security, fixes,
-  mcp_smoke, props
-- [ ] the 14 shut addresses once more with the final code (W/walls-final); PyPI and Mirmi live
-- [ ] report.md: figures of the final run, then the last message
+- [x] suites on the final code green, the 14 addresses and the ordinary pages read once more, report.md written: done
 - Decided by myself: the archive's bound at a wall stays 20 s, started with the readers; at a wall no archive for an address
   that may carry a secret even under --force-external (the brief's words), while a gone page keeps the older rule: tell the lead
