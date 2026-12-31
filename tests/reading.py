@@ -365,7 +365,7 @@ try:
               and head[1] == "url: %s (the text is the archive's copy of the address asked)" % hs.url("/wall-403")
               and adv.startswith("the live page did not open") and "HTTP 403" in adv and "2013-08-27 (" in adv
               and "--refresh" not in adv and len(adv) <= 400, "%s | %s" % (head[:2], adv))
-        ages = {"20261230": "1 day old", "20261101": "60 days old", "20261031": "2 months old", "20250101": "23 months old",
+        ages = {"20261230": "1 day old", "20261101": "60 days old", "20261031": "2 months old", "20261030": "2 months old", "20250101": "23 months old",
                 "20241231": "2 years old", "20250630": "18 months old", "20231231": "3 years old", "20240101": "2 years old", "20261231": "less than a day old"}
         import datetime
         wrong = ["%s: %s" % (k, g.answer.copy_date(k + "010203", datetime.date(2026, 12, 31))) for k, v in ages.items()
@@ -393,6 +393,30 @@ try:
             if "archive" in g.asked or m.get("archive") or m.get("status") == "ok":
                 bad.append("%s: %s, %s" % (what, m.get("status"), g.asked))
         check("... not for a secret in the address, a sign-in or a paywalled page", not bad, "; ".join(bad))
+        SECRET = "?token=0123456789abcdef0123456789abcdef"
+        bad = []
+        for path in ("/wall-404", "/wall-503"):
+            g, m, text = walled(OLD, path=path + SECRET, flags=("--force-external",))
+            if "archive" in g.asked:
+                bad.append("%s: a secret's address was sent" % path)
+            g, m, text = walled(page("The post", ART, PAID), path=path)
+            if m.get("archive") or m.get("status") == "ok" or "ARTICLE-OF-OLD" in text:
+                bad.append("%s: a paywalled copy, %s" % (path, m.get("status")))
+            g, m, text = walled(OLD, path=path)
+            if "ARTICLE-OF-OLD" not in text or not (m.get("advice") or "").startswith(
+                    "the live page did not open: the site refused this machine (HTTP %s)" % path[-3:]):
+                bad.append("%s: %s | %s" % (path, m.get("status"), m.get("advice")))
+        check("... a wall with the code 404 or 503 is a wall too: the same is refused, and the advice names it", not bad, "; ".join(bad))
+        hs.routes["/own"] = (403, H, page("The post", "LIVE-WHOLE " + EN + EN).encode())
+        bad = []
+        for what, copy, want in (("a scrap", page("The post", "OLD " + EN[:500]), "LIVE-WHOLE"), ("a longer one", page("The post", ART * 3), "ARTICLE-OF-OLD")):
+            g, m, text = walled(copy, path="/own", browser=page("The post", "LIVE-WHOLE " + EN + EN))
+            if want not in text:
+                bad.append("%s: %s, %r" % (what, m.get("status"), text[:60]))
+        check("... a page that came with the code 403 whole is not given up for a shorter copy", not bad, "; ".join(bad))
+        g, m, text = walled(OLD, ("# Just a moment...\n\nVerify you are human by completing the action below. " * 3, "reader:jina", 200, ""), path="/app")
+        check("... a wall that only the browser met, the reader's copy the same wall: the archive's copy", "ARTICLE-OF-OLD" in text,
+              "%s | %s | %s" % (m.get("status"), g.asked, m.get("advice")))
         HOME_SAYS = '<link rel="stylesheet" href="/a.css"><link rel="canonical" href="%s">' % hs.url("/")
         bad = []
         for what, copy in (("a wall", page("Just a moment...", "Verify you are human")), ("a scrap", page("The post", "Read it here, in our app.")),
@@ -425,6 +449,12 @@ try:
                           "/soft-too/": (404, H, page("Lost", "ERROR-PAGE").encode()),
                           "/soft-too": (200, H, page("Page not found", "Sorry.").encode()),
                           "/project/old/": (404, H, page("Lost", "ERROR-PAGE").encode()), "/project/old": (301, {"Location": "/"}, b""),
+                          "/lost2/": (404, H, page("Lost", "ERROR-PAGE").encode()), "/lost2": (301, {"Location": "/list"}, b""),
+                          "/list": (200, H, page("All the posts", "LIST " + EN).encode()),
+                          "/put": (301, {"Location": "/put/"}, b""), "/put/": (403, WALL, SHUT.encode()),
+                          "/slow": (403, WALL, SHUT.encode()), "/slow/": lambda h: time.sleep(9),
+                          "/case/x": (403, WALL, SHUT.encode()), "/case/x/": (301, {"Location": "/en/case/X/"}, b""),
+                          "/en/case/X/": (200, H, whole.encode()),
                           "/twin/": (404, H, page("The Site", "ERROR-PAGE").encode()), "/twin": (200, H, page("The Site", "TWIN " + EN).encode())})
 
         def asked_for(path):
@@ -441,14 +471,18 @@ try:
               "answer, its address is said, and nobody else is asked", not bad, "; ".join(bad))
         bad = []
         for path, n in (("/both", 1), ("/lost/", 1), ("/page.html", 0), ("/404-long", 0), ("/soft-too/", 1), ("/project/old/", 1),
-                        ("/twin/", 1), ("/", 0), ("/walled?q=1#/route", 0)):
+                        ("/twin/", 1), ("/lost2/", 1), ("/put", 0), ("/slow", 1), ("/", 0), ("/walled?q=1#/route", 0)):
             f = g.fetch_http(hs.url(path))
-            since = len(hs.log)
+            since, t0 = len(hs.log), time.time()
             got = g.fetch_other_form(hs.url(path), f)
+            if time.time() - t0 > 8:
+                bad.append("%s: %.1f s" % (path, time.time() - t0))
             if got != (None, "") or len(asked_for(path)) != n:
                 bad.append("%s: %s, %d requests" % (path, got[1], len(asked_for(path))))
-        check("... not where the other form is no page either (a wall, a notice, the home page, the refusal's own title), and a "
-              "file's address and a route have one form", not bad, "; ".join(bad))
+        check("... not where the other form is no page either (a wall, a notice, the home page, another page, the refusal's own "
+              "title, none in 5 s), and a file's address and a route have one form", not bad, "; ".join(bad))
+        got = g.fetch_other_form(hs.url("/case/x"), g.fetch_http(hs.url("/case/x")))
+        check("... the page under a language's path or in other letters' case is the same", got[1] == hs.url("/case/x/"), str(got[1]))
         g, m, text = walled(OLD, path="/lost/")
         check("... then the archive is asked for the address that was asked", "ARTICLE-OF-OLD" in text and not (m.get("signals") or {}).get(
             "other_form") and str((m.get("archive") or {}).get("url")).endswith(hs.url("/lost/")), str(m.get("archive")))
@@ -469,6 +503,9 @@ try:
         full = {"a forum's page, the first of many": (thread(19, MICRO, FORUM), (275, 19)),
                 "elements named comments, and a count in an attribute": (thread(25, ITEM, TREE), (728, 25)),
                 "all are there": (thread(275, MICRO, FORUM), None), "nearly all are": (thread(250, MICRO, FORUM), None),
+                "replies marked by another word": (thread(20, WP, TREE.replace("728", "80")).replace("<p>End", "".join(
+                    "<li class='reply'><p>%s</p></li>" % (SAY % (900 + k)) for k in range(60)) + "<p>End"), None),
+                "data nested past reason": (thread(5, ITEM, LD % ("[" * 200000)), None),
                 "a list of posts, each with a count": (thread(25, ITEM, TREE + TREE.replace("728", "90")), None),
                 "an article": (thread(25, WP, TREE + LD % json.dumps({"@type": "NewsArticle"})), None),
                 "an article by og:type": (thread(25, WP, TREE + "<meta property='og:type' content='article'>"), None),
@@ -485,6 +522,10 @@ try:
         check("... and the answer says it in a line", (m.get("signals") or {}).get("comments") == {"counted": 275, "held": 19}
               and "counts 275 comments and the text holds about 19 of them" in (m.get("advice") or "") and "comments" not in (m2.get("advice") or ""),
               "%s | %s" % (m.get("advice"), m2.get("advice")))
+
+        g, m, text = walled(full["a forum's page, the first of many"][0])
+        check("... of an archived thread too, after why the page did not open", (m.get("advice") or "").startswith("the live page did not open")
+              and m["advice"].endswith("holds about 19 of them: the rest did not come"), m.get("advice"))
 
         # ---- a reader's copy that is what this machine was given: the sign-in page it was sent to, a wall in no list's words
         FORM = ("# Log in to Example\n\nWelcome back to Example, the place where teams keep their work together.\n\nEmail address\n\n"

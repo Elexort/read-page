@@ -145,7 +145,8 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 - Hacker News' text has no heading but its title: with fewer than two an outline lists where each piece starts, by its first
   message. On Stack Exchange the outline is the answers, their own headings put two levels lower.
 - **A thread of any other site**: the page's own count of comments (JSON-LD, microdata, an attribute such as
-  `comment-count`) is held against the comments marked in its HTML whose words are in the text (`comments_left()`). The
+  `comment-count`) is held against the comments marked in its HTML whose words are in the text (`comments_left()`); a page with as many
+  elements marked as replies gets no line, for they may be the rest. The
   line is written where a tenth of them or more is missing, on 11 of 3 146 saved pages, all of them threads. An article is let
   be, for it only counts its comments, and so is a page with several counts, a list of threads. Not told: a page that
   counts and marks no comment, and one whose comments the extractor lost.
@@ -183,15 +184,18 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 
 ## A walled page
 
-Where neither HTTP nor the browser got past a wall, the archive is asked beside the readers (`wall_archive` in `read()`):
+`refused_here` and `may_archive` in `read()` decide once, for all three calls of `archive_answer()`, whether the page is
+behind a wall and whether the archive may be asked. At a wall it is asked beside the readers:
 both take 1 to 12 s, and one after the other a page that stays shut would cost their sum. A reader's copy goes first
-whichever comes sooner, for it is of today. Of 42 walled addresses of an outside set 16 were read by this machine, 12 by the
-free readers, 5 by the archive; no address of the rest took more than some seconds longer (2026-12-31).
+whichever comes sooner, for it is of today (a wall with the code 404 asks the archive first, as any 404). Of 42 walled addresses of an outside set 16 were read by this machine, 12 by the
+free readers, 5 by the archive; those that stay shut took 0 to 3 s longer by the archive's step (2026-12-31).
 - **Not asked**: for a page whose own data say it is paid for, for a sign-in (`asks_signin()`: a 401, a password field, a
-  redirect to a sign-in, the words of one), for an address that may carry a secret, under `--force-external` too. An archive
-  keeps what it is asked for, and a copy of such a page is what its site sells or guards.
+  redirect to a sign-in, the words of one), for an address that may carry a secret, under `--force-external` too: that flag says the page is for everyone, and a wall says
+  that it is not for anyone who asks. A page that is gone or a server that is down keeps the older rule: the flag sends it.
 - `archive_answer(wall=True)` refuses more than for a page that is gone: a copy that says it is paid for, one under
-  `ARCHIVE_WORDS`, since the wall's own words are no measure for it. `archived_copy_why()` also turns away the archive's own
+  `ARCHIVE_WORDS`, since the wall's own words are no measure for it, and one shorter than a text here that only its code calls a refusal: a
+  403 may carry the page itself (of 107 saved answers with a wall's code none did but behind a sign-in; refusals that no
+  list knows run to 1 350 words of menus). `archived_copy_why()` also turns away the archive's own
   page and a copy that calls the site's root its canonical address with no word of the address in its title (`called_home()`:
   sites that send an old address home with code 200; 4 of 2 935 good saved pages name the root by mistake, hence the title).
 - A shop's page may come as the archive found it, with other goods on it: nothing in the copy tells that.
@@ -202,8 +206,9 @@ free readers, 5 by the archive; no address of the rest took more than some secon
 At a wall a slash is added, on a 404 or 410 the one there is taken away. The other two ways gave nothing and are not
 tried (2026-12-31): 85 addresses with a 404 opened by a slash 0 times, 205 walled ones by either way once, PyPI's. Of 351
 good addresses asked in their other form a slash too many gave a 404 on 48 of 270 (every Wikimedia wiki, GitHub Pages),
-one too few on 1 of 81. The answer is taken only when it is a whole page and not the refusal over again; the archive is still
-asked for the address that was given.
+one too few on 1 of 81. It has `OTHER_FORM_SECONDS`, or a slow answer would eat the browser's time and send the address to a reader. The answer is
+taken only when it is a whole page, not the refusal over again, and at the path that was asked (`_same_path()`: a site may
+send the other form to a list or a front page); the archive is still asked for the address that was given.
 
 ## A page in parts
 

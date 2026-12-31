@@ -118,8 +118,9 @@ privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.
   It says first what it will fetch, and puts all of it into one folder of its own. From then on one thing renews itself
   there, yt-dlp, and `READ_PAGE_SKIP=update` turns that off.
 - **Other services are asked about public pages alone, and only when a call allows it.** No public reader and no archive
-  gets an address without `--allow-external`. With it they are asked where this machine did not get the page: the readers
-  first, for they give today's page, then the web archive, whose copy the answer dates. Your agent decides that by itself, as the skill tells it to: it allows a
+  gets an address without `--allow-external`. With it they are asked where this machine did not get the page: at a wall the
+  readers first, for they give today's page, then the web archive, whose copy the answer dates; for a page that is gone
+  the archive first. Your agent decides that by itself, as the skill tells it to: it allows a
   public page, not an internal address nor a link with a token in it. An address that looks as if it carried a secret
   is held back even then, until the agent says with `--force-external` that the page is public. An address of your own
   network is never sent to them, and your cookies never go to a reader. A site's own API or export, and what a page
@@ -566,7 +567,7 @@ It says so, and says what to do:
 
 | Status | What the caller learns |
 |---|---|
-| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag; with it both were asked in the same read) |
+| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag, and with it says who was asked; the archive is not for a page that is paid for or an address that may carry a secret) |
 | `login_required` | a login marker was found; this skill does not log in |
 | `not_found` | a real `404`/`410`, or a soft-404 page |
 | `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`); an old Office file (`.doc`, `.xls`, `.ppt`), which is named, not read |

@@ -817,7 +817,7 @@ def copy_date(stamp, today=None):
         return day
     days = (now - then).days
     months = (now.year - then.year) * 12 + now.month - then.month - (now.day < then.day)
-    n, unit = (days, "day") if days < 61 else (months, "month") if months < 24 else (months // 12, "year")
+    n, unit = (days, "day") if days < 61 else (max(2, months), "month") if months < 24 else (months // 12, "year")
     return "%s (%s)" % (day, "less than a day old" if n < 1 else "%d %s%s old" % (n, unit, "" if n == 1 else "s"))
 
 

@@ -14,9 +14,13 @@ Scratch: the session's `scratchpad/walled-pages/` (W): `old/` = the tree before;
   `answer.copy_date()`; part 2: `fetch_other_form()`, `page_url`; part 3: `comments_left()`: 11 of 3 146 saved pages, all threads.
 - [x] first run of the 14 shut ones, new code: 33 of 42 (308, 445, 663, 70, 87 from the archive); 601 `ok` with a shop's page of
   other goods; 972 refused, its copy is paywalled
-- [ ] the whole 42 with the new code: W/walls-new/rows.jsonl (running); seconds before and after for the report
-- [ ] suites (`W/suites.sh NAME...`, logs W/t-NAME.log): reading, statuses, sources, contract, security, fixes, mcp_smoke, props
-- [ ] 20 ordinary pages old/new with --allow-external; three Reddit threads, spaced out
-- [ ] review by a separate Opus agent (high), mend; merge dev; report.md (under 80 lines)
-- One thing is told to the lead in the last message alone (see the summary of the talk)
-- Decided by myself: the archive's bound at a wall stays 20 s, started with the readers
+- [x] the whole 42 with the new code: 33 read, 28 before (W/cmp.py); the archive's step made a shut page 0 to 3 s longer
+- [x] 24 ordinary pages old/new with --allow-external: no request to the archive (W/ordinary-rows.jsonl)
+- [x] review 1 by an Opus agent (af3064c19a6e8637a): 9 findings, all mended in the code (ed10-ed13): `refused_here`/`may_archive`
+  decided once, a 403 that carries its page, 5 s for the other form and the same path, nested JSON-LD, replies, 400 characters
+- [ ] review 2 of the mends by the same agent; suites on the final code: reading, statuses, sources, contract, security, fixes,
+  mcp_smoke, props (`W/suites.sh NAME...`, logs W/t-NAME.log); lint and vermin
+- [ ] the 14 shut addresses once more with the final code; three Reddit threads, spaced out
+- [ ] merge dev; report.md (under 80 lines)
+- Decided by myself: the archive's bound at a wall stays 20 s, started with the readers; at a wall no archive for an address
+  that may carry a secret even under --force-external (the brief's words), while a gone page keeps the older rule: tell the lead
