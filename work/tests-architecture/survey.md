@@ -46,7 +46,7 @@ leaks when a line between raises.
 
 - The browser's tier (`_render()`, `grab()`, `guard_requests()`): only `browser_live`, which needs Playwright; CI's
   browser job runs it.
-- Tools no suite imports: publish, pin, measure, leak_scan, mcpcall, wall_archive, setup_lock, ci_detach, `bench/`,
+- Tools no suite imports: publish, pin, measure, leak_scan, mcpcall, setup_lock, ci_detach, `bench/`,
   `agents/`, `weak/`, run_suites.sh.
 
 ## The lead's proposal

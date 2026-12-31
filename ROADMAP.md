@@ -9,7 +9,7 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
 - **The versions**, named here alone. **0.5.5** is out (2026-12-28). **0.6.0** is next, on the developer's word of 2026-12-31:
-  what is ready on `dev`, and a way on for a page that does not open (`statuses-and-walls`). **0.7.0** is `page-text`, begun
+  what is ready on `dev`, with a way on for a page that does not open. **0.7.0** is `page-text`, begun
   at once beside it. What was planned for 0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
   `pick-rule-and-small-fixes`, with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on
   when they take it up and answer what its items mark as open with them. The six items from `main-text-choice` to
@@ -409,10 +409,9 @@ scripts draw. The false finds are counted first: menus with prices, offers, ads.
 A status says what happened, and a walled page has a way on. Sign-in pages missed today (a title as one sign more, never
 enough alone; addresses in other languages), a fragment line that sends an agent to a page's menus on a whole text, two
 addresses that fail for causes not traced. The agent that sorted the old test findings would move the fragment line up
-to the extraction items; nobody has decided it. Ideas with it: a walled page read from the web archive, with its first
-count; a status of its own for a paywalled page. How a status is decided: `docs/statuses.md`. Judged by
-`tests/statuses.py` and by the saved pages: no page read right today changes its status for the worse. The defects, the
-ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
+to the extraction items; nobody has decided it. An idea with it: a status of its own for a paywalled page. How a status is
+decided: `docs/statuses.md`. Judged by `tests/statuses.py` and by the saved pages: no page read right today changes its
+status for the worse. The defects and the idea: `work/statuses-and-walls/defects-and-ideas.md`.
 
 ## particular-sites
 
@@ -421,7 +420,7 @@ ways are good, such a site is written down here and in `docs/sites.md`, and pass
 where read-page is clearly better than every single tool, and those where some tool is ahead of it.
 - **Each site's module is a file of its own**, so that a site is changed there alone (the developer's word of the same day).
   Today five are in `siteapi.py` together (Stack Exchange, npm, Hacker News, X, PubMed): the item begins by parting them.
-- **Reddit**: `ok` holds the page's first 25 comments of hundreds, some without their names, two run into one. Its page has
+- **Reddit**: `ok` holds the page's first 25 comments of hundreds, and says so, some without their names, two run into one. Its page has
   each comment as `<shreddit-comment author created score thingid depth>` and asks for the rest itself
   (`faceplate-partial[src*="/more-comments/"]`, a POST with the cursor in its form). Forty such requests inside the opened
   page, six at once, the top level first and then the branch with the most replies, took 2.4 s: 397 comments of 728 and

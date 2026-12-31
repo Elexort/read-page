@@ -55,13 +55,14 @@ A read writes nothing there, compiled Python included. Nothing in `scripts/` or 
 3. Consent, decided once: whether public readers and the archive may get this address. Then a fresh saved copy made with
    the same flags (`cached()`) goes straight to `finish()`: the page is not asked again.
 4. The first source that applies: a video (`video_text()`), a site's API (`siteapi.read()`), a file of this machine,
-   HTTP (`fetch_http()`). When the page is gone (one whose address goes to the site's home page is) or its server dead,
+   HTTP (`fetch_http()`), once more with a slash more or less at the address's end where it was refused or not found
+   (`fetch_other_form()`). When the page is gone (one whose address goes to the site's home page is) or its server dead,
    readers or the archive start at once, if step 3 allows; at a wall they wait for the browser's turn (`readers_wait()`),
    so that no address leaves the machine for a page it opens.
 5. By kind (`detect_kind()`): media; plain text as it is; a document (`doc_text()`); HTML (`extract()`).
 6. While the text is not good enough, or as a flag asks: the browser (`render()`), readers (`external_read()`), the
-   archive (`archived_text()`); for a 404 or 410 the archive before the readers, at
-   a wall beside them, and their copy first (`may_archive`).
+   archive (`archived_text()`): before the readers for a 404 or 410, beside them at a wall, where their copy goes first
+   (`may_archive`).
 7. The text's shape: dropped blocks, code, the site's chrome, pictures. A reader's text is judged by itself, not by the
    HTML that this machine was given (`text_html`, `page_html`). Then `content.md` and `page.md` are written.
 8. Status, reason, advice, `store_cache()`, `finish()` (pictures, manifest, answer); `main()` ends the workers.

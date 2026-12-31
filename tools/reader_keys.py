@@ -1,5 +1,5 @@
 """The paid readers' key names, from the one place the skill keeps them: READER_KEY_NAMES in scripts/readpage.py. The
-suites, the acceptance bench, mcpcall.py, the agents' sandbox and wall_archive.py drop them from the environment of
+suites, the acceptance bench, mcpcall.py and the agents' sandbox drop them from the environment of
 the reads, servers and agents they start, so that a run spends none of the user's credits (ci_install.py does not: CI
 is given no keys); the suite runner asks this script for them.
 
