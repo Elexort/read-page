@@ -14049,8 +14049,8 @@ def read(args):
     # in a row. Only on signals that make sure they are used: a dead host or a 5xx (readers and
     # the archive), a 404 (the archive; a reader then only confirms, and only with --refresh), a redirect to the site's
     # home page (the archive: the page is as gone as one behind a 404, and a reader would be sent home too),
-    # --force-external (readers), a wall, of any code, that no browser will be tried at (readers): at any other they wait
-    # for it (readers_wait)
+    # --force-external (readers), a wall that no browser will be tried at (readers, but not yet for a 404: ordinary pages
+    # carry a challenge's script, and what the page says is not read yet): at any other they wait for it (readers_wait)
     early, leave = {}, 0.0
     went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and home_instead(url, f["final"])
                      and not consent_gate(url, f["final"]))
@@ -14062,7 +14062,7 @@ def read(args):
         # under the flag the readers run already, and the archive alone waits for the browser
         leave = readers_turn() if waits or browser_first and (gone_or_wall or (f["status"] or 0) >= 500) else 0.0
         down = network_fail or (f["status"] or 0) >= 500 and not browser_first
-        if down or walled and not waits or args.force_external:
+        if down or walled and not waits and not gone_or_wall or args.force_external:
             early["readers"] = Background(external_read, page_url, c, args.refresh)
         if (down or gone_or_wall or went_home) and not walled:       # at a wall: once may_archive is known
             early["archive"] = Background(archived_text, url, c, workdir)
