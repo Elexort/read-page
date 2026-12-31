@@ -10433,7 +10433,8 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=
         debuglog.log("decide", what="archived copy", take=not none, why=none, words=words_of(text), timestamp=str(ats))
     if none:
         return None, none
-    manifest["signals"].pop("partial", None)
+    for old in ("partial", "document_note", "broken_pdf", "broken_archive"):
+        manifest["signals"].pop(old, None)                # said of the file that the copy replaces
     if aeng.endswith(":partial"):
         manifest["signals"]["partial"] = True             # the snapshot was cut, kept as is
     manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),

@@ -686,6 +686,20 @@ try:
         X = ("# Post\n\n## Log in or sign up for X\n\nSee what\u2019s happening\n\n[Continue with phone](https://x.test/i/web?"
              "mode=signup&redirect_after_login=%2Fjack%2Fstatus%2F20)\n")
         why = lambda t, u: g.reader_text_why(t, "", u)                                  # noqa: E731
+        # ... and what was said of the live answer goes with it: a 502's error page, saved as the PDF that its server called it, was
+        # "not a whole PDF" beside the whole archived one (NIST's chart of 2022)
+        hs.routes["/chart.pdf"] = (502, {"Content-Type": "application/pdf"}, b"%PDF-1.4\n<html><h1>502 Bad Gateway</h1></html>\n" * 9)
+        g = asked_archive("")
+        m, text = inproc(g, [hs.url("/chart.pdf"), "--allow-external"])
+        said = dict(m.get("signals") or {})
+        g = asked_archive("")
+        g.archived_text = lambda url, c, workdir: ("ARCHIVED-CHART " + EN, "document", "ARCHIVED-CHART " + EN, "", "20200101000000",
+                                                   "archive:wayback", "")
+        m, text = inproc(g, [hs.url("/chart.pdf"), "--allow-external", "--refresh"])
+        left = [k for k in ("document_note", "broken_pdf") if k in (m.get("signals") or {})]
+        check("... a note on the live file goes when the archive's copy takes its place", "document_note" in said and "broken_pdf" in said
+              and "ARCHIVED-CHART" in text and m.get("status") == "ok" and not left, "%s | %s | %s" % (said, m.get("status"), left))
+
         check("... X's too, by its own words and the link back",
               why(X, "https://x.test/jack/status/20").startswith(g.SIGNIN_COPY), why(X, "https://x.test/jack/status/20"))
         post = "# A walk in the hills\n\n" + "We walked for nine hours and saw two eagles over the lake. " * 5
