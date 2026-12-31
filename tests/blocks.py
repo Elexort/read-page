@@ -164,6 +164,23 @@ check("... a picture that stands more than once says nothing of a place", ok, at
 out, info = blockrule.restore("\n\n".join([FIGS[0], LEAD, KEPT2, END]), "\n\n".join([LEAD, KEPT2, FIGS[0], DROPPED, END]), base="https://x.org/a")
 ok, at = order(out, ["f1.jpg", "LEAD-PARA", "KEPT-PARA-TWO", "DROPPED-PARA", "END-PARA"])
 check("... nor does one that the extractor moved: the lead picture on top of the text", ok, at)
+out, info = blockrule.restore("\n\n".join([LEAD, FIGS[0] + "\n" + KEPT2, END]), "\n\n".join([LEAD, FIGS[0], DROPPED, KEPT2, END]), base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "DROPPED-PARA", "f1.jpg", "KEPT-PARA-TWO", "END-PARA"])
+check("... nor one in the same block of the text as what follows it: a paragraph is not put after the one it stood before", ok, at)
+said = "The minister signs the agreement in Jakarta"
+out, info = blockrule.restore("\n\n".join([LEAD, "![%s](/img/m.jpg)" % said, said, END]), "\n\n".join(
+    [LEAD, "![%s](/img/m.jpg)" % said, DROPPED, END]), base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "m.jpg", "\n\n" + said, "DROPPED-PARA", "END-PARA"])
+check("... and after its caption, where the extractor wrote the picture's alt as one", ok, at)
+book = "Nishibori E., The first winter in the south, a book of the expedition and its people, page %d"
+out, info = blockrule.restore("\n\n".join([LEAD, book % 6 + " and the next one", book % 7, END]), "\n\n".join(
+    [LEAD, "1. " + book % 6 + " and the next one\n2. " + book % 7, DROPPED, END]))
+ok, at = order(out, ["LEAD-PARA", "page 6", "page 7", "DROPPED-PARA", "END-PARA"])
+check("two notes of one book, one block of page.md: what follows it goes back after both", ok, at)
+out, info = blockrule.restore("\n\n".join([LEAD, FIGS[1], FIGS[0], END]), "\n\n".join(
+    [LEAD, FIGS[0], DROPPED, FIGS[1], DROPPED.replace("DROPPED-PARA", "SECOND-PARA").replace("simple", "hard"), END]), base="https://x.org/a")
+ok, at = order(out, ["LEAD-PARA", "DROPPED-PARA", "SECOND-PARA", "END-PARA"])
+check("... nor do two that the text has in the other order turn round what followed them", ok, at)
 
 # ------------------------------------------------ a table a converter kept as HTML
 # defuddle writes a table one of whose cells spans rows or columns as its HTML, and the block rule did not know it for

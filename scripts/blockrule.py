@@ -506,16 +506,21 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
             if hits and len(hits) <= 20:       # a phrase on every card says nothing about where
                 for i in hits:
                     shared.setdefault(i, []).append(r)
+        pick = None
         for n, i in enumerate(sorted(shared, key=lambda i: (-len(shared[i]), i < last, i))):
             mine = len(shared[i])
             if n and (i < last or 2 * mine < min(len(rs), len(pw[i]) - K + 1)):
                 continue
             if mine >= held.get(i, 0) or 2 * sum(1 for r in shared[i] if r not in taken[i]) >= mine:
-                last_of[i] = c                 # the last block of the text that came from it
-                held[i] = max(held.get(i, 0), mine)
-                taken.setdefault(i, set()).update(shared[i])
-                last = i
+                pick = i
                 break
+            if not n and i == last:            # the block the last one came from may go on (two notes of one book)
+                pick = i
+        if pick is not None:
+            last_of[pick] = c                  # the last block of the text that came from it
+            held[pick] = max(held.get(pick, 0), len(shared[pick]))
+            taken.setdefault(pick, set()).update(shared[pick])
+            last = pick
 
     # a kept picture is an anchor too (a table between its picture and its caption went before both): one that stands
     # once in either file, and in the text between the blocks it stands between in page.md - a lead picture may be moved
@@ -528,15 +533,19 @@ def restore(content, page, base="", out=(), keep=(), ends=False):
         if i in last_of:
             nxt = last_of[i]
         elif kept[i] and kinds[i] == "image":
-            at = [pic_in[url][0] for _alt, _src, url in pics[i] if times[url] == 1 and len(pic_in.get(url) or ()) == 1]
-            if at and max(at) <= nxt:
-                shown_at[i] = max(at)
+            at = max([(pic_in[url][0], alt) for alt, _src, url in pics[i]
+                      if times[url] == 1 and len(pic_in.get(url) or ()) == 1] or [(nxt, "")])
+            c = at[0] + 1
+            if c < nxt and c < len(cspans) and words(at[1]) == words(content[slice(*cspans[c])]) != []:
+                at = (c, "")                   # its caption, which page.md has as its alt alone
+            if at[0] < nxt:
+                shown_at[i] = at[0]
     prv = -1
     for i in range(len(pb)):
         if i in last_of:
             prv = last_of[i]
         elif i in shown_at and shown_at[i] >= prv:
-            last_of[i] = shown_at[i]
+            prv = last_of[i] = shown_at[i]
 
     after, prev = {}, None
     for i in range(len(pb)):
