@@ -4,85 +4,38 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
-- This version closes a weakness of 0.5.5 and earlier versions in how the headless browser is started: please update.
-- More pages behind a site's check are read. The headless browser goes to every such page, not only to short ones, under the
-  usual name of its version of Chrome, and waits until the check is over; it hides nothing else and solves no captcha.
-  Where the site sends a visitor to its consent page, the browser keeps its own name: some of them give it the article.
-- A Reddit thread is read where a browser is installed: the post and the comments its page shows at first, some 25. The answer
-  was the form of its captcha.
-- At a wall this machine's browser is tried before a public reader is asked. Where it gets the page, no address leaves the
-  machine (it takes Playwright, which `--setup` brings: a Chrome started without it cannot tell a page from a refusal).
-- Where only the browser got a page past a site's check, the site's next pages are read by it too: they came without what
-  their scripts draw (the reviewers and the places nearby on a hotel's page).
-- Without Playwright, a page that Chrome had printed was lost when Chrome did not exit in time.
-- The advice to install a browser's library names Playwright.
-- Discussions come whole, with who said what, when, and to whom: a Stack Exchange question with every answer and comment
-  (it was 10 answers, no comment, no date), a Hacker News item with its whole tree (it was 30 comments, no reply), a post on X
-  with the thread around it and the replies (`--allow-external`, as before). What did not come is said: "120 of 340
-  comments". Stack Overflow in Russian, Spanish, Portuguese and Japanese, the metas and the address of one answer
-  (`/a/ID`) are read so too; an address of one comment or answer puts it first.
+## 0.6.0 - 2026-12-31
+
+- This version closes vulnerabilities of 0.5.5 and earlier versions: please update. They are in how the headless browser is
+  started.
+- More pages behind a site's check are read: the browser goes to every such page, under the usual name of its version of
+  Chrome, before a public reader is asked. It hides nothing else and solves no captcha.
+- A page that is gone, or that neither this machine nor a public reader can open, is looked for in the web archive in the same
+  read, where `--allow-external` allows it. The answer says first that the original did not open and why, and of what day
+  the copy is and how old. Not for a page that is paid for or asks for an account; an address that may carry a secret goes
+  there with `--force-external` alone, as to the readers.
+- An address that is refused or not found is asked once more with a slash more or less at its end: PyPI's projects open so, and
+  Wikipedia's articles with a slash too many.
+- Discussions come whole, with who said what, when, and to whom: Stack Exchange with every answer and comment, a Hacker News
+  item with its whole tree, a post on X with its thread and replies (`--allow-external`). What did not come is said, on
+  other sites too where the page counts its comments: a Reddit thread is read where a browser is installed, the post and
+  the first comments of it.
 - An answer is as large as the program that called the skill passes on whole: 30 000 bytes in Claude Code, 51 200 in
-  OpenCode, where it was 7 900 characters for everyone. More pages come whole in one answer, and a long one is read in
-  fewer. A program that the skill does not know gets the old size.
-- A long line of code or of data (JSON, CSV) that is cut to fit says so where it goes on, `[line · goes on] `: the cut looked like
-  the file's own line break. A text of tens of megabytes is answered in half the time, one in very long lines in a fifth.
-- `--chars C` bounds the bytes too: `--chars 30000` no longer goes to a file in Claude Code. A small C gives a small
-  answer, down to the header and a line of the text.
-- On Linux with a system encoding other than UTF-8, pages over https open also when `REQUESTS_CA_BUNDLE`,
-  `CURL_CA_BUNDLE` or `SSL_CERT_FILE` names a list of certificates in a folder whose name is outside ASCII.
-- An old Office file (`.doc`, `.xls`, `.ppt`) is named for what it is, with what to save it as: the answer said there was
-  no text to read. These formats are still not read.
-- Hidden sheets, rows, columns and slides are told where they stand; a Word file's reviewer comments and tracked changes
-  are counted in the answer. A slide's title stands on its `## Slide N` line, in the outline too.
-- A raised figure in a document is told from the number it stands at: `10^6`, `2^n` and `England^1`, where 10⁶ read as 106. In Word,
-  Excel, PowerPoint, OpenDocument, RTF, EPUB and PDF, a PDF's page set on its side too; `km2` and `1st` stay as they are.
-- A PDF's table that stands right over a chart, or that the layout model did not see, is a table where it has a caption and
-  rulings; it came one cell a line. Two tables taken for one are two.
-- A PDF's text holds no NUL characters, for which grep called the file binary.
-- `--setup` installs five Python packages less (`python-docx`, `openpyxl`, `python-pptx` and what they brought): the skill reads
-  Office files by itself. An environment made before goes on working, and the next `--setup` makes it anew.
-- Word, Excel and PowerPoint files need nothing installed, and more of them is read: numbers as the cells show them (`3.3%`,
-  not `0.0333`), headings, lists with the numbers the document shows, links' addresses, notes tied to their places, charts'
-  figures, SmartArt, comments on cells. A file inside the file is named.
-- A table's row too long for a line of the answer is cut between two cells, and says from which column it goes on.
-- An empty column of a form's table in an ODT or an RTF stands, and a cell's list items are told apart.
-- Signs of the Symbol font in an RTF (×, →, Greek letters) are read.
-- Without `--setup`, with an extractor of one's own (npm's `defuddle`, `pip install trafilatura`) and no html2text, a page came
-  twice: its whole text, menus included, stood before the article.
-- A page that is gone is looked for in the web archive in the same read, where `--allow-external` allows it, also when its
-  address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
-- A page behind a site's wall is looked for in the web archive in the same read, where `--allow-external` allows it and neither the
-  browser nor a public reader got it: 5 more of 42 walled pages. The answer says first that the original did not open and why, and
-  that the text is a copy of such a day. Not for a page that is paid for or asks for an account; an address that may carry a secret
-  goes there with `--force-external` alone, as to the readers.
-- For an address of the web archive no advice names `web.archive.org/web/https://web.archive.org/...`, and the archive is not asked
-  for a copy of its copy.
-- A whole copy of a PDF, the archive's or a reader's, no longer has beside it the note that the live file is cut or damaged.
-- A table or a paragraph that the extractor dropped goes back under its own picture and caption: where captions share whole
-  sentences, one table of a medical article stood under the other's.
-- An archive's copy says its age beside its date: `archive copy of 2021-09-28 (5 years old)`.
-- A refused address is asked once more with a slash at its end, and one that is not found without the slash it has: PyPI's projects
-  open without `--allow-external`, and Wikipedia's articles with a slash too many. `url:` names the address that the text is from.
-- A thread's page that holds a part of the comments it counts says so: "the page counts 364 comments and the text holds about 21 of
-  them". On Reddit, and on forums whose pages mark their comments and count them.
-- A page with tens of thousands of empty lines in its HTML is read in a second: one of Git's book took a minute, longer than an
-  MCP client waits.
-- A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
-- A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
-- Short pages of sites that Cloudflare, AWS or Imperva guard are read: the script that a guard puts on every page was taken
-  for its wall. A model's short card on Hugging Face and a short page of Medium were `blocked`, and so was a "not found"
-  page of such a site. A refusal that nothing can lift is left in a second, not eight.
-- A check for robots that comes with HTTP 401, as Reuters' and WSJ's does, is `blocked`, and the advice names the way on: it
-  was `login_required`, "this page needs an account".
-- A public reader's short copy of a walled page is read by its own words: one of under 300 words was `blocked`, for the wall's
-  page was looked at beside it, and the page's title was the wall's; one of fewer words than the wall was not taken.
-- A page whose own data hold the transcript of its video, as a TED talk's do, is read with it.
-- What was left out is said where it was not: a scan's pages past the third, an archive's files that were not opened,
-  a page still loading when the browser's time ran out, a page that its site gives in parts, the screens that
-  `--screenshots` did not take, the end of a very long npm README.
-- A page that is a captcha alone is `blocked`, in whatever language its words are: Reddit's "Prove your humanity" was `ok`.
-- A page whose metadata name the author or the date as a list, or as anything but plain text, is read: the read ended
-  with an error on it.
+  OpenCode, where it was 7 900 characters for everyone. A program that the skill does not know gets the old size.
+- Word, Excel and PowerPoint files need nothing installed, and more of them is read: numbers as the cells show them, headings,
+  numbered lists, links, notes, charts' figures, comments, what the file hides. `--setup` installs five packages less.
+- A raised figure in a document is told from the number it stands at: 10⁶ reads `10^6`, where it was 106. A PDF's table that
+  came one cell a line is a table, where it has a caption and rulings.
+- A table that an extractor dropped goes back under its own caption: where the captions of a page share whole sentences, it could
+  stand under another table's.
+- What was left out is said where it was not: a scan's pages past the third, files of an archive, a page still loading when
+  the time ran out, a page that its site gives in parts, comments that a reader's copy lacks.
+- Short pages of sites that Cloudflare, AWS or Imperva guard are read: they were `blocked` for a script that stands on every page
+  of such a site. A captcha alone is `blocked`, not `ok`; a check for robots with HTTP 401, as Reuters' and WSJ's, is no longer
+  told as a page that needs an account.
+- A page whose data hold its video's transcript, as a TED talk's do, is read with it.
+- A page of thousands of empty lines no longer holds a read for a minute, and without `--setup`, with an extractor of one's own, a
+  page no longer comes twice.
 
 ## 0.5.5 - 2026-12-28
 
