@@ -35,7 +35,9 @@ A pin does not wait for the developer's tests of the harnesses: what they find g
    Windows alone on its machine (`sh tools/run_suites.sh --python <a Python with CI's engines> --commit <pin> OUT`),
    and Linux under Python 3.9 with no environment of the skill, so that every read runs under 3.9
    (`--python <a Python 3.9> --venv <folder> --ci`, with `--commit` or, under WSL, `--archive`; `docs/tests.md`,
-   Running the suites).
+   Running the suites). `browser_live` once more by itself with what CI's browser job has, the newest Playwright and
+   PyMuPDF alone (`--python <such a venv's> --ci OUT browser_live`): the full pass gives it the engines and the pinned
+   Playwright, so what it takes for granted shows on GitHub first, when the release is under way.
 5. Push dev and read CI on the pin (a job that was cancelled with no steps: `docs/ci.md`, Reading a run). No push to dev
    while the pin's `install.yml` run goes: a new push cancels it.
 6. On the developer's word publish, from a clean `dev`:
