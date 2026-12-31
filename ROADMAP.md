@@ -8,10 +8,9 @@ comment of the code, `docs/`, `ARCHITECTURE.md`).
 
 - **The order** of the items is agreed with the developer. Each item is taken up together with them. **"Open with the
   developer"** marks what waits for their answer. An **idea** is promised to nobody.
-- **The versions**, named here alone. **0.5.5** is out (2026-12-28). **What is taken up now**, by the developer's word of
-  2026-12-29: `page-text` before all else. What is done beside it (`caller-size`, `office-fidelity`, discussions, the
-  browser's step) waits for its version, whose number and time are named with the developer. What was planned for
-  0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
+- **The versions**, named here alone. **0.5.5** is out (2026-12-28). **0.6.0** is next, on the developer's word of 2026-12-31:
+  what is ready on `dev`, and a way on for a page that does not open (`statuses-and-walls`). **0.7.0** is `page-text`, begun
+  at once beside it. What was planned for 0.5.5 before is a narrow version of its own: `cut-answer-wording`, `answer-says-it-right` and
   `pick-rule-and-small-fixes`, with `goose-limits` beside them. The developer put it on hold on 2026-12-10: it goes on
   when they take it up and answer what its items mark as open with them. The six items from `main-text-choice` to
   `arxiv-html-pass` are the other defects of extraction, each change measured on the saved pages (`tools/measure.py`)
@@ -35,7 +34,8 @@ beforehand, and one that does not move its parameter is taken out again.
   "equal", choose our text no less often than Firecrawl Local's, and no more of ours have lost something of weight;
   on an outside benchmark with ready answers (WCXB) ours is no lower. Asked twice: of the trial, and of the built code
   before its version goes out.
-- **Then**: the plan is with the developer, and what they approve is built here. It takes what is ready: a discussion by
+- **Approved by the developer on 2026-12-31**, as 0.7.0, with this beside it: the pages where the other tool's text was
+  chosen are taken apart, and its good approaches are built here in our own way. It takes what is ready: a discussion by
   `threads.write()`, a `<sup>` by `docreaders.raised()`.
 - It overlaps `main-text-choice`, `headline-and-date`, `converter-structure`, `lost-links-and-figures`,
   `words-and-code-form`, `dropped-content` and `pictures-and-embeds`.
@@ -150,6 +150,7 @@ of a skill's folder to the model at each load, which costs tokens and attention;
   programs look at such files; a folder or a prefix does the same without that.
 - **Open with the developer**: whether third-party code may be shipped inside, thought over anew. Today: better not,
   `--setup` fetches it; the reasons are in `docs/setup.md`.
+- Decided: a site that is read in a way of its own has a file of its own (`particular-sites`).
 - Done when the answer stands in `ARCHITECTURE.md` with its reason. **What waits for it**: helpers that several
   modules write each for itself (fixed services, processes and files, settings, scans of HTML). The developer thinks
   one public function or class may do. They are listed in `work/skill-folder/shared-helpers.md`.
@@ -405,25 +406,25 @@ count; a status of its own for a paywalled page. How a status is decided: `docs/
 `tests/statuses.py` and by the saved pages: no page read right today changes its status for the worse. The defects, the
 ideas and the count: `work/statuses-and-walls/defects-and-ideas.md`.
 
-## more-discussions
+## particular-sites
 
-Threads of X, Hacker News and Stack Exchange come whole, with names (`docs/fetching.md`, Discussions). Left:
-- **Reddit**, if the developer wants a way of its own for it: `ok` holds the page's first 25 comments of hundreds, some
-  without their names, two run into one, and is silent about the rest. Its page has each comment as `<shreddit-comment
-  author created score thingid depth>`, the whole count in `<shreddit-comment-tree total-comments>`, and asks for the
-  rest itself (`faceplate-partial[src*="/more-comments/"]`, a POST with the cursor in its form). Forty such requests
-  inside the opened page, six at once, the top level first and then the branch with the most replies, took 2.4 s: 397
-  comments of 728 and 238 of 268. All that there were, 123 requests, 6.6 s: 558 of 728; at about the 136th the site
-  answers 429, so a read needs a bound. The thread's `.json` answers 403 even there (2026-12-30).
-- **Bluesky and Mastodon**, if the developer wants them: each has an open API of its own and takes one request
-  (`getPostThread`; `statuses/ID` and `statuses/ID/context`), some 40 lines over `scripts/threads.py`. Bluesky is known by
-  its address; a Mastodon server may be any host, so its adapter needs a sign in the page or the address's shape
-  (`/@name/NUMBER`).
-- A very long text with two or three headings: its outline names those alone, not where each piece starts
-  (`answer._outline()`).
-- On X a reply's own replies are given by their number and address: to have them is a request each.
-- A forum's thread that comes in parts (Discourse, 20 posts each) names its next part and is not followed: 443 posts are
-  23 requests, and some sites answer the second with a check.
+What only a way of its own can give, for one site at a time. **Put off by the developer on 2026-12-31**: until the general
+ways are good, such a site is written down here and in `docs/sites.md`, and passed by. First of all those are written down
+where read-page is clearly better than every single tool, and those where some tool is ahead of it.
+- **Each site's module is a file of its own**, so that a site is changed there alone (the developer's word of the same day).
+  Today five are in `siteapi.py` together (Stack Exchange, npm, Hacker News, X, PubMed): the item begins by parting them.
+- **Reddit**: `ok` holds the page's first 25 comments of hundreds, some without their names, two run into one. Its page has
+  each comment as `<shreddit-comment author created score thingid depth>` and asks for the rest itself
+  (`faceplate-partial[src*="/more-comments/"]`, a POST with the cursor in its form). Forty such requests inside the opened
+  page, six at once, the top level first and then the branch with the most replies, took 2.4 s: 397 comments of 728 and
+  238 of 268. All that there were, 123 requests, 6.6 s: 558 of 728; at about the 136th the site answers 429, so a read
+  needs a bound. The thread's `.json` answers 403 even there (2026-12-30).
+- **Bluesky and Mastodon**: each has an open API of its own and takes one request (`getPostThread`; `statuses/ID` and
+  `statuses/ID/context`), some 40 lines over `scripts/threads.py`. Bluesky is known by its address; a Mastodon server may be
+  any host, so its module needs a sign in the page or the address's shape (`/@name/NUMBER`).
+- **X**: a reply's own replies are given by their number and address: to have them is a request each.
+- **Discourse**: a thread that comes in parts of 20 posts names its next part and is not followed: 443 posts are 23
+  requests, and some sites answer the second with a check.
 
 ## pictures-and-embeds
 
@@ -435,9 +436,10 @@ figure. Judged by its pages reading as `docs/sites.md` says, and by `tests/image
 ## answer-and-continuation
 
 The answer's header, its `next:` and the end of a block do not mislead, and a site's own Markdown is read as a page
-is. Four defects: an archive copy's engine name, a block that ends on a title, front matter in the text, an empty link
-in a heading. Judged by their pages reading as `docs/sites.md` says, and by
-`tests/contract.py`. The defects: `work/answer-and-continuation/defects.md`.
+is. Five defects: an archive copy's engine name, a block that ends on a title, front matter in the text, an empty link
+in a heading, the outline of a very long text with two or three headings, which names those alone and not where each piece
+starts (`answer._outline()`). Judged by their pages reading as `docs/sites.md` says, and by `tests/contract.py`. The
+defects: `work/answer-and-continuation/defects.md`.
 
 ## unnamed-charsets
 

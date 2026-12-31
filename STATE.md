@@ -20,17 +20,19 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 The project goes on: the developer's decision of 2026-12-29. No change is begun before its parameter, today's value and
 its aim are named; what is plainly worse than elsewhere is proved by a measurement, agreed with the developer and mended.
 
-- **`page-text`**, before all else: the trial outside the project is over and met the bar of `ROADMAP.md` before two judges
-  (60 new pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages
-  F1 87.1, 0.5.5 86.5, Firecrawl 85.2). On threads, hidden text and complex tables, which it hardly touched, it was measured
+- **0.6.0 goes out next**, on the developer's word of 2026-12-31. Its last piece is with a worker (Opus, high; worktree and
+  branch `walled-pages`; brief and state in `work/statuses-and-walls/walled-pages/`): a walled page from the web archive in
+  the same read, which says outright that the original did not open and why, and of what date the copy is; one rule for
+  every site, the slash tried where a page did not open; a discussion of which the text holds a part says so. All else of
+  the version is on `dev`: `CHANGELOG.md`, Unreleased.
+- **`page-text` is approved** as 0.7.0. The trial outside the project met the bar of `ROADMAP.md` before two judges (60 new
+  pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages F1 87.1,
+  0.5.5 86.5, Firecrawl 85.2). On threads, hidden text and complex tables, which it hardly touched, it was measured
   afterwards: ours chosen 41 times, Firecrawl's 12, equal 8; 0.5.5 on the same pages 18, 41, 2. One way can serve everyone:
   without `--setup` a page comes today as a tag stripper's text (F1 69.1 on WCXB's practice pages; 0.5.5 with everything
-  80.7), by the new way over a tree of our own 83.4 (with everything 83.5). The plan of building it here waits for the
-  developer. Reports, briefs and figures: the developer's `local/`.
-- **No worker is at work.** The pieces that the developer approved on 2026-12-29 are all accepted and merged: the size of an
-  answer by the calling program, the Office reader and the raised figures (pushed); the browser's step and what a text
-  lacks (`browser-step`, `says-what-lacks`, not pushed). `CHANGELOG.md`, Unreleased, tells what each gave; what is left
-  of them: `ROADMAP.md`, `caller-size`, `office-fidelity`, `more-discussions`, `statuses-and-walls`, `small-faults`.
+  80.7), by the new way over a tree of our own 83.4 (with everything 83.5). **Before its brief** a worker (Opus, high) takes
+  apart the pages where the other tool's text was chosen: what it does there, which approach suits us. Reports, briefs and
+  figures: the developer's `local/`.
 - **Mended by the lead beside them on 2026-12-30** (482eecf; reviewed twice, ten suites on the final code, none failed): the
   signs of a wall. How a status is decided: `docs/statuses.md`.
 - **CI on 8d88ae2, the last pushed commit, is red by two faults of the checks**, mended on `dev` and not pushed: a check of
@@ -40,12 +42,17 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 ## What is next
 
-1. On the developer's yes: `work/page-text/brief.md` from the trial's report and the two measurements, and a worker on a
-   branch of its own; the built code is asked the bar's question anew, on pages nobody has read, and with it whether the
-   extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
-2. The version (below). Before it, by `docs/release.md`: both full passes, a Mac by `tools/ci_sealed/`, `--setup` from
-   nothing, the bench, the stress round, the stand of `docs/callers.md` anew. The browser's step is timed on a quiet
-   machine: a page that needs the browser takes 0.09 s more than before `browser-step` (40 pages twice, 1.92 and 2.02 s).
+1. **`walled-pages` accepted and merged**, then the version by `docs/release.md`: both full passes, a Mac by
+   `tools/ci_sealed/`, `--setup` from nothing, the bench, the stress round, the stand of `docs/callers.md` anew. The
+   browser's step is timed on a quiet machine: a page that needs the browser takes 0.09 s more than before `browser-step`
+   (40 pages twice, 1.92 and 2.02 s).
+2. **`work/page-text/brief.md`** from the trial's report, the two measurements and the report on the other tool's
+   approaches, and a worker on a branch of its own. The built code is asked the bar's question anew, on pages nobody has
+   read, and with it whether the extractors are still needed at all: without them a read takes a third of the time (1.3 s
+   against 3.9) for the same F1.
+3. **`docs/sites.md` gets a table of the pages where read-page is clearly better than every single tool, and of those where
+   one is ahead of it** (the developer's wish of 2026-12-31), from the comparison of 2026-12-28 and the second worker's
+   report, our side read anew.
 
 ## Waits for the developer
 
