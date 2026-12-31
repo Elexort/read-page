@@ -278,6 +278,8 @@ for what, said, on in (("a helper's", told("apparmor", "helper", "/opt/google/ch
                        ("by a profile that the user gave", told("apparmor", "own")[0], "sandbox   : on\n")):
     check("... it is on, %s: one line" % what, on in said and said.count("sandbox") == on.count("sandbox")
           and "Nothing is missing" in said, [x for x in said.splitlines() if "sandbox" in x][:2])
+said, asked = told("apparmor", "own", "/opt/google/chrome/chrome-sandbox")
+check("... by that profile with a Chrome there: not said to be the helper's", "sandbox   : on\n" in said and asked == ["own"], str(asked))
 off, asked = told("apparmor", "bare")
 words = " ".join(off.split())
 check("... it is off: the report says why, what it means, both ways, and that they are the user's to do",

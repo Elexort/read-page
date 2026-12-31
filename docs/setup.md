@@ -40,13 +40,16 @@ inside a job of the read's own.
 
 Where the system says that it keeps the sandbox from our browser (`docs/fetching.md`, The browser), `sandbox_told()` starts
 the browser on an empty page to see, and the report, which `--setup` ends with, has a line on it. Where it is off, the
-report tells the user's two ways: an installed Chrome, or an AppArmor profile for our browser (`ownenv.sandbox_profile()`).
+report tells the user's ways, those that would help on that machine: an installed Chrome, an AppArmor profile for our
+browser (`ownenv.sandbox_profile()`), a `CHROME_DEVEL_SANDBOX` to unset.
 - They are the user's to decide on and to do, and the text says so to the agent, once more at the report's end where other
-  lines may be run on the user's yes. It names neither the switch that takes the
-  restriction off for the whole machine nor the browser's own that leaves the sandbox out: an agent does what it reads.
-- The profile lies in the user's `/etc` under one name for good, `read-page-browser`: under another name an older
-  one would stay beside it. So a second user of the machine who lays theirs takes the first one's away. Its path leaves
-  the version open.
+  lines may be run on the user's yes. It names neither the switch that takes the restriction off for the whole machine nor
+  the browser's own that leaves the sandbox out: an agent does what it reads.
+- The profile lies in the user's `/etc` under one name for good, `read-page-browser`: under another name an older one would
+  stay beside it. So a second user of the machine who lays theirs takes the first one's away. Its path leaves the version
+  open. It stays when the skill is removed, and goes by the command that the report gives with it:
+  `sudo apparmor_parser -R /etc/apparmor.d/read-page-browser && sudo rm /etc/apparmor.d/read-page-browser`. No text of
+  the skill for an agent has that command but the report where the profile is not there yet: it takes the sandbox away.
 
 ## Pins, and how one moves
 

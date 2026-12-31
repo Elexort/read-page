@@ -357,6 +357,9 @@ for what, made in (("no new privileges", {"nnp": "1"}), ("our browser is another
                    ("the same, where no program gets user namespaces", {"owner": 1001, "apparmor": None, "namespaces": "0"})):
     got = begun(Fake(), **made)
     check("no helper can serve ours (%s): the installed browser goes first" % what, got == [("chrome", True, None)], str(got))
+got = begun(Fake(), {"name": "env", "kind": "path", "path": "/home/ann/my/chrome"},
+            dict(OURS, name="playwright-bundled"), THEIRS, nnp="1")
+check("... nor before a browser that the user named", [x[0] for x in got] == ["/home/ann/my/chrome"], str(got))
 got = begun(Fake(), nnp="1", apparmor=None, namespaces="0")
 check("... not where its own helper could not work either", got == [BARE], str(got))
 got = begun(Fake(), root=True, owner=1001)

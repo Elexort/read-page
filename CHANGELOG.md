@@ -6,7 +6,7 @@ What each version brought, a few lines each. The story of every change is in the
 
 - On a Linux that keeps the headless browser from its sandbox, as Ubuntu does since 23.10, the browser now gets it from an
   installed Chrome, Chromium, Edge, Brave, Vivaldi, Opera or Yandex. Where there is none, `--setup` and the setup report say
-  that pages are read without it, and tell the two ways to allow it.
+  that pages are read without it, and tell how to allow it.
 
 ## 0.6.0 - 2026-12-31
 
