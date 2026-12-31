@@ -15310,14 +15310,15 @@ def read(args):
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
                               "(a failure is not cached)%s"
-                              % flag_step(out_flag, secret_why, ", or rerun with %s to try a reader" + " or the archive" * archives))
+                              % (flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive") if archives
+                                 else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif manifest["status"] == "error" and cut:
         manifest["advice"] = ("%s before the page arrived: --refresh tries again, --download waits as "
                               "long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "error" and by_code == "error" and not network_fail:
         manifest["advice"] = ("the server answered HTTP %s; its own page is the text. Retry later%s"
-                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s " + (
-                                  "for an archived copy" if archives else "to try a public reader"))))
+                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived copy")
+                                 if archives else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif cut and source != "http":
         manifest["advice"] = ("the %s was still sending when its time ran out, so the text may stop "
                               "early: --refresh tries again" % SOURCE_NAMES.get(source, source))
