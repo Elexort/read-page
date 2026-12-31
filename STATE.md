@@ -17,6 +17,9 @@ by the same rules: read the two together.
   The new way is built and in review. Left: what the reviewers find, the merge of `dev`, a report; there it stops for the
   lead: what is left out of a page and why, blind judges on practice pages, whether the extractors go. Its report also gives
   the 27 pages of `docs/sites.md`, Beside other tools, read by the old code and the new.
+- **Text that a scan's reading loses without a word** (`ocr-reading`, first part): a worker (Opus, high), worktree and branch
+  `scan-loss`, by `work/ocr-reading/lost-text/brief.md`. A measurement and a trial: it stops with figures, and goes into `dev` only
+  when the developer has seen them and agreed.
 
 ## Owed to the developer
 
