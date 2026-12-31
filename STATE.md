@@ -43,8 +43,8 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   else was green there, on the three Macs that got a machine too.
 
 - **Checks begun early**, on 24ed6c2, all of 0.6.0 but `walled-pages`: Linux under Python 3.9 (green, 25 suites); GitHub's
-  Macs on the encrypted tree (branch `ci-mac`; `seal.sh clean` once the version is out), all three given a machine; the
-  stand of `docs/callers.md`: 13 programs measured, none disagrees with the table, both of VS Code's and Aider are being
+  Macs on the encrypted tree (branch `ci-mac`; `seal.sh clean` once the version is out): green, macOS 15 with both parts,
+  an Intel one with `--setup` from nothing and every suite in it, macOS 26 without the setup's part; the stand of `docs/callers.md`: 13 programs measured, none disagrees with the table, both of VS Code's and Aider are being
   finished (WSL is stopped now and then beside another project's tests on this machine). The stress round's tasks:
   `tools/agents/tasks/0.6.0.md`. What the last piece changes is run again, and every suite on the pin.
 
