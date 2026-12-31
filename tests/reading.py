@@ -696,8 +696,10 @@ try:
         g.archived_text = lambda url, c, workdir: ("ARCHIVED-CHART " + EN, "document", "ARCHIVED-CHART " + EN, "", "20200101000000",
                                                    "archive:wayback", "")
         m, text = inproc(g, [hs.url("/chart.pdf"), "--allow-external", "--refresh"])
-        left = [k for k in ("document_note", "broken_pdf") if k in (m.get("signals") or {})]
-        check("... a note on the live file goes when the archive's copy takes its place", "document_note" in said and "broken_pdf" in said
+        g = asked_archive("", ("# The chart\n\nREADER-CHART " + EN, "reader:jina", 200, ""))
+        m2, text2 = inproc(g, [hs.url("/chart.pdf"), "--allow-external", "--refresh"])
+        left = [k for k in ("document_note", "broken_pdf") for x in (m, m2) if k in (x.get("signals") or {})]
+        check("... a note on the live file goes when the archive's copy or a reader's takes its place", "READER-CHART" in text2 and "document_note" in said and "broken_pdf" in said
               and "ARCHIVED-CHART" in text and m.get("status") == "ok" and not left, "%s | %s | %s" % (said, m.get("status"), left))
 
         # a reader's copy of a sign-in page read `ok`: Instagram's, X's (Jina, 2026-12-28)
@@ -771,7 +773,7 @@ try:
         check("an address of the web archive is known by its host", [g.of_archive(u) for u in said] == list(said.values()),
               str([g.of_archive(u) for u in said]))
         bad = []
-        for path, flags, reader, want in (("/404-long", ("--allow-external",), None, "gone"), ("/404-long", (), None, "to try a public reader"),
+        for path, flags, reader, want in (("/404-long", ("--allow-external",), None, "gone"), ("/404-long", (), None, "the page is gone"),
                                           ("/walled", ("--allow-external",), (COPY, "reader:jina", 200, ""), "public reader's copy"),
                                           ("/walled", (), None, "to try a public reader"), ("/walled", ("--allow-external",), None, "a wall"),
                                           ("/down", ("--allow-external",), None, "HTTP 500"), ("/down", (), None, "to try a public reader"),
@@ -783,7 +785,7 @@ try:
                 g.fetch_http = lambda url, *a, **k: dict(fetch(url, *a, **k), final="https://another.example/")      # noqa: B023
             m, text = inproc(g, [hs.url(path)] + list(flags))
             adv = m.get("advice") or ""
-            if "archive" in g.asked or "archive" in adv or want not in adv or "reader" in g.asked and not flags:
+            if "archive" in g.asked or "archive" in adv or want not in adv or path == "/404-long" and "rerun" in adv or "reader" in g.asked and not flags:
                 bad.append("%s %s: %s | %s" % (path, flags, g.asked, adv))
         check("... it is asked for no copy of such an address, and no advice names one", not bad, "; ".join(bad))
 

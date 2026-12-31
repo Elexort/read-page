@@ -57,7 +57,7 @@ What each version brought, a few lines each. The story of every change is in the
   goes there with `--force-external` alone, as to the readers.
 - For an address of the web archive no advice names `web.archive.org/web/https://web.archive.org/...`, and the archive is not asked
   for a copy of its copy.
-- An archive's whole copy of a PDF no longer has beside it the note that the live file is cut or damaged.
+- A whole copy of a PDF, the archive's or a reader's, no longer has beside it the note that the live file is cut or damaged.
 - A table or a paragraph that the extractor dropped goes back under its own picture and caption: where captions share whole
   sentences, one table of a medical article stood under the other's.
 - An archive's copy says its age beside its date: `archive copy of 2021-09-28 (5 years old)`.

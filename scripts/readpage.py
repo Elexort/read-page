@@ -10378,7 +10378,7 @@ def of_archive(url):
     """Whether an address is the web archive's own: it holds no copy of its copies, so it is not asked for one, and no
     advice names `web.archive.org/web/https://web.archive.org/web/...`."""
     try:
-        return (urllib.parse.urlparse(url).hostname or "").lower() in ("web.archive.org", "wayback.archive.org")
+        return host_of(url) in ("web.archive.org", "wayback.archive.org")
     except ValueError:
         return False
 
@@ -10412,6 +10412,13 @@ def archived_copy_why(text, html, home=None, url=""):
     return ""
 
 
+def file_replaced(manifest):
+    """Takes away what was said of the live answer's file, once a copy's text has its place: that it was cut, damaged, or
+    what its reader left out."""
+    for said in ("partial", "document_note", "broken_pdf", "broken_archive"):
+        manifest["signals"].pop(said, None)
+
+
 def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=False):
     """The archive's copy in place of a page that is gone, whose host is down, or that nobody opened at a `wall` (`why`,
     for the manifest): ((text, engine, page_text, html, visible characters, visible words), "") with the manifest's rows
@@ -10442,8 +10449,7 @@ def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=
         debuglog.log("decide", what="archived copy", take=not none, why=none, words=words_of(text), timestamp=str(ats))
     if none:
         return None, none
-    for old in ("partial", "document_note", "broken_pdf", "broken_archive"):
-        manifest["signals"].pop(old, None)                # said of the file that the copy replaces
+    file_replaced(manifest)
     if aeng.endswith(":partial"):
         manifest["signals"]["partial"] = True             # the snapshot was cut, kept as is
     manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
@@ -14762,7 +14768,7 @@ def read(args):
                 text, engine = ext, eeng
                 page_text = page_text or ext
                 source, source_code = "reader", est or 200
-                manifest["signals"].pop("partial", None)
+                file_replaced(manifest)
                 if (enote or "").startswith("cut:"):
                     manifest["signals"]["partial"] = True   # a slow reader, its text kept
                 manifest["archive"]["superseded_by"] = eeng
@@ -14772,7 +14778,7 @@ def read(args):
             text, engine = ext, eeng
             page_text = page_text or ext
             source, source_code = "reader", est or 200
-            manifest["signals"].pop("partial", None)
+            file_replaced(manifest)
             if (enote or "").startswith("cut:"):
                 manifest["signals"]["partial"] = True       # a slow reader, its text kept
         if est and est >= 400:
@@ -15262,8 +15268,8 @@ def read(args):
     elif manifest["status"] == "not_found":
         manifest["advice"] = ("the page is gone" + ("; the web archive was asked: " + archive_said if archive_said else "")
                               if external_allowed else
-                              "the page is gone" + flag_step(out_flag, secret_why, "; rerun with %s to try " + (
-                                  "the archive" if archives else "a public reader")))
+                              "the page is gone" + (flag_step(out_flag, secret_why, "; rerun with %s to try the archive")
+                                                    if archives else ""))
     elif broke:
         manifest["advice"] = zip_advice(broke, local, word_count, transit, f.get("cut") == "step")
     elif pdf_broken:
