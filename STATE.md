@@ -13,10 +13,12 @@ by the same rules: read the two together.
 
 ## In progress
 
-- **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state in its `work/page-text/`.
-  The new way is built and in review. Left: what the reviewers find, the merge of `dev`, a report; there it stops for the
-  lead: what is left out of a page and why, blind judges on practice pages, whether the extractors go. Its report also gives
-  the 30 pages of `docs/sites.md`, Beside other tools, read by the old code and the new.
+- **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state, report, review in its
+  `work/page-text/`. Steps 1 to 4 of the plan (tree, renderer, borders, statuses) are built, reviewed and accepted (88ce3ee). It now mends
+  rows 1 to 4, 9 and 11 of the report's "Found and not mended" (5 if it stays small), then builds steps 5 to 9: title, author and date;
+  comments and threads with names; hidden text and tables; small rules; pages of cards. Then one closing round of reviews and
+  checks, and a frozen commit. The final before blind judges is the lead's, once, on that commit. The other rows of that list go into
+  this plan's items. Decided by the lead, to be told to the developer: `--alternate` now means the whole page with nothing left out.
 - **Text that a scan's reading loses without a word** (`ocr-reading`, first part): a worker (Opus, high), worktree and branch
   `scan-loss`, by `work/ocr-reading/lost-text/brief.md`. A measurement and a trial: it stops with figures, and goes into `dev` only
   when the developer has seen them and agreed.
@@ -32,4 +34,5 @@ by the same rules: read the two together.
 
 ## Waits for the developer's answer
 
-Nothing.
+Nothing yet. After the judges they are to be asked whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0
+(the lead's advice: yes).
