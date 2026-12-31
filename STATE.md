@@ -40,14 +40,18 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   one), and `office_fixtures` ran under the setup's Python, which has no library that writes office files any more. All
   else was green there, on the three Macs that got a machine too.
 
+- **Checks begun early**, on 24ed6c2, all of 0.6.0 but `walled-pages`: Linux under Python 3.9, GitHub's Macs on the
+  encrypted tree (branch `ci-mac`; `seal.sh clean` once the version is out), the stand of `docs/callers.md`. The stress
+  round's tasks: `tools/agents/tasks/0.6.0.md`. What the last piece changes is run again, and every suite on the pin.
+
 ## What is next
 
 1. **`walled-pages` accepted and merged**, then the version by `docs/release.md`: both full passes, a Mac by
    `tools/ci_sealed/`, `--setup` from nothing, the bench, the stress round, the stand of `docs/callers.md` anew. The
    browser's step is timed on a quiet machine: a page that needs the browser takes 0.09 s more than before `browser-step`
    (40 pages twice, 1.92 and 2.02 s).
-2. **`work/page-text/brief.md`** from the trial's report, the two measurements and the report on the other tool's
-   approaches, and a worker on a branch of its own. The built code is asked the bar's question anew, on pages nobody has
+2. **`page-text`**: its brief is written (`work/page-text/brief.md`); when the report on the other tool's approaches is
+   accepted, what is taken of them goes into it, and a worker starts on a branch of its own (Opus, xhigh), first with a plan. The built code is asked the bar's question anew, on pages nobody has
    read, and with it whether the extractors are still needed at all: without them a read takes a third of the time (1.3 s
    against 3.9) for the same F1.
 3. **`docs/sites.md` gets a table of the pages where read-page is clearly better than every single tool, and of those where
