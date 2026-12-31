@@ -905,14 +905,20 @@ def processes():
 def sandbox_here():
     """How this machine lets the browser start in its sandbox, asked of Playwright alone: "by itself"; by an installed
     browser's helper, whose path it is, as on an Ubuntu since 23.10, whose AppArmor keeps it from every browser but the
-    installed ones (GitHub's is one); or not at all (""), as root on Linux."""
-    ask = ("from playwright.sync_api import sync_playwright\nwith sync_playwright() as pw:\n"
-           "    browser = pw.chromium.launch(chromium_sandbox=True)\n    browser.new_page()\n    browser.close()\n")
-    for helper in [""] + [p for p in mod.ownenv.SANDBOX_HELPERS if os.path.exists(p)]:
+    installed ones; "an installed browser", where only such a one has a sandbox, as on GitHub's Ubuntu, whose Chrome has a
+    helper that is not setuid; or not at all (""), as root on Linux."""
+    ask = ("import sys\nfrom playwright.sync_api import sync_playwright\nwith sync_playwright() as pw:\n"
+           "    browser = pw.chromium.launch(chromium_sandbox=True, executable_path=sys.argv[1] or None)\n"
+           "    browser.new_page()\n    browser.close()\n")
+    there = [p for p in mod.ownenv.SANDBOX_HELPERS if os.path.exists(p)]
+    folders = [os.path.dirname(p) for p in there]
+    for way, helper, exe in [("by itself", "", "")] + [(p, p, "") for p in there] + [
+            ("an installed browser", "", b["path"]) for b in mod.browsers()
+            if os.path.dirname(os.path.realpath(b.get("path") or "")) in folders]:
         env = dict(os.environ, **{"CHROME_DEVEL_SANDBOX": helper} if helper else {})
-        if subprocess.run([sys.executable, "-c", ask], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+        if subprocess.run([sys.executable, "-c", ask, exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
                           timeout=90).returncode == 0:
-            return helper or "by itself"
+            return way
     return ""
 
 

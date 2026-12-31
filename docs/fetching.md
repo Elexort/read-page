@@ -102,8 +102,9 @@ needed").
     namespace, and it shares the numbers with the browser's other pages.
   - The helper, and not that Chrome in place of our browser: the text is then made by the same browser as everywhere, and
     it starts in 0.09 s, Chrome in 0.17 (without a sandbox ours takes 0.07; Ubuntu 24.04, 2026-12-31). The installed
-    browser itself goes first only where no helper can serve ours (`browser_order()`): under no-new-privileges, and where
-    ours is another account's file, for which Chromium does not heed the variable.
+    browser itself goes first only where no helper can serve ours (`browser_order()`): under no-new-privileges, where ours
+    is another account's file, for which Chromium does not heed the variable, and where the helper is not fit, as on
+    GitHub's Ubuntu, whose image opens `/opt` to everyone.
   - A helper is root's setuid file at a path that its package gives it, with no folder above it that another could write
     to (`_root_alone()`); it is looked for nowhere else. Where the user has set `CHROME_DEVEL_SANDBOX`, theirs stands.
   - A start with it has 8 s, for one that hangs would take the whole step; after that the read goes on as with no helper.
