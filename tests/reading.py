@@ -366,7 +366,7 @@ try:
               and adv.startswith("the live page did not open") and "HTTP 403" in adv and "2013-08-27 (" in adv
               and "--refresh" not in adv and len(adv) <= 400, "%s | %s" % (head[:2], adv))
         ages = {"20261230": "1 day old", "20261101": "60 days old", "20261031": "2 months old", "20250101": "23 months old",
-                "20241231": "24 months old", "20241230": "2 years old", "20261231": "less than a day old"}
+                "20241231": "2 years old", "20250630": "18 months old", "20231231": "3 years old", "20240101": "2 years old", "20261231": "less than a day old"}
         import datetime
         wrong = ["%s: %s" % (k, g.answer.copy_date(k + "010203", datetime.date(2026, 12, 31))) for k, v in ages.items()
                  if not g.answer.copy_date(k + "010203", datetime.date(2026, 12, 31)).endswith("(%s)" % v)]
@@ -387,7 +387,7 @@ try:
                          ("... under --force-external too", {"path": "/wall-403?token=0123456789abcdef0123456789abcdef",
                                                              "flags": ("--force-external",)}),
                          ("a sign-in", {"path": "/wall-401", "browser": "<h1>Sign in</h1><form><input type=password></form>", "code": 401}),
-                         ("a wall over a password's form", {"browser": "<h1>Members</h1><form><input type=password></form>"}),
+                         ("a wall over a password's form", {"browser": "<h1>Members</h1><p>Log in to read this page.</p><form><input type=password></form>"}),
                          ("a page that says it is paywalled", {"path": "/wall-paid", "browser": PAID + SHUT})):
             g, m, text = walled(OLD, **kw)
             if "archive" in g.asked or m.get("archive") or m.get("status") == "ok":
@@ -401,18 +401,22 @@ try:
                            ("a paywall's prompt", page("The post", ART + " Subscribe to continue reading.")),
                            ("the site's home page", page("The Site", ART, HOME_SAYS)),
                            ("a page of the archive's own", page("Wayback Machine", ART))):
-            g, m, text = walled(copy)
-            if m.get("status") != "blocked" or m.get("archive") or "the web archive was asked: it" not in (m.get("advice") or "") \
-                    or len(m["advice"]) > 400 or "ARTICLE-OF-OLD" in text:
-                bad.append("%s: %s | %s" % (what, m.get("status"), m.get("advice")))
+            to = {"chain": {"tried": []}, "signals": {}}
+            took, said = asked_archive(copy).archive_answer(hs.url("/some/post"), g.caps(), mkdtemp(), {}, to, "", "a wall", wall=True)
+            if took or "archive" in to or not said.startswith("it"):
+                bad.append("%s: %s" % (what, said or "taken"))
         check("... a copy that is a wall, a scrap, a sign-in, a paywalled page, the home page or the archive's own is not "
-              "taken, and the wall's advice says what the archive had", not bad, "; ".join(bad))
+              "taken", not bad, "; ".join(bad))
+        g, m, text = walled(page("The post", ART, PAID))
+        check("... and the wall's advice says what the archive had", m.get("status") == "blocked" and not m.get("archive")
+              and "the web archive was asked: its copy is a paywalled page" in (m.get("advice") or "") and len(m["advice"]) <= 400
+              and "ARTICLE-OF-OLD" not in text, "%s | %s" % (m.get("status"), m.get("advice")))
         check("... a page whose canonical address is its site's root by mistake is itself, by its title", not g.archived_copy_why(
             ART, page("How a post is written", ART, HOME_SAYS), None, hs.url("/blog/post-writing")), "")
 
         # ---- the same address with a slash more or less at its end
         whole = page("The project", "PROJECT-TEXT " + EN)
-        hs.routes.update({"/project/x": (200, H, b"<title>Client Challenge</title><h1>Client Challenge</h1>"),
+        hs.routes.update({"/project/x": (200, H, b"<!doctype html><html><head><title>Client Challenge</title></head><body><h1>Client Challenge</h1></body></html>"),
                           "/project/x/": (200, H, whole.encode()), "/wiki/x": (200, H, whole.encode()),
                           "/wiki/x/": (404, H, page("Not here", "ERROR-PAGE").encode()),
                           "/lost/": (404, H, page("Lost", "ERROR-PAGE").encode()),
@@ -420,7 +424,7 @@ try:
                           "/both": (403, WALL, SHUT.encode()), "/both/": (403, WALL, SHUT.encode()),
                           "/soft-too/": (404, H, page("Lost", "ERROR-PAGE").encode()),
                           "/soft-too": (200, H, page("Page not found", "Sorry.").encode()),
-                          "/to-home/": (404, H, page("Lost", "ERROR-PAGE").encode()), "/to-home": (301, {"Location": "/"}, b""),
+                          "/project/old/": (404, H, page("Lost", "ERROR-PAGE").encode()), "/project/old": (301, {"Location": "/"}, b""),
                           "/twin/": (404, H, page("The Site", "ERROR-PAGE").encode()), "/twin": (200, H, page("The Site", "TWIN " + EN).encode())})
 
         def asked_for(path):
@@ -436,15 +440,18 @@ try:
         check("a wall is asked once more with a slash at the address's end, a 404 without the one it has: the page is the "
               "answer, its address is said, and nobody else is asked", not bad, "; ".join(bad))
         bad = []
-        for path, status, n in (("/both", "ok", 2), ("/lost/", "ok", 2), ("/page.html", "ok", 1), ("/404-long", "ok", 1),
-                                ("/soft-too/", "ok", 2), ("/to-home/", "ok", 2), ("/twin/", "ok", 2)):
+        for path, n in (("/both", 1), ("/lost/", 1), ("/page.html", 0), ("/404-long", 0), ("/soft-too/", 1), ("/project/old/", 1),
+                        ("/twin/", 1), ("/", 0), ("/walled?q=1#/route", 0)):
+            f = g.fetch_http(hs.url(path))
             since = len(hs.log)
-            g, m, text = walled(OLD, path=path)
-            if "ARTICLE-OF-OLD" not in text or len(asked_for(path)) != n or (m.get("signals") or {}).get("other_form") \
-                    or not str((m.get("archive") or {}).get("url")).endswith(hs.url(path)):
-                bad.append("%s: %s, %d requests, %s" % (path, m.get("status"), len(asked_for(path)), m.get("archive")))
-        check("... where the other form is no page either (a wall, a notice, the home page, the refusal's own title) the archive "
-              "is asked for the address asked; a file's address has one form", not bad, "; ".join(bad))
+            got = g.fetch_other_form(hs.url(path), f)
+            if got != (None, "") or len(asked_for(path)) != n:
+                bad.append("%s: %s, %d requests" % (path, got[1], len(asked_for(path))))
+        check("... not where the other form is no page either (a wall, a notice, the home page, the refusal's own title), and a "
+              "file's address and a route have one form", not bad, "; ".join(bad))
+        g, m, text = walled(OLD, path="/lost/")
+        check("... then the archive is asked for the address that was asked", "ARTICLE-OF-OLD" in text and not (m.get("signals") or {}).get(
+            "other_form") and str((m.get("archive") or {}).get("url")).endswith(hs.url("/lost/")), str(m.get("archive")))
 
         # ---- a discussion of which the page holds a part
         SAY = "Reader number %d wrote on Monday that the road by the harbour was closed again."

@@ -810,11 +810,14 @@ def copy_date(stamp, today=None):
     if not re.match(r"\d{8}", s):
         return s
     day = "%s-%s-%s" % (s[:4], s[4:6], s[6:8])
+    now = today or datetime.date.today()
     try:
-        days = ((today or datetime.date.today()) - datetime.date(int(s[:4]), int(s[4:6]), int(s[6:8]))).days
+        then = datetime.date(int(s[:4]), int(s[4:6]), int(s[6:8]))
     except ValueError:
         return day
-    n, unit = (days, "day") if days < 61 else (int(days / 30.44), "month") if days < 731 else (int(days / 365.25), "year")
+    days = (now - then).days
+    months = (now.year - then.year) * 12 + now.month - then.month - (now.day < then.day)
+    n, unit = (days, "day") if days < 61 else (months, "month") if months < 24 else (months // 12, "year")
     return "%s (%s)" % (day, "less than a day old" if n < 1 else "%d %s%s old" % (n, unit, "" if n == 1 else "s"))
 
 
