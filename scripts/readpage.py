@@ -127,7 +127,7 @@ from engines import (crude_text, html2text_full, readability_text,  # noqa: E402
                      trafilatura_text, visible_len, visible_text)
 
 SCHEMA = 1
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 BUILD = 12         # bump only when new code would read an old folder wrong (a new signal or flag does not need it):
                    # it orphans every saved page
 CACHE_TTL = 900                    # a page answer is fresh for 15 minutes
