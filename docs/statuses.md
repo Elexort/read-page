@@ -37,6 +37,9 @@ few words whose browser and reader were both refused (`WALL_TIERS_WORDS`).
 - **A reader's copy and a wall**: the copy that is the same wall is `blocked` (`same_wall()`); one shorter than the wall
   takes its place only when it is a page of its own (`over_wall()`); a short one that looks like a sign-in form is
   `login_required` (`copy_login()`). A cookie banner in place of the page is not told.
+- **At a wall the archive's copy may be the answer**, `ok` (`docs/fetching.md`, A walled page): its status is asked of the copy
+  alone, and the sign-in's rules see its HTML and not the wall's. A wall that also asks for an account is a sign-in
+  first (`asks_signin()`), and then no copy is looked for.
 - The browser waits for a check at work, up to `CHALLENGE_SECONDS`: `settle.PROBE` knows Cloudflare's and a captcha in a
   frame, no other guard's.
 

@@ -151,7 +151,9 @@ step in `.github/workflows/tests.yml` and in `macos.yml`. A check of a subject t
 - **A page's bytes**: `smart_decode()`; an encoding a page declares: `intl.codec_of()`.
 - **What a page says of itself in data** (JSON-LD): `ld_json()`, in one pass; what is said in its video, from there:
   `with_transcript()`.
-- **A copy in place of a page that is gone**: `archive_answer()`, with the reasons to refuse one (`archived_copy_why()`).
+- **The archive's copy in place of a page that is gone or walled**: `archive_answer()`, with the reasons to refuse one
+  (`archived_copy_why()`); a copy's date and age in words: `answer.copy_date()`.
+- **How many comments a page counts and its text holds**: `comments_left()`; in a copy without its HTML `comments_missing()`.
 - **The address of a page's next part**, safe to print: `next_part()`.
 - **The user's languages**: `intl.user_langs()`.
 - **An address**: `intl.iri_to_uri()` before it is asked; `host_of()` for its host as a key.

@@ -123,7 +123,7 @@ it costs a call.
 Statuses (the answer's first line)
 - ok: answer from the text; `maybe a fragment: N% of the page's words` means under 35 % (a whole text holds more: \
 menus and links fill the rest), so the answer shows page.md
-- blocked: a wall: allow_external=true; if given: When nothing works
+- blocked: a wall: allow_external=true asks the readers, then the archive; if given: When nothing works
 - login_required: the user's account is needed: When nothing works
 - not_found: report it
 - empty: follow `advice:`
@@ -136,7 +136,8 @@ beside this server's mcp_server.py) installs all (SETUP_SIZE download, no admin)
 user's yes, by them or by you if you have a shell; a key is a paid service's, the user's own.
 
 The answer
-- The first line's engine: `reader:NAME` or `archive copy` is a public service's copy of the page; any other engine \
+- The first line's engine: `reader:NAME` or `archive copy of DATE (AGE old)` is a public service's copy of the page - \
+tell the user that date when what you take from it may have changed since; any other engine \
 ran on this machine, `(browser)` in its headless browser. Every service asked is in manifest.json, `chain.tried`.
 - content.md is the main text (`+ N blocks of page.md`: paragraphs the extractor missed, put back), page.md the whole \
 page with its menus and links.

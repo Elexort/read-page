@@ -209,7 +209,7 @@ In code and in data (JSON, CSV, a source file) a line break is not a space: ther
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | the text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall, or a consent page the address was sent to | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it - another source, or the user |
+| `blocked` | an anti-bot wall, or a consent page the address was sent to | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too and the archive had no copy, no flag opens it - another source, or the user |
 | `login_required` | an account is needed | not this skill: the user's own browser, or their paste |
 | `not_found` | the page is not there | report it |
 | `empty` | no usable text | follow `advice` |
@@ -225,6 +225,10 @@ What each status covers:
   consent page that the address redirected to, its query naming the page asked for (such as DPG Media's
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
+  With `--allow-external` the archive is asked in the same read, beside the readers: where none of them got the page, its
+  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page, one that
+  asks for an account, or an address that may carry a secret, whatever the flag. A copy that is a wall, a sign-in, a
+  paywalled page, a scrap of under 40 words or the site's home page is not taken: `advice:` says what the archive had.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
   continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407 (a check for robots that
   comes with a 401, as Reuters', is `blocked`). A public reader's copy
@@ -289,7 +293,9 @@ page; any other engine ran on this machine.
 - `reader:fxtwitter`: fxtwitter is a public service that reads X's posts, not X's own, so it is asked as every reader
   is - with `--allow-external`, never for an internal host, and for an address that may carry a secret only with
   `--force-external` - and it learns the post's number. Without the flag the post is read as its site serves it, and the advice names the flag.
-- `archive copy of DATE` after the engine: the text is the archive's copy.
+- `archive copy of 2021-09-28 (5 years old)` after the engine: the text is the web archive's copy of that day. `url:` says
+  that it is the copy of the address asked, `advice:` why the live page did not open, was gone or did not answer. A newer
+  copy may be a day old, an older one ten years: what the page says today may differ.
 - `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or tables (or a price
   card's lines under its heading), and they were put back where they stood.
 - `video:yt-dlp · by "PyCon US", 2026-07-02`: a video read by its subtitles, who made it and when
@@ -345,7 +351,9 @@ and the advice says how much arrived - of how much, where the server said (`the 
 
 The rest may also be elsewhere, and the advice says it: "still loading when the browser's time ran out" - the page's
 scripts were not done, `--refresh` tries again; "the site gives this page in parts" - a thread, a list of releases -
-with the address of the next part, which is a page of its own to read.
+with the address of the next part, which is a page of its own to read; "the page counts 364 comments and the text holds
+about 21 of them: the rest did not come" - a thread whose page brings its first comments alone (`signals.comments`: the
+page's own count, and an estimate by the comments marked in it). A page that marks no comment says nothing of it.
 
 `signals.paywall` (and an advice saying so) is a page that says it is paywalled - schema.org's
 `isAccessibleForFree: false` in its JSON-LD or microdata, with the `cssSelector` of the hidden part when it names
@@ -371,6 +379,9 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `?title=B`) is another page.
 - A meta refresh's hop is said so too (`signals.meta_refresh`). The refresh followed is one a browser follows: none
   inside a comment, a `<noscript>`, a `<template>` or a script.
+- The site refused the address, or did not find it, and gave the page with a slash more or less at the address's end
+  (`pypi.org/project/flask`, Wikipedia's articles with a slash too many): `url:` is the address that gave the text, and
+  `signals.other_form` holds it. Asked once, of the site itself, so it needs no flag.
 - A deep address whose redirects end on the site's own home page (`groq.com/pricing` went to `groq.com/`) is taken for a
   page gone: with `--allow-external` the archive is asked in the same read, and its copy of the page is the text.
   Without the flag, with no copy there, or on another site's home page - the page may have moved -, it is `ok` with that
@@ -419,7 +430,7 @@ is that near.
 | `--file page.md` | answer with the whole page (default: `content.md`, or `page.md` for a fragment) |
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
-| `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
+| `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail: the readers first, then the archive, for a wall, a host or a server that is down; for a page that is gone the archive first |
 | `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |

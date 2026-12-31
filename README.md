@@ -118,7 +118,8 @@ privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.
   It says first what it will fetch, and puts all of it into one folder of its own. From then on one thing renews itself
   there, yt-dlp, and `READ_PAGE_SKIP=update` turns that off.
 - **Other services are asked about public pages alone, and only when a call allows it.** No public reader and no archive
-  gets an address without `--allow-external`. Your agent decides that by itself, as the skill tells it to: it allows a
+  gets an address without `--allow-external`. With it they are asked where this machine did not get the page: the readers
+  first, for they give today's page, then the web archive, whose copy the answer dates. Your agent decides that by itself, as the skill tells it to: it allows a
   public page, not an internal address nor a link with a token in it. An address that looks as if it carried a secret
   is held back even then, until the agent says with `--force-external` that the page is public. An address of your own
   network is never sent to them, and your cookies never go to a reader. A site's own API or export, and what a page
@@ -189,7 +190,7 @@ http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects chec
       --ocr N: the text drawn in picture N, on demand, for a model that cannot see it
    -> signals: status, chars, cover = text words / visible words, fragment, block markers, login level
 headless browser (one, 20 s for load and settle by a measured rule; another only if it fails to start)
-readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx
+readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx; the archive for a wall and a page that is gone too
 documents: pymupdf (a layout model for a PDF's tables) / our Office, EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
 ```
 
@@ -493,7 +494,7 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | `--chars C` | how much one answer holds: at most C characters (UTF-16 units) and as many bytes, whole lines; by default as much as the calling program passes on whole, 7 900 where the skill does not know it |
 | `--file page.md` | answer with the whole page instead of `content.md` |
 | `--json` | the manifest instead of the answer |
-| `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |
+| `--allow-external` | the URL is public: public readers and archives may be used if local engines fail - at a wall too, where the web archive's copy, with its date and age, is the answer if no reader got the page |
 | `--force-external` | use a reader even when the local text looks complete, or for a public page whose URL looks as if it carried a secret (never for an internal host) |
 | `--alternate` | re-read locally by other means - the browser plus every extractor, the fullest text kept; a PDF as Markdown, with its headings (the pages that do not fit the read's time stay plain, named). For a text thinner than its page, not for a wall |
 | `--download` | no size limit and no deadline: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
@@ -565,7 +566,7 @@ It says so, and says what to do:
 
 | Status | What the caller learns |
 |---|---|
-| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; archive or reader may have it (`advice` says which flag) |
+| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag; with it both were asked in the same read) |
 | `login_required` | a login marker was found; this skill does not log in |
 | `not_found` | a real `404`/`410`, or a soft-404 page |
 | `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`); an old Office file (`.doc`, `.xls`, `.ppt`), which is named, not read |

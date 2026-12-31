@@ -345,6 +345,140 @@ try:
                   m.get("status") == "ok" and "LIVE-SHORT" in text and "archive" not in g.asked, "%s | %s | %s" % (
                       m.get("status"), g.asked, m.get("advice")))
 
+        # ---- a wall that nobody opens: the archive's copy, asked beside the readers
+        SHUT = "<title>Just a moment...</title><h1>Just a moment...</h1>"
+        OLD = page("The post", ART)
+        no_reader = ("", "reader:jina", 403, "jina: the page answered it 403")
+
+        def walled(copy, reader=no_reader, path="/wall-403", flags=("--allow-external",), browser=SHUT, code=403, **more):
+            g_ = drawn(asked_archive(copy, reader, **more), browser, status=code)
+            m_, text_ = inproc(g_, [hs.url(path)] + list(flags))
+            time.sleep(0.2)                                # the archive's thread, where a reader was quicker
+            return g_, m_, text_
+        g, m, text = walled(OLD)
+        adv, head = m.get("advice") or "", g.answer.header(m, "content.md", 10, 1000)
+        check("a wall that the browser and the readers did not pass: the same read gives the archive's copy",
+              m.get("status") == "ok" and "ARTICLE-OF-OLD" in text and sorted(g.asked) == ["archive", "reader"]
+              and (m.get("archive") or {}).get("timestamp") == "20130827203200", "%s | %s | %s" % (m.get("status"), g.asked, adv))
+        check("... and says outright that the original did not open and why, whose copy this is, of what day and how old",
+              "archive copy of 2013-08-27 (" in head[0] and "years old)" in head[0]
+              and head[1] == "url: %s (the text is the archive's copy of the address asked)" % hs.url("/wall-403")
+              and adv.startswith("the live page did not open") and "HTTP 403" in adv and "2013-08-27 (" in adv
+              and "--refresh" not in adv and len(adv) <= 400, "%s | %s" % (head[:2], adv))
+        ages = {"20261230": "1 day old", "20261101": "60 days old", "20261031": "2 months old", "20250101": "23 months old",
+                "20241231": "24 months old", "20241230": "2 years old", "20261231": "less than a day old"}
+        import datetime
+        wrong = ["%s: %s" % (k, g.answer.copy_date(k + "010203", datetime.date(2026, 12, 31))) for k, v in ages.items()
+                 if not g.answer.copy_date(k + "010203", datetime.date(2026, 12, 31)).endswith("(%s)" % v)]
+        check("... the age in days, months or years", not wrong and g.answer.copy_date("20261345") == "2026-13-45", "; ".join(wrong))
+        g, m, text = walled(OLD, ("# The post\n\nREADER-LIVE " + EN, "reader:jina", 200, ""))
+        check("... a reader's live page goes before it", "READER-LIVE" in text and not m.get("archive"), "%s | %r" % (g.asked, text[:60]))
+        g, m, text = walled(OLD, browser=page("The post", "LIVE-TEXT " + EN), code=200)
+        check("... and the browser's: then nobody is asked", "LIVE-TEXT" in text and not g.asked, "%s | %r" % (g.asked, text[:60]))
+        g, m, text = walled(OLD, flags=())
+        check("... without the flag nobody is asked, and the advice names the archive beside the readers", not g.asked
+              and m.get("status") == "blocked" and "--allow-external to try a public reader, then the web archive" in (m.get("advice") or ""),
+              "%s | %s" % (g.asked, m.get("advice")))
+        PAID = "<script type='application/ld+json'>%s</script>" % json.dumps({"@type": "NewsArticle", "isAccessibleForFree": False})
+        hs.routes["/wall-401"] = (401, H, b"<h1>Sign in</h1><form><input type=password></form>")
+        hs.routes["/wall-paid"] = (403, WALL, (PAID + SHUT).encode())
+        bad = []
+        for what, kw in (("an address that may carry a secret", {"path": "/wall-403?token=0123456789abcdef0123456789abcdef"}),
+                         ("... under --force-external too", {"path": "/wall-403?token=0123456789abcdef0123456789abcdef",
+                                                             "flags": ("--force-external",)}),
+                         ("a sign-in", {"path": "/wall-401", "browser": "<h1>Sign in</h1><form><input type=password></form>", "code": 401}),
+                         ("a wall over a password's form", {"browser": "<h1>Members</h1><form><input type=password></form>"}),
+                         ("a page that says it is paywalled", {"path": "/wall-paid", "browser": PAID + SHUT})):
+            g, m, text = walled(OLD, **kw)
+            if "archive" in g.asked or m.get("archive") or m.get("status") == "ok":
+                bad.append("%s: %s, %s" % (what, m.get("status"), g.asked))
+        check("... not for a secret in the address, a sign-in or a paywalled page", not bad, "; ".join(bad))
+        HOME_SAYS = '<link rel="stylesheet" href="/a.css"><link rel="canonical" href="%s">' % hs.url("/")
+        bad = []
+        for what, copy in (("a wall", page("Just a moment...", "Verify you are human")), ("a scrap", page("The post", "Read it here, in our app.")),
+                           ("a sign-in", page("The Site", "Please log in to continue.")), ("no copy", ""),
+                           ("a paywalled page", page("The post", ART, PAID)),
+                           ("a paywall's prompt", page("The post", ART + " Subscribe to continue reading.")),
+                           ("the site's home page", page("The Site", ART, HOME_SAYS)),
+                           ("a page of the archive's own", page("Wayback Machine", ART))):
+            g, m, text = walled(copy)
+            if m.get("status") != "blocked" or m.get("archive") or "the web archive was asked: it" not in (m.get("advice") or "") \
+                    or len(m["advice"]) > 400 or "ARTICLE-OF-OLD" in text:
+                bad.append("%s: %s | %s" % (what, m.get("status"), m.get("advice")))
+        check("... a copy that is a wall, a scrap, a sign-in, a paywalled page, the home page or the archive's own is not "
+              "taken, and the wall's advice says what the archive had", not bad, "; ".join(bad))
+        check("... a page whose canonical address is its site's root by mistake is itself, by its title", not g.archived_copy_why(
+            ART, page("How a post is written", ART, HOME_SAYS), None, hs.url("/blog/post-writing")), "")
+
+        # ---- the same address with a slash more or less at its end
+        whole = page("The project", "PROJECT-TEXT " + EN)
+        hs.routes.update({"/project/x": (200, H, b"<title>Client Challenge</title><h1>Client Challenge</h1>"),
+                          "/project/x/": (200, H, whole.encode()), "/wiki/x": (200, H, whole.encode()),
+                          "/wiki/x/": (404, H, page("Not here", "ERROR-PAGE").encode()),
+                          "/lost/": (404, H, page("Lost", "ERROR-PAGE").encode()),
+                          "/page.html": (403, WALL, SHUT.encode()), "/page.html/": (200, H, whole.encode()),
+                          "/both": (403, WALL, SHUT.encode()), "/both/": (403, WALL, SHUT.encode()),
+                          "/soft-too/": (404, H, page("Lost", "ERROR-PAGE").encode()),
+                          "/soft-too": (200, H, page("Page not found", "Sorry.").encode()),
+                          "/to-home/": (404, H, page("Lost", "ERROR-PAGE").encode()), "/to-home": (301, {"Location": "/"}, b""),
+                          "/twin/": (404, H, page("The Site", "ERROR-PAGE").encode()), "/twin": (200, H, page("The Site", "TWIN " + EN).encode())})
+
+        def asked_for(path):
+            return [x["path"] for x in hs.log[since:] if x["path"].split("?")[0].rstrip("/") == path.rstrip("/")]
+        bad = []
+        for path, there in (("/project/x", "/project/x/"), ("/wiki/x/", "/wiki/x")):
+            since = len(hs.log)
+            g, m, text = walled(OLD, path=path)
+            if m.get("status") != "ok" or "PROJECT-TEXT" not in text or g.asked or (m.get("url") or {}).get("final") != hs.url(there) \
+                    or len(asked_for(path)) != 2 or not (m.get("signals") or {}).get("other_form") \
+                    or "url: " + hs.url(there) != g.answer.header(m, "content.md", 10, 1000)[1]:
+                bad.append("%s: %s, %s, %s, %s" % (path, m.get("status"), g.asked, (m.get("url") or {}).get("final"), asked_for(path)))
+        check("a wall is asked once more with a slash at the address's end, a 404 without the one it has: the page is the "
+              "answer, its address is said, and nobody else is asked", not bad, "; ".join(bad))
+        bad = []
+        for path, status, n in (("/both", "ok", 2), ("/lost/", "ok", 2), ("/page.html", "ok", 1), ("/404-long", "ok", 1),
+                                ("/soft-too/", "ok", 2), ("/to-home/", "ok", 2), ("/twin/", "ok", 2)):
+            since = len(hs.log)
+            g, m, text = walled(OLD, path=path)
+            if "ARTICLE-OF-OLD" not in text or len(asked_for(path)) != n or (m.get("signals") or {}).get("other_form") \
+                    or not str((m.get("archive") or {}).get("url")).endswith(hs.url(path)):
+                bad.append("%s: %s, %d requests, %s" % (path, m.get("status"), len(asked_for(path)), m.get("archive")))
+        check("... where the other form is no page either (a wall, a notice, the home page, the refusal's own title) the archive "
+              "is asked for the address asked; a file's address has one form", not bad, "; ".join(bad))
+
+        # ---- a discussion of which the page holds a part
+        SAY = "Reader number %d wrote on Monday that the road by the harbour was closed again."
+
+        def thread(n, item, head=""):
+            return page("The road", EN + "</p>" + "".join(item % (k, SAY % k) for k in range(n)) + "<p>End", head)
+        LD = "<script type='application/ld+json'>%s</script>"
+        FORUM = LD % json.dumps({"@type": "DiscussionForumPosting", "interactionStatistic": [
+            {"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": 900},
+            {"@type": "InteractionCounter", "interactionType": {"@type": "https://schema.org/CommentAction"}, "userInteractionCount": 275}]})
+        TREE = "<x-tree total-comments='728' id=t></x-tree>"
+        ITEM = "<x-comment id=c%d><p>%s</p></x-comment>"
+        MICRO = "<div itemscope itemtype='https://schema.org/Comment' data-n=%d><p>%s</p></div>"
+        WP = "<li id='comment-%d' class='comment even'><p>%s</p></li>"
+        full = {"a forum's page, the first of many": (thread(19, MICRO, FORUM), (275, 19)),
+                "elements named comments, and a count in an attribute": (thread(25, ITEM, TREE), (728, 25)),
+                "all are there": (thread(275, MICRO, FORUM), None), "nearly all are": (thread(250, MICRO, FORUM), None),
+                "a list of posts, each with a count": (thread(25, ITEM, TREE + TREE.replace("728", "90")), None),
+                "an article": (thread(25, WP, TREE + LD % json.dumps({"@type": "NewsArticle"})), None),
+                "an article by og:type": (thread(25, WP, TREE + "<meta property='og:type' content='article'>"), None),
+                "a page that only counts them": (page("The road", EN, TREE), None),
+                "a count of none": (thread(5, ITEM, TREE.replace("728", "0")), None)}
+        wrong = ["%s: %s" % (k, g.comments_left(h, g.crude_text(h))) for k, (h, want) in full.items()
+                 if g.comments_left(h, g.crude_text(h)) != want]
+        check("a discussion's page that holds a part of the comments it counts is told by its own count and marks", not wrong, "; ".join(wrong))
+        check("... not where the text lost them", g.comments_left(full["a forum's page, the first of many"][0], EN) is None, "")
+        hs.routes["/thread"] = (200, H, full["a forum's page, the first of many"][0].encode())
+        hs.routes["/thread-all"] = (200, H, full["all are there"][0].encode())
+        m, text = inproc(asked_archive(""), [hs.url("/thread")])
+        m2, _ = inproc(asked_archive(""), [hs.url("/thread-all")])
+        check("... and the answer says it in a line", (m.get("signals") or {}).get("comments") == {"counted": 275, "held": 19}
+              and "counts 275 comments and the text holds about 19 of them" in (m.get("advice") or "") and "comments" not in (m2.get("advice") or ""),
+              "%s | %s" % (m.get("advice"), m2.get("advice")))
+
         # ---- a reader's copy that is what this machine was given: the sign-in page it was sent to, a wall in no list's words
         FORM = ("# Log in to Example\n\nWelcome back to Example, the place where teams keep their work together.\n\nEmail address\n\n"
                 "Password\n\nRemember me on this device\n\n[Forgot your password?](https://x.test/reset)\n\nContinue with Google\n\n"
@@ -540,6 +674,9 @@ try:
         # ---- a page made to take long takes no long
         t0 = time.process_time()
         g.comments_missing("9 comments\n\nsome words between the lines\n\n" * 20000)
+        g.comments_left("<a total-comments='900'>" + "<x-comment " * 200000 + "<li class='" + "comment" * 90000, "x y z")
+        g.comments_left("<a total-comments='90000'>" + "<x-comment>one two three four</x-comment>" * 40000, "one two three four " * 9000)
+        g.called_home("<link rel=canonical " + "<link " * 300000, "https://x.test/a", "t", "h")
         g.next_part("<a rel=next " + "<a " * 600000, "", "https://x.test/a")
         g.page_transcript('"transcript"' + "<script type=application/ld+json>" * 40000, "")
         g.paywall_signal("isAccessibleForFree" + "<script type=application/ld+json>" * 40000)

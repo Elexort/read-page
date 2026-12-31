@@ -144,6 +144,11 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
 - The conversation gets 7 of the site's 10 s, the post alone what is left, so a hanging conversation does not cost the post.
 - Hacker News' text has no heading but its title: with fewer than two an outline lists where each piece starts, by its first
   message. On Stack Exchange the outline is the answers, their own headings put two levels lower.
+- **A thread of any other site**: the page's own count of comments (JSON-LD, microdata, an attribute such as
+  `comment-count`) is held against the comments marked in its HTML whose words are in the text (`comments_left()`). The
+  line is written where a tenth of them or more is missing, on 11 of 3 146 saved pages, all of them threads. An article is let
+  be, for it only counts its comments, and so is a page with several counts, a list of threads. Not told: a page that
+  counts and marks no comment, and one whose comments the extractor lost.
 - A service's own count stands beside ours wherever they differ ("38 of the 47"); an address of one answer or comment puts
   that message first.
 
@@ -176,6 +181,30 @@ form of `scripts/threads.py`, whose docstring says why it is numbers and names a
   comment count in that HTML with none in the copy. A wall's HTML has neither. What copies of one page did lack, by hand:
   Jina's a table that defuddle.md's and the page have; both free readers' the comments that the archive's has.
 
+## A walled page
+
+Where neither HTTP nor the browser got past a wall, the archive is asked beside the readers (`wall_archive` in `read()`):
+both take 1 to 12 s, and one after the other a page that stays shut would cost their sum. A reader's copy goes first
+whichever comes sooner, for it is of today. Of 42 walled addresses of an outside set 16 were read by this machine, 12 by the
+free readers, 5 by the archive; no address of the rest took more than some seconds longer (2026-12-31).
+- **Not asked**: for a page whose own data say it is paid for, for a sign-in (`asks_signin()`: a 401, a password field, a
+  redirect to a sign-in, the words of one), for an address that may carry a secret, under `--force-external` too. An archive
+  keeps what it is asked for, and a copy of such a page is what its site sells or guards.
+- `archive_answer(wall=True)` refuses more than for a page that is gone: a copy that says it is paid for, one under
+  `ARCHIVE_WORDS`, since the wall's own words are no measure for it. `archived_copy_why()` also turns away the archive's own
+  page and a copy that calls the site's root its canonical address with no word of the address in its title (`called_home()`:
+  sites that send an old address home with code 200; 4 of 2 935 good saved pages name the root by mistake, hence the title).
+- A shop's page may come as the archive found it, with other goods on it: nothing in the copy tells that.
+
+## The same address with a slash more or less
+
+`fetch_other_form()`, after HTTP's refusal and before the browser and anyone else: one request more, of the same site.
+At a wall a slash is added, on a 404 or 410 the one there is taken away. The other two ways gave nothing and are not
+tried (2026-12-31): 85 addresses with a 404 opened by a slash 0 times, 205 walled ones by either way once, PyPI's. Of 351
+good addresses asked in their other form a slash too many gave a 404 on 48 of 270 (every Wikimedia wiki, GitHub Pages),
+one too few on 1 of 81. The answer is taken only when it is a whole page and not the refusal over again; the archive is still
+asked for the address that was given.
+
 ## A page in parts
 
 `next_part()` names the next part of a page (`rel=next`, the link that ends a site's Markdown: Discourse sends 20 posts of
@@ -194,5 +223,6 @@ reader is started beside it: ordinary pages carry a challenge's script too.
   (developers.google.com/protocol-buffers to protobuf.dev): the advice names the archive's address.
 - One capture is asked for, the newest with code 200: redirects have other codes, so a copy from before the redirect
   comes by itself. Of 31 saved copies 29 were the page.
-- `archived_copy_why()` turns away a copy that is itself a notice, a wall, a sign-in or the home page of its day.
+- `archived_copy_why()` turns away a copy that is itself a notice, a wall, a sign-in, the archive's own page or the site's
+  home page.
 - Of 3 881 saved addresses 16 ended on a home page, one of them the page asked for under a host of its own.

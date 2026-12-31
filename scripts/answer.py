@@ -803,6 +803,21 @@ def page_words(s):
 ADVICE_CHARS = 400            # an advice is cut here: whoever ends one with an address sees that it fits
 
 
+def copy_date(stamp, today=None):
+    """An archived copy's day and its age, of the archive's stamp (`20210928013235`): `2021-09-28 (5 years old)`. The age
+    stands beside the day, for a small model does not know what day it is today. "" for no stamp."""
+    s = str(stamp or "")
+    if not re.match(r"\d{8}", s):
+        return s
+    day = "%s-%s-%s" % (s[:4], s[4:6], s[6:8])
+    try:
+        days = ((today or datetime.date.today()) - datetime.date(int(s[:4]), int(s[4:6]), int(s[6:8]))).days
+    except ValueError:
+        return day
+    n, unit = (days, "day") if days < 61 else (int(days / 30.44), "month") if days < 731 else (int(days / 365.25), "year")
+    return "%s (%s)" % (day, "less than a day old" if n < 1 else "%d %s%s old" % (n, unit, "" if n == 1 else "s"))
+
+
 def header(manifest, view, total_lines, text_bytes):
     """The lines above the text: what the answer is, where its files are, what to do next."""
     m = manifest or {}
@@ -859,8 +874,7 @@ def header(manifest, view, total_lines, text_bytes):
     old = m.get("archive") or {}
     stamp = "" if old.get("superseded_by") else str(old.get("timestamp") or "")
     if stamp:
-        first.append("archive copy of %s-%s-%s" % (stamp[:4], stamp[4:6], stamp[6:8]) if len(stamp) >= 8
-                     else "archive copy")
+        first.append("archive copy of " + copy_date(stamp) if len(stamp) >= 8 else "archive copy")
     guess = str(signals.get("charset_guess") or "")
     if guess:
         # the page named no encoding and the text was read by a guess: the reader of the answer may need to know
@@ -876,8 +890,11 @@ def header(manifest, view, total_lines, text_bytes):
     rows = [" · ".join(first)]
     url = m.get("url") or {}
     final, asked = url.get("final") or "", url.get("requested") or url.get("input") or ""
-    if final and final != asked:
-        rows.append("url: " + final[:300] + redirected_from(asked, final, signals.get("copy_of_asked") or ""))
+    moved = redirected_from(asked, final, signals.get("copy_of_asked") or "") if final and final != asked else ""
+    if stamp and not moved and asked:
+        rows.append("url: %s (the text is %s of the address asked)" % (asked[:300], COPY_OF["archive"]))
+    elif final and final != asked:
+        rows.append("url: " + final[:300] + moved)
     if m.get("status") not in (None, "ok") and signals.get("status_reason"):
         rows.append("reason: " + str(signals["status_reason"])[:300])
     if signals.get("tls"):

@@ -51,6 +51,15 @@ What each version brought, a few lines each. The story of every change is in the
   twice: its whole text, menus included, stood before the article.
 - A page that is gone is looked for in the web archive in the same read, where `--allow-external` allows it, also when its
   address now goes to the site's home page, or only its words say that it is gone: the home page was the answer.
+- A page behind a site's wall is looked for in the web archive in the same read, where `--allow-external` allows it and neither the
+  browser nor a public reader got it: 5 more of 42 walled pages. The answer says first that the original did not open and why, and
+  that the text is a copy of such a day. Not for a page that is paid for or asks for an account, nor for an address that may carry
+  a secret.
+- An archive's copy says its age beside its date: `archive copy of 2021-09-28 (5 years old)`.
+- A refused address is asked once more with a slash at its end, and one that is not found without the slash it has: PyPI's projects
+  open without `--allow-external`, and Wikipedia's articles with a slash too many. `url:` names the address that the text is from.
+- A thread's page that holds a part of the comments it counts says so: "the page counts 364 comments and the text holds about 21 of
+  them". On Reddit and on most forums' long threads.
 - A public reader's copy says what such a copy often lacks (comments, tables, folded parts) and where the rest may be.
 - A public reader's copy of a site's sign-in page is `login_required`: it was `ok`.
 - Short pages of sites that Cloudflare, AWS or Imperva guard are read: the script that a guard puts on every page was taken
