@@ -226,9 +226,9 @@ What each status covers:
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
   With `--allow-external` the archive is asked in the same read, beside the readers: where none of them got the page, its
-  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page, one that
-  asks for an account, or an address that may carry a secret, whatever the flag (for a page that is gone or a server that
-  is down `--force-external` still sends such an address there). A copy that is a wall, a sign-in, a
+  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page or one that
+  asks for an account, whatever the flag; an address that may carry a secret is sent there with `--force-external` alone.
+  A copy that is a wall, a sign-in, a
   paywalled page, a scrap of under 40 words, the site's home page, or one shorter than a text that came with the refusal's code is not taken: `advice:` says what the archive had.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
   continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407 (a check for robots that

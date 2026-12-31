@@ -193,9 +193,9 @@ sooner, for it is of today. A wall's code is no word of the page: one with a 404
 until the browser passes it or finds the page gone itself. Of 42 walled addresses of an outside set 16 were read by this machine, 12 by the free readers, 5 by the archive; those that stay shut took 0 to 3 s
 longer by the archive's step (2026-12-31).
 - **Not asked**: for a page whose own data say it is paid for, for a sign-in (`asks_signin()`: a 401, a password
-  field, a redirect to a sign-in, the words of one), for an address that may carry a secret, under `--force-external`
-  too: that flag says the page is for everyone, and a wall says that it is not for anyone who asks. A page that is
-  gone or a server that is down keeps the older rule: the flag sends it.
+  field, a redirect to a sign-in, the words of one), for an address of the archive's own (`of_archive()`: it has no copy
+  of its copies, and no advice names one). An address that may carry a secret goes to the archive as it goes to the
+  readers, at a wall as for a page that is gone: under `--force-external`, for the agent that forces has decided.
 - `archive_answer(wall=True)` refuses more than for a page that is gone: a copy that says it is paid for, one under
   `ARCHIVE_WORDS`, since the wall's own words are no measure for it, and one shorter than a text here that only its
   code calls a refusal: a 403 may carry the page itself (of 107 saved answers with a wall's code none did but behind a

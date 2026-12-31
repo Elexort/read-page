@@ -567,7 +567,7 @@ It says so, and says what to do:
 
 | Status | What the caller learns |
 |---|---|
-| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag, and with it says who was asked; the archive is not for a page that is paid for or an address that may carry a secret) |
+| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag, and with it says who was asked; the archive is not for a page that is paid for) |
 | `login_required` | a login marker was found; this skill does not log in |
 | `not_found` | a real `404`/`410`, or a soft-404 page |
 | `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`); an old Office file (`.doc`, `.xls`, `.ppt`), which is named, not read |
