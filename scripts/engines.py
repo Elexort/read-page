@@ -151,6 +151,14 @@ def refs_as_characters(html):
     return _CHAR_REF.sub(_ref_character, html) if html and "&" in html else html
 
 
+# html2text's patterns for a mark that starts a line, which it escapes, with the white space before the mark kept to that
+# line. Its own (`^(\s*)(-)`) look from the start of every empty line to the end of all of them: 160 KB of empty lines
+# in a page of Git's book held a read for a minute. A line's start is a start for either, so what they find is the same.
+_LINE_MARKS = {"RE_MD_DOT_MATCHER": re.compile(r"(?m)^([^\S\n]*\d+)(\.)(?=\s)"),
+               "RE_MD_PLUS_MATCHER": re.compile(r"(?m)^([^\S\n]*)(\+)(?=\s)"),
+               "RE_MD_DASH_MATCHER": re.compile(r"(?m)^([^\S\n]*)(-)(?=\s|-)")}
+
+
 # not the Rust html-to-markdown in html2text's place: it drops some pictures and links on small pages
 def html2text_md(text, base=""):
     """Markdown of a page or a fragment by html2text, as every reader here writes it (page.md, readability's text, a
@@ -163,6 +171,9 @@ def html2text_md(text, base=""):
     character the page writes as it is, or by a number html2text's ASCII stood for nothing (`&#160;`), what it was.
     Raises where html2text is not installed."""
     import html2text
+    for name, pattern in _LINE_MARKS.items():
+        if hasattr(getattr(html2text, "config", None), name):
+            setattr(html2text.config, name, pattern)
 
     class Html2Text(html2text.HTML2Text):
         def entityref(self, c):

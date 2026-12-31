@@ -247,12 +247,9 @@ def pre_texts(html):
     for inside in _pres(html or ""):
         t = unescape(_untagged(_BR.sub("\n", inside)))
         lines = [ln.rstrip() for ln in t.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ").split("\n")]
-        while lines and not lines[0].strip():
-            lines.pop(0)
-        while lines and not lines[-1].strip():
-            lines.pop()
-        if lines:
-            out.append(lines)
+        said = [n for n, ln in enumerate(lines) if ln]
+        if said:
+            out.append(lines[said[0]:said[-1] + 1])      # (one taken off the front at a time: 100 s for 500 000 empty lines)
     return out
 
 

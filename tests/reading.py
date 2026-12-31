@@ -762,6 +762,13 @@ try:
         g.paywall_signal("isAccessibleForFree" + "<script type=application/ld+json>" * 40000)
         took = time.process_time() - t0
         check("a page of unclosed tags or of thousands of counts takes linear time", took < 6, "%.1f s of CPU" % took)
+        t0 = time.process_time()
+        md = g.html2text_full("<p>before</p>" + "   \n" * 12000 + "<p>1. one<br>+ two<br>- three</p>")
+        pre = g.blockrule.pre_texts("<pre>" + "\n" * 150000 + "\n  code\n\nmore \n\n</pre>")
+        took = time.process_time() - t0
+        check("... and so does one of thousands of empty lines", took < 4, "%.1f s of CPU" % took)
+        check("... whose marks that start a line stay escaped, and whose code its lines", pre == [["  code", "", "more"]] and (
+            not importlib.util.find_spec("html2text") or "1\\. one" in md and "\\+ two" in md and "\\- three" in md), "%r | %r" % (md[-60:], pre[:1]))
 
         # the chain goes on past it, and gives it where nobody had more
         answers = {"jina": (SIGNIN, 200, why(SIGNIN, "https://x.test/walled")),
