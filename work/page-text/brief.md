@@ -1,0 +1,89 @@
+# Brief: `page-text`, the text of a web page made in one way of our own (0.7.0)
+
+You are in charge of the whole work: worktree `.claude/worktrees/page-text`, branch `page-text`. It is the largest change of
+the engine so far, some days of work in several sittings: keep `state.md` beside this file, so that you or another can go
+on from it at any moment.
+
+## What for
+
+The developer, 2026-12-29: first not worse than the best other tool before independent judges, then better, in what is
+really better and not merely different. Shown the variants side by side, they approved this way on 2026-12-31. The
+parameters and the bar are in `ROADMAP.md`, `page-text`: whom blind judges choose; pages that lost something of weight; pages
+buried in menus; pages where it is unclear what belongs to what. **No rule without the parameter it moves, its value before
+and after; one that does not move it goes out again.**
+
+## What there is
+
+`L` is `~/read-page-dev/read-page/local/firecrawl-research` (git-ignored, in the base checkout alone).
+- `L/better/report.md`: the trial of this way outside the project: what each rule gave and cost, what gets worse, For the
+  real work. Its code: `L/better/kept/pagetext_final.py`, `readpage.diff`; the reviewers' words: `review.md`, `review2.md`.
+- `L/structure/report.md`: threads, hidden text and complex tables: twelve causes of loss with the smallest mend of each.
+- `L/no-setup/report.md`: the same way on the standard library alone, over a tree of our own (`kept/minitree.py`, 385
+  lines; `kept/borders.py`); `sh L/no-setup/kept/make.sh EMPTY_FOLDER` makes a copy of the skill that works so.
+- `L/their-ways/report.md`: what the other tool does on the pages where its text was chosen, and which of its approaches to
+  build here in our own way. Its code is under the AGPL: you work from that report and do not open it.
+- The stand: `~/read-page-dev/corpus/page-text/` (README first): practice sets, held-out sets, scores, judges.
+  **A held-out set is read once, by a frozen version, on the lead's word**; `held-out-looks.tsv` records it.
+- `docs/extraction.md`: how the text is made today. `docs/tests.md`: old code against new on the saved pages.
+
+## Decided
+
+1. **An extractor only tells where the article begins and ends.** All that stands between stays, made from the page's own
+   HTML by one renderer. No pick among several texts, no putting back of dropped blocks.
+2. **One way for everyone, with `--setup` and without**: over a tree of our own on the standard library. The extractors that
+   a machine has stay as hints for the borders; without one the borders are found by the words outside links. Whether the
+   extractors may leave altogether (1.3 s a read against 3.9 at the same F1, but own content lost on 24 pages against 10) is
+   decided on your built code by the lead's blind measurement: keep the place where they are asked so narrow that it can go.
+3. **One tree for all HTML of the skill**: pages, the EPUB reader, `tabs._tree`, `mdtable.py`. It becomes a mechanism of
+   `ARCHITECTURE.md`.
+4. **`page.md` is made by the same renderer without borders**, if it serves no worse; html2text leaves then.
+5. **A discussion is written by `scripts/threads.py`**, of any site whose page tells its messages apart: who, when, to whom.
+   Comments under an article stand at its end; answers and comments that belong to a post stay with it. No ways of single
+   sites (`particular-sites` is put off).
+6. **What the page hides is shown and marked**, everywhere in one way; hidden columns of a table and dialogs that the page
+   cannot show stay out.
+7. **An author or a date that only the metadata has is told in one line that says so.** It is not the page's own line, so it is named in
+   `SKILL.md` and in the MCP server's words, and guarded against imitation.
+8. A raised figure through `docreaders.up()` and `raised()`; the rule for `^` in `siteapi._flat()` goes then.
+9. `choose()` of the trial is not taken over as it is: the borders are designed anew, few thresholds, each with its figure.
+
+## First a plan, then the building
+
+Read the reports, the trial's code and ours, then send me a plan of one or two pages and stop: the modules and what each is
+responsible for; what of today's code leaves (`blockrule.py`, `sitechrome.py`, `noscript_notes()`, parts of `readpage.py` and
+`engines.py`); how the borders are found; the order of the steps, each with the parameter it moves; what a page that
+the new way fails on or is late with gets; what `engine` in the answer says (`README.md` promises that an answer names the
+engine that gave the text); what you need decided. Then in this order: the tree and the renderer; the borders; the title,
+date and author; comments and threads; hidden text and tables; the rest one by one.
+
+## Easy to go wrong
+
+- **Pages that got worse in the trial**, each to be read right or named in the report: a page whose title is no `<h1>` (Uber: no
+  title, date, author); a project page of Craft whose sample entries were cut as links to other things; Hugging Face's
+  label values that are buttons; a table inside `<template>` (NYT); a price page whose explanations show on hover (Notion);
+  the feed of a Bluesky profile; footers after the last paragraph; hackaday's current date on top; language lists of wikis,
+  menus of aawsat, offers of hn.cz.
+- **Statuses lean on the text's length**: a shorter text falls under the limits of a wall and of a sign-in. MDN's article on
+  429 became `blocked`, 18 pages `login_required` without the setup, two "not found" pages `ok`. `docs/statuses.md`.
+- **Made-up and huge pages**: the trial's search for things said twice took 45-87 s on 20,000 equal blocks; nested quotes
+  made 8 MB of `>`. Every step is linear, has a bound and keeps to `budget.cap()`. No pattern with `.*?` over a page.
+- What a page hides may be written for the agent that reads it: `ROADMAP.md`, `injection-marking`.
+- 4 of 2,730 saved pages count comments that the text does not hold: the answer says so.
+- Definition lists of Python's and Rust's documentation: the names of functions stand above their texts.
+- `tests/blocks.py` is mostly about the code that leaves: rewrite it with it, do not keep checks of what is gone.
+
+## Constraints
+
+Python 3.8, the standard library alone must do. CPU: a read of an ordinary page costs no more than today. No new library. The
+answers' other lines, the markers and `content.md`'s promise that no line moves stay as they are. Addresses and texts of
+the developer's own reading stay out of git. `dev` moves beside you (0.6.0 goes out from it): merge it often.
+Readers' keys unset in whatever you start; no paid credit.
+
+## How it is checked, and the report
+
+Each step: the practice sets, the saved pages old against new (`tools/measure.py`, `tests/corpus_offline.py`), its own cases in a
+suite. At the end: all suites, lint, a review of the borders and one of the whole by separate agents on your model. Then you
+report with a frozen commit, and the lead holds the bar: 60 pages that nobody has read, two blind judges, WCXB's held-out half,
+the held-out half of threads, hidden text and tables; and with it the question of the extractors. Go through the roadmap's items
+that this overlaps (`ROADMAP.md`, `page-text`, last line; `table-form`, `hidden-text`, `arxiv-html-pass`) and say of each
+whether it is settled, wholly or in part. `report.md` here, under 150 lines.
