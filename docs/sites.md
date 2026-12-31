@@ -269,6 +269,7 @@ Pages read right, kept as the reference of a capability; checked with 0.4.1.
 | `eur-lex.europa.eu/eli/reg/2022/1925/2022-10-12/eng/pdf` | the server answers 202 with a check in place of the PDF | 4 of 4: the act's text | none: 0 of 4; Firecrawl Local and Jina Reader answer 200 with no text | 2026-12-31 |
 | `physics.nist.gov/cuu/pdf/wall_2018.pdf` | constants with powers of ten, in a PDF | 5 of 5: `× 10^23`, `× 10^−31` | 4 of 5, Jina Reader and PyMuPDF: Avogadro's constant reads `× 1023`; Firecrawl Local 2 of 5 | 2026-12-31 |
 | `console.groq.com/docs/rate-limits` | tables for two plans on tabs, one drawn; a note above speaks of the other | 4 of 4: the table is named Free Plan's, the Developer tab is said not to be in the text | 2 of 4: the table with no plan's name | 2026-12-31 |
+| `kubernetes.io/docs/tasks/tools/install-kubectl-linux/` | commands for three families of Linux on tabs | 4 of 4: each command stands under its tab's name | 1 of 4: the commands one after another, the tabs' names in a list above them (Firecrawl Local, Jina Reader) or nowhere | 2026-12-31 |
 | `pipes.yahoo.com/pipes/` | the server is gone | 4 of 4: the web archive's copy of 2015-09-30, said to be one | none: 0 of 4 | 2026-12-31 |
 
 Held against read-page 0.6.0 (`--allow-external`, no key, an empty cache) on 2026-12-31: Firecrawl Local 0.1.1 with its
@@ -292,6 +293,8 @@ the page before any tool's text was read, then looked for in each text by a scri
 | `discuss.python.org/t/22606` | a long thread, posts that answer one another | 3 of 5: no post says whom it answers | 2 of 5, Firecrawl Local: less of the posts' text, but "replying to post #6" | 2026-12-31 |
 | `amazon.com/dp/026204630X` | a book's description | 4 of 5: the description's first paragraph is in `page.md` alone | 5 of 5: Firecrawl Local, Jina Reader | 2026-12-31 |
 | `who.int/news-room/questions-and-answers/item/q-a-on-rts-s-malaria-vaccine` | headline and date above the article | 0 of 2: neither in the text | 2 of 2: Firecrawl Local, trafilatura | 2026-12-31 |
+| `bis.org/press/p250930.htm` | the headline above the article | 0 of 1: in `page.md` alone | 1 of 1: Firecrawl Local, Jina Reader | 2026-12-31 |
+| `zh.wikipedia.org/wiki/王安石变法` | the article's title is another than the address's | 0 of 1: 熙寧元豐變法 only inside two notices | 1 of 1: Firecrawl Local, Jina Reader, trafilatura | 2026-12-31 |
 | `tianpan.co/blog/2026/07/02/the-adr-your-agent-never-read` | a list of sources after the article | 0 of 3: in `page.md` alone | 3 of 3: Firecrawl Local | 2026-12-31 |
 | `news.jcbo.jp/en/news/tokyo-rental-market-q2-2026` | the source named after the article | 0 of 1: not in the text | 1 of 1: Firecrawl Local, Jina Reader, defuddle | 2026-12-31 |
 | `github.com/ltchurik/token-tax-index` | a README's last sections | 0 of 3: the Author and License headings and the licence's line are not there; `page.md` has them | 3 of 3: Firecrawl Local, Jina Reader | 2026-12-31 |
@@ -302,6 +305,6 @@ the page before any tool's text was read, then looked for in each text by a scri
 
 - `page-text`: rfc9110, docs.python.org, pytorch.org, quotes.toscrape.com, webscraper.io, schneier.com, amazon.com.
 - `statuses-and-walls`: fedlex.admin.ch. `main-text-choice`: premierleague.com.
-- `headline-and-date`: who.int. `converter-structure`: agents.md. `lost-links-and-figures`: ons.gov.uk.
+- `headline-and-date`: who.int, bis.org, zh.wikipedia.org. `converter-structure`: agents.md. `lost-links-and-figures`: ons.gov.uk.
 - `dropped-content`: tianpan.co, news.jcbo.jp, github.com/ltchurik.
 - `particular-sites`: reddit.com, discuss.python.org.

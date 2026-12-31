@@ -372,8 +372,8 @@ read.
 - **Owed before a row is next checked**: a dozen rows lack their whole address; four doubts need a live read.
 - **A trial beside other tools** (2026-12-28), with its figures, scripts and traps: `work/site-registry/measure/`.
 - **The two tables of `docs/sites.md`, Beside other tools** (2026-12-31; the developer's wish): of 72 pages read-page is ahead
-  on 10 and behind on 17. The facts, and `check.py`, which reads the pages anew and looks for them:
-  `work/site-registry/ahead-and-behind/`. The 17 are read with the new code before 0.7.0 is pinned.
+  on 11 and behind on 19. The facts, and `check.py`, which reads the pages anew and looks for them:
+  `work/site-registry/ahead-and-behind/`. The 19 are read with the new code before 0.7.0 is pinned.
 - Done when one run gives the count of pages read right, and a pin reads them again. The bench's design points, the
   rows and the doubts: `work/site-registry/start.md`.
 
