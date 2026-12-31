@@ -1044,7 +1044,7 @@ def _told(path):
         return ""
 
 
-def _own_rights():
+def helper_rights():
     """What a helper gets of root's rights when this process starts it: (whether it gets any: none under no-new-privileges,
     as in a systemd unit or under bubblewrap; whether all it needs are there to be had: not in a container)."""
     said = dict(re.findall(r"(?m)^(NoNewPrivs|CapBnd):\s*([0-9a-f]+)", _told("/proc/self/status")))
@@ -1076,7 +1076,7 @@ def sandbox_helper(exe):
     if not sys.platform.startswith("linux") or os.geteuid() == 0 or "CHROME_DEVEL_SANDBOX" in os.environ:
         return ""
     try:
-        if os.stat(exe).st_uid != os.getuid() or _own_rights() != (True, True):
+        if os.stat(exe).st_uid != os.getuid() or helper_rights() != (True, True):
             return ""
     except OSError:
         return ""
@@ -1093,7 +1093,7 @@ def userns_refused():
     if "0" in (_told("/proc/sys/user/max_user_namespaces"), _told("/proc/sys/kernel/unprivileged_userns_clone")):
         return "off"
     if (_told("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") == "1"
-            and _told("/proc/self/attr/current") == "unconfined" and _own_rights()[1]):
+            and _told("/proc/self/attr/current") == "unconfined" and helper_rights()[1]):
         return "apparmor"
     return ""
 

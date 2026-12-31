@@ -253,17 +253,18 @@ ours = dict(full, browsers=[{"name": "playwright-shell", "kind": "path", "channe
                              "/home/ann/a b/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"}])
 
 
-def told(said, way, helper=""):
+def told(said, way, helper="", rights=(True, True)):
     """The report on a machine where the system says this of user namespaces, and the browser starts by this way first."""
-    saved = mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here
+    saved = mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here, mod.ownenv.helper_rights
     asked = []
     mod.ownenv.userns_refused, mod.ownenv.sandbox_helper = (lambda: said), (lambda exe: helper)
     mod.chrome_prints = lambda b, w, *a: asked.append(w[0]) or (0, b"<html></html>" if w[0] == way else b"", b"")
-    mod.no_sandbox_here = lambda: False
+    mod.no_sandbox_here, mod.ownenv.helper_rights = (lambda: False), (lambda: rights)
     try:
         return mod.setup_report(ours), asked
     finally:
-        mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here = saved
+        (mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here,
+         mod.ownenv.helper_rights) = saved
 
 
 said, asked = told("", "own")
@@ -288,6 +289,17 @@ check("... the profile is for the folder of the browser alone, whatever its vers
 off_all = told("off", "bare")[0]
 check("... where no program may have namespaces a profile would not help, and is not named",
       "sandbox   : off" in off_all and "google.com/chrome" in off_all and "profile" not in off_all, "")
+shut = told("off", "bare", rights=(True, False))[0]
+check("... nor is a Chrome where its helper could not work either, as in a container: one line, nothing to do",
+      "sandbox   : off: this system gives no program" in shut and "google.com/chrome" not in shut and "Nothing is missing" in shut,
+      [x for x in shut.splitlines() if "sandbox" in x])
+os.environ["CHROME_DEVEL_SANDBOX"] = "/home/ann/mine"
+try:
+    theirs = told("apparmor", "bare")[0]
+finally:
+    del os.environ["CHROME_DEVEL_SANDBOX"]
+check("... a CHROME_DEVEL_SANDBOX of the user's is named where it keeps a helper out, and only there",
+      theirs.count("CHROME_DEVEL_SANDBOX") == 1 and "CHROME_DEVEL_SANDBOX" not in off, "")
 check("... no way to take a guard down is named: neither the browser's switch nor the system's",
       not re.search(r"(?i)no-sandbox|apparmor_restrict|unprivileged|sysctl|/proc/", off + off_all), "")
 

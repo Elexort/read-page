@@ -5111,6 +5111,8 @@ def sandbox_told(c):
         return "", []                             # it does not start here at all
     if way[0] != "bare":
         return "on" + (", by the helper of an installed browser: %s" % way[1]["CHROME_DEVEL_SANDBOX"] if way[1] else ""), []
+    if said == "off" and ownenv.helper_rights() != (True, True):
+        return "off: this system gives no program what one is built of", []       # nor would a helper work: a container
     lines = ["the browser's sandbox is off: this system %s." % (
                  "gives no program the user namespaces that one is built of" if said == "off" else
                  "allows one only to programs that have an AppArmor profile"),
@@ -5118,7 +5120,9 @@ def sandbox_told(c):
              "rights. Reads go on as they are. The user can have it on, and it is theirs to decide and to do, for it",
              "changes their system: ask them, run nothing of it yourself.",
              "  - Install Google Chrome from its own package (google.com/chrome): the skill's browser then uses the",
-             "    sandbox helper that comes with it."]
+             "    sandbox helper that comes with it."] + [
+             "    CHROME_DEVEL_SANDBOX is set here, and the skill leaves that alone: unset it, or no other helper is used."
+             ] * ("CHROME_DEVEL_SANDBOX" in os.environ)
     if said == "apparmor" and is_ours(b):
         folder, give, take = ownenv.sandbox_profile(b["path"])
         lines += ["  - Or give the skill's browser a profile, by two commands in a terminal:"] + [
