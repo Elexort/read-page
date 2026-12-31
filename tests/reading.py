@@ -620,9 +620,13 @@ try:
               m.get("status") == "not_found", "%s | %r" % (m.get("status"), text[:80]))
         g = asked_archive(page("The post", ART), ("# The post\n\n" + EN, "reader:jina", 200, ""))
         g.readers_wait = lambda *a: False                   # no browser on this machine
-        m, text = inproc(g, [hs.url("/gone-marked"), "--allow-external"])
-        check("a 404 with a challenge's script asks the archive, and no reader beside it",
+        hs.routes["/gone-guarded"] = (404, H, page("Lost", "Nope.", "<script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script>").encode())
+        m, text = inproc(g, [hs.url("/gone-guarded"), "--allow-external"])
+        check("a 404 with a guard's everyday script asks the archive, and no reader beside it",
               m.get("status") == "ok" and g.asked == ["archive"], "%s | %s" % (m.get("status"), g.asked))
+        m, text = inproc(g, [hs.url("/gone-marked"), "--allow-external"])
+        check("... one with the script of its check is a wall: the reader's live page goes before the archive's copy",
+              m.get("status") == "ok" and "reader" in g.asked and not m.get("archive"), "%s | %s" % (m.get("status"), g.asked))
         g = asked_archive("", ("# [Spring](https://x.test/s) update\n\n" + EN, "reader:jina", 200, ""))
         m, text = inproc(g, [hs.url("/soft"), "--allow-external"])
         check("... its title is its own, in words, where the page given only said that nothing is there",
