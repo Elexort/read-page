@@ -20,11 +20,12 @@ developer's git-ignored `local/` (`CLAUDE.local.md` has its map): read them toge
 The project goes on: the developer's decision of 2026-12-29. No change is begun before its parameter, today's value and
 its aim are named; what is plainly worse than elsewhere is proved by a measurement, agreed with the developer and mended.
 
-- **0.6.0 goes out next**, on the developer's word of 2026-12-31. Its last piece is with a worker (Opus, high; worktree and
-  branch `walled-pages`; brief and state in `work/statuses-and-walls/walled-pages/`): a walled page from the web archive in
-  the same read, which says outright that the original did not open and why, and of what date the copy is; one rule for
-  every site, the slash tried where a page did not open; a discussion of which the text holds a part says so. All else of
-  the version is on `dev`: `CHANGELOG.md`, Unreleased.
+- **0.6.0 goes out now**, on the developer's word of 2026-12-31. All of it is on `dev`, whose last commit is its pin; no commit goes
+  on top of the pin before the version is out. `walled-pages` is accepted and merged: a walled page from the web archive in
+  the same read (33 of 42 walled addresses are read, it was 28), the slash at an address's end, a thread that says what it
+  lacks. Confirmed by the lead: at a wall the archive is not asked for an address that may carry a secret, whatever the
+  flag; a wall with the code 404 or 503 is a wall. Mended beside it: a page of thousands of empty lines held a read for a
+  minute and more (0.5.5 too), a second now; 1,568 saved pages come letter for letter as before.
 - **`page-text` is approved** as 0.7.0. The trial outside the project met the bar of `ROADMAP.md` before two judges (60 new
   pages: ours chosen 33 times, Firecrawl's 4, equal 23; 0.5.5 on the same pages 14, 26, 20; WCXB's held-out pages F1 87.1,
   0.5.5 86.5, Firecrawl 85.2). On threads, hidden text and complex tables, which it hardly touched, it was measured
@@ -44,24 +45,22 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
   one), and `office_fixtures` ran under the setup's Python, which has no library that writes office files any more. All
   else was green there, on the three Macs that got a machine too.
 
-- **Checks begun early**, on 24ed6c2, all of 0.6.0 but `walled-pages`: Linux under Python 3.9 (green, 25 suites); GitHub's
-  Macs on the encrypted tree (branch `ci-mac`; `seal.sh clean` once the version is out): all three green, macOS 15 and 26
-  and an Intel one, each with `--setup` from nothing and every suite in it; the stand of `docs/callers.md`: 16 programs,
-  none disagrees with the table (one series of Codex is being measured again). The stress round's tasks:
-  `tools/agents/tasks/0.6.0.md`. What the last piece changes is run again, and every suite on the pin.
+- **Checks of 0.6.0.** Begun early on 24ed6c2, all of it but `walled-pages`: Linux under Python 3.9, GitHub's three Macs with
+  `--setup` from nothing (branch `ci-mac`; `seal.sh clean` once the version is out), the stand of `docs/callers.md`: 16
+  programs, none disagrees with the table; all green. On the pin: the Macs, both full passes, `--setup` from nothing on
+  Windows and Linux, the bench, the stress round (`tools/agents/tasks/0.6.0.md`).
 
 ## What is next
 
-1. **`walled-pages` accepted and merged**, then the version by `docs/release.md`: both full passes, a Mac by
-   `tools/ci_sealed/`, `--setup` from nothing, the bench, the stress round, the stand of `docs/callers.md` anew. The
-   browser's step is timed on a quiet machine: a page that needs the browser takes 0.09 s more than before `browser-step`
-   (40 pages twice, 1.92 and 2.02 s).
+1. **0.6.0 by `docs/release.md`**: the checks on the pin, then the push, CI, `publish.py`, the tag, the harnesses of the
+   machine, `seal.sh clean`. A page that needs the browser takes 0.09 s more than before `browser-step` (40 pages twice on
+   a quiet machine, 1.92 and 2.02 s).
 2. **`page-text`**: at its stop after step 4 the lead looks at the borders: what is left out and why, blind judges on
    practice pages. The built code is asked the bar's question anew, on pages nobody has read, and with it whether the
    extractors are still needed at all: without them a read takes a third of the time (1.3 s against 3.9) for the same F1.
 3. **`docs/sites.md` gets a table of the pages where read-page is clearly better than every single tool, and of those where
    one is ahead of it** (the developer's wish of 2026-12-31), from the comparison of 2026-12-28 and the study of the other
-   tool's better pages, our side read anew once `walled-pages` is merged.
+   tool's better pages, our side read anew: `work/site-registry/ahead-and-behind/`.
 
 ## Waits for the developer
 
