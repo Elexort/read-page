@@ -371,6 +371,9 @@ read.
 - **The start**: the acceptance bench (`tools/bench/accept.py`) and the registry's pages as its cases.
 - **Owed before a row is next checked**: a dozen rows lack their whole address; four doubts need a live read.
 - **A trial beside other tools** (2026-12-28), with its figures, scripts and traps: `work/site-registry/measure/`.
+- **The two tables of `docs/sites.md`, Beside other tools** (2026-12-31; the developer's wish): of 72 pages read-page is ahead
+  on 10 and behind on 17. The facts, and `check.py`, which reads the pages anew and looks for them:
+  `work/site-registry/ahead-and-behind/`. The 17 are read with the new code before 0.7.0 is pinned.
 - Done when one run gives the count of pages read right, and a pin reads them again. The bench's design points, the
   rows and the doubts: `work/site-registry/start.md`.
 
@@ -427,8 +430,8 @@ status for the worse. The defects and the idea: `work/statuses-and-walls/defects
 ## particular-sites
 
 What only a way of its own can give, for one site at a time. **Put off by the developer on 2026-12-31**: until the general
-ways are good, such a site is written down here and in `docs/sites.md`, and passed by. First of all those are written down
-where read-page is clearly better than every single tool, and those where some tool is ahead of it.
+ways are good, such a site is written down here and in `docs/sites.md`, and passed by; the pages where read-page is ahead of
+every single tool, and those where one is ahead of it, are its last section, Beside other tools.
 - **Each site's module is a file of its own**, so that a site is changed there alone (the developer's word of the same day).
   Today five are in `siteapi.py` together (Stack Exchange, npm, Hacker News, X, PubMed): the item begins by parting them.
 - **Reddit**: `ok` holds the page's first 25 comments of hundreds, and says so, some without their names, two run into one. Its page has
@@ -442,7 +445,8 @@ where read-page is clearly better than every single tool, and those where some t
   any host, so its module needs a sign in the page or the address's shape (`/@name/NUMBER`).
 - **X**: a reply's own replies are given by their number and address: to have them is a request each.
 - **Discourse**: a thread that comes in parts of 20 posts names its next part and is not followed: 443 posts are 23
-  requests, and some sites answer the second with a check.
+  requests, and some sites answer the second with a check. No post says whom it answers, where Firecrawl Local's text has
+  "replying to post #6" (`discuss.python.org/t/22606`, 2026-12-31).
 
 ## pictures-and-embeds
 
@@ -479,11 +483,13 @@ measurements) and `tests/cjk.py`.
 
 ## ocr-reading
 
-Scans and pictures read in more languages, longer and better: a pack chosen by a scan's language and not by its script
-alone, the pack a user named asked first, Fraktur at 300 dpi, a scan past its third page, a bar chart's rows. Ideas
-with it: text in pictures beside their markers (built, not merged); macOS's own OCR for macOS 14 and older. Judged by
-the characters read wrong on the scans of `docs/ocr.md`, Measured, and by the time a page takes. Each with its
-figures: `work/ocr-reading/plans.md`.
+**First a page, or a block of one, that the recogniser drops**: today it is lost under a plain `ok` (measured on
+2026-12-31: a second page of 69 words gives none, another mode 32). Then scans and pictures read in more languages,
+longer and better: a pack chosen by a scan's language and not by its script alone, the pack a user named asked first,
+Fraktur at 300 dpi, a scan past its third page, a bar chart's rows. Ideas with it: text in pictures beside their markers
+(built, not merged); macOS's own OCR for macOS 14 and older. Judged by the characters read wrong on the scans of
+`docs/ocr.md`, Measured, by the pages that give no words, and by the time a page takes. Each with its figures:
+`work/ocr-reading/plans.md`.
 
 ## pdf-and-sheet-layout
 

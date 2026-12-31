@@ -16,7 +16,7 @@ a capability. How many of the first are read right is the project's measure of i
 - **The rows of each state are counted** from the repository's root:
 
   ```
-  python -X utf8 -c "import collections; print(collections.Counter(l.rsplit('|', 3)[1].strip() for l in open('docs/sites.md', encoding='utf-8') if l.startswith('| ') and l.count('|') > 5 and not l.startswith('| Page')))"
+  python -X utf8 -c "import collections; print(collections.Counter(l.rsplit('|', 3)[1].strip() for l in open('docs/sites.md', encoding='utf-8') if l.rsplit('|', 3)[1:2] and l.rsplit('|', 3)[1].strip() in ('read right', 'not yet', 'by design', 'not ours')))"
   ```
 
 ## Statuses, walls and redirects
@@ -256,50 +256,47 @@ Pages read right, kept as the reference of a capability; checked with 0.4.1.
 
 ## Beside other tools
 
-<!-- The rows below begin without a space after the first bar, so that the count of states at the top leaves them out. -->
-
 ### Where read-page is ahead of every one
 
-|Page | What is hard there | read-page | The best of the others | Checked |
+| Page | What is hard there | read-page | The best of the others | Checked |
 |---|---|---|---|---|
-|`archives.gov/files/research/jfk/releases/2025/0318/104-10012-10022.pdf` | a typed letter of 1982, scanned, no text layer | 4 of 5 facts by OCR; the name "Vladimirovich Kostikov" comes out "Vladinizovich Kostikoy" | none reads it: Firecrawl Local, Jina Reader, PyMuPDF 0 of 5 | 2026-12-31 |
-|`news.ycombinator.com/item?id=38905019` | 105 comments; who answers whom is told by the indent alone | 5 of 5: each comment with its author and whom it answers | 3 of 5: Firecrawl Local and defuddle lose the first comment's author, trafilatura parts the name from the words; Jina Reader keeps no author | 2026-12-31 |
-|`stackoverflow.com/questions/11227809` | the site answers these tools with a check (403) | 4 of 4: the answers and comments with their authors, by the site's API | none: 0 of 4, the check's page | 2026-12-31 |
-|`stackoverflow.com/questions/231767` | the same | 4 of 4 | none: 0 of 4 | 2026-12-31 |
-|`npmjs.com/package/express` | the same | 5 of 5: version, licence, README, by npm's API | none: 0 of 5 | 2026-12-31 |
-|`npmjs.com/package/react` | the same | 4 of 4 | none: 0 of 4 | 2026-12-31 |
-|`eur-lex.europa.eu/eli/reg/2022/1925/2022-10-12/eng/pdf` | the server answers 202 with a check in place of the PDF | 4 of 4: the act's text | none: 0 of 4; Firecrawl Local and Jina Reader answer 200 with no text | 2026-12-31 |
-|`physics.nist.gov/cuu/pdf/wall_2018.pdf` | constants with powers of ten, in a PDF | 5 of 5: `× 10^23`, `× 10^−31` | 4 of 5, Jina Reader and PyMuPDF: Avogadro's constant reads `× 1023`; Firecrawl Local 2 of 5 | 2026-12-31 |
-|`console.groq.com/docs/rate-limits` | tables for two plans on tabs, one drawn; a note above speaks of the other | 4 of 4: the table is named Free Plan's, the Developer tab is said not to be in the text | 2 of 4: the table with no plan's name | 2026-12-31 |
-|`pipes.yahoo.com/pipes/` | the server is gone | 4 of 4: the web archive's copy of 2015-09-30, said to be one | none: 0 of 4 | 2026-12-31 |
+| `archives.gov/files/research/jfk/releases/2025/0318/104-10012-10022.pdf` | a typed letter of 1982, scanned, no text layer | 4 of 5 facts by OCR; the name "Vladimirovich Kostikov" comes out "Vladinizovich Kostikoy" | none reads it: Firecrawl Local, Jina Reader, PyMuPDF 0 of 5 | 2026-12-31 |
+| `news.ycombinator.com/item?id=38905019` | 105 comments; who answers whom is told by the indent alone | 5 of 5: each comment with its author and whom it answers | 3 of 5: Firecrawl Local and defuddle lose the first comment's author, trafilatura parts the name from the words; Jina Reader keeps no author | 2026-12-31 |
+| `stackoverflow.com/questions/11227809` | the site answers these tools with a check (403) | 4 of 4: the answers and comments with their authors, by the site's API | none: 0 of 4, the check's page | 2026-12-31 |
+| `stackoverflow.com/questions/231767` | the same | 4 of 4 | none: 0 of 4 | 2026-12-31 |
+| `npmjs.com/package/express` | the same | 5 of 5: version, licence, README, by npm's API | none: 0 of 5 | 2026-12-31 |
+| `npmjs.com/package/react` | the same | 4 of 4 | none: 0 of 4 | 2026-12-31 |
+| `eur-lex.europa.eu/eli/reg/2022/1925/2022-10-12/eng/pdf` | the server answers 202 with a check in place of the PDF | 4 of 4: the act's text | none: 0 of 4; Firecrawl Local and Jina Reader answer 200 with no text | 2026-12-31 |
+| `physics.nist.gov/cuu/pdf/wall_2018.pdf` | constants with powers of ten, in a PDF | 5 of 5: `× 10^23`, `× 10^−31` | 4 of 5, Jina Reader and PyMuPDF: Avogadro's constant reads `× 1023`; Firecrawl Local 2 of 5 | 2026-12-31 |
+| `console.groq.com/docs/rate-limits` | tables for two plans on tabs, one drawn; a note above speaks of the other | 4 of 4: the table is named Free Plan's, the Developer tab is said not to be in the text | 2 of 4: the table with no plan's name | 2026-12-31 |
+| `pipes.yahoo.com/pipes/` | the server is gone | 4 of 4: the web archive's copy of 2015-09-30, said to be one | none: 0 of 4 | 2026-12-31 |
 
 Held against read-page 0.6.0 (`--allow-external`, no key, an empty cache) on 2026-12-31: Firecrawl Local 0.1.1 with its
 cloud off, Jina Reader without a key, and by themselves defuddle, trafilatura and readability on the server's HTML,
 PyMuPDF's plain text of a PDF, pandoc on an office file and yt-dlp's subtitles of a video. "N of M": facts written from
-the page before any tool's text was read, then looked for in each text
-(`work/site-registry/ahead-and-behind/`: `checks.json`, `check.py`).
+the page before any tool's text was read, then looked for in each text by a script (`ROADMAP.md`, site-registry).
 
 ### Where another tool is ahead
 
-|Page | What is hard there | read-page | The best of the others | Checked |
+| Page | What is hard there | read-page | The best of the others | Checked |
 |---|---|---|---|---|
-|`rfc-editor.org/rfc/rfc9110.html` | a very long specification | 0 of 4: `ok`; 530 of the page's 2 205 lines of four words or more are not in `content.md`, all are in `page.md` | 4 of 4: Jina Reader lacks 1 line, Firecrawl Local 33 | 2026-12-31 |
-|`docs.python.org/3/library/csv.html` | definitions, and words that are links | 0 of 4: `ok` without the names of definitions (`class csv.DictReader`); "The `csv` module's and objects read and write sequences" | 4 of 4: Firecrawl Local, Jina Reader, readability | 2026-12-31 |
-|`pytorch.org/get-started/locally/` | the server offers a "Markdown" that is the editor's code in base64 | 0 of 4: `ok`, that code as the text | 3 of 4: Firecrawl Local, trafilatura, defuddle | 2026-12-31 |
-|`fedlex.admin.ch/eli/cc/2022/491/en` | the act is drawn by scripts | 0 of 3: `ok`, a notice that the site needs JavaScript; no browser tried | 3 of 3: Firecrawl Local, Jina Reader | 2026-12-31 |
-|`premierleague.com/tables` | the table is drawn by scripts | 0 of 2: `ok`, menus and no table | 2 of 2: Firecrawl Local | 2026-12-31 |
-|`quotes.toscrape.com/js/` | quotes drawn by scripts | 1 of 4: quotes without authors and tags, "by" with no name; `page.md` has them | 4 of 4: Firecrawl Local | 2026-12-31 |
-|`webscraper.io/test-sites/e-commerce/more/computers/laptops` | a list of products drawn by scripts | 1 of 4: `ok` without a product | 4 of 4: Firecrawl Local | 2026-12-31 |
-|`schneier.com/blog/archives/2024/04/xz-utils-backdoor.html` | 70 comments under a post | 2 of 4: two of the three comments looked for are not in `content.md`; `page.md` has them | 4 of 4: Firecrawl Local, Jina Reader | 2026-12-31 |
-|`reddit.com/r/IAmA/comments/z1c9z/…` | questions and answers as comments | 5 of 6: a question without its author | 6 of 6: Firecrawl Local | 2026-12-31 |
-|`discuss.python.org/t/22606` | a long thread, posts that answer one another | 3 of 5: no post says whom it answers | 2 of 5, Firecrawl Local: less of the posts' text, but "replying to post #6" | 2026-12-31 |
-|`amazon.com/dp/026204630X` | a book's description | 4 of 5: the description's first paragraph is in `page.md` alone | 5 of 5: Firecrawl Local, Jina Reader | 2026-12-31 |
-|`who.int/news-room/questions-and-answers/item/q-a-on-rts-s-malaria-vaccine` | headline and date above the article | 0 of 2: neither in the text | 2 of 2: Firecrawl Local, trafilatura | 2026-12-31 |
-|`tianpan.co/blog/2026/07/02/the-adr-your-agent-never-read` | a list of sources after the article | 0 of 3: in `page.md` alone | 3 of 3: Firecrawl Local | 2026-12-31 |
-|`news.jcbo.jp/en/news/tokyo-rental-market-q2-2026` | the source named after the article | 0 of 1: not in the text | 1 of 1: Firecrawl Local, Jina Reader, defuddle | 2026-12-31 |
-|`github.com/ltchurik/token-tax-index` | a README's last sections | 0 of 3: the Author and License headings and the licence's line are not there; `page.md` has them | 3 of 3: Firecrawl Local, Jina Reader | 2026-12-31 |
-|`ons.gov.uk/economy/inflationandpriceindices/datasets/consumerpriceinflation/current` | a file to download | 0 of 1: "Latest version" with nothing under it | 1 of 1: Firecrawl Local | 2026-12-31 |
-|`agents.md` | a sample file in a block of code | 0 of 2: the sample's lines run into one; `page.md` has them | 2 of 2: readability | 2026-12-31 |
+| `rfc-editor.org/rfc/rfc9110.html` | a very long specification | 0 of 4: `ok`; 530 of the page's 2 205 lines of four words or more are not in `content.md`, all are in `page.md` | 4 of 4: Jina Reader lacks 1 line, Firecrawl Local 33 | 2026-12-31 |
+| `docs.python.org/3/library/csv.html` | definitions, and words that are links | 0 of 4: `ok` without the names of definitions (`class csv.DictReader`); "The `csv` module's and objects read and write sequences" | 4 of 4: Firecrawl Local, Jina Reader, readability | 2026-12-31 |
+| `pytorch.org/get-started/locally/` | the server offers a "Markdown" that is the editor's code in base64 | 0 of 4: `ok`, that code as the text | 3 of 4: Firecrawl Local, trafilatura, defuddle | 2026-12-31 |
+| `fedlex.admin.ch/eli/cc/2022/491/en` | the act is drawn by scripts | 0 of 3: `ok`, a notice that the site needs JavaScript; no browser tried | 3 of 3: Firecrawl Local, Jina Reader | 2026-12-31 |
+| `premierleague.com/tables` | the table is drawn by scripts | 0 of 2: `ok`, menus and no table | 2 of 2: Firecrawl Local | 2026-12-31 |
+| `quotes.toscrape.com/js/` | quotes drawn by scripts | 1 of 4: quotes without authors and tags, "by" with no name; `page.md` has them | 4 of 4: Firecrawl Local | 2026-12-31 |
+| `webscraper.io/test-sites/e-commerce/more/computers/laptops` | a list of products drawn by scripts | 1 of 4: `ok` without a product | 4 of 4: Firecrawl Local | 2026-12-31 |
+| `schneier.com/blog/archives/2024/04/xz-utils-backdoor.html` | 70 comments under a post | 2 of 4: two of the three comments looked for are not in `content.md`; `page.md` has them | 4 of 4: Firecrawl Local, Jina Reader | 2026-12-31 |
+| `reddit.com/r/IAmA/comments/z1c9z/…` | questions and answers as comments | 5 of 6: a question without its author | 6 of 6: Firecrawl Local | 2026-12-31 |
+| `discuss.python.org/t/22606` | a long thread, posts that answer one another | 3 of 5: no post says whom it answers | 2 of 5, Firecrawl Local: less of the posts' text, but "replying to post #6" | 2026-12-31 |
+| `amazon.com/dp/026204630X` | a book's description | 4 of 5: the description's first paragraph is in `page.md` alone | 5 of 5: Firecrawl Local, Jina Reader | 2026-12-31 |
+| `who.int/news-room/questions-and-answers/item/q-a-on-rts-s-malaria-vaccine` | headline and date above the article | 0 of 2: neither in the text | 2 of 2: Firecrawl Local, trafilatura | 2026-12-31 |
+| `tianpan.co/blog/2026/07/02/the-adr-your-agent-never-read` | a list of sources after the article | 0 of 3: in `page.md` alone | 3 of 3: Firecrawl Local | 2026-12-31 |
+| `news.jcbo.jp/en/news/tokyo-rental-market-q2-2026` | the source named after the article | 0 of 1: not in the text | 1 of 1: Firecrawl Local, Jina Reader, defuddle | 2026-12-31 |
+| `github.com/ltchurik/token-tax-index` | a README's last sections | 0 of 3: the Author and License headings and the licence's line are not there; `page.md` has them | 3 of 3: Firecrawl Local, Jina Reader | 2026-12-31 |
+| `ons.gov.uk/economy/inflationandpriceindices/datasets/consumerpriceinflation/current` | a file to download | 0 of 1: "Latest version" with nothing under it | 1 of 1: Firecrawl Local | 2026-12-31 |
+| `agents.md` | a sample file in a block of code | 0 of 2: the sample's lines run into one; `page.md` has them | 2 of 2: readability | 2026-12-31 |
 
 `ROADMAP.md`'s item for each row:
 

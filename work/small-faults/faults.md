@@ -74,6 +74,8 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
 - **`lynx` cuts the text into lines of 80 characters** where a machine has it and no extractor (ran, 2026-12-31): a paragraph
   is several lines, a long line of code or data is broken. `text_browser()` gives it no `-width=`, nor `w3m` a `-cols`; with
   1000 a paragraph of 620 characters came whole. `browser_live`, run so, has 8 checks red for it: they look for one line.
+- **A space is lost before a link inside bold** (2026-12-31): "victim of[branch prediction]" in an answer of Stack Overflow
+  (`stackoverflow.com/questions/11227809`), which `html2text` writes so. To be looked at again on the code of `page-text`.
 
 Two doubts of an old review, neither measured: a sentence in brackets that starts with `next` and holds a colon may
 blank the code line under it; defuddle may drop hidden prose that is no tab (`hidden-text`).

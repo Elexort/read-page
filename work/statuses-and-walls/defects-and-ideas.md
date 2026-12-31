@@ -39,6 +39,11 @@ Each is measured first. The pages are rows of `docs/sites.md`. How a status is d
   three paragraphs and "SUBSCRIBE NOW". The page says nothing by `isAccessibleForFree`; its data give `wordCount` 480, far
   above the text, and its HTML has a `blocker` right after the last paragraph. Either may be the sign: to be counted on saved
   pages first.
+- **Of a page that is gone only the newest copy is looked at** (2026-12-31): `mozilla.org/en-US/persona/` goes to a page that is
+  not there, and the answer says "the web archive was asked: its copy is a wall", though the copy of 2015-01-02 is the page. `wayback()`
+  takes the last capture with code 200 (`limit=-1`), and a page that was moved or shut has often a few of those at its end
+  that are not the page. Idea: when `archived_copy_why()` refuses the newest, the one before it with another digest is asked, within
+  the step's 20 s. To be counted first on pages that are gone: how often the newest is refused, and how far back the page is.
 - **A walled Google document** whose good text came from a public reader ended `blocked`, "a challenge page". Met on
   2026-12-27 with the wording test's stand-in network; the cause was not looked for.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's
