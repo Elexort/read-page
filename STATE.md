@@ -49,18 +49,5 @@ its aim are named; what is plainly worse than elsewhere is proved by a measureme
 
 ## Waits for the developer
 
-One question of four points, asked on 2026-12-30, about 06:40 local, word for word: «Делаем все четыре?» The lead's advice to
-each: yes. The first two were asked before as «Выпускаем 0.6 сейчас вместе с архивом для закрытых страниц, а новый способ
-собирать текст страницы переносим следом, в 0.7?»
-1. **The next version is 0.6.0, now**, with all that is ready: the mend of the browser's start reaches users only with a
-   version. **`page-text`** follows as 0.7.0: its variants were shown to them side by side on 2026-12-29.
-2. **A walled page from the web archive**, in 0.6.0 (`work/statuses-and-walls/defects-and-ideas.md`): of 42 walled
-   addresses HTTP and the browser read 16, with the free readers 28, with the archive after them 33. In the same read, with
-   `--allow-external` alone, when all else failed, never for a paywalled page; up to 20 s more, and a copy may be years old.
-3. **A Reddit thread whole**, with names and who answers whom, in 0.6.0 (`ROADMAP.md`, `more-discussions`): today 25
-   comments of hundreds and no word of the rest, by the page's own requests 238 of 268 and 397 of 728 for 2.4 s more. If
-   they say no, 0.6.0 still has to say how many of the thread's comments the text holds: a silent loss will not do.
-4. **PyPI's address without its last slash**, in 0.6.0: the slash is added for this one site (the same file, Defects).
-
 - Told to them on 2026-12-28: the known weak places that 0.5.5 does not mend (the developer's private notes),
   of which `browser-guard` needs their choice when it is taken up.
