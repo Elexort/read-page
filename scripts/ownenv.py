@@ -1022,7 +1022,7 @@ def fix(name, default):
 # ---------------------------------------------------------------- the browser's sandbox on Linux
 # Chromium walls a page's process off by user namespaces, or, where the system refuses it those, by a setuid helper of
 # root's that an installed browser brings: these. Their interface has stood since 2012, so one version's serves a browser
-# of another (each but the third was tried with a newer one of ours, 2026-12-31). Fedora's is not setuid
+# of another (each was tried with a newer browser of ours, 2026-12-31). Fedora's is not setuid, openSUSE's has none
 SANDBOX_HELPERS = (
     "/opt/google/chrome/chrome-sandbox",
     "/snap/chromium/current/usr/lib/chromium-browser/chrome-sandbox",
