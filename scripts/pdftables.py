@@ -283,18 +283,29 @@ def wordbag(s):
 RAISED_SIZE = 0.9      # of the line's largest letters: what MuPDF calls raised and is no smaller is a formula's own line
 
 
+def raised_spans(ln):
+    """Which spans of a line are raised, by MuPDF's flag. It sets it on lines that run from left to right alone: on one that
+    runs exactly up, down or right to left (a chart set on its side) its measure is taken here, a tenth of the letter's size
+    off the line's first letter. Not at any other slant: a scan's text layer has letters of all sizes there."""
+    spans, (x, y) = ln["spans"], ln.get("dir") or (1, 0)
+    if ln.get("wmode") or x > 0.5 or min(abs(x), abs(y)) > 1e-6:
+        return [bool(s["flags"] & 1) for s in spans]
+    x, y, (x0, y0) = round(x), round(y), spans[0]["origin"] if spans else (0, 0)
+    return [(s["origin"][0] - x0) * y - (s["origin"][1] - y0) * x > 0.1 * s["size"] for s in spans]
+
+
 def raised_lines(blocks):
     """The lines of a page (the blocks of PyMuPDF's "dict"), each as PyMuPDF has it and as docreaders.raised() has it, by
     the look of its letters: [((block, line), the one, the other)]."""
     out = []
     for b in blocks:
         for n, ln in enumerate(b.get("lines") or []):
-            spans = ln["spans"]
+            spans, high = ln["spans"], raised_spans(ln)
             flat = line = "".join(s["text"] for s in spans)
-            if any(s["flags"] & 1 for s in spans):
-                size = max([s["size"] for s in spans if not s["flags"] & 1 and s["text"].strip()] or [0])
+            if any(high):
+                size = max([s["size"] for s, up in zip(spans, high) if not up and s["text"].strip()] or [0])
                 line = docreaders.raised_figures("".join(
-                    docreaders.up(s["text"]) if s["flags"] & 1 and s["size"] < RAISED_SIZE * size else s["text"] for s in spans))
+                    docreaders.up(s["text"]) if up and s["size"] < RAISED_SIZE * size else s["text"] for s, up in zip(spans, high)))
             out.append(((b.get("number"), n), flat, line))
     return out
 

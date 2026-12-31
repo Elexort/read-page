@@ -276,6 +276,7 @@ _FIGURE = re.compile(r"[-+\u2010-\u2015\u2212]?\s?\d(?:[\d\s.,;:/*+\\\u00b7\u201
 _POWER = re.compile(r"[-+\u2010-\u2013\u2212]?\s?[^\W\d_](?:\s?[-+*/\u00b7\u2010-\u2013\u2212]\s?(?:\d{1,3}|[^\W\d_])){0,4}$")      # n, -n, i+1
 _ORDINAL = re.compile(r"(?:^|[^\d.,])\d{1,3}$")          # 2e, 1a, 3o: such a letter is said with the number
 _MARKED = re.compile(r"(?:[\x02\x03\x0e\x0f\d\s.,;:/*~+\\()\[\]\u00b7\u2010-\u2015†‡\u2212§-]|[^\W\d_](?![^\W\d_]))+$")      # what a figure is made of (\x0e, \x0f: emphasis on its way)
+_NOTED = re.compile(r"\d{1,3}(?:[,;]\s?\d{1,3})*(?=\s+\\?[\[(])")      # a note's figure and a word in brackets raised with it: 2 [Note]
 _SIGNS = "-+\u2010\u2011\u2012\u2013\u2212"
 _UNIT = re.compile(r"(?i)(?:[kcdmn\u00b5\u03bc]?m|dam|ft|in|yd|mi|sec|min|[ксдмн]м|мкм|сек|мин)$")
 _ITEM = re.compile(r"\s*\d{1,9}[.)]$")                   # a list's own number
@@ -286,7 +287,10 @@ def up(t):
     """A raised piece of a document's text, marked for raised_figures(); the spaces at its ends stay outside. What can be no
     part of a figure (a word, a picture, a "#") stays as it is, and is escaped as any text."""
     core = t.strip()
-    if not core or not _MARKED.match(core):
+    if core and not _MARKED.match(core):
+        noted = _NOTED.match(core)
+        core = noted.group() if noted else ""
+    if not core:
         return t
     at = t.index(core)
     return t[:at] + UP + core.replace(UP, "").replace(UP_END, "") + UP_END + t[at + len(core):]
