@@ -967,6 +967,13 @@ try:
             check("a PDF's tables: a page the model fails on is said, and the next pages are still asked",
                   info.get("asked") == 3 and "page 1" in (info.get("error") or "") and "RP-STUB" in info["error"],
                   str(info))
+            # the stand-in's load on this machine, for these pages took no time: over 3 s on CI's Intel Mac, where two
+            # processes rightly laid out pages of 1.5 s without a third. How many processes start is asked with pages slow
+            # enough to pay for that load, and without the step's bound
+            stub_load, keep_secs = info.get("secs") or 0, mod3.PDF_TABLES_SECONDS
+
+            def slow_page(least):
+                return "%.1f" % max(least, .8 * stub_load)
             os.environ.pop("RP_STUB_FAIL", None)
             mod3.tables_close(kill=True)
             os.environ.update(RP_STUB_CRASH="1", READ_PAGE_TEST_CPUS="1")       # one CPU: one process
@@ -1003,12 +1010,15 @@ try:
             six_p = os.path.join(tmp, "tables6-pool.pdf")
             table_pdf(six_p, pages=6)
             d6p = open_pdf(six_p)
-            # pages slow enough that more processes pay for their load; their pace as on CPUs of their own (a
-            # sleeping stand-in reads as starved, READ_PAGE_TEST_PACE stands in for its measure)
-            os.environ.update(RP_STUB_SLEEP="1.5", READ_PAGE_TEST_PACE="1")
+            # the pages' pace as on CPUs of their own (a sleeping stand-in reads as starved, READ_PAGE_TEST_PACE stands
+            # in for its measure)
+            os.environ.update(RP_STUB_SLEEP=slow_page(1.5), READ_PAGE_TEST_PACE="1")
+            mod3.PDF_TABLES_SECONDS = 60.0
             mod3.tables_reset()
             texts6 = [p.get_text() for p in d6p]
             info = mod3.pdf_tables(six_p, d6p, texts6)
+            mod3.PDF_TABLES_SECONDS = keep_secs
+            os.environ["RP_STUB_SLEEP"] = "1.5"
 
             def threads_of():
                 """The onnxruntime threads each of the read's model processes was started with."""
@@ -1084,10 +1094,12 @@ try:
             got283, notes283 = [], []
             for where in ("16,17,18,19", "0,2,4,6"):
                 os.environ.update(READ_PAGE_TEST_CPUS="20", READ_PAGE_TEST_CPU_CLASSES="0-15:1,16-19:0",
-                                  READ_PAGE_TEST_WHERE=where, READ_PAGE_TEST_MEMORY=big, RP_STUB_SLEEP="1.0",
+                                  READ_PAGE_TEST_WHERE=where, READ_PAGE_TEST_MEMORY=big, RP_STUB_SLEEP=slow_page(1.0),
                                   READ_PAGE_TEST_PACE="1", READ_PAGE_TEST_CORE_SPEED="1")
+                mod3.PDF_TABLES_SECONDS = 60.0
                 mod3.tables_reset()
                 info = mod3.pdf_tables(twelve, d12, list(texts12))
+                mod3.PDF_TABLES_SECONDS = keep_secs
                 got283.append((info.get("procs"), info.get("asked"), bool(info.get("left"))))
                 notes283.append(([st.get("note") or "" for st in mod3.budget.steps() if st.get("step") == "pdf-tables"]
                                  or [""])[-1])
