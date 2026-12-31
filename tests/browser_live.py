@@ -149,6 +149,8 @@ RENAMES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Renames</h1><p>LATE-NAM
     "</body>", _WHILE_TAKEN % 'history.replaceState(null, "", "/late-name");')
 MOVES_LATE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Moves</h1><p>MOVES-LATE-TEXT ").replace(
     "</body>", _WHILE_TAKEN % 'location.href = "/moved-away";')
+LEAVES_FOR_SILENCE = SHELL.replace("<h1>Mounted</h1><p>", "<h1>Leaves</h1><p>LEAVES-TEXT ").replace(
+    "</body>", _WHILE_TAKEN % 'location.href = "/silent";')
 # one static page on an origin of many people's pages (a university's ~user pages, a path-style bucket): a meta refresh
 # no browser follows - in a comment, in a <noscript> - that the HTTP tier followed to the site's other page, and a
 # script that draws its own text and names itself that page (history.replaceState). The two addresses agreed, and the
@@ -186,6 +188,10 @@ def serve(routes):
         def do_GET(self):
             kind = routes.get(self.path.split("?")[0], "shell")
             cookie = self.headers.get("Cookie") or ""
+            if kind == "silent":
+                self.connection.recv(1)                    # until the browser goes
+                self.close_connection = True
+                return
             if kind in WAF:
                 if re.search(r"(?:^|;\s*)%s=1" % kind, cookie):
                     code, b, ctype = ((200, STEP_PDF, "application/pdf") if kind == "waf-pdf"
@@ -232,7 +238,7 @@ def serve(routes):
             else:
                 body = {"shell": SHELL, "late": LATE, "tall": TALL, "tiny": TINY, "broken": BROKEN,
                         "tabs": TABS_SHELL, "renamed": RENAMED, "renames-late": RENAMES_LATE,
-                        "moves-late": MOVES_LATE, "planter-e": planter("/~alice/victim-e", "<!-- %s -->"),
+                        "moves-late": MOVES_LATE, "leaves": LEAVES_FOR_SILENCE, "planter-e": planter("/~alice/victim-e", "<!-- %s -->"),
                         "planter-e2": planter("/~alice/victim-e2", "<noscript>%s</noscript>"),
                         "victim": VICTIM_SHELL, "old-wall": OLD_WALL % "/stale=1/.test(document.cookie)",
                         "old-wall-stands": OLD_WALL % "(document.cookie = 'chl=1; path=/')"}.get(kind, SHELL)
@@ -246,7 +252,9 @@ def serve(routes):
         def log_message(self, *a):
             pass
 
-    srv = socketserver.TCPServer(("127.0.0.1", 0), H)
+    # a thread a connection: Chrome opens one to spare now and then and says nothing on it, and with one thread for all
+    # it held up the page's own (a read without the browser's text, twice in CI's runs of December 2026)
+    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), H)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_address[1]
@@ -255,7 +263,7 @@ def serve(routes):
 cache = os.path.join(mkdtemp(prefix="browser-live-"), "cache")
 srv, port = serve({"/spa": "shell", "/late": "late", "/gate": "gate", "/tall": "tall", "/tiny": "tiny", "/broken": "broken",
                    "/tabs": "tabs", "/renamed": "renamed", "/renames-late": "renames-late",
-                   "/moves-late": "moves-late", "/old-wall": "old-wall", "/old-wall-stands": "old-wall-stands", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
+                   "/moves-late": "moves-late", "/leaves-for-silence": "leaves", "/silent": "silent", "/old-wall": "old-wall", "/old-wall-stands": "old-wall-stands", "/~mallory/e": "planter-e", "/~mallory/e2": "planter-e2",
                    "/~alice/victim-e": "victim", "/~alice/victim-e2": "victim",
                    "/articles/instance/8387230/bin/supplement_ESM.pdf": "step",
                    "/articles/instance/8387230/bin/supplement_ESM2.pdf": "step-empty",
@@ -403,6 +411,16 @@ for path, flags, gone, word in (("/renames-late", (), "/late-name", "LATE-NAME-T
               (m_mv.get("url") or {}).get("final"), m_mv2.get("cache"), (m_mv.get("content") or {}).get("source"),
               m_mv.get("status"), (m_mv.get("chain") or {}).get("tried"),
               json.dumps(m_mv.get("signals"), ensure_ascii=False)))
+
+# Chrome answers nothing more about a page that is on its way to a server that keeps silent: with --screenshots the text,
+# taken by then, was lost with the screens (`empty`, "no text found")
+m_sil = read("/leaves-for-silence", "--screenshots", "1", env_extra={"READ_PAGE_TEST_DEADLINE": "20"})
+check("a page that leaves for a server that keeps silent while its screens are taken: its text stands, and the answer "
+      "says that the screens did not come",
+      m_sil.get("status") == "ok" and "LEAVES-TEXT" in text_of(m_sil)
+      and (m_sil.get("url") or {}).get("final") == base + "/leaves-for-silence"
+      and "did not come" in str((m_sil.get("signals") or {}).get("screenshots_failed")),
+      "%s, tried %s%s" % (m_sil.get("status"), (m_sil.get("chain") or {}).get("tried"), shots_said(m_sil)))
 
 m2 = read("/late")
 waited = (m2.get("signals") or {}).get("browser_waited")
@@ -695,7 +713,8 @@ if can_bind(PRIVATE):
     if any(b.get("path") and b.get("name") != "playwright-shell" for b in mod.browsers()):
         check("Chrome's --dump-dom path goes through the guard too",
               MARK not in tg and inner_hits() == before and "cli" in str((mg.get("chain") or {}).get("tried")),
-              "%s, %s, inner hits +%d" % (mg.get("status"), (mg.get("chain") or {}).get("tried"), inner_hits() - before))
+              "%s, %s, skipped %s, inner hits +%d" % (mg.get("status"), (mg.get("chain") or {}).get("tried"),
+                                                      (mg.get("chain") or {}).get("skipped"), inner_hits() - before))
     else:
         skip("Chrome's --dump-dom path goes through the guard too", "no Chrome, Chromium or Edge here (only Playwright's shell)")
     mg, tg = read_public(outer.url("/s3-hop-refresh"), env_extra={

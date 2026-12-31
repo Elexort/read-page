@@ -15,11 +15,8 @@ None changes what a user sees. The registry's pages as bench cases are `site-reg
 - **`tests/formats.py`, "two processes and the read on 2 CPUs crowd each other"**, failed on 2026-12-10 in a full pass
   while heavy programs ran on the machine, and passed alone straight after. If it fails on an idle machine or on CI,
   it is a timing debt to be mended here.
-- **`tests/browser_live.py`, "a page that leaves (--screenshots) while its DOM is taken"**, went red once on the zh-TW
-  Windows of `install`, on 2026-12-10, and was green there before and after on the same code: the first read seems to
-  have given no browser text at all. The runner's load is the likeliest cause; a race with a page that navigates during
-  its screenshots is not ruled out. The check now prints that read's status, `chain.tried` and `signals`: the next red
-  is read from them.
+- **`tests/browser_live.py`, "Chrome's --dump-dom path goes through the guard too"**, failed once on Windows on 2027-01-01: Chrome printed nothing. It passed
+  108 times in a row right after, four at a time too. The check now prints what the browser's step said: the next red is read from it.
 - **`tests/props.py`** failed once on 2026-12-10, and its output was not kept. A failed run now keeps its folders and
   says where: a second failure is read there.
 - **`tests/blocks.py`'s tab check** is now a timing check that compares n with 4n: a red on CI's slow macOS runner

@@ -20,6 +20,8 @@ in a suite or a file is not where it was written. CI is in `docs/ci.md`, tests w
   where it left them.
 - A check that needs Playwright goes in `tests/browser_live.py`, which CI's browser job runs. CI's offline jobs have no
   Playwright: their browser is Chrome's `--dump-dom`, with no download events and no cookies.
+- A server that a browser is sent to has a thread a connection: Chrome opens one to spare now and then and says nothing on
+  it, and a server with one thread waits there while the page's own request stands in the queue.
 - A server behind TLS: `serve(routes, cert="expired")`, with a certificate of `tests/tls/` (its `make.py` says which
   there are); a read trusts `good` with `REQUESTS_CA_BUNDLE` set to `tests/tls/root.pem`.
 - A binary fixture goes in `tests/ocr/`. `tests/fixtures/` is git-ignored, so a worktree has none: copy it from the

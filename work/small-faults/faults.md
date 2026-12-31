@@ -25,6 +25,10 @@ the command line and the wait for a page that is being read are `mcp-one-answer`
 - **A Playwright that is installed but cannot be imported** (a broken install) ends the browser's step with "cannot import
   playwright.sync_api" (ran): `_render()` does not go on to Chrome's `--dump-dom`, which it takes where no library is
   installed. The same in 0.5.4. The mend: on a failed import the next library, then `--dump-dom`.
+- **A page that leaves for a server that keeps silent before its DOM is taken** loses the text it had drawn, and the read is `empty` (ran, 2027-01-01): Chrome
+  answers no call about a page on its way to another, so the settle rule's probe in `grab()` hangs. None of 604 renders of real pages did it. A way: note the
+  main frame's navigation that has no answer yet, do not probe while there is one, and at the bound end it (`Page.stopLoading` by CDP answers even then) and
+  take the DOM. Not at once: the page may be on its way to the file that was asked for. With `--screenshots` the text is kept since that day.
 - **One odd tag name** (`<ſcript>`) loses a whole EPUB: `docreaders._RAW_START` ignores case outside ASCII (`(?i)`
   where `readpage.py` has `(?ai)`; ran).
 - **A subtitle line of digits alone** drops the rest of its cue in `vtt_to_text()` (ran). `subtitles.py`'s reader does

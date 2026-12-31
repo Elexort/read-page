@@ -5154,7 +5154,7 @@ def render(url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False):
         load_cap = float(out.get("load_cap") or BROWSER_TIMEOUT_MS / 1000.0)
         # cut: the settle rule ran out of time, or DOMContentLoaded never came (a wall gets 10 s)
         end = (budget.ended(BROWSER_TIMEOUT_MS / 1000.0, load_cap) if reason.startswith("deadline")
-               else "fail" if out.get("error_page") else "cap" if out.get("partial") else "ok")
+               else "fail" if out.get("error_page") else "cap" if out.get("partial") or not ready.is_set() else "ok")
         budget.record("browser", t0, end, own=BROWSER_STEP_SECONDS, given=step_cap,
                       note="%s; %s; %s%s" % (out.get("engine"), out.get("phases") or "", reason,
                                              "; no DOMContentLoaded" if out.get("partial") else ""))
@@ -5237,7 +5237,14 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
             debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
             return ""
 
-    def grab(page, t0, label, until=0.0, old=0, named=False):
+    def guarded(out, blocked):
+        """The browser's answer with what was refused on its way: `blocked` by the request rule, the rest by the guard."""
+        out["blocked"] = list(blocked) + (["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
+                                          if guard is not None else [])
+        out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
+        return out
+
+    def grab(page, blocked, t0, label, until=0.0, old=0, named=False):
         # `until`: when it has to end. `old`: how many of an earlier read's cookies the page got: a wall is left
         # after ANEW_AFTER seconds then, for a look without them, and not waited out - it passes by itself no
         # sooner with an old session than without one
@@ -5371,8 +5378,66 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
         except Exception as _dbg_e:                        # noqa: BLE001
             debuglog.exc("browser: visible DOM", _dbg_e)
             visible = ""
+
+        def told(why=""):
+            """The browser's answer, by where the page is now. `why`: what kept its screens from coming."""
+            try:
+                landed = page.url or ""
+            except Exception:                                   # noqa: BLE001
+                landed = ""
+            # the address the text is: where its document came from, the response of the main frame's last navigation as
+            # the DOM was taken (its HTTP redirects done) - not the address the page names itself, which its script
+            # chooses: history.replaceState names any address of its site, and a page that named itself its site's other
+            # page had its text named and saved as that page's.
+            # None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
+            # the screenshots, a rename then -: the text may be the one document's and the address the other's. A fragment
+            # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
+            # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
+            moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
+            doc, code, said = last_doc(n_docs)
+            doc = "" if moved else doc
+            if moved:
+                debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
+                             after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
+            elif doc and urllib.parse.urldefrag(doc)[0] == urllib.parse.urldefrag(at_dom)[0]:
+                doc = at_dom
+            elif doc:
+                debuglog.log("browser", what="named itself", document=debuglog.mask_url(doc),
+                             named=debuglog.mask_url(at_dom))
+                if urllib.parse.urldefrag(url)[0] == doc:
+                    doc = url
+            phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
+                t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
+            inside = sorted(set(inside_watch or []))
+            got_file = None
+            if files:
+                # the file is the server's to send again, now that the browser holds the cookie the step set: this copy
+                # stops here (a 7.6 MB PDF twice was the alternative)
+                d = files[0]
+                got_file = {"url": str(getattr(d, "url", "") or ""), "name": str(getattr(d, "suggested_filename", "") or "")}
+                try:
+                    d.cancel()
+                except Exception as _dbg_e:                    # noqa: BLE001
+                    debuglog.exc("browser: download cancel", _dbg_e)
+                debuglog.log("browser", what="download", url=debuglog.mask_url(got_file["url"]), name=got_file["name"])
+            # ... or the page's words went and nothing came instead: PMC's step page, read live on 2026-11-30, left an
+            # empty document and no download the browser told of, its cookie stored
+            emptied = bool(had_text and not got_file and not (inner or "").strip()
+                           and not re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<[^>]+>", "", html or "").strip())
+            return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
+                    "emptied": emptied,
+                    "shots": shot_entries, "shots_needed": shot_needed, "shots_why": why or shot_why,
+                    "status": code or status or None, "headers": said, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
+                    "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
+                    "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
+
         shot_entries, shot_needed, shot_why = ([], 0, "")
         if shots and shot_dir and not _RENDER_STOP.is_set() and not waited.startswith(GATE_LEFT):
+            if html:
+                # no call to a page has a time limit but its screenshot's 30 s, and Chrome answers none while the page
+                # leaves for a server that keeps silent: the text is the answer already, for render() to take when its
+                # time is up. Such a leaving is not stopped: the page may be on its way to the file that was asked for
+                box["out"] = guarded(told("they did not come in the browser's time"), blocked)
             shot_entries, shot_needed, shot_why = capture_shots(page, shot_dir, shots)
             if shot_entries and not html:
                 try:                                        # the DOM the tiles show, for the text
@@ -5382,56 +5447,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                     inner = page.evaluate("document.body ? document.body.innerText : ''")
                 except Exception as _dbg_e:                           # noqa: BLE001
                     debuglog.exc("browser: content after shots", _dbg_e)
-        try:
-            landed = page.url or ""
-        except Exception:                                   # noqa: BLE001
-            landed = ""
-        # the address the text is: where its document came from, the response of the main frame's last navigation as
-        # the DOM was taken (its HTTP redirects done) - not the address the page names itself, which its script
-        # chooses: history.replaceState names any address of its site, and a page that named itself its site's other
-        # page had its text named and saved as that page's.
-        # None when it moved while its DOM was taken - a navigation that came or committed under VISIBLE_DOM or
-        # the screenshots, a rename then -: the text may be the one document's and the address the other's. A fragment
-        # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
-        # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
-        moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
-        doc, code, said = last_doc(n_docs)
-        status = code or status
-        doc = "" if moved else doc
-        if moved:
-            debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
-                         after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
-        elif doc and urllib.parse.urldefrag(doc)[0] == urllib.parse.urldefrag(at_dom)[0]:
-            doc = at_dom
-        elif doc:
-            debuglog.log("browser", what="named itself", document=debuglog.mask_url(doc),
-                         named=debuglog.mask_url(at_dom))
-            if urllib.parse.urldefrag(url)[0] == doc:
-                doc = url
-        phases = "start %.1f, load %.1f, settle %.1f, dom %.1f s" % (
-            t_page - t0, loaded - t_page, t_dom - loaded, now() - t_dom)
-        inside = sorted(set(inside_watch or []))
-        got_file = None
-        if files:
-            # the file is the server's to send again, now that the browser holds the cookie the step set: this copy
-            # stops here (a 7.6 MB PDF twice was the alternative)
-            d = files[0]
-            got_file = {"url": str(getattr(d, "url", "") or ""), "name": str(getattr(d, "suggested_filename", "") or "")}
-            try:
-                d.cancel()
-            except Exception as _dbg_e:                    # noqa: BLE001
-                debuglog.exc("browser: download cancel", _dbg_e)
-            debuglog.log("browser", what="download", url=debuglog.mask_url(got_file["url"]), name=got_file["name"])
-        # ... or the page's words went and nothing came instead: PMC's step page, read live on 2026-11-30, left an
-        # empty document and no download the browser told of, its cookie stored
-        emptied = bool(had_text and not got_file and not (inner or "").strip()
-                       and not re.sub(r"(?is)<(script|style)\b.*?</\1\s*>|<[^>]+>", "", html or "").strip())
-        return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
-                "emptied": emptied,
-                "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
-                "status": status or None, "headers": said, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
-                "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
-                "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
+        return told()
 
     if want:
         mod = "patchright.sync_api" if want == "patchright" else "playwright.sync_api"
@@ -5515,13 +5531,13 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                         debuglog.log("browser", what="page open", name=b.get("name"), open_s=round(now() - t0, 2),
                                      guard=not host_is_private(url), cookies=bool(_COOKIE_STATS["sent"]))
                     try:
-                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old, named=bool(name))
+                        out = grab(page, blocked, t0, "browser:%s:%s" % (want, b["name"]), old=old, named=bool(name))
                         if out["waited"].startswith(GATE_LEFT):
                             # HTTP had not told of the gate when this browser started (own_name)
                             name, box["out"] = "", out
                             named_ctx, (ctx, blocked, old, page) = ctx, visit()
                             named_ctx.close()
-                            out = grab(page, t0, out["engine"], until=step_end, old=old)
+                            out = grab(page, blocked, t0, out["engine"], until=step_end, old=old)
                         if (old and not out["inside"] and not out["error_page"] and not out["download"]
                                 and step_end - now() > ANEW_SECONDS):
                             why = shut_out(url, out["final"] or out["base"], out["status"], out["headers"], out["html"])
@@ -5531,17 +5547,14 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                                 box["out"] = out
                                 with_old, (ctx, blocked, old, page) = ctx, visit()
                                 with_old.close()
-                                out = grab(page, t0, out["engine"], until=step_end)
+                                out = grab(page, blocked, t0, out["engine"], until=step_end)
                                 out["anew"] = True
                         if _COOKIE_RUN["alone"] and "http" not in _COOKIE_RUN["anew"]:
                             out["anew"] = True       # HTTP had no time left for it: this was the look without them
                         if _COOKIE_RUN["alone"] and not old and not shut_out(
                                 url, out["final"] or out["base"], out["status"], out["headers"], out["html"]):
                             _COOKIE_RUN["opened"].add("browser")
-                        out["blocked"] = list(blocked) + (
-                            ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
-                            if guard is not None else [])
-                        out["guard"] = "netguard" if guard is not None else "request rule" if public else ""
+                        guarded(out, blocked)
                         if out.get("download") or out.get("emptied") or wall:
                             # the read asks the server for the file at once, with the cookie the page's step set;
                             # a challenge's page too: the server is asked again with what it set

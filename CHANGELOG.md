@@ -4,6 +4,8 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- With `--screenshots` a page that leaves for an address which keeps silent keeps its text: it came back `empty`.
+
 ## 0.6.0 - 2026-12-31
 
 - This version closes vulnerabilities of 0.5.5 and earlier versions: please update. They are in how the headless browser is
