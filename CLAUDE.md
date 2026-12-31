@@ -24,6 +24,8 @@ What the skill is:
   and written down in `docs/mcp.md`.
 - **An advice is given only where the agent or the user decides.** Where the skill can work out the one next step by
   itself, it takes that step in the same read, while the time lasts, and does not spend a turn of the model on advice.
+- **What is missing is worse than what is extra.** Useful text of a page that is lost is a serious fault. Where a choice cannot
+  be avoided, the extra stays; but the extra is a fault too, and the aim is all of the useful text and nothing beside it.
 - **The quality of a read comes before its speed.** A speed-up that makes a read worse may be taken when it gains many
   times more than it loses, both are measured and the developer agrees. A loss that the answer does not tell will not
   do: the skill promises to say what it obtained.
