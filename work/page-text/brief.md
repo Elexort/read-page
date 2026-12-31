@@ -103,6 +103,17 @@ that may not be named here: `L/faults-found.md`.
 - **Lost without a word**: 8 % of RFC 9110's lines; an article's standfirst; "See also"; the player of a video in the middle of a
   page (`deno.com/blog/v2.0`, `godotengine.org/article/godot-4-0-sets-sail`).
 - arXiv's HTML: the references become footnotes and mix with the real ones.
+- **Found by the stress round of 0.6.0** (2026-12-31):
+  - short labels of sections lost, so that lists run together: Apple's specifications of the iPod touch
+    (`web.archive.org/web/20220605204008id_/https://www.apple.com/ipod-touch/specs/`): "FaceTime HD Camera", "Capacity and Price"; "Table 2"
+    and "Figure 3" of NEJM's article, so that a table under a wrong caption shows no sign of it;
+  - `support.apple.com/ipod-touch`: four cards of a few words and a link each ("Tech Specs", "User Guide") gone, their like kept;
+  - the headline in neither the text nor the header, for its words stand scattered over the first lines: Nikkei Asia, both essays of
+    `waitbutwhy.com` on procrastination;
+  - a space inside a word at its italics: "won 't", "glimp_ se" (`stackoverflow.com/questions/1732348`; html2text's doing, in a site
+    API's post too);
+  - teasers and widgets taken for text: Nikkei's "Read Next", TED's other talks, a chat's labels on `city.shinjuku.lg.jp`, 110 of 149 lines
+    of a Japan Times article: a paywalled page then has no word of it in the answer's first line.
 
 ## First a plan, then the building
 

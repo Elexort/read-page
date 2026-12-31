@@ -118,8 +118,11 @@ The answer's and SKILL.md's words that are wrong or that agents misread, so that
 recognition for a person's words, a reader's copy for the live page, or a step that cannot help for one that can.
 - A video's track called `the video's own, not speech recognition` was the recognition itself on 24 of 92 YouTube
   videos: compare the two tracks' cue times where both exist and say what was found.
-- The words on what `server:`, `main`, `document` and `video:` mean, on `--from`, on `ignored:`, and the advice on a
-  reader's copy and a paywall. Measured on agents, as the engine's line in SKILL.md was.
+- The words on what `server:`, `api:`, `main`, `document` and `video:` mean, on `--from`, on `ignored:`, and the advice on a
+  reader's copy and a paywall. Measured on agents, as the engine's line in SKILL.md was. In the stress round of 0.6.0 four of
+  nine agents could not say what had made their text, and one took "+ N blocks of page.md" for blocks it had not been given.
+- An address that a redirect takes to another page of the site's (`apple.com/ipod-touch/specs/` to a support page) is `ok` and
+  only `url:` says it; the advice names the archive's older copy for a home page alone.
 - Every advice is gone through by the rule that it stands only where there is a choice (`CLAUDE.md`, Rules). Two break
   it for certain: the one on a text cut by the time, whose copy is then served again, and the one on an empty page with
   no script.
@@ -484,6 +487,8 @@ A PDF's or a sheet's tables, headings and reading order.
 - **A long sheet's last-rows marker** counts any line that holds a cell, the sheet's notes too (ONS's reference
   tables): it belongs at the sheet's last rows of numbers (`answer.outline()`). It counts a table's head as a row:
   "the last 10 of 101" on the 100 players of ratings.fide.com and chess.com (`answer.table_tails()`).
+- **The last rows of a table that a page ends with** fall out of it as loose lines, and a footnote's words get into a cell: tables
+  9, 10 and 12 to 16 of the FDA's briefing on the first Pfizer vaccine (`fda.gov/media/144245/download`; 2026-12-31).
 - Idea: other table engines on the 111 tables with known cells (`docs/documents.md`).
 - Judged by the rows that come out right on the tables of `docs/documents.md`, and by those pages of `docs/sites.md`.
 

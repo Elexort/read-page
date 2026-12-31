@@ -89,6 +89,8 @@ blank the code line under it; defuddle may drop hidden prose that is no tab (`hi
 - An older curl_cffi may give a host-only cookie its host as `Domain`; it then goes to subdomains too.
 - After a long error of yt-dlp the advice for a video address that may carry a secret is cut before the flag it names.
 - `chain.tried` does not say so when the browser's second look, without old cookies, ends on its error page.
+- The links of an archive's copy that is read by its own address (`web.archive.org/web/20220605204008id_/https://www.apple.com/...`)
+  lead to the archive's root: a relative one is joined to `web.archive.org`, not to the page the copy is of.
 - No check for `file::` addresses over MCP, nor for a machine whose only curl is a `curl.cmd`.
 - `tools/agents/sandbox.py` still forbids `--dir`, which is gone.
 

@@ -35,6 +35,10 @@ Each is measured first. The pages are rows of `docs/sites.md`. How a status is d
   length, unless the address itself speaks of a 404 (an article on the code, as MDN's, is titled so).
 - **A check for robots with HTTP 401 that only its words tell** is `login_required`: `immobilienscout24.de/expose/150498632`,
   "Ich bin kein Roboter". Words alone do not count beside a 401, for a real sign-in says "Access denied" (2026-12-30).
+- **An archive's copy cut by a subscription wall is a plain `ok`** (2026-12-31): `japantimes.co.jp/business/2026/12/18/economy/boj-raises-rates/`,
+  three paragraphs and "SUBSCRIBE NOW". The page says nothing by `isAccessibleForFree`; its data give `wordCount` 480, far
+  above the text, and its HTML has a `blocker` right after the last paragraph. Either may be the sign: to be counted on saved
+  pages first.
 - **A walled Google document** whose good text came from a public reader ended `blocked`, "a challenge page". Met on
   2026-12-27 with the wording test's stand-in network; the cause was not looked for.
 - **Two pages the sweeps of 2026-10-31 left open** still fail on 0.5.4: unetway.com's posts stay at a script's
