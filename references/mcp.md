@@ -81,11 +81,11 @@ outline (line, heading):
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-read(dir="C:/Users/me/AppData/Local/Temp/read-page/pages/example.com-9c1f…", file="content.md", from=127, chars=7900)
+read(dir="C:/Users/me/AppData/Local/Temp/read-page/pages/example.com-9c1f…", file="content.md", from=127)
 ```
 
-- The call names its folder, in forward slashes on Windows (a client's JSON takes them unescaped), and the size the
-  answer was asked with. The last block ends with `── EOF content.md: lines 352-389 of 389 ──`, as on the CLI.
+- The call names its folder, in forward slashes on Windows (a client's JSON takes them unescaped), and `chars` where
+  the size was asked for or the client is not known. The last block ends with `── EOF content.md: lines 352-389 of 389 ──`, as on the CLI.
 - `dir` is the folder on the `files:` line. `read_url(url, from=127)` gives the same block, also from the saved copy,
   the page not fetched again (its block's pictures come).
 - A call that names no `file` goes on in the text read last; a named one becomes the text being read. `read_url`
@@ -94,8 +94,10 @@ read(dir="C:/Users/me/AppData/Local/Temp/read-page/pages/example.com-9c1f…", f
 - `from` and `chars` are the CLI's `--from` and `--chars`, on both tools ([answer.md](answer.md#going-on---from)):
   `from` takes a line number or a piece of text - a quote, a heading, a marker such as `from="[img #3]"` -, digits
   alone being a line number (`from="2023"` as `from=2023`; `from="2023 report"` looks for the number). A quote no line
-  holds gets the outline and no next line. `chars` is 7 900 by default, which fits every client, and 7 000 to
-  150 000; a value outside, or not a number, is named on `ignored:` with what was used. `to` is no argument: it is
+  holds gets the outline and no next line. Without `chars` an answer holds as much as the client passes on to its model
+  whole, by the name it gives at `initialize`, and 7 900 characters for a client that is not known
+  ([answer.md](answer.md#how-much-one-answer-holds)); a client that is known is told of `chars` only as the way back after
+  a cut. `to` is no argument: it is
   named, `to 120 (gone: chars sets the size)`, and the call goes on.
 - A result is its blocks and `isError`, nothing else: no `structuredContent` (the tools declare no `outputSchema`, so
   the protocol asks for none). The manifest is the folder's file, `read(dir, file="manifest.json")`; the header says
@@ -139,15 +141,16 @@ What one answer may carry - the first limit reached cuts:
 
 | Limit | Value |
 |---|---|
-| the text | 7 900 characters, 9 980 bytes and 495 lines, as on the CLI - counted on the blocks of one result together, as a client that counts characters sees them (below) |
+| the text | what the client passes on whole; 7 900 characters, 9 980 bytes and 495 lines for one that is not known - counted on the blocks of one result together (below) |
 | one picture | PNG or JPEG; a long side over 1 568 px is scaled down, proportions kept; at most 3.75 MB, a heavier PNG becomes one JPEG at q95 |
-| the whole answer | 25 000 tokens: the text, plus `ceil(w/28)*ceil(h/28)` and about 150 for the path line each picture costs; 256 pictures; 20 MB |
+| the whole answer | 25 000 tokens, or Claude Code's `MAX_MCP_OUTPUT_TOKENS` where it is lower: the text, plus `ceil(w/28)*ceil(h/28)` and about 150 for the path line each picture costs; 256 pictures; 20 MB |
 
 - Converting needs Pillow (GIF, WebP, AVIF, BMP, scaling) and PyMuPDF (SVG). Without them only a PNG or JPEG that
   already fits goes in, and the rest stays a marker; the setup report names both.
 - The text gives up the room the pictures, the notes and the JSON take: the server counts the blocks of one result
   together as Cline counts them - the result's JSON, so the escapes of the text too (a line's `\n` is two characters,
-  a quote two), and `[image attached]` for each image block - and when they would pass the text's three limits, the
+  a quote two), and `[image attached]` for each image block; for a client known to count the text itself, the text alone -
+  and when they would pass the text's three limits, the
   text is rendered again inside what is left. A block ends at a paragraph, so it loses at most a paragraph more than
   it must; the pointer to the next line names where the shorter block ends. `read`'s blocks the same. A quote that no
   line holds (the outline) is not shortened.

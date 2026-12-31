@@ -3,7 +3,7 @@
 **One call for every reader on the machine — and a receipt for what came back.**
 
 ![tests](https://github.com/Elexort/read-page/actions/workflows/tests.yml/badge.svg?branch=dev)
-Python 3.8+ · MIT · no keys required · CLI + MCP server · v0.5.5 · **[install in three steps](#install)**
+Python 3.8+ · MIT · no keys required · CLI + MCP server · v0.6.0 · **[install in three steps](#install)**
 
 ---
 
@@ -30,7 +30,7 @@ outline (line, heading): …
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
 ## Install
@@ -118,7 +118,9 @@ privately ([SECURITY.md](https://github.com/Elexort/read-page/blob/dev/SECURITY.
   It says first what it will fetch, and puts all of it into one folder of its own. From then on one thing renews itself
   there, yt-dlp, and `READ_PAGE_SKIP=update` turns that off.
 - **Other services are asked about public pages alone, and only when a call allows it.** No public reader and no archive
-  gets an address without `--allow-external`. Your agent decides that by itself, as the skill tells it to: it allows a
+  gets an address without `--allow-external`. With it they are asked where this machine did not get the page: at a wall the
+  readers first, for they give today's page, then the web archive, whose copy the answer dates; for a page that is gone
+  the archive first. Your agent decides that by itself, as the skill tells it to: it allows a
   public page, not an internal address nor a link with a token in it. An address that looks as if it carried a secret
   is held back even then, until the agent says with `--force-external` that the page is public. An address of your own
   network is never sent to them, and your cookies never go to a reader. A site's own API or export, and what a page
@@ -163,6 +165,8 @@ For a client that speaks MCP instead of loading skills (use the path of your ins
   "args": ["-X", "utf8", "/home/you/.agents/skills/read-page/scripts/mcp_server.py"]}}}
 ```
 
+Gemini CLI run with nobody to ask (`gemini -p`) needs it: there it refuses the command that reads on in a long page.
+
 Two tools: `read_url(url, allow_external?, force_external?, alternate?, download?, deny_images?,
 screenshots?, inline_images?, refresh?, file?, from?, chars?, ocr?)` and
 `read(dir, file?, from?, chars?, ocr?)`.
@@ -177,7 +181,7 @@ instructions carry its procedure in the tools' terms, and an answer's own lines 
 google docs/sheets/slides  -> export endpoint (docx/xlsx/pptx)      # the page itself is a JS shell
 video                      -> yt-dlp subtitles + thumbnails         # YouTube, TikTok, VK, Vimeo, RuTube, Dailymotion, Twitch, OK.ru
 site API                   -> Stack Exchange, npm, Hacker News, PubMed      # the site's own API, no flag; a failure reads the page
-a site's public reader     -> X via fxtwitter (the post number only)        # a public service: with --allow-external, as every reader
+a site's public reader     -> X via fxtwitter (the post number only)        # the post, its thread and replies; a public service: with --allow-external, as every reader
 single file                -> magic > content-type > extension      # media_only / too_large
 http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects checked per hop; curl, then urllib)
    -> server markdown/json/text -> as is
@@ -187,8 +191,8 @@ http  (curl_cffi, pinned TLS fingerprints, Accept: text/markdown, redirects chec
       --ocr N: the text drawn in picture N, on demand, for a model that cannot see it
    -> signals: status, chars, cover = text words / visible words, fragment, block markers, login level
 headless browser (one, 20 s for load and settle by a measured rule; another only if it fails to start)
-readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx
-documents: pymupdf (a layout model for a PDF's tables) / office readers / our EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
+readers: firecrawl -> jina -> exa -> tavily -> defuddle.md -> wayback   # only with --allow-external; one that needs a key is skipped without it (Jina and defuddle.md need none); also for a dead host or a 5xx; the archive for a wall and a page that is gone too
+documents: pymupdf (a layout model for a PDF's tables) / our Office, EPUB, ODT, ODS, ODP, RTF readers / pdftotext + OCR   # pdf, docx, pptx, xlsx, epub, odt, ods, odp, rtf, zip
 ```
 
 Every read ends by 55 s, the CLI and MCP alike (MCP harnesses cancel a call at about 60 s), and
@@ -211,12 +215,11 @@ outline (line, heading):
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
-One answer is at most 7 900 characters, 9 980 bytes and 495 lines, UTF-8 with LF: Cline's SDK runtime
-passes 8 000 characters of any tool's result, Codex 10 000 bytes of output to a non-OpenAI model, Roo
-Code 10 240, Cline's VS Code extension 500 lines, and each cuts the rest its own way; `--chars C` sets another size.
+One answer holds as much as the program that called the skill passes on to its model whole: 30 000 bytes in Claude
+Code, 51 200 in OpenCode, 8 000 characters in Cline ([the table](scripts/callers.py)). A program that is not in it gets 7 900 characters, 9 980 bytes and 495 lines at most, which nearly every one of them passes on.
 So a page that fits comes whole; a longer one comes with an outline and, under `next:`, the command that reads on,
 to run as printed - it reads that block of the same file from the saved copy - the page is not fetched again, only that block's
 pictures are downloaded - and the text's
@@ -279,8 +282,8 @@ each under its own caption (`screens 1-2 of 14 · 1280x1568 · 191K`).
   `If-None-Match`/`If-Modified-Since` for the page *and every picture*, so an unchanged page costs
   a `304` and zero bytes.
 - **Arbitration, not guesswork.** Candidates are scored `words + 2 × headings`, so a structured
-  article beats a slightly longer bag of leftovers; the browser runs only when the text is a shell
-  or a fragment.
+  article beats a slightly longer bag of leftovers; the browser runs only when the text is a shell,
+  a fragment or a wall, or the site's last page was read by it past a wall.
 - **One vocabulary.** Eight statuses (`ok`, `blocked`, `login_required`, `not_found`, `empty`,
   `media_only`, `too_large`, `error`), each with a reason — so a caller can decide, and a test can
   assert.
@@ -316,7 +319,7 @@ runs in the machine's Python with an `environment:` line saying why, and `--setu
 the folder removes it.
 
 What it downloads is checked against hashes the skill carries, so a mirror serves the bytes, never their
-checksum: the 54 Python packages by the SHA256 of every file in `scripts/setup-lock.txt` - and nothing but
+checksum: the 49 Python packages by the SHA256 of every file in `scripts/setup-lock.txt` - and nothing but
 them (`--require-hashes`: a package an index adds is refused, and no settings file turns the check off);
 defuddle and its 26 npm packages by the SHA512 of each in `scripts/defuddle-lock.json` (`npm ci`); every
 OCR pack of tessdata_fast 4.1.0 by its SHA256 in `scripts/tessdata-lock.txt`; uv's wheel, Node's archive and
@@ -348,16 +351,17 @@ one thing: a video read in the environment looks for a newer yt-dlp every three 
 
 | Engine | What it buys | `--setup` installs |
 |---|---|---|
-| `curl_cffi` | reads sites that refuse a client whose TLS handshake is no browser's (npm, Medium, Reddit), ~3× faster | 0.17.0 |
+| `curl_cffi` | reads sites that refuse a client whose TLS handshake is no browser's (npm, Medium), ~3× faster | 0.17.0 |
 | `defuddle` | the best text on docs pages; keeps picture positions | 0.19.4 and its 26 packages from the skill's lock (`npm ci`, each tarball by its SHA512; the tree npm resolved as of 2026-11-19), on the Node 24 that Playwright's wheel carries (nothing of nodejs.org is downloaded; npm is its registry tarball, SHA512 pinned; where there is no Playwright wheel - musl - nodejs.org's Node or PyPI's, SHA256 pinned) |
 | `trafilatura`, `readability-lxml`, `html2text` | second opinions and the full-page fallback | 2.2.0, 0.9, 2025.4.15 |
-| headless Chromium | JavaScript pages, hash routes, late mounts | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
+| headless Chromium | JavaScript pages, hash routes, late mounts, pages whose site lets a browser past its check (Reddit's threads) | Playwright 1.63's `chromium-headless-shell`; a Chrome or Edge on the machine is used for screenshots |
 | `pymupdf`, `pymupdf4llm` | PDF text, its tables as tables (a small layout model, on the pages that look like they hold one), and the scanned-PDF path | 1.28.2 |
+| our Word, Excel and PowerPoint readers | text, headings, nested lists with their numbers, tables, links, notes, comments on cells, charts' figures, SmartArt, numbers as the cells show them, what the file hides | built in: `scripts/officexml.py`, the standard library alone, in a process of its own |
 | our EPUB, ODT, ODS, ODP and RTF readers | headings, nested lists, tables with merged cells, notes, links, pictures where they stand (an RTF's too), code, formulas (ODT), a sheet's table, its text boxes and its cells' comments, a slide's text and notes (ODS, ODP), code pages (RTF); against pandoc on 52 files they lost nothing it kept, and kept the endnotes, headings, tables and non-Latin RTF it lost | built in: `scripts/docreaders.py`, the standard library alone, in a process of its own (pandoc left `--setup` on 2026-11-21) |
 | `youtube-transcript-api` | a YouTube transcript when yt-dlp has none | 1.2.5 |
 | OCR | scanned PDFs (3 pages a document) and `--ocr N` | tesseract 5.5.4 in `tesserocr` 2.13 with `tessdata_fast` 4.1.0, each pack SHA256 pinned: the ten languages with the most web text (`eng rus chi_sim chi_tra jpn kor deu fra spa por`) and four scripts English reads as nothing (`ara ell tha heb`), 27.4 MiB, the vertical packs of Chinese, Japanese and Korean and Fraktur's (`jpn_vert chi_tra_vert chi_sim_vert kor_vert frk`, 13.7 MiB), the packs of the user's own languages beside them, and `osd` (10.1 MiB), which tells each scanned page's script and which way up it lies, so that the page is turned upright and read with its own pack - a page printed in columns with a vertical one, a page whose script OSD is unsure of with the likeliest scripts' packs, the surest reading kept; `--setup --ocr-langs eng+hin` names more |
 | `yt-dlp` | video subtitles and thumbnails | not pinned: the newest release that has been out three days by pypi.org's dates, each file held to pypi.org's SHA256, looked for again every three days by a video read |
-| `pillow`, `psutil`, `python-docx`, `openpyxl`, `python-pptx` | pictures for MCP, Office files | pinned in `scripts/setup-lock.txt` with all 54 packages |
+| `pillow`, `psutil` | pictures for MCP, free memory | pinned in `scripts/setup-lock.txt` with all 49 packages |
 
 What `--setup` cannot do, it says, with this OS's command: OCR on Windows on ARM and macOS 14 or
 older (no `tesserocr` build: `winget`/`brew install tesseract`), the browser's system libraries on a
@@ -370,7 +374,7 @@ os-release). Measured by a real install on every runner GitHub gives a public re
 | Machine | `--setup` leaves out | What still reads |
 |---|---|---|
 | Linux with glibc (x64, arm64), Windows x64, macOS 15 and newer (arm64, Intel) | nothing; a bare Linux lacks the browser's system libraries, and the report names them | everything |
-| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, the office readers, EPUB, ODT, ODS, ODP and RTF; `winget install` of tesseract gives OCR |
+| Windows on ARM | PDF tables (no `pymupdf-layout` wheel), OCR (`tesserocr`) | PDF text, Office files, EPUB, ODT, ODS, ODP and RTF; `winget install` of tesseract gives OCR |
 | Alpine and other musl Linux, x64 | the browser (no Playwright build), PDF tables | everything else; Node comes from PyPI there |
 | musl Linux, arm64 | the same, and PyMuPDF (PDF text then comes from `pdftotext`), OCR | `apk add poppler-utils tesseract-ocr` |
 | macOS 14 and older | OCR (`tesserocr` needs macOS 15; not run in CI: GitHub retired its macOS 14 runners) | `brew install tesseract` |
@@ -488,10 +492,10 @@ as `Referer`; on a shared `/tmp` the cache is `read-page-<uid>`, 0700.
 | Flag | Meaning |
 |---|---|
 | `--from N` | the block that starts at line N of the saved copy (the page is not fetched again; the block's pictures are downloaded). `--from "text"`: from the first line that holds it (a marker by its type and name: `--from "[tab · Plans]"`, `--from "[img #3]"`, or as it stands, so a quote cut inside a marker is found) |
-| `--chars C` | how much one answer holds, in characters (UTF-16 units), whole lines: 7 900 by default, which fits every harness; 7 000 to 150 000, the bytes and lines in the same ratio |
+| `--chars C` | how much one answer holds: at most C characters (UTF-16 units) and as many bytes, whole lines; by default as much as the calling program passes on whole, 7 900 where the skill does not know it |
 | `--file page.md` | answer with the whole page instead of `content.md` |
 | `--json` | the manifest instead of the answer |
-| `--allow-external` | the URL is public: public readers and archives may be used if local engines fail |
+| `--allow-external` | the URL is public: public readers and archives may be used if local engines fail - at a wall too, where the web archive's copy, with its date and age, is the answer if no reader got the page |
 | `--force-external` | use a reader even when the local text looks complete, or for a public page whose URL looks as if it carried a secret (never for an internal host) |
 | `--alternate` | re-read locally by other means - the browser plus every extractor, the fullest text kept; a PDF as Markdown, with its headings (the pages that do not fit the read's time stay plain, named). For a text thinner than its page, not for a wall |
 | `--download` | no size limit and no deadline: the response streams to disk, so a 5 GB file is a file; a long PDF's tables are all laid out, every picture of the page downloaded |
@@ -563,10 +567,10 @@ It says so, and says what to do:
 
 | Status | What the caller learns |
 |---|---|
-| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; archive or reader may have it (`advice` says which flag) |
+| `blocked` | a wall answered - a challenge header or markup, a wall's words in any of 20 languages, HTTP 403/419/429/451, or a redirect to the site's consent page; a public reader or the web archive may have it (`advice` names the flag, and with it says who was asked; the archive is not for a page that is paid for) |
 | `login_required` | a login marker was found; this skill does not log in |
 | `not_found` | a real `404`/`410`, or a soft-404 page |
-| `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`) |
+| `empty` | the page is a shell that no engine could fill, or the text was below the floor; a page whose text is a loading message where its content goes; a document with no word of its own; a file named as an archive that is none (a `.doc` saved as `.docx`); an old Office file (`.doc`, `.xls`, `.ppt`), which is named, not read |
 | `media_only` | the URL is a file; it was saved, not parsed |
 | `too_large` | over the size limit, or a document or media file still arriving when its time ran out (`--download` lifts both); the bytes are on disk as `raw.*` |
 | `error` | the host did not answer, the transfer broke after a stub, the server answered 4xx/5xx (its own page is kept as the text), or an archive is cut or damaged and its whole members hold under 40 words, or a PDF is cut or damaged and the pages that opened hold under 40; the reason is in `status_reason` |

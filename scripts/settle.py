@@ -38,14 +38,17 @@ GAP = 0.5
 BUSY_TYPES = ("xhr", "fetch", "document", "script")
 PLACEHOLDER = re.compile(r"(?i)\b(loading|please wait|загрузка|подождите)\b|(\.\.\.|…)\s*$")
 
-# one look per poll: the body's text length, the mount node, and a challenge still running
+# one look per poll: the body's text length, the mount node, and a challenge still running. Cloudflare's script that stands
+# on every page of a site, under `scripts/`, is none (readpage.WALL_MARKUP): it sets the same variable, with one key for a
+# challenge's fourteen
 PROBE = """() => { const q = ['#app', '#root', '#__next', '#___gatsby', '#svelte', 'main', '[role=main]'];
   let m = [-1, ''];
   for (const s of q) { const e = document.querySelector(s);
     if (e) { const t = (e.innerText || '').trim(); m = [t.length, t.slice(0, 60)]; break; } }
   const cur = document.body ? document.body.innerText.length : 0;
-  const chl = !!(window._cf_chl_opt || document.querySelector(
-    'script[src*="/cdn-cgi/challenge-platform/"], #challenge-form, iframe[src*="captcha"]'));
+  const opt = window._cf_chl_opt;
+  const chl = !!(opt && Object.keys(opt).length > 3 || document.querySelector(
+    'script[src*="/cdn-cgi/challenge-platform/"]:not([src*="/scripts/"]), #challenge-form, iframe[src*="captcha"]'));
   return [cur, m[0], m[1], chl]; }"""
 
 

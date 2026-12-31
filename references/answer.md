@@ -19,7 +19,7 @@ outline (line, heading):
 ── content.md: from line 1 of 389 ──
 (the text)
 ── next: line 127 of 389 ──
-python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --chars 7900 --file content.md
+python3 -X utf8 "/home/me/.agents/skills/read-page/scripts/readpage.py" "https://example.com/a" --allow-external --from 127 --file content.md
 ```
 
 ### The header
@@ -74,7 +74,8 @@ Above the text stands `── content.md: from line 1 of 389 ──`, every bloc
 Below it, while text remains, `── next: line 127 of 389 ──`, and on a line of its own the command that reads on,
 literal, so that it can be copied whole: the interpreter, `-X utf8`, the script by its absolute path, the address in
 double quotes, the flags that matter if the page must be read again (`--allow-external`, `--alternate`,
-`--deny-images`, `--download`), then `--from N --chars C --file F`, C the size this answer was asked with.
+`--deny-images`, `--download`), then `--from N --file F`. `--chars C` stands before `--file` where the size is
+asked for or the calling program is not known ([How much](#how-much-one-answer-holds)).
 It runs as printed in bash, PowerShell 5.1 and 7 and cmd; its paths are in the locale's letters, as the `files:` line
 names them.
 
@@ -82,7 +83,7 @@ names them.
   three quotes PowerShell takes for it (“ ” „), `$`, a backtick, `%` or a backslash, a control character, or what a
   shell of the locale could not write back to its bytes (U+FFFD, a lone surrogate) - gets words instead of the
   command:
-  `the same command with --from 127 --chars 7900 --file content.md`: run the read's first command again with those
+  `the same command with --from 127 --file content.md`: run the read's first command again with those
   flags added, and without `--refresh`, `--screenshots`, `--ocr`, `--json` and `--force-external`
   where it had them - no continuation takes those.
 - An address whose percent-escapes alone stand in the way (cmd reads `%` there) - what a browser copies of a page
@@ -124,18 +125,25 @@ the outline reaches the end of the text.
 
 ### How much one answer holds
 
-Without `--chars` an answer holds at most 7 900 characters, 9 980 bytes and 495 lines - the header, the outline and
-the lines around the text included: that fits the smallest output any agent harness passes on whole. English text
-meets the characters first, Cyrillic and CJK text the bytes.
+As much as the program that ran the command passes on to its model whole, in the unit that program counts, the header
+and the lines around the text included. The skill knows the common agent programs and their limits (the table at the top
+of `scripts/callers.py`, with the day and the way each was checked) and tells the program by its process and its
+variables, over MCP by the client's name.
 
-`--chars C` sets how much one answer holds, for a harness that shows more (Codex with an OpenAI model about 40 000
-bytes, Claude Code 30 000, goose and OpenCode 50 000): at most C characters (UTF-16 units), whole lines, at most
-C x 9 980 / 7 900 bytes and C x 495 / 7 900 lines. It works on a first read, `--from N` and `--from "text"` alike, and
-the command under `next:` carries it on. C is 7 000 to 150 000: 150 000 is the most a harness shows (Claude Code with
-its limit raised), and 7 000 the least at which the longest line a text has (1 998 characters, or 6 000 bytes of
-Chinese) stands whole beside the header and the command. A value outside, or not a number, is named on the `ignored:`
-line with what was used: `--chars 500 (7000 at the least: 7000 used)`. The skill cannot see what the harness shows:
-SKILL.md says when to raise the size and how to go on after a cut.
+- A page that fits comes whole in the first answer. A longer one begins with the outline and a piece of at most 7 900
+  characters and 9 980 bytes; each `--from` then gives the largest piece the program passes on, 50 000 characters at the
+  most.
+- For a program that is not in the table, whose limit depends on the model, or whose signs contradict each other, an
+  answer holds at most 7 900 characters, 9 980 bytes and 495 lines, which the known programs pass on whole (Antigravity's
+  shell but for a text of very short lines). English text meets the characters first, Cyrillic and CJK text the bytes.
+  The command under `next:` then names `--chars 7900`: whoever knows that more comes through raises it there.
+
+`--chars C` sets the size by hand: at most C characters (UTF-16 units) and as many bytes (9 980 at the least), whole
+lines, C x 495 / 7 900 of them, up to 150 000; never more than a known program passes on. It works on a first read,
+`--from N` and `--from "text"` alike, and the command under `next:` carries it on. It is the way back when an answer came
+cut all the same - a setting of the program's lowered, say -, as SKILL.md says. Under 7 000 it is a glance: the header, a
+line or more of the text, and a `next:` in the usual size. A value that is no number, or past what was used, is named on
+the `ignored:` line.
 
 A block ends where a paragraph does - at a blank line, or where a hard-wrapped paragraph ends (a PDF's text has a
 blank line only between pages) - so the next block starts it whole; a paragraph longer than a whole block is cut where
@@ -191,14 +199,17 @@ outline (an answer from line 1 has it) keep theirs.
 
 No line of `content.md` or `page.md` is longer than 1 998 characters: a longer one is cut after its last sentence end
 that fits, else at a space, else exactly at the limit, and every piece is kept - so a file tool that stops at 2 000
-still sees every word.
+still sees every word. A table's row (cells joined by ` | `) is cut between two cells, and its next line begins with the
+number of the cell it goes on from: `[row · goes on from column 41] `; `in column 41`, where one cell alone is longer than a line.
+In code and in data (JSON, CSV, a source file) a line break is not a space: there each piece after the first begins with
+`[line · goes on] `, and with it and the line break before it taken out the line is what the file holds, letter by letter.
 
 ## Statuses
 
 | Status | Meaning | What to do |
 |---|---|---|
 | `ok` | the text is there, and the tier that gave it got a successful answer | answer from the text |
-| `blocked` | an anti-bot wall, or a consent page the address was sent to | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too, no flag opens it - another source, or the user |
+| `blocked` | an anti-bot wall, or a consent page the address was sent to | follow `advice`: `--allow-external` for a public URL; once the readers were stopped too and the archive had no copy, no flag opens it - another source, or the user |
 | `login_required` | an account is needed | not this skill: the user's own browser, or their paste |
 | `not_found` | the page is not there | report it |
 | `empty` | no usable text | follow `advice` |
@@ -214,13 +225,23 @@ What each status covers:
   consent page that the address redirected to, its query naming the page asked for (such as DPG Media's
   `myprivacy.dpgmedia.nl/consent`: the page comes after a choice made there, which this skill does not make).
   `--alternate` does not open a wall: it opened none of 8 measured.
+  With `--allow-external` the archive is asked in the same read, beside the readers: where none of them got the page, its
+  copy is the answer, `ok`, and `advice:` starts with why the live page did not open. Not for a paywalled page or one that
+  asks for an account, whatever the flag; an address that may carry a secret is sent there with `--force-external` alone.
+  A copy that is a wall, a sign-in, a
+  paywalled page, a scrap of under 40 words, the site's home page, or one shorter than a text that came with the refusal's code is not taken: `advice:` says what the archive had.
 - `login_required`: a password form with its sign-in label on a short page, a sentence of a wall ("sign in to
-  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407.
+  continue", "for subscribers only") in 20 languages, a redirect to /login, or HTTP 401/407 (a check for robots that
+  comes with a 401, as Reuters', is `blocked`). A public reader's copy
+  of the sign-in page counts too, known by its heading and by links that lead back to the page asked for: `reason:`
+  says that the reader was sent there.
 - `not_found`: a 404, or a soft 404 - a 200 page that says it is not there, in 20 languages, in its title or
   heading, or with few words. The browser's page counts, and so do a site's Markdown answer and a reader's text, by
   their front matter's title and first heading. A reader's copy that says the same is no rescue. With
-  `--allow-external` the archive was tried.
-- `empty`: an app shell, an error stub or a binary body; a document with no word of its own; a file named as an
+  `--allow-external` the archive was asked in the same read, and `advice:` says what it had: with a copy the answer is
+  that copy, `ok`.
+- `empty`: an app shell, an error stub or a binary body; an old Office file (`.doc`, `.xls`, `.ppt`), which may hold text
+  that this skill does not read: `advice` says what a copy of it has to be saved as; a document with no word of its own; a file named as an
   archive that is none (a `.doc` saved as `.docx`: `advice` says what it is); a page whose text is a loading message
   where its content goes and little else (`Loading organization limits...` beside under 150 words: the content its
   scripts fetch never came - `signals.loading`, quoted in `reason:`). `advice` names `--alternate` when the browser
@@ -246,6 +267,10 @@ status.
 The first line's engine says what made the text. `reader:NAME` and `archive copy` are a public service's copy of the
 page; any other engine ran on this machine.
 
+- `reader:NAME`: `advice:` says why the page's own text did not come and what such a copy often lacks - comments, tables,
+  folded parts - and names the archive's address, whose copy is the page's whole HTML of an older day. Comments that
+  the copy counts and does not hold are named with their number. That a copy lacks a thing does not show that the page
+  does.
 - `defuddle`, `trafilatura` and the other extractors: this machine's reading of the page the server sent.
 - `(browser)` after the engine: the text is this machine's headless browser's rendering of the page (`--alternate`,
   or a page its scripts build).
@@ -269,15 +294,17 @@ page; any other engine ran on this machine.
 - `reader:fxtwitter`: fxtwitter is a public service that reads X's posts, not X's own, so it is asked as every reader
   is - with `--allow-external`, never for an internal host, and for an address that may carry a secret only with
   `--force-external` - and it learns the post's number. Without the flag the post is read as its site serves it, and the advice names the flag.
-- `archive copy of DATE` after the engine: the text is the archive's copy.
+- `archive copy of 2021-09-28 (5 years old)` after the engine: the text is the web archive's copy of that day. `url:` says
+  that it is the copy of the address asked, `advice:` why the live page did not open, was gone or did not answer. A newer
+  copy may be a day old, an older one ten years: what the page says today may differ.
 - `+ 3 blocks of page.md` after the engine: the extractor dropped those paragraphs, code blocks or tables (or a price
   card's lines under its heading), and they were put back where they stood.
 - `video:yt-dlp · by "PyCon US", 2026-07-02`: a video read by its subtitles, who made it and when
   ([Video](#video)).
 
 `chain.tried` in `manifest.json` names every public service that was asked, one entry a service in the order asked,
-whoever made the text: `reader:jina` is a reader whose text the read weighed - asked beside the browser at a wall's
-first sign, it stands there though the browser's text won -, `reader:jina:failed` one that gave none (an error, a
+whoever made the text: `reader:jina` is a reader whose text the read weighed - at a wall the browser is tried first, and
+a reader is asked only where it did not get the page -, `reader:jina:failed` one that gave none (an error, a
 wall, too little, no answer in its time), `reader:jina:unused` and `archive:wayback:unused` a service whose answer the
 read did not wait for or weigh (the archive a down host starts beside the readers). Nobody is asked once the manifest
 is written.
@@ -288,6 +315,22 @@ says `chrome:-N`). A site's notice is the page's text - a notice about the visit
 Alert - and this takes nothing for being hidden: a tab's, a collapsed section's or a closed details' text is the page's,
 under its marker. A video's `outside the text:` row is the uploader's description, below the transcript in `page.md`
 from the line it names.
+
+## A discussion
+
+A question on Stack Exchange, an item of Hacker News and a post on X come with every message that the service gives, each
+under a line of its own:
+
+```
+**#12 yreg** · 2026-01-10 20:49 · reply to #11 netruk44
+## #15 · Answer by Mysticial · 2012-06-27 13:56 · 35299 votes · accepted · edited 2024-03-04
+```
+
+The number is the message's place on the page (on X, by likes), the time is UTC, votes and likes stand where the site shows
+them. `reply to #11 netruk44` names whom it answers; `reply to the question` (`the story`, `the post`) is a message to the
+thread's own post. Where the site counts more than came, both numbers are in the text: `120 of 340 comments`; a thread cut
+by the read's time is `partial` on the first line too. A reply on X with replies of its own that are not here says how
+many and names its address. When the address names one answer or comment, that one stands first.
 
 ## A fragment, a paywall
 
@@ -305,7 +348,13 @@ only where the text may be a fragment; `content.cover` keeps it for every read.
 
 `partial` on the first line means the transfer was cut (a timeout, a broken connection): the text may stop early,
 and the advice says how much arrived - of how much, where the server said (`the server stopped sending after 12K of
-195K`) - and how to get the rest. What arrived is left as it came: a cut JSON is not closed with brackets.
+195K`) - and how to get the rest. A discussion so cut says in its text how many messages came, of how many. What arrived is left as it came: a cut JSON is not closed with brackets.
+
+The rest may also be elsewhere, and the advice says it: "still loading when the browser's time ran out" - the page's
+scripts were not done, `--refresh` tries again; "the site gives this page in parts" - a thread, a list of releases -
+with the address of the next part, which is a page of its own to read; "the page counts 364 comments and the text holds
+about 21 of them: the rest did not come" - a thread whose page brings its first comments alone (`signals.comments`: the
+page's own count, and an estimate by the comments marked in it). A page that marks no comment says nothing of it.
 
 `signals.paywall` (and an advice saying so) is a page that says it is paywalled - schema.org's
 `isAccessibleForFree: false` in its JSON-LD or microdata, with the `cssSelector` of the hidden part when it names
@@ -331,9 +380,15 @@ text's last block is the site's: the paywall's prompt, other articles' teasers, 
   `?title=B`) is another page.
 - A meta refresh's hop is said so too (`signals.meta_refresh`). The refresh followed is one a browser follows: none
   inside a comment, a `<noscript>`, a `<template>` or a script.
-- A deep address whose redirects end on the site's home page (`groq.com/pricing` went to `groq.com/`) is `ok` with an
-  advice that says so - the page asked for may be gone or moved - and `signals.redirect_root`. The home page by
-  another name (`/index.html`, `/home`, `/en/`) is no such case.
+- The site refused the address, or did not find it, and gave the page with a slash more or less at the address's end
+  (`pypi.org/project/flask`, Wikipedia's articles with a slash too many): `url:` is the address that gave the text, and
+  `signals.other_form` holds it. Asked once, of the site itself, so it needs no flag.
+- A deep address whose redirects end on the site's own home page (`groq.com/pricing` went to `groq.com/`) is taken for a
+  page gone: with `--allow-external` the archive is asked in the same read, and its copy of the page is the text.
+  Without the flag, with no copy there, or on another site's home page - the page may have moved -, it is `ok` with that
+  home page's text, `signals.redirect_root`, and an advice that says so and, for another site, names the archive's address.
+  The home page by another name (`/index.html`, `/home`, `/en/`) is no such case, nor is a page that has a host of its
+  own now (`youtube.com/about` goes to `about.youtube`).
 - A reader's or the archive's copy of the address asked may be anyone's, so the `url:` line says whose copy it is,
   `(redirected from /x; the text is the reader's copy of the address asked)` (`signals.copy_of_asked`).
 - A read of the address a redirect ended at finds the same saved copy, a continuation too, when the text is the
@@ -372,12 +427,12 @@ is that near.
 | Flag | Meaning |
 |---|---|
 | `--from N` | print the block that starts at line N of the saved copy, the page not fetched again; `--from "text"`: from the first line that holds it ([Going on](#going-on---from)) |
-| `--chars C` | how much one answer holds: C characters, whole lines; 7 900 by default, which fits every harness; 7 000 to 150 000 ([How much](#how-much-one-answer-holds)) |
+| `--chars C` | how much one answer holds: at most C characters and as many bytes, whole lines; by default as much as the calling program passes on whole, 7 900 where it is not known ([How much](#how-much-one-answer-holds)) |
 | `--file page.md` | answer with the whole page (default: `content.md`, or `page.md` for a fragment) |
 | `--json` | print the manifest instead of the answer |
 | `--ocr N` | answer with the text drawn in picture N, the number on its marker, instead of the page's text: for a model that cannot see pictures ([Pictures](#a-pictures-text---ocr-n)) |
-| `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail |
-| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers. Implies `--allow-external`; never for an internal host |
+| `--allow-external` | the URL is public: the public readers (Firecrawl, Jina, Exa, Tavily, defuddle.md, in that order; one without its key is skipped) and the archive may be used if the local engines fail: the readers first, then the archive, for a wall, a host or a server that is down; for a page that is gone the archive first |
+| `--force-external` | use a reader even when the local text looks complete, and even for a URL that may carry a secret - for such a URL only if the page is for everyone, since it sends the address to public readers and the archive. Implies `--allow-external`; never for an internal host |
 | `--alternate` | re-read locally by other means: the browser plus every extractor, the fullest text kept; a PDF through pymupdf4llm (below); the page itself where a site's API would answer. For a text that looks thinner than the page - not for a wall |
 | `--download` | **no size limit and no deadline** ([what still ends](#limits)): the response is streamed to disk as it arrives, so a 5 GB file is a file, not a memory error; every picture of the page; a PDF's tables are laid out on every page that looks like one, however long it takes |
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
@@ -454,7 +509,7 @@ What `--allow-external` governs is whom the skill asks to read a page. A site's 
 - A public Google Doc, Sheet or deck is read through its export endpoint (docx, xlsx, pptx), because the page itself
   is a JavaScript shell.
 - A question on Stack Overflow or another Stack Exchange site, an npm package, a Hacker News item and a PubMed record
-  are read through the site's own API (engine `api:NAME`). If the API fails, the page is read as usual.
+  are read from the site's own service (engine `api:NAME`). If it fails, the page is read as usual.
 - A post on X goes through fxtwitter, a public reader of it, only with `--allow-external` (engine
   `reader:fxtwitter`), and fxtwitter gets only the post's number.
 - The pictures an answer downloads come from their own hosts, which get the site's origin as `Referer`, not the
@@ -498,7 +553,8 @@ One policy for the CLI and MCP.
   (no `curl_cffi`, an internal host, every fingerprint refused) still ends at 120 s, one through Python's own urllib
   at 10 s of silence, and yt-dlp, OCR, the browser, the readers and the archive keep their own bounds.
 - Each step keeps its own bound inside the 55 s: HTTP until 14 s before the deadline (a server below 1 KB/s for 10 s
-  in a row is cut, `partial`, whichever client asks; not on `--download`); a site's API 10 s; the browser 25 s, its
+  in a row is cut, `partial`, whichever client asks; not on `--download`); a site's API 10 s, a
+  long discussion that has begun to come 20 s; the browser 25 s, its
   page's load 20 s of it, one browser; the readers 20 s, 12 s each; the archive 20 s; converters 10 s; OCR 30 s for 3
   pages at once; the pictures 6 s, the text's first. The last 6 s are always kept for the pictures and the answer.
 
@@ -513,6 +569,8 @@ all pages of the host.
 - An old session can keep a page shut: a wall or a sign-in met with cookies of an earlier read is asked once more
   without them (`http:without-old-cookies` or `browser:without-old-cookies` in `chain.tried`). The page opened - those
   cookies are deleted; it did not - they stay. `signals.cookies` counts what was sent and what is stored.
+- Where only the browser got a page past a site's check, the site's next pages go to it too, with the cookies the check
+  left, for as long as they are kept: by them alone the server would send a page without what its scripts draw.
 - A server whose certificate was not accepted (the `certificate:` line) gets none of them, and those it sets are not
   kept.
 - A wall's own cookies are no session: a read that ends `blocked` or `login_required` does not keep the ones it got
@@ -586,7 +644,9 @@ other files stay as they are, and a picture still only an address is downloaded 
 A page shows one tab of a set and folds its other panels and sections away; the text says where each one is and what
 state it is in, with markers of one grammar - the type, the state, what more there is to say, the name last. The
 pictures' markers have it too, and so do a cut workbook's (`[rows · lost in the cut · 54-78954 · Third]`,
-`[sheet · lost in the cut · Fourth]`) and a PDF's pages' (`[page · 12]`,
+`[sheet · lost in the cut · Fourth]`), what the author of a workbook or a deck hid (`[sheet · hidden in the file · Draft]`,
+`[columns · hidden in the file · C, F-H · Data]`, `[slide · hidden in the file · 3]`), a chart and a file inside an Office
+document (`[chart · its stored figures · its title]`, `[file · not read · …]`) and a PDF's pages' (`[page · 12]`,
 `[page · recognized by OCR, may be misread · 22]`; [documents.md](documents.md)).
 
 ```
@@ -636,7 +696,7 @@ video with no transcript answers: [video.md](video.md).
 ## MCP
 
 Over MCP, `read_url` answers with the text the CLI prints, and under its `next:` line stands the call that goes on,
-`read(dir=..., file="content.md", from=127, chars=7900)`. The answer's own rows name the tools' arguments where the
+`read(dir=..., file="content.md", from=127)`. The answer's own rows name the tools' arguments where the
 CLI's name its flags (`refresh=true` for `--refresh`). The tools, their arguments, pictures as image blocks and the
 server's limits: [mcp.md](mcp.md).
 

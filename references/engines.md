@@ -25,7 +25,7 @@ Times are warm, for one page on one Windows machine.
 | Exa (`EXA_API_KEY`) | its index, or a live crawl on `--refresh`; opened Quora, as Jina did, where Firecrawl met a wall | 1 credit a page, 0.3 s median | X and `#/` routes |
 | Tavily (`TAVILY_API_KEY`) | its extract, as Markdown; in the same measurement it opened nothing Firecrawl did not | 1 credit a page, 1.2 s median | a failing page holds it 12 s |
 | defuddle.md (no key) | defuddle on their server | free | simple pages only (4 of 14); a 404 is their 502 |
-| a site's API | Stack Exchange (the question and its answers by votes), npm (the version and its README), Hacker News (the story and 30 top comments), PubMed (citation, authors, abstract by section, identifiers, MeSH terms); X's posts through fxtwitter, a public reader | free, 0.1-1.3 s | a failure, or 10 s, reads the page the ordinary way |
+| a site's API | Stack Exchange (the question, its answers by votes, every comment), npm (the version and its README), Hacker News (the item and its whole tree of comments), PubMed (citation, authors, abstract by section, identifiers, MeSH terms); X's posts, the thread around one and the replies to it through fxtwitter, a public reader | free, 0.1-1.3 s; a long thread up to 20 s | a failure, or 10 s with nothing come, reads the page the ordinary way |
 | Wayback | the page as the archive saved it | free | a page never archived |
 
 The public readers, fxtwitter and the archive are asked only with `--allow-external` (or `--force-external`), never
@@ -41,7 +41,8 @@ A `curl_cffi` older than 0.15 is passed over, for its request could hold the rea
 The readers form one chain: Firecrawl, Jina, Exa, Tavily, defuddle.md. A reader that needs a key and has none is
 skipped, so without keys it is Jina, then defuddle.md.
 
-- The first answer with real text ends the chain. A wall, a text under 300 characters and 40 words, the service's
+- The first answer with real text ends the chain. A wall, the site's sign-in page (given only where no reader had
+  more), a text under 300 characters and 40 words, the addresses of its pictures and links not counted, the service's
   own error (402, 429) or no answer in 12 s moves on; a 404 or 410 the reader saw ends it, since every reader would
   see it.
 - A paid reader that reached the page and met its wall (or saw a 401, 403, 407, 419, 429 or 451) ends the paid
@@ -57,7 +58,8 @@ skipped, so without keys it is Jina, then defuddle.md.
   Vivaldi, Opera, Yandex or a Chromium. `READ_PAGE_CHROME`, the path of a browser's program, is tried before them.
   Firefox and Safari are not used. One browser a read; another only when the first fails to start.
 - **When**: for a `#/` route, `--screenshots` and `--alternate`; for a page whose HTTP text is a script's shell or a
-  wall, or an app page that ships its data to its scripts with only a teaser in the text. Not for a 404, a 410 or a
+  wall, or an app page that ships its data to its scripts with only a teaser in the text; for the next pages of a site
+  that only the browser got past a check. At a wall it is tried before any public reader. Not for a 404, a 410 or a
   5xx, which the browser would get too, unless that answer is a wall's challenge. The server's text stands where the
   browser's has no more words, or is a wall the server's was not.
 - **Nothing of the user's**: every launch is headless, in a fresh context, with no user profile. The skill never drives
@@ -78,7 +80,8 @@ is 2.
 - The page is scrolled screen by screen. Its header bar shows on the first screen alone, its other fixed bars on none.
   The last screen stops where the page ends, never repeating what the screen before showed.
 - `signals.screens` says how many screens came; `signals.screens_needed` how many the page has when that is more (`N`
-  was smaller, or the read's deadline ended the loop with what was taken). A step that fails ends the loop, and
+  was smaller, or the read's deadline ended the loop with what was taken): the `files:` row says it then,
+  `shots/ 1 - 2 of the page's 9 screens`. A step that fails ends the loop, and
   `signals.screenshots_failed`, with a `screenshots:` line in the header, names the step and what it said
   (`screen 2, capturing: TimeoutError: ...`).
 - A PDF gives the same 1280x1568 pictures of two screens, through PyMuPDF; DOCX, XLSX, PPTX and EPUB have no pages,
@@ -94,10 +97,10 @@ else the machine's own command.
 
 | Engine | Adds |
 |---|---|
-| `curl_cffi` | a browser's TLS fingerprint (npm, Medium, Reddit), better charset handling |
+| `curl_cffi` | a browser's TLS fingerprint (npm, Medium), better charset handling |
 | `defuddle` (Node) | the best main-content extraction (1.5-3x more text on docs sites) |
 | `trafilatura`, `readability-lxml`, `html2text` | extraction in Python, and `page.md` |
-| `pymupdf`, `pymupdf4llm`, the office readers | PDF and its tables (the layout model, [documents.md](documents.md)), office documents, a plain ZIP; EPUB, ODT, ODS, ODP and RTF need nothing (the skill's own readers) |
+| `pymupdf`, `pymupdf4llm` | PDF and its tables (the layout model, [documents.md](documents.md)); DOCX, XLSX, PPTX, EPUB, ODT, ODS, ODP, RTF and a plain ZIP need nothing (the skill's own readers) |
 | `yt-dlp` | video transcripts |
 | Playwright and its `chromium-headless-shell` | JavaScript rendering (a Patchright you already have is used in its place); without it, a Chrome on the machine still renders a page for its text |
 | `pillow` | MCP `inline_images`: GIF, WebP, AVIF and BMP as PNG, pictures over 1 568 px scaled (PyMuPDF does SVG); screenshots glued two to a picture |

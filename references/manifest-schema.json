@@ -309,12 +309,25 @@
         },
         "redirect_root": {
           "type": "string",
-          "description": "a deep address the redirects took to the site's home page, this address: the page asked for may be gone"
+          "description": "a deep address the redirects took to the site's home page, this address, and the text is that page's: the page asked for may be gone (where the archive had a copy of it, `archive` is there in place of this)"
         },
         "copy_of_asked": {
           "type": "string",
           "enum": ["reader", "archive", "browser"],
           "description": "the server's redirects ended on another page (url.final), and the text is no answer from there but this tier's copy of the address asked - a reader's, the archive's, or the browser's page where the browser names no document it came from (Chrome's --dump-dom, a page that moved while its DOM was taken): the url: line says so, and the copy is not saved under url.final (a browser's text never is)"
+        },
+        "other_form": {
+          "type": "string",
+          "description": "the site refused the address asked or did not find it, and gave the page under this one, a slash more or less at its end: the text and url.final are that page's"
+        },
+        "comments": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "a discussion's page counts more comments than the text holds, and the rest did not come: `counted` is the page's own number, `held` about how many of the comments it marks are in the text. The advice says both",
+          "properties": {
+            "counted": {"type": "integer"},
+            "held": {"type": "integer"}
+          }
         },
         "browser_step": {
           "type": "string",
@@ -363,7 +376,7 @@
         },
         "partial": {
           "type": "boolean",
-          "description": "the transfer was cut (a timeout or a broken connection): the text may stop early"
+          "description": "the transfer was cut (a timeout or a broken connection): the text may stop early; or a part of a discussion did not come, and the text says how much did"
         },
         "render_error": {
           "type": "string",

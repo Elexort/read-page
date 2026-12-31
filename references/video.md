@@ -9,6 +9,7 @@ and how the answer names it, and what a video with no transcript answers. Docume
 | Address | What is read | The answer |
 |---|---|---|
 | a video's own page on YouTube (watch, shorts, live, embed, youtu.be), TikTok, Vimeo, VK, RuTube, Dailymotion, Twitch (videos, clips), OK.ru | its subtitles, through yt-dlp | the transcript; [below](#the-transcript) |
+| a page whose own data hold the transcript of its video or recording (a TED talk's: schema.org's `transcript` in its JSON-LD) | the page, and that transcript | the page's text with a section `## The transcript, from the page's own data`, without times: after what the video is about on the video's own page, at the end on any other; `transcript:page` in `chain.tried` |
 | a page with an embedded player, any other page of those sites (`vimeo.com/about`) | the page | the page's text, not the video's: the player's iframe is not followed |
 | a video file (a `.mp4` address, `Content-Type: video/*`) | nothing | `media_only`: the file is saved; no text, no transcription |
 | an audio file | nothing | `media_only`: the file is saved; no text |

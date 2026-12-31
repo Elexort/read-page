@@ -6,8 +6,8 @@ usage: python -X utf8 readpage.py URL [--allow-external] [--force-external] [--a
                                    [--refresh] [--file content.md|page.md]
                                    [--from N] [--chars C] [--json] [--caps]
 
-Prints the answer (a header, then the text: whole when it fits the output budget - 7 900 characters,
-or C with --chars C -, else an outline, the first block and the line to go on from with --from); --json prints the manifest
+Prints the answer (a header, then the text: whole when it fits what the calling program passes on - callers.py -, or C
+characters with --chars C, else an outline, the first block and the line to go on from with --from); --json prints the manifest
 instead. Writes content.md, page.md, the raw response and manifest.json into the working
 folder (the per-URL cache entry). Never returns a partial page
 silently: it reports which engine produced the text, whether it may be only a fragment of the
@@ -38,7 +38,6 @@ import base64                                                       # noqa: E402
 import collections                                                  # noqa: E402
 import contextlib                                                   # noqa: E402
 import hashlib                                                      # noqa: E402
-import io                                                           # noqa: E402
 import ipaddress                                                    # noqa: E402
 import json                                                         # noqa: E402
 import math                                                         # noqa: E402
@@ -106,6 +105,7 @@ import ownenv                                                       # noqa: E402
 import answer                                                       # noqa: E402
 import blockrule                                                    # noqa: E402
 import budget                                                       # noqa: E402
+import callers                                                      # noqa: E402
 import ddworker                                                     # noqa: E402
 import debuglog                                                     # noqa: E402
 import docreaders                                                   # noqa: E402
@@ -127,7 +127,7 @@ from engines import (crude_text, html2text_full, readability_text,  # noqa: E402
                      trafilatura_text, visible_len, visible_text)
 
 SCHEMA = 1
-VERSION = "0.5.5"
+VERSION = "0.6.0"
 BUILD = 12         # bump only when new code would read an old folder wrong (a new signal or flag does not need it):
                    # it orphans every saved page
 CACHE_TTL = 900                    # a page answer is fresh for 15 minutes
@@ -314,7 +314,9 @@ NOTFOUND_MARKERS = ("page not found", "not found", "404", "does not exist", "no 
                     # 29 words (2026-11-29). English only, the one seen, and a marker: a short thread
                     # whose first lines say a reply was removed by its author is a page. Of 1 955 saved reads of the
                     # bench, the corpora and the stress rounds only the Nexus page says one
-                    "removed by its author", "removed by the author", "deleted by its author", "deleted by the author")
+                    "removed by its author", "removed by the author", "deleted by its author", "deleted by the author",
+                    # Instagram's notice of a post that is gone; a marker, for a help article on broken links says it too
+                    "post isn't available", "link may be broken", "link you followed may be broken")
 SOFT_404_WORDS = 40
 SOFT_404_TITLE_WORDS = 200
 NOTFOUND_PHRASES = (
@@ -370,9 +372,15 @@ NOTFOUND_PHRASES = (
 
 # Walls. First what a server says without words: a header, a challenge in the markup.
 WALL_HEADERS = (("cf-mitigated", "challenge"), ("x-vercel-mitigated", ""), ("x-amzn-waf-action", ""))
-WALL_MARKUP = ("/cdn-cgi/challenge-platform/", "cf_chl_opt", "id=\"challenge-form\"", "id='challenge-form'",
-               "captcha-delivery.com", "px-captcha", "_incapsula_resource", "awswaf", "aws-waf-token",
-               "anubis_challenge", "within.website/x/cmd/anubis")
+# Of a guard's scripts only its check's own are a sign. Cloudflare (under `scripts/`), AWS WAF (its SDK, and what its
+# documentation has a site write itself) and Imperva (SWJIYLWA) put another on every page of a site: by it short pages of
+# huggingface.co read `blocked`, and so did the "not found" pages of six sites, which the archive was then not asked for
+# (2026-12-30). That one says something only beside a refusal's code. settle.PROBE knows Cloudflare's two apart as well.
+WALL_MARKUP = re.compile(
+    r"/cdn-cgi/challenge-platform/(?!(?:h/\w+/)?scripts/)|cf_chl_opt|id=[\"']challenge-form[\"']|captcha-delivery\.com|px-captcha|"
+    r"_incapsula_resource\?(?!swjiylwa=)|gokuprops|\.(?:token|captcha)\.awswaf\.com|"
+    r"awswafintegration\.(?:savereferrer|checkforcerefresh)|anubis_challenge|within\.website/x/cmd/anubis")
+WALL_GUARD = re.compile(r"/cdn-cgi/challenge-platform/|_incapsula_resource|awswaf")
 # Then the words, in about twenty languages, translated once here and never at read time. A strong
 # phrase counts in the title, the first heading or the first lines of a short page; a weak one
 # ("just a moment") only when it is all the title says, or on a page of a few words. Prose that
@@ -382,10 +390,13 @@ WALL_STRONG = (
     # en
     "verify you are human", "verifying you are human", "verify that you are human", "verify you're human",
     "please verify you are a human", "checking your browser", "checking if the site connection is secure",
-    "you have been blocked", "why have i been blocked", "access denied", "access to this page has been denied",
+    "prove your humanity", "prove you are human", "prove you're human", "confirm you are human", "confirm you're human",
+    "you have been blocked", "you've been blocked", "why have i been blocked", "access denied",
+    "access to this page has been denied",
     "attention required", "making sure you're not a bot", "making sure you are not a bot", "are you a robot",
     "bot check",          # TechPowerUp's "Automated bot check in progress" (2026-11-29); no other saved read says it
-    "unusual traffic", "too many requests", "request blocked", "performing security verification",
+    "unusual traffic", "unusual activity from your network", "unusual activity from your computer", "too many requests",
+    "request blocked", "performing security verification",
     "ddos protection", "client challenge", "enable javascript and cookies to continue", "human verification",
     "pardon our interruption", "press & hold", "cf-browser-verification", "unable to access",
     # ru, uk
@@ -573,17 +584,59 @@ def reader_says_gone(ext, notices, mark):
     return ""
 
 
+_COUNTED = []            # [(a long text, its words)], the last three
+
+
+def split_words(text):
+    """len(text.split()), remembered for a long text: one read asks ten times for the words of what is mostly one text, and
+    each time took a second and a gigabyte on a workbook of 128 MB."""
+    if len(text) < 1 << 20:
+        return len(text.split())
+    for t, n in list(_COUNTED):
+        if t is text:
+            return n
+    n = len(text.split())
+    _COUNTED[:] = [(text, n)] + _COUNTED[:2]
+    return n
+
+
 def words_of(text):
     """Words, with Chinese and Japanese counted by character: they put no spaces between words,
     and a 2 000-character article must not look like a page of 40 words."""
     t = text or ""
     cjk = len(_CJK.findall(t))
-    return len(_CJK.sub(" ", t).split()) + cjk
+    return split_words(_CJK.sub(" ", t) if cjk else t) + cjk
 
 
 def _bare(s, phrase):
     """The title (or heading) says the phrase and nothing else: "Just a moment...", "Один момент…"."""
     return re.sub(r"^[\W_]+|[\W_]+$", "", s or "") == phrase
+
+
+_CAPTCHA_BOX = re.compile(r"(?<![\w-])(?:g-recaptcha|h-captcha|cf-turnstile|smart-captcha)(?![\w-])")
+_FIELD = re.compile(r"<(input|textarea|select)\b")
+_NO_FIELD = re.compile(r"\btype\s*=\s*[\"']?(?:hidden|submit|button|image|reset)\b")
+CAPTCHA_FORM = 20000                   # characters of a form looked at around its captcha
+CAPTCHA_WORDS = 100
+
+
+def captcha_form(html):
+    """Whether a form of the page asks for a captcha and for nothing a person fills in: a gate, whatever language its
+    words are in (Reddit's "Prove your humanity", HTTP 200, read `ok`). A sign-up's or a comment's form has its fields."""
+    low = (html or "").lower()
+    for m in _CAPTCHA_BOX.finditer(low):
+        a = low.rfind("<form", max(0, m.start() - CAPTCHA_FORM), m.start())
+        if a < 0 or low.find("</form", a, m.start()) >= 0:
+            continue
+        b = low.find("</form", m.end(), m.end() + CAPTCHA_FORM)
+        inner = low[a:b if b >= 0 else m.end() + CAPTCHA_FORM]
+        fields = (inner[f.start():f.start() + 400].split(">", 1)[0] for f in _FIELD.finditer(inner))
+        if all(_NO_FIELD.search(x) for x in fields):
+            return True
+    return False
+
+
+CHALLENGE_WORDS = "a challenge page: "           # wall_signal's reason where nothing but words tells it
 
 
 def wall_signal(headers, html, title, heading, text, words, code=0):
@@ -598,9 +651,14 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
             return "the server marks it as a challenge (%s: %s)" % (name, h[name][:40])
     low = (html or "")[:30000].lower()
     if words < 300:
-        for mark in WALL_MARKUP:
-            if mark in low:
-                return "a challenge in the page markup (%s)" % mark.strip("/\"'=")
+        mark = WALL_MARKUP.search(low)
+        if mark:
+            return "a challenge in the page markup (%s)" % mark.group(0).strip("/\"'=?.")
+        mark = WALL_GUARD.search(low) if code_status(code) == "blocked" else None
+        if mark:
+            return "HTTP %s, and a guard's script in the page markup (%s)" % (code, mark.group(0).strip("/"))
+    if words < CAPTCHA_WORDS and captcha_form(html):
+        return "a challenge: a form that asks for a captcha and nothing else"
     t, hd = fold(title), fold(heading)
     first, body = fold((text or "")[:200]), fold((text or "")[:2000])
 
@@ -612,16 +670,16 @@ def wall_signal(headers, html, title, heading, text, words, code=0):
         # page of docs may open with "an access denied page..."); anywhere under 40
         if ((words < 300 and (p in t or p in hd)) or (words < 100 and p in first)
                 or (words < 40 and p in body)):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     few = words < WALL_COOKIES_WORDS or (words < WALL_COOKIES_PLAIN and not _SECTION.search(low))
     for p in _WALL_COOKIES:
         if (few and (p in t or p in hd or p in first)) or (words < 40 and p in body):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     if 500 <= (code or 0) < 600:
         return ""
     for p in _WALL_WEAK:
         if (words < 300 and (_bare(t, p) or _bare(hd, p))) or (words < 40 and p in body):
-            return "a challenge page: %s" % said(p)
+            return CHALLENGE_WORDS + said(p)
     return ""
 
 
@@ -678,12 +736,24 @@ def write_text(path, text):
         fh.write(text)
 
 
-def write_view(path, text):
+def write_view(path, text, exact=False):
     """content.md and page.md: no line longer than a reader shows, so "from line N" works, and no
     data: payload (a megabyte of base64 is a picture, not text: its type, size and hash stay), and no line of the
     page's that imitates the answer's frame: an empty line in its place (answer.blank_frame_lines) -
-    looked for once the long lines are cut, since a cut can start a line with one."""
-    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text))))
+    looked for once the long lines are cut, since a cut can start a line with one. `exact`: is_data()."""
+    write_text(path, answer.blank_frame_lines(answer.split_long_lines(short_data_uris(text), exact)))
+
+
+PROSE_FILES = ("", ".txt", ".text", ".md", ".markdown", ".mdx", ".rst", ".adoc", ".org", ".tex")
+
+
+def is_data(engine, address):
+    """Whether a text that was taken as it came is data or code, where a line break is not a space: anything but Markdown
+    and a plain text whose address does not name another kind of file (GitHub sends every raw file as text/plain)."""
+    kind = (engine or "")[len("server:"):] if (engine or "").startswith("server:") else ""
+    if kind != "plain":
+        return bool(kind) and "markdown" not in kind
+    return os.path.splitext(urllib.parse.urlsplit(address or "").path)[1].lower() not in PROSE_FILES
 
 
 def replace_file(src, dst, tries=40):
@@ -1369,9 +1439,9 @@ def setup_rows(c):
     tess = bool(cli.get("tesseract") or libs.get("tesserocr"))
     fix = ownenv.fix
     if not brs:
-        bfix = "%s, then pip install patchright" % os_install("chromium")
+        bfix = "%s, then pip install playwright" % os_install("chromium")
     elif not driver:
-        bfix = "pip install patchright"          # a Chromium is already on the machine
+        bfix = "pip install playwright"          # a Chromium is already on the machine
     else:
         bfix = ""
     extractors = bool(cli.get("defuddle") or libs.get("trafilatura") or libs.get("readability"))
@@ -1382,7 +1452,7 @@ def setup_rows(c):
         ("curl_cffi", bool(libs.get("curl_cffi")), fix("curl_cffi", "pip install -U curl_cffi" if old else
                                                        "pip install curl_cffi"),
          ("%s is passed over: before 0.15 its request can hang a read (0.15 needs Python 3.10); " % old if old else "")
-         + "passes TLS walls (npm, Medium, Reddit); about 3x faster"),
+         + "passes TLS walls (npm, Medium); about 3x faster"),
         ("defuddle", bool(cli.get("defuddle")), fix("defuddle", "npm install -g defuddle"),
          "best text on docs pages; keeps picture positions"),
         ("trafilatura", bool(libs.get("trafilatura")), fix("trafilatura", "pip install trafilatura"),
@@ -1893,12 +1963,12 @@ _COOKIE_STATS = {"sent": 0, "stored": 0}       # per run, reported as signals.co
 # "browser") a page so asked was no wall; "anew": by which it was asked so at all.
 # A wall's own cookies are not a session: they are neither kept nor blamed (drop_wall_cookies).
 _COOKIE_RUN = {"old": {}, "sent": set(), "set": {}, "under": {}, "alone": False, "opened": set(),
-               "anew": set()}
+               "anew": set(), "drawn": set()}
 _COOKIE_LOCK = threading.RLock()
 
 
 def _cookie_run_reset():
-    for k in ("old", "sent", "set", "under", "opened", "anew"):
+    for k in ("old", "sent", "set", "under", "opened", "anew", "drawn"):
         _COOKIE_RUN[k].clear()
     _COOKIE_RUN["alone"] = False
 
@@ -1973,6 +2043,8 @@ def _jar_read(host):
             out[str(name)] = {"v": str(v.get("v", "")), "d": str(v.get("d") or ""),
                               "e": int(v.get("e") or 0), "p": str(v.get("p") or "/"),
                               "s": bool(v.get("s")), "h": host}
+            if v.get("b"):
+                out[str(name)]["b"] = True       # the note of note_drawn_site()
         else:                                    # 0.4.1 and older: a flat name -> value map
             out[str(name)] = {"v": str(v), "d": "", "e": 0, "p": "/", "s": False, "h": host}
     return out
@@ -2058,7 +2130,10 @@ def save_cookies(url, jar, set_from=None):
             if not e.get("v") or (e.get("e") and e["e"] < now()):
                 disk.pop(name, None)
             else:
-                disk[name] = e
+                # the note of note_drawn_site(): a new value carries on what the old one said - unless the site is being
+                # asked without the old ones -, and a browser may still be closing when the read has its answer
+                noted = (disk.get(name) or {}).get("b") and not _COOKIE_RUN["alone"] or host in _COOKIE_RUN["drawn"]
+                disk[name] = dict(e, b=True) if noted else e
         live = {k: e for k, e in disk.items() if not (e["e"] and e["e"] < now())}
         _jar_write(host, live)
         # counted here, under the lock: a read of the jar outside it made another writer's
@@ -2138,6 +2213,33 @@ def settle_session(means, walled=False):
             except Exception as _dbg_e:                                     # noqa: BLE001
                 debuglog.exc("cookies: old ones dropped", _dbg_e)
         _COOKIE_RUN["sent"].clear()
+
+
+def note_drawn_site(*urls):
+    """The page HTTP met a wall at came as the browser's text: the cookies this read leaves will let the site's next page
+    in by HTTP, without what its scripts draw. So the cookies themselves say it (`b` of a jar's entry), and that page goes
+    to the browser too (drawn_site): the note reaches the hosts they reach, and goes when they go - by age, by the site, by
+    settle_session(). Only in a jar this read has written: writing another would lengthen its life."""
+    for host in {host_of(u) for u in urls if u}:
+        _COOKIE_RUN["drawn"].add(host)
+        for h in _host_chain(host):
+            if not _COOKIE_RUN["set"].get(h):
+                continue
+            try:
+                with file_lock(os.path.join(host_dir(h), "cookies.lock"), seconds=10.0):
+                    disk = _jar_read(h)
+                    _jar_keep(h, disk, {k: dict(e, b=True) if _goes_to(host, e) else e for k, e in disk.items()})
+            except Exception as _dbg_e:                                     # noqa: BLE001
+                debuglog.exc("cookies: a drawn site noted", _dbg_e)
+
+
+def drawn_site(url, f, c):
+    """Whether the site's last page came only as its browser's text (note_drawn_site) and the browser here can read this one
+    with the same cookies. `f`: the server's answer, a page. Chrome's --dump-dom takes no cookie along: not without a driver."""
+    if not browser_driver(c) or not c.get("browsers") or "browser" in SKIP or f.get("tls") or f.get("partial") \
+            or (f.get("status") or 0) >= 400:
+        return False
+    return any(e.get("b") for u in {url, f.get("final") or url} for e in cookies_for_url(u).values())
 
 
 def cookie_header(jar):
@@ -2542,7 +2644,8 @@ def cffi_roots():
     """(the file of authorities to give curl_cffi, None for its own choice; done(), which removes what was made).
     A list named by REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE is taken alone, as requests and curl take it; one that
     SSL_CERT_FILE names stands for curl_cffi's own. A variable that names no file is passed over: curl_cffi would take
-    it, and check nothing (curl's error 77). On Windows a list is made for each request:
+    it, and check nothing (curl's error 77). A list whose path is not UTF-8 (a POSIX locale of another code set) is given
+    by lib_paths(): curl_cffi takes a path as UTF-8. On Windows a list is made for each request:
     - curl_cffi does not look at the machine's authorities there, where a company's proxy or an antivirus that opens TLS
       has its root, and where curl.exe, urllib and the browser look: they are added. Not by libcurl's
       CURLSSLOPT_NATIVE_CA: Windows then asks the addresses that a stranger's certificate names, outside the read's
@@ -2558,6 +2661,9 @@ def cffi_roots():
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("http: curl_cffi's list", e)
         return None, lambda: None
+    if not ownenv.utf8_clean(own):
+        given, _outs, done = lib_paths([own])
+        return given[0], done
     as_is = (own if names != files else None), lambda: None
     root = ascii_stage_root() if os.name == "nt" else ""
     if not root or alone and own.isascii():
@@ -2985,14 +3091,15 @@ def http_deadline(download):
     return fuse if end is None else min(fuse, end)
 
 
-def fetch_http(url, download=False, workdir=None, validators=None, once=False):
+def fetch_http(url, download=False, workdir=None, validators=None, once=False, most=0.0):
     """One URL, one step: every attempt, fingerprint, fallback and the https upgrade share
     the time http_deadline() gives; what arrived by then is kept as partial. --download has no
-    bound. `once`: one request alone, which leaves the browser its time (ANEW_LEAVES)."""
+    bound. `once`: one request alone, which leaves the browser its time (ANEW_LEAVES), and takes no more than `most`
+    seconds, where that is given."""
     t0 = now()
     deadline = http_deadline(download)
     if once and deadline is not None:
-        deadline = min(deadline, now() + budget.left(browser_reserve()) - ANEW_LEAVES)
+        deadline = min(deadline, now() + budget.left(browser_reserve()) - ANEW_LEAVES, now() + (most or HTTP_STEP_SECONDS))
     out = (_fetch_once(url, download, workdir, deadline=deadline, once=True) if once
            else _fetch_http(url, download, workdir, validators, deadline))
     cut = out.get("cut") or ""
@@ -3067,6 +3174,69 @@ def _shut_answer(url, f):
     body = body_bytes(f, 1000000)
     html = smart_decode(body, f.get("ct"))[0] if looks_html(body) else ""
     return shut_out(url, f.get("final"), f["status"], f.get("headers"), html)
+
+
+OTHER_FORM_BYTES = 100000      # a wall of code 200 is looked for in a page of no more bytes: PyPI's has 3 KB
+OTHER_FORM_WORDS = 40          # ... and a page of fewer words is none that was read whole
+OTHER_FORM_SECONDS = 5.0       # those that opened took 1 s at most; the browser and the readers have the rest
+
+
+def other_form(url, f):
+    """The address of a page that did not open, in the form that may: with a slash at its end where the site answered
+    with a wall, without the one it has where it answered 404 or 410; "" where neither is worth a request.
+
+    Measured on 2026-12-31. A slash too many is a 404 on 48 of 270 hosts (all of Wikimedia's wikis, spiegel.de, GitHub's
+    pages), a slash too few on 1 of 81. pypi.org/project/NAME is a check for robots at every project and reads whole with
+    its slash; none of 205 other walled addresses opens by one. The two ways left out gained nothing: a slash added
+    after a 404 opened none of 85, one taken away at a wall none of 65."""
+    p = urllib.parse.urlsplit(url)
+    if p.scheme not in ("http", "https") or re.search(r"\.\w{1,6}/?$", p.path) or re.match(r"!?/", p.fragment):
+        return ""
+    if f["status"] in (404, 410):
+        path = p.path[:-1] if p.path.endswith("/") and not p.path.endswith("//") else ""
+        return urllib.parse.urlunsplit((p.scheme, p.netloc, path, p.query, p.fragment)) if path else ""
+    if p.path.endswith("/") or not p.path or f["status"] not in (200, 403) or not wall_answer(f, OTHER_FORM_BYTES):
+        return ""
+    if urllib.parse.urlsplit(f.get("final") or url).path == p.path + "/":
+        return ""                                    # the site had put the slash itself, and that is what refused
+    return urllib.parse.urlunsplit((p.scheme, p.netloc, p.path + "/", p.query, p.fragment))
+
+
+def _same_path(url, final):
+    """Whether `final` is still the page `url` names: its path ends with the parts of that one, by their letters and
+    digits. PyPI sends /project/flask/ on to /project/Flask/, another site to /en/...; a list or a section's front page is
+    another page, and so is one that lost the query."""
+    asked, came = (urllib.parse.urlsplit(x) for x in (url, final))
+    parts, there = ([p for p in ("".join(re.findall(r"[^\W_]+", fold(x))) for x in urllib.parse.unquote(u.path).split("/")) if p]
+                    for u in (asked, came))
+    return bool(parts) and there[-len(parts):] == parts and bool(came.query or not asked.query)
+
+
+def fetch_other_form(url, f, workdir=None):
+    """(the answer to the address's other form, that address) where it is the page read whole, else (None, ""): one
+    request more (other_form), before the browser and before anyone else is asked. Not a wall, a sign-in, a "not found",
+    the site's home page or a few words, nor a page of the title that the refusal had. Bounded under --download too, which
+    knows no bound of its own."""
+    there = other_form(url, f)
+    if not there or f.get("tls") or budget.left(browser_reserve()) < ANEW_LEAVES + 2:
+        return None, ""
+    got = fetch_http(there, False, workdir, once=True, most=OTHER_FORM_SECONDS)
+    why = "HTTP %s" % (got.get("status") or "none") if not 200 <= (got.get("status") or 0) < 300 else (
+        "cut or unverified" if got.get("partial") or got.get("tls") or got.get("too_large") else "")
+    if not why:
+        html = smart_decode(body_bytes(got), got.get("ct"))[0] if looks_html(got.get("head") or body_bytes(got, 512)) else ""
+        text, title, head = visible_text(html), title_of(html), first_heading(html)
+        was = title_of(smart_decode(body_bytes(f, OTHER_FORM_BYTES), f.get("ct"))[0]) if html else ""
+        why = ("no page" if not html else "a few words" if words_of(text) < OTHER_FORM_WORDS else
+               "the same title" if title and fold(title) == fold(was) else
+               "another page" if not _same_path(there, got["final"]) or lands_on_root(there, got["final"]) else
+               soft_404_marker(title, head, text, words_of(text))
+               or shut_out(there, got["final"], got["status"], got.get("headers"), html))
+    trace("other.form", url=there, take=not why, why=str(why)[:120])
+    drop = got if why else f
+    if drop.get("path") and os.path.exists(drop["path"]):
+        os.unlink(drop["path"])
+    return (None, "") if why else (got, there)
 
 
 def _fetch_http(url, download, workdir, validators, deadline):
@@ -4062,6 +4232,18 @@ def _ld_objects(node, acc):
             _ld_objects(v, acc)
 
 
+def _ld_text(v, depth=0):
+    """The words of a JSON-LD value, "" when it has none: a page writes a string, a list or an object wherever
+    schema.org asks for one of them (NPR: a list in a list for the author). Of a list, the first that has words."""
+    if isinstance(v, str):
+        return v.strip()
+    if isinstance(v, dict):
+        v = [v.get("name"), v.get("@value")]
+    if isinstance(v, list) and depth < 4:
+        return next(filter(None, (_ld_text(x, depth + 1) for x in v[:20])), "")
+    return ""
+
+
 def page_meta(html, url):
     """Who/what/when, straight from the page, so a citation does not need a second request."""
     out = {"title": "", "description": "", "canonical": "", "author": "",
@@ -4103,16 +4285,9 @@ def page_meta(html, url):
             except Exception:                                 # noqa: BLE001
                 continue
         for it in acc:
-            a = it.get("author")
-            if isinstance(a, list) and a:
-                a = a[0]
-            if isinstance(a, dict):
-                a = a.get("name")
-            out["title"] = out["title"] or clean(it.get("headline") or it.get("name") or "")
-            out["author"] = out["author"] or clean(a or "")
-            out["published"] = out["published"] or clean(it.get("datePublished")
-                                                          or it.get("dateModified") or "")
-            out["description"] = out["description"] or clean(it.get("description") or "")
+            for key, names in (("title", ("headline", "name")), ("author", ("author",)),
+                               ("published", ("datePublished", "dateModified")), ("description", ("description",))):
+                out[key] = out[key] or clean(next(filter(None, (_ld_text(it.get(n)) for n in names)), ""))
     if not out["canonical"]:
         out["canonical"] = url
     return dict((k, v) for k, v in out.items() if v)
@@ -4663,13 +4838,35 @@ def loading_stub(text):
 
 def lands_on_root(asked, final):
     """A deep address that a redirect took to the home page of a site: the page asked for may be gone (groq.com/pricing
-    went to groq.com/). The home page by another name (/index.html, /home, /en/) is no such case. On 292 addresses of
-    the bench, the corpus and the campaign none did (30 redirected: moved pages, sign-ins, a locale)."""
+    went to groq.com/) or have moved (home_instead() tells more). The home page by another name (/index.html, /home,
+    /us/en/, docs.foo.com/docs) is no such case. On 292 addresses of the bench, the corpus
+    and the campaign none did (30 redirected: moved pages, sign-ins, a locale)."""
     a, b = urllib.parse.urlsplit(asked or ""), urllib.parse.urlsplit(final or "")
     if not b.netloc or (b.path or "/") != "/" or b.query:
         return False
     path = (a.path or "/").rstrip("/")
-    return bool(path) and not re.match(r"(?i)^/((index|default|home|start|main)(\.\w+)?|[a-z]{2}([-_][a-z]{2})?)$", path)
+    if not path or re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2,4})?){0,2}(/(index|default|home|start|main|welcome|web)(/index)?(\.\w+)?)?$",
+                            path):
+        return False
+    # the page asked for that has a host of its own is no page gone: youtube.com/about goes to about.youtube
+    name = re.sub(r"[\W_]+", "", urllib.parse.unquote(path.rsplit("/", 1)[-1]).lower())
+    was, now_ = ([re.sub(r"[\W_]+", "", h) for h in x.netloc.lower().split(":")[0].split(".")] for x in (a, b))
+    alone = re.match(r"(?i)^(/[a-z]{2}([-_][a-z]{2})?)?/[^/]+$", path)
+    return not (len(name) > 2 and name in now_ and (alone or name not in was))
+
+
+def root_route(url):
+    """An address of a site's root that names a page by its fragment (`/#/docs/intro`): the browser draws that page,
+    the server's own answer is the home page."""
+    return bool(re.match(r"!?/.", urllib.parse.urlsplit(url or "").fragment))
+
+
+def home_instead(asked, final):
+    """A page that is gone: its own site answers with its home page in its place, so the archive's copy may take the home
+    page's place. At another host the redirect may be a move (developers.google.com/protocol-buffers went to
+    protobuf.dev, a short link goes anywhere): the live text stays, and the advice says what happened."""
+    return lands_on_root(asked, final) and not root_route(final) and (_bare_host(urllib.parse.urlsplit(asked).netloc)
+                                            == _bare_host(urllib.parse.urlsplit(final).netloc))
 
 
 # a consent gate's host or path: myprivacy.dpgmedia.nl/consent, consent.example.com, /privacy-gate/, /cookiewall
@@ -4706,6 +4903,15 @@ def consent_gate(asked, final):
         return ""
     return ("a consent page: the address redirected to %s%s, which shows the page once a choice is made there, and this "
             "skill makes none" % (b.netloc, b.path))
+
+
+def same_gate(was, now_html):
+    """Whether a page is the consent page `was` (both HTML), for a browser that does not say where it landed: it has its
+    title, or most of its different words where these are enough to tell (a script may have changed the title)."""
+    title = title_of(was)
+    words = set(re.findall(r"\w{3,}", visible_text(was).lower()))
+    held = words & set(re.findall(r"\w{3,}", visible_text(now_html).lower()))
+    return bool(title and title == title_of(now_html)) or (len(words) >= 8 and len(held) >= 0.7 * len(words))
 
 
 THIN_APP_STATE = 40000
@@ -4799,18 +5005,132 @@ def guard_requests(ctx, url, text_only=False):
 
 
 ANEW_AFTER = 5.0               # a wall in a browser that carries an earlier read's cookies: left after so many seconds
+GATE_LEFT = "a consent page"    # why a page was left, in `browser_waited`
 ANEW_SECONDS = 6.0             # ... and looked at once more without them when the step has so many left
 WALL_LOAD_SECONDS = 10.0       # a page HTTP met as a wall: at most this long to DOMContentLoaded
+CHALLENGE_SECONDS = 8.0        # a challenge's page has quiet seconds while it works: left no sooner than this after its load
+READERS_TURN_TAILS = 2.4       # what the browser leaves at a wall for the public readers after it: 14 s, one reader's 12 and a bit
+WALL_BROWSER_LEAST = 10.0      # with less than this for the browser beside that, the readers do not wait for it
 
 
-def render(url, c, shots=0, shot_dir="", wall=False):
+def browser_driver(c):
+    """The library that starts the browser ("" for none: Chrome's own --dump-dom). A Patchright the user has goes first."""
+    libs = c.get("libs") or {}
+    if "playwright" in SKIP:
+        return ""
+    return "patchright" if libs.get("patchright") else "playwright" if libs.get("playwright") else ""
+
+
+# A browser's start that failed for a reason of its own, and not because the machine refused it its sandbox
+NOT_SANDBOX = re.compile(r"shared librar|Executable doesn't exist|\b(?:ENOENT|EACCES|EPERM|ENOEXEC)\b|spawn UNKNOWN|"
+                         r"Timeout \d+ ?ms exceeded")
+
+
+def no_sandbox_here():
+    """Chromium refuses to start sandboxed as root on Linux: known without a try, which a container's every read would pay."""
+    return sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0
+
+
+def sandbox_refused(e):
+    """Whether a browser that did not start may be started without its sandbox: any that ended at its start, but for a
+    cause that is plainly another. Few of the refusals say so: under no-new-privileges, with a setuid helper that may not
+    work, or under a low integrity token on Windows the browser just ends. Asked only before an address was opened: a page
+    could end its own process on purpose, to be opened anew with the rights of the user."""
+    return not NOT_SANDBOX.search(str(e))
+
+
+PROCESS_DIED = re.compile(r"crashed|has been closed|Connection closed")
+HEADLESS_NAME = re.compile(r"HeadlessChrome/(\d+)[\d.]*")
+OWN_NAME_PAGE = "https://own-name.invalid/"      # answered by us, never asked: the client hints are told to a secure page alone
+OWN_NAME = """async () => { const d = navigator.userAgentData;
+  return d ? await d.getHighEntropyValues(['architecture', 'bitness', 'formFactors', 'fullVersionList', 'model',
+    'platformVersion', 'uaFullVersion', 'wow64']) : null; }"""
+
+
+def usual_name(ua):
+    """The browser's own User-Agent as the same version sends it with a window: Chrome/N.0.0.0 for HeadlessChrome/N.x.y.z."""
+    return HEADLESS_NAME.sub(r"Chrome/\1.0.0.0", ua or "")
+
+
+def usual_name_for(br):
+    """The name a started browser is to go by in place of its own ("" when its own is no headless one's)."""
+    try:
+        own = br.new_browser_cdp_session().send("Browser.getVersion").get("userAgent")
+        name = usual_name(own)
+        return "" if name == own else name
+    except Exception as _dbg_e:                                # noqa: BLE001
+        debuglog.exc("browser: its own name", _dbg_e)
+        return ""
+
+
+def name_frames(cdp, asked):
+    """The name for another site's frames too, which a full Chrome gives processes of their own: without it such a frame is
+    asked for under the usual name, and its script reads the headless one. Each waits at its start for our word, so the word
+    to go on is sent whatever became of the name. A frame within such a frame tells its parent alone: hence `via`."""
+    sent = [0]
+
+    def say(via, method, params):
+        for session in reversed(via):
+            sent[0] += 1
+            method, params = "Target.sendMessageToTarget", {"sessionId": session, "message": json.dumps(
+                {"id": sent[0], "method": method, "params": params})}
+        try:
+            cdp.send(method, params)
+        except Exception as _dbg_e:                            # noqa: BLE001
+            debuglog.exc("browser: a frame's name", _dbg_e)    # the frame, or the page, is gone
+
+    def heard(via, method, params):
+        if method == "Target.attachedToTarget":
+            inner = via + [params["sessionId"]]
+            say(inner, "Emulation.setUserAgentOverride", asked)
+            say(inner, "Target.setAutoAttach", watch)
+            say(inner, "Runtime.runIfWaitingForDebugger", {})
+        elif method == "Target.receivedMessageFromTarget":
+            said = json.loads(params["message"])
+            if said.get("method"):
+                heard(via + [params["sessionId"]], said["method"], said.get("params") or {})
+    watch = {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": False, "filter": [{"type": "iframe"}]}
+    for ev in ("Target.attachedToTarget", "Target.receivedMessageFromTarget"):
+        cdp.on(ev, lambda params, ev=ev: heard([], ev, params))
+    cdp.send("Target.setAutoAttach", watch)
+
+
+def first_page(ctx, page, name):
+    """Before any address: an empty page of our own, which shows that the browser's page process lives (one that dies
+    raises), and by which the browser gets its usual name - the User-Agent, and the client hints as they are but for the
+    headless shell's own brand, all by one call: a context's `user_agent` would have Playwright make hints up from the
+    string (a Windows 11 then said 10.0)."""
+    try:
+        page.route(OWN_NAME_PAGE, lambda r: r.fulfill(status=200, content_type="text/html", body=""))
+        page.goto(OWN_NAME_PAGE, timeout=3000)
+        hints = page.evaluate(OWN_NAME)
+        page.unroute(OWN_NAME_PAGE)
+        if not name:
+            return
+        asked = {"userAgent": name}
+        if hints:
+            hints["fullVersion"] = hints.pop("uaFullVersion", "")
+            for k in ("brands", "fullVersionList"):
+                hints[k] = [x for x in hints.get(k) or [] if x.get("brand") != "HeadlessChrome"]
+            asked["userAgentMetadata"] = hints
+        cdp = ctx.new_cdp_session(page)
+        cdp.send("Emulation.setUserAgentOverride", asked)
+        name_frames(cdp, asked)
+    except Exception as e:                                     # noqa: BLE001
+        if PROCESS_DIED.search(str(e)):
+            raise
+        debuglog.exc("browser: its usual name", e)
+
+
+def render(url, c, shots=0, shot_dir="", wall=False, leave=0.0, own_name=False):
     """The page in a browser: up to BROWSER_TRIES browsers that fail to start, BROWSER_TIMEOUT_MS
     for the load and the settle rule (settle.py) in the one that starts; a timeout keeps the DOM.
 
     The browser runs in a thread of its own, and the answer comes as soon as the DOM is taken:
     saving the site's cookies and closing the browser (0.2 s on a fast machine, 0.8 s on a weak laptop) go on
     while the read extracts the text; browsers_close() waits for them at the end. A text-only
-    render (no screenshots) loads no pictures, media or fonts: 8 % of the browser's CPU on a fast machine."""
+    render (no screenshots) loads no pictures, media or fonts: 8 % of the browser's CPU on a fast machine.
+    `leave`: seconds that the public readers have to have after it (at a wall, where they are asked only then)."""
     if "browser" in SKIP:
         _BROWSER_UP.set()
         return None, "disabled by READ_PAGE_SKIP"
@@ -4819,13 +5139,15 @@ def render(url, c, shots=0, shot_dir="", wall=False):
         return None, "no browser found"
     box, ready = {}, threading.Event()
     t0 = now()
-    step_cap = budget.cap(BROWSER_STEP_SECONDS, browser_reserve(), floor=1.0)
-    t = threading.Thread(target=_render_thread, args=(url, c, shots, shot_dir, box, ready, wall), daemon=True)
+    reserve = max(browser_reserve(), budget.tail() + leave)
+    step_cap = budget.cap(BROWSER_STEP_SECONDS, reserve, floor=1.0)
+    t = threading.Thread(target=_render_thread, args=(url, c, shots, shot_dir, box, ready, wall, reserve, own_name),
+                         daemon=True)
     t.start()
     _BROWSER_THREADS.append(t)
     # the thread bounds itself (launch, load and the settle rule); this wait is the backstop for a
     # page whose scripts hold the browser for good, and it never runs past half the tail
-    ready.wait(max(1.0, min(step_cap + 5, budget.left(budget.tail() * 0.5))))
+    ready.wait(max(1.0, min(step_cap + (2 if leave else 5), budget.left(budget.tail() * 0.5))))
     out = box.get("out")
     if out:
         reason = str(out.get("waited") or "")
@@ -4844,10 +5166,10 @@ def render(url, c, shots=0, shot_dir="", wall=False):
 
 
 def _document_response(page, r, docs):
-    """`docs` gets the address of a response that is a document of the page's main frame: its navigation's answer
-    once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it downloads, none of which
-    replaces the page's document. The browser says it, not the page: its script can rename it (history.replaceState)
-    but not answer for another address."""
+    """`docs` gets the address, the status and the wall's headers of a response that is a document of the page's main
+    frame: its navigation's answer once the HTTP redirects are done - not a redirect's hop, a 204 or 205, or a file it
+    downloads, none of which replaces the page's document. The browser says it, not the page: its script can rename it
+    (history.replaceState) but not answer for another address."""
     try:
         q = r.request
         if not q.is_navigation_request() or q.frame is not page.main_frame:
@@ -4856,14 +5178,14 @@ def _document_response(page, r, docs):
         if (300 <= status < 400 and r.headers.get("location")) or status in (204, 205) \
                 or "attachment" in str(r.headers.get("content-disposition") or "").lower():
             return
-        docs.append(r.url)
+        docs.append((r.url, status, {n: r.headers[n] for n, _ in WALL_HEADERS if n in r.headers}))
     except Exception as _dbg_e:                                # noqa: BLE001
         debuglog.exc("browser: document response", _dbg_e)
 
 
-def _render_thread(url, c, shots, shot_dir, box, ready, wall=False):
+def _render_thread(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
     try:
-        _render(url, c, shots, shot_dir, box, ready, wall)
+        _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name)
     except Exception as e:                                     # noqa: BLE001
         debuglog.exc("browser: thread", e)
         box.setdefault("err", "%s: %s" % (type(e).__name__, str(e)[:120]))
@@ -4875,12 +5197,8 @@ def _render_thread(url, c, shots, shot_dir, box, ready, wall=False):
             g.close()                                          # the browser is closed by now
 
 
-def _render(url, c, shots, shot_dir, box, ready, wall=False):
-    libs = c["libs"]
-    want = (c.get("libs", {}).get("patchright") and "patchright") or \
-           ("playwright" if libs.get("playwright") else "")
-    if "playwright" in SKIP:
-        want = ""                               # READ_PAGE_SKIP=playwright: Chrome's --dump-dom path
+def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
+    want = browser_driver(c)                    # "": Chrome's --dump-dom path
     errors = []
     text_only = not (shots and shot_dir)
     cands = c.get("browsers") or []
@@ -4911,15 +5229,15 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
     debuglog.log("decide", what="browser guard", mode="netguard" if guard else "request rule" if public else "none",
                  why=aside or "a public page", port=guard.port if guard else None)
 
-    def shut(page, status):
+    def shut(page, status, headers):
         """Why the page as it stands is a wall or a sign-in ("" when it is none, or cannot be asked now)."""
         try:
-            return shut_out(url, page.url, status, {}, page.content())
+            return shut_out(url, page.url, status, headers, page.content())
         except Exception as _dbg_e:                            # noqa: BLE001
             debuglog.exc("browser: a look at a page with old cookies", _dbg_e)
             return ""
 
-    def grab(page, t0, label, until=0.0, old=0):
+    def grab(page, t0, label, until=0.0, old=0, named=False):
         # `until`: when it has to end. `old`: how many of an earlier read's cookies the page got: a wall is left
         # after ANEW_AFTER seconds then, for a look without them, and not waited out - it passes by itself no
         # sooner with an old session than without one
@@ -4928,11 +5246,14 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         # load and the settle rule (settle.py, measured on 67 sites on a fast machine and on a weak laptop).
         partial = False
         t_page = now()
-        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(browser_reserve())),
+        load_cap = min(BROWSER_TIMEOUT_MS / 1000.0, max(1.0, budget.left(reserve)),
                        max(1.0, until - t_page) if until else 1e9)
         end = t_page + load_cap
         inflight = set()
         docs, downloads = [], set()             # the main frame's documents by their responses (_document_response)
+
+        def last_doc(n=None):
+            return next((d for d in reversed(docs[:n]) if d[0] not in downloads), ("", 0, {}))
         files = []              # the page went on to a file: a step a browser passes first (PMC's)
         try:
             page.on("request", lambda q: inflight.add(q) if q.resource_type in settle.BUSY_TYPES else None)
@@ -4979,6 +5300,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         polls = late_polls = 0
         last_key, last_t = None, loaded
         look_at = loaded + ANEW_AFTER if old else end
+        asked_at, stands = 0.0, False           # whether a settled page is still a challenge, and when that was looked at
         had_text = False         # the page showed words once: a page they leave for nothing went on to a file
         while now() < end:
             page.wait_for_timeout(100)
@@ -4993,12 +5315,25 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                 continue
             t_poll = now()
             had_text = had_text or int(chars or 0) > 0
+            # the document that is there now: a challenge that lets the page in loads it with an answer of its own, and by
+            # the first one's 403 the page it let in was `blocked`
+            _at, code, said = last_doc()
+            rule.status = status = code or status
             waited = rule.see(t_poll, int(chars or 0), int(msize if msize is not None else -1),
                               mhead or "", bool(chl), bool(inflight))
             if not waited and t_poll > look_at:
                 look_at = t_poll + ANEW_AFTER / 2
-                if int(chars or 0) < 2000 and shut(page, status):
+                if int(chars or 0) < 2000 and shut(page, status, said):
                     waited = "a wall with old cookies"
+            if named and step_end - t_poll > ANEW_SECONDS and consent_gate(url, page.url):
+                waited = GATE_LEFT                      # at once, for a look under the browser's own name
+            elif waited and chl and not old and t_poll < loaded + CHALLENGE_SECONDS and int(chars or 0) < 2000:
+                # settled, but on a challenge at work: it passes, if it does, in some seconds, and has quiet ones among
+                # them. Its script alone does not say it: Cloudflare leaves one on the pages behind it too
+                if t_poll - asked_at > 0.5:
+                    asked_at, stands = t_poll, bool(shut(page, status, said))
+                if stands:
+                    waited = ""
             if debuglog.enabled():
                 # every change the settle rule saw: text, mount node, a challenge, the network
                 # going busy or quiet, a poll the page's scripts held back
@@ -5037,7 +5372,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             debuglog.exc("browser: visible DOM", _dbg_e)
             visible = ""
         shot_entries, shot_needed, shot_why = ([], 0, "")
-        if shots and shot_dir and not _RENDER_STOP.is_set():
+        if shots and shot_dir and not _RENDER_STOP.is_set() and not waited.startswith(GATE_LEFT):
             shot_entries, shot_needed, shot_why = capture_shots(page, shot_dir, shots)
             if shot_entries and not html:
                 try:                                        # the DOM the tiles show, for the text
@@ -5060,7 +5395,9 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         # is the same page (a docs page's scroll-spy moves it under the screenshots), and the page's own: a response has
         # none, so the address keeps the page's, or the address asked's where the page renamed itself (`#/pricing`)
         moved = (urllib.parse.urldefrag(at_dom)[0] != urllib.parse.urldefrag(landed)[0] or len(docs) != n_docs)
-        doc = "" if moved else next((u for u in reversed(docs[:n_docs]) if u not in downloads), "")
+        doc, code, said = last_doc(n_docs)
+        status = code or status
+        doc = "" if moved else doc
         if moved:
             debuglog.log("browser", what="moved while taken", at_dom=debuglog.mask_url(at_dom),
                          after=debuglog.mask_url(landed), documents=len(docs) - n_docs)
@@ -5092,7 +5429,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
         return {"html": html, "inner": inner, "visible": visible, "waited": waited, "download": got_file,
                 "emptied": emptied,
                 "shots": shot_entries, "shots_needed": shot_needed, "shots_why": shot_why,
-                "status": status or None, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
+                "status": status or None, "headers": said, "final": doc, "base": at_dom or landed, "load_cap": load_cap,
                 "phases": phases, "error_page": browser_error_page(html, inner, landed), "inside": inside,
                 "partial": partial, "engine": label, "ms": int((now() - t0) * 1000)}
 
@@ -5105,34 +5442,48 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
             debuglog.exc("browser: import", e)
             box["err"] = "cannot import %s: %s" % (mod, str(e)[:80])
             return
-        step_end = now() + budget.cap(BROWSER_STEP_SECONDS, browser_reserve())
+        step_end = now() + budget.cap(BROWSER_STEP_SECONDS, reserve)
         args = ["--blink-settings=imagesEnabled=false"] if text_only else []
         if guard is not None:
             # behind netguard the request rule is gone: fonts and media are off by flags, and
             # WebRTC may not open UDP of its own past the proxy
             args = args + ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] + (
                 ["--disable-remote-fonts", "--autoplay-policy=user-gesture-required"] if text_only else [])
-        for b in cands[:BROWSER_TRIES]:
-            if errors and now() > step_end - 5:
-                break                                 # the step's time is spent
+        # each with whether it goes without its sandbox: only where the machine refuses it
+        tries, begun = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES]], False
+        while tries and (not begun or now() < step_end - 5):        # else the step's time is spent
+            (b, bare), begun = tries.pop(0), True
             t0 = now()
-            started = False
+            started = opened = False
             try:
                 with sync_playwright() as pw:
-                    launch_ms = int(max(1.0, min(20.0, step_end - now())) * 1000)
+                    def launch_ms():
+                        return int(max(1.0, min(20.0, step_end - now())) * 1000)
                     debuglog.log("browser", what="launch", name=b.get("name"), kind=b.get("kind"),
                                  path=b.get("path") or b.get("channel"), lib=want, text_only=text_only, args=args,
-                                 timeout_ms=launch_ms, driver_s=round(now() - t0, 2))
+                                 timeout_ms=launch_ms(), driver_s=round(now() - t0, 2), sandbox=not bare)
                     # Playwright adds --proxy-bypass-list=<-loopback> (Chrome would send localhost past
                     # any proxy) and, for SOCKS5, host resolver rules that leave every name to it
                     proxy = {"server": guard.server} if guard is not None else None
                     if b.get("kind") == "webkit":
-                        br = pw.webkit.launch(timeout=launch_ms)
-                    elif b.get("kind") == "channel":
-                        br = pw.chromium.launch(channel=b["channel"], args=args, timeout=launch_ms, proxy=proxy)
+                        br = pw.webkit.launch(timeout=launch_ms())
                     else:
-                        br = pw.chromium.launch(executable_path=b["path"], args=args, timeout=launch_ms, proxy=proxy)
+                        which_one = {"channel": b["channel"]} if b.get("kind") == "channel" else {"executable_path": b["path"]}
+
+                        def launch():
+                            # said each time: left out, Playwright takes the sandbox away
+                            return pw.chromium.launch(args=args, timeout=launch_ms(), proxy=proxy, chromium_sandbox=not bare,
+                                                      **which_one)
+                        try:
+                            br = launch()
+                        except Exception as e:            # noqa: BLE001
+                            if bare or not sandbox_refused(e):
+                                raise
+                            debuglog.exc("browser: its sandbox refused, started without", e)
+                            bare = True
+                            br = launch()
                     started = True
+                    name = "" if own_name or b.get("kind") == "webkit" else usual_name_for(br)
                     # service workers are off: a request one of them makes is not routed
                     # screenshots: a laptop's window and reduced motion (screens.py)
                     # the locale is the browser's Accept-Language too (one tag: Chromium sends it in place of
@@ -5152,30 +5503,40 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                         except Exception as e:       # noqa: BLE001
                             debuglog.exc("browser: cookies in", e)
                             trace("browser.cookies.failed", error=str(e)[:120])
-                        return ctx, blocked, old, ctx.new_page()
+                        page = ctx.new_page()
+                        if b.get("kind") != "webkit":
+                            first_page(ctx, page, name)
+                        return ctx, blocked, old, page
 
                     ctx, blocked, old, page = visit()
+                    opened = True                    # its processes live: whatever ends one now, the page may have done
                     _BROWSER_UP.set()                # started: the HTTP pass's slower extractors go
                     if debuglog.enabled():
                         debuglog.log("browser", what="page open", name=b.get("name"), open_s=round(now() - t0, 2),
                                      guard=not host_is_private(url), cookies=bool(_COOKIE_STATS["sent"]))
                     try:
-                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old)
+                        out = grab(page, t0, "browser:%s:%s" % (want, b["name"]), old=old, named=bool(name))
+                        if out["waited"].startswith(GATE_LEFT):
+                            # HTTP had not told of the gate when this browser started (own_name)
+                            name, box["out"] = "", out
+                            named_ctx, (ctx, blocked, old, page) = ctx, visit()
+                            named_ctx.close()
+                            out = grab(page, t0, out["engine"], until=step_end, old=old)
                         if (old and not out["inside"] and not out["error_page"] and not out["download"]
                                 and step_end - now() > ANEW_SECONDS):
-                            why = shut_out(url, out["final"] or out["base"], out["status"], {}, out["html"])
+                            why = shut_out(url, out["final"] or out["base"], out["status"], out["headers"], out["html"])
                             if why:
                                 # as fetch_page() does, in the browser that is open; the first page stands if this fails
                                 without_old_cookies(why)
                                 box["out"] = out
-                                first, (ctx, blocked, old, page) = ctx, visit()
-                                first.close()
+                                with_old, (ctx, blocked, old, page) = ctx, visit()
+                                with_old.close()
                                 out = grab(page, t0, out["engine"], until=step_end)
                                 out["anew"] = True
                         if _COOKIE_RUN["alone"] and "http" not in _COOKIE_RUN["anew"]:
                             out["anew"] = True       # HTTP had no time left for it: this was the look without them
                         if _COOKIE_RUN["alone"] and not old and not shut_out(
-                                url, out["final"] or out["base"], out["status"], {}, out["html"]):
+                                url, out["final"] or out["base"], out["status"], out["headers"], out["html"]):
                             _COOKIE_RUN["opened"].add("browser")
                         out["blocked"] = list(blocked) + (
                             ["%s:%s (%s)" % (x["host"], x["port"], x["why"]) for x in guard.refused]
@@ -5194,6 +5555,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                 return
             except Exception as e:                            # noqa: BLE001
                 debuglog.exc("browser: launch or page", e)
+                if started and not opened and not bare and b.get("kind") != "webkit" and sandbox_refused(e):
+                    # it started, and its sandboxed page process did not live to open an empty page (the driver goes with it)
+                    tries.insert(0, (b, True))
+                    continue
                 errors.append("%s: %s" % (b["name"], str(e)[:70]))
                 if "out" in box:
                     return                            # it failed while closing: the DOM is taken
@@ -5204,35 +5569,49 @@ def _render(url, c, shots, shot_dir, box, ready, wall=False):
                     return
     # no browser library (or none would start): the first Chromium executable directly
     _BROWSER_UP.set()                       # one process to the end: nothing to wait for
-    step_end = now() + budget.cap(BROWSER_STEP_SECONDS, browser_reserve())
-    for b in cands[:BROWSER_TRIES]:
-        if not b.get("path"):
-            continue
-        if errors and now() > step_end - 5:
-            break
+    step_end = now() + budget.cap(BROWSER_STEP_SECONDS, reserve)
+    tries, begun = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES] if b.get("path")], bool(errors)
+    while tries and (not begun or now() < step_end - 5):
+        (b, bare), begun = tries.pop(0), True
         # a throwaway profile: without --user-data-dir Chrome writes an ordinary one into HOME
         # (or opens the user's own), and a reader has no business there
-        profile = tempfile.mkdtemp(prefix="rp-chrome-")
         t1 = now()
-        try:
-            via = ([] if guard is None else
-                   ["--proxy-server=" + guard.server, "--proxy-bypass-list=<-loopback>",
-                    "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-                    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
-            debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
-                         guard=guard is not None)
-            rc, so, se = run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
-                                   "--user-data-dir=" + profile] + via +
-                                  ["--virtual-time-budget=8000", "--dump-dom", url],
-                                  timeout=budget.cap(15, browser_reserve(), floor=1.0))
-        finally:
-            shutil.rmtree(profile, ignore_errors=True)
-        if rc == 0 and so.strip():
+
+        def printed(address, seconds):
+            profile = tempfile.mkdtemp(prefix="rp-chrome-")
+            try:
+                return run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
+                                 "--user-data-dir=" + profile] + via + ["--no-sandbox"] * bare
+                                + ["--virtual-time-budget=8000", "--dump-dom", address], timeout=seconds)
+            finally:
+                shutil.rmtree(profile, ignore_errors=True)
+        via = ([] if guard is None else
+               ["--proxy-server=" + guard.server, "--proxy-bypass-list=<-loopback>",
+                "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
+        debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
+                     guard=guard is not None, sandbox=not bare)
+        rc, so, _se = printed(url, budget.cap(15, reserve, floor=1.0))
+        refused = False
+        if not so.strip() and rc != -1 and not bare and now() < step_end - 5:
+            # it ended by itself with nothing printed. The address was given at the start, and a page may end its browser on
+            # purpose: without the sandbox only if an empty page ends it as well, in a new profile. One that is only slow
+            # shows nothing
+            rc0, so0, _se0 = printed("about:blank", 5)
+            refused = rc0 != -1 and not so0.strip()
+        if so.strip():
+            # what it printed is the page, however it ended: a Chrome that hangs on its way out had printed all of it
             dom = so.decode("utf-8", "replace")
-            box["out"] = {"html": dom, "inner": "", "status": None, "final": url,
+            whole = rc == 0 or dom.rstrip().lower().endswith("</html>")
+            debuglog.log("browser", what="printed", rc=rc, whole=whole, chars=len(dom))
+            box["out"] = {"html": dom, "inner": "", "status": None, "final": url, "cut": not whole, "partial": not whole,
                           "error_page": browser_error_page(dom, "", url),
                           "engine": "browser:cli:%s" % b["name"], "ms": int((now() - t1) * 1000)}
             return
+        if refused:
+            tries.insert(0, (b, True))
+            debuglog.log("browser", what="its sandbox refused, started without", name=b.get("name"))
+            continue
         errors.append("%s: cli failed" % b["name"])
         if now() - t1 > 3:
             break                     # it ran and gave nothing: not a start-up failure
@@ -5370,6 +5749,29 @@ def not_zip(path):
     if not looks_binary(head):
         return "text"
     return "data of no type this skill knows"
+
+
+OLD_OFFICE = re.compile(r"\(\.(doc|xls|ppt)\)$")        # the phrases of OLE2_KINDS that name an old Office file
+
+
+def body_says(f):
+    """not_zip() of a fetched body, whether it is on disk or in memory; "" for one that says nothing of itself."""
+    path = f.get("path")
+    tmp = ""
+    if not (path and os.path.exists(path)):
+        fd, tmp = tempfile.mkstemp(prefix="read-page-", dir=ascii_stage_root() or None)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(f.get("body") or b"")
+        path = tmp
+    try:
+        what = not_zip(path)
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return "" if what in ("text", "an empty file") or "no type" in what else what
 
 
 def _zip64_sizes(extra, usize, csize):
@@ -5698,7 +6100,7 @@ def _package_close(out, kind, names):
     main = _PACKAGE_MAIN[kind]
     if kind == "xlsx":
         # the sheets the workbook's list names, as it arrived: a sheet the cut took whole is named where it
-        # would stand (office_fast), before the list is made to hold together without it
+        # would stand (office_doc), before the list is made to hold together without it
         rels_main = "xl/_rels/workbook.xml.rels"
         plan = _sheet_plan(part(main) if main in held else b"", part(rels_main) if rels_main in held else b"")
         out.sheets = [dict(e, here=e["part"] in names) for e in plan] if plan else None
@@ -6077,6 +6479,13 @@ def zip_reason(info):
         "; " + info["more"] if info.get("more") else "")
 
 
+def not_read_here(what):
+    """What to do with an old Office file (not_zip()'s words for it): its text is there, and no reader here takes it."""
+    m = OLD_OFFICE.search(what)
+    return "this skill does not read that format; a copy saved as %s, or as PDF, can be read" % (
+        ".%sx" % m.group(1) if m else ".docx, .xlsx or .pptx")
+
+
 def zip_advice(info, local, words=None, transit="", step=False):
     """The advice line for an archive that is not whole or no ZIP: what of it the answer holds, and
     what gets the rest - a whole copy of a file on this machine, another fetch of a server's. One
@@ -6105,8 +6514,7 @@ def zip_advice(info, local, words=None, transit="", step=False):
             return ("the file is password-protected: this skill cannot open it; a copy saved without the "
                     "password can be read")
         if "97-2003" in what or what.startswith("an OLE2"):
-            return ("the file is %s, not the ZIP-based file its name or type says: this skill does not read "
-                    "that format; a copy saved as .docx, .xlsx or .pptx, or as PDF, can be read" % what)
+            return "the file is %s, not the ZIP-based file its name or type says: %s" % (what, not_read_here(what))
         if what == "text":
             return "the file is text, not the archive its name or type says: its text is the answer"
         return "the file is %s, not the archive its name or type says: there is no document in it to read" % what
@@ -6137,341 +6545,28 @@ def zip_advice(info, local, words=None, transit="", step=False):
     return "the archive is %s: %s%s; %s" % (what, held, strings, rest)
 
 
-OFFICE_MAIN = {
-    "docx": (rb"application/vnd\.ms-word\.(?:document\.macroEnabled|template\.macroEnabledTemplate)\.main\+xml|"
-             rb"application/vnd\.openxmlformats-officedocument\.wordprocessingml\.template\.main\+xml",
-             b"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),
-    "pptx": (rb"application/vnd\.ms-powerpoint\.(?:slideshow|template)\.macroEnabled\.main\+xml|"
-             rb"application/vnd\.openxmlformats-officedocument\.presentationml\.(?:slideshow|template)\.main\+xml",
-             b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml")}
-
-
-def office_plain(data, sub):
-    """A package as python-docx and python-pptx take it: the main part of a macro-enabled file, a
-    template or a slideshow (.docm .dotx .dotm .ppsx .ppsm .potx .potm) given the plain type, and
-    Strict OOXML's namespaces the transitional ones. They refused these, and pandoc read them
-    (2026-11-20, measured on variants of a plain package); unchanged bytes when nothing is to do.
-    Only the XML parts are carried, unzipped: a picture, a font or a macro is an empty part here
-    (the text needs none of them, and the pictures come from the file itself), so a package's
-    media are never unpacked and zipped again in memory (up to 256 MB of them were)."""
-    import io
-    import zipfile
-    z = zipfile.ZipFile(io.BytesIO(data))
-    xml = [i for i in z.infolist() if i.filename.endswith((".xml", ".rels"))]
-    if sum(i.file_size for i in xml) > MAX_PAGE_BYTES:
-        return data                      # what the parts unpack to is read nowhere here
-    names = set(z.namelist())
-    if "[Content_Types].xml" not in names:
-        return data
-    types = zip_part(z, "[Content_Types].xml", MAX_PAGE_BYTES)
-    rels = zip_part(z, "_rels/.rels", MAX_PAGE_BYTES) if "_rels/.rels" in names else b""
-    pattern, plain = OFFICE_MAIN.get(sub, (None, None))
-    other = bool(pattern and re.search(pattern, types))
-    strict = b"purl.oclc.org/ooxml/" in rels
-    if not (other or strict):
-        return data
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as w:
-        for info in z.infolist():
-            if info.is_dir():
-                continue
-            part = zip_part(z, info.filename, MAX_PAGE_BYTES) if info.filename.endswith((".xml", ".rels")) else b""
-            if info.filename == "[Content_Types].xml" and other:
-                part = re.sub(pattern, plain, part)
-            if strict and info.filename.endswith((".xml", ".rels")):
-                part = re.sub(rb"http://purl\.oclc\.org/ooxml/(\w+)/", rb"http://schemas.openxmlformats.org/\1/2006/",
-                              part)
-            w.writestr(zipfile.ZipInfo(info.filename, info.date_time), part)
-    return out.getvalue()
-
-
-_OFFICE = _PerThread()    # the thread's last office_fast(): "damaged", "missing" (its library), "error"
-OFFICE_LIBS = {"docx": "python-docx", "xlsx": "openpyxl", "pptx": "python-pptx"}
-M_OMATH, M_OMATH_PARA = docreaders.M_NS + "oMath", docreaders.M_NS + "oMathPara"
-
-
-# what holds a paragraph's runs besides the paragraph: python-docx's text reads its runs and its
-# hyperlinks' alone, so a tracked insertion's text, a smart tag's, a field's, an inline content
-# control's - and a formula in any of them - were lost (a deletion, w:del, is left out, as Word
-# shows the document with its changes accepted)
-_DOCX_WRAPS = ("hyperlink", "ins", "moveTo", "smartTag", "customXml", "sdt", "sdtContent", "fldSimple", "dir", "bdo")
-
-
-def docx_para(p, qn):
-    """A python-docx paragraph's text with its formulas where they stand: python-docx's text holds no
-    m:oMath (a DOCX that is one formula read as nothing). Each formula is one line
-    (docreaders.omml_text) in backticks, as an ODT's is; one that is a paragraph of its own is that
-    paragraph. The runs and formulas inside a hyperlink, an insertion, a smart tag, a field or a
-    content control are read where they stand. A paragraph with none of them and no formula is
-    python-docx's text, untouched."""
-    el = p._p
-    w_r, wraps = qn("w:r"), {qn("w:" + t) for t in _DOCX_WRAPS}
-    w_link = qn("w:hyperlink")
-    if next(el.iter(M_OMATH), None) is None and not any(ch.tag in wraps and ch.tag != w_link for ch in el.iterchildren()):
-        return p.text
-    from docx.text.run import Run
-    out, math_last = [], [False]
-
-    def walk(node):
-        for ch in node.iterchildren():
-            if ch.tag in (M_OMATH, M_OMATH_PARA):
-                maths = [ch] if ch.tag == M_OMATH else list(ch.iterchildren(M_OMATH))
-                said = [docreaders._code(t) for t in (docreaders.omml_text(m).strip() for m in maths) if t]
-                if not said:
-                    continue
-                if out and not out[-1][-1:].isspace():
-                    out.append(" ")
-                out.append(" ".join(said))
-                math_last[0] = True
-            elif ch.tag == w_r:
-                t = Run(ch, p).text
-                if t and math_last[0] and not t[:1].isspace() and t[:1] not in ".,;:!?)]":
-                    out.append(" ")
-                out.append(t)
-                math_last[0] = math_last[0] and not t
-            elif ch.tag in wraps:
-                walk(ch)
-    walk(el)
-    return "".join(out)
-
-
 LOST = tabs.STATE["cut"]               # the state of what a cut archive lost, in its markers
 LOST_MARK = re.compile(r"\[(?:rows|sheet) · %s · [^\]\n]*\]" % re.escape(LOST))
-XLSX_WIDTH = docreaders.WIDTH          # a sheet's columns read (the ODS reader's cap): past it a row's cells are not
-XLSX_CLOCK_ROWS = 256                  # a sheet's rows between two looks at the converter's clock
+OFFICE = ("docx", "pptx", "xlsx")      # read by officexml.py, in docreaders' process
 
 
-class _XlsxLate(Exception):
-    """The converter's time ran out in a sheet: the rows and the sheets after it are not read."""
-
-
-def one_line(text):
-    """A cell's text on one line, a space where a line of it ended: every table that office_fast() writes is a line a row,
-    and a header of 16 columns with breaks in its cells stood on 12 lines, where a model took the wrong column. A text
-    with no break is left as it is, its indent too, which in a workbook says what belongs to what."""
-    if text.isprintable():                     # no kind of line break in it: most cells, at C's speed
-        return text
-    lines = text.splitlines()
-    return text if lines == [text] else " ".join(x.strip() for x in lines if x.strip())
-
-
-def office_row(cells):
-    """A row of a Word or PowerPoint table: its cells' texts joined by " | ", each on one line. A table of one column has
-    no columns to mix up and keeps its lines: in Word it is often a frame round a text, a whole letter, whose paragraphs
-    would run together."""
-    if len(cells) == 1:
-        return cells[0].strip()
-    return " | ".join(one_line(x).strip() for x in cells)
-
-
-def _xlsx_lines(ws, until, said):
-    """A read-only sheet's rows as lines of " | "-joined cells, its trailing empty cells left out. openpyxl takes a
-    sheet's size from its <dimension ref> and pads every row to it, a missing row too: a sheet that says A1:XFD1048576
-    made each of its million rows 16 384 cells - minutes in this process, which nothing timed - and one that says less
-    than it holds (A1, which some writers put) was read up to that size. So the size is set aside
-    (reset_dimensions): a row is its own cells, a missing row none; a row with no value is passed over at C's speed;
-    a row's cells past XLSX_WIDTH join its last one, as the ODS reader's do (`said` counts those rows); and the
-    converter's clock (`until`, a now()) is looked at every XLSX_CLOCK_ROWS rows: past it _XlsxLate, `said` naming the
-    sheet and the row. (Every row padded to XLSX_WIDTH, as max_col does, read a sheet of ten columns at half the
-    speed it had.)"""
-    reset = getattr(ws, "reset_dimensions", None)
-    if reset is not None:
-        reset()
-    n, wide = 0, [0]
-
-    def note_wide():
-        if wide[0]:
-            said.append("sheet %s: the cells past column %d of %d row(s) joined to the row's last"
-                        % (answer.page_words(ws.title), XLSX_WIDTH, wide[0]))
-    for row in ws.iter_rows(values_only=True):
-        n += 1
-        if until is not None and not n % XLSX_CLOCK_ROWS and now() > until:
-            note_wide()
-            said.append("the time ran out in sheet %s at its row %d: what comes after it is not read; --download "
-                        "has no time limit" % (answer.page_words(ws.title), n))
-            raise _XlsxLate()
-        if not row or row.count(None) == len(row):
-            continue
-        rest = ""
-        if len(row) > XLSX_WIDTH:
-            far = row[XLSX_WIDTH:]
-            if far.count(None) != len(far):
-                rest = " ".join(str(v) for v in far if v is not None)
-                wide[0] += 1
-            row = row[:XLSX_WIDTH]
-        cells = ["" if v is None else str(v) for v in row]
-        if rest:
-            cells[-1] = (cells[-1] + " " + rest).strip()
-        cells = [one_line(x) for x in cells]
-        while cells and not cells[-1]:
-            cells.pop()
-        if cells:
-            yield " | ".join(cells)
-    note_wide()
-
-
-def _xlsx_cut(sheets, sheet, out, broke):
-    """A workbook's sheets written by `sheet(ws)` in its list's order; one the archive was cut in says after its last
-    row which rows it lost, `[rows · lost in the cut · 54-78954 · Third]` (`54-?` with no extent), and one the cut
-    took whole stands where it would, `[sheet · lost in the cut · Fourth]` - its name is in workbook.xml, which
-    Excel writes at the top. A sheet is known by its part (openpyxl's read-only sheet keeps it), else by its title."""
-    cut = broke if (broke or {}).get("how") == "cut" else {}
-    plan, rows = cut.get("sheets") or [], cut.get("cut_rows")
-    by_part = {getattr(ws, "_worksheet_path", "") or "": ws for ws in sheets}
-    by_name = {ws.title: ws for ws in sheets}
-    done = set()
-
-    def one(ws):
-        sheet(ws)
-        done.add(id(ws))
-        if rows and (getattr(ws, "_worksheet_path", "") or "") == rows["part"]:
-            out.append(tabs.marker("rows", "cut", ws.title, "%d-%s" % (rows["after"] + 1, rows["to"] or "?")))
-    for entry in plan:
-        ws = by_part.get(entry["part"]) if entry["part"] else None
-        ws = ws if ws is not None else (by_name.get(entry["name"]) if entry["here"] else None)
-        if ws is not None and id(ws) not in done:
-            one(ws)
-        elif entry["part"] and not entry["here"]:
-            out.append(tabs.marker("sheet", "cut", entry["name"]))
-    for ws in sheets:
-        if id(ws) not in done:
-            one(ws)                        # a sheet the list does not name (it was lost, and made here)
-
-
-def office_fast(path, sub, broke=None, until=None):
-    """The fast path: a library that reads the format directly, no markitdown startup.
-
-    The libraries check the file extension, and our download is raw.zip - so feed them bytes.
-    What stopped it is in _OFFICE: a member that does not unpack ("damaged"), or the library not
-    installed here ("missing", its name on PyPI); what the reader has to say of what it read, "note".
-    `broke`: what was wrong with the archive (zip_salvage) - a workbook cut short says where it lost
-    its rows and its sheets (_xlsx_cut). `until`: when a workbook's reading stops (a now(); None, no
-    limit), its sheets being read in this process (_xlsx_lines).
-    """
-    import io
-    import zipfile
-    _OFFICE.clear()
+def office_doc(path, sub, broke, workdir):
+    """A DOCX, a PPTX or an XLSX through own_doc(). `broke`: what was wrong with its archive (zip_salvage()): a workbook cut
+    short says where it lost its rows and its sheets."""
+    lost = None
+    if sub == "xlsx" and (broke or {}).get("how") == "cut":
+        lost = os.path.join(workdir, "_lost-%s.json" % hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
+        try:
+            write_text(lost, json.dumps({"sheets": broke.get("sheets"), "cut_rows": broke.get("cut_rows")}))
+        except OSError as e:
+            debuglog.exc("office: what the cut took", e)
+            lost = None
     try:
-        data = open(path, "rb").read()
-    except Exception:                                         # noqa: BLE001
-        return ""
-    try:
-        data = office_plain(data, sub)
-    except Exception as e:                                    # noqa: BLE001
-        debuglog.exc("office: plain", e)
-    try:
-        if sub == "docx":
-            import docx
-            from docx.oxml.ns import qn
-            from docx.table import Table
-            from docx.text.paragraph import Paragraph
-            d = docx.Document(io.BytesIO(data))
-            media = {}                     # relationship id -> the picture's name in the package
-            try:
-                for rid, rel in d.part.rels.items():
-                    if "image" in str(rel.reltype):
-                        media[rid] = "word/" + str(rel.target_ref).replace("../", "").lstrip("/")
-            except Exception:                                 # noqa: BLE001
-                media = {}
-            w_p, w_tbl, w_sdt, w_box = qn("w:p"), qn("w:tbl"), qn("w:sdt"), qn("w:txbxContent")
-            fallback = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
-            wps_box = "{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}txbx"
-            parts = []
-
-            def blocks(el):
-                # the body in its own order: paragraphs, tables where they stand, the text of a
-                # content control (forms, templates) and of a text box right after its anchor -
-                # python-docx's paragraphs hold neither, and markitdown read them (2026-11-19)
-                for child in el.iterchildren():
-                    if child.tag == w_p:
-                        text = docx_para(Paragraph(child, d), qn)
-                        if text.strip():
-                            parts.append(text)
-                        # a picture stands in its paragraph; doc_pictures() makes it a marker
-                        pics = ["![](%s)" % media[r] for r in re.findall(r'r:embed="([^"]+)"', child.xml)
-                                if r in media]
-                        if pics:
-                            parts.append(" ".join(pics))
-                        for box in child.iter(w_box):
-                            # Word keeps a VML copy of a drawing's text box as the fallback: once
-                            if not any(a.tag == fallback for a in box.iterancestors()) or \
-                                    not any(True for _ in child.iter(wps_box)):
-                                blocks(box)
-                    elif child.tag == w_tbl:
-                        for row in Table(child, d).rows:
-                            parts.append(office_row(["\n".join(docx_para(p, qn) for p in cell.paragraphs)
-                                                     for cell in row.cells]))
-                    elif child.tag == w_sdt:
-                        content = child.find(qn("w:sdtContent"))
-                        if content is not None:
-                            blocks(content)
-            blocks(d.element.body)
-            notes = docx_notes(data)
-            if notes:
-                parts.append("Notes\n\n" + notes)
-            return "\n\n".join(parts)
-        if sub == "xlsx":
-            import openpyxl
-            wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-            out, said, late = [], [], []
-
-            def sheet(ws):
-                if late:
-                    late.append(ws.title)          # the time ran out in a sheet before it
-                    return
-                out.append("## " + ws.title)
-                try:
-                    for line in _xlsx_lines(ws, until, said):
-                        out.append(line)               # (the rows before the time ran out stand)
-                except _XlsxLate:
-                    late.append(ws.title)
-            _xlsx_cut(wb.worksheets, sheet, out, broke)
-            if len(late) > 1:
-                said.append("%d sheet(s) after it not read" % (len(late) - 1))
-            if said:
-                _OFFICE["note"] = "; ".join(said)[:400]
-            return "\n".join(out)
-        if sub == "pptx":
-            from pptx import Presentation
-            out = []
-
-            def shapes(slide, group):
-                # a group's shapes and a table's cells hold text too (markitdown read them)
-                for shape in group:
-                    if getattr(shape, "shapes", None) is not None and shape.shape_type == 6:   # a group
-                        shapes(slide, shape.shapes)
-                        continue
-                    if shape.has_text_frame and shape.text_frame.text.strip():
-                        out.append(shape.text_frame.text)
-                    if getattr(shape, "has_table", False) and shape.has_table:
-                        for row in shape.table.rows:
-                            out.append(office_row([cell.text for cell in row.cells]))
-                    rid = getattr(getattr(shape, "_element", None), "blip_rId", None)
-                    if rid:                # a picture on the slide, where the slide has it
-                        try:
-                            out.append("![](%s)" % str(slide.part.related_part(rid).partname).lstrip("/"))
-                        except Exception:                     # noqa: BLE001
-                            pass
-            for i, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1):
-                out.append("## Slide %d" % i)
-                shapes(slide, slide.shapes)
-                if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
-                    out.append("notes: " + slide.notes_slide.notes_text_frame.text)
-            return "\n".join(out)
-    except ImportError as e:
-        debuglog.exc("office: library", e)
-        _OFFICE["missing"] = OFFICE_LIBS.get(sub, "")
-    except (zipfile.BadZipFile, zlib.error, EOFError, OSError, ValueError) as e:
-        # a member that does not unpack, or one where the table of contents says no member starts
-        # (zipfile seeks before the file's start: "negative seek value"); a ValueError of the
-        # library's own costs a look at every member (zip_mend), which then finds none to mend
-        debuglog.exc("office: damaged", e)
-        _OFFICE["damaged"] = str(e)[:120] or type(e).__name__
-        _OFFICE["error"] = "%s: %s" % (type(e).__name__, str(e)[:120])
-    except Exception as e:                                    # noqa: BLE001
-        debuglog.exc("office: reader", e)
-        _OFFICE["error"] = "%s: %s" % (type(e).__name__, str(e)[:120])
-    return ""
+        return own_doc(path, sub, lost=lost)
+    finally:
+        if lost:
+            with contextlib.suppress(OSError):
+                os.unlink(lost)
 
 
 # Not 300 dpi, nor the scan's own resolution: OCR read real scans worse at both. Fraktur alone gained.
@@ -6523,6 +6618,19 @@ def render_dpi(width_pt, height_pt, dpi=OCR_RENDER_DPI):
     the read's own process, and is 25 dpi now; an A0 drawing is 127."""
     px = max(1.0, width_pt / 72.0 * dpi) * max(1.0, height_pt / 72.0 * dpi)
     return dpi if px <= OCR_RENDER_PIXELS else max(1, int(dpi * (OCR_RENDER_PIXELS / px) ** 0.5))
+
+
+def pdf_page_count(path):
+    """How many pages a PDF has; 0 where it does not open, or without PyMuPDF."""
+    try:
+        with lib_path(path) as at:
+            doc = pymupdf_quiet().open(at)
+            n = len(doc)
+            doc.close()
+        return n
+    except Exception as e:                                    # noqa: BLE001
+        debuglog.exc("pdf: its pages", e)
+        return 0
 
 
 def render_pdf_pages(path, workdir, pages=3, dpi=OCR_RENDER_DPI, which=None):
@@ -7378,9 +7486,10 @@ def ocr_pages(paths):
 _DOCS = {"spent": 0.0}             # the read's converter clock for these documents
 
 
-def own_doc(path, kind, pictures=None):
-    """An EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
-    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there)."""
+def own_doc(path, kind, pictures=None, lost=None):
+    """An office file, an EPUB, ODT, ODS, ODP or RTF through docreaders.py in its own process: (markdown, note).
+    `pictures`: a folder an RTF's pictures are written to (rtf_images() takes them from there). `lost`: a file that says
+    what a cut workbook lost (office_doc())."""
     unlimited = budget.unlimited()
     left = CONVERTER_TIMEOUT - _DOCS["spent"]
     if not unlimited and left < 0.2:
@@ -7394,7 +7503,7 @@ def own_doc(path, kind, pictures=None):
     # process is the cost (0.1 s on Windows, measured 2026-11-21: 0.01 s less than -E -B)
     cmd = [sys.executable, "-I", "-S", "-B", "-X", "utf8",
            os.path.join(os.path.dirname(os.path.abspath(__file__)), "docreaders.py"),
-           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures] if pictures else [])
+           kind, path, "%.3f" % until, "%.3f" % kill] + ([pictures or "", lost or ""] if pictures or lost else [])
     rc, so, se = run(cmd, timeout=secs)
     dt = now() - t0
     _DOCS["spent"] += dt
@@ -7414,13 +7523,13 @@ def own_doc(path, kind, pictures=None):
         budget.record("docreader", t0, "fail", own=CONVERTER_TIMEOUT, given=secs, note=kind)
         return "", "the reader failed: %s" % (err[-1].strip() if err else str(e))[:160]
     budget.record("docreader", t0, "ok", own=CONVERTER_TIMEOUT, given=secs,
-                  note="%s, %d words" % (kind, len(md.split())))
+                  note="%s, %d words" % (kind, split_words(md)))
     # whether the process's memory was held (docreaders._limit_memory): a Job Object that could not be
     # set left the reader with no limit, and nothing said so
     held = res.get("limit")
     if held is False and sys.platform != "darwin":
         debuglog.log("docreader", what="its memory is not held: the OS refused the limit", kind=kind)
-    trace("document.own", kind=kind, words=len(md.split()), note=why[:120],
+    trace("document.own", kind=kind, words=split_words(md), note=why[:120],
           memory="held" if held else "not held")
     return md, why
 
@@ -7526,13 +7635,19 @@ ZIP_TEXT = (".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".xml", ".yaml"
 ZIP_DOCS = (".pdf", ".docx", ".xlsx", ".pptx", ".epub", ".odt", ".rtf")
 
 
+ZIP_MEMBERS = 30               # members whose text is read
+ZIP_MEMBER_BYTES = 20 << 20    # a larger one is not unpacked
+ZIP_ALL_BYTES = 60 << 20       # unpacked in all
+
+
 def zip_text(path, c, workdir, broken=()):
     """A plain archive (not an office file or a book): what is in it, and the text of what can be
-    read - text files as they are, documents through the same converters, one level deep. 30
-    members at most, none over 20 MB unpacked, 60 MB in all; a member is unpacked under a name of
+    read - text files as they are, documents through the same converters, one level deep. ZIP_MEMBERS
+    at most, and by size; a member is unpacked under a name of
     our own, never its path. A document that gives no text says why under its name (its reader
-    stopped, the read's converter time spent on the others), and so does a member that does not
-    unpack. `broken`: [(name, why)] of a cut archive's members that are not whole, listed after the
+    stopped, the read's converter time spent on the others), so does a member that does not
+    unpack, that is too large or is an archive itself, and one whose reader left a part out says so below its text;
+    the members past the bound are counted under the list. `broken`: [(name, why)] of a cut archive's members that are not whole, listed after the
     whole ones."""
     import zipfile
     out, read = [], 0
@@ -7546,9 +7661,19 @@ def zip_text(path, c, workdir, broken=()):
             listed += ["- %s (not read: %s)" % b for b in list(broken)[:20]]
             out.append("Files in the archive (%d%s):\n\n%s" % (
                 len(infos), ", and %d that are not whole" % len(broken) if broken else "", "\n".join(listed)))
-            for n, i in enumerate(infos[:30], 1):
+            ours = [i for i in infos if os.path.splitext(i.filename.lower())[1] in ZIP_TEXT + ZIP_DOCS + (".zip",)]
+            if len(ours) > ZIP_MEMBERS:
+                out.append("Below is the text of the first %d of the %d files in it that could be read; the other %d were "
+                           "not opened." % (ZIP_MEMBERS, len(ours), len(ours) - ZIP_MEMBERS))
+            for n, i in enumerate(ours[:ZIP_MEMBERS], 1):
                 ext = os.path.splitext(i.filename.lower())[1]
-                if ext not in ZIP_TEXT + ZIP_DOCS or i.file_size > 20 * 1024 * 1024 or read > 60 * 1024 * 1024:
+                why = ("an archive inside the archive" if ext == ".zip" else
+                       "%s, over the %s a file of an archive may have here" % (
+                           human_bytes(i.file_size), human_bytes(ZIP_MEMBER_BYTES)) if i.file_size > ZIP_MEMBER_BYTES else
+                       "%s of the archive were read before it, as much as is read here" % human_bytes(read)
+                       if read > ZIP_ALL_BYTES else "")
+                if why:
+                    out.append("## %s\n\n(not read: %s)" % (i.filename, why))
                     continue
                 try:
                     data = z.read(i)
@@ -7556,6 +7681,7 @@ def zip_text(path, c, workdir, broken=()):
                     out.append("## %s\n\n(it does not unpack: %s)" % (i.filename, str(e)[:80] or type(e).__name__))
                     continue
                 read += len(data)
+                why = ""
                 if ext in ZIP_TEXT:
                     text, _enc = smart_decode(data, "")
                     if ext in (".html", ".htm"):
@@ -7568,8 +7694,8 @@ def zip_text(path, c, workdir, broken=()):
                     nested = kind == "zip" and zip_subtype(member) == "other"     # one level deep
                     text, why = (doc_text(member, kind, c, workdir, name=i.filename)
                                  if kind in ("pdf", "zip", "rtf") and not nested else ("", ""))
-                    if not text.strip() and why:
-                        text = "(%s)" % why
+                    if why:
+                        text = (text.strip() + "\n\n(%s)" % why).strip()      # what it left out, or why there is none
                 if text.strip():
                     out.append("## %s\n\n%s" % (i.filename, text.strip()))
     except Exception as e:                                    # noqa: BLE001
@@ -7863,7 +7989,7 @@ PDF_TABLE_CAPTION = pdftables.CAPTION
 # and many statistics offices' way): IRENA's onshore wind and eight more of its 69 pages, tables the model lays out,
 # were not asked and stayed one cell a line, and no other page of the corpus's 38 PDFs (690 pages) is chosen by it.
 # A year beside a number ("2016 467 316") is no such number
-PDF_TABLE_NUMBER = re.compile(r"(?m)^\s*[-+−–±$€£]?\s?\(?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*)\)?"
+PDF_TABLE_NUMBER = re.compile(r"(?m)^\s*[-+−–±$€£]?\s?\(?(?:\d{1,3}(?:[    ]\d{3})+(?:[.,]\d+)?|\d[\d.,]*(?:\^\S{1,6})?)\)?"
                               r"\s?[%‰KMBkmb]?\s*$")
 PDF_TABLE_NUMBERS = 12         # lines that are one short number: a table's cells, one a line
 PDF_TABLE_RULES = 8            # horizontal rulings among the page's drawings
@@ -9106,7 +9232,9 @@ def doc_text(path, kind, c, workdir, alternate=False, name=""):
     PyMuPDF and our readers' processes take the path as UTF-8: a file under a name of another code set's bytes is
     read through a link of ours (lib_path)."""
     with lib_path(path) as at:
-        return _doc_text_at(at, kind, c, workdir, alternate, name)
+        text, note = _doc_text_at(at, kind, c, workdir, alternate, name)
+    # a PDF's glyph with no letter comes as NUL, and grep calls a file that holds one binary
+    return text.replace("\0", "") if text else text, note
 
 
 def _doc_text_at(path, kind, c, workdir, alternate, name):
@@ -9167,44 +9295,43 @@ def _by_headers(path, workdir, state):
     return dest
 
 
+def _mend(path, workdir, state):
+    """An office file one of whose members did not unpack: state["broke"] says which, for the answer's status and advice.
+    The copy's path where the file is to be read again - no member unpacks where its table of contents says
+    (_by_headers()) -, None where what was read stands."""
+    if state["broke"]:
+        return None
+    dest = os.path.join(workdir, "_mended-%s.zip" % hashlib.sha1(os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
+    try:
+        info = zip_mend(path, dest, zip_until())
+    except Exception as e:                                    # noqa: BLE001
+        debuglog.exc("zip: mend", e)
+        return None
+    if not info["broken"]:
+        return None
+    again = None if info["whole"] else _by_headers(path, workdir, state)
+    if again:
+        return again
+    info["reason"], info["path"] = zip_reason(info), dest if info["whole"] else ""
+    state["broke"] = info
+    trace("zip.mend", members=info["members"], whole=len(info["whole"]), broken=len(info["broken"]))
+    return None
+
+
 def _doc_text(path, kind, c, workdir, alternate, name, state):
     """doc_text() of an archive that opens; state["broke"] is what was wrong with it, and an office
     file whose members do not all unpack sets it (zip_mend)."""
     note = ""
     sub = zip_subtype(path) if kind == "zip" else ""
     secs = budget.cap(CONVERTER_TIMEOUT, floor=1.0)
-    if sub in ("docx", "xlsx", "pptx"):
-        # a workbook is read in this process: the converter's seconds bound it
-        until = None if budget.unlimited() else now() + secs
-        fast = office_fast(path, sub, state["broke"], until)
-        if len(fast.strip()) <= 5 and not state["broke"] and _OFFICE.get("damaged"):
-            # a member python-docx, python-pptx or openpyxl met does not unpack: the ones that do
-            dest = os.path.join(workdir, "_mended-%s.zip" % hashlib.sha1(
-                os.path.abspath(path).encode("utf-8")).hexdigest()[:8])
-            salvaged = None
-            try:
-                info = zip_mend(path, dest, zip_until())
-                if info["broken"] and not info["whole"]:
-                    # not one member unpacks where the table of contents says it starts - its offsets
-                    # are wrong (python-docx answered "negative seek value") while the members' own
-                    # headers are right: they are read as a cut archive's are
-                    salvaged = zip_salvage(path, dest, zip_until())
-                    if salvaged["whole"]:
-                        info = salvaged
-            except Exception as e:                            # noqa: BLE001
-                debuglog.exc("zip: mend", e)
-                info = None
-            if info and (info["broken"] or info is salvaged):
-                info["reason"] = zip_reason(info)
-                info["path"] = dest if info["whole"] else ""
-                state["broke"] = info
-                trace("zip.mend", members=info["members"], whole=len(info["whole"]), broken=len(info["broken"]))
-                if not info["whole"]:
-                    return "", ""
-                path = dest
-                fast = office_fast(path, sub, info, until)
-        if len(fast.strip()) > 5:
-            return fast, _OFFICE.get("note") or ""          # a sheet's columns past the cap, its time run out
+    if sub in OFFICE:
+        md, note = office_doc(path, sub, state["broke"], workdir)
+        # (a damaged member may show as broken XML before its checksum is reached)
+        again = _mend(path, workdir, state) if "could not be unpacked" in note or "its XML breaks" in note else None
+        if again:
+            md, note = office_doc(again, sub, state["broke"], workdir)
+        if md.strip():
+            return md, note
     if kind == "rtf" or sub in ("odt", "ods", "odp"):
         # our reader's answer stands: a reader that breaks gives its plain text itself, in its own
         # process (the old plain readers here read a part whole, or in quadratic time; a sheet or a
@@ -9231,7 +9358,7 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
             try:
                 pymupdf = pymupdf_quiet()           # MuPDF silent
                 doc = pymupdf.open(path)
-                pages = [p.get_text() for p in doc]
+                pages = [pdftables.page_text(p) for p in doc]
                 text = "\n\f\n".join(pages)
             except Exception as e:                            # noqa: BLE001
                 debuglog.exc("document: converter", e)
@@ -9370,12 +9497,8 @@ def _doc_text(path, kind, c, workdir, alternate, name, state):
         rc, so, se = run_tool([c["cli"]["markitdown"], path, "-o", outp], timeout=secs)
         if rc == 0 and os.path.exists(outp):
             return open(outp, encoding="utf-8", errors="replace").read(), note
-    if sub in OFFICE_LIBS:
-        # the office reader and what it said: "no converter (pymupdf)" was said of a DOCX, whose reader
-        # pymupdf is not
-        lib = OFFICE_LIBS[sub]
-        return "", note or ("no converter for this file type: %s is not installed here" % lib if _OFFICE.get("missing")
-                            else "%s could not read it: %s" % (lib, _OFFICE.get("error") or "it gave no text"))
+    if sub in OFFICE:
+        return "", note or "no text in this %s" % sub.upper()
     return "", note or "no converter for this file type (pymupdf)"
 
 
@@ -9402,6 +9525,7 @@ def external_read(url, c, refresh=False):
     notes, tried, status, spare = [], [], None, None
     no_key = [n for n in READERS if n in KEY_NEEDED and not os.environ.get(READER_KEYS[n])]
     walled = ""                    # a paid reader that reached the page and met its wall
+    signin = None                  # the first reader's copy that is the site's sign-in page: given where nobody had more
     for name in READERS:
         if read_over():
             break                  # a tier the read did not wait for: no reader, no credit after it
@@ -9434,7 +9558,7 @@ def external_read(url, c, refresh=False):
             part = b"".join(list(got)).decode("utf-8", "replace")
             if name in STREAMED and spare is None:
                 part = streamed_text(name, part)
-                if not reader_text_why(part):
+                if not reader_text_why(part, url=url):
                     spare = (part, name)
             answered("reader:" + name, False)
             notes.append("%s: %s" % (name, str(e)[:80] or type(e).__name__))
@@ -9451,28 +9575,152 @@ def external_read(url, c, refresh=False):
             continue
         if why:
             notes.append("%s: %s" % (name, why))
-            if name in KEY_NEEDED and why.startswith("reached a wall"):
+            if name in KEY_NEEDED and why.startswith("reached a "):
                 walled = walled or name
+            if why.startswith(SIGNIN_COPY) and signin is None:
+                signin = (text, name, why)
             continue
         return text, "reader:" + name, st or 200, ""
     if spare:
         answered("reader:" + spare[1], True)       # what it had sent when its time ran out is the text to weigh
         return (spare[0], "reader:" + spare[1], 200,
                 "cut: %s was still sending after %d s; the text may stop early" % (spare[1], READER_SECONDS))
+    if signin:
+        return signin[0], "reader:" + signin[1], 200, signin[2]
     if no_key:
         notes.append("no key for " + ", ".join(no_key))
     return "", "reader:" + ("/".join(tried) or "none"), status, "; ".join(notes)[:400]
 
 
-def reader_text_why(text, title=""):
-    """Why a reader's answer is not the page's text, or "" when it is (a reader that met the
-    page's wall sends the wall)."""
+def reader_text_why(text, title="", url=""):
+    """Why a reader's answer is not the text of the page at `url`, or "" when it is (a reader that met the
+    page's wall sends the wall, one that met its sign-in page sends that)."""
     wall = wall_signal({}, "", title or "", "", text or "", words_of(text or ""))
     if wall:
         return "reached a wall: " + wall
-    if len((text or "").strip()) < 300 and words_of(text or "") < 40:
+    # without the pictures' and links' addresses: defuddle.md's copy of a walled Instagram post was the site's name over
+    # two pictures written out as data, and their base64 counted as its words
+    words = words_of(_as_read(text))
+    signin = signin_copy(text, url) if words >= 5 else ""
+    if signin:
+        return SIGNIN_COPY + signin
+    if words < 5 or (len((text or "").strip()) < 300 and words < 40):
         return "returned too little"
     return ""
+
+
+SIGNIN_COPY = "reached a sign-in page: "        # how reader_text_why's reason for one begins
+_LINK_TEXT = re.compile(r"!?\[[^\[\]\n]*\]\x00")          # a link or a picture whose address became a \x00
+
+
+def without_links(text):
+    """A Markdown text without its links and pictures, their words included: a menu is made of them."""
+    own = _LINK_ADDRESS.sub("]\x00", text or "")
+    return _LINK_TEXT.sub(" ", _LINK_TEXT.sub("", own))               # twice: a picture that is a link
+
+
+def signin_heading(own):
+    """The heading of sign-in words that a text (without_links) begins with, next to nothing above it, or ""."""
+    above = 0
+    for line in own.split("\n"):
+        h = answer.heading_of(line)
+        if h and _LOGIN_HINT_WORDS.search(fold(h[1])):
+            return h[1].strip()
+        above += login_words(line)
+        if above >= 20:
+            return ""
+    return ""
+
+
+def signin_copy(text, url):
+    """What shows that a reader's copy is the site's sign-in page and not the page at `url` ("" when nothing does). Its
+    HTML, where login_state sees a password field, did not come with it. A sentence of LOGIN_PHRASES on a short text
+    tells it, as on a page of the server's own; else two signs together: a heading of sign-in words with next to nothing
+    above it, and a link that leads back to the page asked for once signed in (`?next=%2Fp%2FCZs...`), on a text that is
+    short once its links are out (a footer's list of languages and legal pages is most of Instagram's). A heading alone
+    is no sign: an article on how to log in has one, and so has the box over a post's comments."""
+    own = without_links(text)
+    if login_words(own) >= LOGIN_FORM_WORDS:
+        return ""
+    state, why = login_state("", _as_read(text), 200, "", "")
+    if state == "medium":
+        return why
+    head = signin_heading(own)
+    path = urllib.parse.urlsplit(url or "").path.rstrip("/").lower()
+    if not head or len(path) < 2:
+        return ""
+    for m in _LINK_ADDRESS.finditer(text or ""):
+        query = m.group(0).partition("?")[2]
+        for _ in range(3):                             # the address to go back to, encoded once, twice, three times
+            query = urllib.parse.unquote(query)
+        if path in query.lower():
+            return "the heading \"%s\" over links that lead back to the page asked for" % head[:60]
+    return ""
+
+
+def signin_given(f, url, html):
+    """Whether the site gave this machine a sign-in: a 401, a redirect to its sign-in page, a password field in `html`."""
+    return bool(f["status"] == 401 or f["final"] != url and LOGIN_URL.search(f["final"] or "") or PASSWORD.search(html or ""))
+
+
+def robot_check(wall, html):
+    """Whether an answer of 401 is a check for robots and no sign-in: the wall's sign (`wall`) is no mere words, for a real
+    sign-in says "Access denied" too, and no password's field. reuters.com and wsj.com answer so any client that is no
+    browser, and the advice "this page needs an account" sent an agent to its user for one."""
+    return bool(wall) and not wall.startswith(CHALLENGE_WORDS) and not PASSWORD.search(html or "")
+
+
+def copy_login(text, sent):
+    """login_state() of a public reader's copy, by its own words. Where the site gave this machine a sign-in or a wall
+    (`sent`), a short copy with a heading of sign-in words on top, or with such words beside a line of a password's label,
+    is a sign-in page: "Log in to Example" over a form's labels has no sentence that login_state knows. A copy without
+    them is the page the reader was let into, a "Log in" of its menu or not."""
+    state, why = login_state("", text, 200, "", "")
+    if state in ("strong", "medium") or not sent or login_words(text) >= LOGIN_FORM_WORDS:
+        return state, why
+    low = fold(_as_read(text))
+    if (_LOGIN_HINT_WORDS.search(fold(text_page(text)[0])) or signin_heading(without_links(text))
+            or _LOGIN_HINT_WORDS.search(low) and any(
+                len(x.split()) <= LABEL_LINE_WORDS and _PASSWORD_LABEL.search(x) for x in low.split("\n"))):
+        return "medium", "the site asks this machine to sign in, and so does the public reader's copy"
+    return state, why
+
+
+def asks_signin(f, url, html, text, code, wall):
+    """Whether a page that refused this machine asks for a sign-in: `code` is that of the text's tier, `wall` the wall's
+    sign in the server's answer."""
+    if 401 in (f["status"], code) or 407 in (f["status"], code):
+        return not robot_check(wall, html)
+    return login_state(html, text, 0, f["final"], url)[0] in ("strong", "medium")
+
+
+def same_wall(text, html):
+    """Why a public reader's copy is the wall that this machine was given, `html` ("" when it is not): a short text most
+    of whose words, links aside, are that page's. A wall in words that no list has is told by it. Only for a page known
+    as a wall: a 403 may carry the page itself, or the site's menus."""
+    words = set(w for w in _name_words(fold(without_links(text))) if len(w) > 2 or ord(w[0]) > 0x2E7F)
+    if len(words) < 5 or words_of(text) >= 300:
+        return ""
+    held = words & _name_words(fold(visible_text(html or "")))
+    return "the public reader's copy is the page that refused this machine" if len(held) >= 0.7 * len(words) else ""
+
+
+def walled_copy(text, html):
+    """Whether a reader's copy is a wall by its words: the one given here (same_wall) or another."""
+    return bool(same_wall(text, html) or wall_signal({}, "", *text_page(text), words=words_of(text)))
+
+
+def over_wall(copy, html, note):
+    """Whether a public reader's copy no longer than the wall this machine was given, `html`, takes its place all the same:
+    a short whole page is worth more than a wall of more words. Not the wall once more, a sign-in form or a scrap."""
+    return (words_of(copy) >= 40 and not (note or "").startswith("cut:") and not same_wall(copy, html)
+            and copy_login(copy, True)[0] not in ("strong", "medium"))
+
+
+def md_plain(line):
+    """A title or a heading of a Markdown text as words: no picture, no link's address or brackets."""
+    line = re.sub(r"!\[[^\[\]]{0,300}\]\([^()\s]{0,3000}\)", " ", pictures.MARK.sub(" ", line or ""))
+    return re.sub(r"\s+", " ", re.sub(r"[\[\]]", " ", _LINK_ADDRESS.sub("]", line))).strip()
 
 
 def _plain_heading(s):
@@ -9680,7 +9928,7 @@ def _firecrawl(url, key, seconds, refresh, got):
     if st and st >= 400:
         return "", st, ""
     md = data.get("markdown") or ""
-    return _titled(md, meta.get("title")), st, reader_text_why(md, meta.get("title"))
+    return _titled(md, meta.get("title")), st, reader_text_why(md, meta.get("title"), url)
 
 
 def _jina(url, key, seconds, refresh, got):
@@ -9708,7 +9956,7 @@ def _jina(url, key, seconds, refresh, got):
     if m:
         return "", int(m.group(1)), ""
     body, title = jina_body(txt)
-    return _titled(body, title), 200, reader_text_why(body, title)
+    return _titled(body, title), 200, reader_text_why(body, title, url)
 
 
 _JINA_ENVELOPE = re.compile(r"\A\s*((?:[A-Z][\w ]{0,30}:[^\n]*\n+){1,12})Markdown Content:[ \t]*\n?")
@@ -9751,7 +9999,7 @@ def _exa(url, key, seconds, refresh, got):
         return "", None, "no text (%s)" % (err.get("tag") or "error")
     res = (d.get("results") or [{}])[0] or {}
     text = res.get("text") or ""
-    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"))
+    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"), url)
 
 
 def _tavily(url, key, seconds, refresh, got):
@@ -9765,7 +10013,7 @@ def _tavily(url, key, seconds, refresh, got):
     if not text.strip():
         fail = (d.get("failed_results") or [{}])[0] or {}
         return "", None, "no text (%s)" % re.sub(r"\s+", " ", str(fail.get("error") or "nothing returned"))[:60]
-    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"))
+    return _titled(text, res.get("title")), 200, reader_text_why(text, res.get("title"), url)
 
 
 def _defuddle_md(url, key, seconds, refresh, got):
@@ -9776,7 +10024,7 @@ def _defuddle_md(url, key, seconds, refresh, got):
     if code >= 400:
         return "", None, "the service answered %s" % code
     title, txt = front_matter(body.decode("utf-8", "replace"))     # YAML front matter: the title is worth keeping
-    return _titled(txt, title), 200, reader_text_why(txt, title)
+    return _titled(txt, title), 200, reader_text_why(txt, title, url)
 
 
 def read_into(r, chunks, size=16384):
@@ -9811,6 +10059,7 @@ READER_MIN_LEFT = 2                          # seconds left in the step that are
 READER_CALLS = {"firecrawl": _firecrawl, "jina": _jina, "exa": _exa, "tavily": _tavily,
                 "defuddle.md": _defuddle_md}
 SITE_API_SECONDS = 10                        # a site's own API, then the ordinary path
+SITE_THREAD_SECONDS = 20                     # ... a long discussion that has begun to come: 5 000 comments of Hacker News
 
 
 class Background:
@@ -9830,9 +10079,10 @@ class Background:
             debuglog.exc("background tier", e)
             self.box["e"] = e
 
-    def result(self):
-        # fn ends by the deadline less the tail on its own; this wait never runs past the deadline
-        self.t.join(max(1.0, budget.cap(120, reserve=0)))
+    def result(self, keep_tail=False):
+        # fn ends by the deadline less the tail on its own; this wait never runs past the deadline, and with
+        # `keep_tail` (the read has a text without it) not into the seconds of the pictures and the answer
+        self.t.join(max(1.0, budget.cap(120) if keep_tail else budget.cap(120, reserve=0)))
         if "e" in self.box:
             raise self.box["e"]
         if "v" not in self.box:
@@ -9864,14 +10114,52 @@ def empty_challenge(f):
     return bool(wall_signal(f.get("headers"), "", "", "", "", 0))
 
 
-def challenge_step(url, f, c, workdir, download=False, shots=0, early=None):
+def wall_answer(f, small=0):
+    """Whether the server's answer is a wall, told before its kind is known and any extractor ran: by its code, a header,
+    or - a 5xx, which else is a server that is down, or a 404 or 410, which else is a page gone - its page. `small`: by its
+    page too where an answer of any other code is HTML of no more bytes."""
+    if f["status"] in WALL_CODES or wall_signal(f.get("headers"), "", "", "", "", 0):
+        return True
+    if not (f.get("body") or f.get("path")) or not (
+            (f["status"] or 0) >= 500 or f["status"] in (404, 410)
+            or int(f.get("size") or len(f.get("body") or b"")) <= small and looks_html(f.get("head") or body_bytes(f, 512))):
+        return False
+    html = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
+    words = visible_text(html)
+    return bool(wall_signal(f.get("headers"), html, title_of(html), first_heading(html), words, words_of(words),
+                            f["status"]))
+
+
+def readers_wait(f, c, early):
+    """At a wall: whether the public readers wait until the browser has had its turn, so that no address leaves the
+    machine for a page it opens. Not where no browser will run, nor where its turn and theirs do not both fit."""
+    if "browser" in SKIP or not c.get("browsers") or f.get("partial"):
+        return False
+    if isinstance(early, _Given):
+        return bool((early.result()[0] or {}).get("html"))          # it ran already (challenge_step)
+    return early is not None or budget.left() - readers_turn() >= WALL_BROWSER_LEAST
+
+
+def readers_turn():
+    """The seconds the browser leaves the readers at a wall."""
+    return budget.tail() * READERS_TURN_TAILS
+
+
+def wall_opened(url, r):
+    """Whether the browser's page `r` is the page and not its wall or a sign-in. False where it told no code: Chrome's
+    --dump-dom has none, and its page keeps the code the server gave HTTP."""
+    code = r.get("status") or 0
+    return 200 <= code < 400 and not shut_out(url, r.get("final") or r.get("base") or url, code, r.get("headers"), r["html"])
+
+
+def challenge_step(url, f, c, workdir, download=False, shots=0, early=None, leave=0.0):
     """A challenge with an empty body (empty_challenge): the browser takes it, its cookies go to the jar, and the server
     is asked once more with them. The server's new answer counts when it is no challenge any more - a document or a
     page, the HTTP tier then reads it as it reads any; else the browser's own page is the browser tier's to weigh. A
     reader is asked only after this, as for any wall. Returns what browser_step returns."""
     if budget.left() < STEP_LEFT:
         return None, "no time left for a step a browser takes", None
-    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True)
+    r, err = early.result() if early is not None else render(url, c, shots=shots, shot_dir=workdir, wall=True, leave=leave)
     if not r or r.get("inside"):
         return None, "the browser did not pass the challenge (%s)" % (err or "its page reached the local network"), (
             r, err)
@@ -9891,7 +10179,7 @@ def challenge_step(url, f, c, workdir, download=False, shots=0, early=None):
     return f2, "%s: the browser took it, and the server answered" % said, None if got or r.get("emptied") else (r, err)
 
 
-def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challenge=False):
+def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challenge=False, leave=0.0):
     """A document's address that answered with a page a browser passes on its way to the file: PMC's supplementary
     PDFs answer "Preparing to download ...", a proof of work its script solves before it sets a cookie and loads the
     PDF. The first read was `empty` on the page's three words, and a second read, with the cookie the browser had
@@ -9904,7 +10192,7 @@ def browser_step(url, f, c, workdir, download=False, shots=0, early=None, challe
     if "browser" in SKIP or not (c.get("browsers") or []):
         return None, "", None
     if challenge:
-        return challenge_step(url, f, c, workdir, download, shots, early)
+        return challenge_step(url, f, c, workdir, download, shots, early, leave)
     page = smart_decode(body_bytes(f, 300000), f.get("ct"))[0]
     if len(visible_text(page)) >= STEP_VISIBLE or not re.search(r"(?i)<script\b", page):
         return None, "", None
@@ -10035,26 +10323,142 @@ def unpacked(body, enc=""):
 def archived_text(url, c, workdir):
     """The archive's copy through the same type detection as a live answer: a PDF or an
     office file goes to the document readers, only HTML is decoded and extracted.
-    Returns (text, engine, page_text, html, timestamp, engine_or_reason)."""
+    Returns (text, engine, page_text, html, timestamp, engine_or_reason, what a document's reader says it left out);
+    with no text, the timestamp's place says why there is none, as wayback()'s does."""
     body, ct, aeng, ats = wayback(url)
     if read_over():
         # the read ended while the archive answered: nothing is extracted for it
-        return "", "", "", "", "", "archive:wayback (the read had ended)"
+        return "", "", "", "", "", "archive:wayback (the read had ended)", ""
     if not body:
         # a copy that would not unpack says so in the chain, as a cut document does below
-        return "", "", "", "", "", ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng
+        return "", "", "", "", ats, ("%s (%s)" % (aeng, ats)) if "unpack" in str(ats) else aeng, ""
     kind, _ = detect_kind(body[:512], ct, urllib.parse.urlparse(url).path)
     if kind in ("pdf", "zip") and aeng.endswith(":partial"):
-        return "", "", "", "", "", "archive:wayback (the archived document was cut by the time bound)"
+        return "", "", "", "", "cut by the time bound", \
+            "archive:wayback (the archived document was cut by the time bound)", ""
     if kind in ("pdf", "zip"):
         sub = zip_subtype(body) if kind == "zip" else "pdf"
         path = os.path.join(workdir, "archive.%s" % (sub if sub != "other" else "zip"))
         write_bytes(path, body)
-        text, _note = doc_text(path, kind, c, workdir)
-        return text, "document", text, "", ats, aeng
+        text, note = doc_text(path, kind, c, workdir)
+        return text, "document", text, "", ats if text.strip() else note or "no text in it", aeng, note
     html = script_document(smart_decode(body, ct)[0])[0]      # an archived Lake article too
     text, eng, _cands, page = extract(html, url, c, workdir)
-    return text, eng, page, html, ats, aeng
+    return text, eng, page, html, ats if text.strip() else "no text in it", aeng, ""
+
+
+ARCHIVE_WORDS = 40             # an archived copy of so many words is a page, though the live error page is longer
+_CANONICAL = re.compile(r"(?i)\brel\s{0,3}=\s{0,3}[\"']?canonical\b")
+_LINK_TAG = re.compile(r"(?ai)<(/?)(link)\b")
+
+
+def called_home(html, url, title, head):
+    """Whether a page at a deep address says that it is the site's home page: its canonical address is the site's root,
+    and neither its title nor its heading has a word of the address. The canonical address alone is no sign: four of
+    2 935 saved pages have the root there by their site's mistake, with a title of their own."""
+    page, home = (html or "")[:PAYWALL_SCAN], False
+    if not _CANONICAL.search(page):
+        return False
+    for start, end, name, closing in tabs.tag_scan(page, _SPAN_RAW, _LINK_TAG, generic=False):
+        tag = page[start:end] if name == "link" and not closing and end - start <= 3000 else ""
+        if tag and _CANONICAL.search(tag):
+            to = next((m for m in _LINK_ATTR.finditer(tag) if m.group(1).lower() == "href"), None)
+            try:
+                home = bool(to) and home_instead(url, urllib.parse.urljoin(url, unescape(
+                    to.group(2) or to.group(3) or to.group(4) or "").strip()))
+            except ValueError:
+                pass
+            break
+    asked = set(w for w in _name_words(fold(urllib.parse.unquote(urllib.parse.urlsplit(url).path)))
+                if len(w) > 3 or ord(w[0]) > 0x2E7F)
+    return home and not asked & _name_words(fold("%s %s" % (title, head)))
+
+
+def of_archive(url):
+    """Whether an address is the web archive's own: it holds no copy of its copies, so it is not asked for one, and no
+    advice names `web.archive.org/web/https://web.archive.org/web/...`."""
+    try:
+        return host_of(url) in ("web.archive.org", "wayback.archive.org")
+    except ValueError:
+        return False
+
+
+def archived_copy_why(text, html, home=None, url=""):
+    """Why an archived copy is not the page that did not open ("" when it is): it says itself that the page is not
+    there, it is a wall or a sign-in, the archive's own page, or the site's home page - it says so (called_home), or it is
+    like `home`, the (text, HTML) of the home page that the live address now goes to. Of 31 saved copies one was a "Page
+    Not Found" the site had sent with code 200."""
+    words = words_of(text)
+    title, head = (title_of(html), first_heading(html)) if html else text_page(text)[:2]
+    if words < 5:
+        return "its copy has no text"
+    if fold(title).strip() in ("wayback machine", "internet archive wayback machine") and "archive.org" not in url:
+        return "it answered with a page of its own"
+    if soft_404_marker(title, head, text, words):
+        return "its copy says the page is not there too"
+    if wall_signal({}, html, title, head, text, words):
+        return "its copy is a wall"
+    if login_state(html, text, 200, "", "")[0] in ("strong", "medium"):
+        return "its copy is a sign-in page"
+    if home:
+        lines = [n for n in (_notice(line) for line in text.split("\n")) if len(n) >= 40]
+        live = set(_notice(line) for line in home[0].split("\n"))
+        # a site that gives every page one title tells them apart by the heading, and by it alone
+        if (title and head and fold(title) == fold(title_of(home[1])) and fold(head) == fold(first_heading(home[1]))
+                or lines and 2 * sum(1 for n in lines if n in live) > len(lines)):
+            return "its copy looks like the home page too"
+    if url and called_home(html, url, title, head):
+        return "its copy is the site's home page"
+    return ""
+
+
+def file_replaced(manifest):
+    """Takes away what was said of the live answer's file, once a copy's text has its place: that it was cut, damaged, or
+    what its reader left out."""
+    for said in ("partial", "document_note", "broken_pdf", "broken_archive"):
+        manifest["signals"].pop(said, None)
+
+
+def archive_answer(url, c, workdir, early, manifest, live, why, home=None, wall=False):
+    """The archive's copy in place of a page that is gone, whose host is down, or that nobody opened at a `wall` (`why`,
+    for the manifest): ((text, engine, page_text, html, visible characters, visible words), "") with the manifest's rows
+    filled, or (None, what the archive had instead) - `live`, the text the read has now, stays. One step of a read: it
+    may take 20 s. At a wall the page is there for those who are let in, so a copy that says it is paywalled is no way
+    round, and a scrap is none of the page, however short the wall's own words are. `live` is "" there for what is known
+    as a wall by its words or markup; a text refused by its code alone may be the page itself, and gives way to a copy of
+    no fewer words."""
+    try:
+        got = early.pop("archive").result(bool(live.strip())) if "archive" in early else archived_text(url, c, workdir)
+    except Exception as e:                      # its time ran out, or a copy that breaks a reader: the text at hand stays
+        debuglog.exc("archive", e)
+        manifest["chain"]["tried"].append("archive:wayback")
+        return None, "it gave no copy this time (%s)" % ("its time ran out" if isinstance(e, TimeoutError) else type(e).__name__)
+    text, eng, page, html, ats, aeng, note = got
+    manifest["chain"]["tried"].append(aeng)
+    if not text:
+        never = "never archived" in str(ats)
+        return None, "it has no copy" if never else "it gave no copy this time (%s)" % (str(ats)[:60] or "no text in it")
+    none = archived_copy_why(text, html, home, url)
+    if not none and words_of(text) < ARCHIVE_WORDS and (wall or live.strip() and len(text) <= len(live)):
+        none = "its copy has only %d words" % words_of(text)
+    if not none and wall and words_of(text) < words_of(live):
+        none = "its copy is shorter than the text here"
+    if not none and wall and (paywall_signal(html) or reader_paywall(text)):
+        none = "its copy is a paywalled page"
+    if debuglog.enabled():
+        debuglog.log("decide", what="archived copy", take=not none, why=none, words=words_of(text), timestamp=str(ats))
+    if none:
+        return None, none
+    file_replaced(manifest)
+    if aeng.endswith(":partial"):
+        manifest["signals"]["partial"] = True             # the snapshot was cut, kept as is
+    manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
+                           "url": "https://web.archive.org/web/%s/%s" % (ats, url), "why": why}
+    manifest["signals"]["archived"] = str(ats)
+    if note:
+        manifest["signals"]["document_note"] = note[:400]
+    seen = visible_text(html) if html else text
+    return (text, eng + "(" + str(ats) + ")", page, html, len(seen), len(seen.split())), ""
 
 
 # a video's own address, not every page of a video site: vimeo.com/about is a page
@@ -10968,10 +11372,10 @@ def gaps(c, ctx):
         # this page refused the HTTP step, which read without the curl_cffi that passes TLS walls: the free fix is
         # this page's, ahead of a paid reader (the answer has two lines for gaps)
         spec_i.append({"what": "http-client", "recommended": True, "fix": cffi_fix,
-                       "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+                       "gain": cffi_old + "passes TLS walls (npm, Medium); 3x faster"})
     elif not libs.get("curl_cffi"):
         gen_i.append({"what": "http-client", "fix": cffi_fix,
-                      "gain": cffi_old + "passes TLS walls (npm, Medium, Reddit); 3x faster"})
+                      "gain": cffi_old + "passes TLS walls (npm, Medium); 3x faster"})
     if not (cli.get("defuddle") or libs.get("trafilatura") or libs.get("html2text")):
         gen_m.append({"what": "extractor", "fix": fix("defuddle", "npm install -g defuddle"),
                       "gain": "page text instead of a tag strip"})
@@ -10979,7 +11383,7 @@ def gaps(c, ctx):
         gen_i.append({"what": "extractor", "recommended": True, "fix": fix("defuddle", "npm install -g defuddle"),
                       "gain": "1.5-3x more text on docs pages (4807 vs 1659 chars)"})
     if ctx.get("need_browser") and (ctx.get("browser_disabled") or not c.get("browsers")):
-        spec_m.append({"what": "browser", "fix": fix("browser", "install Chrome or Edge, then pip install patchright"),
+        spec_m.append({"what": "browser", "fix": fix("browser", "install Chrome or Edge, then pip install playwright"),
                        "gain": "JavaScript pages and hash routes (this page needs it)"})
     # kind_doc: a PDF, which pymupdf, pdftotext or a machine's markitdown read. An EPUB, ODT or RTF is
     # our readers' (the standard library), an archive that is cut or no ZIP no engine's: nothing to install
@@ -10987,11 +11391,6 @@ def gaps(c, ctx):
     if ctx.get("kind_doc") and not (libs.get("pymupdf") or cli.get("markitdown") or cli.get("pdftotext")):
         spec_m.append({"what": "documents", "fix": fix("pymupdf", "pip install pymupdf"),
                        "gain": "reading this file type"})
-    elif ctx.get("office_lib") and not (cli.get("markitdown") or cli.get("pandoc")):
-        # a DOCX, XLSX or PPTX whose library did not import here (python-docx, openpyxl, python-pptx),
-        # on a machine with neither of the last resorts
-        spec_m.append({"what": "documents", "fix": fix(ctx["office_lib"], "pip install " + ctx["office_lib"]),
-                       "gain": "reading this file type (%s)" % ctx["office_lib"]})
     if ctx.get("no_text_layer") and c.get("ocr_error") and not (cli.get("tesseract") or libs.get("tesserocr")):
         # OCR is installed and cannot start: a gap of this scan, said as one - not an `empty` with no word of it
         spec_m.append({"what": "ocr", "fix": ownenv.ocr_fix(c["ocr_error"]) or fix("tesseract", "reinstall tesseract"),
@@ -11027,6 +11426,7 @@ def gaps(c, ctx):
 # ---------------------------------------------------------------- media, login, google
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".ico", ".svg"}
+IMG_UNSEEN = {".emf", ".wmf", ".emz", ".wmz", ".svgz", ".wdp", ".jxr", ".pict", ".pct", ".svm"}    # inside documents alone
 AUDIO_EXT = {".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".opus"}
 VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
 
@@ -11131,32 +11531,6 @@ def server_file_name(workdir, stem, ext):
         cand = "%s-%d%s" % (stem, n, ext)
 
 
-DOCX_NOTES = 8 * 1024 * 1024       # a docx's footnotes or endnotes, read up to this: a member can unpack to gigabytes
-_W_T = re.compile(r"<w:t(?:\s[^<>]{0,8192})?>([^<]*)</w:t>")
-
-
-def docx_notes(data):
-    """Footnotes and endnotes live outside the body: python-docx does not see them. Each part is
-    read up to DOCX_NOTES, and a w:t is matched in linear time (`<w:t[^>]*>(.*?)</w:t>` ran to the
-    end of the part from every w:t that never closed)."""
-    import zipfile
-    out = []
-    try:
-        z = zipfile.ZipFile(io.BytesIO(data))
-        for name in ("word/footnotes.xml", "word/endnotes.xml"):
-            if name not in z.namelist():
-                continue
-            xml = zip_part(z, name, DOCX_NOTES).decode("utf-8", "replace")
-            texts = _W_T.findall(xml)
-            line = " ".join(unescape(x) for x in texts).strip()
-            line = re.sub(r"\s+", " ", line)
-            if len(line) > 40:                     # skip separator footnotes
-                out.append(line)
-    except Exception:                              # noqa: BLE001
-        return ""
-    return "\n\n".join(out)
-
-
 LOGIN_URL = re.compile(r"(^|/)(login|log-in|signin|sign-in|auth|sso|session)(/|$|\?)|accounts\.google\.com", re.I)
 # What a wall says in a sentence, in about twenty languages: "sign in to continue", "subscribe to read",
 # "for subscribers only". Not a word that prose uses: they count on a page of under LOGIN_PHRASE_WORDS
@@ -11251,6 +11625,17 @@ LOGIN_HINTS = (
 )
 _LOGIN_PHRASES = tuple(fold(p) for p in LOGIN_PHRASES)
 _LOGIN_HINTS = tuple(fold(p) for p in LOGIN_HINTS)
+# the same at a word's beginning ("Design in Norway" holds "sign in"), the English ones to its end ("Sign installation");
+# not "login", which ends a compound ("Kundenlogin"; "Psychologin" is none), nor a script without case, which may have no spaces
+_LOGIN_HINT_WORDS = re.compile("|".join(
+    (r"(?<!o)" if p == "login" else r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(p)
+    + (r"(?!\w)" if p in ("sign in", "log in", "sign up", "log into") else "") for p in _LOGIN_HINTS))
+# the label of a password's field, one language by one
+_PASSWORD_LABEL = re.compile("|".join((r"(?<!\w)" if p[0].upper() != p[0] else "") + re.escape(fold(p)) for p in (
+    "password", "passwort", "kennwort", "mot de passe", "contraseña", "senha", "palavra-passe", "wachtwoord", "hasło",
+    "hasła", "heslo", "şifre", "lösenord", "adgangskode", "passord", "salasana", "пароль", "パスワード", "密码", "密碼",
+    "비밀번호", "كلمة المرور", "كلمة السر", "पासवर्ड", "kata sandi", "mật khẩu")))
+LABEL_LINE_WORDS = 10          # a form's labels in one line, not a sentence that speaks of a password
 PASSWORD = re.compile(r"(?is)<input[^>]+type\s*=\s*[\"']?password")
 
 
@@ -11260,7 +11645,7 @@ def login_words(text):
     article must not look short, and the rules here are about pages that are)."""
     t = text or ""
     cjk = len(_CJK.findall(t))
-    return len(_CJK.sub(" ", t).split()) + (cjk + 1) // 2
+    return split_words(_CJK.sub(" ", t) if cjk else t) + (cjk + 1) // 2
 
 
 # a title alone never makes a sign-in: an article on how to log in has such a title too
@@ -11295,7 +11680,7 @@ def login_state(html, text, status, final, requested):
 # paywalled page for `isAccessibleForFree: false`, and for `hasPart` with the `cssSelector` of the part
 # that is hidden). A container's class (`paywall`, `meteredContent`, `piano`) is no such word: free
 # pages carry them too (NPR's `piano`, Bhaskar's `paywallBlockedContent`, Le Monde's comment wall).
-_LD_JSON = re.compile(r"(?is)<script\b[^>]*\btype\s*=\s*[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script\s*>")
+_LD_JSON_TYPE, _SCRIPT_END = re.compile(r"(?i)application/ld\+json"), re.compile(r"(?ai)</script")
 _FREE_ATTR = re.compile(r"(?is)<[a-z]+\b[^>]*\bitemprop\s*=\s*[\"']isAccessibleForFree[\"'][^>]*>")
 _FREE_WORD = re.compile(r"(?i)isAccessibleForFree")
 _FREE_FALSE = re.compile(r"(?i)isAccessibleForFree[\"']?\s*:\s*[\"']?\s*false")
@@ -11330,6 +11715,108 @@ def _ld_nodes(x, depth=0):
                 yield from _ld_nodes(v, depth + 1)
 
 
+TRANSCRIPT_HEADING = "## The transcript, from the page's own data"
+TRANSCRIPT_WORDS = 40          # fewer are a caption or a line of credits
+_RECORDINGS = ("VideoObject", "AudioObject", "PodcastEpisode", "Clip")
+
+
+def ld_json(page):
+    """The text of each JSON-LD script of `page`, in one pass: from its type back to its tag, on to the first closing. A
+    lazy pattern looked to the page's end from every script never closed: 280 KB of them took 24 s."""
+    out, pos = [], 0
+    for m in _LD_JSON_TYPE.finditer(page):
+        if m.start() < pos:
+            continue                                        # inside the script just taken
+        at = page.rfind("<", max(pos, m.start() - 500), m.start())
+        if at < 0 or page[at:at + 7].lower() != "<script" or ">" in page[at:m.start()]:
+            continue
+        gt = page.find(">", m.end(), m.end() + 500)
+        end = _SCRIPT_END.search(page, gt) if gt >= 0 else None
+        if gt >= 0 and end is None:
+            break                                           # never closed: the rest of the page is its text
+        if end:
+            out.append(page[gt + 1:end.start()])
+            pos = end.end()
+    return out
+
+
+def ld_load(blob):
+    """What one script of ld_json() holds; ValueError for what is no JSON, brackets nested past the parser's depth too
+    (json raises a RecursionError there, and 200 KB of them ended a read)."""
+    try:
+        return json.loads(blob.strip().strip("\ufeff"), strict=False)
+    except RecursionError:
+        raise ValueError("nested too deep")
+
+
+def page_transcript(html, text):
+    """What is said in the video or the recording a page is about, where the page's data for search engines holds it
+    (schema.org's `transcript` of a VideoObject and its kin) and its text does not, as a section of the text; ""
+    otherwise. A TED talk's page shows its transcript behind a button, so no extractor had it, and it is all there in
+    the first answer: no yt-dlp, no request more. A rule of the format, not of the site; of 3 346 saved pages one, TED's,
+    has it, and 50 have a VideoObject without one."""
+    if '"transcript"' not in (html or ""):
+        return ""
+    found = []
+    for blob in ld_json(html[:PAYWALL_SCAN]):
+        if '"transcript"' not in blob:
+            continue
+        try:
+            data = ld_load(blob)
+        except ValueError as e:
+            debuglog.exc("transcript: json", e)
+            continue
+        for node in _ld_nodes(data):
+            said, kinds = node.get("transcript"), node.get("@type")
+            if isinstance(said, str) and any(k in _RECORDINGS for k in (kinds if isinstance(kinds, list) else [kinds])):
+                said = visible_text(said) if re.search(r"</|<br", said) else unescape(said)
+                if len(found) < 20 and words_of(said) >= TRANSCRIPT_WORDS and said not in found:
+                    found.append(said)              # 20: a page made of thousands would cost each a search of the text
+    have = " ".join(re.findall(r"\w+", fold(text or "")))
+    out = []
+    for said in found:
+        words = re.findall(r"\w+", fold(said))
+        # a page that shows it: three places of it, eight words each, looked for in the text
+        places = [" ".join(words[len(words) * k // 4:][:8]) for k in (1, 2, 3)]
+        if sum(1 for p in places if p in have) < 2:
+            out.append(said_in_paragraphs(said))
+    return "\n\n".join([TRANSCRIPT_HEADING] + out) if out else ""
+
+
+_OG_VIDEO = re.compile(r"(?i)<meta\b[^>]{0,200}\bog:type[\"'][^>]{0,80}\bcontent\s*=\s*[\"']video\b")
+
+
+def with_transcript(text, html):
+    """The text with what is said in its page's video (page_transcript), or as it was. On the video's own page (its
+    og:type) after the first paragraph of prose near the top - the title, who speaks and what about stand above it, the
+    events and other talks below, under a heading -, so that a first answer shows it; on any other page at the end."""
+    spoken = page_transcript(html, text)
+    if not spoken:
+        return text
+    if _OG_VIDEO.search(html[:300000]):
+        at = 0
+        for block in re.split(r"(\n{2,})", text[:3000])[:-1]:       # the last may go on past the cut
+            at += len(block)
+            if words_of(_as_read(block)) >= 20 and not block.lstrip().startswith(("#", "|", "-", "*", ">", "`")):
+                return "%s\n\n%s\n\n## The rest of the page\n\n%s" % (text[:at].rstrip(), spoken, text[at:].lstrip())
+    return text.rstrip() + "\n\n" + spoken
+
+
+def said_in_paragraphs(said, size=500):
+    """A transcript in paragraphs: its own lines where it has them, else broken at the ends of sentences, for it comes
+    as one line of the whole talk."""
+    out = []
+    for line in (x.strip() for x in said.splitlines()):
+        part = ""
+        for piece in re.split(r"(?<=[.!?\u2026\u3002\uff01\uff1f])\s+", line) if len(line) > 2 * size else [line]:
+            part = (part + " " + piece).strip()
+            if len(part) >= size:
+                out.append(part)
+                part = ""
+        out.append(part)
+    return "\n\n".join(x for x in out if x)
+
+
 # never by a class name (paywall, meteredContent, piano): free pages carry them too
 def paywall_signal(html):
     """Why a page says it is paywalled ("" when it does not): schema.org's `isAccessibleForFree: false`
@@ -11338,11 +11825,11 @@ def paywall_signal(html):
     if not _FREE_WORD.search(page):
         return ""
     marked, parts = False, []
-    for blob in _LD_JSON.findall(page):
+    for blob in ld_json(page):
         if not _FREE_WORD.search(blob):
             continue
         try:
-            data = json.loads(blob.strip().strip("﻿"), strict=False)
+            data = ld_load(blob)
         except ValueError:
             # a script the publisher wrote by hand: its own word is still its own word
             marked = marked or bool(_FREE_FALSE.search(blob))
@@ -11386,6 +11873,242 @@ def reader_paywall(text):
     low = fold(text or "")
     said = next((p for p, f in zip(PAYWALL_PHRASES, _PAYWALL_PHRASES) if f in low), "")
     return "the reader's text shows a paywall (\"%s\")" % said if said else ""
+
+
+# "541 comments", "Comments (30)", in a line of a copy; the languages are those of the prompts above
+_COMMENTS = r"(?:comments?|kommentare?|commentaires?|comentarios|coment\u00e1rios|commenti|reacties|\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\w{0,3})"
+COMMENT_COUNT = re.compile(r"(?i)\b(\d{1,3}(?:[ ,.\u00a0]?\d{3})?)\s{1,3}%s\b|\b%s\s{0,3}(?:\((\d{1,5})\)|:\s{0,3}(\d{1,5})(?=\W*$))"
+                           % (_COMMENTS, _COMMENTS))
+
+
+def comments_missing(text):
+    """The number of comments a copy of a page says the page has, when the copy does not hold them (0 when it names
+    none or they may be there): below the line that counts them stand fewer than eight words a comment and fewer lines
+    than comments - The New York Times' "Read 541 comments" over a footer, L'Equipe's "30 commentaires". The
+    count is nearly the whole of its line: "In 2024 comments were closed" is none."""
+    lines = [(line, words_of(line)) for line in _as_read(text).split("\n")]
+    lines = [x for x in lines if x[1]]
+    below, counts = sum(w for _line, w in lines), []
+    for k, (line, w) in enumerate(lines):
+        below -= w
+        m = COMMENT_COUNT.search(line) if len(line) <= 100 else None
+        if m:
+            said = next(g for g in m.groups() if g)
+            others = words_of(line[:m.start()] + " " + line[m.end():])
+            if others <= (0 if re.match(r"(?:19|20)\d\d$", said) else 2):
+                counts.append((int(re.sub(r"\D", "", said)), below, len(lines) - k - 1))
+    if len(set(n for n, _words, _lines in counts)) != 1:
+        return 0                                    # none, or a list of stories, each with a count of its own
+    n, words, under = counts[0]
+    return n if n >= 3 and words < 8 * n and under < n else 0
+
+
+# an attribute that counts the comments: comment-count, data-comments-count, total-comments
+_COUNT_ATTR = re.compile(r"""(?ai)\s(?:data-)?(?:[a-z]{1,12}-)?(?:comments?-(?:count|total)|total-comments)\s?=\s?["'](\d{1,7})["']""")
+# the start of one comment, each way a kind of its own: an element named so, schema.org's item, an id, a class
+_COMMENT_TAG = tuple(re.compile(x) for x in (
+    r"""(?ai)<[a-z]{1,30}(?:-[a-z]{1,30}){0,3}-comment(?=[\s>])""",
+    r"""(?ai)<[a-z]{1,30}\s[^>]{0,3000}?\bitemtype\s?=\s?["']https?://schema\.org/Comment["']""",
+    r"""(?ai)<[a-z]{1,30}\s(?:[^>]{0,3000}?\s)?id\s?=\s?["']comment[-_]?\d{1,20}["']""",
+    r"""(?ai)<(?:li|div|article|tr|section)\s(?:[^>]{0,3000}?\s)?class\s?=\s?["'](?:[^"']{0,1000}?\s)?comment[\s"']"""))
+_ARTICLE_TYPE = re.compile(r"""(?ai)\bog:type["'][^>]{0,100}\bcontent\s?=\s?["']article|\bcontent\s?=\s?["']article["'][^>]{0,100}\bog:type\b""")
+# a reply marked by another word than a comment
+_REPLY_TAG = re.compile(r"""(?ai)<(?:li|div|article|tr|section)\s(?:[^>]{0,3000}?\s)?class\s?=\s?["'](?:[^"']{0,1000}?\s)?(?:comment[-_]?)?repl(?:y|ies)(?:[-_]?item)?[\s"']""")
+COMMENT_CHARS = 20000          # one comment's HTML looked at
+COMMENTS_JUDGED = 400
+
+
+def _said_count(node):
+    """The number of comments a DiscussionForumPosting says it has, or None."""
+    found = [node.get("commentCount")]
+    stats = node.get("interactionStatistic")
+    for x in stats if isinstance(stats, list) else [stats]:
+        kind = x.get("interactionType") if isinstance(x, dict) else None
+        kind = kind.get("@type") if isinstance(kind, dict) else kind
+        if isinstance(kind, str) and re.search(r"(?:Comment|Reply)Action", kind):
+            found.append(x.get("userInteractionCount"))
+    found = [int(x) for x in found if isinstance(x, (int, str)) and re.match(r"\d{1,7}$", str(x))]
+    return max(found) if found else None
+
+
+def comments_left(html, text):
+    """(how many comments a discussion's page counts, about how many of them `text` holds) where a good part is not
+    there, else None: Reddit's page holds the first 25 of hundreds, a forum's one the first 20 replies of its thread.
+
+    The count is the page's own: schema.org's of a DiscussionForumPosting, or an attribute's (_COUNT_ATTR), the same one
+    wherever it stands, for a list of posts gives each its own; not on a page that calls itself an article, which counts
+    comments it does not show. The comments are what the page marks as such, and one is in the text where a run of
+    its words is. Where the page marks none, or the text has hardly any, nothing is said. Of 3 146 saved pages 11 got the
+    line, all of them threads of which a part had come (2026-12-31)."""
+    page = (html or "")[:PAYWALL_SCAN]
+    if "omment" not in page or not text:
+        return None
+    counts, given, article = set(), [], bool(_ARTICLE_TYPE.search(page))
+    for blob in ld_json(page):
+        try:
+            data = ld_load(blob)
+        except ValueError:
+            continue
+        tops = data if isinstance(data, list) else (data.get("@graph") or [data]) if isinstance(data, dict) else []
+        for node in tops if isinstance(tops, list) else []:
+            node = node if isinstance(node, dict) else {}
+            node = node["mainEntity"] if isinstance(node.get("mainEntity"), dict) else node
+            kinds = node.get("@type")
+            kinds = [k for k in (kinds if isinstance(kinds, list) else [kinds]) if isinstance(k, str)]
+            if "DiscussionForumPosting" in kinds:
+                counts.add(_said_count(node))
+                said = node.get("comment")
+                given += [x["text"] for x in (said if isinstance(said, list) else [])
+                          if isinstance(x, dict) and isinstance(x.get("text"), str)]
+            article = article or any(k.endswith("Article") or k == "BlogPosting" for k in kinds)
+    counts.discard(None)
+    typed = bool(counts)
+    starts, replies = [[] for _ in _COMMENT_TAG], 0
+    for start, end, _name, closing in tabs.tag_scan(page, _SPAN_RAW):
+        if closing or end - start > 5000:
+            continue
+        if page.find("repl", start, end) >= 0:
+            replies += bool(_REPLY_TAG.match(page, start, end))
+        if page.find("omment", start, end) < 0:
+            continue
+        tag = page[start:end]
+        if not typed:
+            counts.update(int(m.group(1)) for m in _COUNT_ATTR.finditer(tag))
+        for at, pat in zip(starts, _COMMENT_TAG):
+            if pat.match(tag):
+                at.append(start)
+    if len(counts) != 1 or article and not typed:
+        return None
+    said, at = counts.pop(), max(starts, key=len)
+    marked = max(len(at), len(given))
+    if marked < 3 or said - marked - replies < 3:        # (WordPress' "reply" is a button: its threads may go untold)
+        return None
+    step = marked // COMMENTS_JUDGED + 1                 # each is looked for in the whole text: of thousands, some
+    given = ([crude_text(page[a:min(b, a + COMMENT_CHARS)]) for a, b in list(zip(at, at[1:] + [len(page)]))[::step]]
+             if len(at) >= len(given) else given[::step])
+
+    def run(line):
+        return re.findall(r"[^\W_]+", fold(line))
+    whole, judged, found = " %s " % " ".join(run(_as_read(text))), 0, 0
+    for one in given:
+        words = max((run(x) for x in one.split("\n")[:40]), key=len) if one.strip() else []
+        if len(words) >= 3:
+            judged += 1
+            found += " %s " % " ".join(words[:6]) in whole or " %s " % " ".join(words[-6:]) in whole
+    held = int(round(marked * float(found) / judged)) if judged else 0
+    return (said, held) if held >= 3 and said - held >= max(3, said * 0.1) else None
+
+
+_NEXT_WORD = re.compile(r"(?i)\brel\s{0,3}=\s{0,3}[\"']?[\w ]{0,40}\bnext\b")
+_LINK_TAGS = re.compile(r"(?ai)<(/?)(link|a)\b")
+_LINK_ATTR = re.compile(r"""(?i)\s(rel|href)\s{0,3}=\s{0,3}(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+_NEXT_MD = re.compile(r"(?i)\[next(?: page)?\]\(<?([^()<>\s]{1,600})>?\)\s*\Z")
+# the names by which an address counts the parts of one page
+_PART_KEY = re.compile(r"(?i)^(?:page|paged|page[-_]?(?:no|num|number|index)|pg|pn|pagina|seite|start|offset|skip|from)$")
+
+
+def _next_links(html):
+    """The addresses of a page's rel=next, of its tags alone: one in a comment or in a script's string is none."""
+    page = (html or "")[:PAYWALL_SCAN]
+    if not _NEXT_WORD.search(page):
+        return
+    for start, end, name, closing in tabs.tag_scan(page, _SPAN_RAW, _LINK_TAGS, generic=False):
+        if name in ("link", "a") and not closing and end - start <= 3000:
+            at = {}
+            for m in _LINK_ATTR.finditer(page, start, end):
+                at.setdefault(m.group(1).lower(), m.group(2) or m.group(3) or m.group(4) or "")
+            if "next" in at.get("rel", "").lower().split() and at.get("href"):
+                yield unescape(at["href"]).strip()
+
+
+def next_part(html, text, url):
+    """The address of the page's next part, where its site gives it in parts - a thread, a list -, "" otherwise: the
+    page's own rel=next, or the link that ends a site's Markdown (Discourse sends a topic by 20 posts). It is the page's
+    own address with another number of the part in it: in the query under a name that counts parts (_PART_KEY; under any
+    name where the page asked for has none and this is the second), or as `/page/2` after the path. Another number under
+    another name is another page: WordPress's `?p=124` is the next post after `?p=123`, and a manual's rel=next is its
+    next chapter. The advice names it as it stands, so nothing else of the page's making is let into it."""
+    if html:
+        links = _next_links(html)
+    else:
+        m = _NEXT_MD.search((text or "")[-800:])
+        links = [unescape(m.group(1))] if m else []
+    a = urllib.parse.urlsplit(url)
+
+    def own(path):
+        return re.sub(r"(?i)(?:\.md|/page[/-]?\d{1,6})?/?$", "", urllib.parse.unquote(path))
+    for link in links:
+        try:
+            b = urllib.parse.urlsplit(urllib.parse.urljoin(url, link))
+        except ValueError:
+            continue
+        if any(ch.isspace() or not ch.isprintable() for ch in link) or b.scheme not in ("https", a.scheme) \
+                or a.netloc.lower() != b.netloc.lower() or own(a.path) != own(b.path):
+            continue
+        had, has = (urllib.parse.parse_qsl(x.query, keep_blank_values=True) for x in (a, b))
+        new, gone = [x for x in has if x not in had], [x for x in had if x not in has]
+        if new:
+            key, value = new[0]
+            if len(new) > 1 or not re.match(r"[0-9]{1,7}$", value) or not (
+                    _PART_KEY.match(key) or value == "2" and re.match(r"\w{1,12}$", key) and key not in dict(had)):
+                continue
+        if any(not _PART_KEY.match(k) and not answer._TRACKING.match(k) for k, _v in gone) or not new and a.path.rstrip("/") == b.path.rstrip("/"):
+            continue
+        return intl.iri_to_uri(urllib.parse.urlunsplit((b.scheme, b.netloc, b.path, b.query, "")))
+    return ""
+
+
+def fitted(said, more, before=""):
+    """An advice with `more` after it where the whole stays under answer.ADVICE_CHARS, else as it was: an address cut
+    short still looks like one. `before`: what is still to be put in front of it, with a "; "."""
+    both = said + more
+    return both if len(both) + (len(before) + 2 if before else 0) <= answer.ADVICE_CHARS else said
+
+
+def also_stopped(browser_ran, readers_ran, reader_code):
+    """Who beside HTTP did not get a page behind a wall, for the advice; "" where nobody was asked. A reader that the site
+    answered 404 was let in: the page may be gone."""
+    if readers_ran and reader_code in (404, 410):
+        return "%sa public reader was answered HTTP %s: the page may be gone" % (
+            "the browser was stopped too, and " if browser_ran else "", reader_code)
+    who = [x for x, ran in (("the browser", browser_ran), ("the public readers", readers_ran)) if ran]
+    return "%s %s stopped too" % (" and ".join(who), "was" if who == ["the browser"] else "were") if who else ""
+
+
+def copy_why(f, network_fail, server_down, gate_why, refused, went_home, archive_said, gone_code=None):
+    """Why a read's text is a public reader's copy and not the page's own answer, for the advice; "" when nothing kept
+    this machine out (--force-external)."""
+    if network_fail:
+        return "the host did not answer"
+    if server_down:
+        return "the server answered HTTP %s" % f["status"]
+    if went_home:
+        return "the address goes to the site's home page" + ("; the web archive was asked: " + archive_said if archive_said else "")
+    if gate_why:
+        return "the site answers this machine with its consent page"
+    if gone_code and not refused:
+        return "the server answered HTTP %s" % gone_code
+    return "the site refused this machine" + (" (HTTP %s)" % f["status"] if (f["status"] or 0) >= 400 else "") if refused else ""
+
+
+def reader_copy_said(text, engine, own_why, url, nameable, paywall="", before=""):
+    """The advice beside a public reader's copy: whose it is and why, what such a copy lacks, and where the rest may be.
+    It read `ok` and no more: asked for a table's cell or for a comment that was not in the copy, agents took a number
+    beside it or called the page silent on it. What this copy lacks is said where the copy tells it; the rest is what
+    such copies left out when they were compared with their pages (docs/fetching.md). The archive's address is named for
+    a page that may go there (`nameable`): its copy is the page's whole HTML, but of an older day. `paywall`: why the
+    page is known as paywalled, by the copy's prompt or by the page's own data: no way round one is named."""
+    paywall = paywall.split(" (schema.org")[0]
+    n = 0 if paywall else comments_missing(text)
+    where = "https://web.archive.org/web/" + url.split("#")[0]
+    said = "%sthe text is a public reader's copy (%s)%s. If what you need is not in it, it may still be on the page" % (
+        "".join(x + "; " for x in (own_why, paywall and paywall + ", and this skill cannot subscribe") if x),
+        engine.split(":", 1)[-1],
+        " without the page's %d comments; tables and folded parts may be missing too" % n if n else
+        ", maybe the part open to everyone alone, often without comments and tables" if paywall else
+        ", and such a copy often lacks comments, tables and folded parts")
+    step = ": read %s (the archive's copy, maybe older)" % where
+    return fitted(said, step, before) if nameable and not paywall else said
 
 
 def google_export(url):
@@ -12097,9 +12820,9 @@ def picture_lines(entries, text, page_text):
             e["line"] = ln
 
 
-def window_pictures(workdir, manifest, url, view, start, public, chars=None, hint=None):
-    """A call downloads the pictures of the lines it prints (from `start`, as many as `chars` - --chars C - hold, with
-    the answer's own next line, `hint`) that
+def window_pictures(workdir, manifest, url, view, start, public, size, hint):
+    """A call downloads the pictures of the lines it prints (from `start`, as many as an answer of `size` -
+    answer.limits - holds, with the answer's own next line, `hint`) that
     have no file yet - never printed, cut by the 6 s phase, lost to the network, or named by a
     --deny-images run - and rewrites their markers in place; no line moves. A picture outside
     every printed window stays a numbered address. Moscow's first read took 8.6 s with its 146
@@ -12114,8 +12837,7 @@ def window_pictures(workdir, manifest, url, view, start, public, chars=None, hin
         # pictures are in: look again, while there is time
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-        _, nxt = answer.render(public, text, view, start or 1, hint or cli_next_for(
-            argparse.Namespace(url=url), chars or answer.BUDGET_CHARS), **answer.limits(chars))
+        _, nxt = answer.render(public, text, view, start or 1, hint, **size)
         lines = text.split("\n")
         shown = "\n".join(lines[(start or 1) - 1:(nxt or len(lines) + 1) - 1])
         nums = {int(x) for x in re.findall(r"\[img #(\d+)", shown)} - asked
@@ -12349,6 +13071,9 @@ def zip_images(path, workdir, limit=PAGE_LIMIT, left=None):
         ext = os.path.splitext(name)[1].lower()
         # an ODT keeps its pictures in Pictures/ (LibreOffice) or media/ (Word); Thumbnails/ is
         # the file manager's preview
+        if ext in IMG_UNSEEN:
+            left[name] = "%s, a format no browser or model shows" % ext[1:].upper()
+            continue
         if ext not in IMG_EXT or not (name in shown or re.search(
                 r"(?i)(word/media/|/images?/|/media/|^Pictures/|^media/)", name)):
             continue
@@ -12711,8 +13436,10 @@ def main(argv=None):
                          "that holds a piece of text: --from \"words of a line\", --from \"[tab · Plans]\", "
                          "--from \"[img #3]\"")
     ap.add_argument("--chars", dest="chars", default="", metavar="C",
-                    help="how much one answer holds, in characters (UTF-16 units), whole lines: 7900 by default, which "
-                         "fits every harness; 7000 to 150000 (the bytes and lines in the same ratio)")
+                    help="how much one answer holds: at most C characters (UTF-16 units) and as many bytes, whole lines; by "
+                         "default as much as the program that ran the command passes on to its model, 7900 where that "
+                         "program is not known")
+    ap.add_argument("--client", default=None, help=argparse.SUPPRESS)      # mcp_server.py: which program calls it
     ap.add_argument("--json", action="store_true", help="print the manifest instead of the text")
     ap.add_argument("--ocr", default="", metavar="N",
                     help="print the text drawn in picture N (the number on its marker) instead of the "
@@ -12771,8 +13498,8 @@ def main(argv=None):
     if args.from_line < 0:
         args.ignored.append("--from %d (a line number, 1 or more)" % args.from_line)
         args.from_line = 0
-    # the answer's size in characters, the bytes and the lines in the default's ratio (answer.limits); a value
-    # outside 7 000 .. 150 000 (answer.CHARS_MIN, CHARS_MAX), or no number, is named with what was used
+    # the answer's size in characters (answer.limits); a value past 150 000 (answer.CHARS_MAX), or no number, is named
+    # with what was used
     asked = str(args.chars).strip()
     args.chars, why = answer.chars_asked(asked)
     if why:
@@ -12857,7 +13584,6 @@ def read(args):
     tables_reset()
     _DOCS["spent"] = 0.0                       # the read's converter clock for EPUB, ODT and RTF
     _ZIPS.clear()
-    _OFFICE.clear()
     _CAPS_RUN.clear()
     _RENDER_STOP.clear()
     _BROWSER_UP.clear()
@@ -12975,6 +13701,7 @@ def read(args):
     # heuristic; --allow-external only says "public if it looks public". The manifest records it.
     internal_why = "a file on this machine" if local else host_is_private(url)
     secret_why = "" if internal_why else url_has_secret(url)
+    archives = not of_archive(url)         # whether the web archive can have a copy: asked, or named in an advice
     asked_out = bool(args.allow_external or args.force_external)
     if internal_why:
         external_allowed, override = False, False
@@ -13164,7 +13891,7 @@ def read(args):
 
     # ---------------------------------------------------------------- the site's own API
     # Only where the ordinary path fails in measurements: Stack Exchange and npm answer with a wall,
-    # Hacker News' page lacks the comments' text, X is a script shell, PubMed answers a client that
+    # an extractor drops Hacker News' comments, X is a script shell, PubMed answers a client that
     # did not run its script with a cookie wall. The site's own API answers first, with no flag
     # (NCBI learns the record's number); a failure is the ordinary path. --alternate and
     # --screenshots ask for the page itself. A service that is not the site's own (siteapi.OUTSIDE: fxtwitter for
@@ -13187,12 +13914,16 @@ def read(args):
         # not with the page's own request beside it: the API answers on its own nearly always,
         # and that request would be one more to the site and CPU on a weak laptop for nothing
         t_api, api_cap = now(), budget.cap(SITE_API_SECONDS, floor=1.0)
-        got = siteapi.read(url, api_cap)
+        told = {}
+        thread_cap = budget.cap(SITE_THREAD_SECONDS)
+        got = siteapi.read(url, api_cap, thread_cap, told)
+        long_one = bool(got) and now() - t_api > api_cap       # a thread that went on past the first bound
         if api_name.startswith("reader:"):
             answered(api_name, bool(got))
         budget.record(api_name, t_api, "ok" if got else (
             budget.ended(SITE_API_SECONDS, api_cap) if now() - t_api >= api_cap - 0.3 else "fail"),
-            own=SITE_API_SECONDS, given=api_cap)
+            own=SITE_THREAD_SECONDS if long_one else SITE_API_SECONDS, given=thread_cap if long_one else api_cap,
+            note="a part of the thread did not come" if told.get("partial") else "")
         if not got:
             manifest["chain"]["tried"].append(api_name + ":failed")
         else:
@@ -13207,6 +13938,8 @@ def read(args):
             write_text(raw_path, raw_json)
             title = (re.search(r"(?m)^#\s+(.+)$", md) or [None, ""])[1].strip()
             manifest["status"] = "ok"
+            if told.get("partial"):
+                manifest["signals"]["partial"] = True          # a thread cut by the clock: its text says how much is here
             manifest["url"]["final"] = url
             manifest["content"] = {"engine": aeng, "quality": "high", "chars": len(md), "words": len(md.split()),
                                    "headings": len(re.findall(r"(?m)^#{1,6}\s+\S", md)),
@@ -13248,6 +13981,15 @@ def read(args):
         prev["files"] = moved_files(prev.get("files"), old_dir, workdir)
         store_cache(workdir, prev, url)
         return finish(workdir, prev, t0, args, (prev.get("files") or {}).get("content"))
+    page_url = url                         # the address by which the page opens: what the browser and the readers get
+    if not local and not gurl:
+        f2, there = fetch_other_form(url, f, workdir)
+        if f2 is not None:
+            manifest["signals"]["other_form"] = "the address asked answered %s; the page is at the same one %s a slash at its end" % (
+                "HTTP %s" % f["status"] if f["status"] >= 400 else "with a wall",
+                "with" if urllib.parse.urlsplit(there).path.endswith("/") else "without")
+            manifest["chain"]["tried"].append("http:other-form")
+            f, page_url = f2, there
     if f.get("etag") or f.get("last_modified"):
         manifest["url"]["etag"] = f.get("etag") or ""
         manifest["url"]["last_modified"] = f.get("last_modified") or ""
@@ -13299,8 +14041,8 @@ def read(args):
     # comes first: it takes the challenge, and the server is asked again with its cookies; a reader only if that fails
     challenge_browser = False              # the browser's page is the answer to weigh: the server still challenges
     if not local and not network_fail and empty_challenge(f):
-        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render,
-                                                 challenge=True)
+        f2, step_why, step_render = browser_step(page_url, f, c, workdir, args.download, shots_want, early_render,
+                                                 challenge=True, leave=readers_turn() if external_allowed else 0.0)
         if step_render is not None:
             early_render = _Given(step_render)
         if f2 is not None:
@@ -13322,16 +14064,24 @@ def read(args):
     # When HTTP's answer says the page will need rescuing, the next
     # tools start together instead of one after another - readers and the archive took 20 s each
     # in a row. Only on signals that make sure they are used: a dead host or a 5xx (readers and
-    # the archive), a wall's status or header (readers, beside the browser), a 404 (the archive;
-    # a reader then only confirms, and only with --refresh), --force-external (readers).
-    early = {}
+    # the archive), a 404 (the archive; a reader then only confirms, and only with --refresh), a redirect to the site's
+    # home page (the archive: the page is as gone as one behind a 404, and a reader would be sent home too),
+    # --force-external (readers), a wall that no browser will be tried at (readers, but not yet for a 404: ordinary pages
+    # carry a challenge's script, and what the page says is not read yet): at any other they wait for it (readers_wait)
+    early, leave = {}, 0.0
+    went_home = bool(not local and 200 <= (f["status"] or 0) < 300 and home_instead(url, f["final"])
+                     and not consent_gate(url, f["final"]))
     if external_allowed:
-        down = network_fail or (f["status"] or 0) >= 500
-        walled = (f["status"] in WALL_CODES
-                  or bool(wall_signal(f.get("headers"), "", "", "", "", 0)))
-        if down or walled or args.force_external:
-            early["readers"] = Background(external_read, url, c, args.refresh)
-        if down or f["status"] in (404, 410):
+        walled = not network_fail and wall_answer(f)
+        browser_first = walled and readers_wait(f, c, early_render)
+        waits = browser_first and not args.force_external              # the flag asks the readers, not the archive
+        gone_or_wall = f["status"] in (404, 410)
+        # under the flag the readers run already, and the archive alone waits for the browser
+        leave = readers_turn() if waits or browser_first and (gone_or_wall or (f["status"] or 0) >= 500) else 0.0
+        down = network_fail or (f["status"] or 0) >= 500 and not browser_first
+        if down or walled and not waits and not gone_or_wall or args.force_external:
+            early["readers"] = Background(external_read, page_url, c, args.refresh)
+        if archives and (down or gone_or_wall or went_home) and not walled:       # at a wall: once may_archive is known
             early["archive"] = Background(archived_text, url, c, workdir)
         if early:
             trace("rescue.early", tiers=",".join(sorted(early)))
@@ -13342,7 +14092,7 @@ def read(args):
         # a document's address answered with a page a browser passes on its way to the file - PMC's "Preparing to
         # download ...", a proof of work its script solves before it sets a cookie and loads the PDF: the browser takes
         # the step, and the server sends the file to the cookie it set
-        f2, step_why, step_render = browser_step(url, f, c, workdir, args.download, shots_want, early_render)
+        f2, step_why, step_render = browser_step(page_url, f, c, workdir, args.download, shots_want, early_render)
         if step_render is not None:
             early_render = _Given(step_render)      # a page and no document: the browser tier takes this answer
         if f2 is not None:
@@ -13403,10 +14153,16 @@ def read(args):
         return finish(workdir, manifest, t0, args, None)
 
     raw_name, text, page_text, engine, visible, html = "raw.bin", "", "", "", None, ""
+    binary_what = ""                           # what a binary body is, where its first bytes say (body_says)
     tabs_info = None                       # the markers of the extraction whose text this is (tabs.py)
     browser_weighed = False                # the browser's text was weighed against the server's
     browser_refused = 0                    # ... and the browser was refused: its HTTP code
     browser_final = ""                     # where the browser landed, when its text is the answer
+    browser_walled = False                 # ... and whether it is a wall
+    browser_gate = ""                      # ... and why that is the site's consent page
+    browser_marks = {}                     # ... and the headers by which its server marks a challenge
+    noted = False                          # the site's last page came only from the browser (drawn_site)
+    opened = False                         # the browser's page is past the wall HTTP met
     route_skipped = False                  # a #/ route's landing page, left for the browser
     drawn_doc = False                      # the document the page's script holds was drawn into it (lake.py)
     browser_inside = ""                    # where the browser reached inside, when its text was dropped
@@ -13442,7 +14198,7 @@ def read(args):
         t_doc = now()
         text, note = doc_text(raw_path, kind, c, workdir, alternate=args.alternate)
         budget.record("document", t_doc, "ok" if text.strip() else "fail", own=CONVERTER_TIMEOUT,
-                      note="%s, %d words%s" % (raw_name, len(text.split()), (", " + note) if note else ""))
+                      note="%s, %d words%s" % (raw_name, split_words(text), (", " + note) if note else ""))
         if shots_want and kind == "pdf":
             shot_entries, shot_needed = pdf_shots(raw_path, workdir, shots_want)
         elif shots_want and kind == "zip":
@@ -13563,6 +14319,15 @@ def read(args):
                     manifest["missing"][-1]["note"] = (
                         "no text layer: this PDF is a scan; look at the rendered pages in "
                         "files.pages, or %s for OCR" % ownenv.fix("tesseract", "install tesseract"))
+            pages = pdf_page_count(raw_path)
+            if rendered and pages > len(rendered):
+                # its markers name pages 1 to 3, and nothing said that there are more
+                late = manifest["signals"].get("ocr_timeouts") or []
+                manifest["signals"]["document_note"] = "a scan of %d pages: %s" % (pages, (
+                    "only its first %d are drawn as pictures" % len(rendered) if engine != "document:ocr" else
+                    "the text is that of its %s, the others are not recognized here" % (
+                        "page " * bool(late) + ", ".join(str(k + 1) for k in range(len(rendered)) if k + 1 not in late) if late
+                        else "first %d" % len(rendered))))
         page_text = text
     else:
         if size > MAX_PAGE_BYTES:
@@ -13586,7 +14351,7 @@ def read(args):
         if looks_binary(f.get("head") or body_bytes_all[:4096]) and not looks_html(body_bytes_all):
             # not HTML, not a known format, mostly control bytes: nothing to read, say so
             manifest["signals"]["binary"] = True
-            body_text = ""
+            body_text, binary_what = "", body_says(f)
         # a CSV is text too: Eurostat's `application/vnd.sdmx.data+csv`, read as HTML, came as one line of its rows run
         # together
         is_text = bool(f["ct"]) and any(x in f["ct"].lower() for x in ("markdown", "json", "plain", "xml", "csv",
@@ -13598,7 +14363,8 @@ def read(args):
             engine = "server:" + f["ct"].split(";")[0].split("/")[-1]
             manifest["chain"]["tried"].append(engine)
         else:
-            raw_name = "raw.html"
+            old = OLD_OFFICE.search(binary_what)
+            raw_name = "raw." + (old.group(1) if old else "html")
             # an article its script holds for a viewer to draw is drawn into its place first: every extractor, page.md
             # and the page's words see it where a user's browser shows it
             html, drawn_doc = script_document(body_text)
@@ -13640,15 +14406,20 @@ def read(args):
             # no shell above; their browser waited 0.6-1.2 s on a fast machine, 2.4-3.4 s on a weak laptop, for
             # three extractors to find nothing in 1-5 KB
             dead = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not looks_blocked
+            gate_seen = bool(consent_gate(url, f["final"]))
+            wall_page = looks_blocked or f["status"] in WALL_CODES or gate_seen
+            noted = not wall_page and bool(re.search(r"(?i)<script\b", html)) and not local and drawn_site(url, f, c)
             tiny_app = visible < 300 and not dead and bool(re.search(r"(?i)<script\b", html))
             # the browser will surely be needed: it starts now, beside the extraction
             # Nor beside readability and trafilatura when defuddle's text is weak: they mostly rescue such a page, and
             # the browser would have started for nothing
             if early_render is None and not local and "browser" not in SKIP and not f.get("partial") and (
                     looks_shell or tiny_app or STATIC_SHELL.search(html[:200000])
-                    or (looks_blocked and visible < 400)):
-                early_render = Background(render, url, c, shots_want, workdir,
-                                          bool(looks_blocked or (f["status"] or 0) >= 400))
+                    or wall_page or noted):
+                if external_allowed and wall_page and "readers" not in early:
+                    leave = readers_turn()           # a wall only its page told
+                early_render = Background(render, page_url, c, shots_want, workdir,
+                                          bool(wall_page or (f["status"] or 0) >= 400), leave, gate_seen)
             if debuglog.enabled():
                 static_hit = bool(STATIC_SHELL.search(html[:200000]))
                 debuglog.log("decide", what="after HTTP", status=f["status"], html_chars=len(html),
@@ -13659,7 +14430,8 @@ def read(args):
                              why=("a shell: under 300 characters and 3+ scripts" if looks_shell else
                                   "a tiny page with a script" if tiny_app else
                                   "an empty mount node or a Loading... placeholder" if static_hit else
-                                  "a wall with under 400 characters" if (looks_blocked and visible < 400) else
+                                  "a wall" if wall_page else
+                                  "the site's last page came only from the browser" if noted else
                                   "started with the read" if early_render is not None else "no early browser"))
             if (looks_shell and not looks_blocked) or (early_render is not None and re.search(r"#!?/", url)):
                 # a shell has no text to extract; a *wall* does - "Just a moment..." is content the
@@ -13717,7 +14489,6 @@ def read(args):
     # reader is asked where that is allowed, and the status says so
     gate_why = consent_gate(url, f["final"]) if kind in ("", "html") and not local else ""
     wall_http = wall_http or gate_why
-    block_words = bool(wall_http)
     blocked_http = bool(f["status"] in WALL_CODES or wall_http)
     if blocked_http:
         manifest["signals"]["blocked_http"] = True
@@ -13737,13 +14508,14 @@ def read(args):
     # the browser would wait for the same slow server, so it runs only when asked.
     # A page without a single script cannot change in a browser (a static page, an RFC): its short
     # text is all there is, and 4 of 22 browser runs in measurements were such pages. A wall
-    # still goes to the browser (its challenge may pass there), and so does an empty mount node (a
+    # still goes to the browser, however much it says (its challenge may pass there), and so does
+    # a page of a site whose last one HTTP met a wall at and the browser read (drawn_site), and an empty mount node (a
     # members-only shell renders once the browser's second request carries the cookie).
     hash_route = bool(re.search(r"#!?/", url)) and is_page
     static_shell = bool(html and STATIC_SHELL.search(html[:200000]))
     has_scripts = bool(html and re.search(r"(?i)<script\b", html))
     thin_app = bool(html and is_page and has_scripts and len(text) >= 400 and word_count < THIN_APP_WORDS
-                    and shipped_state(html) >= THIN_APP_STATE)
+                    and shipped_state(html) >= THIN_APP_STATE and not page_transcript(html, text))
     loading_http = bool(html and is_page and loading_stub(text))   # its scripts fetch the content: the browser's turn
     weak_http = bool(html and not network_fail and not f.get("partial") and (
         static_shell or len(text) < 400 or thin_app or loading_http
@@ -13752,10 +14524,13 @@ def read(args):
     # of browser for its error page); the archive and the readers are the rescue there - unless
     # the answer is a wall's challenge, which may pass in a browser
     dead_answer = (f["status"] in (404, 410) or (f["status"] or 0) >= 500) and not wall_http
-    text_reason = bool(hash_route or challenge_browser
+    # (an API's refusal in JSON or plain text is its answer, no page)
+    wall_turn = blocked_http and is_page and not network_fail and not f.get("partial") and bool(html or not text)
+    noted = noted and is_page and not dead_answer
+    text_reason = bool(hash_route or challenge_browser or wall_turn or noted
                        or (weak_http and not dead_answer and (has_scripts or static_shell or blocked_http)))
     need_browser = not local and ((bool(shots_want) and is_page and not network_fail) or args.alternate or (
-        bool(html) and not network_fail and text_reason) or challenge_browser)
+        bool(html) and not network_fail and text_reason) or challenge_browser or wall_turn)
     if debuglog.enabled():
         debuglog.log("decide", what="browser needed", need=need_browser, http_chars=len(text or ""),
                      http_words=words_of(text), visible_chars=visible, weak_http=weak_http,
@@ -13763,7 +14538,7 @@ def read(args):
                                else "text under 400 characters" if len(text) < 400
                                else "under %d words beside the data the page ships for its scripts" % THIN_APP_WORDS
                                if thin_app else "text under 5 % of the visible page"),
-                     has_scripts=has_scripts, wall_http=str(wall_http or ""), blocked_http=blocked_http,
+                     has_scripts=has_scripts, wall_http=str(wall_http or ""), blocked_http=blocked_http, noted=noted,
                      dead_answer=dead_answer, route=hash_route, text_reason=text_reason, screenshots=shots_want,
                      alternate=bool(args.alternate), network_fail=network_fail, partial=bool(f.get("partial")),
                      early=early_render is not None)
@@ -13775,7 +14550,7 @@ def read(args):
             "HTTP %s: the server's own answer" % f["status"]) if dead_answer else "no script on the page"})
     if need_browser:
         r, err = early_render.result() if early_render is not None else render(
-            url, c, shots=shots_want, shot_dir=workdir, wall=bool(blocked_http))
+            page_url, c, shots=shots_want, shot_dir=workdir, wall=bool(blocked_http), leave=leave, own_name=bool(gate_why))
         trace("render", ok=bool(r), engine=(r or {}).get("engine"), err=err, waited=(r or {}).get("waited"))
         if r and r.get("inside"):
             # the request rule saw only a redirect chain's first URL, and its watch saw a response
@@ -13817,8 +14592,9 @@ def read(args):
                                               want_all=args.alternate)
             tabs2 = _TABS["last"]
             b_words = words_of(t2)
-            b_wall = wall_signal({}, r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words,
-                                 r.get("status") or 0)
+            b_wall = wall_signal(r.get("headers"), r["html"], title_of(r["html"]), first_heading(r["html"]), t2, b_words,
+                                 r.get("status") or 0) or consent_gate(url, r.get("final"))
+            opened = blocked_http and wall_opened(url, r)
             if args.alternate:
                 take = len(t2) > len(text)           # every means, the fullest text
             elif hash_route:
@@ -13830,8 +14606,11 @@ def read(args):
                 # texts were good, "longer wins" chose wrong in 3 of 6 real differences.
                 # A wall from the browser stays out only when HTTP had a real text: an empty shell
                 # whose browser met a 403 is a wall, not an empty page (figma)
+                # Past a wall the page is the page, though the wall said more. A page cut in the browser's print
+                # with a few words is no page
                 take = (bool(t2.strip()) and (not b_wall or bool(wall_http) or len(text) < 400)
-                        and b_words >= word_count)
+                        and b_words >= (min(word_count, 40) if opened else word_count)
+                        and not (r.get("cut") and b_words < 40))
             else:
                 take = False                         # screenshots only: the HTTP text stays
             if debuglog.enabled():
@@ -13842,7 +14621,12 @@ def read(args):
                              rule=("alternate: the fuller text" if args.alternate else "a #/ route: the route's text"
                                    if hash_route else "the HTTP text was weak" if text_reason else "screenshots only"))
             if take:
+                # Chrome's --dump-dom tells no header: the server's mark stands for a page of the very words HTTP had
+                browser_marks = (r.get("headers") if "headers" in r
+                                 else f.get("headers") if t2.strip() == text.strip() else {})
+                still_gate = bool(gate_why) and same_gate(html, r["html"])
                 text, engine, page_text, html, visible = t2, eng2, page2, r["html"], visible2
+                browser_walled = bool(b_wall)
                 browser_final = r.get("final") or ""
                 drawn_doc = drawn_browser
                 tabs_info = tabs2
@@ -13856,11 +14640,14 @@ def read(args):
                                   else str(r.get("final") or ""))
                 if not browser_landed.startswith(("http://", "https://")):
                     browser_landed = ""
+                browser_gate = consent_gate(url, browser_final) or (gate_why if still_gate and not browser_landed else "")
                 if source_code is None and f["status"]:
                     # Chrome's --dump-dom (no Playwright) knows no HTTP status: the server's answer to
                     # the same address stands - a 419 "Sorry." page was `empty`, not `blocked`
                     source_code, code_from = f["status"], "http"
                 manifest["signals"].pop("partial", None)   # the HTTP cut no longer describes the text
+                if r.get("cut"):
+                    manifest["signals"]["partial"] = True  # ... and the browser's print stopped early itself
                 manifest["candidates"] = [{"engine": k, "chars": len(v)} for k, v in cands2.items()]
             if r.get("status"):
                 manifest["signals"]["render_status"] = r["status"]
@@ -13893,47 +14680,83 @@ def read(args):
         manifest["chain"]["tried"].append("extract:" + (engine or "none"))
         manifest["candidates"] = [{"engine": k, "chars": len(v)} for k, v in cands.items()]
 
+    # ---------------------------------------------------------------- a page that is gone
+    # the server's code or words say it, or the browser's page does once its scripts have drawn it (a shell to the
+    # server), or the address goes to the site's home page
+    if source == "browser":
+        soft_mark = (soft_404_marker(title_of(html), first_heading(html), text, words_of(text))
+                     if source_code in (200, None) else "")
+        went_home = bool(browser_landed and home_instead(url, browser_landed) and not consent_gate(url, browser_landed))
+    passed = opened and source == "browser"            # the browser's page is past HTTP's wall: its code counts, not the wall's
+    # A wall that nobody passed is no word of the page, whatever its code. A page that the browser itself found gone is
+    # behind none: its own code says so, not the server's in place of one (Chrome's --dump-dom tells no code)
+    refused_here = bool(source == "http" and (blocked_http or browser_refused and 200 <= (f["status"] or 0) < 300
+                                                   and words_of(text) < WALL_TIERS_WORDS)
+                        or source == "browser" and not passed and (
+                            browser_walled or code_status(source_code) == "blocked"
+                            or blocked_http and (source_code or 0) >= 400 and (source_code not in (404, 410) or code_from == "http")))
+    gone_code = (None if refused_here else f["status"] if f["status"] in (404, 410) and not passed
+                 else source_code if source_code in (404, 410) else None)
+    if gone_code or soft_mark:
+        manifest["signals"]["soft_404"] = True
+    elif passed or refused_here:
+        manifest["signals"].pop("soft_404", None)      # the wall's code said it, and the page behind it does not
+    gone_here = bool(gone_code or soft_mark or went_home)       # what this machine has is no page: before a reader is asked
+
+    # ---------------------------------------------------------------- may the archive be asked
+    # Decided once, for every way to it below. At a wall it is asked beside the readers: nobody but they may still open
+    # the page, and they often do not (of 42 walled addresses HTTP and the browser read 16, the readers 12 more, the
+    # archive 5 of the 14 left, 2026-12-31). Not there for a page that asks for a sign-in or says it is paywalled. An
+    # address that may carry a secret goes to it as to the readers: under --force-external alone (external_allowed)
+    may_archive = bool(external_allowed and archives and not (refused_here and (
+        asks_signin(f, url, html, text, source_code, wall_http) or paywall_signal(html))))
+    # the text here where only its code says that it is a wall's: "" for a wall known by its words or markup
+    own_text = "" if refused_here and (browser_walled if source == "browser" else wall_http) else text
+    if (soft_mark or refused_here) and may_archive and "archive" not in early:
+        early["archive"] = Background(archived_text, url, c, workdir)      # beside the readers, which are asked first
+
     # ---------------------------------------------------------------- archive first for dead pages
     # a 404 is not a wall: the archived copy is free and usually right, a reader would cost a credit
-    archive_tried = False                  # one archive step per run: it may take 20 s
-    if (manifest["signals"].get("soft_404") and external_allowed and f["status"] in (404, 410)):
-        archive_tried = True
-        t3, eng3, page3, a_html, ats, aeng = (early.pop("archive").result() if "archive" in early
-                                              else archived_text(url, c, workdir))
-        manifest["chain"]["tried"].append(aeng)
-        if t3:
-            if len(t3) > len(text):
-                text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing
-                source, source_code = "archive", 200
-                manifest["signals"].pop("partial", None)
-                if aeng.endswith(":partial"):
-                    manifest["signals"]["partial"] = True     # the snapshot was cut, kept as is
-                vis3 = visible_text(a_html) if a_html else t3
-                visible, visible_words = len(vis3), len(vis3.split())
-                manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
-                                       "url": "https://web.archive.org/web/%s/%s" % (ats, url),
-                                       "why": "the live page answered %s" % (f["status"] or "nothing")}
-                manifest["signals"]["archived"] = str(ats)
+    at_wall_copy = False                   # the archive's copy is the text because nobody opened the page: for the advice
+    archive_said = ""                      # what the archive had in place of a copy: asked once a read, it may take 20 s
+    if may_archive and (gone_code or went_home and (source == "browser" or not blocked_http)):
+        took, archive_said = archive_answer(
+            url, c, workdir, early, manifest, own_text, "the live page answered %s" % gone_code if gone_code
+            else "the live address goes to the site's home page", None if gone_code else (text, html), wall=refused_here)
+        if took:
+            text, engine, page_text, html, visible, visible_words = took
+            drawn_doc = False                  # the signal is the live page's drawing
+            source, source_code = "archive", 200
 
     # ---------------------------------------------------------------- external
+    signin_why = ""                        # the text is a reader's copy of the site's sign-in page: by what it is known
     # A host that did not answer, or answered 5xx, goes to the readers and then the archive when
     # that is allowed: a reader's own copy or the archive often has the page (dmoz.org is
     # dead, Jina still has it; lib.ru was down and readable). The readers' step is bounded (20 s),
     # so the minute velosite.ru once cost is no longer a risk.
-    server_down = bool(network_fail or (f["status"] or 0) >= 500)
+    server_down = bool(network_fail or (f["status"] or 0) >= 500 and not passed)
+    # the browser passed the wall: nobody else is given the address (a few words may be a page not yet drawn)
+    opened = opened and source == "browser" and words_of(text) >= 40
     want_external = external_allowed and (
-        server_down or blocked_http or block_words or len(text) < 400 or
-        manifest["signals"].get("soft_404") or args.force_external)
+        (server_down or blocked_http or (len(text) < 400 and not went_home)) and not opened or
+        gone_code or soft_mark or args.force_external)
     if want_external and (not manifest["signals"].get("archived") or args.refresh):
         ext, eeng, est, enote = (early.pop("readers").result() if "readers" in early
-                                 else external_read(url, c, refresh=args.refresh))
+                                 else external_read(page_url, c, refresh=args.refresh))
         if ext and soft_mark and reader_says_gone(ext, soft_404_notices(title, h1, lead_text, soft_mark), soft_mark):
             # the reader's copy says what the server's own answer said - the page is not there: Jina's copy of Nexus
             # Mods' removed mod was the same notice under the site's menus, 1 433 words, and read as `ok`.
             # No rescue: the server's text stays, and the archive is asked as for a soft 404. Said
             # where a page says it - its title, heading, lead, or the notice as a line -, not anywhere in its prose
             ext, enote = "", "%s: its copy says it too (\"%s\")" % (eeng.split(":", 1)[-1], soft_mark)
+        signin_why = enote[len(SIGNIN_COPY):] if ext and (enote or "").startswith(SIGNIN_COPY) else ""
+        if signin_why and (soft_mark or manifest.get("archive") or words_of(text) >= 5 and (passed or not blocked_http)):
+            # the reader was sent to the site's sign-in page: the text only where this machine has none of its own, or a
+            # wall's words. Instagram's "Post isn't available" says more than its sign-in form
+            ext, signin_why = "", ""
+        elif ext and passed and words_of(text) >= 5 and signin_given(f, url, html) and copy_login(ext, True)[0] == "medium":
+            # the browser was let in and the reader was not: the page's few words stay
+            ext, enote = "", "%s: its copy is a sign-in form" % eeng.split(":", 1)[-1]
         if manifest.get("archive"):
             # the archive is already the answer; the reader only tells us what the live page does
             # now. 404/410 there confirms the archive is all there is, and we say so.
@@ -13945,16 +14768,17 @@ def read(args):
                 text, engine = ext, eeng
                 page_text = page_text or ext
                 source, source_code = "reader", est or 200
-                manifest["signals"].pop("partial", None)
+                file_replaced(manifest)
                 if (enote or "").startswith("cut:"):
                     manifest["signals"]["partial"] = True   # a slow reader, its text kept
                 manifest["archive"]["superseded_by"] = eeng
         manifest["chain"]["tried"].append(eeng)
-        if ext and len(ext) > len(text):
+        at_wall = (wall_http and not passed or browser_walled) and source in ("http", "browser") and not signin_why
+        if ext and (len(ext) > len(text) or at_wall and over_wall(ext, html, enote)):
             text, engine = ext, eeng
             page_text = page_text or ext
             source, source_code = "reader", est or 200
-            manifest["signals"].pop("partial", None)
+            file_replaced(manifest)
             if (enote or "").startswith("cut:"):
                 manifest["signals"]["partial"] = True       # a slow reader, its text kept
         if est and est >= 400:
@@ -13962,30 +14786,36 @@ def read(args):
         if not ext:
             manifest["signals"]["external"] = enote or "no reader produced text"
     elif blocked_http and not external_allowed:
-        manifest["chain"]["skipped"].append({"tier": "external", "why": "sensitive: " + manifest["privacy"]["why"]})
+        manifest["chain"]["skipped"].append({"tier": "external", "why": manifest["privacy"]["why"]})
 
     # ---------------------------------------------------------------- archive
-    still_down = server_down and source == "http"          # no reader rescued it
-    if (external_allowed and not archive_tried and not manifest["signals"].get("archived")
-            and ((manifest["signals"].get("soft_404") and (f["status"] in (404, 410) or len(text) < 1000))
-                 or still_down)):
-        t3, eng3, page3, a_html, ats, aeng = (early.pop("archive").result() if "archive" in early
-                                              else archived_text(url, c, workdir))
-        manifest["chain"]["tried"].append(aeng)
-        if t3:
-            if len(t3) > len(text) or still_down:
-                text, engine, page_text, html = t3, eng3 + "(" + str(ats) + ")", page3, a_html
-                drawn_doc = False                  # the signal is the live page's drawing
-                source, source_code = "archive", 200
-                manifest["signals"].pop("partial", None)
-                if aeng.endswith(":partial"):
-                    manifest["signals"]["partial"] = True     # the snapshot was cut, kept as is
-                vis3 = visible_text(a_html) if a_html else t3
-                visible, visible_words = len(vis3), len(vis3.split())
-                manifest["archive"] = {"engine": "wayback", "timestamp": str(ats),
-                                       "url": "https://web.archive.org/web/%s/%s" % (ats, url),
-                                       "why": "the live page answered %s" % (f["status"] or "nothing")}
-                manifest["signals"]["archived"] = str(ats)
+    # no reader rescued it (nor the browser: past a 5xx that is a wall its page may be that wall's)
+    still_down = server_down and (source == "http" or source == "browser" and blocked_http and not opened)
+    if source == "reader":
+        soft_mark = soft_404_marker(*text_page(text), words=words_of(text))     # the page behind a wall is gone
+    if may_archive and not archive_said and not manifest.get("archive") and (soft_mark or still_down):
+        took, archive_said = archive_answer(
+            url, c, workdir, early, manifest, "" if still_down and not refused_here else own_text,
+            "the live page says it is not there" if soft_mark else "the live page answered %s" % (f["status"] or "nothing"),
+            wall=refused_here)
+        at_wall_copy = bool(took and refused_here and not soft_mark)        # (a reader was let in, and found it gone)
+        if took:
+            text, engine, page_text, html, visible, visible_words = took
+            drawn_doc = False
+            source, source_code = "archive", 200
+
+    if refused_here and may_archive and not archive_said and not manifest.get("archive") and not signin_why and (
+            source != "reader" or walled_copy(text, html)) and (
+            blocked_http or browser_walled or source == "browser"
+            or code_status(manifest["signals"].get("external_status")) == "blocked"):
+        # (the last: a 200 of a few words is a wall only when the browser and a reader were both refused, WALL_TIERS_WORDS)
+        took, archive_said = archive_answer(url, c, workdir, early, manifest, "" if source == "reader" else own_text,
+                                            "the live page did not open: a wall", wall=True)
+        if took:
+            text, engine, page_text, html, visible, visible_words = took
+            drawn_doc = False
+            source, source_code = "archive", 200
+            at_wall_copy = True
 
     if source in ("reader", "archive") and server_down:
         # the text is a rescue because the live page did not answer, or answered 5xx, which may be
@@ -13994,12 +14824,28 @@ def read(args):
         manifest["signals"]["rescued_after"] = ("no answer" if network_fail
                                                 else "HTTP %s" % (f["status"] or "?"))
 
+    # ---------------------------------------------------------------- a reader's text is judged by itself
+    # it came without its HTML: `html` is still what this machine was given, often the wall's page. Jina's whole copy of a
+    # page of 179 words read `blocked`, for the challenge stood in the markup of the page that the site had refused.
+    # text_html: what the wall's and the sign-in's rules see beside the text; page_html: what tells of the page itself -
+    # its title, its pictures, its size -, none where the page given was a wall, an error or another page
+    text_html = page_html = html
+    copy_name = copy_refused = ""          # the copy's title; why the copy is itself what this machine was given
+    if source == "reader":
+        text_html = ""
+        copy_name = next((x for x in (md_plain(x) for x in text_page(text)[:2]) if x), "")
+        if blocked_http and not passed or server_down or gone_here or browser_walled:
+            # (after an archive's copy `html` is that copy, and no wall)
+            walled_page = (wall_http and not passed or browser_walled) and not manifest.get("archive")
+            copy_refused = same_wall(text, html) if walled_page else ""
+            page_html, page_text, visible, visible_words = "", text, None, None
+
     # ---------------------------------------------------------------- dropped blocks
     # The extractor only suggests: a paragraph, code, a table or a captioned figure of page.md
     # that it threw away goes back after its kept neighbour (Python's tutorial lost all of 3.1),
     # and so do the pictures of the blocks shown. Menus, link lists, fragments and
     # banners stay in page.md, and the header says how much.
-    pic_base = image_base(html, f["final"] or url) if html else (f["final"] or url)
+    pic_base = image_base(page_html, f["final"] or url) if page_html else (f["final"] or url)
     text = inline_svg_text(text)
     # a closing fence with the next paragraph on its line's heels (trafilatura 2.2) is two blocks: the code check and the
     # block rule read the code and the paragraph apart
@@ -14069,21 +14915,34 @@ def read(args):
         if notes and page_text and page_text is not text:
             page_text = noscript_notes(page_text, html, notes)[0]
 
+    # ---------------------------------------------------------------- what is said in the page's video
+    spoken_words = 0                       # words of the page's data, which its visible words do not count
+    if html and text and source in ("http", "browser", "archive"):
+        before = text
+        text = with_transcript(text, html)
+        if text is not before:
+            spoken_words = split_words(text) - split_words(before)
+            # in page.md too: a fragment's answer shows that file and calls it the whole page
+            page_text = text if page_text is before else with_transcript(page_text, html) if page_text else page_text
+            manifest["chain"]["tried"].append("transcript:page")
+
     # ---------------------------------------------------------------- pictures
     # The last step on any path - the extractor's text, a reader's, the archive's: each picture
     # link becomes a numbered marker in its place, and the text's pictures are downloaded within
     # 6 s (--download: every picture of the page, no limit). page.md's own pictures come when
     # page.md is printed (finish()).
-    text, page_text = picture_phase(text, page_text, html, pic_base, workdir, manifest, args, deny_images,
+    text, page_text = picture_phase(text, page_text, page_html, pic_base, workdir, manifest, args, deny_images,
                                     known=known_images, page_private=bool(host_is_private(f["final"] or url)))
 
     # ---------------------------------------------------------------- artefacts
-    manifest["page"] = page_meta(html, url)
+    manifest["page"] = page_meta(page_html, url)
+    if source == "reader" and not page_html:
+        manifest["page"] = dict({"canonical": url}, **({"title": copy_name[:300]} if copy_name else {}))
     # words, not characters: a page with 10 000 short comments used to look like a fragment; a marker of a tab
     # or a section (tabs.py) is no word of the page's. A hidden panel too long for the text stays in page.md, its
     # marker in the text naming its line there: its words count as the text's, else a whole text read as a fragment
     # (a 6.4 KB panel beside 2 KB of text: 32 %, and the answer showed page.md)
-    text_words = len(tabs.unmarked(text or "").split()) + lead_words + sum(
+    text_words = split_words(tabs.unmarked(text or "")) - spoken_words + lead_words + sum(
         len(str(x.get("text") or "").split()) for x in (tabs_info or {}).get("long") or [])
     cover = round(min(1.0, text_words / visible_words), 3) if visible_words else None
     # "fragment" means more content exists that we did not take. A low cover alone is not enough:
@@ -14103,7 +14962,7 @@ def read(args):
         # page.md holds nothing more of the text's kind - its other words are menus, a search box, a footer: the Bank of
         # Russia's decision, 70 words beside 390. A paywalled teaser stays a fragment: its first line says `paywalled:`
         fragment = False
-    js_shell = bool(html and len(text) < 400 and (visible or 0) > 500)
+    js_shell = bool(text_html and len(text) < 400 and (visible or 0) > 500)
     if blocked_http and source != "http":
         manifest["signals"]["note"] = "the HTTP tier was blocked; the %s produced this text" % (
             SOURCE_NAMES.get(source, source))
@@ -14116,10 +14975,15 @@ def read(args):
     # it in a header, its markup, its <title> or <h1> ("Just a moment...") or is only a few words;
     # a page *about* walls quotes the same strings in prose and runs long.
     word_count = words_of(text)
-    wall_why = wall_signal(f.get("headers") if source == "http" else {}, html,
-                           title_of(html) if html else title, first_heading(html) if html else h1,
+    wall_why = wall_signal(f.get("headers") if source == "http" else browser_marks if source == "browser" else {}, text_html,
+                           *((title_of(html), first_heading(html)) if text_html else text_page(text)[:2]
+                             if source in ("reader", "archive") else (title, h1)),
                            text, word_count, source_code if source in ("http", "browser") else 0)
-    by_code = code_status(source_code)
+    wall_why = wall_why or copy_refused
+    robots = source in ("http", "browser") and f["status"] == 401 and robot_check(wall_why, html)
+    # (Chrome's --dump-dom told no code: the wall's own is no word of the page it drew)
+    by_code = ("blocked" if robots and source_code == 401 or refused_here and source == "browser" and code_from == "http"
+               else code_status(source_code))
     sig_codes = (manifest["signals"].get("render_status"), manifest["signals"].get("external_status"))
     if (not wall_why and source == "http" and 200 <= (source_code or 0) < 300 and word_count < WALL_TIERS_WORDS
             and all(code_status(x) == "blocked" for x in sig_codes)):
@@ -14130,7 +14994,7 @@ def read(args):
                     % (sig_codes + (word_count,)))
     if not wall_why and source in ("http", "browser"):
         # the text is the site's consent page that the address redirected to
-        wall_why = gate_why if source == "http" else consent_gate(url, browser_final) if is_page else ""
+        wall_why = gate_why if source == "http" else browser_gate if is_page else ""
     # the same, from the final text: a page that is a script's shell to the server and says "page
     # not found" only once the browser has drawn it (Kinopoisk, Taobao, Tencent) has no marker in
     # the first text
@@ -14178,8 +15042,11 @@ def read(args):
         # a hidden panel too long for the text: its marker names the line of page.md where it is
         page_view = answer.split_long_lines(short_data_uris(page_text if whole else (text or "")))
         text = tabs.place_lines(text, page_view, tabs_info.get("page_long") or {})
-    write_view(content_path, text or "")
-    write_view(page_path, page_text if whole else (text or ""))
+    write_view(content_path, text or "", is_data(str(engine or ""), f.get("final") or url))
+    if not whole or page_text == text:
+        shutil.copyfile(content_path, page_path)       # a text of 128 MB was made ready twice
+    else:
+        write_view(page_path, page_text)
     # what the status and the advice weigh is the text as the extractor gave it. The headline on top is the page's,
     # and its words are none of the text's: with them a stub of three words read `ok` and no advice - PMC's step
     # "Preparing to download ..." before a file, which is `empty` without them
@@ -14193,7 +15060,7 @@ def read(args):
         "engine": engine,
         "quality": quality,
         "chars": len(text or ""),
-        "words": len((text or "").split()),
+        "words": split_words(text or ""),
         "headings": len(re.findall(r"(?m)^#{1,6}\s+\S", text or "")),
         "cover": cover,
         "large": len(text or "") > 60000,
@@ -14226,7 +15093,12 @@ def read(args):
     manifest["dir"] = workdir
 
     # ---------------------------------------------------------------- login
-    state, why = login_state(html, judged, f["status"], f["final"], url)
+    state, why = (copy_login(judged, not passed and bool(wall_http or signin_given(f, url, html))) if source == "reader" else
+                  login_state(html, judged, source_code, browser_landed, url) if passed else
+                  login_state(html, judged, 200, "", "") if source == "archive" and refused_here else
+                  login_state(html, judged, 0 if robots else f["status"], f["final"], url))
+    if signin_why and source == "reader":
+        state, why = "medium", "the public reader was sent to the site's sign-in page (%s)" % signin_why
     trace("login", state=state or "-", why=why)
     if state == "weak":
         manifest["signals"]["login_hint"] = why
@@ -14272,19 +15144,21 @@ def read(args):
         # a few words and a broken connection are not a page
         manifest["status"] = "error"
         error_why = "%s; what arrived is a stub" % cut_said(f, size)
-    elif state in ("strong", "medium") and word_count < 200:
-        manifest["status"] = "login_required"
+    elif state in ("strong", "medium") and (word_count < 200 or signin_why and source == "reader"):
+        manifest["status"] = "login_required"               # a reader's copy: its footer's links are most of its words
     elif by_code == "login_required":
         manifest["status"] = "login_required"
         why = why or "HTTP %s" % source_code
     elif manifest["signals"]["blocked"]:
         manifest["status"] = "blocked"
-    elif (f["status"] in (404, 410) and not manifest.get("archive")) or by_code == "not_found":
+    elif (f["status"] in (404, 410) and not manifest.get("archive") and not passed and not refused_here) \
+            or by_code == "not_found":
         # a real 404 is a 404 whatever the size of its error page: python.org answers with a
         # 3 200-character navigation frame, and the listing fallback happily extracted it.
         # With a working archive copy the page *is* readable, and `archive` says where it came from.
         manifest["status"] = "not_found"
-    elif soft_final or (manifest["signals"].get("soft_404") and word_count < SOFT_404_WORDS):
+    elif soft_final or (manifest["signals"].get("soft_404") and word_count < SOFT_404_WORDS
+                        and not manifest.get("archive")):
         manifest["status"] = "not_found"
     elif by_code == "error":
         manifest["status"] = "error"
@@ -14318,9 +15192,9 @@ def read(args):
         "error": error_why or "the host did not answer",
         "login_required": "a login was detected: " + (why or "account wall"),
         "blocked": wall_why or "HTTP %s from the %s" % (source_code, SOURCE_NAMES.get(code_from or source, source)),
-        "not_found": ("HTTP %s" % f["status"]) if f["status"] in (404, 410)
+        "not_found": ("HTTP %s" % (gone_code or source_code)) if gone_code or by_code == "not_found"
                      else "the text says the page is not there",
-        "empty": ("binary body" if manifest["signals"].get("binary") else
+        "empty": (("%s, which this skill does not read" % binary_what if binary_what else "binary body") if manifest["signals"].get("binary") else
                   broke["reason"] if broke else
                   "the page shows a loading message where its content goes: \"%s\"" % manifest["signals"]["loading"]
                   if manifest["signals"].get("loading") else ("no text found (%d words)" % word_count)),
@@ -14341,21 +15215,26 @@ def read(args):
     browser_here = bool(c.get("browsers")) and "browser" not in SKIP and not local
     # the site refused the browser this read asked: the reader is the step left
     refused_why = refused_said(browser_refused, readers_ran or "external" in SKIP, internal_why, secret_why)
-    if manifest.get("archive"):
+    if manifest.get("archive") and source != "reader":         # (a reader's fresh copy may have taken its place)
         a = manifest["archive"]
-        ts = str(a.get("timestamp") or "")
-        day = "%s-%s-%s" % (ts[:4], ts[4:6], ts[6:8]) if len(ts) >= 8 else ts
         live = (a.get("checked_live") or {}).get("result")
         # "gone" only for a 404/410: a page that did not answer, or answered 5xx, may be back in a
         # minute, and the agent should know --refresh asks it (runoob "gone" after a timeout)
-        gone = f["status"] in (404, 410)
-        state = ("is gone (HTTP %s)" % f["status"] if gone else "did not answer" if network_fail
+        gone = bool(gone_code or went_home)
+        state = ("did not open: " + ", ".join(x for x in (
+                     copy_why(f, False, False, gate_why, True, False, ""),
+                     also_stopped(browser_ran, readers_ran, manifest["signals"].get("external_status"))) if x)
+                 if at_wall_copy
+                 else "is gone (HTTP %s)" % gone_code if gone_code
+                 else "is gone (its address goes to the site's home page)" if went_home
+                 else "did not answer" if network_fail
                  else "says it is not there (\"%s\")" % soft_mark if soft_mark
                  else "answered HTTP %s" % (f["status"] or "?"))
         manifest["advice"] = ("the live page %s; this text is the %s archive copy of %s%s%s"
-                              % (state, a.get("engine", "web"), day,
+                              % (state, a.get("engine", "web"), answer.copy_date(a.get("timestamp")),
                                  "; a fresh reader also found nothing" if live == "gone" else "",
-                                 "" if gone else "; --refresh asks the live page again"))
+                                 ": what the page says today may differ" if at_wall_copy
+                                 else "" if gone else "; --refresh asks the live page again"))
     elif browser_inside and source in ("http", "browser"):
         # the browser's text was dropped for the user's safety: say it outright, and what
         # reads the page another way - a remote reader has no local network to reach
@@ -14373,28 +15252,37 @@ def read(args):
                 internal_why, "" if browser_ran or not browser_here
                 else "; --alternate re-reads it in the browser")
         elif out_flag:
-            manifest["advice"] = flag_step(out_flag, secret_why, "rerun with %s to try a public reader")
+            # (at a wall no archive is asked for a page that says it is paywalled)
+            manifest["advice"] = flag_step(out_flag, secret_why, "rerun with %s to try a public reader") + (
+                "" if paywall_signal(html) or not archives else ", then the web archive")
         elif not readers_ran and not args.force_external and "external" not in SKIP:
             manifest["advice"] = "the readers were not asked: rerun with --force-external"
         else:
-            manifest["advice"] = ("a wall: %s stopped too, so no flag opens this page now - use another "
+            manifest["advice"] = ("a wall: %s%s, so no flag opens this page now - use another "
                                   "source, or see \"When nothing works\" in SKILL.md" % (
-                                      "the browser and the public readers were" if browser_ran and readers_ran
-                                      else "the public readers were" if readers_ran else "the browser was"
-                                      if browser_ran else "every engine here was"))
+                                      also_stopped(browser_ran, readers_ran, manifest["signals"].get("external_status"))
+                                      or "every engine here was stopped too",
+                                      "; the web archive was asked: " + archive_said if archive_said else ""))
     elif manifest["status"] == "login_required":
         manifest["advice"] = "this page needs an account; this skill cannot sign in"
     elif manifest["status"] == "not_found":
-        manifest["advice"] = ("the page is gone; the archive was tried" if external_allowed else
-                              "the page is gone" + flag_step(out_flag, secret_why, "; rerun with %s to try the "
-                                                                                   "archive"))
+        manifest["advice"] = ("the page is gone" + ("; the web archive was asked: " + archive_said if archive_said else "")
+                              if external_allowed else
+                              "the page is gone" + (flag_step(out_flag, secret_why, "; rerun with %s to try the archive")
+                                                    if archives else ""))
     elif broke:
         manifest["advice"] = zip_advice(broke, local, word_count, transit, f.get("cut") == "step")
     elif pdf_broken:
         manifest["advice"] = pdf_advice(pdf_broken, local, word_count)
     elif manifest["status"] == "empty":
-        if manifest["signals"].get("binary"):
-            manifest["advice"] = "the response is binary, not a page; there is no text to read"
+        if manifest["signals"].get("binary") and ("97-2003" in binary_what or "Office" in binary_what):
+            # an old Office file has its text: "there is no text to read" was said of each, and an agent reported it empty
+            manifest["advice"] = ("the file is password-protected: this skill cannot open it; a copy saved without the "
+                                  "password can be read" if binary_what.startswith("a password") else
+                                  "the file is %s: it may hold text, but %s" % (binary_what, not_read_here(binary_what)))
+        elif manifest["signals"].get("binary"):
+            manifest["advice"] = ("the response is binary%s, not a page; there is no text to read"
+                                  % (" (%s)" % binary_what if binary_what else ""))
         elif manifest["signals"].get("ocr_error"):
             manifest["advice"] = ("this PDF is a scan and OCR does not start here (%s): look at the rendered "
                                   "pages in files.pages" % manifest["signals"]["ocr_error"])
@@ -14422,24 +15310,27 @@ def read(args):
         # a dropped connection was already tried once more; say what is left to try
         manifest["advice"] = ("the host did not answer: check the address, or try again in a minute "
                               "(a failure is not cached)%s"
-                              % flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive"))
+                              % (flag_step(out_flag, secret_why, ", or rerun with %s to try a reader or the archive") if archives
+                                 else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif manifest["status"] == "error" and cut:
         manifest["advice"] = ("%s before the page arrived: --refresh tries again, --download waits as "
                               "long as the server takes" % cut_said(f, size))
     elif manifest["status"] == "error" and by_code == "error" and not network_fail:
         manifest["advice"] = ("the server answered HTTP %s; its own page is the text. Retry later%s"
-                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived "
-                                                                                "copy")))
+                              % (source_code, flag_step(out_flag, secret_why, ", or rerun with %s for an archived copy")
+                                 if archives else flag_step(out_flag, secret_why, ", or rerun with %s to try a public reader")))
     elif cut and source != "http":
         manifest["advice"] = ("the %s was still sending when its time ran out, so the text may stop "
                               "early: --refresh tries again" % SOURCE_NAMES.get(source, source))
     elif cut:
         manifest["advice"] = ("%s, so the text may stop early: --refresh tries again, --download "
                               "waits as long as the server takes" % cut_said(f, size))
-    elif str(manifest["signals"].get("paywall") or "").startswith("the reader's text"):
-        # the server blocked us and a reader's text came, under the paywall's own prompt
-        manifest["advice"] = ("%s: the text may be only the part of the article open to everyone; this skill cannot "
-                              "subscribe" % manifest["signals"]["paywall"])
+    elif manifest["status"] == "ok" and source == "reader":
+        manifest["advice"] = reader_copy_said(
+            text, engine, copy_why(f, network_fail, server_down, gate_why and not passed, blocked_http and not passed,
+                                   went_home, archive_said, gone_code),
+            url, archives and not (secret_why or internal_why or archive_said), str(manifest["signals"].get("paywall") or ""),
+            video_advice or "")
     elif manifest["signals"].get("paywall") and fragment:
         # the teaser of a paywalled article beside the site's menus: every paragraph page.md has is in the text
         # (the block rule put back what the extractor dropped), so the rest is not in the page at all
@@ -14466,6 +15357,11 @@ def read(args):
         manifest["advice"] = refused_why
     elif manifest["status"] == "ok" and tables_said and tables_advice(_PDF):
         manifest["advice"] = tables_advice(_PDF)            # the read's own lists, not the ranges
+    if manifest["status"] == "ok" and source == "browser" and (
+            manifest["signals"].get("render_partial")
+            or str(manifest["signals"].get("browser_waited") or "").startswith("deadline")):
+        manifest["advice"] = ("the page was still loading when the browser's time ran out, so the text may lack what came "
+                              "later: --refresh tries again" + ("; " + manifest["advice"] if manifest["advice"] else ""))
     scans_said = (scans_advice(_PDF.get("scans"), _PDF.get("broken")) if kind == "pdf" and manifest["status"] == "ok"
                   else "")
     if scans_said:
@@ -14489,12 +15385,20 @@ def read(args):
     if source in ("browser", "reader", "archive") and text_at != final_url and answer.redirected_from(url, final_url):
         # the redirects ended on another page, and the text is no answer from there: the url: line says whose copy it is
         manifest["signals"]["copy_of_asked"] = source
-    if manifest["status"] == "ok" and is_page and text_at == final_url and lands_on_root(url, final_url):
+    if manifest["status"] == "ok" and is_page and text_at == final_url and lands_on_root(url, final_url) \
+            and not (source == "browser" and root_route(final_url)):
         # the answer said it only by its url: line, and a model took the home page for the page it asked for
         manifest["signals"]["redirect_root"] = final_url
-        manifest["advice"] = ("the address redirected to the site's home page (%s): the page asked for may be gone "
-                              "or moved, and the text is the home page's" % final_url[:160]
-                              + ("; " + manifest["advice"] if manifest["advice"] else ""))
+        went = ("the address redirected to the site's home page (%s): the page asked for may be gone or moved, and the text "
+                "is the home page's" % final_url[:160])
+        if archive_said:
+            went += "; the web archive was asked for the page: " + archive_said
+        elif archives and external_allowed and not secret_why and not internal_why:
+            went = fitted(went, "; an older copy of it may be at https://web.archive.org/web/%s (the web archive)" % url.split("#")[0],
+                          video_advice or "")
+        elif archives and not secret_why:
+            went += flag_step(out_flag, "", "; rerun with %s to look for the page in the web archive")
+        manifest["advice"] = went + ("; " + manifest["advice"] if manifest["advice"] else "")
     if video_advice:
         # why the video gave no subtitles comes first: what follows is only what its page says
         manifest["advice"] = video_advice + ("; " + manifest["advice"] if manifest["advice"] else "")
@@ -14505,6 +15409,27 @@ def read(args):
         manifest["advice"] = ("this is the page as its site serves it; %s, a public service that reads this site, "
                               "was not asked: --allow-external asks it, for a public page" % reader_left
                               + ("; " + manifest["advice"] if manifest["advice"] else ""))
+    if manifest["status"] == "ok" and is_page and not local and source in ("http", "browser", "archive"):
+        # a discussion of which a part came: how much, before the address of the next part
+        left_out = comments_left(html, text)
+        if left_out:
+            manifest["signals"]["comments"] = {"counted": left_out[0], "held": left_out[1]}
+            told = ("the page counts %d comments and the text holds about %d of them: the rest did not come" % left_out)
+            had = manifest["advice"] or ""
+            if source == "archive" or not had:             # there why the page did not open goes first
+                manifest["advice"] = fitted(had, ("; " if had else "") + told)
+            else:
+                past = [m.start() for m in re.finditer(r"\S+://\S+", had) if len(told) + 2 + m.end() > answer.ADVICE_CHARS]
+                if past:
+                    had = had[:max(0, had.rfind("; ", 0, past[0]))]        # an address goes whole or not at all
+                manifest["advice"] = told + ("; " + had if had else "")
+        # last of all: the lines above go before it, and its address has to come whole
+        part = next_part(html, text, f["final"] or url) if source != "archive" else ""
+        if part:
+            had = manifest["advice"] or ""
+            parts = ("; " if had else "") + "the site gives this page in parts, and this is one of them"
+            whole = fitted(had, parts + ": the next is " + part)
+            manifest["advice"] = whole if whole != had else fitted(had, parts)
     if _COOKIE_STATS["sent"] or _COOKIE_STATS["stored"]:
         manifest["signals"]["cookies"] = {"sent": _COOKIE_STATS["sent"],
                                           "stored": _COOKIE_STATS["stored"]}
@@ -14514,6 +15439,8 @@ def read(args):
     from_site = source in ("http", "browser")
     settle_session(source if manifest["status"] in OPENED else "",
                    walled=manifest["status"] in ("blocked", "login_required") or blocked_http and not from_site)
+    if source == "browser" and (blocked_http or noted) and manifest["status"] == "ok" and not f.get("tls"):
+        note_drawn_site(url, browser_landed)
     if "cookies" in manifest["signals"]:
         manifest["signals"]["cookies"]["stored"] = len(load_cookies(url))
 
@@ -14523,7 +15450,7 @@ def read(args):
     weak_text = manifest["status"] in ("blocked", "empty", "error") or (
         manifest["status"] == "ok" and bool(fragment or len(judged or "") < 400))
     m, im = gaps(c, {"need_browser": need_browser, "browser_disabled": "browser" in SKIP,
-                     "kind_doc": kind == "pdf", "office_lib": _OFFICE.get("missing") if kind == "zip" else "",
+                     "kind_doc": kind == "pdf",
                      "blocked": blocked_http and weak_text,
                      "no_text_layer": bool(no_text_layer or (_PDF.get("scans") or {}).get("left")
                                            or (_PDF.get("broken") or {}).get("left")),
@@ -14664,11 +15591,13 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         start = start_of(workdir, manifest, view, quote)
         lost = start is None
         start = start or 1
-    # the answer's size: --chars C, the bytes and the lines in the default's ratio (answer.limits); the command that
-    # reads on carries it
-    chars = (getattr(args, "chars", 0) or answer.BUDGET_CHARS) if args is not None else answer.BUDGET_CHARS
-    size = answer.limits(chars)
-    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), chars)
+    # the answer's size: what the program that called us passes on whole, --chars C below it (answer.limits)
+    asked, passes = getattr(args, "chars", None), caller_passes(args)
+    size = answer.limits(asked, passes)
+    hint = cli_next_for(args if args is not None else argparse.Namespace(url=""), answer.carried(asked, passes))
+    if answer.over(asked, passes):
+        args.ignored = list(getattr(args, "ignored", None) or []) + [
+            "--chars %d (your tool passes on less: as much as it does was used)" % asked]
     if ocr_n:
         # --ocr N answers with picture N's text: the window's other pictures are not wanted
         manifest, ocr = ocr_answer(workdir, manifest, ocr_n)
@@ -14682,7 +15611,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         try:
             manifest = window_pictures(workdir, manifest, url, view, start,
                                        shown_paths(_prune({k: v for k, v in manifest.items() if not k.startswith("_")})),
-                                       chars, hint)
+                                       size, hint)
         except Exception as e:                                 # noqa: BLE001
             debuglog.exc("pictures: window", e)
             trace("images.window", error=str(e)[:120])
@@ -14734,7 +15663,7 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         text = ""
         path = os.path.join(workdir, view)
         if ocr is not None:
-            out, _ = answer.render(public, ocr.get("text") or "", "img #%d text" % ocr_n, 1, ocr_next, **size)
+            out, _ = answer.render(public, ocr.get("text") or "", "img #%d text" % ocr_n, 1, ocr_next, **dict(size, first=None))
             sys.stdout.write(answer.harness_cut(out, folder=workdir))   # READ_PAGE_TEST_CUT, a test hook
             sys.stdout.flush()
             return 0
@@ -14749,6 +15678,20 @@ def finish(workdir, manifest, t0, args=None, content_path=None):
         sys.stdout.write(answer.harness_cut(out, folder=workdir))
     sys.stdout.flush()
     return 0                           # an answer was printed, whatever its status
+
+
+def caller_passes(args):
+    """What the program that called us passes on whole of an answer ({unit: number}, callers.py), or None: we do not know
+    the program, or its limit. The MCP server says which program its client is (--client)."""
+    name = getattr(args, "client", None)
+    if name is not None:
+        row, why = callers.named(name), "the MCP server"
+        passes = row and row.result
+    else:
+        row, why = callers.shell()
+        passes = row and row.output
+    debuglog.log("decide", what="caller", program=row.name if row else "", why=why, passes=passes)
+    return passes
 
 
 def answer_view(manifest, workdir, asked="", continuing=False):
@@ -14882,10 +15825,10 @@ def iri_form(address):
 def cli_command(args, frm, chars, view):
     """The command that reads on, to run as it is printed in bash, PowerShell 5.1 and 7 and cmd: the interpreter by
     its name, -X utf8, the script by its absolute path and the address in double quotes, the flags that matter if
-    the page is read again (CARRIED), then --from N --chars C --file F. An address whose escapes alone stand in the way
+    the page is read again (CARRIED), then --from N --file F, --chars C where the size is told (answer.carried). An address whose escapes alone stand in the way
     is named as its IRI, which has the same folder (page_dir). An address or a script path that a shell would read
-    inside double quotes gets the words: the same command with --from N --chars C --file F."""
-    tail = "--from %d --chars %d --file %s" % (frm, chars, view)
+    inside double quotes gets the words: the same command with those."""
+    tail = "--from %d %s--file %s" % (frm, "--chars %d " % chars if chars else "", view)
     target = getattr(args, "target", None)                # read() sets it; "" when no shell could name it
     if target is None:
         target = str(getattr(args, "url", "") or "").strip()

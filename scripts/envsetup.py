@@ -58,9 +58,10 @@ DEFUDDLE_BEFORE = "2026-11-19T00:00:00Z"
 # no markitdown: ~200 MB (magika -> onnxruntime, sympy, numpy; pandas) for what the office readers
 # and youtube-transcript-api do as well; no pandoc (2026-11-21, after the hardening of our own
 # readers): pypandoc_binary was 41 MB of the download and 226 MB on disk for EPUB, ODT and RTF,
-# which docreaders.py reads with the standard library, and better (docs/documents.md)
+# which docreaders.py reads with the standard library, and better (docs/documents.md); no python-docx,
+# openpyxl and python-pptx (2026-12-29): officexml.py reads those files, and only the suites make some with them
 TOP = ["curl_cffi", "trafilatura", "readability-lxml", "lxml", "lxml_html_clean", "html2text",
-       "pymupdf", "pymupdf4llm", "python-docx", "openpyxl", "python-pptx", "pillow", "psutil",
+       "pymupdf", "pymupdf4llm", "pillow", "psutil",
        "youtube-transcript-api", "playwright", "tesserocr"]
 # yt-dlp is the one engine that is not pinned: its work is to follow the sites,
 # and a pinned one stops reading YouTube within weeks. --setup takes its newest release that has
@@ -69,7 +70,7 @@ TOP = ["curl_cffi", "trafilatura", "readability-lxml", "lxml", "lxml_html_clean"
 # YTDLP_EVERY_DAYS (ownenv.refresh_ytdlp). Packages it shares with the lock stay at the lock's.
 YTDLP = "yt-dlp[default]"
 YTDLP_AGE_DAYS = 3
-# What floats with it is its tree beyond the lock's 54 packages (yt-dlp-ejs, brotli, mutagen, pycryptodomex, websockets
+# What floats with it is its tree beyond the lock's 49 packages (yt-dlp-ejs, brotli, mutagen, pycryptodomex, websockets
 # today); the rest of its tree is the lock's (certifi, requests, urllib3, idna, charset-normalizer), and a pin of the lock
 # younger than three days must not make uv go looking for a yt-dlp old enough not to need it. pypi.org's way pins each
 # floating package by its own dates (ytdlp_plans); the index's way holds the whole tree with one date and lets the
@@ -161,7 +162,7 @@ NODE_WHEEL_SHA256 = {   # nodejs-wheel-binaries 24.19.0's wheels, from PyPI's JS
     "nodejs_wheel_binaries-24.19.0-py2.py3-none-win_arm64.whl":
         "d9074c665ea68b04e183d82482c86dc907d3a9bd15eb6cf85542cb785266bb36",
 }
-# The 54 packages are pinned by content in setup-lock.txt (--generate-hashes), defuddle's 27 in
+# The 49 packages are pinned by content in setup-lock.txt (--generate-hashes), defuddle's 27 in
 # defuddle-lock.json (npm's SHA512), the OCR packs in tessdata-lock.txt; our Python by the SHA256 the pinned
 # uv carries for each build. Not checked by content: yt-dlp and what floats with it (no hash can name a
 # release that is newer than the repository) and Playwright's browser, which Playwright downloads over TLS
@@ -3395,8 +3396,7 @@ def check(d, out_path, info_path=""):
         t.start()
     mods = (("curl_cffi", "curl_cffi"), ("trafilatura", "trafilatura"), ("readability-lxml", "readability"),
             ("html2text", "html2text"), ("pymupdf", "pymupdf"), ("pymupdf4llm", "pymupdf4llm"),
-            ("python-docx", "docx"), ("openpyxl", "openpyxl"), ("python-pptx", "pptx"), ("pillow", "PIL"),
-            ("psutil", "psutil"), ("youtube-transcript-api", "youtube_transcript_api"), ("yt-dlp", "yt_dlp"),
+            ("pillow", "PIL"), ("psutil", "psutil"), ("youtube-transcript-api", "youtube_transcript_api"), ("yt-dlp", "yt_dlp"),
             ("playwright", "playwright"), ("tesserocr", "tesserocr"))
     libs, broken = {}, []
     for dist, mod in mods:
