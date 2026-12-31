@@ -304,5 +304,4 @@ the page before any tool's text was read, then looked for in each text by a scri
 - `statuses-and-walls`: fedlex.admin.ch. `main-text-choice`: premierleague.com.
 - `headline-and-date`: who.int. `converter-structure`: agents.md. `lost-links-and-figures`: ons.gov.uk.
 - `dropped-content`: tianpan.co, news.jcbo.jp, github.com/ltchurik.
-- `particular-sites`: reddit.com. No item: discuss.python.org (that item names the parts of a Discourse thread, not who
-  answers whom).
+- `particular-sites`: reddit.com, discuss.python.org.

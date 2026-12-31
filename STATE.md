@@ -15,9 +15,8 @@ by the same rules: read the two together.
 
 - **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state in its `work/page-text/`.
   The new way is built and in review. Left: what the reviewers find, the merge of `dev`, a report; there it stops for the
-  lead: what is left out of a page and why, blind judges on practice pages, whether the extractors go.
-- **The tables of where read-page is ahead and where behind** (the developer's wish of 2026-12-31): a worker on Sonnet, worktree
-  and branch `ahead-and-behind`, by `work/site-registry/ahead-and-behind/brief.md`.
+  lead: what is left out of a page and why, blind judges on practice pages, whether the extractors go. Its report also gives
+  the 27 pages of `docs/sites.md`, Beside other tools, read by the old code and the new.
 
 ## Owed to the developer
 
