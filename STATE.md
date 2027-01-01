@@ -29,7 +29,7 @@ by the same rules: read the two together.
   (`scripts/undrawn.py`); a text that is only the site's notice that it needs JavaScript is `empty`, as a shell is today.
 - **`browser-guard`, its second part** (a machine that refuses the browser its sandbox): built, reviewed and accepted by the lead on 2027-01-01, on the
   branch `browser-start`, which is not pushed before its version is out. It goes out first, as 0.6.1, when the developer has seen its words and said
-  so. The candidate is built (branch `rc-0.6.1`, local alone); its passes on Windows and Linux and the bench are green, GitHub's Macs are left. The steps of the release: `local/state.md`.
+  so. The candidate is built (branch `rc-0.6.1`, local alone) and every check of it is green: Windows, Linux, GitHub's Macs and Ubuntu, the bench. The steps of the release: `local/state.md`.
 
 ## Owed to the developer
 
