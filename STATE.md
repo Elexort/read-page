@@ -28,13 +28,13 @@ by the same rules: read the two together.
 - **The second look at live pages** (`work/page-text/second-look/report.md`): 180 addresses that sixty ordinary questions brought from a search. Of the 170 that opened the text silently lacked something of weight on 7 (4.1 %), and on 2 (1.2 %) after the mends made on these same pages; of 49 drawn by lot
   Firecrawl Local lacked it on 4, ours on 2. Its further batch: the page's own lines that left as a word about the site, 23 -> 3 of some 1,900 pages; a file without indents comes as code. On the 1,452 practice pages the figures are as before (87.76, 5.6, 1.8).
 - **Every page of the registry, `docs/sites.md`, read with 0.7.0** (`work/site-registry/pass-0.7.0/report.md`): 108 -> 121 read right, 54 -> 44 not yet (one of them, a start page whose script replaces an old version number, is new in the table; of 267 pages kept both ways none else has out-of-date figures). Four pages had got worse, Reddit's long thread, SCMP, thoughtsre, Britannica: all four are mended and were read live whole.
-- **The lead's own mends**, looked at by a reviewer seven times, what the seventh found is mended, all on the joint branch: a cache that takes no file or no folder is told as that; what a page holds back ("870 remaining items") is told; a Chinese or Japanese text is measured by its characters; over MCP a continuation whose saved copy is gone begins at line 1;
+- **The lead's own mends**, looked at by a reviewer nine times, the last with nothing to hold the version up, all on the joint branch: a cache that takes no file or no folder is told as that; what a page holds back ("870 remaining items") is told; a Chinese or Japanese text is measured by its characters; over MCP a continuation whose saved copy is gone begins at line 1;
   the article that a page's own data for search engines holds and the page does not show is put under the text (8 of 203 pages with such data; 0.6.1 had it by one of its extractors); `maybe a fragment` is said only where the page's own words outside the text outnumber it (22 false ones of 3,108 saved pages, now none);
   a diagram's title and description; what a page's `<meta>` says of it stays where a part at its side alone says it (GitHub's line on what a repository is).
 
-**Now**: the joint branch holds all of it, every branch of a worker merged. Every suite was green on the merged commit (Windows, and Linux under 3.9); the reviewer looks an eighth time, at the mends of the seventh look. What it finds is mended, then:
+**Now** (2027-01-02): the joint branch is frozen at 0db6bf9, every branch of a worker merged, and is checked; what a check finds that has to be mended moves the freeze. In order:
 
-1. both full passes and CI on the joint tree, and the commit is frozen;
+1. the full passes (Windows with a setup, Linux under 3.9 as CI, Linux with a setup) run; the same commit waits, encrypted, for GitHub's Macs (the branch `ci-mac`, `docs/ci.md`);
 2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench;
 3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`;
 4. the release on the developer's word.
