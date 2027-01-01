@@ -34,7 +34,7 @@ import threading
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SERVER_VERSION = "0.6.0"
+SERVER_VERSION = "0.6.1"
 PROTOCOL = "2025-06-18"
 
 # no compiled readpage beside the scripts (some harnesses list every file of a skill's folder to the

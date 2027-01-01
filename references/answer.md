@@ -438,7 +438,7 @@ is that near.
 | `--deny-images` | download no pictures (by default the printed lines' go to `img/` and the markers carry the path); the markers say `not downloaded` and keep the address |
 | `--refresh` | ignore the 15-minute cache ([The cache](#the-cache)) |
 | `--screenshots [N]` | also capture the page as images: the first N screens of a 1280x784 window (default 2, 0 = none), two glued into one 1280x1568 picture, never scaled; needs a browser; works for PDFs too |
-| `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use) and exit |
+| `--caps` | print what this machine has (libraries, programs, browsers, keys, OCR languages, the environment in use; the browser's sandbox where the system refuses it) and exit |
 | `--setup` | install every engine into the skill's own environment (below) |
 | `--ocr-langs eng+hin` | with `--setup`: the OCR language packs to fetch besides the fourteen it fetches for everyone and the user's own; kept for the next `--setup`, and chosen from for each scanned page by its script ([documents.md](documents.md)). The `ocr:` line and `improve:` name this command for a pack a scan needs |
 | `--version` | print the skill version, schema and cache build |
