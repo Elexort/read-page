@@ -32,11 +32,11 @@ by the same rules: read the two together.
   the article that a page's own data for search engines holds and the page does not show is put under the text (8 of 203 pages with such data; 0.6.1 had it by one of its extractors); `maybe a fragment` is said only where the page's own words outside the text outnumber it (22 false ones of 3,108 saved pages, now none);
   a diagram's title and description; what a page's `<meta>` says of it stays where a part at its side alone says it (GitHub's line on what a repository is).
 
-**Now** (2027-01-02): the joint branch is frozen, every branch of a worker merged, and is checked; what a check finds that has to be mended moves the freeze. In order:
+**Now** (2027-01-02): the joint branch is frozen at 78a6e87, every branch of a worker merged, and is checked; what a check finds that has to be mended moves the freeze. In order:
 
 1. the full passes, done on 0db6bf9: Windows with a setup, 28 suites, Linux under 3.9, 26, and both Macs with Apple's processor (the branch `ci-mac`, `docs/ci.md`) are green. Linux with a setup and the Mac with Intel failed three checks. One showed a fault, in 0.6.1 as well: a browser that closes slowly could save a wall's own cookie after the read
-   had dropped it; mended. Two measured the layout model's time and failed on a slow shared Mac: made to hold there. The freeze moves to the commit with these; the suites they touch are run on it anew on all three systems;
-2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench;
+   had dropped it; mended. Two measured the layout model's time and failed on a slow shared Mac: made to hold there. The suites that these two commits touch are green on Windows, and run on Linux and on two Macs, Intel's among them;
+2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once: a worker has it since 02:50; then the bench;
 3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`;
 4. the release on the developer's word.
 
