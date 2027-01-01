@@ -24,8 +24,16 @@ Firecrawl Local on the same pages.
 
 ## The mends
 
-As in the first look's brief (`work/page-text/live-look/brief.md`, The mends; How it is accepted; Constraints; Easy to go wrong), which hold here word for word, with these differences: 0.6.1 is out, so the branch may be pushed by the lead; what only scripts draw, and the scans, are yours too; the frozen code to compare with is the commit that the prompt names.
+As in the first look's brief (`work/page-text/live-look/brief.md`, The mends; How it is accepted; Constraints; Easy to go wrong), which hold here word for word, with these differences: nothing is pushed still, by you or by the lead (the branch holds mends of faults that are not published yet), and no commit message or file
+tells of such a fault more than `CHANGELOG.md` does; what only scripts draw, and the scans, are yours too; the frozen code to compare with is the commit that the prompt names.
 Mend what is grave and general, in one batch; a fault of one site is written down and left (the developer's word: single sites wait for `particular-sites`). Two questions of the first look are answered: a site's notice stays in the text; no rule knows a generator's class names.
+
+**Known before you begin, for the same batch** (found by the lead and by the workers of the other branches; each with its case):
+- Columns that are empty in every row at a table's end are written: 85 of 2,004 tables of the saved pages; on Wiktionary's pages of a verb two thirds of the text are their bars.
+- A cell with several pictures is written over several lines, which breaks the table (`pagetext.py`).
+- `pdf_scans()` counts words by `split()`: a short scanned page in horizontal Chinese inside a PDF with text is thrown away; `words_of()` counts them.
+- The words of a window about cookies stay in the browser's text on some pages (`borders.py`).
+
 If you find a general fault whose mend needs the developer's word or changes a mechanism of `ARCHITECTURE.md`, end your turn with the question, after everything that does not depend on it.
 
 ## The report

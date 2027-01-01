@@ -20,6 +20,8 @@ by the same rules: read the two together.
 - **Scans** (`work/ocr-reading/lost-text/report.md`; taken): of 14 pages lost whole none is silent, of 46 that lost a block 14 are; a page printed in columns says that it is read badly (half of its characters are wrong). The median page 3.5 % slower.
 - **Tables and the portions of an answer** (`work/answer-and-continuation/tables/report.md`; taken): a later portion begins with the names of its columns. Right answers of small models on later portions: Haiku 44 -> 72 of 72, Qwen4 35B 46 -> 69 of 70, Laguna XS 10 -> 43 of 72. Answers needed: pages +0.2 %, documents +2.9 %, nearly all in
   ten huge sheets. Left as they are, by the lead: that price, and a table that begins within a tenth of a portion's top may be cut (4 pages' tables of 1,834).
+- **The limits of a page's fetch, and the browser's start** (the items `one-page-fetch`, `download-limits`, `browser-guard`; the report is private until the version is out): what was cut, refused or too large is told for what it is by each of the three clients that fetch, in 74 of 75 cases tried where it was 25; reads are no slower. The lead's
+  addition: a page that came cut is fetched anew by `--refresh` (the server's `304` gave the same half again).
 - **The name of `--alternate` stays** (`work/model-texts/flag-name/report.md`): models ask for `--full` in vain on 2.2 % of first reads and for `--alternate` on none, and where it is needed 82 % ask for it against 92 %.
 
 Then, in this order: both passes on Linux and Windows and CI on the joint tree; **the second look at live pages**, 180 addresses that sixty ordinary questions brought from a search (`work/page-text/second-look/`), and its mends; tests with agents on small models (`docs/agent-tests.md`), the callers' limits, the bench, the stress round; the final
@@ -36,4 +38,5 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Waits for the developer's answer
 
-1. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
+1. Whether a 0.6.2 with one mend of `one-page-fetch` goes out before 0.7.0 (what it is: private).
+2. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
