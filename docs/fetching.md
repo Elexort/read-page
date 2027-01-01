@@ -86,12 +86,31 @@ needed").
 - It is launched in two ways: by Playwright (or Patchright), and by Chrome's own `--dump-dom` where no library starts
   one (`READ_PAGE_SKIP=playwright` forces that). A launch flag may have to go into both. What `--dump-dom` printed is the
   page however Chrome ended; without its `</html>` it is told as a part. It knows no HTTP status and takes no cookie along.
-- Its sandbox is on, in both ways (Playwright leaves it out unless told `chromium_sandbox=True`). A browser that does not
-  start is started once more without it, for few refusals say what they are: seen as root and under Docker's seccomp
-  profile, with no-new-privileges, under a low integrity token on Windows. Root on Linux goes without at once. **Never
-  because a page ended it**: a page could do so to be opened anew without the sandbox. So `first_page()` proves the page's
-  process before any address, and after `--dump-dom`, which is given the address at the start, an empty page is asked. The
-  debug log's `launch` has `sandbox`.
+- Its sandbox is on, in both ways (Playwright leaves it out unless told `chromium_sandbox=True`). `sandbox_ways()` gives the
+  ways a browser is started, each tried when the one before it did not start: by itself; with an installed browser's
+  helper (below); without a sandbox. For few refusals say what they are: seen as root and under Docker's seccomp profile,
+  with no-new-privileges, under a low integrity token on Windows. Root on Linux goes without at once. **Never because a
+  page ended it**: a page could do so to be opened anew without the sandbox. So `first_page()` proves the page's process
+  before any address, and after `--dump-dom`, which is given the address at the start, an empty page is asked: where that
+  one prints, no other way and no other browser gets the address. The debug log's `launch` has the way as `sandbox`.
+- **A Linux that keeps the sandbox from our browser** and not from an installed one: AppArmor on Ubuntu since 23.10 gives
+  user namespaces only to a program that has a profile, and some kernels are told to give them to none.
+  `ownenv.userns_refused()` reads it before the start. Our browser then gets the setuid helper of an installed Chrome or
+  another of `ownenv.SANDBOX_HELPERS`, by `CHROME_DEVEL_SANDBOX` in the environment of that one start.
+  - Chromium asks for namespaces even so and takes the helper only where they are refused. Under it a page's process has
+    a network and process numbers of its own and the filter of system calls, as in the other sandbox; but no user
+    namespace, and it shares the numbers with the browser's other pages.
+  - The helper, and not that Chrome in place of our browser: the text is then made by the same browser as everywhere, and
+    it starts in 0.09 s, Chrome in 0.17 (without a sandbox ours takes 0.07; Ubuntu 24.04, 2026-12-31). The installed
+    browser itself goes first only where no helper can serve ours (`browser_order()`): under no-new-privileges, where ours
+    is another account's file, for which Chromium does not heed the variable, and where the helper is not fit, as on
+    GitHub's Ubuntu, whose image opens `/opt` to everyone.
+  - A helper is root's setuid file at a path that its package gives it, with no folder above it that another could write
+    to (`_root_alone()`); it is looked for nowhere else. Where the user has set `CHROME_DEVEL_SANDBOX`, theirs stands.
+  - A start with it has 8 s, for one that hangs would take the whole step; after that the read goes on as with no helper.
+  - With no helper the start is tried all the same, for the user may have given our browser a profile
+    (`docs/setup.md`), and only root can look that up. The refused start takes 0.1 s of a read of 3, so it is not
+    remembered between reads: a refusal remembered would outlast the profile that ended it.
 - A challenge has quiet seconds while it works, so a page that still stands at one is not left before `CHALLENGE_SECONDS`;
   and the page's status is that of its last document, for the page it lets in comes by an answer of its own.
 - Every launch is headless, in a fresh context or a throwaway profile: never the user's browser or profile. The one

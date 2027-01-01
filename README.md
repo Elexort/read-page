@@ -366,7 +366,9 @@ one thing: a video read in the environment looks for a newer yt-dlp every three 
 What `--setup` cannot do, it says, with this OS's command: OCR on Windows on ARM and macOS 14 or
 older (no `tesserocr` build: `winget`/`brew install tesseract`), the browser's system libraries on a
 bare Linux (`apt-get install` of the libraries it names), `curl`, `pdftotext` and `lynx`, which stay the
-machine's own. A package with no build for the machine is left out and named with its reason and what to
+machine's own. On a Linux that keeps the browser from its sandbox (Ubuntu since 23.10) an installed Chrome's
+helper gives it; where there is none the report says that pages are read without it, and how you can allow
+it. A package with no build for the machine is left out and named with its reason and what to
 do (the package manager of the machine: `apt`, `apk`, `dnf`, `zypper` or `pacman` on Linux, by its
 os-release). Measured by a real install on every runner GitHub gives a public repository
 (`.github/workflows/install.yml`, 2026-11-21), the floors are:

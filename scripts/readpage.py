@@ -1065,7 +1065,7 @@ def _staged(ins, outs, fits):
     return new_ins, new_outs, done
 
 
-def run_tool(cmd, timeout=120, cwd=None):
+def run_tool(cmd, timeout=120, cwd=None, env=None):
     """Run a program found on PATH, its paths absolute: it works in `cwd`, else in a folder that holds nobody's settings
     (ownenv.still_folder), never in the caller's. On Windows a .cmd/.bat needs cmd.exe (its arguments quoted for cmd, cmd_line); a
     real program gets an argv list, so a path with a quote or an ampersand can never become part of a
@@ -1075,13 +1075,13 @@ def run_tool(cmd, timeout=120, cwd=None):
         line = cmd_line(cmd)
         if line is None:
             return -1, b"", b"an argument cmd.exe cannot be given safely (a %, a quote or a line break)"
-        return run(line, timeout=timeout, shell=True, cwd=cwd or ownenv.still_folder())
-    return run([str(x) for x in cmd], timeout=timeout, cwd=cwd or ownenv.still_folder())
+        return run(line, timeout=timeout, shell=True, cwd=cwd or ownenv.still_folder(), env=env)
+    return run([str(x) for x in cmd], timeout=timeout, cwd=cwd or ownenv.still_folder(), env=env)
 
 
-def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None):
+def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None, env=None):
     """Run a command: (rc, stdout, stderr), both in bytes; never raise on a non-zero exit. An rc of -1: it timed out, or
-    was not started, and then stderr says why.
+    was not started, and then stderr says why. `env`: variables for it beside ours.
 
     The timeout has to bound the call for real: a browser or a converter that spawns children
     keeps the output pipe open, so `subprocess.run(timeout=)` can wait far past the timeout while
@@ -1092,7 +1092,7 @@ def run(cmd, timeout=120, shell=False, input_bytes=None, cwd=None):
     try:
         # a Python program among them (yt-dlp, markitdown, an engine's own command) writes UTF-8, which is what
         # its output is read as: else it writes the ANSI code page on Windows, a locale's on POSIX (GBK)
-        p = subprocess.Popen(cmd, shell=shell, cwd=cwd, env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"),
+        p = subprocess.Popen(cmd, shell=shell, cwd=cwd, env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", **env or {}),
                              stdin=subprocess.PIPE if input_bytes is not None else None,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, **popen_kw)
     except Exception as e:                                    # noqa: BLE001
@@ -1551,6 +1551,9 @@ def setup_report(c):
     if brs:
         fams = sorted({(b.get("name") or "?").split("-")[0] for b in brs})
         lines.append("browsers  : %s" % ", ".join(fams))
+    sandbox, how = sandbox_told(c)
+    if sandbox:
+        lines.append("sandbox   : %s%s" % (sandbox, ", see below" if how else ""))
     if langs:
         # osd: tesseract's script detection, which picks each scanned page's packs from these
         lines.append("ocr langs : %s%s" % ("+".join(langs), ", each scanned page read with its script's (osd)"
@@ -1561,6 +1564,8 @@ def setup_report(c):
         for name, fix, gain in miss:
             lines.append("  %-*s  %s" % (width, name, gain))
             lines.append("  %-*s  %s" % (width, "", fix))
+    if how:
+        lines += [""] + how
     lines += ["", "keys (the user's own, never fetched or guessed):"]
     # the readers' order; only with --allow-external, and only when the page did not
     # read locally. Without any key the chain is Jina's free tier, then defuddle.md
@@ -1576,9 +1581,14 @@ def setup_report(c):
     elif miss:
         lines += ["", "This report installs nothing. Ask the user before running any line above,",
                   "then run the report again - it reads the machine fresh every time."]
+    elif how:
+        lines += ["", "This report changes nothing. Run it again when the user has done one of these: it reads the machine",
+                  "fresh every time."]
     else:
         lines += ["", "Nothing is missing. This report installs nothing; it reads the machine",
                   "fresh every time."]
+    if how and miss:
+        lines += ["The ways to the browser's sandbox are not among those lines: the user runs them, not you."]
     if env.get("used"):
         # the one thing that runs unasked: a video read refreshes yt-dlp ("installs by itself" was untrue)
         lines += ["A video read in the environment updates yt-dlp by itself, in the background, every three days;",
@@ -5031,12 +5041,111 @@ def no_sandbox_here():
     return sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid() == 0
 
 
-def sandbox_refused(e):
-    """Whether a browser that did not start may be started without its sandbox: any that ended at its start, but for a
-    cause that is plainly another. Few of the refusals say so: under no-new-privileges, with a setuid helper that may not
-    work, or under a low integrity token on Windows the browser just ends. Asked only before an address was opened: a page
-    could end its own process on purpose, to be opened anew with the rights of the user."""
-    return not NOT_SANDBOX.search(str(e))
+def sandbox_refused(e, way="own"):
+    """Whether a browser that did not start this way may be started the next one (sandbox_ways): any that ended at its
+    start, but for a cause that is plainly another. Few of the refusals say so: under no-new-privileges, with a setuid
+    helper that may not work, or under a low integrity token on Windows the browser just ends. With another browser's
+    helper any failure may be the helper's. Asked only before an address was opened: a page could end its own process on
+    purpose, to be opened anew with the rights of the user."""
+    return way == "helper" or not NOT_SANDBOX.search(str(e))
+
+
+HELPER_SECONDS = 8.0           # a start with another browser's helper, which could hang: 0.1 s here, a full Chrome's 0.2
+
+
+def is_ours(b):
+    """Playwright's own download, which brings no helper and no AppArmor profile."""
+    return str(b.get("name")).startswith("playwright-")
+
+
+def sandbox_ways(b):
+    """How this browser is started, [(way, variables for it)], each when the one before it was refused: "own", as it does
+    by itself; "helper", with that of an installed browser at hand (ownenv.sandbox_helper: Chromium takes it only where it
+    is refused its own, so that goes first where the system says that it refuses); "bare", without a sandbox."""
+    if no_sandbox_here():
+        return [("bare", None)]
+    said, helper = ownenv.userns_refused(), ownenv.sandbox_helper(b.get("path") or "")
+    # refused for certain: every program, and this one has nothing else
+    ways = [] if said == "off" and is_ours(b) and not os.environ.get("CHROME_DEVEL_SANDBOX") else [("own", None)]
+    if helper:
+        ways.insert(0 if said else 1, ("helper", {"CHROME_DEVEL_SANDBOX": helper}))
+    return ways + [("bare", None)]
+
+
+def browser_order(cands, text_only):
+    """The browsers in the order they are tried."""
+    if text_only:
+        # A/B 2026-11-06, read-page's own browser step on 67 sites: Playwright's headless shell
+        # took p50 4.6 s against Chrome's 5.2 on a fast machine and 6.4 against 13.2 on an emulated Celeron
+        # (faster on all 36 pages there), with the same text and the same walls. A text-only
+        # render takes it first when it is installed; screenshots keep a full Chrome.
+        cands = ([b for b in cands if b.get("name") == "playwright-shell"]
+                 + [b for b in cands if b.get("name") != "playwright-shell"])
+    # where the system refuses ours a sandbox and no helper can serve it (under no-new-privileges, or ours is another
+    # account's file), an installed one goes before it: its package brought it a profile, and a helper of its own, which
+    # is all that is left where no program may have namespaces
+    said = ownenv.userns_refused() if cands and is_ours(cands[0]) and not no_sandbox_here() else ""
+    if (said and "CHROME_DEVEL_SANDBOX" not in os.environ and not ownenv.sandbox_helper(cands[0].get("path") or "")
+            and (said == "apparmor" or ownenv.helper_rights() == (True, True))):
+        folders = [os.path.dirname(p) for p in ownenv.SANDBOX_HELPERS]
+        return sorted(cands, key=lambda b: os.path.dirname(os.path.realpath(b.get("path") or "")) not in folders)
+    return cands
+
+
+def chrome_prints(b, way, address, seconds, more=()):
+    """What a browser started by itself prints as the DOM of `address`: (rc, stdout, stderr), as run() gives them. In a
+    throwaway profile: without --user-data-dir Chrome writes an ordinary one into HOME (or opens the user's own), and a
+    reader has no business there."""
+    profile = tempfile.mkdtemp(prefix="rp-chrome-")
+    try:
+        return run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu", "--user-data-dir=" + profile]
+                        + list(more) + ["--no-sandbox"] * (way[0] == "bare")
+                        + ["--virtual-time-budget=8000", "--dump-dom", address], timeout=seconds, env=way[1])
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def sandbox_told(c):
+    """The browser's sandbox for the setup report: (on or off, the lines that tell the user how to have it). ("", []) where
+    the system says nothing against it. The browser itself is asked: whether it has a profile, only root may look up."""
+    cands = browser_order(c.get("browsers") or [], bool(browser_driver(c)))
+    said = ownenv.userns_refused() if cands and not no_sandbox_here() else ""
+    if not said:
+        return "", []
+    b = cands[0]
+    # its own first, unlike in a read: with a profile from the user it is not the helper's
+    ways = sorted(sandbox_ways(b), key=lambda w: w[0] != "own")
+    way = next((w for w in ways if chrome_prints(b, w, "about:blank", 10)[1].strip()), None)
+    if not way:
+        return "", []                             # it does not start here at all
+    if way[0] != "bare":
+        return "on" + (", by the helper of an installed browser: %s" % way[1]["CHROME_DEVEL_SANDBOX"] if way[1] else ""), []
+    why = ("gives no program the user namespaces that one is built of" if said == "off" else
+           "allows one only to programs that have an AppArmor profile")
+    there, theirs, how = ownenv.installed_helper(), "CHROME_DEVEL_SANDBOX" in os.environ, []
+    if said == "off" and ownenv.helper_rights() != (True, True):
+        pass                                      # a container, or no new privileges: no helper would work either
+    elif there and theirs:
+        how += ["  - Unset CHROME_DEVEL_SANDBOX, which the skill leaves as the user set it: without it the skill's browser",
+                "    uses the sandbox helper of an installed browser, %s." % ownenv.shown(there)]
+    elif not there:
+        how += ["  - Install Google Chrome from its own package (google.com/chrome): the skill's browser then uses the",
+                "    sandbox helper that comes with it."] + [
+                "    CHROME_DEVEL_SANDBOX has to be unset for that: the skill leaves it as the user set it."] * theirs
+    if said == "apparmor" and is_ours(b):
+        folder, give, take = ownenv.sandbox_profile(b["path"])
+        how += ["  - %s the skill's browser a profile, by two commands in a terminal:" % ("Or give" if how else "Give")] + [
+            "      " + ownenv.shown(x) for x in give] + [
+            "    It lets the browsers in %s, later versions too, make user" % ownenv.shown(folder),
+            "    namespaces, and changes nothing else. A program that runs as the user can write to that folder, so it",
+            "    could use the profile as well. To take it back:",
+            "      " + " && ".join(take)]
+    if not how:
+        return "off: this system %s" % why, []
+    return "off", ["the browser's sandbox is off: this system %s." % why,
+                   "Nothing walls off a page that the browser opens, then: a flaw in the browser would give it the user's own",
+                   "rights. Reads go on as they are. The user can have it on, and it is theirs to decide and to do, for it",
+                   "changes their system: ask them, run nothing of it yourself."] + how
 
 
 PROCESS_DIED = re.compile(r"crashed|has been closed|Connection closed")
@@ -5201,14 +5310,7 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
     want = browser_driver(c)                    # "": Chrome's --dump-dom path
     errors = []
     text_only = not (shots and shot_dir)
-    cands = c.get("browsers") or []
-    if text_only and want:
-        # A/B 2026-11-06, read-page's own browser step on 67 sites: Playwright's headless shell
-        # took p50 4.6 s against Chrome's 5.2 on a fast machine and 6.4 against 13.2 on an emulated Celeron
-        # (faster on all 36 pages there), with the same text and the same walls. A text-only
-        # render takes it first when it is installed; screenshots keep a full Chrome.
-        cands = ([b for b in cands if b.get("name") == "playwright-shell"]
-                 + [b for b in cands if b.get("name") != "playwright-shell"])
+    cands = browser_order(c.get("browsers") or [], text_only and bool(want))
 
     # Our way out for a public page (netguard): every connection checked once, on the addresses it
     # goes to. It steps aside for an internal page (its own resources are inside), a machine whose
@@ -5465,19 +5567,19 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
             # WebRTC may not open UDP of its own past the proxy
             args = args + ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] + (
                 ["--disable-remote-fonts", "--autoplay-policy=user-gesture-required"] if text_only else [])
-        # each with whether it goes without its sandbox: only where the machine refuses it
-        tries, begun = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES]], False
+        tries, begun = [(b, None) for b in cands[:BROWSER_TRIES]], False
         while tries and (not begun or now() < step_end - 5):        # else the step's time is spent
-            (b, bare), begun = tries.pop(0), True
+            (b, ways), begun = tries.pop(0), True
+            ways = ways or sandbox_ways(b)
             t0 = now()
             started = opened = False
             try:
                 with sync_playwright() as pw:
                     def launch_ms():
-                        return int(max(1.0, min(20.0, step_end - now())) * 1000)
+                        return int(max(1.0, min(HELPER_SECONDS if ways[0][0] == "helper" else 20.0, step_end - now())) * 1000)
                     debuglog.log("browser", what="launch", name=b.get("name"), kind=b.get("kind"),
                                  path=b.get("path") or b.get("channel"), lib=want, text_only=text_only, args=args,
-                                 timeout_ms=launch_ms(), driver_s=round(now() - t0, 2), sandbox=not bare)
+                                 timeout_ms=launch_ms(), driver_s=round(now() - t0, 2), sandbox=ways[0][0])
                     # Playwright adds --proxy-bypass-list=<-loopback> (Chrome would send localhost past
                     # any proxy) and, for SOCKS5, host resolver rules that leave every name to it
                     proxy = {"server": guard.server} if guard is not None else None
@@ -5486,18 +5588,22 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                     else:
                         which_one = {"channel": b["channel"]} if b.get("kind") == "channel" else {"executable_path": b["path"]}
 
-                        def launch():
-                            # said each time: left out, Playwright takes the sandbox away
-                            return pw.chromium.launch(args=args, timeout=launch_ms(), proxy=proxy, chromium_sandbox=not bare,
-                                                      **which_one)
-                        try:
-                            br = launch()
-                        except Exception as e:            # noqa: BLE001
-                            if bare or not sandbox_refused(e):
-                                raise
-                            debuglog.exc("browser: its sandbox refused, started without", e)
-                            bare = True
-                            br = launch()
+                        while not started:
+                            way, more = ways[0]
+                            if more:
+                                which_one["env"] = dict(os.environ, **more)
+                            else:
+                                which_one.pop("env", None)
+                            try:
+                                # said each time: left out, Playwright takes the sandbox away
+                                br = pw.chromium.launch(args=args, timeout=launch_ms(), proxy=proxy,
+                                                        chromium_sandbox=way != "bare", **which_one)
+                                started = True
+                            except Exception as e:        # noqa: BLE001
+                                if len(ways) == 1 or not sandbox_refused(e, way):
+                                    raise
+                                debuglog.exc("browser: its sandbox refused (%s), next: %s" % (way, ways[1][0]), e)
+                                ways = ways[1:]
                     started = True
                     name = "" if own_name or b.get("kind") == "webkit" else usual_name_for(br)
                     # service workers are off: a request one of them makes is not routed
@@ -5568,9 +5674,10 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                 return
             except Exception as e:                            # noqa: BLE001
                 debuglog.exc("browser: launch or page", e)
-                if started and not opened and not bare and b.get("kind") != "webkit" and sandbox_refused(e):
+                if (started and not opened and len(ways) > 1 and b.get("kind") != "webkit"
+                        and sandbox_refused(e, ways[0][0])):
                     # it started, and its sandboxed page process did not live to open an empty page (the driver goes with it)
-                    tries.insert(0, (b, True))
+                    tries.insert(0, (b, ways[1:]))
                     continue
                 errors.append("%s: %s" % (b["name"], str(e)[:70]))
                 if "out" in box:
@@ -5583,35 +5690,36 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
     # no browser library (or none would start): the first Chromium executable directly
     _BROWSER_UP.set()                       # one process to the end: nothing to wait for
     step_end = now() + budget.cap(BROWSER_STEP_SECONDS, reserve)
-    tries, begun = [(b, no_sandbox_here()) for b in cands[:BROWSER_TRIES] if b.get("path")], bool(errors)
+    tries, begun = [(b, None) for b in cands[:BROWSER_TRIES] if b.get("path")], bool(errors)
     while tries and (not begun or now() < step_end - 5):
-        (b, bare), begun = tries.pop(0), True
-        # a throwaway profile: without --user-data-dir Chrome writes an ordinary one into HOME
-        # (or opens the user's own), and a reader has no business there
+        (b, ways), begun = tries.pop(0), True
+        ways = ways or sandbox_ways(b)
         t1 = now()
-
-        def printed(address, seconds):
-            profile = tempfile.mkdtemp(prefix="rp-chrome-")
-            try:
-                return run_tool([b["path"], "--headless=new", "--no-first-run", "--disable-gpu",
-                                 "--user-data-dir=" + profile] + via + ["--no-sandbox"] * bare
-                                + ["--virtual-time-budget=8000", "--dump-dom", address], timeout=seconds)
-            finally:
-                shutil.rmtree(profile, ignore_errors=True)
         via = ([] if guard is None else
                ["--proxy-server=" + guard.server, "--proxy-bypass-list=<-loopback>",
                 "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
         debuglog.log("browser", what="launch", name=b.get("name"), path=b.get("path"), lib="--dump-dom",
-                     guard=guard is not None, sandbox=not bare)
-        rc, so, _se = printed(url, budget.cap(15, reserve, floor=1.0))
+                     guard=guard is not None, sandbox=ways[0][0])
+
+        def blank():
+            return chrome_prints(b, ways[0], "about:blank", budget.cap(5, reserve, floor=1.0), via)
+        if ways[0][0] == "helper" and not blank()[1].strip():
+            # asked before the address: a helper that hangs would look like a page that is only slow
+            tries.insert(0, (b, ways[1:]))
+            debuglog.log("browser", what="its sandbox refused (helper), next: %s" % ways[1][0], name=b.get("name"))
+            continue
+        rc, so, _se = chrome_prints(b, ways[0], url, budget.cap(15, reserve, floor=1.0), via)
         refused = False
-        if not so.strip() and rc != -1 and not bare and now() < step_end - 5:
+        if not so.strip() and rc != -1 and len(ways) > 1 and now() < step_end - 5:
             # it ended by itself with nothing printed. The address was given at the start, and a page may end its browser on
-            # purpose: without the sandbox only if an empty page ends it as well, in a new profile. One that is only slow
+            # purpose: the next way only if an empty page ends it as well, in a new profile. One that is only slow
             # shows nothing
-            rc0, so0, _se0 = printed("about:blank", 5)
+            rc0, so0, _se0 = blank()
             refused = rc0 != -1 and not so0.strip()
+            if not refused:
+                errors.append("%s: cli failed" % b["name"])
+                break                 # nor the next browser, which may have no sandbox here
         if so.strip():
             # what it printed is the page, however it ended: a Chrome that hangs on its way out had printed all of it
             dom = so.decode("utf-8", "replace")
@@ -5622,8 +5730,8 @@ def _render(url, c, shots, shot_dir, box, ready, wall, reserve, own_name):
                           "engine": "browser:cli:%s" % b["name"], "ms": int((now() - t1) * 1000)}
             return
         if refused:
-            tries.insert(0, (b, True))
-            debuglog.log("browser", what="its sandbox refused, started without", name=b.get("name"))
+            tries.insert(0, (b, ways[1:]))
+            debuglog.log("browser", what="its sandbox refused (%s), next: %s" % (ways[0][0], ways[1][0]), name=b.get("name"))
             continue
         errors.append("%s: cli failed" % b["name"])
         if now() - t1 > 3:
@@ -13617,6 +13725,9 @@ def read(args):
                        "why": env.get("why") or "", "python": sys.executable}}
         if c.get("ocr_error"):
             out["ocr_error"] = c["ocr_error"]      # tesserocr is installed and does not start
+        sandbox = sandbox_told(c)[0]
+        if sandbox:                                # where the system has a word against the browser's
+            out["sandbox"] = sandbox
         old = (c.get("passed") or {}).get("curl_cffi")
         if old:                                    # installed, and passed over
             out["passed"] = {"curl_cffi": "%s is passed over: before 0.15 its request can hang a read (0.15 needs "

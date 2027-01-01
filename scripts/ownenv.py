@@ -11,6 +11,7 @@ run imports it before the environment, if any, takes over.
 import json
 import os
 import re
+import stat
 import sys
 import threading
 
@@ -1016,6 +1017,108 @@ def problem(name):
 def fix(name, default):
     """The one line that would give this engine here."""
     return problem(name) or ("readpage.py --setup" if gives(name) else default)
+
+
+# ---------------------------------------------------------------- the browser's sandbox on Linux
+# Chromium walls a page's process off by user namespaces, or, where the system refuses it those, by a setuid helper of
+# root's that an installed browser brings: these. Their interface has stood since 2012, so one version's serves a browser
+# of another (each was tried with a newer browser of ours, 2026-12-31). Fedora's is not setuid, openSUSE's has none
+SANDBOX_HELPERS = (
+    "/opt/google/chrome/chrome-sandbox",
+    "/snap/chromium/current/usr/lib/chromium-browser/chrome-sandbox",
+    "/usr/lib/chromium/chrome-sandbox",                               # Debian's chromium-sandbox, Arch's chromium
+    "/opt/microsoft/msedge/msedge-sandbox",
+    "/opt/brave.com/brave/chrome-sandbox",
+    "/opt/vivaldi/vivaldi-sandbox",
+    "/usr/lib/x86_64-linux-gnu/opera-stable/opera_sandbox",
+    "/opt/yandex/browser/yandex_browser-sandbox")
+_HELPER_NEEDS = 1 << 6 | 1 << 7 | 1 << 18 | 1 << 21     # CAP_SETGID, CAP_SETUID, CAP_SYS_CHROOT, CAP_SYS_ADMIN
+
+
+def _told(path):
+    """What the kernel says in a file of /proc, '' where it says nothing."""
+    try:
+        with open(path, encoding="ascii", errors="replace") as fh:
+            return fh.read().strip("\0\n ")
+    except OSError:
+        return ""
+
+
+def helper_rights():
+    """What a helper gets of root's rights when this process starts it: (whether it gets any: none under no-new-privileges,
+    as in a systemd unit or under bubblewrap; whether all it needs are there to be had: not in a container)."""
+    said = dict(re.findall(r"(?m)^(NoNewPrivs|CapBnd):\s*([0-9a-f]+)", _told("/proc/self/status")))
+    return said.get("NoNewPrivs", "0") == "0", int(said.get("CapBnd", "0"), 16) & _HELPER_NEEDS == _HELPER_NEEDS
+
+
+def _root_alone(path):
+    """The file behind `path` when it is a setuid program of root's that everyone may run, and neither it nor a folder
+    above it can be written to by anyone else; else ''."""
+    try:
+        path = at = os.path.realpath(path)
+        st = os.lstat(path)
+        if not (stat.S_ISREG(st.st_mode) and st.st_mode & stat.S_ISUID and st.st_mode & stat.S_IXOTH) \
+                or os.statvfs(path).f_flag & os.ST_NOSUID:
+            return ""
+        while st.st_uid == 0 and not st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            if at == os.path.dirname(at):
+                return path
+            at = os.path.dirname(at)
+            st = os.lstat(at)
+    except OSError:
+        pass
+    return ""
+
+
+def installed_helper():
+    """The first sandbox helper of an installed browser that is fit to be started, '' for none."""
+    return next((real for real in map(_root_alone, SANDBOX_HELPERS) if real), "")
+
+
+def sandbox_helper(exe):
+    """The helper of an installed browser that can wall off the pages of the browser `exe`, '' for none. Chromium takes
+    one from CHROME_DEVEL_SANDBOX if `exe` is the user's own file; a value the user has set there stands, even an empty one."""
+    if not sys.platform.startswith("linux") or os.geteuid() == 0 or "CHROME_DEVEL_SANDBOX" in os.environ:
+        return ""
+    try:
+        if os.stat(exe).st_uid != os.getuid() or helper_rights() != (True, True):
+            return ""
+    except OSError:
+        return ""
+    return installed_helper()
+
+
+def userns_refused():
+    """What keeps a program of the user's from making user namespaces, as far as the system tells: "off" (every program's),
+    "apparmor" (one's without a profile that allows them; ours has none unless the user gave it one), else ''. Asked of
+    this process's own label: what an app with such a profile starts (a terminal in VS Code) is let too. In a container
+    the rule is its host's, and not the only one."""
+    if not sys.platform.startswith("linux"):
+        return ""
+    if "0" in (_told("/proc/sys/user/max_user_namespaces"), _told("/proc/sys/kernel/unprivileged_userns_clone")):
+        return "off"
+    if (_told("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") == "1"
+            and _told("/proc/self/attr/current") == "unconfined" and helper_rights()[1]):
+        return "apparmor"
+    return ""
+
+
+def sandbox_profile(exe):
+    """(the folder of the browsers that `exe` is one of, the commands that give them an AppArmor profile, the ones that
+    take it back). `exe` is Playwright's download, <folder>/chromium_headless_shell-1260/chrome-headless-shell-linux64/
+    <program>: the profile leaves the number open, for it goes up with every version."""
+    from shlex import quote
+    folder = os.path.realpath(exe)
+    for _ in range(3):
+        folder = os.path.dirname(folder)
+    path = re.sub(r'([\\"*?\[\]{}^@])', r"\\\1", folder) + "/chromium*/*/{chrome,chrome-headless-shell,headless_shell}"
+    lines = ("abi <abi/4.0>,", "include <tunables/global>",
+             'profile read-page-browser "%s" flags=(unconfined) {' % path, "  userns,", "}")
+    where = "/etc/apparmor.d/read-page-browser"
+    return (folder,
+            ["printf '%%s\\n' %s | sudo tee %s" % (" ".join(quote(ln) for ln in lines), where),
+             "sudo apparmor_parser -r %s" % where],
+            ["sudo apparmor_parser -R %s" % where, "sudo rm %s" % where])
 
 
 YTDLP_EVERY_DAYS = 3                 # how often a video read looks for a newer yt-dlp

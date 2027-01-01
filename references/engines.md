@@ -65,6 +65,11 @@ skipped, so without keys it is Jina, then defuddle.md.
 - **Nothing of the user's**: every launch is headless, in a fresh context, with no user profile. The skill never drives
   the browser the user works in, never reads its bookmarks, history or passwords, and never opens a window. The only
   state carried in is the per-site cookie jar the skill stored itself ([answer.md](answer.md#cookies)).
+- **Its sandbox**: Chromium's sandbox walls a page off from the machine. Some Linux systems keep it from a browser that no
+  package installed, Ubuntu since 23.10 among them. The browser then uses the sandbox helper of an installed Chrome,
+  Chromium, Edge, Brave, Vivaldi, Opera or Yandex; where there is none, pages are read without a sandbox, and the setup
+  report (`readpage.py` with no address) says so, with the ways to have it. They change the user's system: ask them, and
+  leave it to them. As root on Linux, and in most containers, there is no sandbox.
 - **The local network**: a public page's browser is kept out of it, and the answer says so where a page reached
   inside ([answer.md](answer.md#privacy-and-the-network)).
 - **No browser**: where none launches, the answer says `missing: browser`; everything that is not drawn by JavaScript

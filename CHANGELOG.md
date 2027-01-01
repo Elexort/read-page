@@ -4,6 +4,10 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- On a Linux that keeps the headless browser from its sandbox, as Ubuntu does since 23.10, the browser now gets it from an
+  installed Chrome, Chromium, Edge, Brave, Vivaldi, Opera or Yandex. Where there is none, `--setup` and the setup report say
+  that pages are read without it, and tell how to allow it.
+- A page that ends the browser is not opened once more in another one: it was where no browser library is installed.
 - With `--screenshots` a page that leaves for an address which keeps silent keeps its text: it came back `empty`.
 
 ## 0.6.0 - 2026-12-31
