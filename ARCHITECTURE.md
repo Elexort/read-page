@@ -121,8 +121,9 @@ it, and `answer.carried()` says what `next:` names. What is known of a program i
 for a program anywhere else. A sign that may name the wrong program is worse than none: a larger answer than the caller
 passes on comes cut. The suites run as "no program known" (`tests/harness.py`). More: `docs/callers.md`, `docs/answer.md`.
 
-**Files of a page.** `page_dir(url)` is a page's folder. A page's text goes into `content.md` and `page.md` by
-`write_view()` alone, which blanks the lines that imitate the answer's frame; any other text by `write_text()`. A file
+**Files of a page.** `page_dir(url)` is a page's folder in `cache_root()`, which is a folder of our own inside the one that
+`READ_PAGE_CACHE` names: that one may hold anything of the user's, and here old folders are deleted. A page's text goes into
+`content.md` and `page.md` by `write_view()` alone, which blanks the lines that imitate the answer's frame; any other text by `write_text()`. A file
 that others may read meanwhile goes under a temporary name, then `replace_file()`: copy `_jar_write()`. A scratch file:
 `mkstemp(dir=ascii_stage_root() or None)`, removed in a `finally`. Files are deleted by the look of their names
 (`prune_unreferenced()`, `dead_parts()`) in a page's folder of the cache alone: any other may hold the user's own. Until
