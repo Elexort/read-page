@@ -13,11 +13,19 @@ by the same rules: read the two together.
 
 ## In progress
 
-- **`page-text`, 0.7.0**: a worker (Opus, xhigh), worktree and branch `page-text`; brief, plan, state, report, review in its `work/page-text/`. All nine
-  steps of the plan are built (531591f). Its own blind judges on 51 practice pages read live: ours better 29, Firecrawl Local 11, equal 11. Now its closing round: reviews
-  and checks over the whole, the merge of 0.6.1, a frozen commit. The final before blind judges is the lead's, once, on that commit. The rows of its report's "Found and
-  not mended" that stay go into this plan's items. To be told to the developer: `--alternate` now means the whole page with nothing left out (decided by the lead); a site
-  that answers with a machine's Markdown of the whole page is asked for its HTML instead (built beyond the brief: `fetch_as_html()`; on 64 such pages F1 60.0 -> 71.2).
+- **`page-text`, 0.7.0**: built, reviewed, reported on 2027-01-01 (`work/page-text/report.md` on its branch, head b0c977d, 0.6.1 merged in; not pushed before 0.6.1 is out). Its
+  aims are met but for the text that stands before a page's first line; its own blind judges on 51 practice pages read live: ours better 29, Firecrawl Local 11, equal 11. Being accepted by the
+  lead: the report, the review, the documents and the key code are read, nothing in them has to go back; the Linux passes run. Some fifty live pages showed three faults that no set of saved pages
+  had: a Markdown that the site wrote itself is thrown away for its HTML (new in this version); the marks of a table of plans ("included", "not included") that are drawn as pictures are
+  lost from the text (six of thirty pricing pages; 0.6.0 and Firecrawl Local too); a picture's own description is cut at 60 characters (0.6.0 too; Firecrawl Local has it whole), and on 21 % of `dev`'s
+  pages the text says it nowhere else: whole, they make the texts .5 % longer. So before the final **a look at some 120 live pages of today's kinds and its mends**: a worker (Opus, high) on the same branch, brief, state, report
+  in `work/page-text/live-look/`; it ends in a new frozen commit. The final before blind judges is the lead's, once, on that commit (with the pages drawn by scripts in it, if the developer says yes).
+  Left for the lead at the merge: the lines that the report proposes for `ARCHITECTURE.md`, the plan and the map; its rows "Found and not mended" into the plan's items; `docs/sites.md` read anew;
+  README: "the engine that won, and the candidates it beat" and the figures of Proof are of older versions.
+  To be told to the developer: those three mends with their figures; `--alternate` now means the whole page with nothing left out (decided by the lead); a site that answers with a machine's Markdown of the whole page is asked for its
+  HTML instead (built beyond the brief: `fetch_as_html()`; on 64 such pages F1 60.0 -> 71.2). A site's notices stay in the text, as the developer decided: cut, they would give +.02 of F(2).
+  To be asked with figures after the version: whether a rule may know the class names of LaTeXML, the program that makes arXiv's HTML (listings without fences, "Thanks:" glued to a title, tables of
+  boxes as a run of words), `particular-sites`.
 - **Text that a scan's reading loses without a word** (`ocr-reading`, first part): measured and tried, 2027-01-01; branch `scan-loss` (1187a8d),
   report in its `work/ocr-reading/lost-text/`. Waits for the developer's word (below). On a yes the same worker makes a module of its some 400 lines of
   `readpage.py` (decided by the lead: `scripts/ocrleft.py`), has its last two mends (Georgian; a vertical page cut by the clock) reviewed, and it goes
