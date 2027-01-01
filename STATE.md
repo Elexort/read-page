@@ -38,7 +38,7 @@ by the same rules: read the two together.
    touch were run anew on all three systems, and an Intel Mac among them: all green;
 2. done: the final before blind judges, once, by the frozen code (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
    F1 86.84 against 85.15; with the extractors as a hint 86.36. Held-out threads 22 : 4 : 2, tables 8 : 0, hidden text 8 : 6 : 1. **What it showed is being mended** on the branch `after-final`: a reply's head with the time of the post it answers (new in 0.7.0), the days of a channel's posts, facts in short buttons, decorative pictures; these, with what the small models' round finds, move the freeze once more: then a review, the suites they touch on three systems, and the bench;
-3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`: runs since 03:45;
+3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`: run on 9474d88, all ten ended; a worker reads it by `work/now/stress-0.7.0/brief.md` (joint branch);
 4. the release on the developer's word.
 
 The callers' limits were measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
@@ -49,11 +49,13 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Owed to the developer
 
-- For 0.7.0, on the built code: 60 pages nobody has read before two blind judges, the held-out halves of the practice sets
-  once, and whether the extractors are still needed. Promised: «Проверю на готовом коде и принесу цифры».
+- The figures they were promised are given (2027-01-02, 03:55). Owed next: what the round with small models showed, and that the mends are in and checked; then their word on the release.
 
 ## Waits for the developer's answer
 
-- Asked on 2027-01-02, word for word: «На первом экране описания проекта написано, что на 226 сложных страницах ни один текст не пришёл урезанным без предупреждения. Это проверка от 6 ноября; позже мы такие страницы нашли, 7 из 170. Заменить эту фразу свежей честной цифрой, когда закончится слепое сравнение?»
-  The lead advises yes; the other way is to take out these words alone. README, lines 21-25 on the joint branch.
-- To be asked after the judges, with their figures: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
+Asked on 2027-01-02, both with the lead's advice, at the end of the report on the final («Согласны с обоими советами?»):
+
+1. «Убрать из установки четыре программы, которые раньше извлекали текст (trafilatura, readability, html2text, defuddle). Наш код их больше не вызывает. Я проверил их и как подсказку: потерь чуть меньше, но мусора больше, и общий балл ниже (86,4 против 86,8). Убрать сейчас: уйдёт 36 чужих пакетов, места освободится немного, около 30 МБ из 960; установку придётся заново проверить на всех
+   системах, но прогоны после исправлений всё равно нужны. Советую этот вариант. Убрать отдельной версией: 0.7.0 выйдет немного раньше, но лишние программы пока останутся у пользователей.» What changes: `work/now/documents-0.7.0/extractors.md` on the joint branch. If yes, a worker of its own takes it at once, beside the mends.
+2. «Заменить фразу на первом экране описания проекта. Сейчас там сказано, что на 226 сложных страницах ни один текст не пришёл урезанным без предупреждения. Это проверка от 6 ноября, и позже мы такие страницы нашли. Предлагаю написать: «На 60 случайных страницах двое слепых судей нашли потерю чего-то важного в нашем тексте на 2, в тексте Firecrawl Local — на 8 и 11». Другой вариант: просто убрать старую фразу.»
+   README, lines 21-25 on the joint branch.
