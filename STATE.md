@@ -31,7 +31,7 @@ by the same rules: read the two together.
 Then, in this order: both passes on Linux and Windows and CI on the merged tree; the second look and its mends; tests with agents on small models (`docs/agent-tests.md`), the callers' limits, the bench, the stress round; the final before blind judges, once, on the frozen commit (the lead's brief is private); the
 documents; the release on the developer's word.
 
-Small mends of the lead's go in with them: a file over the size limit says its real size (on `dev` already), and one of `browser-guard` that is kept with the lead until the version is pinned.
+**Mends of `one-page-fetch`, `download-limits` and `browser-guard`** go in with them, kept with the lead until the version is pinned (`CLAUDE.md`, What is public).
 
 To be asked with figures after the version: whether a rule may know the class names of LaTeXML, the program that makes arXiv's HTML, `particular-sites`. Counted on 17 saved papers: 5 have listings, which come without a code block, 6 have "thanks:" glued to an author, one table in 44 is a run of words.
 
