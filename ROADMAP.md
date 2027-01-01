@@ -446,6 +446,8 @@ every single tool, and those where one is ahead of it, are its last section, Bes
 - **GitHub, open with the developer** (put off by them on 2027-01-01): a script draws the dates and the words of the commits on a repository's front page, so
   since 0.7.0 that page goes to the browser, 5.4 s for 1.5. The same comes by two requests with no key, some .5 s each: `/OWNER/REPO/latest-commit/BRANCH` and
   `/OWNER/REPO/tree-commit-info/BRANCH`, with `Accept: application/json`, `X-Requested-With: XMLHttpRequest`, `GitHub-Verified-Fetch: true` (probed the same day).
+- **Sports Reference** (basketball-reference.com and its sisters): most tables of a page stand in HTML comments, which its scripts take out: 12,000 words of one page are
+  missing under a plain `ok`. No general rule: of 3,213 saved pages none other keeps a table so, and the text in comments is what an author took out (the ECB's old notice; 2027-01-01).
 - **Discourse**: a thread that comes in parts of 20 posts names its next part and is not followed: 443 posts are 23
   requests, and some sites answer the second with a check. No post says whom it answers, where Firecrawl Local's text has
   "replying to post #6" (`discuss.python.org/t/22606`, 2026-12-31).
