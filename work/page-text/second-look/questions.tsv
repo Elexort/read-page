@@ -1,0 +1,61 @@
+number	kind	language	question
+1	buy	en	Which robot vacuum is best for a home with long-haired pets and thick carpets?
+2	buy	en	What should I look for when choosing a first 3D printer under 400 dollars?
+3	fix-program	en	Windows 11 stuck on "Working on updates 35%" after restart, how do I get out of it?
+4	fix-device	en	Dishwasher leaves water in the bottom after the cycle ends, how to troubleshoot
+5	fix-program	en	git push rejected because a file exceeds 100 MB, how do I remove it from history?
+6	library	en	How do I use asyncio TaskGroup in Python and handle exceptions from several tasks?
+7	library	en	PostgreSQL how to do an upsert with ON CONFLICT and return the inserted rows
+8	library	en	How to debounce an input handler in React with useEffect
+9	service-price	en	Compare Backblaze, Wasabi and Amazon S3 pricing for storing 2 TB of backups
+10	service-price	en	Which password manager family plan is cheapest and what does each include?
+11	medicine	en	Can I take ibuprofen together with lisinopril for a headache?
+12	medicine	en	What is the maximum safe daily dose of acetaminophen for an adult?
+13	law	en	Is it legal to record a phone call without telling the other person in California?
+14	tax	en	How is freelance income taxed in the United Kingdom and when must I register as self employed?
+15	rights	en	My flight was cancelled in the EU, what compensation can I claim?
+16	travel	en	How do I get from Narita airport to central Tokyo and what does it cost?
+17	recipe	en	Recipe for sourdough bread with a crisp crust for a beginner
+18	repair	en	How to fix a running toilet that keeps refilling
+19	local-rule	en	What are the rules for keeping backyard chickens in Portland Oregon?
+20	course	en	Best free online course to learn linear algebra
+21	person	en	Who was Rosalind Franklin and what did she contribute to the structure of DNA?
+22	event	en	What happened in the Artemis II mission?
+23	discovery	en	What has the James Webb telescope found about atmospheres of rocky exoplanets?
+24	statistic	en	What is the current global average life expectancy and how has it changed since 2000?
+25	owners	en	What do owners say about the reliability of the Toyota RAV4 hybrid after 100,000 miles?
+26	garden	en	Why are the leaves on my tomato plants turning yellow from the bottom up?
+27	buy	ru	Какой увлажнитель воздуха выбрать для детской комнаты?
+28	fix-program	ru	Не запускается Docker Desktop на Windows, пишет что WSL 2 не установлен, что делать?
+29	library	ru	Как в pandas объединить две таблицы по нескольким столбцам?
+30	tax	ru	Как получить налоговый вычет за лечение в 2026 году и какие нужны документы?
+31	rights	ru	Можно ли вернуть в магазин технически сложный товар надлежащего качества?
+32	law	ru	Какие штрафы за превышение скорости в России сейчас действуют?
+33	medicine	ru	Можно ли принимать омепразол долгое время и какие есть риски?
+34	travel	ru	Нужна ли россиянам виза в Сербию и сколько дней можно там находиться?
+35	recipe	ru	Как приготовить борщ, чтобы он остался ярко-красным?
+36	repair	ru	Как самому заменить картридж в однорычажном смесителе на кухне?
+37	discovery	ru	Что нового открыли учёные о тёмной энергии по данным DESI?
+38	owners	ru	Отзывы владельцев о Haval Jolion: какие проблемы и поломки бывают?
+39	buy	de	Welche Wärmepumpe eignet sich für einen unsanierten Altbau?
+40	tax	de	Wie hoch ist die Homeoffice-Pauschale und was kann ich in der Steuererklärung absetzen?
+41	rights	fr	Quel est le délai de préavis pour quitter un logement loué en zone tendue ?
+42	recipe	fr	Recette traditionnelle du cassoulet de Castelnaudary
+43	service-price	es	Comparativa de tarifas de fibra y móvil más baratas en España
+44	statistic	es	¿Cuál es la tasa de inflación actual en Argentina?
+45	course	pt	Como funciona o ENEM e como usar a nota para entrar numa universidade?
+46	law	pt	Quais são os direitos do trabalhador em caso de despedimento coletivo em Portugal?
+47	travel	it	Come funziona il biglietto per visitare il Cenacolo di Leonardo a Milano?
+48	local-rule	pl	Jakie są zasady segregacji odpadów w Warszawie?
+49	medicine	tr	Demir ilacı aç karnına mı tok karnına mı içilmeli?
+50	travel	ja	京都の市バス一日券は今も使えますか、代わりの乗車券は何ですか
+51	fix-device	ja	エアコンから水漏れするときの原因と自分でできる対処法
+52	service-price	zh	国内主流云服务器价格对比，个人建站选哪个划算
+53	library	zh	Vue 3 组合式 API 中 watch 和 watchEffect 有什么区别
+54	tax	ko	연말정산에서 월세 세액공제를 받으려면 어떤 조건과 서류가 필요한가요?
+55	rights	ar	ما هي حقوق العامل في مكافأة نهاية الخدمة في نظام العمل السعودي؟
+56	local-rule	hi	आधार कार्ड में पता ऑनलाइन कैसे बदलें और कितना शुल्क लगता है?
+57	fix-device	cs	Pračka neodčerpává vodu, co mám zkontrolovat?
+58	event	uk	Як зміниться порядок складання НМТ цього року?
+59	buy	nl	Welke elektrische fiets is geschikt voor woon-werkverkeer van 20 kilometer?
+60	recipe	id	Resep rendang daging sapi yang empuk dan tahan lama

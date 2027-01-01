@@ -77,7 +77,8 @@ keeping and for whom, and each row of the answer's header; rows are not taken ou
 2026-12-29). Each change is tried on small models before it is taken. The
 comparison, the list and the drafts: `work/model-texts/one-text.md`. Done when a check holds the two texts to one
 another, every flag that an answer names is described in both, and the skill of that version is as good for small models
-as the one before it.
+as the one before it. What small models misread in the words on `--alternate`, `page.md` and `--screenshots`, and why the flag keeps its name:
+`work/model-texts/flag-name/report.md`.
 
 ## mcp-setup
 
@@ -442,6 +443,9 @@ every single tool, and those where one is ahead of it, are its last section, Bes
   `statuses/ID/context`), some 40 lines over `scripts/threads.py`. Bluesky is known by its address; a Mastodon server may be
   any host, so its module needs a sign in the page or the address's shape (`/@name/NUMBER`).
 - **X**: a reply's own replies are given by their number and address: to have them is a request each.
+- **GitHub, open with the developer** (put off by them on 2027-01-01): a script draws the dates and the words of the commits on a repository's front page, so
+  since 0.7.0 that page goes to the browser, 5.4 s for 1.5. The same comes by two requests with no key, some .5 s each: `/OWNER/REPO/latest-commit/BRANCH` and
+  `/OWNER/REPO/tree-commit-info/BRANCH`, with `Accept: application/json`, `X-Requested-With: XMLHttpRequest`, `GitHub-Verified-Fetch: true` (probed the same day).
 - **Discourse**: a thread that comes in parts of 20 posts names its next part and is not followed: 443 posts are 23
   requests, and some sites answer the second with a check. No post says whom it answers, where Firecrawl Local's text has
   "replying to post #6" (`discuss.python.org/t/22606`, 2026-12-31).

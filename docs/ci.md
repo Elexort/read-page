@@ -34,6 +34,10 @@ its `npx skills add` command from it.
   been short of Macs since November 2026, arm64 first, and gives a job up after 15 minutes in the queue while its status
   page is green; its staff expect more of them from January 2027 and the usual service over January and February
   (https://github.com/orgs/community/discussions/211885). Till then a run may take several tries, hours apart.
+- The first start of the Chrome that GitHub's Linux machines have takes 10 s and more on one machine of three, and the
+  next one 0.8: the disk of a machine just made is filled as it is read (nine machines, 2027-01-01). So a check that
+  gives one start of a browser a bound fails there now and then, with nothing wrong.
+- Chrome asks Google for things of its own, some 14 requests a start; `tools/ci_proxy.py` knows them (`CHROMES_OWN`).
 
 ## A version that nobody may read yet
 

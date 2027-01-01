@@ -103,6 +103,8 @@ blank the code line under it; defuddle may drop hidden prose that is no tab (`hi
 - `--file` with a full path is "ignored", though the row `files:` of the answer above prints that very path (one run of Haiku).
 - Raised notes of two capital letters in a PDF (`4.8±0.03CD`, the groups of a Tukey test) stay flat; rare.
 - No check for `file::` addresses over MCP, nor for a machine whose only curl is a `curl.cmd`.
+- An installed Chrome asks Google for things of its own, some 14 requests at each start of ours; `--disable-background-networking` and flags like it leave 5 (measured
+  on 2027-01-01). No gain of time was seen: it is a question of what a read sends out, not of speed.
 - `tools/agents/sandbox.py` still forbids `--dir`, which is gone.
 
 ## Dead, or left over from 0.4

@@ -91,6 +91,8 @@ CLI's and the MCP result's text alike, the way a harness does: `middle:8000` (Cl
 Antigravity counts a byte more for each line, some 10 190 in all: a result of 10 137 bytes came through whole, one of
 10 463 was cut. `ends:10137` is the harder end.
 
+Name a model by its full id: what the CLI's short name stands for may be an older one (`sonnet` was Sonnet 5.5 in 2.1.332).
+
 This session's own program is recognised by the skill, and so is the sandbox's: an answer comes in Claude Code's size. For
 the answer that an unknown program gets, or another's, set `READ_PAGE_TEST_CALLER` in the reads' environment: `none`, or a
 name from the table of `scripts/callers.py`.
@@ -99,4 +101,5 @@ name from the table of `scripts/callers.py`.
 
 Their daily limits are small: count the calls before a run. Check in a transcript that the skill was loaded: some
 models call a skill's name as a tool and never read it, and a run on them measures nothing.
-`tools/agents/goose.py` reads goose's sessions.
+`tools/agents/goose.py` reads goose's sessions. goose shows a model the name of its working folder: name it for nothing that
+the test is about.
