@@ -339,8 +339,10 @@ while calls < 12 and at != 0:
 check("... pictures asked for: the text gives them room, so that all 12 come; without any the page comes whole",
       len(pics) == 12 and at == 0 and "LAST-MARKER" in mcp_said(got), "%d pictures in %d calls" % (len(pics), calls))
 glances = session("some-client", read_url("/100", chars=1), read_url("/100", chars=50))
-check("MCP, a glance: chars=1 and 50 from the first line", all("The river" in mcp_said(g) and cline_form(g) < 7900
-                                                              for g in glances), [cline_form(g) for g in glances])
+# the text begins with its heading; what else the outline above it has room for hangs on how long the folder's path is
+check("MCP, a glance: chars=1 and 50 from the first line", all("from line 1 of" in mcp_said(g) and "\n# River\n" in mcp_said(g)
+                                                              and "\n── next: line " in mcp_said(g) and cline_form(g) < 7900
+                                                              for g in glances), mcp_said(glances[0])[-300:])
 tools, long_ = session("some-client", ("tools/list", {}), read_url("/100"))
 check("MCP, a client that we do not know: told of the size, chars=7900 under next:", "20 000" in json.dumps(tools)
       and "chars=7900)" in mcp_said(long_) and cline_form(long_) <= 7900, mcp_said(long_).rstrip("\n").split("\n")[-1][-60:])
