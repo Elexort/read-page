@@ -1840,8 +1840,9 @@ def main():
           p23.returncode == 0 and "setup report" in out23,
           out23.splitlines()[0][:60] if out23 else "")
     check("no URL: the report names --setup and installs nothing by itself",
-          "readpage.py --setup" in out23 and ("report installs nothing" in out23
-                                              or "their yes is all it needs" in out23), "")
+          "readpage.py --setup" in out23 and any(x in out23 for x in (
+              "report installs nothing", "their yes is all it needs", "report changes nothing")),      # the last: its sandbox alone is off
+          " / ".join(out23.splitlines()[-5:])[:200])
     check("no URL: both keys are named, neither fetched",
           "FIRECRAWL_API_KEY" in out23 and "JINA_API_KEY" in out23, "")
 
