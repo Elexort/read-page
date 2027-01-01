@@ -48,6 +48,9 @@ REQUIRED = [("pypi.org", ("pypi.org",)),
             ("npm's registry (defuddle)", ("registry.npmjs.org",)),
             ("the browser's download", ("storage.googleapis.com", "playwright.download.prss.microsoft.com",
                                         "playwright.azureedge.net"))]
+# what an installed Chrome asks of Google at every start, for itself: its updates, accounts, settings. Of these domains
+# the setup asks storage.googleapis.com alone
+CHROMES_OWN = re.compile(r"(?:^|\.)(?:google|gstatic|gvt1)\.com$|^(?!storage\.)[\w-]+\.googleapis\.com$")
 
 
 def on_ci():
@@ -278,8 +281,8 @@ def cmd_report(a):
     for host, n in sorted(refused.items()):
         # the read's own library (curl_cffi) has a CA bundle of its own - on Windows and Linux the system's store is
         # looked into as well - and falls back to an unverified retry for a public page; an installer that refuses the
-        # certificate is what this job is for
-        if host and host not in ("example.com", "www.example.com"):
+        # certificate is what this job is for. So do a browser and, where that is Chrome, its own calls to its maker
+        if host and host not in ("example.com", "www.example.com") and not CHROMES_OWN.search(host):
             bad.append("a client refused the certificate for %s (x%d): it does not use the system's store" % (host, n))
     if errors:
         print("failed flows: %d, first: %s" % (len(errors), errors[:3]))
