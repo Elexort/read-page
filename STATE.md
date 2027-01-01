@@ -31,12 +31,13 @@ by the same rules: read the two together.
 **Now**, each on a branch of its own beside the joint one, which is merged into it when it is accepted:
 
 1. `second-look`, its last piece (a worker): the page's own lines that leave as a word about the site (on about 22 of 1,900 saved pages, aim 3 or fewer, at most 20 lines of the site's coming back); a source file without indents, which still comes as a table; an icon font's characters in the text; a photo in a Chinese scan.
-2. `documents` is done and merged (CHANGELOG 25 items, ROADMAP, ARCHITECTURE at its 150 lines, README's Proof, `docs/`, `references/`). Of what it found and did not mend, to be settled before the freeze: `mcp_server.py` calls `page.md` a superset of `content.md` and leaves ODT and RTF out of `read_url`'s list; `write_manifest()` writes in place;
-   a continuation whose saved copy is gone starts at line 1 on the command line and at the line asked over MCP; `docs/sites.md` names two deleted items; `docs/marketing/cases.md` an old title.
-3. The lead's mends are in the joint branch, reviewed but for the last: a cache that takes no file or no folder is told as that, with what to do; a page that says how many more comments or items it holds back ("870 remaining items" of a GitHub issue) is told so in the answer; a site's own Markdown
-   comes without lines that are a container's tag alone; "hidden" is not said of what only fades in with the title, nor of a grid's row; a page that is a heading over markers of tabs goes to the browser (ratings.fide.com's table of 100 players came).
-4. The callers' limits, measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
-5. Seen by the lead on live pages, to be looked into: the Chinese Wikipedia's article on the Great Wall reads as `maybe a fragment`, 33 % of the page's words, and shows the whole page.
+2. `registry` (a worker): every page of `docs/sites.md` read with the joint tree, for what was read right and is not now, and for what of the rows "not yet" is right now. Its faults are mended before the freeze.
+3. `documents` is done and merged (CHANGELOG, ROADMAP, ARCHITECTURE at its 150 lines, README's Proof, `docs/`, `references/`), and what it found beside is mended.
+4. The lead's mends are in the joint branch: a cache that takes no file or no folder is told as that, with what to do; a page that says how many more comments or items it holds back ("870 remaining items" of a GitHub issue) is told so in the answer; a site's own Markdown
+   comes without lines that are a container's tag alone; "hidden" is not said of what only fades in with the title, nor of a grid's row; a page that is a heading over markers of tabs goes to the browser (ratings.fide.com's table of 100 players came);
+   a Chinese or Japanese text is measured against its page by its characters (an article of the Chinese Wikipedia was `maybe a fragment`, 33 %); "Main article: ..." of Wikipedia stays (on 24 of 3,108 saved pages such lines had left as a menu); over MCP a continuation whose saved copy is gone
+   begins at line 1, as on the command line; `manifest.json` is written under a name of its own first. The last five are looked at by nobody yet: one look at them together is owed.
+5. The callers' limits, measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
 
 Then, in this order: both passes and CI on the joint tree, and the commit is frozen; the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench; the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`; the release on the developer's word.
 
