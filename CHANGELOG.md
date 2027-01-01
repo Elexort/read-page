@@ -4,6 +4,10 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
+- **A read deletes nothing but its own where `READ_PAGE_CACHE` names a folder that holds other things.** Folders older than a day in
+  that folder's `pages` and older than an hour in its `tmp` were deleted, whoever had made them, and where no folder could be made in `tmp`,
+  everything there was. The default cache, a folder of the skill's own, had nothing else to lose. All versions from 0.5.0 on are affected.
+
 ## 0.6.1 - 2027-01-01
 
 - This version closes vulnerabilities of 0.6.0 and earlier versions on Linux: please update there.

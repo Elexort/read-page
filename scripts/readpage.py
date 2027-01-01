@@ -938,12 +938,14 @@ def ascii_stage_root():
 
 
 STAGE_STALE = 3600              # a stage folder untouched this long belongs to a read that is gone
+STAGE_NAME = re.compile(r"(?:[0-9a-f]{12}|[0-9a-f]{16}|rp-video-\w+)$")      # _staged()'s and the roots', curl's, a video's
 
 
 def prune_stages(folder, older=STAGE_STALE):
     """Remove the stage folders under `folder` (cache/tmp) that nothing has touched for an hour: a read killed
     while a document was staged left its copy there, and nothing else ever removed it. A folder counts as
-    touched when it or a file in it changed (a download in progress writes its body)."""
+    touched when it or a file in it changed (a download in progress writes its body). Only one of our own names
+    (STAGE_NAME): READ_PAGE_CACHE may name a folder of the user's, with a `tmp` of its own."""
     try:
         names = os.listdir(folder)
     except OSError:
@@ -951,7 +953,7 @@ def prune_stages(folder, older=STAGE_STALE):
     for name in names:
         p = os.path.join(folder, name)
         try:
-            if not os.path.isdir(p) or os.path.islink(p):
+            if not STAGE_NAME.match(name) or not os.path.isdir(p) or os.path.islink(p):
                 continue
             newest = max([os.path.getmtime(p)] + [e.stat().st_mtime for e in os.scandir(p)])
             if now() - newest > older:
@@ -1597,13 +1599,15 @@ def setup_report(c):
 
 
 CACHE_KEEP_HOURS = 24            # a page folder, pictures included
+PAGE_NAME = re.compile(r"[a-z0-9.-]+-[0-9a-f]{16}$")      # page_dir()'s
 
 
 def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
     """Delete cache entries older than a day. Called at most once an hour.
 
     Results live in the cache directory (pictures included), so without this the folder grows by
-    tens of megabytes per browsed news site and never shrinks.
+    tens of megabytes per browsed news site and never shrinks. Only a folder of page_dir()'s name is an
+    entry: READ_PAGE_CACHE may name a folder of the user's, with a `pages` of its own.
     """
     stamp = os.path.join(pages_root, ".prune")
     try:
@@ -1612,7 +1616,7 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
         open(stamp, "w").close()
         for name in os.listdir(pages_root):
             d = os.path.join(pages_root, name)
-            if not os.path.isdir(d):
+            if not PAGE_NAME.match(name) or not os.path.isdir(d):
                 continue
             try:
                 if now() - os.path.getmtime(d) > keep * 3600:
@@ -3524,16 +3528,24 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
             # curl.exe on Windows receives argv in the ANSI code page, so a Cyrillic folder in
             # -o/-D fails with status 000 and no error text at all. curl therefore runs inside a
             # staging folder and only ever sees ASCII names; Python moves the body into place.
-            stage = os.path.join(cache_root(), "tmp", os.urandom(8).hex())
-            try:
-                os.makedirs(stage, exist_ok=True)
-            except OSError:
-                stage = cache_root()
+            # It is deleted whole after the transfer: never a folder that holds anything else.
+            stage = ""
+            for top in (os.path.join(cache_root(), "tmp"), spool_dir):
+                try:
+                    stage = os.path.join(top, os.urandom(8).hex())
+                    os.makedirs(stage)
+                    break
+                except OSError as e:
+                    debuglog.exc("http: curl's folder", e)
+                    stage, why = "", e.strerror or type(e).__name__
+            if not stage:
+                out.update(final=cur, engine="http:curl", ms=int((now() - t) * 1000),
+                           error="no folder for the transfer can be made in %s: %s" % (cache_root(), why))
+                return out
             dst = os.path.join(spool_dir, part_name("dl-" + os.path.basename(stage)))
             if download and disk_low(stage):
                 # below the floor nothing starts (--max-filesize needs room to give)
-                if os.path.normcase(stage) != os.path.normcase(cache_root()):
-                    shutil.rmtree(stage, ignore_errors=True)
+                shutil.rmtree(stage, ignore_errors=True)
                 out.update(cut="disk", partial=True, final=cur, engine="http:curl",
                            error="the disk has less than 1 GB free")
                 return out
@@ -11038,7 +11050,7 @@ def video_text(url, c, workdir):
     page's folder: that one's files are an answer's, which a user keeps and MCP's `read` gives to a model."""
     jar = cookies_for_url(url)
     try:
-        stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
+        stage = tempfile.mkdtemp(prefix="rp-video-", dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
     except OSError as e:
         debuglog.exc("video: a folder for yt-dlp", e)
         return "", "", "no folder for yt-dlp's files: %s" % e
