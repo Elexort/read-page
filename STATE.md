@@ -47,13 +47,11 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Owed to the developer
 
-- The figures of the second look at live pages and of the registry, in plain words, with what was mended and what is left: promised for the end of that work.
-- In one line, no question: a video's subtitles that a channel put up are called its own, and that is right (of 157 ordinary videos 27 had both tracks, on none was the channel's the recognition itself); the earlier "24 of 92" had counted equal times alone.
 - For 0.7.0, on the built code: 60 pages nobody has read before two blind judges, the held-out halves of the practice sets
   once, and whether the extractors are still needed. Promised: «Проверю на готовом коде и принесу цифры».
 
 ## Waits for the developer's answer
 
-Nothing now. To be asked at the end of this stretch, with figures:
-- README's first screen quotes the check of 226 pages of 2026-11-06, "no text came back short without saying so"; later looks found such pages (7 of 170, 2 after the mends): the sentence is theirs to change.
-- After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
+- Asked on 2027-01-02, word for word: «На первом экране описания проекта написано, что на 226 сложных страницах ни один текст не пришёл урезанным без предупреждения. Это проверка от 6 ноября; позже мы такие страницы нашли, 7 из 170. Заменить эту фразу свежей честной цифрой, когда закончится слепое сравнение?»
+  The lead advises yes; the other way is to take out these words alone. README, lines 21-25 on the joint branch.
+- To be asked after the judges, with their figures: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
