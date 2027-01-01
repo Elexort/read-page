@@ -36,7 +36,8 @@ by the same rules: read the two together.
 
 1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`). They showed one fault, in 0.6.1 as well (a browser that closes slowly could save a wall's own cookie after the read had dropped it; mended), and three checks that a slow machine failed, made to hold. The suites that these commits
    touch were run anew on all three systems, and an Intel Mac among them: all green;
-2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once: a worker has it since 02:44, its live readings are done and the judges are at work; then the bench;
+2. done: the final before blind judges, once, by the frozen code (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
+   F1 86.84 against 85.15; with the extractors as a hint 86.36. Held-out threads 22 : 4 : 2, tables 8 : 0, hidden text 8 : 6 : 1. **What it showed is being mended** on the branch `after-final`: a reply's head with the time of the post it answers (new in 0.7.0), the days of a channel's posts, facts in short buttons, decorative pictures; these, with what the small models' round finds, move the freeze once more: then a review, the suites they touch on three systems, and the bench;
 3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`: runs since 03:45;
 4. the release on the developer's word.
 
