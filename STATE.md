@@ -35,8 +35,8 @@ by the same rules: read the two together.
 **Now** (2027-01-02): the joint branch is frozen at 78a6e87, every branch of a worker merged, and is checked; what a check finds that has to be mended moves the freeze. In order:
 
 1. the full passes, done on 0db6bf9: Windows with a setup, 28 suites, Linux under 3.9, 26, and both Macs with Apple's processor (the branch `ci-mac`, `docs/ci.md`) are green. Linux with a setup and the Mac with Intel failed three checks. One showed a fault, in 0.6.1 as well: a browser that closes slowly could save a wall's own cookie after the read
-   had dropped it; mended. Two measured the layout model's time and failed on a slow shared Mac: made to hold there. The suites that these two commits touch are green on Windows, and run on Linux and on two Macs, Intel's among them;
-2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once: a worker has it since 02:50; then the bench;
+   had dropped it; mended. Two measured the layout model's time and failed on a slow shared Mac: made to hold there. The suites that these two commits touch are green on Windows, on both Macs, Intel's among them, and on Linux, but for one check of the browser's suite there, whose own race is mended (9474d88, a test alone): that suite is run once more;
+2. the final before blind judges, once (the lead's brief is private), and the held-out halves, once: a worker has it since 02:44; then the bench;
 3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`;
 4. the release on the developer's word.
 
