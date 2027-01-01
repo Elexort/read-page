@@ -25,15 +25,25 @@ by the same rules: read the two together.
 - **The cache is a folder of the skill's own** inside the one that `READ_PAGE_CACHE` names (on `dev`): a read deleted what was not its own there. The developer, 2027-01-01: it goes out with 0.7.0, with no version of its own before. Beside it: an answer with no text showed an earlier read's without a word.
 - **The name of `--alternate` stays** (`work/model-texts/flag-name/report.md`): models ask for `--full` in vain on 2.2 % of first reads and for `--alternate` on none, and where it is needed 82 % ask for it against 92 %.
 
-**Now**: both passes on Linux and Windows on the joint tree; **the second look at live pages** (given out 2027-01-01), 180 addresses that sixty ordinary questions brought from a search (`work/page-text/second-look/`), and its mends. Then, in this order: both passes again and CI on the joint tree; tests with agents on small models (`docs/agent-tests.md`), the callers' limits, the bench, the stress round; the final
-before blind judges, once, on the frozen commit (the lead's brief is private); the documents; the release on the developer's word.
+- **The second look at live pages** (`work/page-text/second-look/report.md`): 180 addresses that sixty ordinary questions brought from a search. Of the 170 that opened the text silently lacked something of weight on 7 (4.1 %), and on 2 (1.2 %) after the mends made on these same pages; of 49 drawn by lot
+  Firecrawl Local lacked it on 4, ours on 2. On the 1,452 practice pages the figures are as before (87.76, 5.6, 1.8).
 
-**Left for the lead before the pin**: the plan's items by what the reports settled and what they name as found and not mended (page-text's report, Lines for the shared documents; the scans' and the scripts', Left); the map; `docs/sites.md`, Beside other tools, read anew; README: "the engine that won, and the candidates it beat" and the figures of Proof are of older versions; CHANGELOG's section shortened to what a user notices.
+**Now**, each on a branch of its own beside the joint one, which is merged into it when it is accepted:
+
+1. `second-look`, its last piece (a worker): the page's own lines that leave as a word about the site (on about 22 of 1,900 saved pages, aim 3 or fewer, at most 20 lines of the site's coming back); a source file without indents, which still comes as a table; an icon font's characters in the text; a photo in a Chinese scan.
+2. `documents` (a worker, `work/now/documents-0.7.0/brief.md` there): CHANGELOG by what a user notices, ROADMAP by what the reports settled, ARCHITECTURE, README, what is no longer true in `docs/` and `references/`. Nobody else edits these files before its merge, but for a line.
+3. The lead's mends, in review: a cache that takes no file or no folder is told as that, with what to do; a page that says how many more comments it holds back ("870 remaining items" of a GitHub issue) is told so in the answer; a site's own Markdown comes without lines that are a container's tag alone.
+4. The callers' limits, measured anew in the programs themselves.
+
+Then, in this order: both passes and CI on the joint tree, and the commit is frozen; the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench; the stress round with small models (`docs/agent-tests.md`), its tasks to be written as `tools/agents/tasks/0.7.0.md`; the release on the developer's word.
+
+**Left for the lead before the pin**: the map; `docs/sites.md`, Beside other tools, read anew after the freeze (`work/site-registry/ahead-and-behind/`); the figures of README's Proof, which the final gives; a line for `docs/marketing/cases.md`.
 
 To be asked with figures after the version: whether a rule may know the class names of LaTeXML, the program that makes arXiv's HTML, `particular-sites`. Counted on 17 saved papers: 5 have listings, which come without a code block, 6 have "thanks:" glued to an author, one table in 44 is a run of words.
 
 ## Owed to the developer
 
+- The figures of the second look at live pages, in plain words, with what was mended and what is left: promised for the end of that work.
 - For 0.7.0, on the built code: 60 pages nobody has read before two blind judges, the held-out halves of the practice sets
   once, and whether the extractors are still needed. Promised: «Проверю на готовом коде и принесу цифры».
 
