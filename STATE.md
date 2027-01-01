@@ -38,5 +38,5 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Waits for the developer's answer
 
-1. Whether a 0.6.2 with one mend of `one-page-fetch` goes out before 0.7.0 (what it is: private).
+1. Whether a 0.6.2 goes out before 0.7.0 with one mend: what a read deletes in a cache folder that holds other things (e511e3c on `dev`, under review). The lead advises: yes.
 2. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
