@@ -253,14 +253,19 @@ ours = dict(full, browsers=[{"name": "playwright-shell", "kind": "path", "channe
                              "/home/ann/a b/browsers/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell"}])
 
 
-def told(said, way, helper="", rights=(True, True), there="", c=ours, root=False):
+def told(said, way, helper="", rights=(True, True), there="", c=ours, root=False, slow=()):
     """The report on a machine where the system says this of user namespaces, the browser starts by this way first, and
-    `there` is an installed browser's helper."""
+    `there` is an installed browser's helper. The first starts by a way in `slow` ({way: how many}) are ended by the clock."""
     saved = (mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints, mod.no_sandbox_here,
              mod.ownenv.helper_rights, mod.ownenv.installed_helper)
     asked = []
-    mod.ownenv.userns_refused, mod.ownenv.sandbox_helper = (lambda: said), (lambda exe: helper)
-    mod.chrome_prints = lambda b, w, *a: asked.append(w[0]) or (0, b"<html></html>" if w[0] == way else b"", b"")
+
+    def prints(b, w, *a):
+        asked.append(w[0])
+        if asked.count(w[0]) <= dict(slow).get(w[0], 0):
+            return -1, b"", b""
+        return 0, b"<html></html>" if w[0] == way else b"", b""
+    mod.ownenv.userns_refused, mod.ownenv.sandbox_helper, mod.chrome_prints = (lambda: said), (lambda exe: helper), prints
     mod.no_sandbox_here, mod.ownenv.helper_rights = (lambda: root), (lambda: rights)
     mod.ownenv.installed_helper = lambda: helper or there
     try:
@@ -280,6 +285,15 @@ for what, said, on in (("a helper's", told("apparmor", "helper", "/opt/google/ch
           and "Nothing is missing" in said, [x for x in said.splitlines() if "sandbox" in x][:2])
 said, asked = told("apparmor", "own", "/opt/google/chrome/chrome-sandbox")
 check("... by that profile with a Chrome there: not said to be the helper's", "sandbox   : on\n" in said and asked == ["own"], str(asked))
+said, asked = told("apparmor", "own", slow={"own": 1})
+check("... a first start that the clock ended, for it read all of Chrome from a cold disk, is no refusal: it is asked again",
+      "sandbox   : on\n" in said and asked == ["own", "own"], str(asked))
+said, asked = told("apparmor", "own", slow={"own": 9})
+check("... slow both times: nothing is told of it, and no start without one is tried",
+      "sandbox" not in said and asked == ["own", "own"], str(asked))
+off, asked = told("apparmor", "bare", "/opt/google/chrome/chrome-sandbox", slow={"helper": 9})
+check("... a helper that hangs is one that does not work, as in a read", "sandbox   : off" in off and asked == ["own", "helper", "bare"],
+      str(asked))
 off, asked = told("apparmor", "bare")
 words = " ".join(off.split())
 check("... it is off: the report says why, what it means, both ways, and that they are the user's to do",

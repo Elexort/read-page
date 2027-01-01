@@ -5115,8 +5115,16 @@ def sandbox_told(c):
     b = cands[0]
     # its own first, unlike in a read: with a profile from the user it is not the helper's
     ways = sorted(sandbox_ways(b), key=lambda w: w[0] != "own")
-    way = next((w for w in ways if chrome_prints(b, w, "about:blank", 10)[1].strip()), None)
-    if not way:
+    for way in ways:
+        rc, so, _se = chrome_prints(b, way, "about:blank", 10)
+        if rc == -1 and not so.strip() and way[0] == "own":
+            # slow, not refused: the first start after a boot reads all of Chrome from a cold disk, the next finds it in memory
+            rc, so, _se = chrome_prints(b, way, "about:blank", 20)
+            if rc == -1 and not so.strip():
+                return "", []                     # what it is refused cannot be told
+        if so.strip():
+            break
+    else:
         return "", []                             # it does not start here at all
     if way[0] != "bare":
         return "on" + (", by the helper of an installed browser: %s" % way[1]["CHROME_DEVEL_SANDBOX"] if way[1] else ""), []
