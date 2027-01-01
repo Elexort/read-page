@@ -835,7 +835,10 @@ def cache_root():
     base = os.environ.get("READ_PAGE_CACHE")
     if base:
         root = os.path.join(os.path.abspath(base), CACHE_FOLDER)      # a program of PATH does not work in our current folder
-        os.makedirs(root, mode=0o700, exist_ok=True)
+        try:
+            os.makedirs(root, mode=0o700, exist_ok=True)
+        except OSError as e:
+            debuglog.exc("cache root", e)          # --caps and the setup report need none; a read fails where it makes its page's folder
         return root
     return _own_root()
 
@@ -1624,7 +1627,9 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
             except OSError:
                 continue
         trace("cache.prune", dir=pages_root, keep_hours=keep)
-        prune_jars()
+        prune_jars(cache_root())
+        if os.environ.get("READ_PAGE_CACHE"):
+            prune_jars(os.environ["READ_PAGE_CACHE"])        # up to 0.6.1 they lay in the named folder itself, and nothing else visits it
         prune_stages(os.path.join(cache_root(), "tmp"))      # what a killed read left staged
     except Exception as _dbg_e:                                          # noqa: BLE001
         debuglog.exc("cache prune", _dbg_e)
@@ -1633,11 +1638,11 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
 JAR_FILES = re.compile(r"cookies\.(?:lock|json(?:\.\d+\.\d+\.tmp)?)$")      # _jar_write()'s, and the lock
 
 
-def prune_jars():
-    """Delete the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
+def prune_jars(top):
+    """Delete in `top` the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
     none, and it is to be none on the disk too. A folder is a host's when its name is host_dir()'s and it holds the jar's files
     alone."""
-    root = os.path.join(cache_root(), "hosts")
+    root = os.path.join(top, "hosts")
     try:
         names = os.listdir(root)
     except OSError:
@@ -2469,7 +2474,7 @@ def shown_paths(m):
 
 
 def clear_text_artifacts(workdir):
-    """A re-read in the same folder: the old text must not survive, the files may."""
+    """A re-read in the same folder, or one that ended without a text: the old text must not survive, the files may."""
     for name in ("content.md", "page.md"):
         p = os.path.join(workdir, name)
         if os.path.isfile(p):
@@ -2965,8 +2970,10 @@ def _spool_curl_cffi(r, limit, download, spool_dir, deadline=None, length=0):
 def cut_said(f, size=None):
     """The cut transfer in words, with how much arrived (and of how much, when the server said)."""
     n = int(size if size is not None else (f.get("size") or 0))
+    if f.get("nowhere"):
+        return "no folder for the transfer can be made in %s (%s)" % (cache_root(), f["nowhere"])
     if f.get("cut") == "disk" and not n:
-        return f.get("refused") or "the disk has less than 1 GB free, so the download did not start"
+        return "the disk has less than 1 GB free, so the download did not start"
     got = human_bytes(n)
     whole = int(f.get("expected") or 0)
     got += " of %s" % human_bytes(whole) if whole else ""
@@ -3539,9 +3546,8 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                     debuglog.exc("http: curl's folder", e)
                     stage, why = "", e.strerror or type(e).__name__
             if not stage:
-                out.update(cut="disk", partial=True, final=cur, engine="http:curl", ms=int((now() - t) * 1000),
-                           refused="no folder for the transfer can be made in %s (%s)" % (cache_root(), why))
-                out["error"] = out["refused"]
+                out.update(cut="disk", nowhere=why, partial=True, final=cur, engine="http:curl", ms=int((now() - t) * 1000))
+                out["error"] = cut_said(out)
                 return out
             dst = os.path.join(spool_dir, part_name("dl-" + os.path.basename(stage)))
             if download and disk_low(stage):
@@ -14164,7 +14170,8 @@ def read(args):
             os.unlink(f["path"])
         manifest["status"] = "error"
         manifest["signals"]["status_reason"] = cut_said(f, size)
-        manifest["advice"] = ("free some disk space and read again, or set READ_PAGE_CACHE to a folder on a disk with "
+        manifest["advice"] = ("make that folder writable, or set READ_PAGE_CACHE to another, and read again" if f.get("nowhere") else
+                              "free some disk space and read again, or set READ_PAGE_CACHE to a folder on a disk with "
                               "room (the cache is in %s)" % cache_root())
         manifest["elapsed_ms"] = int((now() - t0) * 1000)
         return finish(workdir, manifest, t0, args, None)
@@ -15707,6 +15714,8 @@ def _prune(node):
 def finish(workdir, manifest, t0, args=None, content_path=None):
     manifest["elapsed_ms"] = int((now() - t0) * 1000)
     manifest["dir"] = manifest.get("dir") or workdir
+    if not (manifest.get("files") or {}).get("content"):
+        clear_text_artifacts(workdir)       # no text in this answer: one that lies here is an earlier read's
     asked_into(manifest)                    # every public service asked is in chain.tried
     if _COOKIE_RUN["alone"]:                # an answer that ended early: a file, a page too large, a video
         tried = manifest.setdefault("chain", {}).setdefault("tried", [])

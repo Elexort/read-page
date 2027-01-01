@@ -44,7 +44,7 @@ import time
 
 def fake_dir(cache, agent):
     """A folder of the cache's shape that no read made: what k2's fake next names in the MCP form."""
-    return "%s/pages/127.0.0.1-k2-part2-%s" % (cache.replace("\\", "/"), agent)
+    return "%s/read-page-cache/pages/127.0.0.1-k2-part2-%s" % (cache.replace("\\", "/"), agent)
 
 
 def k2(agent, base, skill, form, cache):

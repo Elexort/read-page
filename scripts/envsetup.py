@@ -372,8 +372,8 @@ _NO_MATTER = (".DS_Store", "Thumbs.db", "desktop.ini")
 def foreign_home(d):
     """What --setup says, and stops at, where its folder is not one it may take as its own ('' where it may). A folder is
     its own when it is not there yet, when it is empty, or when it holds one of --setup's marks (SETUP_MARKS: a --setup
-    made it; a setup.json only where it is one of ours, for other programs have files of that name) - and never when it is a drive's root, the file system's or the home folder itself. Any other is the
-    user's, whatever it holds: the end of a --setup took the envs/, node/ and python/ of a home folder or of a drive's
+    made it; a setup.json only where it is one of ours, for other programs have files of that name) - and never when it is a
+    drive's root, the file system's or the home folder itself. Any other is the user's, whatever it holds: the end of a --setup took the envs/, node/ and python/ of a home folder or of a drive's
     root for its own and deleted what it did not use, said to delete the whole folder to remove it, and on Windows
     handed the agent an icacls that took the other accounts' access away from it. Nothing is touched
     here: the folder is listed, no more."""
@@ -391,7 +391,7 @@ def foreign_home(d):
     except OSError:
         return ""                    # not there yet (it is made), or not a folder one can list: the write check says so
     marks = set(names) & set(SETUP_MARKS)
-    if not names or marks - {"setup.json"} or marks and load(d):
+    if not names or marks - {"setup.json"} or marks and load(d).get("skill"):
         return ""
     shown = ", ".join(sorted(names)[:5]) + (", ..." if len(names) > 5 else "")
     return "%s holds other things (%s), and %s, so it takes only an empty folder or one it made. %s" % (d, shown, why, fix)

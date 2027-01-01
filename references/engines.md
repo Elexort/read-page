@@ -119,7 +119,7 @@ How `--setup` runs and when to run it is in [answer.md](answer.md#flags). What i
 - **The folder.** `.read-page` in the home folder on Windows, `~/Library/Application Support/read-page` on macOS,
   `$XDG_DATA_HOME` or `~/.local/share/read-page` on Linux; `READ_PAGE_HOME` moves it. Every agent on the machine
   sees it, and deleting it removes the environment. `--setup` takes a folder as its own only when it is not there yet, is
-  empty, or holds its marks (`setup.json`, `setup.state`, `setup.lock`, `setup-detail.log`), and never a drive's root
+  empty, or holds its marks (a `setup.json` of its own, `setup.state`, `setup.lock`, `setup-detail.log`), and never a drive's root
   or the home folder itself; another is refused, named, before anything in it is touched, with an empty folder or the
   default proposed.
 - **On Windows** the folder's path is at most 120 characters, for Windows refuses the environment's libraries by a

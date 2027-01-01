@@ -1124,7 +1124,7 @@ def tool_read(args):
         return err("dir is not a directory: %r" % d)
     if on_network(d) or not owned_dir(d):
         return err("dir is not a page's folder of read-page's cache: %r (use the folder on the files: "
-                   "line of a read_url answer)" % d)
+                   "line of a read_url answer, or read the address again)" % d)
     # no file named: the text read last; a text named here becomes the one read last
     rel = (args.get("file") or "").strip() or readpage.answer_view(readpage.load_manifest(d), d, "", True)
     start, quote, chars = line_args(args, ignored)

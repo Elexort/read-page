@@ -721,7 +721,7 @@ def files_under(root, but=()):
 # of fixed names there, and curl's folder is deleted whole after a transfer
 named = mkdtemp(prefix="rp-named-")
 for name in ("pages/blog/a.txt", "pages/site.example-0123456789abcdef/a.txt", "tmp/drafts/a.txt", "tmp/0123456789ab/a.txt",
-             "hosts/web/a.txt", "stderr.log", "caps.json", "my work/a.txt"):
+             "hosts/web/a.txt", "stderr.log", "caps.json", "my work/a.txt", "hosts/0123456789abcdef/cookies.json"):
     p = os.path.join(named, *name.split("/"))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as fh_:
@@ -730,13 +730,33 @@ for root, dirs, names in os.walk(named, topdown=False):
     for name in names + dirs:
         os.utime(os.path.join(root, name), (time.time() - 400 * 86400,) * 2)
 before = files_under(named)
-plain = serve({"/p": (200, {"Content-Type": "text/html"}, b"<title>Plain</title><p>" + b"A few plain words. " * 40 + b"</p>")}, PUBLIC)
+before.pop("hosts/0123456789abcdef/cookies.json")      # a jar that a version up to 0.6.1 left there: kept its hours, as any
+page_ = (200, {"Content-Type": "text/html"}, b"<title>Plain</title><p>" + b"A few plain words. " * 40 + b"</p>")
+plain = serve({"/p": page_, "/again": page_, "/no-folder": page_}, PUBLIC)
 r = run_read(plain.url("/p"), env={"READ_PAGE_CACHE": named, "READ_PAGE_SKIP": "browser"})
 after, mine = files_under(named), os.path.basename(cache_in(named)) + "/"
-check("a folder that holds other things, named as the cache: a read deletes and changes nothing there, and has one folder for its own",
+check("a folder that holds other things, named as the cache: a read deletes and changes nothing there but cookies of its own past their "
+      "time, and keeps what it makes in one folder",
       r.manifest.get("status") == "ok" and {k: v for k, v in after.items() if not k.startswith(mine)} == before
       and any(k.startswith(mine + "pages/") and k.endswith("/content.md") for k in after),
-      "%s, gone: %s" % (r.manifest.get("status"), sorted(k for k in before if after.get(k) != before[k])))
+      "%s, other: %s" % (r.manifest.get("status"), sorted(k for k in set(before) | set(after) if not k.startswith(mine)
+                                                           and after.get(k) != before.get(k))))
+shut = mkdtemp(prefix="rp-shut-")
+with open(cache_in(shut), "w", encoding="utf-8"):                     # a file where the cache's folder should be
+    pass
+p = subprocess.run([sys.executable, "-X", "utf8", SCRIPT, "--caps"], env=dict(os.environ, READ_PAGE_CACHE=shut), stdout=subprocess.PIPE,
+                   stderr=subprocess.STDOUT, timeout=120)
+check("a folder that takes no cache: --caps answers all the same", p.returncode == 0 and b'"cache"' in p.stdout,
+      "%s %s" % (p.returncode, p.stdout[:200]))
+
+# an answer with no text of its own, where the page's folder holds an earlier read's
+over_ = lambda h: (h.send_response(200), h.send_header("Content-Type", "text/html"), h.send_header("Content-Length", "300000000"),
+                   h.end_headers(), h.wfile.write(b"<p>x</p>" * 2000))
+r = run_read(plain.url("/again"), env={"READ_PAGE_SKIP": "browser"})
+plain.routes["/again"] = over_
+r2 = run_read(plain.url("/again"), "--refresh", env={"READ_PAGE_SKIP": "browser"}, reuse=r)
+check("an answer with no text of its own does not show an earlier read's", "plain words" in r.text and "too_large" in r2.text
+      and "plain words" not in r2.text and not r2.file("content.md"), r2.text[:300])
 if mod.which("curl.exe" if os.name == "nt" else "curl"):
     had_ = os.environ.get("READ_PAGE_CACHE")
     os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-notmp-")
@@ -758,7 +778,21 @@ if mod.which("curl.exe" if os.name == "nt" else "curl"):
         os.environ.update({} if had_ is None else {"READ_PAGE_CACHE": had_})
     check("... the page comes through the page's own folder, and where none can be made, the disk is named as the reason",
           len(got) == 2 and got[0]["status"] == 200 and got[0].get("body") and got[1].get("cut") == "disk" and not got[1].get("body")
-          and "can be made in " + top_ in mod.cut_said(got[1]), str([(g.get("status"), g.get("error")) for g in got])[:300])
+          and "can be made in " + top_ in got[1]["error"], str([(g.get("status"), g.get("error")) for g in got])[:300])
+    # ... and what the whole read says then
+    driver = os.path.join(mkdtemp(prefix="rp-nofolder-"), "no_folder.py")
+    with open(driver, "w", encoding="utf-8") as fh_:
+        fh_.write("import os, re, sys\nsys.path.insert(0, %r)\nimport readpage\nmade = os.mkdir\n\n\n"
+                  "def mkdir(p, *a, **k):\n"
+                  "    if re.search(r'[\\\\/][0-9a-f]{16}$', str(p)):\n"
+                  "        raise PermissionError(13, 'Permission denied', str(p))\n"
+                  "    return made(p, *a, **k)\n\n\n"
+                  "os.mkdir = mkdir\nreadpage.curl_cffi_requests = lambda: None\nsys.exit(readpage.main())\n" % os.path.dirname(SCRIPT))
+    r = run_read(plain.url("/no-folder"), env={"READ_PAGE_SKIP": "browser"})
+    r2 = run_read(plain.url("/no-folder"), "--refresh", env={"READ_PAGE_SKIP": "browser"}, reuse=r, script=driver)
+    check("a read whose curl has nowhere to work names the folder, and what to do, and shows no earlier text",
+          r.manifest.get("status") == "ok" and r2.manifest.get("status") == "error" and "can be made in " in r2.text
+          and "Permission denied" in r2.text and "READ_PAGE_CACHE to another" in r2.text and "plain words" not in r2.text, r2.text[:500])
 else:
     check.skip("a cache whose `tmp` cannot be made", "no curl")
 plain.close()

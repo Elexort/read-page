@@ -7,8 +7,11 @@ What each version brought, a few lines each. The story of every change is in the
 - **With `READ_PAGE_CACHE` set, the skill keeps everything in a folder of its own, `read-page-cache`, inside the one named.** It used
   the named folder itself, and where that held other things, a read deleted old folders in its `pages` and `tmp`, whoever had made them,
   and everything in it where no folder could be made in `tmp`. All versions from 0.5.0 on do so; the default cache was always the skill's own.
-  What they left in a named folder (`pages`, `hosts`, `tmp`, `caps.json`, `stderr.log`) is not touched any more.
+  What they left in a named folder (`pages`, `hosts`, `tmp`, `caps.json`, `stderr.log`) is not touched any more, but for the cookies of
+  sites, which go when their hours are over.
 - `--setup` no longer takes a folder of the user's for one of its own because a `setup.json` of another program lies in it.
+- An answer that has no text, such as `too_large` or an `error` of the disk, showed below it the text that an earlier read of the page had left,
+  and did not say so.
 
 ## 0.6.1 - 2027-01-01
 
