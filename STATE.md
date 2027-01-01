@@ -8,7 +8,7 @@ by the same rules: read the two together.
 ## Where things stand
 
 - **0.6.1 is out** (2027-01-01): `main` is c78b424, the tag `v0.6.1` on it, made from 15ceb5d of `dev`. No GitHub Release and no
-  advisory: the developer's word. CI is green on all its 42 jobs at 3764833 of `dev`, which has one check more right than the release.
+  advisory: the developer's word. CI is green on all its 42 jobs at bafe525 of `dev`.
 - `dev` goes on from it and is pushed as before. 0.7.0 is put together on a local branch that is not pushed before the version is pinned (`CLAUDE.md`, What is public): mends of `one-page-fetch`, `download-limits`, `browser-guard` and `slow-and-repeat-reads` go out with it.
 
 ## In progress: 0.7.0
