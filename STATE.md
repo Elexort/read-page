@@ -22,9 +22,10 @@ by the same rules: read the two together.
   ten huge sheets. Left as they are, by the lead: that price, and a table that begins within a tenth of a portion's top may be cut (4 pages' tables of 1,834).
 - **The limits of a page's fetch, and the browser's start** (the items `one-page-fetch`, `download-limits`, `browser-guard`; the report is private until the version is out): what was cut, refused or too large is told for what it is by each of the three clients that fetch, in 74 of 75 cases tried where it was 25; reads are no slower. The lead's
   addition: a page that came cut is fetched anew by `--refresh` (the server's `304` gave the same half again).
+- **The cache is a folder of the skill's own** inside the one that `READ_PAGE_CACHE` names (on `dev`): a read deleted what was not its own there. The developer, 2027-01-01: it goes out with 0.7.0, with no version of its own before. Beside it: an answer with no text showed an earlier read's without a word.
 - **The name of `--alternate` stays** (`work/model-texts/flag-name/report.md`): models ask for `--full` in vain on 2.2 % of first reads and for `--alternate` on none, and where it is needed 82 % ask for it against 92 %.
 
-Then, in this order: both passes on Linux and Windows and CI on the joint tree; **the second look at live pages**, 180 addresses that sixty ordinary questions brought from a search (`work/page-text/second-look/`), and its mends; tests with agents on small models (`docs/agent-tests.md`), the callers' limits, the bench, the stress round; the final
+**Now**: both passes on Linux and Windows on the joint tree; **the second look at live pages** (given out 2027-01-01), 180 addresses that sixty ordinary questions brought from a search (`work/page-text/second-look/`), and its mends. Then, in this order: both passes again and CI on the joint tree; tests with agents on small models (`docs/agent-tests.md`), the callers' limits, the bench, the stress round; the final
 before blind judges, once, on the frozen commit (the lead's brief is private); the documents; the release on the developer's word.
 
 **Left for the lead before the pin**: the plan's items by what the reports settled and what they name as found and not mended (page-text's report, Lines for the shared documents; the scans' and the scripts', Left); the map; `docs/sites.md`, Beside other tools, read anew; README: "the engine that won, and the candidates it beat" and the figures of Proof are of older versions; CHANGELOG's section shortened to what a user notices.
@@ -38,5 +39,4 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Waits for the developer's answer
 
-1. Whether a 0.6.2 goes out before 0.7.0 with one mend: what a read deletes in a cache folder that holds other things (e511e3c on `dev`, under review). The lead advises: yes.
-2. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
+1. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
