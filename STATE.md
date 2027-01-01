@@ -32,10 +32,12 @@ by the same rules: read the two together.
 
 1. `second-look`, its last piece (a worker): the page's own lines that leave as a word about the site (on about 22 of 1,900 saved pages, aim 3 or fewer, at most 20 lines of the site's coming back); a source file without indents, which still comes as a table; an icon font's characters in the text; a photo in a Chinese scan.
 2. `documents` (a worker, `work/now/documents-0.7.0/brief.md` there): CHANGELOG by what a user notices, ROADMAP by what the reports settled, ARCHITECTURE, README, what is no longer true in `docs/` and `references/`. Nobody else edits these files before its merge, but for a line.
-3. The lead's mends, in review: a cache that takes no file or no folder is told as that, with what to do; a page that says how many more comments it holds back ("870 remaining items" of a GitHub issue) is told so in the answer; a site's own Markdown comes without lines that are a container's tag alone.
-4. The callers' limits, measured anew in the programs themselves.
+3. The lead's mends are in the joint branch, reviewed but for the last: a cache that takes no file or no folder is told as that, with what to do; a page that says how many more comments or items it holds back ("870 remaining items" of a GitHub issue) is told so in the answer; a site's own Markdown
+   comes without lines that are a container's tag alone; "hidden" is not said of what only fades in with the title, nor of a grid's row; a page that is a heading over markers of tabs goes to the browser (ratings.fide.com's table of 100 players came).
+4. The callers' limits, measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
+5. Seen by the lead on live pages, to be looked into: the Chinese Wikipedia's article on the Great Wall reads as `maybe a fragment`, 33 % of the page's words, and shows the whole page.
 
-Then, in this order: both passes and CI on the joint tree, and the commit is frozen; the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench; the stress round with small models (`docs/agent-tests.md`), its tasks to be written as `tools/agents/tasks/0.7.0.md`; the release on the developer's word.
+Then, in this order: both passes and CI on the joint tree, and the commit is frozen; the final before blind judges, once (the lead's brief is private), and the held-out halves, once; the bench; the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`; the release on the developer's word.
 
 **Left for the lead before the pin**: the map; `docs/sites.md`, Beside other tools, read anew after the freeze (`work/site-registry/ahead-and-behind/`); the figures of README's Proof, which the final gives; a line for `docs/marketing/cases.md`.
 
@@ -49,4 +51,7 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Waits for the developer's answer
 
+Nothing now. To be asked at the end of this stretch, with figures:
+- README's first screen quotes the check of 226 pages of 2026-11-06, "no text came back short without saying so"; later looks found such pages (7 of 170, 2 after the mends): the sentence is theirs to change.
+- Whether `answer-says-it-right`'s false label of a video's subtitles (24 of 92 called the video's own were the recognition uploaded) is mended in 0.7.0 already; the lead advises yes.
 1. After the judges: whether the extractors, which nothing calls any more, leave `--setup` in 0.7.0 (the lead's advice: yes).
