@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
-from harness import PUBLIC, SCRIPT, Checks, cline_form, mcp_dir, mcp_said, reader_keys, run_read, serve, mkdtemp     # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, cache_in, cline_form, mcp_dir, mcp_said, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 BUDGET, LINES = 9980, 495
@@ -987,7 +987,8 @@ try:
     r = run_read("ftp://example.com/file.txt")
     check("not an http(s) URL: exit 2 and the reason on stderr", r.rc == 2 and b"http(s)" in r.err, r.err[:80])
     blocked = mkdtemp(prefix="rp-crash-")
-    with open(os.path.join(blocked, "pages"), "w"):             # a file where the cache's folder of pages should be
+    os.makedirs(cache_in(blocked))
+    with open(os.path.join(cache_in(blocked), "pages"), "w"):             # a file where the cache's folder of pages should be
         pass
     r = run_read(srv.url("/short"), env={"READ_PAGE_CACHE": blocked})
     check("a crash is exit 1 with the reason on stdout", r.rc == 1 and r.text.startswith("read-page · error · internal error"),

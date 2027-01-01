@@ -30,7 +30,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from harness import SCRIPT, Checks, reader_keys, run_read, serve, mkdtemp     # noqa: E402
+from harness import SCRIPT, Checks, cache_in, reader_keys, run_read, serve, mkdtemp     # noqa: E402
 
 check = Checks()
 _PDFS = []
@@ -519,7 +519,7 @@ try:
         said = " ".join(b.get("text", "") for b in res.get("content") or [])
         check("MCP: a file outside read-page's folders is refused",
               res.get("isError") and "own folders" in said and "LOCAL-MARKER" not in said, said[:90])
-        inside = os.path.join(tmp, "mcp", "pages", "mine")
+        inside = os.path.join(cache_in(os.path.join(tmp, "mcp")), "pages", "mine")
         os.makedirs(inside, exist_ok=True)
         own = os.path.join(inside, "raw.html")
         with open(page, encoding="utf-8") as a, open(own, "w", encoding="utf-8") as b:
@@ -2863,7 +2863,7 @@ try:
             parsed = None
         check("a PDF MuPDF complains of: the answer's first line is its header, and --json parses (MuPDF's error "
               "stood before them)", first.startswith("read-page · ") and isinstance(parsed, dict), repr(first[:90]))
-        log_p, held = os.path.join(r.root, "cache", "stderr.log"), ""
+        log_p, held = os.path.join(cache_in(os.path.join(r.root, "cache")), "stderr.log"), ""
         if os.path.isfile(log_p):
             with open(log_p, encoding="utf-8", errors="replace") as fh:
                 held = fh.read()

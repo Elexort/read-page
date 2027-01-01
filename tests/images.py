@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import answer                                                # noqa: E402
 import blockrule                                             # noqa: E402
-from harness import PUBLIC, Checks, run_read, serve          # noqa: E402
+from harness import PUBLIC, Checks, cache_in, run_read, serve          # noqa: E402
 
 check = Checks()
 EN = ("Reading pages reliably is harder than it looks, because servers lie about what they send and "
@@ -197,7 +197,7 @@ try:
     s.log.clear()
     r1 = run_read(s.url("/article"), env={"READ_PAGE_SKIP": "browser"})
     r2 = run_read(s.url("/second"), env={"READ_PAGE_SKIP": "browser"}, reuse=r1)
-    pages_root = os.path.join(r1.root, "cache", "pages")
+    pages_root = os.path.join(cache_in(os.path.join(r1.root, "cache")), "pages")
     names = sorted(n for n in os.listdir(pages_root) if os.path.isfile(os.path.join(pages_root, n, "manifest.json"))) \
         if os.path.isdir(pages_root) else []
     check("a page folder starts with its host", names and all(n.startswith(PUBLIC + "-") for n in names),
@@ -221,7 +221,7 @@ try:
         shutil.rmtree(d1[0], ignore_errors=True)
         check("deleting the first folder leaves the second one's picture",
               os.path.isfile(os.path.join(d2[0], f2[0])) and os.path.getsize(os.path.join(d2[0], f2[0])) > 0, f2[0])
-    hosts = os.path.join(r1.root, "cache", "hosts")
+    hosts = os.path.join(cache_in(os.path.join(r1.root, "cache")), "hosts")
     stores = [p for p, _, fs in os.walk(hosts) if os.path.basename(p) == "assets" or "assets.json" in fs]
     check("there is no separate picture store", not stores, str(stores))
 

@@ -323,11 +323,16 @@ def info_path(cmd):
     return template.replace("%(ext)s", "info.json").replace("%%", "%")
 
 
+def cache_in(folder):
+    """Where a read keeps its files when READ_PAGE_CACHE names this folder: in one of the skill's own there (readpage.CACHE_FOLDER)."""
+    return os.path.join(folder, "read-page-cache")
+
+
 def page_folder(cache, url=""):
     """The folder a read of `url` left in `cache`, the READ_PAGE_CACHE it ran with: the one whose manifest names the
     address asked (the cache may hold other reads' pages, and a redirect's copy under its last address), else the only
     one there. "" when there is none. The way a check has a read's files in a place of its own: a cache of its own."""
-    pages = os.path.join(cache, "pages")
+    pages = os.path.join(cache_in(cache), "pages")
     found = sorted(os.path.join(pages, n) for n in (os.listdir(pages) if os.path.isdir(pages) else [])
                    if os.path.isdir(os.path.join(pages, n)))
     for d in found:
@@ -395,7 +400,7 @@ def run_read(url, *flags, env=None, timeout=240, public=True, reuse=None, script
             except subprocess.TimeoutExpired:
                 pass
         raise ReadTimeout(cmd, timeout, so, se,
-                          thread_stacks(se, os.path.join(e.get("READ_PAGE_CACHE") or "", "stderr.log")), ended)
+                          thread_stacks(se, os.path.join(cache_in(e.get("READ_PAGE_CACHE") or ""), "stderr.log")), ended)
     p = subprocess.CompletedProcess(cmd, proc.returncode, so, se)
     out = page_folder(e["READ_PAGE_CACHE"], url)
     man = None

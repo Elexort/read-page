@@ -813,8 +813,13 @@ def now():
     return time.time()
 
 
+CACHE_FOLDER = "read-page-cache"
+
+
 def cache_root():
-    """Where results live: READ_PAGE_CACHE, else the OS temp folder (tempfile.gettempdir()).
+    """Where results live: a folder of our own (CACHE_FOLDER) in the one that READ_PAGE_CACHE names, else one in
+    the OS temp folder (tempfile.gettempdir()). Never the named folder itself: it may hold anything of the user's, a
+    project say, and here folders are deleted by their age and files have fixed names.
 
     One URL gets one directory, named by sha1(url|BUILD): different documents never share a
     folder, the same page keeps its files for 15 minutes, and prune_cache() drops entries older
@@ -829,10 +834,9 @@ def cache_root():
     """
     base = os.environ.get("READ_PAGE_CACHE")
     if base:
-        if not os.path.isabs(base):
-            base = os.path.abspath(base)      # a program of PATH does not work in our current folder (run_tool)
-        os.makedirs(base, mode=0o700, exist_ok=True)
-        return base
+        root = os.path.join(os.path.abspath(base), CACHE_FOLDER)      # a program of PATH does not work in our current folder
+        os.makedirs(root, mode=0o700, exist_ok=True)
+        return root
     return _own_root()
 
 
@@ -938,14 +942,12 @@ def ascii_stage_root():
 
 
 STAGE_STALE = 3600              # a stage folder untouched this long belongs to a read that is gone
-STAGE_NAME = re.compile(r"(?:[0-9a-f]{12}|[0-9a-f]{16}|rp-video-\w+)$")      # _staged()'s and the roots', curl's, a video's
 
 
 def prune_stages(folder, older=STAGE_STALE):
     """Remove the stage folders under `folder` (cache/tmp) that nothing has touched for an hour: a read killed
     while a document was staged left its copy there, and nothing else ever removed it. A folder counts as
-    touched when it or a file in it changed (a download in progress writes its body). Only one of our own names
-    (STAGE_NAME): READ_PAGE_CACHE may name a folder of the user's, with a `tmp` of its own."""
+    touched when it or a file in it changed (a download in progress writes its body)."""
     try:
         names = os.listdir(folder)
     except OSError:
@@ -953,7 +955,7 @@ def prune_stages(folder, older=STAGE_STALE):
     for name in names:
         p = os.path.join(folder, name)
         try:
-            if not STAGE_NAME.match(name) or not os.path.isdir(p) or os.path.islink(p):
+            if not os.path.isdir(p) or os.path.islink(p):
                 continue
             newest = max([os.path.getmtime(p)] + [e.stat().st_mtime for e in os.scandir(p)])
             if now() - newest > older:
@@ -1599,15 +1601,13 @@ def setup_report(c):
 
 
 CACHE_KEEP_HOURS = 24            # a page folder, pictures included
-PAGE_NAME = re.compile(r"[a-z0-9.-]+-[0-9a-f]{16}$")      # page_dir()'s
 
 
 def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
     """Delete cache entries older than a day. Called at most once an hour.
 
     Results live in the cache directory (pictures included), so without this the folder grows by
-    tens of megabytes per browsed news site and never shrinks. Only a folder of page_dir()'s name is an
-    entry: READ_PAGE_CACHE may name a folder of the user's, with a `pages` of its own.
+    tens of megabytes per browsed news site and never shrinks.
     """
     stamp = os.path.join(pages_root, ".prune")
     try:
@@ -1616,7 +1616,7 @@ def prune_cache(pages_root, keep=CACHE_KEEP_HOURS):
         open(stamp, "w").close()
         for name in os.listdir(pages_root):
             d = os.path.join(pages_root, name)
-            if not PAGE_NAME.match(name) or not os.path.isdir(d):
+            if not os.path.isdir(d):
                 continue
             try:
                 if now() - os.path.getmtime(d) > keep * 3600:
@@ -1636,7 +1636,7 @@ JAR_FILES = re.compile(r"cookies\.(?:lock|json(?:\.\d+\.\d+\.tmp)?)$")      # _j
 def prune_jars():
     """Delete the folders of the hosts whose cookies are past their time (COOKIE_TTL): _jar_read() takes such a jar for
     none, and it is to be none on the disk too. A folder is a host's when its name is host_dir()'s and it holds the jar's files
-    alone: READ_PAGE_CACHE may name a folder of the user's, with a `hosts` of its own."""
+    alone."""
     root = os.path.join(cache_root(), "hosts")
     try:
         names = os.listdir(root)
@@ -2966,7 +2966,7 @@ def cut_said(f, size=None):
     """The cut transfer in words, with how much arrived (and of how much, when the server said)."""
     n = int(size if size is not None else (f.get("size") or 0))
     if f.get("cut") == "disk" and not n:
-        return "the disk has less than 1 GB free, so the download did not start"
+        return f.get("refused") or "the disk has less than 1 GB free, so the download did not start"
     got = human_bytes(n)
     whole = int(f.get("expected") or 0)
     got += " of %s" % human_bytes(whole) if whole else ""
@@ -3539,8 +3539,9 @@ def _fetch_once(url, download=False, workdir=None, validators=None, plain_only=F
                     debuglog.exc("http: curl's folder", e)
                     stage, why = "", e.strerror or type(e).__name__
             if not stage:
-                out.update(final=cur, engine="http:curl", ms=int((now() - t) * 1000),
-                           error="no folder for the transfer can be made in %s: %s" % (cache_root(), why))
+                out.update(cut="disk", partial=True, final=cur, engine="http:curl", ms=int((now() - t) * 1000),
+                           refused="no folder for the transfer can be made in %s (%s)" % (cache_root(), why))
+                out["error"] = out["refused"]
                 return out
             dst = os.path.join(spool_dir, part_name("dl-" + os.path.basename(stage)))
             if download and disk_low(stage):
@@ -11050,7 +11051,7 @@ def video_text(url, c, workdir):
     page's folder: that one's files are an answer's, which a user keeps and MCP's `read` gives to a model."""
     jar = cookies_for_url(url)
     try:
-        stage = tempfile.mkdtemp(prefix="rp-video-", dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
+        stage = tempfile.mkdtemp(dir=ascii_stage_root() or None)          # a killed read's: prune_stages()
     except OSError as e:
         debuglog.exc("video: a folder for yt-dlp", e)
         return "", "", "no folder for yt-dlp's files: %s" % e

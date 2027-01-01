@@ -3894,6 +3894,14 @@ attempt("a home-like folder of the user's own (envs/, node/, python/) is refused
         "folder named, an empty folder or the default proposed, nothing launched, not a file made or removed",
         lambda: (rc_fg == 1 and fg_user in out_fg and "empty folder" in out_fg and ownenv.default_home() in out_fg
                  and not fg_launched and fg_tree(fg_user) == fg_before, out_fg.replace("\n", " | ")[:220]))
+with open(os.path.join(fg_user, "setup.json"), "w", encoding="utf-8") as fh_:
+    json.dump({"name": "a program of the user's", "schema": "3"}, fh_)
+fg_before = fg_tree(fg_user)
+del fg_launched[:]
+rc_fg, out_fg = fg_take(fg_user)
+attempt("... and a setup.json of another program in it is no mark of ours",
+        lambda: (rc_fg == 1 and "holds other things" in out_fg and not fg_launched and fg_tree(fg_user) == fg_before,
+                 out_fg.replace("\n", " | ")[:220]))
 fg_empty, fg_marked = scratch("rp-env-emptyhome-"), scratch("rp-env-markedhome-")
 fg_new = os.path.join(scratch("rp-env-newhome-"), "read-page")
 with open(os.path.join(fg_marked, "setup.json"), "w", encoding="utf-8") as fh_:

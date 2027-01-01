@@ -17,7 +17,7 @@ in a suite or a file is not where it was written. CI is in `docs/ci.md`, tests w
   python.org's for macOS, names itself by the real path.
 - A tool that starts reads drops the paid readers' keys (`tools/reader_keys.py`).
 - A read whose files are looked at gets a cache of its own (`READ_PAGE_CACHE`): `harness.page_folder(cache, url)` is
-  where it left them.
+  where it left them, `harness.cache_in(cache)` the folder that holds the whole of it.
 - A check that needs Playwright goes in `tests/browser_live.py`, which CI's browser job runs. CI's offline jobs have no
   Playwright: their browser is Chrome's `--dump-dom`, with no download events and no cookies.
 - A server that a browser is sent to has a thread a connection: Chrome opens one to spare now and then and says nothing on

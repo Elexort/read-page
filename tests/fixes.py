@@ -21,7 +21,7 @@ import time
 import http.server
 for _name in ("READ_PAGE_DEBUG", "READ_PAGE_DEBUG_DIR"):    # the user's debug log switches stay out
     os.environ.pop(_name, None)
-from harness import mkdtemp, note_failure, page_folder  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
+from harness import cache_in, mkdtemp, note_failure, page_folder  # noqa: E402 - no paid reader's key in this process; its folders are removed at its end
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -222,7 +222,7 @@ def main():
         said = " ".join(m1.get("ignored") or [])
         check("a read writes and deletes only in its own folder: --dir with %s" % what,
               rc == 0 and m1.get("status") == "ok" and untouched()
-              and os.path.dirname(m1.get("dir") or "") == os.path.join(tmp, "cache", "pages"), str(m1.get("dir")))
+              and os.path.dirname(m1.get("dir") or "") == os.path.join(cache_in(os.path.join(tmp, "cache")), "pages"), str(m1.get("dir")))
         check("... and ignored: names the flag that is gone and where the files are (%s)" % what,
               said.startswith("--dir ") and "gone" in said and "files:" in said, said[-100:])
     m1, rc = run(["--dir", user, u_p])

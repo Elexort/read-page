@@ -47,7 +47,7 @@ SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, SCRIPTS)
 MCP = os.path.join(SCRIPTS, "mcp_server.py")
 
-from harness import PUBLIC, SCRIPT, Checks, info_path, page_folder, reader_keys, serve, mkdtemp    # noqa: E402
+from harness import PUBLIC, SCRIPT, Checks, cache_in, info_path, page_folder, reader_keys, serve, mkdtemp    # noqa: E402
 
 check = Checks()
 for _name in ("READ_PAGE_LANG", "READ_PAGE_SUB_LANGS", "READ_PAGE_OCR_LANGS"):
@@ -1831,7 +1831,7 @@ else:
             printed = {}
         rc2, out2, _m, _f = bytes_read(gbk_pdf, os.path.join(gbk_dir, b"shown2"), "--deny-images", env_extra=lc)
         check("under %s the answer names the folder in its letters - %s (it printed ????)" % (gbk_locale, "资料"),
-              printed.get("dir") == os.path.join(ROOT, "资料", "shown", "pages", os.path.basename(os.fsdecode(page9)))
+              printed.get("dir") == os.path.join(cache_in(os.path.join(ROOT, "资料", "shown")), "pages", os.path.basename(os.fsdecode(page9)))
               and "资料" in out2.decode("utf-8", "replace"),
               "%s | %s" % (ascii(printed.get("dir"))[-60:], out2.decode("utf-8", "replace")[:120]))
 

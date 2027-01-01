@@ -24,7 +24,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 
 import advsrv                                                # noqa: E402
-from harness import PRIVATE, PUBLIC, SCRIPT, Checks, run_read, serve, info_path, mkdtemp, reader_keys   # noqa: E402
+from harness import PRIVATE, PUBLIC, SCRIPT, Checks, cache_in, run_read, serve, info_path, mkdtemp, reader_keys   # noqa: E402
 
 check = Checks()
 SECRET, LOCAL = b"INTERNAL-SECRET-MARKER", b"LOCAL-FILE-MARKER"
@@ -687,59 +687,8 @@ for x in not_jars:
         with open(p, "w", encoding="utf-8") as fh_:
             fh_.write("{}")
         os.utime(p, (time.time() - 400 * 86400,) * 2)
-# ... and the cache may be a folder that the user has, with `pages` and `tmp` of its own: what goes is known by the names that a read gives
-ours = ["pages/site.example-0123456789abcdef", "tmp/0123456789ab", "tmp/0123456789abcdef", "tmp/rp-video-ab_12"]
-theirs = ["pages/blog", "pages/blog-2026", "tmp/drafts", "tmp/tmpab12cd34"]
-for x in ours + theirs:
-    d_ = os.path.join(mod.cache_root(), *x.split("/"))
-    os.makedirs(d_)
-    with open(os.path.join(d_, "a.txt"), "w", encoding="utf-8") as fh_:
-        fh_.write("x")
-    for p in (os.path.join(d_, "a.txt"), d_):
-        os.utime(p, (time.time() - 400 * 86400,) * 2)
+os.makedirs(os.path.join(mod.cache_root(), "pages"), exist_ok=True)
 mod.prune_cache(os.path.join(mod.cache_root(), "pages"))
-left = [x for x in ours + theirs if os.path.exists(os.path.join(mod.cache_root(), *x.split("/"), "a.txt"))]
-check("the cache's clean-up takes what a read made, and no old folder of the user's beside it", left == theirs, str(left))
-if mod.which("curl.exe" if os.name == "nt" else "curl"):
-    # curl works in a folder of its own, deleted whole after it: where the usual one cannot be made, no other may be
-    had_ = os.environ.get("READ_PAGE_CACHE")
-    os.environ["READ_PAGE_CACHE"] = bare = mkdtemp(prefix="rp-notmp-")
-    d_ = os.path.join(bare, "pages", "site.example-0123456789abcdef")
-    os.makedirs(d_)
-    for x in ("tmp", "theirs.txt"):
-        with open(os.path.join(bare, x), "w", encoding="utf-8") as fh_:
-            fh_.write("x")
-    plain = serve({"/p": (200, {"Content-Type": "text/html"}, b"<p>plain</p>")}, PUBLIC)
-    try:
-        f_ = mod._fetch_once(plain.url("/p"), plain_only=True, workdir=d_)
-        left = (sorted(os.listdir(bare)), os.listdir(d_)) if os.path.isdir(d_) else "nothing"
-    finally:
-        plain.close()
-        os.environ.pop("READ_PAGE_CACHE")
-        os.environ.update({} if had_ is None else {"READ_PAGE_CACHE": had_})
-    check("a cache whose `tmp` cannot be made: curl reads the page beside it, and nothing else of the cache is deleted",
-          f_["engine"] == "http:curl" and f_["status"] == 200 and f_.get("body") and {"pages", "theirs.txt", "tmp"} <= set(left[0]) and not left[1],
-          "%s %s %s, left: %s" % (f_["engine"], f_["status"], f_["error"], left))
-else:
-    check.skip("a cache whose `tmp` cannot be made", "no curl")
-made, kept_ = [], (mod.run_tool, mod._video_text)
-mod.run_tool = lambda cmd, **k: (made.extend([k["cwd"]] if k.get("cwd") else []), (7, b"", b"refused"))[1]
-mod._video_text = lambda url, c, workdir, extra, stage: (made.append(stage), ("", "", ""))[1]
-try:
-    mod._fetch_once("http://127.0.0.1:9/", plain_only=True, workdir=mkdtemp(prefix="rp-stage-"))
-    mod.video_text("https://video.example/a", {}, mkdtemp(prefix="rp-stage-"))
-finally:
-    mod.run_tool, mod._video_text = kept_
-odd = os.path.join(mkdtemp(prefix="rp-stage-"), "\u0444.txt")
-with open(odd, "w", encoding="utf-8") as fh_:
-    fh_.write("x")
-ins_, _outs, done_ = mod._staged([odd], [], str.isascii)
-made.append(os.path.dirname(ins_[0]))
-done_()
-check("... every folder that a read makes in the cache's `tmp`, and a page's, has a name that it knows",
-      len(made) >= 2 and all(mod.STAGE_NAME.match(os.path.basename(x)) for x in made)
-      and all(mod.PAGE_NAME.match(os.path.basename(mod.page_dir(u))) for u in (
-          "https://site.example/a", "http://[::1]:80/", idn, "file:///c:/a%20b.pdf")), str([os.path.basename(x) for x in made]))
 check("cookies past their time leave the disk, with their folder, and the others stay",
       not os.path.exists(os.path.dirname(old_jar)) and in_jar("www.site.example") == {"w": "WWW"}, "")
 
@@ -766,6 +715,53 @@ def files_under(root, but=()):
                     out_[os.path.relpath(os.path.join(top, n), root).replace(os.sep, "/")] = fh_.read()
     return out_
 
+
+# ---------------------------------------------------------------- what of the user's a read may touch: nothing
+# READ_PAGE_CACHE may name a folder that holds other things: a project, a drive. A read deletes old folders of its cache and has files
+# of fixed names there, and curl's folder is deleted whole after a transfer
+named = mkdtemp(prefix="rp-named-")
+for name in ("pages/blog/a.txt", "pages/site.example-0123456789abcdef/a.txt", "tmp/drafts/a.txt", "tmp/0123456789ab/a.txt",
+             "hosts/web/a.txt", "stderr.log", "caps.json", "my work/a.txt"):
+    p = os.path.join(named, *name.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as fh_:
+        fh_.write("THEIRS")
+for root, dirs, names in os.walk(named, topdown=False):
+    for name in names + dirs:
+        os.utime(os.path.join(root, name), (time.time() - 400 * 86400,) * 2)
+before = files_under(named)
+plain = serve({"/p": (200, {"Content-Type": "text/html"}, b"<title>Plain</title><p>" + b"A few plain words. " * 40 + b"</p>")}, PUBLIC)
+r = run_read(plain.url("/p"), env={"READ_PAGE_CACHE": named, "READ_PAGE_SKIP": "browser"})
+after, mine = files_under(named), os.path.basename(cache_in(named)) + "/"
+check("a folder that holds other things, named as the cache: a read deletes and changes nothing there, and has one folder for its own",
+      r.manifest.get("status") == "ok" and {k: v for k, v in after.items() if not k.startswith(mine)} == before
+      and any(k.startswith(mine + "pages/") and k.endswith("/content.md") for k in after),
+      "%s, gone: %s" % (r.manifest.get("status"), sorted(k for k in before if after.get(k) != before[k])))
+if mod.which("curl.exe" if os.name == "nt" else "curl"):
+    had_ = os.environ.get("READ_PAGE_CACHE")
+    os.environ["READ_PAGE_CACHE"] = mkdtemp(prefix="rp-notmp-")
+    top_ = mod.cache_root()
+    os.makedirs(os.path.join(top_, "pages", "a"))
+    for name in ("tmp", "pages/a/a.txt", "b.txt"):
+        with open(os.path.join(top_, *name.split("/")), "w", encoding="utf-8") as fh_:
+            fh_.write("x")
+    before, got = files_under(top_), []
+    try:
+        for d_ in (os.path.join(top_, "pages", "a"), os.path.join(top_, "tmp", "a")):        # the second: under a file, no folder is made
+            got.append(mod._fetch_once(plain.url("/p"), plain_only=True, workdir=d_))
+            check("a cache whose `tmp` cannot be made: curl deletes nothing of it", files_under(top_, but=("caps.json",)) == before,
+                  str(sorted(files_under(top_))))
+    except OSError as e:
+        check("a cache whose `tmp` cannot be made: curl deletes nothing of it", False, str(e)[:200])
+    finally:
+        os.environ.pop("READ_PAGE_CACHE")
+        os.environ.update({} if had_ is None else {"READ_PAGE_CACHE": had_})
+    check("... the page comes through the page's own folder, and where none can be made, the disk is named as the reason",
+          len(got) == 2 and got[0]["status"] == 200 and got[0].get("body") and got[1].get("cut") == "disk" and not got[1].get("body")
+          and "can be made in " + top_ in mod.cut_said(got[1]), str([(g.get("status"), g.get("error")) for g in got])[:300])
+else:
+    check.skip("a cache whose `tmp` cannot be made", "no curl")
+plain.close()
 
 vcache = mkdtemp(prefix="rp-sec-video-")
 os.environ["READ_PAGE_CACHE"] = vcache
@@ -801,7 +797,7 @@ check("... and no file of the cache but the jar holds them afterwards", not [n f
       str(sorted(kept)))
 
 mcp_ = mcp_module()
-page_ = os.path.join(vcache, "pages", "example.com-0123456789abcdef")
+page_ = os.path.join(cache_in(vcache), "pages", "example.com-0123456789abcdef")
 os.makedirs(os.path.join(page_, "img"))
 os.makedirs(os.path.join(page_, "debug"))
 for name, said in (("content.md", "THE-TEXT"), ("page.md", "THE-PAGE"), ("raw.txt", "THE-RAW"), ("report.txt", "THE-REPORT"),

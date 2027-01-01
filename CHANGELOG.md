@@ -4,9 +4,11 @@ What each version brought, a few lines each. The story of every change is in the
 
 ## Unreleased
 
-- **A read deletes nothing but its own where `READ_PAGE_CACHE` names a folder that holds other things.** Folders older than a day in
-  that folder's `pages` and older than an hour in its `tmp` were deleted, whoever had made them, and where no folder could be made in `tmp`,
-  everything there was. The default cache, a folder of the skill's own, had nothing else to lose. All versions from 0.5.0 on are affected.
+- **With `READ_PAGE_CACHE` set, the skill keeps everything in a folder of its own, `read-page-cache`, inside the one named.** It used
+  the named folder itself, and where that held other things, a read deleted old folders in its `pages` and `tmp`, whoever had made them,
+  and everything in it where no folder could be made in `tmp`. All versions from 0.5.0 on do so; the default cache was always the skill's own.
+  What they left in a named folder (`pages`, `hosts`, `tmp`, `caps.json`, `stderr.log`) is not touched any more.
+- `--setup` no longer takes a folder of the user's for one of its own because a `setup.json` of another program lies in it.
 
 ## 0.6.1 - 2027-01-01
 
