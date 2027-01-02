@@ -42,7 +42,7 @@ by the same rules: read the two together.
 - **Pictures when they are asked for** (`work/now/images-on-request/report.md`; the developer's fourth decision below; merged at fe60aeb): none is downloaded unasked, `--images` brings those of the printed part, `--images 3 17` those alone; a page that is nothing but a picture gives it at once. On 40 ordinary pages the step took 0.62 s at the median and takes none,
   the whole read 2.32 -> 1.17 s; a picture's marker is a third shorter. Haiku got the picture where the answer was in it in 25 tries of 25, and asked for none where the text had it; by the command line that is one call more, over MCP none.
 
-**Now** (2027-01-02, 17:30). In order:
+**Now** (2027-01-02, 17:35). In order:
 
 1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`), all green after three checks and one race were mended; to be run anew on the version's last commit;
 2. done: the final before blind judges, once, by 78a6e87 (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
@@ -56,7 +56,8 @@ by the same rules: read the two together.
    b) done: pictures on request, merged;
    c) **`hard-pages`** (`work/now/hard-pages/brief.md` there): a table of hard pages for README's first screen, by the developer's wish in place of the share of pages opened: how many of them read-page and the known tools open rightly. The other tools have read once; their second tries begin by themselves at 16:30. Then it needs the commit of ours to read by: the version's last one. Gone pages get no row. The table and its words are shown to the developer before they go in;
    d) done: **`helper-process`**, accepted and merged at 9d4e894 (`work/start-time/helper-process/report.md`); told at 17:30. For the version after the pause;
-   e) **the browser's window made tall at once** (the developer's idea of 15:56): measured, waits for their word; below;
+   e) **`tall-at-once`** (since 17:32; `work/now/tall-at-once/brief.md` there): the browser's window is 30,000 pixels tall at once and the page is waited for once, its priority left alone; the developer's yes of 17:31, on the figures of `work/start-time/tall-window.md` (joint branch). Judged by: of 155 pages none steadily poorer in text, the browser's step at least 0.4 s
+      shorter on pages taller than the old window and no longer on the rest; the 55 forums, the frames and 40 protected sites as now; a page that hangs gives the text it had;
    f) done: one more mend beside, of where the cache lies (ec5b7c4; the lead's private list has the rest until the version is out);
 6. done: an early full pass of every suite on c5b97d2 (Windows with a setup, Linux under 3.9 and with a setup, GitHub's Macs, an Intel one among them): all green. Left: the same on the version's last commit (Debian's `contract` on a quiet machine, macOS's sizes of the setup for README, CI's files that the setup's change touched), the bench, and the release on the developer's word.
 
@@ -71,22 +72,21 @@ To be asked with figures after the version: whether a rule may know the class na
 - Told on 2027-01-02 up to 13:26: the figures of the final, of the small models' round, of every mend; how each works, by their questions; that no rule for a single site has come into the code since 0.6.1; where a read loses time to Firecrawl Local beside its start (`ROADMAP.md`, start-time); why no PowerShell or sh in place of Python; the setup without the four extractors, lists in a cell, pages at
   `http://`; what is left to the release.
 - Told at 14:55 what `comes-short` brought and its price, at 15:35 where that price comes from, at 16:31 the ways compared and the figures of pictures on request.
-- Told at 17:30: windows and priorities compared, what becomes of a process left behind. Owed next: the figures of 5 a; the table of hard pages; then their word on the release.
+- Told at 17:30: windows and priorities compared, what becomes of a process left behind. Owed next: the figures of 5 a and 5 e; the table of hard pages; then their word on the release.
 - Written down by their word of 12:10: `classifiers`, for 1.1 (`ROADMAP.md`, the last item; `work/classifiers/start.md`).
 
 ## Waits for the developer's answer
 
-**The browser's window and its priority** (asked at 17:30 on 2027-01-02: "30,000 pixels at once, with the ordinary priority, in 0.7.0?"). Their wish of 16:36 to 17:00: compare the sizes and the plans of priority (steps each 5 s, the highest after 10 s) and find the golden middle. Measured: `work/start-time/tall-window.md` on the joint branch.
-The lead advises 30,000 at once with one wait and the priority left alone. On their yes: a brief, and the worker of `comes-short` (ac29dbb8ab1609389) or a fresh one on Opus builds it; else as it is merged now.
+Nothing is asked now.
 
-Decided by them at 16:36: **the two requests for a site's text for agents stay as they are merged**; the trial of one request (branch `comes-short`, 8d40ee6) is dropped. Their proposal of 17:00 for the process in the background: it lives as long as a page is kept fresh (15 minutes; in `ROADMAP.md`, start-time).
+Decided by them on 2027-01-02 at 16:36: **the two requests for a site's text for agents stay as they are merged**; the trial of one request (branch `comes-short`, 8d40ee6) is dropped. At 17:31: **the tall window at once with the ordinary priority goes into 0.7.0** (Now, 5 e). Their proposal of 17:00 for the process in the background: it lives as long as a page is kept fresh (`ROADMAP.md`, start-time).
 
-Else nothing. Their word of 2027-01-02, 13:16: everything proposed at 13:13 is accepted ("Все принято"); **0.7.0 is brought to its end and then there is a pause: the next version is begun on their word alone.** So what belongs to later versions (the start, the process in the background, `classifiers`) is not begun; the measure of the process, which runs, is brought to its report for them.
+Their word of 2027-01-02, 13:16: everything proposed at 13:13 is accepted ("Все принято"); **0.7.0 is brought to its end and then there is a pause: the next version is begun on their word alone.** So what belongs to later versions (the start, the process in the background, `classifiers`) is not begun.
 
 What they decided in the two messages of 13:03 and 13:16:
-1. the start: the main file is divided first of all after 0.7.0 (`ROADMAP.md`, start-time). The process in the background is discussed by the figures of `helper-process` (`work/start-time/helper-process/brief.md` on that branch, since 13:07), never by leaving a sandbox;
+1. the start: the main file is divided first of all after 0.7.0 (`ROADMAP.md`, start-time). The process in the background is discussed after the pause by the figures of `helper-process`, never by leaving a sandbox;
 2. comparisons laid out by blocks come as tables, wholly general (no names, no list): branch `plans-as-tables`, `work/now/plans-as-tables/brief.md` there, since 13:13. Before it 1,605 of 2,860 marks on the 42 pages stand with no plan named. They are told its figures before the release (Now, 5 a);
 3. the rule on lists is in `CLAUDE.md`;
 4. **pictures on request, in 0.7.0**: by default none is downloaded; `--images` all of the printed part, `--images 3 17` those alone; over MCP `images` puts them into the answer; a page that is nothing but a picture gives it at once; a trial with small models first. Done and merged.
 
-Still to be shown to them before the release: the table of hard pages with its words (README's first screen), the figures of 2 and 4; then their word on the release.
+Still to be shown to them before the release: the table of hard pages with its words (README's first screen), the figures of 2 and of the tall window; then their word on the release.
