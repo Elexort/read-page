@@ -39,7 +39,7 @@ by the same rules: read the two together.
 - **The setup without the four extractors** (`work/now/extractors-out/report.md`; merged at c983bf6): 33 packages of Python where there were 49, no npm; 55 MB less on disk, 16 less to fetch; the text of 1,543 saved pages is the same to a byte.
 - **The lead's mends of 2027-01-02**: a cell whose drawing stands beside hidden words (heroku.com/pricing, 136 empty cells); the items of a list inside a cell, which ran together by a space on 38 of 3,955 pages; a page at `http://` in an installed Chrome or Edge, which refuse it when nobody is there to agree (without `--setup` such a page that needs the browser came empty).
 
-**Now** (2027-01-02, 14:50). In order:
+**Now** (2027-01-02, 15:35). In order:
 
 1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`), all green after three checks and one race were mended; to be run anew on the version's last commit;
 2. done: the final before blind judges, once, by 78a6e87 (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
@@ -64,12 +64,19 @@ To be asked with figures after the version: whether a rule may know the class na
 
 - Told on 2027-01-02 up to 13:26: the figures of the final, of the small models' round, of every mend; how each works, by their questions; that no rule for a single site has come into the code since 0.6.1; where a read loses time to Firecrawl Local beside its start (`ROADMAP.md`, start-time); why no PowerShell or sh in place of Python; the setup without the four extractors, lists in a cell, pages at
   `http://`; what is left to the release.
-- Owed next: what `comes-short` brought and its price (above); the table of hard pages, the figures of 5 a and b, what becomes of a process left behind; then their word on the release.
+- Told at 14:55 what `comes-short` brought and its price, at 15:35 where that price comes from.
+- Owed next: the table of hard pages, the figures of 5 a and b, what becomes of a process left behind; then their word on the release.
 - Written down by their word of 12:10: `classifiers`, for 1.1 (`ROADMAP.md`, the last item; `work/classifiers/start.md`).
 
 ## Waits for the developer's answer
 
-Nothing. Their word of 2027-01-02, 13:16: everything proposed at 13:13 is accepted ("Все принято"); **0.7.0 is brought to its end and then there is a pause: the next version is begun on their word alone.** So what belongs to later versions (the start, the process in the background, `classifiers`) is not begun; the measure of the process, which runs, is brought to its report for them.
+**Asked on 2027-01-02, 15:35**, after their two questions (why a second request for a page that comes as its site's text for agents, when the flag should choose the one way; whether the seconds of the tall window can be made fewer):
+«Делаем так: один запрос для текста агентов в 0.7.0, а слияние двух ожиданий окна в следующей версии?»
+- The first, as they put it: without `--alternate` one request and the site's text, with it one request and the page; each such answer says in a row what its text is and that `--alternate` gives the page. The second request stays where the text itself is in doubt, 23 of 239 such pages: 400 words or fewer, or made by a machine on the way (Cloudflare). What is lost: on a quarter of such pages the answer now names
+  the part that is missing. A trial is at work on the branch `comes-short` since 15:31; it is merged only on their yes, and dropped on their no.
+- The second: 0.15 to 0.9 s less on such a page, tried on 44; the simple form lost text on three. `work/start-time/tall-window.md` and `ROADMAP.md`, start-time, on the joint branch.
+
+Else nothing. Their word of 2027-01-02, 13:16: everything proposed at 13:13 is accepted ("Все принято"); **0.7.0 is brought to its end and then there is a pause: the next version is begun on their word alone.** So what belongs to later versions (the start, the process in the background, `classifiers`) is not begun; the measure of the process, which runs, is brought to its report for them.
 
 What they decided in the two messages of 13:03 and 13:16:
 1. the start: the main file is divided first of all after 0.7.0 (`ROADMAP.md`, start-time). The process in the background is discussed by the figures of `helper-process` (`work/start-time/helper-process/brief.md` on that branch, since 13:07), never by leaving a sandbox;
