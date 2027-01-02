@@ -40,9 +40,9 @@ by the same rules: read the two together.
 3. done: the stress round with small models on 9474d88 (`work/agent-rounds/0.7.0/report.md`, joint branch): ten answers, none wrong in its main point; three were hampered by the skill;
 4. done: **what both showed is mended** (`work/agent-rounds/0.7.0/mends/`, and the branch `after-final`, whose report is private), merged at 7762814 and looked at by a fresh reviewer twice. Of 3,108 saved pages 147 have another text than at 78a6e87. Beside other tools, `docs/sites.md`: 226 of 260 facts, were 181. The bench: 71 of 71.
    The lead's own additions: pictures that a page holds in its own address come as files (R's vignettes and reports, Jupyter: on eight real pages 117 of 117 charts had been lost without a word); a broken address costs itself, not the page; pages with megabytes of such pictures are read up to four times faster;
-5. **in hand: text that a page shows in a frame** (`<iframe>`, `<frameset>`), which the skill does not look into and does not tell of. Where the page is only a window on it, nothing of it came, mostly with the status `ok`: Kaggle's notebooks, the apps of Hugging Face, Naver's blogs, RPubs (read as "needs an account"), old Javadoc. Firecrawl Local has none of them either. It is being measured how often that is so and what
-   stands in frames elsewhere (adverts, widgets); then it is built on a branch of its own and brought to the developer with the figures;
-6. the full passes on the last commit, the bench, then the release on the developer's word.
+5. **in hand: text that a page shows in a frame** (`<iframe>`, `<frameset>`), which the skill does not look into and does not tell of. Where the page is only a window on it, nothing of it came, mostly with the status `ok`: Kaggle's notebooks, the apps of Hugging Face, Naver's blogs, RPubs (read as "needs an account"), old Javadoc. Firecrawl Local has none of them either. Counted on 480 ordinary live pages: none holds its
+   main text in a frame, two hold a part of an article in one; adverts, players and consent dialogs are the rest. On 13 pages of such sites kept for acceptance 0.7.0 has at most 2 % of the frame's words on 11, Firecrawl Local at most 1 %. A worker builds it since 06:50 on the branch `frames` (`work/pictures-and-embeds/frames/brief.md`, joint branch); whether it goes into 0.7.0 is asked below;
+6. an early full pass of every suite on the joint branch with the mends (Windows, Linux, GitHub's Macs), since 06:52; then, with what the developer's answers bring, the full passes on the last commit, the bench, and the release on the developer's word.
 
 The callers' limits were measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
 
@@ -52,12 +52,14 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Owed to the developer
 
-- The figures they were promised are given, and what the round with small models showed (2027-01-02, 04:05). Owed next: that the mends are in and checked, with what was found since (the charts of R's reports, a broken address, heavy pages, 226 of 260 facts); the frames with their figures; then the two questions below in full, and their word on the release.
+- The figures they were promised are given, and what the round with small models showed (2027-01-02, 04:05). Told on 2027-01-02, 07:10: the mends are in, what was found since (the charts of R's reports, a broken address, heavy pages, 226 of 260 facts), the frames before the mend. Owed next: how the full passes ended, the frames' figures after the mend; then their word on the release.
 
 ## Waits for the developer's answer
 
-Asked on 2027-01-02, both with the lead's advice, at the end of the report on the final («Согласны с обоими советами?»):
+Asked on 2027-01-02, all three with the lead's advice; the two below at the end of the report on the final, and all three together at 07:10 («Согласны со всеми тремя советами?»):
 
+0. «Читать содержание вложенных окон: брать в 0.7.0 или отдельной версией. В 0.7.0: выпуск сдвинется ещё на несколько часов работы и проверок, зато уйдёт молчаливая потеря на Kaggle, Hugging Face, Naver, RPubs и в научных журналах. Отдельной версией: 0.7.0 выйдет раньше, но на этих сайтах скилл и дальше будет отдавать пустую обёртку с пометкой, что всё хорошо. Советую взять в 0.7.0.»
+   If no: the branch `frames` waits, and its item goes into `ROADMAP.md`.
 1. «Убрать из установки четыре программы, которые раньше извлекали текст (trafilatura, readability, html2text, defuddle). Наш код их больше не вызывает. Я проверил их и как подсказку: потерь чуть меньше, но мусора больше, и общий балл ниже (86,4 против 86,8). Убрать сейчас: уйдёт 36 чужих пакетов, места освободится немного, около 30 МБ из 960; установку придётся заново проверить на всех
    системах, но прогоны после исправлений всё равно нужны. Советую этот вариант. Убрать отдельной версией: 0.7.0 выйдет немного раньше, но лишние программы пока останутся у пользователей.» What changes: `work/now/documents-0.7.0/extractors.md` on the joint branch. If yes, a worker of its own takes it at once, beside the mends.
 2. «Заменить фразу на первом экране описания проекта. Сейчас там сказано, что на 226 сложных страницах ни один текст не пришёл урезанным без предупреждения. Это проверка от 6 ноября, и позже мы такие страницы нашли. Предлагаю написать: «На 60 случайных страницах двое слепых судей нашли потерю чего-то важного в нашем тексте на 2, в тексте Firecrawl Local — на 8 и 11». Другой вариант: просто убрать старую фразу.»
