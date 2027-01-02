@@ -42,7 +42,7 @@ by the same rules: read the two together.
 - **Pictures when they are asked for** (`work/now/images-on-request/report.md`; the developer's fourth decision below; merged at fe60aeb): none is downloaded unasked, `--images` brings those of the printed part, `--images 3 17` those alone; a page that is nothing but a picture gives it at once. On 40 ordinary pages the step took 0.62 s at the median and takes none,
   the whole read 2.32 -> 1.17 s; a picture's marker is a third shorter. Haiku got the picture where the answer was in it in 25 tries of 25, and asked for none where the text had it; by the command line that is one call more, over MCP none.
 
-**Now** (2027-01-02, 16:31). In order:
+**Now** (2027-01-02, 17:30). In order:
 
 1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`), all green after three checks and one race were mended; to be run anew on the version's last commit;
 2. done: the final before blind judges, once, by 78a6e87 (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
@@ -55,8 +55,9 @@ by the same rules: read the two together.
       another plan's name, but of 19 such comparisons 8 came whole, 3 in part, 8 not at all. So the second round goes after the general causes of what was missed: at least 8 of the 11 are to come. For the last look the lead keeps 130 further pages;
    b) done: pictures on request, merged;
    c) **`hard-pages`** (`work/now/hard-pages/brief.md` there): a table of hard pages for README's first screen, by the developer's wish in place of the share of pages opened: how many of them read-page and the known tools open rightly. The other tools have read once; their second tries begin by themselves at 16:30. Then it needs the commit of ours to read by: the version's last one. Gone pages get no row. The table and its words are shown to the developer before they go in;
-   d) **`helper-process`** has reported at 16:28 (`work/start-time/helper-process/report.md` there; not yet accepted by the lead, not yet told): outside a sandbox a process in a session of its own lives on to the next command in all 16 programs, a plain one in 12; inside a program's own sandbox in none of the ten that have one;
-   e) **the browser's window made tall at once** (the developer's idea of 15:56, measured at once, waits for their word; below);
+   d) done: **`helper-process`**, accepted and merged at 9d4e894 (`work/start-time/helper-process/report.md`); told at 17:30. For the version after the pause;
+   e) **the browser's window made tall at once** (the developer's idea of 15:56): measured, waits for their word; below;
+   f) done: one more mend beside, of where the cache lies (ec5b7c4; the lead's private list has the rest until the version is out);
 6. done: an early full pass of every suite on c5b97d2 (Windows with a setup, Linux under 3.9 and with a setup, GitHub's Macs, an Intel one among them): all green. Left: the same on the version's last commit (Debian's `contract` on a quiet machine, macOS's sizes of the setup for README, CI's files that the setup's change touched), the bench, and the release on the developer's word.
 
 The callers' limits were measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
@@ -70,18 +71,15 @@ To be asked with figures after the version: whether a rule may know the class na
 - Told on 2027-01-02 up to 13:26: the figures of the final, of the small models' round, of every mend; how each works, by their questions; that no rule for a single site has come into the code since 0.6.1; where a read loses time to Firecrawl Local beside its start (`ROADMAP.md`, start-time); why no PowerShell or sh in place of Python; the setup without the four extractors, lists in a cell, pages at
   `http://`; what is left to the release.
 - Told at 14:55 what `comes-short` brought and its price, at 15:35 where that price comes from, at 16:31 the ways compared and the figures of pictures on request.
-- Owed next: what becomes of a process left behind (5 d); the figures of 5 a; the table of hard pages; then their word on the release.
+- Told at 17:30: windows and priorities compared, what becomes of a process left behind. Owed next: the figures of 5 a; the table of hard pages; then their word on the release.
 - Written down by their word of 12:10: `classifiers`, for 1.1 (`ROADMAP.md`, the last item; `work/classifiers/start.md`).
 
 ## Waits for the developer's answer
 
-**The discussion of two points, open since 15:00 on 2027-01-02** ("I insist on nothing now, we have to understand what is better, the pluses and minuses of the ways", 16:23). What was measured for it, and what the lead advises:
-- **A site's text for agents.** The request is the same since 0.5.0: Markdown if there is one, else HTML, else anything; the site chooses. Of 797 sites asked three ways (so, for HTML alone, as a browser) one refuses because of it (levels.fyi, the browser then reads it) and one lets in by it alone; no difference in time. Asked with no wish at all, 269 of 274 sites that have such a text give the page for people.
-  The second request goes only to a site that has answered with its text for agents (3 to 6 of 100 pages that a search brings, 12 to 13 of their agents' own), 0.64 s there, some 0.03 s a read on the average. It finds out whether the page has more: of 99 such texts 38 lack a part. The trial of one request (branch `comes-short`, 8d40ee6) stands still: where the answer stood on the page alone, Haiku found it in 3 cases of 6 by the general row.
-  **Advised: the two requests stay as they are merged.** On their yes the trial is dropped; on "one request" it is gone on with.
-- **The tall window.** Tall at once and not after the page has settled: 30,000 pixels from the start, 67 pages twice each: 0.4 s less at the median, no page with less text, 3 with more (long threads twice as much), but a table of 4,500 rows drew for over a minute with nothing saved before. 12,000 pixels at once, and only a longer page grows to 30,000, 108 pages twice each: 0.33 s less, none with less, 6 with more, the second wait
-  on 42 pages in place of 107. A finer print gains nothing; the density need not be known, for a window taller than the page draws nothing more. On two threads of a fast core the pauses that a person would feel are as many as now. **Advised: 12,000 at once, in 0.7.0**; on their yes the worker of `comes-short` builds it (ac29dbb8ab1609389 is told to wait). With it the browser may run at a lower priority.
-  The browser reads 2 to 10 of 100 pages; no other page has to do with the window.
+**The browser's window and its priority** (asked at 17:30 on 2027-01-02: "30,000 pixels at once, with the ordinary priority, in 0.7.0?"). Their wish of 16:36 to 17:00: compare the sizes and the plans of priority (steps each 5 s, the highest after 10 s) and find the golden middle. Measured: `work/start-time/tall-window.md` on the joint branch.
+The lead advises 30,000 at once with one wait and the priority left alone. On their yes: a brief, and the worker of `comes-short` (ac29dbb8ab1609389) or a fresh one on Opus builds it; else as it is merged now.
+
+Decided by them at 16:36: **the two requests for a site's text for agents stay as they are merged**; the trial of one request (branch `comes-short`, 8d40ee6) is dropped. Their proposal of 17:00 for the process in the background: it lives as long as a page is kept fresh (15 minutes; in `ROADMAP.md`, start-time).
 
 Else nothing. Their word of 2027-01-02, 13:16: everything proposed at 13:13 is accepted ("Все принято"); **0.7.0 is brought to its end and then there is a pause: the next version is begun on their word alone.** So what belongs to later versions (the start, the process in the background, `classifiers`) is not begun; the measure of the process, which runs, is brought to its report for them.
 
