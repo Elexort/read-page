@@ -70,11 +70,14 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Waits for the developer's answer
 
-Asked on 2027-01-02, the first three at 12:44, all four as one batch at 12:50:
+Their word of 2027-01-02, 13:03, on the batch of four, and what is done by it:
 
-1. «Ускорение запуска. Сразу после 0.7.0 делим основной файл: запуск короче примерно вдвое (сейчас около 0,9 с лишних на каждую страницу), отдельного фонового процесса не заводим?» With it: a process in the background would save some 0.3 s more a read, but takes 150 MB of memory, is killed by programs that shut a command in a sandbox or would be a way round that sandbox, and is a third way of
-   working beside MCP, which already is such a process (0.14 s of start). The lead advises: yes, divide, no process.
-2. «Сравнения тарифов, свёрстанные блоками, а не таблицей: выдавать таблицей, чтобы у каждой галочки был виден тариф? На 12 из 30 проверенных страниц сейчас галочки идут отдельными строками без названия тарифа.» The lead advises: yes, in 0.7.0, if on the saved pages nothing else becomes a table by it. If no: an item in `ROADMAP.md` beside `lost-links-and-figures`.
-3. «Записать правилом проекта: решение ради одного сайта не делаем; то, что годится многим сайтам, можно держать списком отдельно от кода; каждый новый механизм со списком сначала согласуем с вами?» If yes: into `CLAUDE.md`, the rule "A general solution is better than a particular one", in English, this wording.
-4. «Картинки скачивать не сразу, а только по просьбе агента; в тексте оставлять подпись и адрес?» Downloading them takes 0.85 s on each page that prints pictures (8 of 24), the largest loss beside the start; of 268 that came with the texts of the last round agents opened 2, both of them scans. Firecrawl Local only names them. The price: an agent that needs a picture makes one
-   more call. The lead advises: yes, in 0.7.0 if a try with small models shows that they find how to open one; a page whose only content is a picture goes on giving it at once.
+1. the start: the main file is divided right after 0.7.0 (`ROADMAP.md`, start-time). A process in the background is still being discussed: they ask in how many of the programs it would live, whether most can be got round without leaving the sandbox ("ни в коем случае не выбираться из песочницы"), or in what share it helps with nothing got round. A worker measures it since 13:07 (branch `helper-process`,
+   `work/start-time/helper-process/brief.md` there). In Claude Code on Windows such a process lived from both shells for the 80 s that were looked at and answered in 1 ms;
+2. comparisons laid out by blocks: "Это будет полностью общий механизм, усовершенствование того который уже показывает галочки?" Yes: no names, no list, an extension of `_as_table()` and `marks.drawn()`. A trial with figures since 13:13 (branch `plans-as-tables`, `work/now/plans-as-tables/brief.md` there); whether it goes into 0.7.0 is asked with its figures. Before it 1,605 of 2,860 marks on the 42 pages stand with no plan named;
+3. the rule: yes, written into `CLAUDE.md` (97336d2 of `dev`; to be merged into the joint branch);
+4. pictures, to be discussed: they propose no pictures by default and `--images` in place of `--deny-images`, which over MCP puts them into the answer and by the command line downloads them ("Не проталкиваю вариант, надо рассмотреть его реалистично").
+   Measured for it: of 210 pages that ordinary searches brought 57 % download pictures with the first answer, 4 at the median, 0.58 MB a page; the step takes 0.74 s at the median, 0.94 at the mean, a third of such a read; 45 % of the pictures have no name; half have a size in the HTML; the count of markers does not grow without the files; agents opened 2 of 268.
+   The lead's answer: yes, with three things added: a picture by its number (`--images 3`), a page that is nothing but a picture goes on giving it at once, and a trial with small models first. Asked: whether to make it so in 0.7.0.
+
+Asked beside them: whether an icon's name in the code is not seen by itself, as `yes.png` is. It is not: of 15,120 drawings on the 42 pages 11,670 are no files, their name stands in the code alone, and 4,829 are marks; the rest are arrows, logos, hints.
