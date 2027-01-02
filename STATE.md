@@ -32,15 +32,17 @@ by the same rules: read the two together.
   the article that a page's own data for search engines holds and the page does not show is put under the text (8 of 203 pages with such data; 0.6.1 had it by one of its extractors); `maybe a fragment` is said only where the page's own words outside the text outnumber it (22 false ones of 3,108 saved pages, now none);
   a diagram's title and description; what a page's `<meta>` says of it stays where a part at its side alone says it (GitHub's line on what a repository is).
 
-**Now** (2027-01-02): the joint branch is frozen at 78a6e87, every branch of a worker merged, and is checked; what a check finds that has to be mended moves the freeze. In order:
+**Now** (2027-01-02): every branch of a worker is merged into the joint branch, and what its checks showed is mended there. In order:
 
-1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`). They showed one fault, in 0.6.1 as well (a browser that closes slowly could save a wall's own cookie after the read had dropped it; mended), and three checks that a slow machine failed, made to hold. The suites that these commits
-   touch were run anew on all three systems, and an Intel Mac among them: all green;
-2. done: the final before blind judges, once, by the frozen code (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
-   F1 86.84 against 85.15; with the extractors as a hint 86.36. Held-out threads 22 : 4 : 2, tables 8 : 0, hidden text 8 : 6 : 1. **What it showed is being mended** on the branch `after-final`: a reply's head with the time of the post it answers (new in 0.7.0), the days of a channel's posts, facts in short buttons, decorative pictures; these, with what the small models' round finds, move the freeze once more: then a review, the suites they touch on three systems, and the bench;
-3. the stress round with small models (`docs/agent-tests.md`), its tasks are `tools/agents/tasks/0.7.0.md`: done on 9474d88 and read (`work/agent-rounds/0.7.0/report.md`, joint branch): ten answers, none wrong in its main point; three were hampered by the skill. **Seven of its findings are being mended** on the branch `after-round` (`work/agent-rounds/0.7.0/mends/brief.md`): what a page holds back is not told where it stands in a numbered list, as the change list promises; a challenge page and a
-   missing page that read `ok`; a first answer of ten lines; a raw picture address; a line that moves; check marks in cells of `div`s. The rest is in `ROADMAP.md`;
-4. the release on the developer's word.
+1. done: the full passes on 0db6bf9 (Windows with a setup, 28 suites; Linux under 3.9, 26, and with a setup, 28; GitHub's Macs, `docs/ci.md`), all green after three checks and one race were mended; to be run anew on the version's last commit;
+2. done: the final before blind judges, once, by 78a6e87 (the report is private, for its pages are the developer's own reading): **the bar is met on all three lines**. Of 60 unseen pages our text was chosen on 28, Firecrawl Local's on 9, 23 equal (Sonnet), and 33 : 9 : 18 (Opus); 0.6.1 had 18 : 32 : 10. Lost something of weight: ours 2, Firecrawl's 8 and 11. WCXB's held-out half:
+   F1 86.84 against 85.15; with the extractors as a hint 86.36. Held-out threads 22 : 4 : 2, tables 8 : 0, hidden text 8 : 6 : 1. These figures stand for that commit; its pages are practice from now on;
+3. done: the stress round with small models on 9474d88 (`work/agent-rounds/0.7.0/report.md`, joint branch): ten answers, none wrong in its main point; three were hampered by the skill;
+4. done: **what both showed is mended** (`work/agent-rounds/0.7.0/mends/`, and the branch `after-final`, whose report is private), merged at 7762814 and looked at by a fresh reviewer twice. Of 3,108 saved pages 147 have another text than at 78a6e87. Beside other tools, `docs/sites.md`: 226 of 260 facts, were 181. The bench: 71 of 71.
+   The lead's own additions: pictures that a page holds in its own address come as files (R's vignettes and reports, Jupyter: on eight real pages 117 of 117 charts had been lost without a word); a broken address costs itself, not the page; pages with megabytes of such pictures are read up to four times faster;
+5. **in hand: text that a page shows in a frame** (`<iframe>`, `<frameset>`), which the skill does not look into and does not tell of. Where the page is only a window on it, nothing of it came, mostly with the status `ok`: Kaggle's notebooks, the apps of Hugging Face, Naver's blogs, RPubs (read as "needs an account"), old Javadoc. Firecrawl Local has none of them either. It is being measured how often that is so and what
+   stands in frames elsewhere (adverts, widgets); then it is built on a branch of its own and brought to the developer with the figures;
+6. the full passes on the last commit, the bench, then the release on the developer's word.
 
 The callers' limits were measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
 
@@ -50,7 +52,7 @@ To be asked with figures after the version: whether a rule may know the class na
 
 ## Owed to the developer
 
-- The figures they were promised are given, and what the round with small models showed (2027-01-02, 04:05). Owed next: that the mends are in and checked; then their word on the release.
+- The figures they were promised are given, and what the round with small models showed (2027-01-02, 04:05). Owed next: that the mends are in and checked, with what was found since (the charts of R's reports, a broken address, heavy pages, 226 of 260 facts); the frames with their figures; then the two questions below in full, and their word on the release.
 
 ## Waits for the developer's answer
 
