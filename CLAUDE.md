@@ -17,8 +17,9 @@ What the skill is:
 - **It suits everyone.** It has to work for any agent, on any system and in any shell, a weak model included. What it
   knows of single programs is one table (`scripts/callers.py`) that only fits an answer's size to what the program passes
   on; a program that is not in it loses nothing, and nothing else in the skill is fitted to a program or a machine.
-- **A general solution is better than a particular one.** A change for the sake of one site is avoided where it can be:
-  look for a rule that helps other pages too. Where nothing but a case of its own will do, the developer decides.
+- **A general solution is better than a particular one.** Nothing is made for the sake of one site: look for a rule that helps
+  other pages too (sites that need a case of their own wait for the developer in `ROADMAP.md`, particular-sites). What fits many sites may be held as a
+  list, apart from the code. Each new mechanism with a list is agreed with the developer first.
 - **The MCP server and the command line differ as little as can be by default**: they work alike, give the same result
   and, where possible, use the same code. There may be differences, but each is agreed with the developer explicitly
   and written down in `docs/mcp.md`.
