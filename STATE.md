@@ -44,13 +44,13 @@ by the same rules: read the two together.
 
 The callers' limits were measured anew on 2027-01-01 in all 16 programs: none disagrees with the table; every answer of ours came whole but in Gemini CLI's shell with nobody to ask, whose guard is described in `docs/callers.md`.
 
-**Left for the lead before the pin**: the map; `docs/sites.md`, Beside other tools, read anew after the freeze (`work/site-registry/ahead-and-behind/`); the figures of README's Proof, which the final gives, and its "Coverage 65 %", which nobody has measured since the repository began (measured anew, or taken out); a line for `docs/marketing/cases.md`.
+**Left for the lead before the pin**: `docs/sites.md`, Beside other tools, read anew on the commit with the mends (`work/site-registry/ahead-and-behind/`); README's first screen, by the developer's answer. Done on the joint branch: README's Proof and `docs/marketing/cases.md` with the final's figures, the coverage measured (87 %, `tools/coverage.sh`).
 
 To be asked with figures after the version: whether a rule may know the class names of LaTeXML, the program that makes arXiv's HTML, `particular-sites`. Counted on 17 saved papers: 5 have listings, which come without a code block, 6 have "thanks:" glued to an author, one table in 44 is a run of words.
 
 ## Owed to the developer
 
-- The figures they were promised are given (2027-01-02, 03:55). Owed next: what the round with small models showed, and that the mends are in and checked; then their word on the release.
+- The figures they were promised are given, and what the round with small models showed (2027-01-02, 04:05). Owed next: that the mends are in and checked; then their word on the release.
 
 ## Waits for the developer's answer
 
